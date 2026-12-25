@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func holdoutOrigin(t *testing.T) (string, string) {
@@ -99,7 +100,7 @@ func holdoutIn(t *testing.T, directory, base string, number int) (runnerv1.Holdo
 }
 
 func readHoldout(control string) (runnerv1.Holdout, error) {
-	body, err := os.ReadFile(filepath.Join(control, HoldoutFile))
+	body, err := os.ReadFile(filepath.Join(control, contract.HoldoutFile))
 	if err != nil {
 		return runnerv1.Holdout{}, err
 	}
@@ -162,7 +163,7 @@ func TestAHoldoutThatCannotBeFetchedRecordsNothing(t *testing.T) {
 	origin, base := holdoutOrigin(t)
 	directory := evalWorkspace(t, origin, base, func(string) {})
 	control := t.TempDir()
-	write(t, filepath.Join(control, HoldoutFile), `{"pull_request":9,"files":["x_test.go"],"command":["true"],"exit_code":0,"passed":true}`)
+	write(t, filepath.Join(control, contract.HoldoutFile), `{"pull_request":9,"files":["x_test.go"],"command":["true"],"exit_code":0,"passed":true}`)
 	_, err := Holdout(t.Context(), HoldoutOptions{
 		Git: repoGit(directory), Run: func(context.Context, []string) (int, string) { return 0, "" }, Command: []string{"true"},
 		Base: base, PullRequest: 9, Control: control,

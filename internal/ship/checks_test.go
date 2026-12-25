@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func checksRepo(t *testing.T, declared string) string {
@@ -54,7 +55,7 @@ func runChecksIn(t *testing.T, repo, control string, secrets ...string) (Reposit
 
 func readChecks(t *testing.T, control string) RepositoryChecks {
 	t.Helper()
-	body, err := os.ReadFile(filepath.Join(control, ChecksFile))
+	body, err := os.ReadFile(filepath.Join(control, contract.ChecksFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +148,7 @@ func TestRunChecksWithNoFilePassesWithNoChecks(t *testing.T) {
 	if err != nil || len(checks.Checks) != 0 || checks.Head == "" {
 		t.Fatalf("checks = %+v, err = %v", checks, err)
 	}
-	body, err := os.ReadFile(filepath.Join(control, ChecksFile))
+	body, err := os.ReadFile(filepath.Join(control, contract.ChecksFile))
 	if err != nil || !strings.Contains(string(body), `"checks": []`) {
 		t.Fatalf("checks.json = %s, err = %v", body, err)
 	}
@@ -168,12 +169,12 @@ func TestRunChecksRefusesAFileItCannotRead(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			control := t.TempDir()
-			write(t, filepath.Join(control, ChecksFile), "left by an earlier step")
+			write(t, filepath.Join(control, contract.ChecksFile), "left by an earlier step")
 			_, err := runChecksIn(t, checksRepo(t, test.declared), control)
 			if err == nil || !strings.Contains(err.Error(), test.want) || !strings.Contains(err.Error(), RepositoryChecksPath+" on main") {
 				t.Fatalf("err = %v, want %q", err, test.want)
 			}
-			if _, err := os.Stat(filepath.Join(control, ChecksFile)); !errors.Is(err, os.ErrNotExist) {
+			if _, err := os.Stat(filepath.Join(control, contract.ChecksFile)); !errors.Is(err, os.ErrNotExist) {
 				t.Fatalf("checks.json is still there: %v", err)
 			}
 		})

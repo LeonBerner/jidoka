@@ -1,16 +1,10 @@
 package runnerv1
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 )
-
-// PricesEnv names the variable that carries a run's Prices to its steps, as
-// JSON. With it, jidoka agent can price what an agent spent when its harness
-// reports no cost.
-const PricesEnv = "JIDOKA_PRICES"
 
 // Price is what one model's tokens cost, in US dollars per million tokens.
 // Model is the model's name as the harness reports it. CachedInput is the
@@ -71,19 +65,4 @@ func (p Price) Cost(input, cached, output int64) float64 {
 	}
 	cached = min(max(cached, 0), input)
 	return (float64(input-cached)*p.Input + float64(cached)*cachedPrice + float64(output)*p.Output) / 1e6
-}
-
-// ParsePrices reads the prices PricesEnv carries. Empty is no prices.
-func ParsePrices(value string) ([]Price, error) {
-	if value == "" {
-		return nil, nil
-	}
-	var prices []Price
-	if err := json.Unmarshal([]byte(value), &prices); err != nil {
-		return nil, fmt.Errorf("%s: %w", PricesEnv, err)
-	}
-	if err := ValidatePrices(prices); err != nil {
-		return nil, fmt.Errorf("%s: %w", PricesEnv, err)
-	}
-	return prices, nil
 }

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func warmClone(t *testing.T) (string, string) {
@@ -183,7 +183,7 @@ func TestCheckoutClonesTheHomeRepositoryAtItsCommit(t *testing.T) {
 	remote, _, _, _ := laterRemote(t)
 	home, commit, _, tip := laterRemote(t)
 	control := t.TempDir()
-	directory := runnerv1.ReadDirectory(control, "owner/home")
+	directory := contract.ReadDirectory(control, "owner/home")
 	t.Setenv("GIT_CONFIG_COUNT", "1")
 	t.Setenv("GIT_CONFIG_KEY_0", "url."+home+".insteadOf")
 	t.Setenv("GIT_CONFIG_VALUE_0", "https://github.com/owner/home.git")
@@ -207,7 +207,7 @@ func TestCheckoutFailsWithTheNameOfAHomeItCannotRead(t *testing.T) {
 	remote, commit, _, _ := laterRemote(t)
 	github := fakegh.Install(t, "jidoka-bot")
 	github.SetRemote(remote)
-	directory := runnerv1.ReadDirectory(t.TempDir(), "owner/home")
+	directory := contract.ReadDirectory(t.TempDir(), "owner/home")
 	for name, value := range map[string]string{
 		"JIDOKA_REPO": "owner/repo", "JIDOKA_FORGE_KIND": "github", "JIDOKA_FORGE_TOKEN": "step-token", "JIDOKA_BRANCH": "jidoka/j_1",
 		"JIDOKA_HOME_REPO": "owner/home", "JIDOKA_HOME_REPO_DIR": directory, "JIDOKA_HOME_REPO_SHA": commit,

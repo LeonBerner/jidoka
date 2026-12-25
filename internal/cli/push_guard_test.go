@@ -11,6 +11,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func pushWorkspace(t *testing.T, path, body string) (control, remote string) {
@@ -36,7 +37,7 @@ func pushWorkspace(t *testing.T, path, body string) (control, remote string) {
 	control = t.TempDir()
 	for name, value := range map[string]string{
 		"JIDOKA_DIR": control, "JIDOKA_BASE_REF": "origin/main", "GH_TOKEN": "forge-token-0123456789", "MY_API_KEY": "not-a-known-shape-0123456789",
-		runnerv1.SecretNamesEnv: "MY_API_KEY", runnerv1.PushGuardEnv: "", runnerv1.PushAllowedByEnv: "",
+		contract.SecretNamesEnv: "MY_API_KEY", contract.PushGuardEnv: "", contract.PushAllowedByEnv: "",
 	} {
 		t.Setenv(name, value)
 	}
@@ -58,7 +59,7 @@ func setPolicy(t *testing.T, change func(*runnerv1.PushGuard)) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(runnerv1.PushGuardEnv, string(body))
+	t.Setenv(contract.PushGuardEnv, string(body))
 }
 
 func TestPushHoldsAStepsOwnSecretAndEndsOnTheFindings(t *testing.T) {
@@ -71,7 +72,7 @@ func TestPushHoldsAStepsOwnSecretAndEndsOnTheFindings(t *testing.T) {
 	if strings.Contains(stdout+stderr, "not-a-known-shape") {
 		t.Errorf("the output shows the secret:\n%s%s", stdout, stderr)
 	}
-	for _, name := range []string{runnerv1.PatchFile, runnerv1.PushHeldFile} {
+	for _, name := range []string{contract.PatchFile, contract.PushHeldFile} {
 		if _, err := os.Stat(filepath.Join(control, name)); err != nil {
 			t.Error(err)
 		}
@@ -112,7 +113,7 @@ func TestPushRunsNothingTheRepositorySets(t *testing.T) {
 
 func TestPushAllowedByAPersonGoesThrough(t *testing.T) {
 	control, remote := pushWorkspace(t, ".github/workflows/ci.yml", "on: push\n")
-	t.Setenv(runnerv1.PushAllowedByEnv, "ana")
+	t.Setenv(contract.PushAllowedByEnv, "ana")
 	code, stdout, stderr := push(t)
 	if code != 0 || !strings.Contains(stdout, "changes protected path .github/workflows/ci.yml\nAllowed by ana\n") {
 		t.Fatalf("code = %d, stdout = %s, stderr = %s", code, stdout, stderr)
@@ -120,7 +121,7 @@ func TestPushAllowedByAPersonGoesThrough(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(remote, "refs", "heads", "jidoka", "j_1")); err != nil {
 		t.Error(err)
 	}
-	if _, err := os.Stat(filepath.Join(control, runnerv1.PushHeldFile)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(control, contract.PushHeldFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("push-held.json: %v", err)
 	}
 }
@@ -150,8 +151,8 @@ func TestPushRunsThePipelinesScannerWithoutTheForgeToken(t *testing.T) {
 
 func TestPushFailsOnAPolicyItCannotRead(t *testing.T) {
 	_, remote := pushWorkspace(t, "notes.txt", "hello\n")
-	t.Setenv(runnerv1.PushGuardEnv, "{")
-	if code, _, stderr := push(t); code == 0 || !strings.Contains(stderr, runnerv1.PushGuardEnv) {
+	t.Setenv(contract.PushGuardEnv, "{")
+	if code, _, stderr := push(t); code == 0 || !strings.Contains(stderr, contract.PushGuardEnv) {
 		t.Fatalf("code = %d, stderr = %s", code, stderr)
 	}
 	if _, err := os.Stat(filepath.Join(remote, "refs", "heads", "jidoka")); !errors.Is(err, os.ErrNotExist) {
@@ -200,7 +201,7 @@ func TestPushRebasesOntoAPersonsCommitAndRunsNothingTheRepositorySets(t *testing
 	if subjects := runGitCLI(t, remote, "log", "--format=%s", "jidoka/j_1"); subjects != "More work\nA person's commit\nWork\nStart" {
 		t.Errorf("the branch on origin has:\n%s", subjects)
 	}
-	if _, err := os.Stat(filepath.Join(control, runnerv1.PatchFile)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(control, contract.PatchFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("change.patch: %v", err)
 	}
 }

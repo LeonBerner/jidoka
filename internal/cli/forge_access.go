@@ -171,7 +171,7 @@ func (s forgeAccess) get(ctx context.Context, repository string) (*jidokav1.Crea
 }
 
 func (s forgeAccess) plane() (*url.URL, error) {
-	target := strings.TrimRight(cmp.Or(strings.TrimSpace(s.url), strings.TrimSpace(os.Getenv("JIDOKA_URL")), localControlPlane), "/")
+	target := strings.TrimRight(cmp.Or(strings.TrimSpace(s.url), strings.TrimSpace(os.Getenv(urlEnv)), localControlPlane), "/")
 	parsed, err := url.Parse(target)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return nil, fmt.Errorf("invalid control plane URL %q", target)
@@ -180,7 +180,7 @@ func (s forgeAccess) plane() (*url.URL, error) {
 }
 
 func (s forgeAccess) token() (string, error) {
-	token := os.Getenv("JIDOKA_TOKEN")
+	token := os.Getenv(tokenEnv)
 	if s.tokenFile != "" {
 		file, err := os.Open(s.tokenFile)
 		if err != nil {

@@ -13,9 +13,9 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
-)
 
-const ScreenshotsDir = "screenshots"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
+)
 
 const (
 	maxScreens          = 10
@@ -34,7 +34,7 @@ var (
 )
 
 // Screen is one screen a change touched. Light and Dark are file names in
-// ScreenshotsDir, taken after the change. BeforeLight and BeforeDark, both or
+// contract.ScreenshotsDir, taken after the change. BeforeLight and BeforeDark, both or
 // neither, are the screen at the commit the change starts from: a screen
 // without them is new.
 type Screen struct {
@@ -151,7 +151,7 @@ func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []S
 	var files []string
 	for _, screen := range screens {
 		for _, file := range []string{screen.Light, screen.Dark} {
-			if err := stageScreenshot(filepath.Join(options.Control, ScreenshotsDir, file), filepath.Join(stage, file)); err != nil {
+			if err := stageScreenshot(filepath.Join(options.Control, contract.ScreenshotsDir, file), filepath.Join(stage, file)); err != nil {
 				return "", nil, fmt.Errorf("the screenshot %s %w", file, err)
 			}
 		}
@@ -159,7 +159,7 @@ func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []S
 		show := shownScreen{Screen: screen}
 		if screen.BeforeLight != "" {
 			show = stageBefore(screen, stage, func(file, to string) error {
-				return stageScreenshot(filepath.Join(options.Control, ScreenshotsDir, file), to)
+				return stageScreenshot(filepath.Join(options.Control, contract.ScreenshotsDir, file), to)
 			})
 		} else if kept, ok := earlier.before(screen, listed); ok {
 			show = stageBefore(kept, stage, earlier.stage)

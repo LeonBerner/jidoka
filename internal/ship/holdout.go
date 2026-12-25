@@ -15,9 +15,8 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
-
-const HoldoutFile = "holdout.json"
 
 // HoldoutCommand gets the held-out files named one to a line in
 // JIDOKA_HOLDOUT_FILES. When the command did not run to an end of its own, it
@@ -53,7 +52,7 @@ func Holdout(ctx context.Context, options HoldoutOptions) (runnerv1.Holdout, err
 	if log == nil {
 		log = io.Discard
 	}
-	path := filepath.Join(options.Control, HoldoutFile)
+	path := filepath.Join(options.Control, contract.HoldoutFile)
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return runnerv1.Holdout{}, err
 	}
@@ -138,7 +137,7 @@ func outputTail(output string) string {
 
 func writeHoldout(path string, holdout runnerv1.Holdout) error {
 	if err := holdout.Validate(); err != nil {
-		return fmt.Errorf("write %s: %w", HoldoutFile, err)
+		return fmt.Errorf("write %s: %w", contract.HoldoutFile, err)
 	}
 	body, err := json.MarshalIndent(holdout, "", "  ")
 	if err != nil {
@@ -150,18 +149,18 @@ func writeHoldout(path string, holdout runnerv1.Holdout) error {
 func ParseHoldout(body []byte) (runnerv1.Holdout, error) {
 	var holdout runnerv1.Holdout
 	if len(body) > runnerv1.MaxControlFileBytes {
-		return holdout, fmt.Errorf("%s is larger than %d KiB", HoldoutFile, runnerv1.MaxControlFileBytes>>10)
+		return holdout, fmt.Errorf("%s is larger than %d KiB", contract.HoldoutFile, runnerv1.MaxControlFileBytes>>10)
 	}
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&holdout); err != nil {
-		return runnerv1.Holdout{}, fmt.Errorf("%s is not valid JSON: %w", HoldoutFile, err)
+		return runnerv1.Holdout{}, fmt.Errorf("%s is not valid JSON: %w", contract.HoldoutFile, err)
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
-		return runnerv1.Holdout{}, fmt.Errorf("%s must hold one JSON object", HoldoutFile)
+		return runnerv1.Holdout{}, fmt.Errorf("%s must hold one JSON object", contract.HoldoutFile)
 	}
 	if err := holdout.Validate(); err != nil {
-		return runnerv1.Holdout{}, fmt.Errorf("%s: %w", HoldoutFile, err)
+		return runnerv1.Holdout{}, fmt.Errorf("%s: %w", contract.HoldoutFile, err)
 	}
 	return holdout, nil
 }

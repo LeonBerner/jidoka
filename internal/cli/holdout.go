@@ -15,6 +15,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/spf13/cobra"
 )
 
@@ -31,24 +32,24 @@ func newHoldoutCommand(options *commandOptions) *cobra.Command {
 			"  1. Fetch the pull request that merged the work of the job it replays ($JIDOKA_REPLAY_PR), with the step's own token.\n" +
 			"  2. Copy the test files that its own commits changed over the workspace, and remove the ones they deleted.\n" +
 			"  3. Run COMMAND from the repository's root, without the step's forge token. $JIDOKA_HOLDOUT_FILES holds the files, one to a line.\n" +
-			"  4. Write " + ship.HoldoutFile + " with the files, the command, its exit code and the end of its output.\n\n" +
+			"  4. Write " + contract.HoldoutFile + " with the files, the command, its exit code and the end of its output.\n\n" +
 			"A test file is one of these: a Go _test.go file or a file under testdata/, a Python test_*.py or *_test.py, " +
 			"a *.test.* or *.spec.* file, or a JavaScript or TypeScript file under __tests__/. With no merged pull request, " +
 			"or none of its tests, nothing runs. Outside an eval job the command does nothing. It exits 0 no matter what the " +
-			"tests do. It fails only when it cannot fetch the pull request or write " + ship.HoldoutFile + ".",
+			"tests do. It fails only when it cannot fetch the pull request or write " + contract.HoldoutFile + ".",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			control, err := controlDirectory("holdout")
 			if err != nil {
 				return err
 			}
-			base := os.Getenv("JIDOKA_BASE_SHA")
+			base := os.Getenv(contract.BaseSHAEnv)
 			if base == "" {
 				fmt.Fprintln(options.stdout, "This is not an eval job, so no tests are held out.")
 				return nil
 			}
 			number := 0
-			if raw := os.Getenv("JIDOKA_REPLAY_PR"); raw != "" {
+			if raw := os.Getenv(contract.ReplayPREnv); raw != "" {
 				if number, err = strconv.Atoi(raw); err != nil || number < 1 {
 					return fmt.Errorf("JIDOKA_REPLAY_PR is %q, not a pull request number", raw)
 				}
@@ -74,11 +75,11 @@ func newHoldoutCommand(options *commandOptions) *cobra.Command {
 			}
 			switch {
 			case !holdout.Ran():
-				fmt.Fprintf(options.stdout, "Wrote %s: no tests are held out\n", ship.HoldoutFile)
+				fmt.Fprintf(options.stdout, "Wrote %s: no tests are held out\n", contract.HoldoutFile)
 			case holdout.Passed:
-				fmt.Fprintf(options.stdout, "Wrote %s: the held-out tests passed\n", ship.HoldoutFile)
+				fmt.Fprintf(options.stdout, "Wrote %s: the held-out tests passed\n", contract.HoldoutFile)
 			default:
-				fmt.Fprintf(options.stdout, "Wrote %s: the held-out tests failed with exit code %d\n", ship.HoldoutFile, holdout.ExitCode)
+				fmt.Fprintf(options.stdout, "Wrote %s: the held-out tests failed with exit code %d\n", contract.HoldoutFile, holdout.ExitCode)
 			}
 			return nil
 		},
@@ -96,7 +97,7 @@ func holdoutCommand(directory string, args []string, timeout time.Duration, opti
 		output := &tailBuffer{}
 		command := exec.CommandContext(ctx, args[0], args[1:]...)
 		command.Dir = directory
-		command.Env = append(withoutForgeToken(os.Environ()), "JIDOKA_HOLDOUT_FILES="+strings.Join(files, "\n"))
+		command.Env = append(withoutForgeToken(os.Environ()), contract.HoldoutFilesEnv+"="+strings.Join(files, "\n"))
 		command.Stdout, command.Stderr = io.MultiWriter(options.stdout, output), io.MultiWriter(options.stderr, output)
 		// A test binary the command started can hold its output open after it is stopped.
 		command.WaitDelay = 10 * time.Second

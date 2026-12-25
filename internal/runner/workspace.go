@@ -22,6 +22,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -110,7 +111,7 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 	for index := range request.Read {
 		workspace.SecretNames = append(workspace.SecretNames, forgeauth.ReadTokenVariable(index))
 	}
-	if err := os.WriteFile(filepath.Join(workspace.Control, "prompt.md"), []byte(request.Prompt), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(workspace.Control, contract.PromptFile), []byte(request.Prompt), 0o600); err != nil {
 		return Workspace{}, err
 	}
 	if err := writeFiles(workspace.Control, request.Files); err != nil {
@@ -256,58 +257,58 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME="+request.GitName, "GIT_COMMITTER_NAME="+request.GitName,
 		"GIT_AUTHOR_EMAIL="+request.GitEmail, "GIT_COMMITTER_EMAIL="+request.GitEmail,
-		"JIDOKA_JOB_ID="+request.JobID,
-		"JIDOKA_PIPELINE="+request.Pipeline,
-		"JIDOKA_BRANCH="+request.Branch,
-		"JIDOKA_BASE_BRANCH="+request.BaseBranch,
-		"JIDOKA_BASE_REF="+runnerv1.RunBaseRef(request.BaseBranch, request.BaseSHA),
-		"JIDOKA_DIR="+control,
+		contract.JobIDEnv+"="+request.JobID,
+		contract.PipelineEnv+"="+request.Pipeline,
+		contract.BranchEnv+"="+request.Branch,
+		contract.BaseBranchEnv+"="+request.BaseBranch,
+		contract.BaseRefEnv+"="+runnerv1.RunBaseRef(request.BaseBranch, request.BaseSHA),
+		contract.DirectoryEnv+"="+control,
 	)
 	if request.BaseSHA != "" {
-		environment = append(environment, "JIDOKA_BASE_SHA="+request.BaseSHA)
+		environment = append(environment, contract.BaseSHAEnv+"="+request.BaseSHA)
 	}
 	if request.StartSHA != "" {
-		environment = append(environment, "JIDOKA_START_SHA="+request.StartSHA)
+		environment = append(environment, contract.StartSHAEnv+"="+request.StartSHA)
 	}
 	if request.HeadSHA != "" {
-		environment = append(environment, "JIDOKA_HEAD_SHA="+request.HeadSHA)
+		environment = append(environment, contract.HeadSHAEnv+"="+request.HeadSHA)
 	}
 	if request.ReplayPR > 0 {
-		environment = append(environment, "JIDOKA_REPLAY_PR="+strconv.Itoa(request.ReplayPR))
+		environment = append(environment, contract.ReplayPREnv+"="+strconv.Itoa(request.ReplayPR))
 	}
 	if request.PullRequest > 0 {
-		environment = append(environment, runnerv1.PullRequestEnv+"="+strconv.Itoa(request.PullRequest))
+		environment = append(environment, contract.PullRequestEnv+"="+strconv.Itoa(request.PullRequest))
 	}
 	if request.FailedCheck != "" {
-		environment = append(environment, runnerv1.FailedCheckEnv+"="+request.FailedCheck)
+		environment = append(environment, contract.FailedCheckEnv+"="+request.FailedCheck)
 	}
 	if request.Issue != "" {
-		environment = append(environment, "JIDOKA_ISSUE="+request.Issue)
+		environment = append(environment, contract.IssueEnv+"="+request.Issue)
 	}
 	if request.PartOf != "" {
-		environment = append(environment, "JIDOKA_PART_OF="+request.PartOf)
+		environment = append(environment, contract.PartOfEnv+"="+request.PartOf)
 	}
 	if request.JobURL != "" {
-		environment = append(environment, "JIDOKA_JOB_URL="+request.JobURL)
+		environment = append(environment, contract.JobURLEnv+"="+request.JobURL)
 	}
 	if request.ParentJobURL != "" {
-		environment = append(environment, "JIDOKA_PARENT_JOB_URL="+request.ParentJobURL)
+		environment = append(environment, contract.ParentJobURLEnv+"="+request.ParentJobURL)
 	}
 	if by := request.StartedBy; by != nil {
-		environment = append(environment, runnerv1.StartedByEnv+"="+by.Login, runnerv1.StartedByEmailEnv+"="+by.Email, runnerv1.StartedFromEnv+"="+by.From)
+		environment = append(environment, contract.StartedByEnv+"="+by.Login, contract.StartedByEmailEnv+"="+by.Email, contract.StartedFromEnv+"="+by.From)
 	}
 	if request.ParentJobID != "" {
-		environment = append(environment, "JIDOKA_PARENT_JOB_ID="+request.ParentJobID)
+		environment = append(environment, contract.ParentJobIDEnv+"="+request.ParentJobID)
 	}
 	if request.MergeSHA != "" {
-		environment = append(environment, "JIDOKA_MERGE_SHA="+request.MergeSHA)
+		environment = append(environment, contract.MergeSHAEnv+"="+request.MergeSHA)
 	}
 	environment = withScriptsOnPath(environment, control)
 	for _, name := range slices.Sorted(maps.Keys(request.Vars)) {
 		if !varName.MatchString(name) {
 			return nil, fmt.Errorf("invalid var name %q", name)
 		}
-		environment = append(environment, "JIDOKA_"+strings.ToUpper(name)+"="+request.Vars[name])
+		environment = append(environment, contract.VariablePrefix+strings.ToUpper(name)+"="+request.Vars[name])
 	}
 	for _, name := range slices.Sorted(maps.Keys(request.Inputs)) {
 		if !varName.MatchString(name) || name == "repo" {
@@ -317,16 +318,16 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		if strings.ContainsRune(value, '\x00') {
 			return nil, fmt.Errorf("invalid input value for %q: contains NUL byte", name)
 		}
-		environment = append(environment, "JIDOKA_INPUT_"+strings.ToUpper(name)+"="+value)
+		environment = append(environment, contract.InputPrefix+strings.ToUpper(name)+"="+value)
 	}
 	// After every variable a runner or a job names, so neither stands in for them.
-	environment = append(environment, runnerv1.SecretNamesEnv+"="+strings.Join(options.SecretNames, ","))
+	environment = append(environment, contract.SecretNamesEnv+"="+strings.Join(options.SecretNames, ","))
 	if request.PushGuard != nil {
 		policy, err := json.Marshal(request.PushGuard)
 		if err != nil {
 			return nil, err
 		}
-		environment = append(environment, runnerv1.PushGuardEnv+"="+string(policy))
+		environment = append(environment, contract.PushGuardEnv+"="+string(policy))
 	}
 	// Set even when the request has none, over any value of the runner's own.
 	prices := ""
@@ -340,12 +341,12 @@ func stepEnvironment(options WorkspaceOptions, control string) ([]string, error)
 		}
 		prices = string(encoded)
 	}
-	environment = append(environment, runnerv1.PricesEnv+"="+prices)
+	environment = append(environment, contract.PricesEnv+"="+prices)
 	siblings, err := siblingsEnvironment(request.Siblings)
 	if err != nil {
 		return nil, err
 	}
-	environment = append(environment, runnerv1.SiblingsEnv+"="+siblings)
+	environment = append(environment, contract.SiblingsEnv+"="+siblings)
 	if request.Repository != "" {
 		repo, err := forge.ParseRepo(request.Repository)
 		if err != nil {
@@ -384,7 +385,7 @@ func readEnvironment(request runnerv1.RunRequest, tokens []string, control strin
 		}
 		read = append(read, forgeauth.Readable{Repo: repo, Token: tokens[index]})
 		if each.Home {
-			told = append(told, runnerv1.HomeRepoEnv+"="+repo.String(), runnerv1.HomeRepoDirEnv+"="+runnerv1.ReadDirectory(control, repo.String()), runnerv1.HomeRepoCommitEnv+"="+each.Commit)
+			told = append(told, contract.HomeRepoEnv+"="+repo.String(), contract.HomeRepoDirEnv+"="+contract.ReadDirectory(control, repo.String()), contract.HomeRepoCommitEnv+"="+each.Commit)
 		} else {
 			projects = append(projects, repo.String())
 		}
@@ -397,10 +398,10 @@ func readEnvironment(request runnerv1.RunRequest, tokens []string, control strin
 		unreadable = append(unreadable, repo.String())
 	}
 	if len(projects) > 0 {
-		told = append(told, runnerv1.ReadReposEnv+"="+strings.Join(projects, " "))
+		told = append(told, contract.ReadReposEnv+"="+strings.Join(projects, " "))
 	}
 	if len(unreadable) > 0 {
-		told = append(told, runnerv1.UnreadableReposEnv+"="+strings.Join(unreadable, " "))
+		told = append(told, contract.UnreadableReposEnv+"="+strings.Join(unreadable, " "))
 	}
 	return read, told, nil
 }
@@ -431,11 +432,11 @@ func (w *Workspace) protectClones(read []runnerv1.ReadRepository, siblings []run
 	}
 	var clones []string
 	for _, each := range read {
-		clones = append(clones, runnerv1.ReadDirectory(w.Control, each.Repository))
+		clones = append(clones, contract.ReadDirectory(w.Control, each.Repository))
 	}
 	for _, sibling := range siblings {
 		if sibling.Branch != "" {
-			clones = append(clones, runnerv1.BranchDirectory(w.Control, sibling.Repository, sibling.Branch))
+			clones = append(clones, contract.BranchDirectory(w.Control, sibling.Repository, sibling.Branch))
 		}
 	}
 	var made []string
@@ -622,11 +623,11 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			entry.State = string(StateSucceeded)
 			continue
 		}
-		beforeResult, _ := readControlFile(workspace.Control, "result.md")
+		beforeResult, _ := readControlFile(workspace.Control, contract.ResultFile)
 		// Only the step that fails says whether its push was held, or when
 		// to try again.
-		removeControlFile(workspace.Control, runnerv1.PushHeldFile)
-		removeControlFile(workspace.Control, runnerv1.RetryAtFile)
+		removeControlFile(workspace.Control, contract.PushHeldFile)
+		removeControlFile(workspace.Control, contract.RetryAtFile)
 		startedAt := time.Now().UTC()
 		stderr := &lastLine{}
 		_, merges := runnerv1.ParseMergeStep(step.Run)
@@ -669,7 +670,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				output.UsageLimit = usageLimit(workspace.Control, result.ExitCode, limit, time.Now())
 			}
 			if result.State == StateFailed || result.State == StateTimedOut {
-				if summary, readErr := readControlFile(workspace.Control, "result.md"); readErr == nil && summary != "" && summary != beforeResult {
+				if summary, readErr := readControlFile(workspace.Control, contract.ResultFile); readErr == nil && summary != "" && summary != beforeResult {
 					output.Report = &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: summary, FailedStep: step.Name}
 				}
 				// A merge gate run starts over at its head, so it keeps nothing to resume from.
@@ -786,13 +787,13 @@ func maskResult(result *RunResult, secrets []string) {
 
 func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
 	own := []struct{ name, value string }{
-		{"JIDOKA_HARNESS", step.Harness},
-		{"JIDOKA_MODEL", step.Model},
-		{"JIDOKA_EFFORT", step.Effort},
-		{"JIDOKA_ADVISOR", step.Advisor},
+		{contract.HarnessEnv, step.Harness},
+		{contract.ModelEnv, step.Model},
+		{contract.EffortEnv, step.Effort},
+		{contract.AdvisorEnv, step.Advisor},
 		{"TRACEPARENT", step.TraceParent},
 		// Set by runStep, never inherited.
-		{runnerv1.BudgetEnv, ""},
+		{contract.BudgetEnv, ""},
 	}
 	env := make([]string, 0, len(base)+len(own))
 	for _, entry := range base {
@@ -854,7 +855,7 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 	// What a person allowed is the change the run resumes with, which this step
 	// pushes. A later step's push may hold another, so it is checked again.
 	if request.PushAllowedBy != "" && step.Name == request.ResumeFromStep {
-		environment = append(environment, runnerv1.PushAllowedByEnv+"="+request.PushAllowedBy)
+		environment = append(environment, contract.PushAllowedByEnv+"="+request.PushAllowedBy)
 	}
 	args := []string{"sh", "-e", "-c", step.Run}
 	var handover *handoff

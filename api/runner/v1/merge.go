@@ -6,12 +6,6 @@ import (
 	"strings"
 )
 
-// HandoffFDEnv names the file descriptor on which jidoka merge hands the pull
-// request to the runner, as a JSON Ship. The runner opens it only for a merge
-// step. So no other step can hand a pull request over, and nothing that an
-// earlier step left running can either.
-const HandoffFDEnv = "JIDOKA_HANDOFF_FD"
-
 // MergePolicy is how a pipeline lets its pull request merge, read from its
 // `jidoka merge` step.
 type MergePolicy struct {

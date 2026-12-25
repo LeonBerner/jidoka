@@ -7,6 +7,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/spf13/cobra"
 )
 
@@ -24,8 +25,8 @@ func newAgentLogCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			usagePath := ""
-			if directory := os.Getenv("JIDOKA_DIR"); directory != "" {
-				usagePath = filepath.Join(directory, harness.UsageFile)
+			if directory := os.Getenv(contract.DirectoryEnv); directory != "" {
+				usagePath = filepath.Join(directory, contract.UsageFile)
 			}
 			code, err := harness.Run(command.Context(), harness.Format, args, options.stdin, options.stdout, options.stderr, usagePath)
 			if err != nil {

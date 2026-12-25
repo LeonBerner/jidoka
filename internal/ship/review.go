@@ -11,13 +11,7 @@ import (
 	"path/filepath"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-)
-
-const (
-	ReviewFile = "review.json"
-	// FirstReviewFile is the review revise.sh set aside, with the reviser's
-	// marks, before it had the change reviewed again.
-	FirstReviewFile = "first-review.json"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -37,7 +31,7 @@ type Review struct {
 var ErrNoReview = errors.New("the review step wrote no review.json")
 
 func ReadReview(control string) (Review, error) {
-	body, err := os.ReadFile(filepath.Join(control, ReviewFile))
+	body, err := os.ReadFile(filepath.Join(control, contract.ReviewFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return Review{}, ErrNoReview
 	}

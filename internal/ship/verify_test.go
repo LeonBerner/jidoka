@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const outboxSource = `package engine
@@ -271,7 +273,7 @@ func TestReadVerificationRejectsWhatItCannotTrust(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			directory := t.TempDir()
-			write(t, filepath.Join(directory, VerifyFile), body)
+			write(t, filepath.Join(directory, contract.VerifyFile), body)
 			if _, err := ReadVerification(directory); err == nil {
 				t.Fatal("ReadVerification() took it")
 			}

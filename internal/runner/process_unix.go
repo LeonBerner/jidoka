@@ -14,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // From root to any other user, the kernel clears every capability, so a step
@@ -172,8 +174,6 @@ func killFamilies(owned []int) (killErr, scanErr error) {
 	return killErr, nil
 }
 
-const ownerVariable = "JIDOKA_PROCESS_OWNER"
-
 // Do not log ps output: it holds process environments. ps runs as the step's
 // user, since a root runner without CAP_SYS_PTRACE cannot read the environments
 // of another user.
@@ -189,7 +189,7 @@ func ownedProcesses(user *syscall.Credential, markers map[string]bool) ([]int, e
 			continue
 		}
 		for _, field := range fields[1:] {
-			if marker, ok := strings.CutPrefix(field, ownerVariable+"="); ok && markers[marker] {
+			if marker, ok := strings.CutPrefix(field, contract.ProcessOwnerEnv+"="); ok && markers[marker] {
 				if pid, e := strconv.Atoi(fields[0]); e == nil && pid != os.Getpid() {
 					result = append(result, pid)
 				}

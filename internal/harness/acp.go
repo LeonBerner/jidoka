@@ -17,6 +17,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"golang.org/x/mod/semver"
 )
 
@@ -133,7 +134,7 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 	}
 	logs.writeTo(stderr)
 	if usage.UsageLimit != nil {
-		return runnerv1.ExitUsageLimit, nil
+		return contract.ExitUsageLimit, nil
 	}
 	if len(session.refused) > 0 {
 		asked := fmt.Sprintf("it asked for %s, which Jidoka does not offer", strings.Join(session.refused, " and "))

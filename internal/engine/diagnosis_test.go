@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 var failedTestCheck = forge.Check{Name: "test", State: forge.CheckFail, Link: "https://github.com/owner/repo/actions/runs/5/job/1"}
@@ -27,7 +28,7 @@ func fixing(t *testing.T) (*engine.Engine, *forgetest.Pull, jobstore.Job, *runne
 		t.Fatalf("job = %+v", got)
 	}
 	fix := assignRun(t, e)
-	if fix.FailedCheck != "test" || fix.HeadSHA != "" || !strings.Contains(fix.Prompt, runnerv1.CheckCauseFile) {
+	if fix.FailedCheck != "test" || fix.HeadSHA != "" || !strings.Contains(fix.Prompt, contract.CheckCauseFile) {
 		t.Fatalf("the fix run's request names check %q at head %q", fix.FailedCheck, fix.HeadSHA)
 	}
 	return e, pull, job, fix

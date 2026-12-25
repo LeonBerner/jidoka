@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // leakedToken has the shape of a GitHub token and is none.
@@ -239,7 +240,7 @@ func pushRepo(t *testing.T, repo string, change func(*PushOptions)) (pushed bool
 	var output bytes.Buffer
 	git := repoGit(repo)
 	options := PushOptions{
-		Log: &output, Patch: filepath.Join(control, runnerv1.PatchFile), Held: filepath.Join(control, runnerv1.PushHeldFile),
+		Log: &output, Patch: filepath.Join(control, contract.PatchFile), Held: filepath.Join(control, contract.PushHeldFile),
 		Base: "origin/main", Guard: guardOf(repo, nil),
 		Git: func(ctx context.Context, stdout io.Writer, args ...string) (string, error) {
 			if args[0] == "push" {
@@ -263,10 +264,10 @@ func TestAHeldPushPushesNothingAndKeepsTheChangeAndItsFindings(t *testing.T) {
 	if pushed || err == nil || err.Error() != "Push held: changes protected path go.mod" {
 		t.Fatalf("pushed = %v, err = %v", pushed, err)
 	}
-	if patch, err := os.ReadFile(filepath.Join(control, runnerv1.PatchFile)); err != nil || !strings.Contains(string(patch), "+module x") {
+	if patch, err := os.ReadFile(filepath.Join(control, contract.PatchFile)); err != nil || !strings.Contains(string(patch), "+module x") {
 		t.Errorf("patch = %q, %v", patch, err)
 	}
-	body, err := os.ReadFile(filepath.Join(control, runnerv1.PushHeldFile))
+	body, err := os.ReadFile(filepath.Join(control, contract.PushHeldFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +301,7 @@ func TestAChangeTheGuardCannotCheckIsNotPushed(t *testing.T) {
 	if pushed || err == nil || errors.As(err, &held) {
 		t.Fatalf("pushed = %v, err = %v", pushed, err)
 	}
-	if _, err := os.Stat(filepath.Join(control, runnerv1.PushHeldFile)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(control, contract.PushHeldFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("push-held.json: %v", err)
 	}
 }
@@ -317,7 +318,7 @@ func TestAHeldPushKeepsItsFindingsWithinWhatTheRunReports(t *testing.T) {
 	if !errors.As(err, &held) || len(held.Findings) != runnerv1.MaxPushFindings || held.Findings[runnerv1.MaxPushFindings-1] != "and 11 more findings, in the step log" {
 		t.Fatalf("err = %v", err)
 	}
-	body, err := os.ReadFile(filepath.Join(control, runnerv1.PushHeldFile))
+	body, err := os.ReadFile(filepath.Join(control, contract.PushHeldFile))
 	if err != nil {
 		t.Fatal(err)
 	}

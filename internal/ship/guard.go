@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // DefaultPushGuard is what jidoka push checks a change against where the
@@ -344,13 +345,13 @@ func ParsePushHeld(body []byte) (runnerv1.PushHeld, error) {
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&held); err != nil {
-		return runnerv1.PushHeld{}, fmt.Errorf("%s is not valid JSON: %w", runnerv1.PushHeldFile, err)
+		return runnerv1.PushHeld{}, fmt.Errorf("%s is not valid JSON: %w", contract.PushHeldFile, err)
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
-		return runnerv1.PushHeld{}, fmt.Errorf("%s must hold one JSON object", runnerv1.PushHeldFile)
+		return runnerv1.PushHeld{}, fmt.Errorf("%s must hold one JSON object", contract.PushHeldFile)
 	}
 	if err := held.Validate(); err != nil {
-		return runnerv1.PushHeld{}, fmt.Errorf("%s: %w", runnerv1.PushHeldFile, err)
+		return runnerv1.PushHeld{}, fmt.Errorf("%s: %w", contract.PushHeldFile, err)
 	}
 	return held, nil
 }

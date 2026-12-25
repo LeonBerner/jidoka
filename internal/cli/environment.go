@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const environmentFD = "JIDOKA_ENVIRONMENT_FD"
@@ -17,7 +19,7 @@ const environmentFD = "JIDOKA_ENVIRONMENT_FD"
 // them. The Go runtime reads all but the last before any code here runs. The
 // last is the mark by which a runner finds what its steps left running. None
 // holds a secret.
-var shownEnvironment = []string{"GODEBUG", "GOGC", "GOMAXPROCS", "GOMEMLIMIT", "GOTRACEBACK", "GORACE", "GOCOVERDIR", "JIDOKA_PROCESS_OWNER"}
+var shownEnvironment = []string{"GODEBUG", "GOGC", "GOMAXPROCS", "GOMEMLIMIT", "GOTRACEBACK", "GORACE", "GOCOVERDIR", contract.ProcessOwnerEnv}
 
 // The kernel shows other processes of the user the environment a process started with, and on macOS
 // the sandbox cannot prevent it. So this process starts over as itself, with the same PID, and

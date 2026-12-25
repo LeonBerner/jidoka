@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const stream = `{"type":"system","subtype":"init","model":"claude-sonnet","cwd":"/work"}
@@ -85,7 +87,7 @@ func TestFormatSaysWhenClaudeStopsWithAnError(t *testing.T) {
 }
 
 func TestRunKeepsTheExitCodeAndWritesUsage(t *testing.T) {
-	usagePath := filepath.Join(t.TempDir(), UsageFile)
+	usagePath := filepath.Join(t.TempDir(), contract.UsageFile)
 	script := `printf '%s\n' '{"type":"result","subtype":"success","num_turns":1,"duration_ms":1000,"total_cost_usd":0.01,"usage":{"input_tokens":3,"output_tokens":4}}'; echo oops >&2; exit 3`
 	var out, errs bytes.Buffer
 	code, err := Run(t.Context(), Format, []string{"sh", "-c", script}, strings.NewReader(""), &out, &errs, usagePath)
@@ -106,7 +108,7 @@ func TestRunKeepsTheExitCodeAndWritesUsage(t *testing.T) {
 }
 
 func TestRunAddsUpEveryAgentInAStep(t *testing.T) {
-	usagePath := filepath.Join(t.TempDir(), UsageFile)
+	usagePath := filepath.Join(t.TempDir(), contract.UsageFile)
 	for _, tokens := range []string{"10", "20"} {
 		script := `printf '%s\n' '{"type":"result","subtype":"success","total_cost_usd":0.1,"usage":{"input_tokens":` + tokens + `}}'`
 		if code, err := Run(t.Context(), Format, []string{"sh", "-c", script}, strings.NewReader(""), io.Discard, io.Discard, usagePath); err != nil || code != 0 {

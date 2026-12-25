@@ -15,12 +15,12 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"go.yaml.in/yaml/v3"
 )
 
 const (
 	RepositoryChecksPath = ".jidoka/checks.yaml"
-	ChecksFile           = "checks.json"
 
 	maxRepositoryChecks = 20
 	// maxCheckOutput is how much of the end of one check's output checks.json
@@ -139,7 +139,7 @@ func RunChecks(ctx context.Context, options ChecksOptions) (RepositoryChecks, er
 	if options.Log == nil {
 		options.Log = io.Discard
 	}
-	path := filepath.Join(options.Control, ChecksFile)
+	path := filepath.Join(options.Control, contract.ChecksFile)
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return RepositoryChecks{}, err
 	}
@@ -241,7 +241,7 @@ func (c RepositoryChecks) encode() ([]byte, error) {
 			}
 		}
 	}
-	return nil, fmt.Errorf("%s does not fit in %d KiB even without output: shorten the commands in %s", ChecksFile, runnerv1.MaxControlFileBytes>>10, RepositoryChecksPath)
+	return nil, fmt.Errorf("%s does not fit in %d KiB even without output: shorten the commands in %s", contract.ChecksFile, runnerv1.MaxControlFileBytes>>10, RepositoryChecksPath)
 }
 
 func endOf(text string, limit int) string {

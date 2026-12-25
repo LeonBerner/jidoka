@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const homeCommit = "0123456789abcdef0123456789abcdef01234567"
@@ -36,7 +36,7 @@ func homeControl(t *testing.T, files map[string]string) (control, home string) {
 		"prompt.md":            "Add a currency field.",
 		"skills/core/SKILL.md": "---\nname: core\ndescription: Read first.\n---\n",
 	})
-	home = runnerv1.ReadDirectory(control, "acme/home")
+	home = contract.ReadDirectory(control, "acme/home")
 	if files != nil {
 		writeFiles(t, home, files)
 		if err := os.MkdirAll(filepath.Join(home, ".git"), 0o700); err != nil {
@@ -46,12 +46,12 @@ func homeControl(t *testing.T, files map[string]string) (control, home string) {
 	t.Setenv("JIDOKA_REPO", "acme/storefront")
 	t.Setenv("JIDOKA_BRANCH", "jidoka/7")
 	t.Setenv("JIDOKA_BASE_BRANCH", "")
-	for _, name := range []string{"JIDOKA_HARNESS", "JIDOKA_MODEL", "JIDOKA_EFFORT", "JIDOKA_ADVISOR", runnerv1.ReadReposEnv, runnerv1.UnreadableReposEnv} {
+	for _, name := range []string{"JIDOKA_HARNESS", "JIDOKA_MODEL", "JIDOKA_EFFORT", "JIDOKA_ADVISOR", contract.ReadReposEnv, contract.UnreadableReposEnv} {
 		t.Setenv(name, "")
 	}
-	t.Setenv(runnerv1.HomeRepoEnv, "acme/home")
-	t.Setenv(runnerv1.HomeRepoDirEnv, home)
-	t.Setenv(runnerv1.HomeRepoCommitEnv, homeCommit)
+	t.Setenv(contract.HomeRepoEnv, "acme/home")
+	t.Setenv(contract.HomeRepoDirEnv, home)
+	t.Setenv(contract.HomeRepoCommitEnv, homeCommit)
 	return control, home
 }
 
@@ -168,9 +168,9 @@ func TestAgentAddsTheHomesSkillsAndTheFactorysWin(t *testing.T) {
 
 func TestAgentWithoutAHomeClone(t *testing.T) {
 	control, home := homeControl(t, nil)
-	t.Setenv(runnerv1.HomeRepoEnv, "")
-	t.Setenv(runnerv1.HomeRepoDirEnv, "")
-	t.Setenv(runnerv1.HomeRepoCommitEnv, "")
+	t.Setenv(contract.HomeRepoEnv, "")
+	t.Setenv(contract.HomeRepoDirEnv, "")
+	t.Setenv(contract.HomeRepoCommitEnv, "")
 	system, _, _, err := agentTurn(control, "implement", io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -184,8 +184,8 @@ func TestAgentWithoutAHomeClone(t *testing.T) {
 		t.Fatalf("without a home, system =\n%s\nwant\n%s", system, want)
 	}
 
-	t.Setenv(runnerv1.HomeRepoEnv, "acme/home")
-	t.Setenv(runnerv1.HomeRepoDirEnv, home)
+	t.Setenv(contract.HomeRepoEnv, "acme/home")
+	t.Setenv(contract.HomeRepoDirEnv, home)
 	system, _, _, err = agentTurn(control, "implement", io.Discard)
 	if err != nil {
 		t.Fatal(err)

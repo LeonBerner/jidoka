@@ -12,13 +12,14 @@ import (
 	"unicode/utf8"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/LeonBerner/jidoka/skills"
 )
 
 func routeIn(t *testing.T, body string) string {
 	t.Helper()
 	directory := t.TempDir()
-	if err := os.WriteFile(filepath.Join(directory, RouteFile), []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(directory, contract.RouteFile), []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return directory
@@ -27,7 +28,7 @@ func routeIn(t *testing.T, body string) string {
 func unreadableRoute(t *testing.T) string {
 	t.Helper()
 	directory := t.TempDir()
-	if err := os.Mkdir(filepath.Join(directory, RouteFile), 0o700); err != nil {
+	if err := os.Mkdir(filepath.Join(directory, contract.RouteFile), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	return directory

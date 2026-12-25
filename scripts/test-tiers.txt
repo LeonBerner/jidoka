@@ -14,6 +14,7 @@ unit internal/jobs/access
 unit internal/metrics
 unit internal/metrics/prometheus
 unit internal/runs
+unit internal/step/contract
 unit internal/strictyaml
 unit internal/tools/prose
 unit internal/tools/sqlcshare

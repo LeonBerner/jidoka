@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"golang.org/x/sys/unix"
 )
 
@@ -29,7 +29,7 @@ func TestNothingJidokaMergeStartsGetsTheHandoff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(runnerv1.HandoffFDEnv, strconv.Itoa(fd))
+	t.Setenv(contract.HandoffFDEnv, strconv.Itoa(fd))
 	opened, ok := handoff().(*os.File)
 	if !ok {
 		t.Fatal("no hand-off")
@@ -119,7 +119,7 @@ func TestCheckNamesTheFailedChecksAndHidesTheForgeToken(t *testing.T) {
 	for _, name := range []string{"JIDOKA_FORGE_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"} {
 		t.Setenv(name, "secret-token")
 	}
-	t.Setenv(runnerv1.SecretNamesEnv, "DEPLOY_KEY")
+	t.Setenv(contract.SecretNamesEnv, "DEPLOY_KEY")
 	t.Setenv("DEPLOY_KEY", "open-sesame")
 	t.Chdir(filepath.Join(repo, "sub"))
 	var stdout, stderr bytes.Buffer

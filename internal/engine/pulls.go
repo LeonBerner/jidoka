@@ -14,6 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 var errShippingStopped = errors.New("job is no longer shipping")
@@ -692,7 +693,7 @@ func causeSteps(check, baseRef string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Before you change any code, find out why check %q failed, and write `$JIDOKA_DIR/%s` with one JSON object: "+
 		"`{\"cause\": \"…\", \"evidence\": \"…\", \"paths\": [\"…\"]}`. `evidence` is one sentence that shows the cause, "+
-		"and `paths` lists the files the failure is in, relative to the repository's root, when you can tell. The cause is one of:\n", check, runnerv1.CheckCauseFile)
+		"and `paths` lists the files the failure is in, relative to the repository's root, when you can tell. The cause is one of:\n", check, contract.CheckCauseFile)
 	b.WriteString("- `regression`: this pull request's change caused the failure. Go on with the steps below.\n")
 	fmt.Fprintf(&b, "- `fails_on_base`: the check fails the same way on `%s`, without this change. Show it there before you say so.\n", baseRef)
 	b.WriteString("- `flaky`: the check fails now and then whatever the change, such as a timeout or a race in a test this change does not touch. " +

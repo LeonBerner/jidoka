@@ -16,9 +16,8 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
-
-const VerifyFile = "verify.json"
 
 type Result string
 
@@ -107,7 +106,7 @@ func Verify(ctx context.Context, options VerifyOptions) (Verification, error) {
 	if err != nil {
 		return Verification{}, err
 	}
-	if err := os.WriteFile(filepath.Join(options.Control, VerifyFile), append(body, '\n'), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(options.Control, contract.VerifyFile), append(body, '\n'), 0o600); err != nil {
 		return Verification{}, err
 	}
 	return verification, nil
@@ -290,7 +289,7 @@ var ErrNoVerification = errors.New("the verify step wrote no verify.json")
 
 func ReadVerification(control string) (Verification, error) {
 	var verification Verification
-	body, err := os.ReadFile(filepath.Join(control, VerifyFile))
+	body, err := os.ReadFile(filepath.Join(control, contract.VerifyFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return verification, ErrNoVerification
 	}

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func projects(t *testing.T, names []string, unreachable ...string) (control string, tips map[string]string) {
@@ -40,8 +40,8 @@ func projectsIn(t *testing.T, format string, names []string, unreachable ...stri
 	}
 	t.Setenv("GIT_CONFIG_COUNT", fmt.Sprint(len(names)+len(unreachable)))
 	t.Setenv("JIDOKA_DIR", control)
-	t.Setenv(runnerv1.ReadReposEnv, strings.Join(append(append([]string{}, names...), unreachable...), " "))
-	t.Setenv(runnerv1.UnreadableReposEnv, "")
+	t.Setenv(contract.ReadReposEnv, strings.Join(append(append([]string{}, names...), unreachable...), " "))
+	t.Setenv(contract.UnreadableReposEnv, "")
 	t.Chdir(t.TempDir())
 	return control, tips
 }
@@ -59,7 +59,7 @@ func TestCheckoutReadAllClonesEveryProjectAtItsTip(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, stderr)
 	}
-	payments, storefront := runnerv1.ReadDirectory(control, "acme/payments"), runnerv1.ReadDirectory(control, "acme/storefront")
+	payments, storefront := contract.ReadDirectory(control, "acme/payments"), contract.ReadDirectory(control, "acme/storefront")
 	if stdout != payments+"\n"+storefront+"\n" {
 		t.Fatalf("printed %q, want the two paths", stdout)
 	}
@@ -98,16 +98,16 @@ func TestACloneOfASHA256RepositoryReadsItsObjectFormat(t *testing.T) {
 
 func TestCheckoutReadAllGoesOnWithoutAProjectItCannotClone(t *testing.T) {
 	control, _ := projects(t, []string{"acme/payments"}, "acme/storefront")
-	t.Setenv(runnerv1.UnreadableReposEnv, "acme/secret")
+	t.Setenv(contract.UnreadableReposEnv, "acme/secret")
 	code, stdout, stderr := readCheckout(t, "--all")
-	payments := runnerv1.ReadDirectory(control, "acme/payments")
+	payments := contract.ReadDirectory(control, "acme/payments")
 	if code != 0 || stdout != payments+"\n" {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
 	if !strings.Contains(stderr, "could not clone acme/storefront") || !strings.Contains(stderr, "cloned 1 of 2 repositories. Missing: acme/storefront") {
 		t.Fatalf("stderr = %q, want the missing project", stderr)
 	}
-	if _, err := os.Stat(runnerv1.ReadDirectory(control, "acme/storefront")); !os.IsNotExist(err) {
+	if _, err := os.Stat(contract.ReadDirectory(control, "acme/storefront")); !os.IsNotExist(err) {
 		t.Fatalf("a failed clone left something: %v", err)
 	}
 	told := readReposPrompt(control)
@@ -127,7 +127,7 @@ func TestCheckoutReadAllGoesOnWithoutAProjectItCannotClone(t *testing.T) {
 	if code, _, stderr := readCheckout(t, "acme/storefront"); code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, stderr)
 	}
-	if told := readReposPrompt(control); strings.Contains(told, "Could not be cloned") || !strings.Contains(told, "- acme/storefront: "+runnerv1.ReadDirectory(control, "acme/storefront")) {
+	if told := readReposPrompt(control); strings.Contains(told, "Could not be cloned") || !strings.Contains(told, "- acme/storefront: "+contract.ReadDirectory(control, "acme/storefront")) {
 		t.Fatalf("the agent is told\n%s", told)
 	}
 }
@@ -155,7 +155,7 @@ func TestCheckoutReadAllRefusesAHomeOverTheLimit(t *testing.T) {
 	for index := range many {
 		many[index] = fmt.Sprintf("acme/p%d", index)
 	}
-	t.Setenv(runnerv1.ReadReposEnv, strings.Join(many, " "))
+	t.Setenv(contract.ReadReposEnv, strings.Join(many, " "))
 	if code, _, stderr := readCheckout(t, "--all"); code == 0 || !strings.Contains(stderr, "more than --max 50") {
 		t.Fatalf("without --max: code = %d, stderr = %q", code, stderr)
 	}
@@ -163,13 +163,13 @@ func TestCheckoutReadAllRefusesAHomeOverTheLimit(t *testing.T) {
 
 func TestCheckoutReadClonesAProjectByNameAndRefusesAnyOther(t *testing.T) {
 	control, _ := projects(t, []string{"acme/payments", "acme/storefront"})
-	t.Setenv(runnerv1.UnreadableReposEnv, "acme/secret")
-	storefront := runnerv1.ReadDirectory(control, "acme/storefront")
+	t.Setenv(contract.UnreadableReposEnv, "acme/secret")
+	storefront := contract.ReadDirectory(control, "acme/storefront")
 	code, stdout, stderr := readCheckout(t, "Acme/Storefront")
 	if code != 0 || stdout != storefront+"\n" {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
-	if _, err := os.Stat(runnerv1.ReadDirectory(control, "acme/payments")); !os.IsNotExist(err) {
+	if _, err := os.Stat(contract.ReadDirectory(control, "acme/payments")); !os.IsNotExist(err) {
 		t.Fatalf("a project nobody named was cloned: %v", err)
 	}
 	if told := readReposPrompt(control); !strings.Contains(told, "Not cloned: acme/payments. `jidoka checkout --read <repository>` clones one and prints its path.") {
@@ -189,7 +189,7 @@ func TestCheckoutReadClonesAProjectByNameAndRefusesAnyOther(t *testing.T) {
 			t.Errorf("%s: code = %d, stdout = %q, stderr = %q; want %q", name, code, stdout, stderr, want)
 		}
 	}
-	t.Setenv(runnerv1.ReadReposEnv, "")
+	t.Setenv(contract.ReadReposEnv, "")
 	if code, _, stderr := readCheckout(t, "acme/storefront"); code == 0 || !strings.Contains(stderr, "only a run in a home repository reads the projects that name it") {
 		t.Fatalf("outside a home: code = %d, stderr = %q", code, stderr)
 	}
@@ -206,8 +206,8 @@ func TestCheckoutTakesRepositoriesOnlyWithRead(t *testing.T) {
 }
 
 func TestAnAgentOutsideAHomeIsToldOfNoProjects(t *testing.T) {
-	t.Setenv(runnerv1.ReadReposEnv, "")
-	t.Setenv(runnerv1.UnreadableReposEnv, "")
+	t.Setenv(contract.ReadReposEnv, "")
+	t.Setenv(contract.UnreadableReposEnv, "")
 	if told := readReposPrompt(t.TempDir()); told != "" {
 		t.Fatalf("the agent is told %q", told)
 	}
@@ -223,11 +223,11 @@ func TestCheckoutReadBranchClonesASiblingsOpenBranch(t *testing.T) {
 	runGitCLI(t, work, "switch", "--quiet", "-c", "jidoka/j_99999999999999ff")
 	runGitCLI(t, work, "push", "--quiet", "origin", "jidoka/j_99999999999999ff")
 	tip := runGitCLI(t, work, "rev-parse", "jidoka/j_00112233445566aa")
-	t.Setenv(runnerv1.SiblingsEnv, `[{"job_id":"j_00112233445566aa","repository":"acme/payments","title":"Return the currency","state":"waiting","pull_request":9,"pull_request_state":"open","branch":"jidoka/j_00112233445566aa"},`+
+	t.Setenv(contract.SiblingsEnv, `[{"job_id":"j_00112233445566aa","repository":"acme/payments","title":"Return the currency","state":"waiting","pull_request":9,"pull_request_state":"open","branch":"jidoka/j_00112233445566aa"},`+
 		`{"job_id":"j_aaaaaaaaaaaaaaaa","repository":"acme/home","title":"Document it","state":"running"}]`)
 
 	code, stdout, stderr := readCheckout(t, "acme/payments", "--branch", "jidoka/j_00112233445566aa")
-	directory := runnerv1.BranchDirectory(control, "acme/payments", "jidoka/j_00112233445566aa")
+	directory := contract.BranchDirectory(control, "acme/payments", "jidoka/j_00112233445566aa")
 	if code != 0 || stdout != directory+"\n"+tip+"\n" {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q; want the path and %s", code, stdout, stderr, tip)
 	}
@@ -249,7 +249,7 @@ func TestCheckoutReadBranchClonesASiblingsOpenBranch(t *testing.T) {
 		t.Errorf("two repositories: code = %d, stderr = %q", code, stderr)
 	}
 
-	t.Setenv(runnerv1.HomeRepoEnv, "acme/home")
+	t.Setenv(contract.HomeRepoEnv, "acme/home")
 	if told := readReposPrompt(control); !strings.HasPrefix(told, "This job is part of work planned in the home repository acme/home. You can read its other projects") {
 		t.Errorf("a linked job is told\n%s", told)
 	}
@@ -268,7 +268,7 @@ func TestCheckoutReadBranchClonesASiblingsOpenBranch(t *testing.T) {
 
 func TestCheckoutReadBranchWithoutSiblingsIsRefused(t *testing.T) {
 	projects(t, []string{"acme/payments"})
-	t.Setenv(runnerv1.SiblingsEnv, "")
+	t.Setenv(contract.SiblingsEnv, "")
 	code, _, stderr := readCheckout(t, "acme/payments", "--branch", "jidoka/j_00112233445566aa")
 	if code == 0 || !strings.Contains(stderr, "It may read none") {
 		t.Fatalf("code = %d, stderr = %q", code, stderr)

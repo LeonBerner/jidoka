@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type runSpend struct {
@@ -30,7 +31,7 @@ func withBudget(environment []string, budget *runnerv1.Budget) ([]string, error)
 	if err != nil {
 		return nil, err
 	}
-	return append(environment, runnerv1.BudgetEnv+"="+string(encoded)), nil
+	return append(environment, contract.BudgetEnv+"="+string(encoded)), nil
 }
 
 func overBudget(step runnerv1.Step, stepSpent runnerv1.Spend, run *runnerv1.Budget, runSpent runnerv1.Spend) *runnerv1.OverBudget {

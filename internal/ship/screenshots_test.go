@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const jobsRoute = `{"playbook":"frontend","reason":"The board needs a retry count.","screens":[{"name":"Jobs board","light":"jobs-light.png","dark":"jobs-dark.png"}]}`
@@ -39,14 +41,14 @@ func screenshotJobIn(t *testing.T, format, route string, files ...string) (origi
 	write(t, filepath.Join(workspace, "app.css"), "body {}\n")
 	run(t, workspace, "add", ".")
 	run(t, workspace, "commit", "--quiet", "-m", "Show retry counts")
-	if err := os.MkdirAll(filepath.Join(control, ScreenshotsDir), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(control, contract.ScreenshotsDir), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if route != "" {
-		write(t, filepath.Join(control, RouteFile), route)
+		write(t, filepath.Join(control, contract.RouteFile), route)
 	}
 	for _, file := range files {
-		write(t, filepath.Join(control, ScreenshotsDir, file), string(pngSignature)+file)
+		write(t, filepath.Join(control, contract.ScreenshotsDir, file), string(pngSignature)+file)
 	}
 	return origin, workspace, control
 }
@@ -114,7 +116,7 @@ func TestScreenshotsReplaceTheOnesAnEarlierRunPushed(t *testing.T) {
 	origin, workspace, control := screenshotJob(t, jobsRoute, "jobs-light.png", "jobs-dark.png")
 	addScreenshots(t, workspace, control, io.Discard)
 	first := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
-	write(t, filepath.Join(control, ScreenshotsDir, "jobs-dark.png"), string(pngSignature)+"darker")
+	write(t, filepath.Join(control, contract.ScreenshotsDir, "jobs-dark.png"), string(pngSignature)+"darker")
 
 	body := addScreenshots(t, workspace, control, io.Discard)
 	second := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
@@ -134,20 +136,20 @@ func TestScreenshotsThatCannotBeShownSayWhy(t *testing.T) {
 		want  string
 	}{
 		{name: "missing", setup: func(t *testing.T, _, control string) {
-			os.Remove(filepath.Join(control, ScreenshotsDir, "jobs-dark.png"))
+			os.Remove(filepath.Join(control, contract.ScreenshotsDir, "jobs-dark.png"))
 		}, want: "the screenshot jobs-dark.png is missing"},
 		{name: "not a PNG", setup: func(t *testing.T, _, control string) {
-			write(t, filepath.Join(control, ScreenshotsDir, "jobs-dark.png"), "<svg/>")
+			write(t, filepath.Join(control, contract.ScreenshotsDir, "jobs-dark.png"), "<svg/>")
 		}, want: "the screenshot jobs-dark.png is not a PNG"},
 		{name: "a link", setup: func(t *testing.T, _, control string) {
-			path := filepath.Join(control, ScreenshotsDir, "jobs-dark.png")
+			path := filepath.Join(control, contract.ScreenshotsDir, "jobs-dark.png")
 			os.Remove(path)
-			if err := os.Symlink(filepath.Join(control, RouteFile), path); err != nil {
+			if err := os.Symlink(filepath.Join(control, contract.RouteFile), path); err != nil {
 				t.Fatal(err)
 			}
 		}, want: "the screenshot jobs-dark.png is not a regular file"},
 		{name: "too large", setup: func(t *testing.T, _, control string) {
-			write(t, filepath.Join(control, ScreenshotsDir, "jobs-dark.png"), string(pngSignature)+strings.Repeat("x", maxScreenshotBytes))
+			write(t, filepath.Join(control, contract.ScreenshotsDir, "jobs-dark.png"), string(pngSignature)+strings.Repeat("x", maxScreenshotBytes))
 		}, want: "the screenshot jobs-dark.png is larger than 5 MiB"},
 		{name: "no job", jobID: "-", want: "the step has no job ID to name their ref after"},
 		{name: "rejected", setup: func(t *testing.T, origin, _ string) {
@@ -194,7 +196,7 @@ func TestABodyWithoutScreensStaysAsItIs(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			control := t.TempDir()
 			if route != "" {
-				write(t, filepath.Join(control, RouteFile), route)
+				write(t, filepath.Join(control, contract.RouteFile), route)
 			}
 			var calls []string
 			body := AddScreenshots(t.Context(), "Body", ScreenshotOptions{Git: fakeGit("", nil, &calls), Control: control, JobID: "j_1"})
@@ -224,7 +226,7 @@ func TestRouteScreensMustBeScreenshotsAPullRequestCanShow(t *testing.T) {
 		{`{"name":"Jobs","light":"a.png","dark":"b.png","before_light":"c.png","before_dark":"a.png"}`, `route.json names the screenshot "a.png" twice`},
 	} {
 		control := t.TempDir()
-		write(t, filepath.Join(control, RouteFile), `{"playbook":"frontend","reason":"r","screens":[`+test.screens+`]}`)
+		write(t, filepath.Join(control, contract.RouteFile), `{"playbook":"frontend","reason":"r","screens":[`+test.screens+`]}`)
 		if _, err := ReadRoute(control); err == nil || err.Error() != test.want {
 			t.Errorf("screens %s: err = %v, want %s", test.screens, err, test.want)
 		}
@@ -269,10 +271,10 @@ func TestABeforeThatCannotBeShownSaysWhy(t *testing.T) {
 		want  string
 	}{
 		"missing": {func(control string) {
-			os.Remove(filepath.Join(control, ScreenshotsDir, "jobs-before-dark.png"))
+			os.Remove(filepath.Join(control, contract.ScreenshotsDir, "jobs-before-dark.png"))
 		}, `The screenshot jobs\-before\-dark\.png is missing\.`},
 		"not a PNG": {func(control string) {
-			write(t, filepath.Join(control, ScreenshotsDir, "jobs-before-light.png"), "<svg/>")
+			write(t, filepath.Join(control, contract.ScreenshotsDir, "jobs-before-light.png"), "<svg/>")
 		}, `The screenshot jobs\-before\-light\.png is not a PNG\.`},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -297,14 +299,14 @@ func TestALaterRunKeepsTheBeforeOfAnEarlierOne(t *testing.T) {
 	addScreenshots(t, workspace, control, io.Discard)
 
 	later := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(later, ScreenshotsDir), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(later, contract.ScreenshotsDir), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(later, RouteFile), `{"playbook":"frontend","reason":"r","screens":[`+
+	write(t, filepath.Join(later, contract.RouteFile), `{"playbook":"frontend","reason":"r","screens":[`+
 		`{"name":"Jobs board","light":"board-light.png","dark":"board-dark.png"},`+
 		`{"name":"Retries","light":"retries-light.png","dark":"retries-dark.png"}]}`)
 	for _, file := range []string{"board-light.png", "board-dark.png", "retries-light.png", "retries-dark.png"} {
-		write(t, filepath.Join(later, ScreenshotsDir, file), string(pngSignature)+"later "+file)
+		write(t, filepath.Join(later, contract.ScreenshotsDir, file), string(pngSignature)+"later "+file)
 	}
 	body := addScreenshots(t, workspace, later, io.Discard)
 

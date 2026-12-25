@@ -9,6 +9,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const handoffFD = 3
@@ -38,7 +39,7 @@ func openHandoff() (*handoff, error) {
 }
 
 func (h *handoff) environment() string {
-	return runnerv1.HandoffFDEnv + "=" + strconv.Itoa(handoffFD)
+	return contract.HandoffFDEnv + "=" + strconv.Itoa(handoffFD)
 }
 
 // Call ship after the step ends.

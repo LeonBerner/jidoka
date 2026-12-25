@@ -267,6 +267,11 @@ A project's workspace after its setup ran at the default branch. A runner keeps 
 into each later run of that project.
 _Avoid_: snapshot, environment, cache image
 
+**Step contract**:
+What a step and Jidoka agree on. It gives the names of the variables and files of a step, and the way to
+read a file that the step wrote. The code is in `internal/step/contract`.
+_Avoid_: step protocol, step API
+
 **Checkpoint**:
 The saved state of a run's workspace, so that a failed or gated job can resume from a step.
 _Avoid_: snapshot, save point

@@ -15,9 +15,8 @@ import (
 	"unicode/utf8"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
-
-const RouteFile = "route.json"
 
 const (
 	maxRouteReasonRunes = 300
@@ -73,7 +72,7 @@ type Route struct {
 var ErrNoRoute = errors.New("the agent wrote no route.json")
 
 func ReadRoute(control string) (Route, error) {
-	body, err := os.ReadFile(filepath.Join(control, RouteFile))
+	body, err := os.ReadFile(filepath.Join(control, contract.RouteFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return Route{}, ErrNoRoute
 	}

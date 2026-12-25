@@ -18,6 +18,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -191,7 +192,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 	command := exec.Command(args[0], args[1:]...)
 	command.Dir = directory
 	command.ExtraFiles = options.ExtraFiles
-	command.Env = append(append([]string(nil), options.Environment...), "JIDOKA_RUN_ID="+runID)
+	command.Env = append(append([]string(nil), options.Environment...), contract.RunIDEnv+"="+runID)
 	marker, err := randomID("owner", 16)
 	if err != nil {
 		return completeFailure(&result, log, runDirectory, err)
@@ -200,7 +201,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 	if err := options.Owners.add(owner.marker); err != nil {
 		return completeFailure(&result, log, runDirectory, err)
 	}
-	command.Env = append(command.Env, ownerVariable+"="+owner.marker)
+	command.Env = append(command.Env, contract.ProcessOwnerEnv+"="+owner.marker)
 	configureProcess(command, owner.user)
 
 	stdinReader, stdinWriter, err := os.Pipe()

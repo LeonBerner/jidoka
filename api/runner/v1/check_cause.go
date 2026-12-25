@@ -8,14 +8,6 @@ import (
 	"unicode/utf8"
 )
 
-// CheckCauseFile is where the agent of a run sent to fix a failed check says why
-// the check failed, in the control directory.
-const CheckCauseFile = "check-cause.json"
-
-// FailedCheckEnv names, to a run's steps, the failed check PR Steward sent the
-// run to fix. A run with none does not have it.
-const FailedCheckEnv = "JIDOKA_FAILED_CHECK"
-
 // The causes a run's agent may give for a failed check.
 const (
 	// CauseRegression is a failure the change caused, which the run fixes.
@@ -39,7 +31,7 @@ const (
 )
 
 // CheckCause is why a failed check failed, as the agent of the run sent to fix
-// it said in CheckCauseFile.
+// it said in check-cause.json.
 type CheckCause struct {
 	Cause string `json:"cause"`
 	// Evidence says, in a sentence, what shows the cause.
