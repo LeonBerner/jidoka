@@ -108,8 +108,8 @@ func (o *origins) text(r *http.Request) (client, peer string) {
 	return addrText(from), addrText(sender)
 }
 
-func (s *Server) clientIP(r *http.Request) string {
-	client, _ := s.origins.text(r)
+func (a authenticator) clientIP(r *http.Request) string {
+	client, _ := a.origins.text(r)
 	return client
 }
 
@@ -185,9 +185,9 @@ var retryAfter = strconv.Itoa(int(identity.SignInInterval.Seconds()))
 
 var errTooManyAttempts = errors.New("too many attempts; try again shortly")
 
-func (s *Server) allowSignIn(ctx context.Context, r *http.Request) error {
-	client, _ := s.origins.of(r)
-	allowed, err := s.identity.AllowSignIn(ctx, config.Unmap(client))
+func (a authenticator) allowSignIn(ctx context.Context, r *http.Request) error {
+	client, _ := a.origins.of(r)
+	allowed, err := a.identity.AllowSignIn(ctx, config.Unmap(client))
 	if err != nil {
 		return err
 	}

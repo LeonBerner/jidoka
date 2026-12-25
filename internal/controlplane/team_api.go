@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -18,11 +19,17 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-type teamAPI struct{ server *Server }
+type teamAPI struct {
+	current   *current
+	identity  *identity.Store
+	auditLog  *apicall.AuditLog
+	github    *http.Client
+	githubAPI string
+}
 
-func (s *Server) inviteURL(secret string) string {
+func (a teamAPI) inviteURL(secret string) string {
 	path := "/#/invite#" + secret
-	if pub := strings.TrimRight(s.state().config.Server.PublicURL, "/"); pub != "" {
+	if pub := strings.TrimRight(a.current.state.Load().config.Server.PublicURL, "/"); pub != "" {
 		return pub + path
 	}
 	return path
@@ -78,11 +85,11 @@ func inviteMessage(invite identity.Invite) *jidokav1.Invite {
 }
 
 func (a teamAPI) ListMembers(ctx context.Context, _ *connect.Request[jidokav1.ListMembersRequest]) (*connect.Response[jidokav1.ListMembersResponse], error) {
-	users, err := a.server.identity.ListUsers(ctx)
+	users, err := a.identity.ListUsers(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	response := &jidokav1.ListMembersResponse{LinkableHosts: linkableHosts(a.server.state().live.Forges)}
+	response := &jidokav1.ListMembersResponse{LinkableHosts: linkableHosts(a.current.Settings().Forges)}
 	for _, user := range users {
 		response.Members = append(response.Members, memberMessage(user))
 	}
@@ -103,7 +110,7 @@ func (a teamAPI) UpdateMember(ctx context.Context, request *connect.Request[jido
 		}
 		role = &name
 	}
-	updated, err := a.server.identity.UpdateUser(ctx, msg.Id, role, msg.Disabled)
+	updated, err := a.identity.UpdateUser(ctx, msg.Id, role, msg.Disabled)
 	switch {
 	case errors.Is(err, identity.ErrNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("member not found"))
@@ -111,20 +118,20 @@ func (a teamAPI) UpdateMember(ctx context.Context, request *connect.Request[jido
 		return nil, apicall.Error(err)
 	}
 	if role != nil {
-		a.server.auditLog.Succeeded(ctx, request, "member.role_changed", updated.ID, slog.String("role", updated.Role))
+		a.auditLog.Succeeded(ctx, request, "member.role_changed", updated.ID, slog.String("role", updated.Role))
 	}
 	if msg.Disabled != nil {
 		action := "member.enabled"
 		if *msg.Disabled {
 			action = "member.disabled"
 		}
-		a.server.auditLog.Succeeded(ctx, request, action, updated.ID)
+		a.auditLog.Succeeded(ctx, request, action, updated.ID)
 	}
 	return connect.NewResponse(&jidokav1.UpdateMemberResponse{Member: memberMessage(updated)}), nil
 }
 
 func (a teamAPI) ListInvites(ctx context.Context, _ *connect.Request[jidokav1.ListInvitesRequest]) (*connect.Response[jidokav1.ListInvitesResponse], error) {
-	invites, err := a.server.identity.ListPendingInvites(ctx)
+	invites, err := a.identity.ListPendingInvites(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -137,7 +144,7 @@ func (a teamAPI) ListInvites(ctx context.Context, _ *connect.Request[jidokav1.Li
 }
 
 func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[jidokav1.CreateInviteRequest]) (*connect.Response[jidokav1.CreateInviteResponse], error) {
-	s, msg := a.server, request.Msg
+	msg := request.Msg
 	role, ok := userRoles.name(msg.Role)
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("role must be admin, member, or viewer"))
@@ -148,7 +155,7 @@ func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[jido
 	var account identity.GitHubAccount
 	if strings.TrimSpace(msg.GithubLogin) != "" {
 		var err error
-		account, err = identity.FindGitHubAccount(ctx, s.oauthHTTPClient, s.githubAPIBase, msg.GithubLogin)
+		account, err = identity.FindGitHubAccount(ctx, a.github, a.githubAPI, msg.GithubLogin)
 		if errors.Is(err, identity.ErrNoGitHubAccount) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
@@ -156,7 +163,7 @@ func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[jido
 			return nil, connect.NewError(connect.CodeUnavailable, err)
 		}
 	}
-	invite, secret, err := s.identity.CreateInvite(ctx, role, account, msg.Email, createdBy)
+	invite, secret, err := a.identity.CreateInvite(ctx, role, account, msg.Email, createdBy)
 	if errors.Is(err, identity.ErrInviteConflict) {
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("a member matching this target already exists; update or re-enable them in Settings → Team"))
 	}
@@ -167,40 +174,38 @@ func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[jido
 	if invite.GitHubLogin == "" {
 		target = invite.Email
 	}
-	s.auditLog.Succeeded(ctx, request, "invite.created", invite.ID, slog.String("role", invite.Role), slog.String("invite_target", target))
-	reply := connect.NewResponse(&jidokav1.CreateInviteResponse{Invite: inviteMessage(invite), InviteUrl: s.inviteURL(secret)})
+	a.auditLog.Succeeded(ctx, request, "invite.created", invite.ID, slog.String("role", invite.Role), slog.String("invite_target", target))
+	reply := connect.NewResponse(&jidokav1.CreateInviteResponse{Invite: inviteMessage(invite), InviteUrl: a.inviteURL(secret)})
 	return reply, nil
 }
 
 func (a teamAPI) RegenerateInvite(ctx context.Context, request *connect.Request[jidokav1.RegenerateInviteRequest]) (*connect.Response[jidokav1.RegenerateInviteResponse], error) {
-	s := a.server
-	invite, secret, err := s.identity.RegenerateInvite(ctx, request.Msg.Id)
+	invite, secret, err := a.identity.RegenerateInvite(ctx, request.Msg.Id)
 	if errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("invite not found"))
 	}
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	s.auditLog.Succeeded(ctx, request, "invite.regenerated", invite.ID)
-	reply := connect.NewResponse(&jidokav1.RegenerateInviteResponse{Invite: inviteMessage(invite), InviteUrl: s.inviteURL(secret)})
+	a.auditLog.Succeeded(ctx, request, "invite.regenerated", invite.ID)
+	reply := connect.NewResponse(&jidokav1.RegenerateInviteResponse{Invite: inviteMessage(invite), InviteUrl: a.inviteURL(secret)})
 	return reply, nil
 }
 
 func (a teamAPI) RevokeInvite(ctx context.Context, request *connect.Request[jidokav1.RevokeInviteRequest]) (*connect.Response[jidokav1.RevokeInviteResponse], error) {
-	s := a.server
 	id := request.Msg.Id
-	if err := s.identity.RevokeInvite(ctx, id); errors.Is(err, identity.ErrNotFound) {
+	if err := a.identity.RevokeInvite(ctx, id); errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("invite not found"))
 	} else if err != nil {
 		return nil, apicall.Error(err)
 	}
-	s.auditLog.Succeeded(ctx, request, "invite.revoked", id)
+	a.auditLog.Succeeded(ctx, request, "invite.revoked", id)
 	return connect.NewResponse(&jidokav1.RevokeInviteResponse{}), nil
 }
 
 func (a teamAPI) LinkForgeAccount(ctx context.Context, request *connect.Request[jidokav1.LinkForgeAccountRequest]) (*connect.Response[jidokav1.LinkForgeAccountResponse], error) {
-	s, msg := a.server, request.Msg
-	host, err := linkableForge(s.state().live.Forges, msg.Host)
+	msg := request.Msg
+	host, err := linkableForge(a.current.Settings().Forges, msg.Host)
 	if err != nil {
 		return nil, err
 	}
@@ -215,7 +220,7 @@ func (a teamAPI) LinkForgeAccount(ctx context.Context, request *connect.Request[
 	case err != nil:
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s refused to look up %q: %w", msg.Host, login, err))
 	}
-	linked, err := s.identity.LinkForgeAccount(ctx, msg.MemberId, identity.ForgeAccount{Host: msg.Host, ID: found.ID, Login: found.Login})
+	linked, err := a.identity.LinkForgeAccount(ctx, msg.MemberId, identity.ForgeAccount{Host: msg.Host, ID: found.ID, Login: found.Login})
 	switch {
 	case errors.Is(err, identity.ErrNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("member not found"))
@@ -224,13 +229,13 @@ func (a teamAPI) LinkForgeAccount(ctx context.Context, request *connect.Request[
 	case err != nil:
 		return nil, apicall.Error(err)
 	}
-	s.auditLog.Succeeded(ctx, request, "member.account_linked", linked.ID, slog.String("host", msg.Host), slog.String("account_id", found.ID), slog.String("login", found.Login))
+	a.auditLog.Succeeded(ctx, request, "member.account_linked", linked.ID, slog.String("host", msg.Host), slog.String("account_id", found.ID), slog.String("login", found.Login))
 	return connect.NewResponse(&jidokav1.LinkForgeAccountResponse{Member: memberMessage(linked)}), nil
 }
 
 func (a teamAPI) UnlinkForgeAccount(ctx context.Context, request *connect.Request[jidokav1.UnlinkForgeAccountRequest]) (*connect.Response[jidokav1.UnlinkForgeAccountResponse], error) {
-	s, msg := a.server, request.Msg
-	unlinked, err := s.identity.UnlinkForgeAccount(ctx, msg.MemberId, msg.Host)
+	msg := request.Msg
+	unlinked, err := a.identity.UnlinkForgeAccount(ctx, msg.MemberId, msg.Host)
 	switch {
 	case errors.Is(err, identity.ErrSignInAccount):
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
@@ -239,6 +244,6 @@ func (a teamAPI) UnlinkForgeAccount(ctx context.Context, request *connect.Reques
 	case err != nil:
 		return nil, apicall.Error(err)
 	}
-	s.auditLog.Succeeded(ctx, request, "member.account_unlinked", unlinked.ID, slog.String("host", msg.Host))
+	a.auditLog.Succeeded(ctx, request, "member.account_unlinked", unlinked.ID, slog.String("host", msg.Host))
 	return connect.NewResponse(&jidokav1.UnlinkForgeAccountResponse{Member: memberMessage(unlinked)}), nil
 }

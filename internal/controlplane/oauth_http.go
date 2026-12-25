@@ -59,7 +59,7 @@ func sanitizeReturnTo(raw string) string {
 
 func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 	cfg := s.state().config
-	if err := s.allowSignIn(r.Context(), r); err != nil {
+	if err := s.auth.allowSignIn(r.Context(), r); err != nil {
 		s.writeSignInRefusal(w, r, err)
 		return
 	}
@@ -91,7 +91,7 @@ func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
-	http.SetCookie(w, s.cookie(oauthCookie, r, cookieSecret, identity.OAuthTransactionTTL))
+	http.SetCookie(w, s.auth.cookie(oauthCookie, r, cookieSecret, identity.OAuthTransactionTTL))
 
 	params := url.Values{
 		"client_id":             {cfg.Auth.GitHub.ClientID},
@@ -106,7 +106,7 @@ func (s *Server) githubOAuthStart(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	cfg := s.state().config
-	if err := s.allowSignIn(r.Context(), r); err != nil {
+	if err := s.auth.allowSignIn(r.Context(), r); err != nil {
 		s.writeSignInRefusal(w, r, err)
 		return
 	}
@@ -115,7 +115,7 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cookieSecret, hasCookie := readCookie(oauthCookie, cfg, r)
-	http.SetCookie(w, s.cookie(oauthCookie, r, "", -time.Second))
+	http.SetCookie(w, s.auth.cookie(oauthCookie, r, "", -time.Second))
 
 	if errParam := strings.TrimSpace(r.URL.Query().Get("error")); errParam != "" {
 		if hasCookie {
@@ -172,12 +172,12 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sessionSecret, _, err := s.identity.CreateUserSession(r.Context(), resolved.User.ID, r.UserAgent(), s.clientIP(r))
+	sessionSecret, _, err := s.identity.CreateUserSession(r.Context(), resolved.User.ID, r.UserAgent(), s.auth.clientIP(r))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, s.internal(r.URL.Path, err))
 		return
 	}
-	http.SetCookie(w, s.cookie(sessionCookie, r, sessionSecret, sessionMaxAge))
+	http.SetCookie(w, s.auth.cookie(sessionCookie, r, sessionSecret, sessionMaxAge))
 
 	switch resolved.Outcome {
 	case "bootstrapped":

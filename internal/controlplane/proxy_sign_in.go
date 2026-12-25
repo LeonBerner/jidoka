@@ -100,13 +100,13 @@ func (r proxyRefusal) Error() string { return r.text }
 // A person who is not a member, or is turned off, is refused even when the
 // browser holds a session. On a shared browser, that session can be someone
 // else's.
-func (s *Server) proxyMember(r *http.Request, claim proxyClaim) (Principal, int, error) {
-	user, refusal, err := s.findProxyMember(r.Context(), s.state().config.Auth, claim)
+func (a authenticator) proxyMember(r *http.Request, claim proxyClaim) (Principal, int, error) {
+	user, refusal, err := a.findProxyMember(r.Context(), a.current.state.Load().config.Auth, claim)
 	if err != nil {
 		return Principal{}, http.StatusInternalServerError, err
 	}
 	if refusal.reason != "" {
-		s.auditLog.Record(r, "auth.login.denied", user.ID, user.GitHubLogin(), "proxy:"+claimText(claim), "denied", slog.String("method", authMethodProxy), slog.String("reason", refusal.reason))
+		a.auditLog.Record(r, "auth.login.denied", user.ID, user.GitHubLogin(), "proxy:"+claimText(claim), "denied", slog.String("method", authMethodProxy), slog.String("reason", refusal.reason))
 		return Principal{}, http.StatusForbidden, refusal
 	}
 	return Principal{
@@ -122,7 +122,7 @@ func (s *Server) proxyMember(r *http.Request, claim proxyClaim) (Principal, int,
 	}, 0, nil
 }
 
-func (s *Server) findProxyMember(ctx context.Context, auth config.Auth, claim proxyClaim) (identity.User, proxyRefusal, error) {
+func (a authenticator) findProxyMember(ctx context.Context, auth config.Auth, claim proxyClaim) (identity.User, proxyRefusal, error) {
 	proxy := auth.Proxy
 	if len(claim) != 1 {
 		return identity.User{}, proxyRefusal{"several_values", fmt.Sprintf("The proxy in front of Jidoka named %d people in %s, so Jidoka signs in nobody. The proxy must set that header, not add to it.", len(claim), proxy.Header)}, nil
@@ -135,9 +135,9 @@ func (s *Server) findProxyMember(ctx context.Context, auth config.Auth, claim pr
 	var err error
 	switch proxy.Match {
 	case config.MatchEmail:
-		user, err = s.identity.UserByEmail(ctx, value)
+		user, err = a.identity.UserByEmail(ctx, value)
 	default:
-		user, err = s.identity.UserByAccount(ctx, identity.GitHubHost, value)
+		user, err = a.identity.UserByAccount(ctx, identity.GitHubHost, value)
 	}
 	switch {
 	case errors.Is(err, identity.ErrNotFound):

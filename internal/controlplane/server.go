@@ -97,7 +97,7 @@ type Server struct {
 	gauges               queueGauges
 	served               *served
 	calls                calls
-	origins              *origins
+	auth                 authenticator
 }
 
 func (s *Server) state() *serverState { return s.current.state.Load() }
@@ -267,7 +267,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		runnerBackstop:       outside.intervals.Runners,
 		sendTimeout:          defaultSendTimeout,
 		current:              now,
-		origins:              from,
+		auth:                 authenticator{current: now, identity: stores.Identity, origins: from, auditLog: audit},
 		states:               states,
 		store:                store,
 		runs:                 stores.Runs,
