@@ -13,7 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/spf13/cobra"
 )
 
@@ -28,7 +28,7 @@ func openDatabase(options *commandOptions) (*database.DB, error) {
 }
 
 func identityOn(db *database.DB) *identity.Store {
-	return identity.New(db, fleet.New(db, runstore.New(db)))
+	return identity.New(db, fleet.New(db, jobstore.New(db)))
 }
 
 func createForgeToken(ctx context.Context, store *identity.Store, name string, read []string, owner string) (string, error) {

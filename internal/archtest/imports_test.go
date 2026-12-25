@@ -44,7 +44,6 @@ var cores = []string{
 var controlPlane = []string{
 	"internal/jobs",
 	"internal/runs",
-	"internal/runs/store/...",
 	"internal/controlplane/...",
 	"internal/apicall",
 	"internal/engine/...",
@@ -120,7 +119,7 @@ var rules = []rule{
 		why:     "a module records through the metrics port, and only the control plane, which serves the metrics listener, picks the adapter",
 	},
 	{
-		from:    []string{"internal/database/...", "internal/engine/...", "internal/fleet/...", "internal/identity/...", "internal/jobs/store/...", "internal/runs/store/...", "internal/sources/..."},
+		from:    []string{"internal/database/...", "internal/engine/...", "internal/fleet/...", "internal/identity/...", "internal/jobs/store/...", "internal/sources/..."},
 		mustNot: []string{"internal/config"},
 		why:     "settings come in as values, so only the code that reads or connects them knows config.yaml (docs/adr/0035)",
 	},
@@ -175,14 +174,9 @@ var rules = []rule{
 		why:     "the factory owns the automations, projects and factory_snapshots tables and reaches run data only through an interface it defines; examples and skills only embed the files it ships",
 	},
 	{
-		from:    []string{"internal/runs/store/..."},
-		mayOnly: append(append([]string{"internal/database/...", "internal/runs/store/..."}, shared...), "internal/runs"),
-		why:     "the runs store owns the run tables and knows no job: it reads the run lifecycle, and the module that owns the jobs calls it",
-	},
-	{
 		from:    []string{"internal/jobs/store/..."},
-		mayOnly: append(append([]string{"api/events/v1", "internal/database/...", "internal/jobs/store/...", "internal/runs/store/..."}, shared...), cores...),
-		why:     "the jobs store records what the lifecycles decide and never decides itself, and reaches runs through the runs store",
+		mayOnly: append(append([]string{"api/events/v1", "internal/database/...", "internal/jobs/store/..."}, shared...), cores...),
+		why:     "the jobs store owns the tables of jobs and runs, records what the lifecycles decide and never decides itself",
 	},
 	{
 		from:    []string{"internal/jobs/access"},
@@ -196,8 +190,8 @@ var rules = []rule{
 	},
 	{
 		from:    []string{"internal/insights/..."},
-		mayOnly: append(append([]string{"internal/insights/...", "internal/jobs/store/...", "internal/runs/store/..."}, shared...), cores...),
-		why:     "insights owns no table: it reads facts from the jobs store and the runs store and joins them itself, so it holds no SQL and never imports the database",
+		mayOnly: append(append([]string{"internal/insights/...", "internal/jobs/store/..."}, shared...), cores...),
+		why:     "insights owns no table: it reads facts from the jobs store and joins them itself, so it holds no SQL and never imports the database",
 	},
 
 	{
@@ -207,7 +201,7 @@ var rules = []rule{
 	},
 	{
 		from:    []string{"internal/apicall"},
-		mayOnly: []string{"internal/engine", "internal/factory", "internal/fleet", "internal/identity", "internal/jobs", "internal/jobs/access", "internal/jobs/store", "internal/runs/store", "internal/sources"},
+		mayOnly: []string{"internal/engine", "internal/factory", "internal/fleet", "internal/identity", "internal/jobs", "internal/jobs/access", "internal/jobs/store", "internal/sources"},
 		why:     "a handler of a feature uses it and may not import the server, so it knows the errors and the access rules of the core, and no handler",
 	},
 	{

@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -106,7 +105,7 @@ func (e *Engine) refusedForBudget(ctx context.Context, runID string, job jobstor
 
 func (e *Engine) refuseOverBudget(ctx context.Context, runID string, over *runnerv1.OverBudget) error {
 	ended := jobs.RunEnded{Refused: "Over budget.", OverBudget: over}
-	job, moved, err := e.Store.CompleteRun(ctx, runstore.Completion{RunID: runID, Status: runs.Failed}, ended, nil, nil)
+	job, moved, err := e.Store.CompleteRun(ctx, jobstore.Completion{RunID: runID, Status: runs.Failed}, ended, nil, nil)
 	if moved {
 		e.changed(job.ID)
 	}

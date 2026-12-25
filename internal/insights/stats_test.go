@@ -11,7 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -27,7 +26,7 @@ func timedRun(t *testing.T, store fixture, at *time.Time, job jobstore.Job, stat
 	}
 	*at = at.Add(time.Duration(runMinutes) * time.Minute)
 	tokens := int64(10)
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: status, Tokens: &tokens}, jobstest.EndedAs(state), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), jobstore.Completion{RunID: claim.Run.ID, Status: status, Tokens: &tokens}, jobstest.EndedAs(state), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -99,11 +98,11 @@ func TestStatsLeaveAGatePauseOutOfTheSuccessRate(t *testing.T) {
 	if _, err := store.QueueRun(t.Context(), waiting.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, now.Add(time.Hour), func(_ runstore.Run, candidate jobstore.Job) bool { return candidate.ID == waiting.ID }, nil)
+	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, now.Add(time.Hour), func(_ jobstore.Run, candidate jobstore.Job) bool { return candidate.ID == waiting.ID }, nil)
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Waiting}, jobstest.EndedAs(jobs.Waiting), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), jobstore.Completion{RunID: claim.Run.ID, Status: runs.Waiting}, jobstest.EndedAs(jobs.Waiting), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -148,7 +147,7 @@ func runWithStatus(t *testing.T, store fixture, job jobstore.Job, status runs.St
 			cost = &spent.USD
 		}
 	}
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: status, Tokens: &spent.Tokens, Cost: cost, Stages: stages}, end.Ended(), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), jobstore.Completion{RunID: claim.Run.ID, Status: status, Tokens: &spent.Tokens, Cost: cost, Stages: stages}, end.Ended(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }

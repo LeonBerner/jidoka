@@ -10,7 +10,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestParentJobIDMergeSHAAndChildJobs(t *testing.T) {
@@ -123,7 +122,7 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		claim := claimRun(t, store, parent)
 
 		wantVars := map[string]string{"environment": "staging", "region": "us-east-1"}
-		_, transitioned, err := store.CompleteRun(ctx, runstore.Completion{
+		_, transitioned, err := store.CompleteRun(ctx, Completion{
 			RunID:  claim.Run.ID,
 			Status: runs.Succeeded,
 		}, jobs.RunEnded{

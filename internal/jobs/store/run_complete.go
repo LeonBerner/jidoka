@@ -1,4 +1,4 @@
-package runstore
+package jobstore
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 type Completion struct {
@@ -71,8 +71,8 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 	}
 	params := sqlitedb.FinishRunParams{
 		Status:     string(c.Status),
-		Tokens:     nullInt(c.Tokens),
-		Cost:       nullFloat(c.Cost),
+		Tokens:     optionalInt(c.Tokens),
+		Cost:       optionalFloat(c.Cost),
 		Report:     report,
 		FailedStep: c.FailedStep,
 		EndedAt:    stamp(now),
@@ -161,9 +161,9 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 			Kind:           stage.Kind,
 			State:          stage.State,
 			Outcome:        stage.Outcome,
-			Tokens:         nullInt(stage.Tokens),
-			Cost:           nullFloat(stage.Cost),
-			CostUnknown:    boolToInt(stage.CostUnknown),
+			Tokens:         optionalInt(stage.Tokens),
+			Cost:           optionalFloat(stage.Cost),
+			CostUnknown:    flag(stage.CostUnknown),
 			DurationMillis: stage.DurationMillis,
 			Error:          stage.Error,
 			Agents:         agents,
@@ -175,14 +175,14 @@ func (s *Store) Finish(ctx context.Context, tx *sql.Tx, c Completion, now time.T
 	return nil
 }
 
-func nullInt(value *int64) sql.NullInt64 {
+func optionalInt(value *int64) sql.NullInt64 {
 	if value == nil {
 		return sql.NullInt64{}
 	}
 	return sql.NullInt64{Int64: *value, Valid: true}
 }
 
-func nullFloat(value *float64) sql.NullFloat64 {
+func optionalFloat(value *float64) sql.NullFloat64 {
 	if value == nil {
 		return sql.NullFloat64{}
 	}

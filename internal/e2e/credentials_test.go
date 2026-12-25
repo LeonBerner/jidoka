@@ -77,7 +77,7 @@ echo '{"type":"result","subtype":"success","num_turns":1,"duration_ms":1,"total_
 	if err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
-	page, err := s.runs.Events(t.Context(), history[0].ID, 0)
+	page, err := s.runs.RunEvents(t.Context(), history[0].ID, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

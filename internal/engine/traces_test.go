@@ -18,7 +18,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
@@ -297,11 +296,10 @@ func TestAJobMadeWithoutTracingSendsNothing(t *testing.T) {
 
 func TestATraceRowForARunThatIsGoneIsDropped(t *testing.T) {
 	db := databasetest.OpenSQLite(t)
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
+	store := jobstore.New(db)
 	exporter := &recordingExporter{}
 	e := engine.New(engine.Options{
-		Store: store, Runs: runStore, Snapshots: factory.NewStore(db, store), Traces: exporter,
+		Store: store, Runs: store, Snapshots: factory.NewStore(db, store), Traces: exporter,
 		Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
 	})
 	e.Store.SetTracing(true)

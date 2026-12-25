@@ -11,7 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type runProjects struct {
@@ -22,7 +21,7 @@ type runProjects struct {
 
 // projectsForRun gives an eval job none: the projects went on since the job it
 // replays, and may hold the very change that job planned.
-func (e *Engine) projectsForRun(ctx context.Context, job jobstore.Job, run runstore.Run) (runProjects, error) {
+func (e *Engine) projectsForRun(ctx context.Context, job jobstore.Job, run jobstore.Run) (runProjects, error) {
 	if run.Head != "" || job.Eval {
 		return runProjects{}, nil
 	}
@@ -76,7 +75,7 @@ func (e *Engine) readableProjects(ctx context.Context, job jobstore.Job) ([]stri
 	return others, &planner, nil
 }
 
-func (e *Engine) readProjects(ctx context.Context, job jobstore.Job, run runstore.Run) (runProjects, error) {
+func (e *Engine) readProjects(ctx context.Context, job jobstore.Job, run jobstore.Run) (runProjects, error) {
 	ctx, done := context.WithTimeout(ctx, homeReadTimeout)
 	defer done()
 	return e.projectsForRun(ctx, job, run)
@@ -171,7 +170,7 @@ func (e *Engine) readTokens(ctx context.Context, runID string, repos []string) m
 	return found
 }
 
-func (e *Engine) freshProjectTokens(ctx context.Context, job jobstore.Job, run runstore.Run) map[string]string {
+func (e *Engine) freshProjectTokens(ctx context.Context, job jobstore.Job, run jobstore.Run) map[string]string {
 	reach, err := e.projectsForRun(ctx, job, run)
 	if err != nil {
 		fmt.Fprintf(e.Log, "jidoka: run %s gets no new tokens for the projects of %s: %v\n", run.ID, job.Repo, err)

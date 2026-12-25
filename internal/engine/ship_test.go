@@ -22,7 +22,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -703,7 +702,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	}
 	github := forgetest.New()
 	github.SetPull("owner/repo", pull)
-	makeEngine := func(store *jobstore.Store, runs *runstore.Store) *engine.Engine {
+	makeEngine := func(store *jobstore.Store, runs *jobstore.Store) *engine.Engine {
 		e := engine.New(engine.Options{
 			Store: store,
 			Runs:  runs,
@@ -716,9 +715,8 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runs1 := runstore.New(store1DB)
-	store1 := jobstore.New(store1DB, runs1)
-	e1 := makeEngine(store1, runs1)
+	store1 := jobstore.New(store1DB)
+	e1 := makeEngine(store1, store1)
 	job := newJob(t, e1, jobstore.NewJob{})
 	github.SetPR("owner/repo", job.Branch(), &forge.PR{Number: 42})
 	run1 := assignRun(t, e1)
@@ -740,10 +738,9 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runs2 := runstore.New(store2DB)
-	store2 := jobstore.New(store2DB, runs2)
+	store2 := jobstore.New(store2DB)
 	defer store2DB.Close()
-	e2 := makeEngine(store2, runs2)
+	e2 := makeEngine(store2, store2)
 
 	checkPRs(t, e2)
 	got := jobOf(t, e2, job.ID)
@@ -845,7 +842,7 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 		t.Fatalf("claimed job %s, want the newer schedule job %s", secondRun.JobID, second.ID)
 	}
 	finished := runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to do"}
-	if _, _, err := e.Store.CompleteRun(t.Context(), runstore.Completion{RunID: secondRun.RunID, Status: runs.Succeeded, Report: &finished}, jobs.RunEnded{Report: &finished}, nil, nil); err != nil {
+	if _, _, err := e.Store.CompleteRun(t.Context(), jobstore.Completion{RunID: secondRun.RunID, Status: runs.Succeeded, Report: &finished}, jobs.RunEnded{Report: &finished}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	checkPRs(t, e)

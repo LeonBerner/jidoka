@@ -20,7 +20,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -37,8 +36,7 @@ type onMergeTestEnv struct {
 func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
+	store := jobstore.New(db)
 
 	fac := &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
@@ -136,7 +134,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	env.forge.SetPull("owner/repo", env.pull)
 	env.eng = engine.New(engine.Options{
 		Store:     store,
-		Runs:      runStore,
+		Runs:      store,
 		PublicURL: "https://jidoka.example.com",
 		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
 			return intake.Trigger(ctx, req)
@@ -658,8 +656,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testing.T) {
 	ctx := t.Context()
 	db := databasetest.OpenSQLite(t)
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
+	store := jobstore.New(db)
 
 	fac := &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
@@ -723,7 +720,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	const sha = "def1111111111111111111111111111111111111"
 	eng := engine.New(engine.Options{
 		Store: store,
-		Runs:  runStore,
+		Runs:  store,
 		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
 			tk, created, err := intake.Trigger(ctx, req)
 			if errors.Is(err, sources.ErrInvalidRequest) {

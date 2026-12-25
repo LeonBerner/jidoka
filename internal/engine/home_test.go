@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 var homeCommit, laterHome = strings.Repeat("a", 40), strings.Repeat("b", 40)
@@ -31,7 +30,7 @@ func withHome(e *engine.Engine) *forgetest.Forge {
 	return fake
 }
 
-func homeOfRun(t *testing.T, e *engine.Engine, runID string) runstore.Home {
+func homeOfRun(t *testing.T, e *engine.Engine, runID string) jobstore.Home {
 	t.Helper()
 	run, err := e.Runs.Get(t.Context(), runID)
 	if err != nil {
@@ -49,7 +48,7 @@ func TestARunGetsItsProjectsHomeAtOneCommitWithATokenThatReadsItAlone(t *testing
 	if len(run.Read) != 1 || run.Read[0] != want || run.ForgeToken != "writes owner/repo" {
 		t.Fatalf("read = %+v, token = %q; want %+v and the job's own token", run.Read, run.ForgeToken, want)
 	}
-	if got := homeOfRun(t, e, run.RunID); got != (runstore.Home{Repo: "owner/home", SHA: homeCommit}) {
+	if got := homeOfRun(t, e, run.RunID); got != (jobstore.Home{Repo: "owner/home", SHA: homeCommit}) {
 		t.Fatalf("the run records %+v", got)
 	}
 	asked := false
@@ -190,7 +189,7 @@ func TestAnEvalJobReadsTheCommitItsOriginalReadAndAMergeGateRunNone(t *testing.T
 		}
 		opened(t, e, run)
 		gate := assignRun(t, e)
-		if gate.HeadSHA != "sha1" || gate.Read != nil || homeOfRun(t, e, gate.RunID) != (runstore.Home{}) {
+		if gate.HeadSHA != "sha1" || gate.Read != nil || homeOfRun(t, e, gate.RunID) != (jobstore.Home{}) {
 			t.Fatalf("the merge gate run at %q reads %+v", gate.HeadSHA, gate.Read)
 		}
 	}

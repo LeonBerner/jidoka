@@ -6,7 +6,7 @@ diff --git a/internal/engine/merge_gate.go b/internal/engine/merge_gate.go
 +++ b/internal/engine/merge_gate.go
 @@ -20,7 +20,7 @@
  // none.
- func runPart(pipeline factory.Pipeline, run runstore.Run) (factory.Pipeline, bool) {
+ func runPart(pipeline factory.Pipeline, run jobstore.Run) (factory.Pipeline, bool) {
  	if run.Head == "" {
 -		return pipeline.BeforeMergeGate(), true
 +		return pipeline, true

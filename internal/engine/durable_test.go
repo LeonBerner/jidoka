@@ -21,7 +21,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func (d durableDatabase) engine(t *testing.T) *engine.Engine {
@@ -31,13 +30,12 @@ func (d durableDatabase) engine(t *testing.T) *engine.Engine {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
+	store := jobstore.New(db)
 	return engine.New(engine.Options{
 		Store:      store,
-		Runs:       runStore,
+		Runs:       store,
 		Snapshots:  factory.NewStore(db, store),
-		Fleet:      fleet.New(db, runStore),
+		Fleet:      fleet.New(db, store),
 		PRInterval: 50 * time.Millisecond,
 		Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"default":        testPipeline(),
@@ -216,7 +214,7 @@ func TestADurableQueueTimesOutOnceAcrossARestart(t *testing.T) {
 	d := db.durable(t, e)
 	stop := lead(t, d)
 	job := startDurableJob(t, d, "queued-briefly")
-	var run runstore.Run
+	var run jobstore.Run
 	within(t, "the job's run to be queued", func() bool {
 		found, queued, err := e.Runs.QueuedFor(t.Context(), job.ID)
 		if err != nil {

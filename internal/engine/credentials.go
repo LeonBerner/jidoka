@@ -10,8 +10,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type runAccess struct {
@@ -71,7 +71,7 @@ func (e *Engine) RunToken(ctx context.Context, runID string) (runnerv1.Refreshed
 		return runnerv1.RefreshedToken{}, err
 	}
 	if run.Status != runs.Running {
-		return runnerv1.RefreshedToken{}, runstore.ErrNotActive
+		return runnerv1.RefreshedToken{}, jobstore.ErrNotActive
 	}
 	job, err := e.Store.Job(ctx, run.JobID)
 	if err != nil {

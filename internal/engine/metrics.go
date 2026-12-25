@@ -3,8 +3,8 @@ package engine
 import (
 	"time"
 
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/metrics"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // claimBuckets reach from the claim objective in docs/slo.md, 2 s, to the
@@ -38,7 +38,7 @@ func measure(meter metrics.Meter) measured {
 	}
 }
 
-func (m measured) claimed(run runstore.Run, now time.Time) {
+func (m measured) claimed(run jobstore.Run, now time.Time) {
 	if run.QueuedAt == nil {
 		return
 	}

@@ -1,4 +1,4 @@
-package runstore_test
+package jobstore
 
 import (
 	"database/sql"
@@ -13,7 +13,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type printingStep struct {
@@ -63,7 +62,7 @@ func (f *fixture) ranAndEnded(job string, steps ...printingStep) string {
 		}
 		events = events[len(batch):]
 	}
-	if err := f.finish(runstore.Completion{RunID: id, Status: runs.Succeeded}); err != nil {
+	if err := f.finish(Completion{RunID: id, Status: runs.Succeeded}); err != nil {
 		f.t.Fatal(err)
 	}
 	return id
@@ -73,7 +72,7 @@ func (f *fixture) events(runID string) []runnerv1.RunEvent {
 	f.t.Helper()
 	var all []runnerv1.RunEvent
 	for after := int64(0); ; {
-		page, err := f.store.Events(f.t.Context(), runID, after)
+		page, err := f.store.RunEvents(f.t.Context(), runID, after)
 		if err != nil {
 			f.t.Fatal(err)
 		}
@@ -94,7 +93,7 @@ func (f *fixture) events(runID string) []runnerv1.RunEvent {
 func (f *fixture) compact(limit int, protected ...string) (took int, changed int64) {
 	f.t.Helper()
 	f.tx(func(tx *sql.Tx) (err error) {
-		took, changed, err = f.store.CompactOutput(f.t.Context(), tx, runstore.Aged{Age: 7 * 24 * time.Hour, ProtectedJobs: protected}, limit)
+		took, changed, err = f.store.CompactOutput(f.t.Context(), tx, Aged{Age: 7 * 24 * time.Hour, ProtectedJobs: protected}, limit)
 		return err
 	})
 	return took, changed
@@ -104,7 +103,7 @@ func stepOutputs(events []runnerv1.RunEvent) map[string][]runnerv1.RunEvent {
 	steps := map[string][]runnerv1.RunEvent{}
 	step := ""
 	for _, event := range events {
-		if name, ok := runstore.EventStepName(event); ok {
+		if name, ok := EventStepName(event); ok {
 			step = name
 		} else if event.Type == "process.output" {
 			steps[step] = append(steps[step], event)
@@ -160,10 +159,10 @@ func TestCompactingARunKeepsTheEndOfEachStepsOutput(t *testing.T) {
 			t.Fatalf("%s has %d output events, want 1", step.name, len(events))
 		}
 		text, printed := decoded(t, events[0]), step.printed()
-		if len(text) > runstore.CompactedOutputBytes {
-			t.Fatalf("%s keeps %d bytes, more than %d", step.name, len(text), runstore.CompactedOutputBytes)
+		if len(text) > CompactedOutputBytes {
+			t.Fatalf("%s keeps %d bytes, more than %d", step.name, len(text), CompactedOutputBytes)
 		}
-		if len(printed) <= runstore.CompactedOutputBytes {
+		if len(printed) <= CompactedOutputBytes {
 			if text != printed {
 				t.Fatalf("%s kept %q, want all it printed", step.name, text)
 			}

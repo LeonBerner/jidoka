@@ -1,4 +1,4 @@
-package runstore
+package jobstore
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 type EndedRun struct {
@@ -96,10 +96,7 @@ type Totals struct {
 }
 
 func (s *Store) TotalsByJob(ctx context.Context, jobIDs []string) (map[string]Totals, error) {
-	wanted, err := names(jobIDs)
-	if err != nil {
-		return nil, err
-	}
+	wanted := names(jobIDs)
 	rows, err := s.pool.ListJobTotals(ctx, wanted)
 	if err != nil {
 		return nil, err
@@ -123,10 +120,7 @@ type JobChange struct {
 }
 
 func (s *Store) ChangesByJob(ctx context.Context, jobIDs []string) (map[string]JobChange, error) {
-	wanted, err := names(jobIDs)
-	if err != nil {
-		return nil, err
-	}
+	wanted := names(jobIDs)
 	rows, err := s.pool.ListJobChanges(ctx, wanted)
 	if err != nil {
 		return nil, err
@@ -153,10 +147,7 @@ type StartedRun struct {
 }
 
 func (s *Store) RanByJob(ctx context.Context, jobIDs []string, now time.Time) (map[string][]StartedRun, error) {
-	wanted, err := names(jobIDs)
-	if err != nil {
-		return nil, err
-	}
+	wanted := names(jobIDs)
 	rows, err := s.pool.ListStartedRuns(ctx, wanted)
 	if err != nil {
 		return nil, err

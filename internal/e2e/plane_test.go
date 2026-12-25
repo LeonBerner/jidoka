@@ -25,7 +25,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 const apiReplicasEnv = "JIDOKA_E2E_API_REPLICAS"
@@ -63,7 +62,7 @@ type process struct {
 	address  string
 	db       *database.DB
 	jobs     *jobstore.Store
-	runs     *runstore.Store
+	runs     *jobstore.Store
 	people   *identity.Store
 	stop     context.CancelFunc
 	done     chan error

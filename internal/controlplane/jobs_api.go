@@ -23,7 +23,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -406,7 +405,7 @@ func (v jobViews) jobFor(ctx context.Context, record jobstore.Job) (*jidokav1.Jo
 	return v.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(v.engine.FactoryForJob(ctx, record, history), record), members), nil
 }
 
-func anyRunning(history []runstore.Run) bool {
+func anyRunning(history []jobstore.Run) bool {
 	for _, run := range history {
 		if run.Status == runs.Running {
 			return true
@@ -501,7 +500,7 @@ func memberNames(users []identity.User) map[string]string {
 	return names
 }
 
-func runMessage(run runstore.Run) *jidokav1.Run {
+func runMessage(run jobstore.Run) *jidokav1.Run {
 	message := &jidokav1.Run{
 		Id:              run.ID,
 		State:           runStates.value(run.Status, jidokav1.RunState_RUN_STATE_UNSPECIFIED),
@@ -536,7 +535,7 @@ func runMessage(run runstore.Run) *jidokav1.Run {
 			Duration:      millis(stage.DurationMillis),
 			Error:         stage.Error,
 			Agents:        agentRefs(stage.Agents),
-			ContextTokens: runstore.ContextTokens(stage.Agents),
+			ContextTokens: jobstore.ContextTokens(stage.Agents),
 			Repeats:       toolRepeats(stage.Agents),
 		})
 	}

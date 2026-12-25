@@ -117,7 +117,7 @@ DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE job_id = sql
 -- name: DeleteJobCheckpointsExcept :exec
 DELETE FROM run_checkpoints WHERE run IN (SELECT id FROM runs WHERE job_id = sqlc.arg(job_id) AND id <> sqlc.arg(keep));
 
--- name: DeleteJobEvents :exec
+-- name: DeleteJobRunEvents :exec
 DELETE FROM run_activity_events WHERE run IN (SELECT id FROM runs WHERE job_id = sqlc.arg(job_id));
 
 -- name: DeleteJobProgress :exec

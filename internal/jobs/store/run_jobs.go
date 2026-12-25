@@ -1,11 +1,11 @@
-package runstore
+package jobstore
 
 import (
 	"context"
 	"database/sql"
 
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 // ActiveCount counts a job's queued and running runs, inside the caller's
@@ -39,7 +39,7 @@ func set(ids []string) map[string]bool {
 func (s *Store) DeleteForJob(ctx context.Context, tx *sql.Tx, jobID string) error {
 	queries := s.bind(tx)
 	for _, remove := range []func(context.Context, string) error{
-		queries.DeleteJobEvents,
+		queries.DeleteJobRunEvents,
 		queries.DeleteJobProgress,
 		queries.DeleteJobStages,
 		queries.DeleteJobPatches,

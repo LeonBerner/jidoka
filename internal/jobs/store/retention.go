@@ -7,7 +7,6 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // A job that works, waits or is in review, or has a queued or running run,
@@ -64,7 +63,7 @@ func protectedJobs(ctx context.Context, q queries) ([]string, error) {
 // freeCheckpoints locks the jobs in the order of their IDs, so two prunes never
 // wait on each other. RerunFromStep and ApproveGate also lock a job before they
 // touch its runs. So this function sees a job that just chose a checkpoint.
-func freeCheckpoints(ctx context.Context, q queries, expired []runstore.ExpiredCheckpoint) ([]string, error) {
+func freeCheckpoints(ctx context.Context, q queries, expired []ExpiredCheckpoint) ([]string, error) {
 	if len(expired) == 0 {
 		return nil, nil
 	}
@@ -108,12 +107,12 @@ func (s *Store) ApplyRetention(ctx context.Context, keep Retention) (Expired, er
 		if err != nil {
 			return err
 		}
-		pruned, err := s.runs.PruneBlobs(ctx, tx.Tx, runstore.Aged{Age: keep.Blobs, ProtectedJobs: protected})
+		pruned, err := s.PruneBlobs(ctx, tx.Tx, Aged{Age: keep.Blobs, ProtectedJobs: protected})
 		if err != nil {
 			return err
 		}
 		expired.ActivityEvents, expired.Patches, expired.Progress = pruned.ActivityEvents, pruned.Patches, pruned.Progress
-		checkpoints, err := s.runs.ExpiredCheckpoints(ctx, tx.Tx, keep.Checkpoints)
+		checkpoints, err := s.ExpiredCheckpoints(ctx, tx.Tx, keep.Checkpoints)
 		if err != nil {
 			return err
 		}
@@ -121,7 +120,7 @@ func (s *Store) ApplyRetention(ctx context.Context, keep Retention) (Expired, er
 		if err != nil {
 			return err
 		}
-		expired.Checkpoints, err = s.runs.DeleteCheckpoints(ctx, tx.Tx, free)
+		expired.Checkpoints, err = s.DeleteCheckpoints(ctx, tx.Tx, free)
 		return err
 	})
 	if err != nil {
@@ -135,7 +134,7 @@ func (s *Store) ApplyRetention(ctx context.Context, keep Retention) (Expired, er
 			if err != nil {
 				return err
 			}
-			took, changed, err = s.runs.CompactOutput(ctx, tx.Tx, runstore.Aged{Age: keep.Output, ProtectedJobs: protected}, runsPerCompaction)
+			took, changed, err = s.CompactOutput(ctx, tx.Tx, Aged{Age: keep.Output, ProtectedJobs: protected}, runsPerCompaction)
 			return err
 		})
 		if err != nil {

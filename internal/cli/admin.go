@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/spf13/cobra"
 )
 
@@ -25,7 +24,7 @@ func newAdminCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			defer db.Close()
-			store := jobstore.New(db, runstore.New(db))
+			store := jobstore.New(db)
 			var events []jobstore.ExportedEvent
 			for _, id := range ids {
 				log, err := store.ExportEvents(command.Context(), id)

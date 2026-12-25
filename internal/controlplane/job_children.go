@@ -15,7 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -23,7 +22,7 @@ type jobViews struct {
 	current  *current
 	callers  apicall.Callers
 	store    *jobstore.Store
-	runs     *runstore.Store
+	runs     *jobstore.Store
 	insights *insights.Insights
 	identity *identity.Store
 	engine   *engine.Engine
@@ -110,7 +109,7 @@ func effectiveRunsOnFrom(loaded *factory.Factory, job jobstore.Job) []string {
 	return engine.EffectiveRunsOn(pipeline, job.RunsOn)
 }
 
-func (v jobViews) pipelineStepNames(ctx context.Context, job jobstore.Job, history []runstore.Run) []string {
+func (v jobViews) pipelineStepNames(ctx context.Context, job jobstore.Job, history []jobstore.Run) []string {
 	pipeline, _ := v.engine.FactoryForJob(ctx, job, history).Pipeline(job.Agent)
 	var names []string
 	for _, step := range pipeline.Steps {

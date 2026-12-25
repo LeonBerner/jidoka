@@ -16,7 +16,6 @@ import (
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -39,8 +38,7 @@ func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
 	t.Helper()
 	github := fakegh.Install(t, "jidoka-bot")
 	db := databasetest.OpenSQLite(t)
-	runs := runstore.New(db)
-	store := jobstore.New(db, runs)
+	store := jobstore.New(db)
 	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: factory.NewStore(db, store), Live: connected(live.Settings{DefaultPipeline: "default", Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}}, "owner/repo")}, github
 }
 

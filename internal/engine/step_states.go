@@ -7,7 +7,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type StepState struct {
@@ -19,7 +18,7 @@ type StepState struct {
 
 // StepStates says how far a job is in the steps of its pipeline. Started has the
 // steps of its last run while that run has no results yet.
-func StepStates(pipeline []string, job jobstore.Job, history []runstore.Run, started []string) []StepState {
+func StepStates(pipeline []string, job jobstore.Job, history []jobstore.Run, started []string) []StepState {
 	if len(history) == 0 {
 		if len(pipeline) == 0 {
 			return nil

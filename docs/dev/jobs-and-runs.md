@@ -38,8 +38,8 @@ job from it ([ADR 0034](../adr/0034-the-jobs-row-is-the-truth.md)). Each write t
 event in the same transaction. No code updates or deletes an event, except when it deletes the whole
 job. [`api/events/v1`](../../api/events/v1/events.go) has the versioning rules of the events.
 
-Only the module that owns a table reads or writes it. The runs store knows no job, so the jobs store
-opens the transactions that change both. It calls the methods of the runs store that take a `tx`.
+Only the module that owns a table reads or writes it. A job and its runs change together, so one store,
+`internal/jobs/store`, owns the tables of both and opens each transaction that changes them.
 `internal/insights` joins jobs and runs in Go, by job ID.
 
 ## Lock order

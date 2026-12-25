@@ -14,7 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestConcurrentClaimRunNoDuplicates(t *testing.T) {
@@ -207,14 +206,14 @@ func TestConcurrentCompleteRunSingleTransition(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, transitioned, err := store.CompleteRun(ctx, runstore.Completion{
+			_, transitioned, err := store.CompleteRun(ctx, Completion{
 				RunID:  claim.Run.ID,
 				Status: runs.Succeeded,
 			}, jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Finished"}}, nil, nil)
 			switch {
 			case err == nil && transitioned:
 				succeeded.Add(1)
-			case errors.Is(err, runstore.ErrNotActive):
+			case errors.Is(err, ErrNotActive):
 				notActive.Add(1)
 			default:
 				errCh <- fmt.Errorf("unexpected result: transitioned=%v err=%v", transitioned, err)

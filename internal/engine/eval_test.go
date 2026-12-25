@@ -20,7 +20,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 const candidatePipeline = `description: The candidate.
@@ -269,9 +268,8 @@ func TestAnEvalRunWithoutItsCandidateIsRefusedNotRunWithTheCurrentFactory(t *tes
 
 func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
 	db := databasetest.OpenSQLite(t)
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
-	e := engine.New(engine.Options{Store: store, Runs: runStore, Snapshots: factory.NewStore(db, store), Live: livetest.New(live.Settings{Factory: loadSources(t, sourcesWith(quickPipeline, "rules")), RunTimeout: time.Hour, Handle: "bot-one"})})
+	store := jobstore.New(db)
+	e := engine.New(engine.Options{Store: store, Runs: store, Snapshots: factory.NewStore(db, store), Live: livetest.New(live.Settings{Factory: loadSources(t, sourcesWith(quickPipeline, "rules")), RunTimeout: time.Hour, Handle: "bot-one"})})
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "candidate rules"))
 	if err != nil {
 		t.Fatal(err)

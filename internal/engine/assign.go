@@ -11,7 +11,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -33,7 +32,7 @@ type resolved struct {
 // calls give for one run at a time.
 func (e *Engine) AssignMany(ctx context.Context, runnerName string, hello runnerv1.Hello, most int, give func(*runnerv1.RunRequest)) (int, error) {
 	memo := map[string]resolved{}
-	resolve := func(run runstore.Run) resolved {
+	resolve := func(run jobstore.Run) resolved {
 		found, ok := memo[run.FactorySnapshot]
 		if !ok {
 			found.cfg, found.fallback = e.resolveConfig(ctx, run)
@@ -42,7 +41,7 @@ func (e *Engine) AssignMany(ctx context.Context, runnerName string, hello runner
 		return found
 	}
 	asking := fleet.Runner{Labels: hello.Labels, Harnesses: hello.Harnesses, Isolation: hello.Isolation, Probed: hello.Probed}
-	accept := func(run runstore.Run, job jobstore.Job) bool {
+	accept := func(run jobstore.Run, job jobstore.Job) bool {
 		found := resolve(run)
 		// An eval run whose candidate may yet be read waits for it, unclaimed.
 		if candidateUnread(job, found.fallback) {

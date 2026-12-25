@@ -13,11 +13,15 @@ type Querier interface {
 	// Numbers the event after the job's last one. The caller holds the job, so no other
 	// append to it runs at the same time, and the primary key fails any that does.
 	AppendJobEvent(ctx context.Context, arg AppendJobEventParams) error
+	CancelQueuedRuns(ctx context.Context, arg CancelQueuedRunsParams) error
 	// Takes the oldest due rows of a kind by moving their next attempt out to claimed_until. The
 	// conditions of the subquery are repeated on the update, so two workers that read the same rows
 	// never both take one: the second finds it no longer due. A kind that is sent in order leaves a
 	// row alone while an earlier row of its job and kind is not delivered.
 	ClaimOutbox(ctx context.Context, arg ClaimOutboxParams) ([]Outbox, error)
+	// Takes a queued run, and takes none when another claim got there first.
+	ClaimRun(ctx context.Context, arg ClaimRunParams) (int64, error)
+	CountActiveRuns(ctx context.Context, arg CountActiveRunsParams) (int64, error)
 	CountFinishedJobs(ctx context.Context, arg CountFinishedJobsParams) (int64, error)
 	// The jobs a filter matches. The states are a JSON array of names, which may include running
 	// and queued, the working jobs that do and do not have a run running. An empty array matches
@@ -30,43 +34,89 @@ type Querier interface {
 	CountJobsByState(ctx context.Context, arg CountJobsByStateParams) ([]CountJobsByStateRow, error)
 	CountOtherScheduleJobs(ctx context.Context, arg CountOtherScheduleJobsParams) (int64, error)
 	CountPlaces(ctx context.Context, repo string) (int64, error)
+	CountRunningOn(ctx context.Context, arg CountRunningOnParams) (int64, error)
+	// The run IDs are a JSON array.
+	DeleteCheckpoints(ctx context.Context, runIds string) (int64, error)
+	// The sequences are a JSON array.
+	DeleteEvents(ctx context.Context, arg DeleteEventsParams) error
 	DeleteJob(ctx context.Context, id string) error
+	DeleteJobCheckpoints(ctx context.Context, jobID string) error
+	DeleteJobCheckpointsExcept(ctx context.Context, arg DeleteJobCheckpointsExceptParams) error
 	DeleteJobEntries(ctx context.Context, jobID string) error
 	DeleteJobEvents(ctx context.Context, jobID string) error
 	DeleteJobOutbox(ctx context.Context, jobID string) error
+	DeleteJobPatches(ctx context.Context, jobID string) error
+	DeleteJobProgress(ctx context.Context, jobID string) error
+	DeleteJobRunEvents(ctx context.Context, jobID string) error
+	DeleteJobRuns(ctx context.Context, jobID string) error
+	DeleteJobStages(ctx context.Context, jobID string) error
 	DeleteTouches(ctx context.Context, jobID string) error
 	// Matches only while the row is still under the worker's claim, as RetryOutbox does.
 	DropOutbox(ctx context.Context, arg DropOutboxParams) error
+	// Ends a running run whose lease ran out, and none whose runner renewed it meanwhile.
+	ExpireRun(ctx context.Context, arg ExpireRunParams) (int64, error)
 	FindActiveIssueJob(ctx context.Context, arg FindActiveIssueJobParams) (Job, error)
 	FindActiveScheduleJob(ctx context.Context, arg FindActiveScheduleJobParams) (Job, error)
+	// Ends a running run, and ends none that stopped running meanwhile.
+	FinishRun(ctx context.Context, arg FinishRunParams) (int64, error)
 	GetActiveNumberJob(ctx context.Context, arg GetActiveNumberJobParams) (Job, error)
+	GetCheckpoint(ctx context.Context, run string) (GetCheckpointRow, error)
 	GetCursor(ctx context.Context, arg GetCursorParams) (string, error)
+	GetEventBody(ctx context.Context, arg GetEventBodyParams) (string, error)
+	// What the oldest of a job's runs that read a home repository got.
+	GetFirstRunHome(ctx context.Context, jobID string) (GetFirstRunHomeRow, error)
 	GetJob(ctx context.Context, id string) (Job, error)
 	GetKeyedEntryJob(ctx context.Context, sourceKey string) (string, error)
+	GetLastEventSequence(ctx context.Context, run string) (int64, error)
 	GetLatestEntryBody(ctx context.Context, arg GetLatestEntryBodyParams) (string, error)
+	GetLatestRun(ctx context.Context, jobID string) (GetLatestRunRow, error)
 	GetLatestSourceJob(ctx context.Context, source string) (Job, error)
 	// The rows of each kind not yet delivered, and the earliest time one of them became due by now,
 	// empty when none is due. It reads only idx_outbox_due.
 	GetOutboxBacklog(ctx context.Context, now string) ([]GetOutboxBacklogRow, error)
+	GetPatch(ctx context.Context, run string) ([]byte, error)
+	GetProgress(ctx context.Context, run string) (GetProgressRow, error)
+	GetQueueStats(ctx context.Context, status string) (GetQueueStatsRow, error)
+	// Has the columns of GetRun. A job has at most one queued run.
+	GetQueuedRun(ctx context.Context, arg GetQueuedRunParams) (GetQueuedRunRow, error)
 	GetRequestKey(ctx context.Context, arg GetRequestKeyParams) (sql.NullString, error)
+	GetRun(ctx context.Context, id string) (GetRunRow, error)
+	GetRunJob(ctx context.Context, id string) (string, error)
+	InsertCheckpoint(ctx context.Context, arg InsertCheckpointParams) error
 	InsertEntry(ctx context.Context, arg InsertEntryParams) error
+	InsertEvent(ctx context.Context, arg InsertEventParams) error
 	InsertJob(ctx context.Context, arg InsertJobParams) error
 	// A row whose key is there already is the same effect written again, so it adds none.
 	InsertOutbox(ctx context.Context, arg InsertOutboxParams) error
+	InsertPatch(ctx context.Context, arg InsertPatchParams) error
+	InsertRun(ctx context.Context, arg InsertRunParams) error
+	InsertStage(ctx context.Context, arg InsertStageParams) error
 	InsertTouch(ctx context.Context, arg InsertTouchParams) error
 	LastJobEventSeq(ctx context.Context, jobID string) (int64, error)
 	ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) ([]Job, error)
 	ListChildJobs(ctx context.Context, parentJobID string) ([]Job, error)
+	// The stages of the runs ListEndedRuns lists, in the same order.
+	ListEndedAgentStages(ctx context.Context, arg ListEndedAgentStagesParams) ([]ListEndedAgentStagesRow, error)
+	// A run that reported no tokens or cost takes the sum of its stages'.
+	ListEndedRuns(ctx context.Context, since sql.NullString) ([]ListEndedRunsRow, error)
 	// The factory snapshots are a JSON array of hashes.
 	ListEvalJobs(ctx context.Context, factorySnapshots string) ([]Job, error)
 	// An eval is the eval jobs that keep one snapshot, and it is as new as the first of them.
 	ListEvals(ctx context.Context, page int64) ([]string, error)
+	ListEvents(ctx context.Context, arg ListEventsParams) ([]ListEventsRow, error)
+	// The checkpoints of the runs that ended before a time, whose job has no active
+	// run, with their jobs. A job's owner says which of them are still free.
+	ListExpiredCheckpoints(ctx context.Context, arg ListExpiredCheckpointsParams) ([]ListExpiredCheckpointsRow, error)
+	// Has the columns of GetRun.
+	ListExpiredRuns(ctx context.Context, arg ListExpiredRunsParams) ([]ListExpiredRunsRow, error)
 	// The job IDs are a JSON array. A job with no round is left out.
 	ListFeedbackRounds(ctx context.Context, jobIds string) ([]ListFeedbackRoundsRow, error)
 	ListFinishedJobs(ctx context.Context, arg ListFinishedJobsParams) ([]Job, error)
 	// The pipelines are a JSON array of names. Eval jobs are left out.
 	ListFinishedJobsOf(ctx context.Context, arg ListFinishedJobsOfParams) ([]string, error)
 	ListForks(ctx context.Context, forkOf string) ([]Job, error)
+	// The job IDs are a JSON array. A run that measured no change is left out.
+	ListJobChanges(ctx context.Context, jobIds string) ([]ListJobChangesRow, error)
 	ListJobEntries(ctx context.Context, jobID string) ([]JobEntry, error)
 	ListJobEvents(ctx context.Context, jobID string) ([]JobEvent, error)
 	ListJobEventsAfter(ctx context.Context, arg ListJobEventsAfterParams) ([]JobEvent, error)
@@ -76,6 +126,11 @@ type Querier interface {
 	ListJobMoves(ctx context.Context, jobIds string) ([]ListJobMovesRow, error)
 	ListJobOrigins(ctx context.Context, arg ListJobOriginsParams) ([]string, error)
 	ListJobOutbox(ctx context.Context, jobID string) ([]Outbox, error)
+	ListJobReviews(ctx context.Context, jobID string) ([]sql.NullString, error)
+	ListJobRunStages(ctx context.Context, jobID string) ([]ListJobRunStagesRow, error)
+	ListJobRuns(ctx context.Context, jobID string) ([]ListJobRunsRow, error)
+	// The job IDs are a JSON array. The cost means nothing when no run reported one.
+	ListJobTotals(ctx context.Context, jobIds string) ([]ListJobTotalsRow, error)
 	// The IDs are a JSON array. The jobs come in no order.
 	ListJobsByID(ctx context.Context, ids string) ([]Job, error)
 	ListJobsInState(ctx context.Context, state string) ([]Job, error)
@@ -94,8 +149,24 @@ type Querier interface {
 	ListPRJobs(ctx context.Context, arg ListPRJobsParams) ([]Job, error)
 	// The jobs whose runs keep all their blobs: working, waiting or in review, or waiting at a gate.
 	ListProtectedJobs(ctx context.Context, arg ListProtectedJobsParams) ([]string, error)
+	// The harnesses are a JSON array of names.
+	ListQueuedRuns(ctx context.Context, arg ListQueuedRunsParams) ([]ListQueuedRunsRow, error)
 	ListRepos(ctx context.Context) ([]string, error)
+	// Has the columns of ListJobRunStages, so a row of either reads the same way.
+	ListRunStages(ctx context.Context, run string) ([]ListRunStagesRow, error)
+	ListRunning(ctx context.Context, status string) ([]ListRunningRow, error)
+	ListRunningJobs(ctx context.Context, status string) ([]string, error)
+	// The runs PruneEvents would prune the events of, if it pruned those that ended before a
+	// time, whose output is not compacted yet: oldest first, up to a limit.
+	ListRunsToCompact(ctx context.Context, arg ListRunsToCompactParams) ([]string, error)
+	ListSnapshotsInUse(ctx context.Context, arg ListSnapshotsInUseParams) ([]string, error)
 	ListSourceOutbox(ctx context.Context, arg ListSourceOutboxParams) ([]Outbox, error)
+	// What the runs of each job that ended at or after a time spent, for a daily budget.
+	ListSpendSince(ctx context.Context, since sql.NullString) ([]ListSpendSinceRow, error)
+	// The job IDs are a JSON array. A run that is still going has no end.
+	ListStartedRuns(ctx context.Context, jobIds string) ([]ListStartedRunsRow, error)
+	ListStepEvents(ctx context.Context, run string) ([]string, error)
+	ListStepEventsUpTo(ctx context.Context, arg ListStepEventsUpToParams) ([]string, error)
 	// The job IDs are a JSON array.
 	ListTouches(ctx context.Context, jobIds string) ([]ListTouchesRow, error)
 	ListTrackerJobs(ctx context.Context, arg ListTrackerJobsParams) ([]ListTrackerJobsRow, error)
@@ -112,15 +183,31 @@ type Querier interface {
 	// Takes the lock on a project's places. SQLite has one writer at a time, so a claim already holds
 	// it, and two claims never count a project's places at once.
 	LockPlaces(ctx context.Context, repo string) error
+	// SQLite locks the whole database for a writing transaction, so it has no row locks.
+	LockRun(ctx context.Context, id string) (LockRunRow, error)
 	MarkInputRead(ctx context.Context, arg MarkInputReadParams) error
 	MarkOutboxDelivered(ctx context.Context, arg MarkOutboxDeliveredParams) error
+	MarkOutputCompacted(ctx context.Context, id string) error
+	// Deletes the activity events of the runs that ended before a time, unless the
+	// run is of a protected job or of a job that has an active run. The protected
+	// jobs are a JSON array of IDs. The next three statements prune the same way.
+	PruneEvents(ctx context.Context, arg PruneEventsParams) (int64, error)
+	PrunePatches(ctx context.Context, arg PrunePatchesParams) (int64, error)
+	PruneProgress(ctx context.Context, arg PruneProgressParams) (int64, error)
+	RenewLease(ctx context.Context, arg RenewLeaseParams) error
+	ReplaceEventBody(ctx context.Context, arg ReplaceEventBodyParams) error
+	RequestRunStop(ctx context.Context, arg RequestRunStopParams) error
 	// Records a failed attempt. It matches only while next_attempt_at is still the worker's claim, so
 	// a worker whose claim ran out cannot cut short the claim of the worker that took the row next.
 	RetryOutbox(ctx context.Context, arg RetryOutboxParams) error
 	// Writes the lifecycle of a job, which is every column jobs.Decide decides.
 	SaveJob(ctx context.Context, arg SaveJobParams) error
 	SetCursor(ctx context.Context, arg SetCursorParams) error
+	SetRunHome(ctx context.Context, arg SetRunHomeParams) error
 	SetTrackerLabelName(ctx context.Context, arg SetTrackerLabelNameParams) error
+	// Ends a queued run whose queue timeout passed, and none that a runner claimed meanwhile.
+	TimeOutQueuedRun(ctx context.Context, arg TimeOutQueuedRunParams) (int64, error)
+	UpsertProgress(ctx context.Context, arg UpsertProgressParams) error
 }
 
 var _ Querier = (*Queries)(nil)

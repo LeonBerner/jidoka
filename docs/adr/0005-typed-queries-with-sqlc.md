@@ -54,11 +54,13 @@ Write each query once, generate it for both engines, and share the generated typ
   `internal/<module>/internal/sqlitedb` and `internal/<module>/internal/postgresdb`, with
   `sql_package: database/sql`, `emit_interface` and `omit_unused_structs`. The packages are
   inside the module, so only the module can import them.
-- **Where the stores sit.** The runs store is the module `internal/runs/store`. It sits one
-  level down so that `internal/runs` stays a pure lifecycle. Its packages are
-  `internal/runs/store/internal/{sqlitedb,postgresdb}`. The jobs store is the module
-  `internal/jobs/store` in the same way. sqlc generates the queries for the leader leases of
-  the database package into `internal/database/internal/{sqlitedb,postgresdb}`.
+- **Where the stores sit.** The jobs store is the module `internal/jobs/store`. It sits one
+  level down so that `internal/jobs` stays a pure lifecycle. Its packages are
+  `internal/jobs/store/internal/{sqlitedb,postgresdb}`. sqlc generates the queries for the leader
+  leases of the database package into `internal/database/internal/{sqlitedb,postgresdb}`.
+- **One store for jobs and runs.** Since 2026-12-25 (#744), the jobs store also owns the run
+  tables. Their queries are in `queries/runs_*.sql`. Where this record or an older one names the
+  runs store, read the jobs store.
 - **One set of types.** After sqlc runs, `internal/tools/sqlcshare` rewrites each struct in
   the `postgresdb` package into an alias of the `sqlitedb` struct of the same name
   (`type User = sqlitedb.User`). It does that only after it checks with `go/ast` that the two

@@ -30,16 +30,16 @@ covers:
   - internal/jobs/retry.go#retry
   - internal/jobs/retry.go#newTurn
   - internal/runs/runs.go#Decide
-  - internal/runs/store/queue.go#Claim
-  - internal/runs/store/queue.go#Renew
-  - internal/runs/store/queue.go#Expired
-  - internal/runs/store/queue.go#Expire
-  - internal/runs/store/queue.go#StopForJob
-  - internal/runs/store/complete.go#LockRunning
-  - internal/runs/store/complete.go#Finish
-  - internal/runs/store/jobs.go#ActiveCount
-  - internal/runs/store/queries/shared.sql
-sync_commit: 34d916bd33d3174eee56f01ac57f203bbb66a5a1
+  - internal/jobs/store/run_queue.go#Claim
+  - internal/jobs/store/run_queue.go#Renew
+  - internal/jobs/store/run_queue.go#Expired
+  - internal/jobs/store/run_queue.go#Expire
+  - internal/jobs/store/run_queue.go#StopForJob
+  - internal/jobs/store/run_complete.go#LockRunning
+  - internal/jobs/store/run_complete.go#Finish
+  - internal/jobs/store/run_jobs.go#ActiveCount
+  - internal/jobs/store/queries/runs_shared.sql
+sync_commit: b3e6d0bf0a08c6d3988f90d0c141cf5fd435d32c
 ---
 
 # Run leases

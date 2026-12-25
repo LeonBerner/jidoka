@@ -12,7 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type loggedJob struct {
@@ -145,7 +144,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 		t.Fatalf("Reply: %v", err)
 	}
 	track(replied)
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: running.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: running.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(replied)
@@ -221,7 +220,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	retried := start("walk:retried")
 	failed := claimRun(t, store, retried).Run
 	retry := jobs.RunEnded{Retry: jobs.RetryPolicies{jobs.RunnerLost: {Retries: 1}, jobs.RunFailed: {Retries: 1, Backoff: time.Minute}}}
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: failed.ID, Status: runs.Failed}, retry, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: failed.ID, Status: runs.Failed}, retry, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(retried)
@@ -244,7 +243,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	stopped := claimRun(t, store, limited).Run
 	limit := &jobs.Limit{Harness: "Claude Code", ResetsAt: clock.Add(3 * time.Hour)}
 	waits := jobs.RunEnded{Retry: jobs.RetryPolicies{jobs.UsageLimit: {Retries: 1, MaxWait: 24 * time.Hour}}, UsageLimit: limit, FailedStep: "review", Checkpoint: true}
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: stopped.ID, Status: runs.Failed, FailedStep: "review", Checkpoint: &runnerv1.Checkpoint{FailedStep: "review", HeadSHA: "abc123"}}, waits, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: stopped.ID, Status: runs.Failed, FailedStep: "review", Checkpoint: &runnerv1.Checkpoint{FailedStep: "review", HeadSHA: "abc123"}}, waits, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := track(reload(t, store, limited.ID)); got.Retried[jobs.UsageLimit] != 1 || !reflect.DeepEqual(got.UsageLimit, limit) || got.ResumeFromStep != "review" || got.ResumeCheckpointRun != stopped.ID {
@@ -254,7 +253,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	held := start("walk:held-push")
 	pushed := claimRun(t, store, held).Run
 	push := &jobs.PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: pushed.ID, Status: runs.Failed, FailedStep: "publish", Checkpoint: &runnerv1.Checkpoint{FailedStep: "publish", HeadSHA: "abc123"}}, jobs.RunEnded{PushHeld: push}, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: pushed.ID, Status: runs.Failed, FailedStep: "publish", Checkpoint: &runnerv1.Checkpoint{FailedStep: "publish", HeadSHA: "abc123"}}, jobs.RunEnded{PushHeld: push}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(held)
@@ -271,7 +270,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 
 	ended := start("walk:ended")
 	run := claimRun(t, store, ended).Run
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(ended)

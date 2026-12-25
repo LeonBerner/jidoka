@@ -35,7 +35,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/web"
 )
@@ -58,7 +57,7 @@ type Server struct {
 	current      *current
 	states       stateMaker
 	store        *jobstore.Store
-	runs         *runstore.Store
+	runs         *jobstore.Store
 	insights     *insights.Insights
 	leases       *database.Leases
 	identity     *identity.Store
@@ -160,7 +159,7 @@ func (s *Server) runForgejoIssues(ctx context.Context) {
 type Stores struct {
 	Workflows string
 	Jobs      *jobstore.Store
-	Runs      *runstore.Store
+	Runs      *jobstore.Store
 	Leases    *database.Leases
 	Changes   *database.Channel
 	Identity  *identity.Store

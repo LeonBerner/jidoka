@@ -7,7 +7,6 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/traces"
 )
 
@@ -66,7 +65,7 @@ func (e *Engine) jobSpans(ctx context.Context, trace traces.TraceID, jobID strin
 
 func (e *Engine) runSpans(ctx context.Context, trace traces.TraceID, runID string) ([]traces.Span, error) {
 	run, err := e.Runs.Get(ctx, runID)
-	if errors.Is(err, runstore.ErrNotFound) {
+	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("%w: %w", traces.ErrPermanent, err)
 	}
 	if err != nil {

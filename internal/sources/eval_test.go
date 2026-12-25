@@ -17,7 +17,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -34,9 +33,8 @@ func (evalCandidate) Keep(context.Context, *sql.Tx) error { return nil }
 func newEvalIntake(t *testing.T) *Intake {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
-	runs := runstore.New(db)
-	store := jobstore.New(db, runs)
-	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, Runs: runs, FactoryStore: factory.NewStore(db, store), Live: connected(live.Settings{Factory: candidateFactory("default")}, "owner/repo")}
+	store := jobstore.New(db)
+	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, Runs: store, FactoryStore: factory.NewStore(db, store), Live: connected(live.Settings{Factory: candidateFactory("default")}, "owner/repo")}
 }
 
 func finishedJob(t *testing.T, intake *Intake, key, base string) jobstore.Job {
@@ -60,7 +58,7 @@ func finishedJobOf(t *testing.T, intake *Intake, key, pipeline, base string) job
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	completion := runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded}
+	completion := jobstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded}
 	if base != "" {
 		completion.Change = &runnerv1.Change{BaseSHA: base, Files: 2, Additions: 9, Deletions: 1}
 	}

@@ -11,11 +11,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type Claim struct {
-	Run     runstore.Run
+	Run     Run
 	Job     Job
 	Entries []Entry
 }
@@ -23,7 +22,7 @@ type Claim struct {
 // LatestCheckpoint returns jobs.ErrNoCheckpoint when no new run can resume
 // from the job's latest run.
 func (s *Store) LatestCheckpoint(ctx context.Context, jobID string) (string, *runnerv1.Checkpoint, error) {
-	latest, ok, err := s.runs.LatestCheckpoint(ctx, jobID)
+	latest, ok, err := latestCheckpoint(ctx, s.pool, jobID)
 	if err != nil {
 		return "", nil, err
 	}
@@ -41,7 +40,7 @@ func (s *Store) AwaitsRun(ctx context.Context, jobID string) (bool, error) {
 		if err != nil || job.State != jobs.Working {
 			return err
 		}
-		active, err := s.runs.ActiveCount(ctx, tx.Tx, jobID)
+		active, err := s.ActiveCount(ctx, tx.Tx, jobID)
 		awaits = active == 0
 		return err
 	})
@@ -52,8 +51,8 @@ func (s *Store) AwaitsRun(ctx context.Context, jobID string) (bool, error) {
 // cancelled or merged a moment ago gets no run. The same transaction stores the
 // snapshot, or marks it as used, so a prune can never delete it from under the
 // run.
-func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Snapshot, queueTimeout time.Duration) (runstore.Run, error) {
-	var run runstore.Run
+func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Snapshot, queueTimeout time.Duration) (Run, error) {
+	var run Run
 	err := s.inTx(ctx, func(tx transaction) error {
 		job, err := loadJobForUpdate(ctx, tx, jobID)
 		if err != nil {
@@ -69,7 +68,7 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Sn
 			}
 			hash = snapshot.Hash()
 		}
-		run, err = s.runs.Enqueue(ctx, tx.Tx, runstore.NewRun{
+		run, err = s.Enqueue(ctx, tx.Tx, NewRun{
 			JobID:           jobID,
 			Harness:         harness,
 			ResumeFromStep:  job.ResumeFromStep,
@@ -89,7 +88,7 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Sn
 // claimPage is a variable so that a test can page through a short queue.
 var claimPage = 50
 
-func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Job) bool, caps ProjectCaps) (*Claim, error) {
+func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(Run, Job) bool, caps ProjectCaps) (*Claim, error) {
 	claims, err := s.ClaimRuns(ctx, runner, harnesses, leaseUntil, accept, caps, 1)
 	if err != nil || len(claims) == 0 {
 		return nil, err
@@ -104,14 +103,14 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 // So two claims at once never both take a project's last place, and never wait
 // for each other. A claim locks only the jobs that no other transaction holds,
 // so no claim waits behind another.
-func (s *Store) ClaimRuns(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(runstore.Run, Job) bool, caps ProjectCaps, most int) ([]Claim, error) {
+func (s *Store) ClaimRuns(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(Run, Job) bool, caps ProjectCaps, most int) ([]Claim, error) {
 	if len(harnesses) == 0 || most < 1 {
 		return nil, nil
 	}
 	// Page through the queue, so runs this runner cannot take never hide a
 	// run it can behind them.
 	for offset := 0; ; {
-		queued, err := s.runs.Queued(ctx, harnesses, claimPage, offset)
+		queued, err := s.Queued(ctx, harnesses, claimPage, offset)
 		if err != nil {
 			return nil, err
 		}
@@ -123,7 +122,7 @@ func (s *Store) ClaimRuns(ctx context.Context, runner string, harnesses []string
 		claims, err := s.claim(ctx, candidates, runner, leaseUntil, caps, most)
 		switch {
 		case errors.Is(err, errAllHeld):
-		case errors.Is(err, runstore.ErrContended):
+		case errors.Is(err, ErrContended):
 			offset = 0
 			continue
 		default:
@@ -136,11 +135,11 @@ func (s *Store) ClaimRuns(ctx context.Context, runner string, harnesses []string
 }
 
 type candidate struct {
-	run runstore.Run
+	run Run
 	job Job
 }
 
-func (s *Store) accepted(ctx context.Context, queued []runstore.Run, accept func(runstore.Run, Job) bool) ([]candidate, error) {
+func (s *Store) accepted(ctx context.Context, queued []Run, accept func(Run, Job) bool) ([]candidate, error) {
 	if len(queued) == 0 {
 		return nil, nil
 	}
@@ -208,7 +207,7 @@ func (s *Store) claim(ctx context.Context, candidates []candidate, runner string
 				counted = locked.Repo
 			}
 			claim, err := s.claimOne(ctx, tx, locked, run, runner, leaseUntil)
-			if errors.Is(err, runstore.ErrContended) {
+			if errors.Is(err, ErrContended) {
 				contended = true
 				continue
 			}
@@ -221,16 +220,16 @@ func (s *Store) claim(ctx context.Context, candidates []candidate, runner string
 		case len(claims) > 0:
 			return nil
 		case contended:
-			return runstore.ErrContended
+			return ErrContended
 		}
 		return errAllHeld
 	})
 	return claims, err
 }
 
-func (s *Store) claimOne(ctx context.Context, tx transaction, locked Job, candidate runstore.Run, runner string, leaseUntil time.Time) (Claim, error) {
+func (s *Store) claimOne(ctx context.Context, tx transaction, locked Job, candidate Run, runner string, leaseUntil time.Time) (Claim, error) {
 	now := s.now()
-	if err := s.runs.Claim(ctx, tx.Tx, candidate.ID, runner, leaseUntil, now); err != nil {
+	if err := s.Claim(ctx, tx.Tx, candidate.ID, runner, leaseUntil, now); err != nil {
 		return Claim{}, err
 	}
 	tx.changed(candidate.JobID, candidate.ID)
@@ -243,14 +242,14 @@ func (s *Store) claimOne(ctx context.Context, tx transaction, locked Job, candid
 		return Claim{}, err
 	}
 	// A merge gate run reads no log, so a reply that waits stays unread.
-	if candidate.Kind == runstore.KindAgent && candidate.Head == "" {
+	if candidate.Kind == KindAgent && candidate.Head == "" {
 		if err = tx.MarkInputRead(ctx, sqlitedb.MarkInputReadParams{
 			Run: some(candidate.ID), JobID: candidate.JobID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI,
 		}); err != nil {
 			return Claim{}, err
 		}
 	}
-	run, err := s.runs.GetTx(ctx, tx.Tx, candidate.ID)
+	run, err := s.GetTx(ctx, tx.Tx, candidate.ID)
 	if err != nil {
 		return Claim{}, err
 	}
@@ -263,11 +262,11 @@ func (s *Store) claimOne(ctx context.Context, tx transaction, locked Job, candid
 
 // TimeOutQueue takes the job's row first, as a claim does. So a run claimed a
 // moment before its timeout passed runs on, and TimeOutQueue returns
-// runstore.ErrNotQueued.
+// ErrNotQueued.
 func (s *Store) TimeOutQueue(ctx context.Context, runID string, timedOut jobs.QueueTimedOut, now time.Time) (Job, error) {
 	var updated Job
 	err := s.inTx(ctx, func(tx transaction) error {
-		jobID, err := s.runs.JobOf(ctx, tx.Tx, runID)
+		jobID, err := s.JobOf(ctx, tx.Tx, runID)
 		if err != nil {
 			return err
 		}
@@ -276,7 +275,7 @@ func (s *Store) TimeOutQueue(ctx context.Context, runID string, timedOut jobs.Qu
 		if err != nil {
 			return err
 		}
-		if err = s.runs.TimeOut(ctx, tx.Tx, runID, now); err != nil {
+		if err = s.TimeOut(ctx, tx.Tx, runID, now); err != nil {
 			return err
 		}
 		tx.changed(jobID, runID)
@@ -290,7 +289,7 @@ func (s *Store) TimeOutQueue(ctx context.Context, runID string, timedOut jobs.Qu
 func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Time) (bool, error) {
 	cancel := false
 	err := s.inTx(ctx, func(tx transaction) error {
-		jobID, err := s.runs.JobOf(ctx, tx.Tx, runID)
+		jobID, err := s.JobOf(ctx, tx.Tx, runID)
 		if err != nil {
 			return err
 		}
@@ -299,21 +298,21 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 		if err != nil {
 			return err
 		}
-		run, err := s.runs.LockRunning(ctx, tx.Tx, runID)
+		run, err := s.LockRunning(ctx, tx.Tx, runID)
 		if err != nil {
 			return err
 		}
 		cancel = run.ShouldStop(job.State == jobs.Working)
-		return s.runs.Renew(ctx, tx.Tx, runID, leaseUntil)
+		return s.Renew(ctx, tx.Tx, runID, leaseUntil)
 	})
 	return cancel, err
 }
 
-func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion, ended jobs.RunEnded, triggers, onMerge []Trigger) (Job, bool, error) {
+func (s *Store) CompleteRun(ctx context.Context, completion Completion, ended jobs.RunEnded, triggers, onMerge []Trigger) (Job, bool, error) {
 	var updated Job
 	var transitioned bool
 	err := s.inTx(ctx, func(tx transaction) error {
-		jobID, err := s.runs.JobOf(ctx, tx.Tx, completion.RunID)
+		jobID, err := s.JobOf(ctx, tx.Tx, completion.RunID)
 		if err != nil {
 			return err
 		}
@@ -322,7 +321,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 		if err != nil {
 			return err
 		}
-		run, err := s.runs.LockRunning(ctx, tx.Tx, completion.RunID)
+		run, err := s.LockRunning(ctx, tx.Tx, completion.RunID)
 		if err != nil {
 			return err
 		}
@@ -355,7 +354,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 
 		finished := completion
 		finished.Status, finished.FailedStep, finished.Checkpoint = status, failedStep, checkpoint
-		if err = s.runs.Finish(ctx, tx.Tx, finished, now); err != nil {
+		if err = s.Finish(ctx, tx.Tx, finished, now); err != nil {
 			return err
 		}
 		if err = s.runEnded(ctx, tx, job, completion.RunID, completion.Stages); err != nil {
@@ -378,13 +377,13 @@ func (s *Store) CompleteRun(ctx context.Context, completion runstore.Completion,
 	return updated, transitioned, nil
 }
 
-// ExpireLease returns runstore.ErrNotActive when the run ended or its runner
+// ExpireLease returns ErrNotActive when the run ended or its runner
 // renewed the lease meanwhile.
 func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnded) (Job, bool, error) {
 	var updated Job
 	var moved bool
 	err := s.inTx(ctx, func(tx transaction) error {
-		jobID, err := s.runs.JobOf(ctx, tx.Tx, runID)
+		jobID, err := s.JobOf(ctx, tx.Tx, runID)
 		if err != nil {
 			return err
 		}
@@ -393,7 +392,7 @@ func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnd
 		if err != nil {
 			return err
 		}
-		run, err := s.runs.LockRunning(ctx, tx.Tx, runID)
+		run, err := s.LockRunning(ctx, tx.Tx, runID)
 		if err != nil {
 			return err
 		}
@@ -402,7 +401,7 @@ func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnd
 			return err
 		}
 		now := s.now()
-		if err = s.runs.Expire(ctx, tx.Tx, runID, lost.State, now); err != nil {
+		if err = s.Expire(ctx, tx.Tx, runID, lost.State, now); err != nil {
 			return err
 		}
 		if err = s.runEnded(ctx, tx, job, runID, nil); err != nil {

@@ -22,7 +22,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -78,8 +77,7 @@ type linkedSetup struct {
 func newLinkedSetup(t *testing.T) *linkedSetup {
 	t.Helper()
 	db := databasetest.OpenSQLite(t)
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
+	store := jobstore.New(db)
 	fac, err := factory.FromSources(linkedFactorySources())
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +95,7 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 	setup.restart = func() {
 		setup.eng = engine.New(engine.Options{
 			Store:     store,
-			Runs:      runStore,
+			Runs:      store,
 			Snapshots: setup.intake.FactoryStore,
 			Log:       testLog{t},
 			Clock:     func() time.Time { return *setup.clock },

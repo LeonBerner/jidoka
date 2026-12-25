@@ -15,7 +15,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -24,7 +23,7 @@ type automationAPI struct {
 	current      *current
 	callers      apicall.Callers
 	views        jobViews
-	runs         *runstore.Store
+	runs         *jobstore.Store
 	identity     *identity.Store
 	access       *access.Checker
 	factoryStore *factory.Store

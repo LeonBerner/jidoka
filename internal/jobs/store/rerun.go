@@ -99,6 +99,6 @@ func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain)
 }
 
 func (s *Store) resumableRun(ctx context.Context, tx transaction, jobID string) (string, error) {
-	latest, _, err := s.runs.LatestCheckpointTx(ctx, tx.Tx, jobID)
+	latest, _, err := s.LatestCheckpointTx(ctx, tx.Tx, jobID)
 	return latest.RunID, err
 }

@@ -7,7 +7,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type modelKey struct {
@@ -43,7 +42,7 @@ func newModelAccum(key modelKey) *modelAccum {
 	return &modelAccum{key: key, runs: map[string]struct{}{}, jobs: map[string]struct{}{}}
 }
 
-func (acc *modelAccum) record(runID, jobID string, stage runstore.AgentStage, tokenShare int64, costShare float64) {
+func (acc *modelAccum) record(runID, jobID string, stage jobstore.AgentStage, tokenShare int64, costShare float64) {
 	acc.runs[runID] = struct{}{}
 	acc.jobs[jobID] = struct{}{}
 	acc.steps++
@@ -121,7 +120,7 @@ func (b *builder) countModels() {
 		return acc
 	}
 
-	b.eachRun(func(run runstore.EndedRun, job jobstore.Facts) {
+	b.eachRun(func(run jobstore.EndedRun, job jobstore.Facts) {
 		for _, stage := range run.AgentStages {
 			unique := uniqueModels(stage.Agents)
 			if len(unique) == 0 {

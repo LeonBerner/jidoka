@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -26,7 +25,7 @@ type refusedTrigger struct {
 // A step wrote the file that linkedTriggers reads, so nothing in it is trusted.
 // An entry's place in the file is in its source key, so a second delivery of
 // the completion starts each one once.
-func (e *Engine) linkedTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run runstore.Run, declared *runnerv1.Trigger, reported runnerv1.TriggerRequest) ([]jobstore.Trigger, *refusedTrigger, error) {
+func (e *Engine) linkedTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run jobstore.Run, declared *runnerv1.Trigger, reported runnerv1.TriggerRequest) ([]jobstore.Trigger, *refusedTrigger, error) {
 	if reported.Pipeline != "" || len(reported.Vars) > 0 {
 		return nil, &refusedTrigger{step: reported.Step, reason: fmt.Sprintf("step %s reads its jobs from %s, and reported pipeline %q instead", reported.Step, declared.From, reported.Pipeline)}, nil
 	}

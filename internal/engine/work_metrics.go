@@ -8,7 +8,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/metrics"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // The most values each label from a factory file or a runner's report takes in
@@ -94,7 +93,7 @@ func measureWork(meter metrics.Meter) *workMetrics {
 	}
 }
 
-func (w *workMetrics) RunEnded(job jobstore.Job, run runstore.Run, stages []runnerv1.StageResult) {
+func (w *workMetrics) RunEnded(job jobstore.Job, run jobstore.Run, stages []runnerv1.StageResult) {
 	pipeline, outcome := w.pipelines.Of(job.Agent), string(run.Status)
 	w.ended.Inc(pipeline, w.repos.Of(job.Repo), outcome)
 	if run.StartedAt != nil && run.EndedAt != nil {

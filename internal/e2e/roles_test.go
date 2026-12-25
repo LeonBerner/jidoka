@@ -26,7 +26,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
@@ -41,8 +40,8 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runStore := runstore.New(db)
-	token, err := identity.New(db, fleet.New(db, runStore)).CreateToken(t.Context(), "runner-1", identity.RoleAll)
+	store := jobstore.New(db)
+	token, err := identity.New(db, fleet.New(db, store)).CreateToken(t.Context(), "runner-1", identity.RoleAll)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +59,7 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 		c := &crashable{configPath: configPath, role: role, system: &system{
-			db: db, store: jobstore.New(db, runStore), runs: runStore, log: &lockedBuffer{}, address: address, token: token,
+			db: db, store: store, runs: store, log: &lockedBuffer{}, address: address, token: token,
 		}}
 		c.start(t)
 		processes[role] = c
@@ -104,7 +103,7 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 	}
 	api.waitForState(t, created.Id, jobs.Working)
 	eventually(t, "the runner to start the held step", func() bool {
-		history, err := runStore.ForJob(t.Context(), created.Id)
+		history, err := store.ForJob(t.Context(), created.Id)
 		return err == nil && len(history) == 1 && history[0].StartedAt != nil
 	})
 	if err := os.WriteFile(release, nil, 0o600); err != nil {

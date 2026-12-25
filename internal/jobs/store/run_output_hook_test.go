@@ -1,4 +1,4 @@
-package runstore_test
+package jobstore
 
 import (
 	"encoding/json"

@@ -9,7 +9,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
@@ -19,12 +18,12 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 		t.Helper()
 		job := createJob(t, store, key)
 		claim := claimRun(t, store, job)
-		if _, err := store.runs.IngestEvents(ctx, claim.Run.ID, []json.RawMessage{
+		if _, err := store.IngestEvents(ctx, claim.Run.ID, []json.RawMessage{
 			json.RawMessage(`{"sequence":1,"time":"2026-01-02T03:01:00Z","type":"step.started","message":"name=work"}`),
 		}); err != nil {
 			t.Fatalf("IngestRunEvents: %v", err)
 		}
-		completion := runstore.Completion{
+		completion := Completion{
 			RunID:      claim.Run.ID,
 			Status:     runs.Failed,
 			FailedStep: "work",
@@ -53,7 +52,7 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 			claim2 := claimRun(t, store, job)
 			if finalState == jobs.Failed {
 				checkpointRunID = claim2.Run.ID
-				if _, _, err := store.CompleteRun(ctx, runstore.Completion{
+				if _, _, err := store.CompleteRun(ctx, Completion{
 					RunID:      claim2.Run.ID,
 					Status:     runs.Failed,
 					FailedStep: "work",
@@ -186,7 +185,7 @@ func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 			t.Fatalf("refused deletion should leave job intact: %v", err)
 		}
 
-		if _, _, err := store.CompleteRun(ctx, runstore.Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
+		if _, _, err := store.CompleteRun(ctx, Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.DeleteJob(ctx, running.ID); err != nil {

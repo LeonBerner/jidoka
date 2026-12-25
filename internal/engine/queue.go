@@ -11,12 +11,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 // A run whose pipeline, or whose merge gate run, is gone needs nothing, because
 // it is claimed only to fail.
-func runNeeds(cfg *runConfig, job jobstore.Job, run runstore.Run) fleet.Needs {
+func runNeeds(cfg *runConfig, job jobstore.Job, run jobstore.Run) fleet.Needs {
 	if cfg.factory == nil {
 		return fleet.Needs{Labels: job.RunsOn}
 	}
@@ -119,7 +118,7 @@ func (e *Engine) Wait(ctx context.Context, job jobstore.Job) (Wait, error) {
 	return e.waitOf(ctx, job, run)
 }
 
-func (e *Engine) waitOf(ctx context.Context, job jobstore.Job, run runstore.Run) (Wait, error) {
+func (e *Engine) waitOf(ctx context.Context, job jobstore.Job, run jobstore.Run) (Wait, error) {
 	runner, err := e.runnerReason(ctx, job, run)
 	if err != nil {
 		return Wait{}, err
@@ -145,7 +144,7 @@ func (e *Engine) waitOf(ctx context.Context, job jobstore.Job, run runstore.Run)
 	return wait, nil
 }
 
-func (e *Engine) runnerReason(ctx context.Context, job jobstore.Job, run runstore.Run) (WaitReason, error) {
+func (e *Engine) runnerReason(ctx context.Context, job jobstore.Job, run jobstore.Run) (WaitReason, error) {
 	runners, err := e.Fleet.Runners(ctx)
 	if err != nil {
 		return nil, err
@@ -237,7 +236,7 @@ func (e *Engine) expireQueue(ctx context.Context, jobID string) (time.Duration, 
 		timedOut.Timeout = run.QueueTimeoutAt.Sub(*run.QueuedAt)
 	}
 	_, err = e.Store.TimeOutQueue(ctx, run.ID, timedOut, now)
-	if err != nil && !errors.Is(err, runstore.ErrNotQueued) {
+	if err != nil && !errors.Is(err, jobstore.ErrNotQueued) {
 		return tickInterval, err
 	}
 	return e.Recheck, nil

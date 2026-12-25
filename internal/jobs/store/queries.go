@@ -37,6 +37,8 @@ func flag(value bool) int64 {
 	return 0
 }
 
+func stamp(at time.Time) sql.NullString { return some(database.Stamp(at)) }
+
 func nullStamp(at *time.Time) sql.NullString {
 	if at == nil {
 		return sql.NullString{}

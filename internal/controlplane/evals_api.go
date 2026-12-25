@@ -19,7 +19,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/insights"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -31,7 +31,7 @@ type evalAPI struct {
 	role     Role
 	current  *current
 	callers  apicall.Callers
-	runs     *runstore.Store
+	runs     *jobstore.Store
 	insights *insights.Insights
 	engine   *engine.Engine
 	intake   *sources.Intake

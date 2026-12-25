@@ -11,7 +11,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func issueJob(t *testing.T, store *Store, number int) Job {
@@ -115,7 +114,7 @@ func TestTriggerRowsAreKeyedBySourceKey(t *testing.T) {
 		SourceKey: "trigger:" + claim.Run.ID + ":deploy", ParentJobID: parent.ID, Pipeline: "deploy", Repo: parent.Repo,
 		Prompt: "Deploy", Vars: map[string]string{"environment": "staging"}, SourceURL: "https://example.test/#/jobs/" + parent.ID, CreatedBy: OriginTrigger,
 	}
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded},
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded},
 		jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []Trigger{trigger}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +141,7 @@ func TestATriggerWithoutASourceKeyOrPipelineIsRefused(t *testing.T) {
 			parent := createJob(t, store, "pt-invalid")
 			claim := claimRun(t, store, parent)
 			trigger.ParentJobID = parent.ID
-			_, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded},
+			_, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded},
 				jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []Trigger{trigger}, nil)
 			if err == nil {
 				t.Fatal("the invalid trigger was written")

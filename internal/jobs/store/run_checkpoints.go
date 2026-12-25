@@ -1,4 +1,4 @@
-package runstore
+package jobstore
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 	"fmt"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 // ErrNotFound means the run saved no patch.
@@ -55,6 +55,7 @@ type Resumable struct {
 	Checkpoint *runnerv1.Checkpoint
 }
 
+// The bool is false when no new run can resume from the checkpoint.
 func latestCheckpoint(ctx context.Context, q queries, jobID string) (Resumable, bool, error) {
 	latest, err := q.GetLatestRun(ctx, jobID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -76,12 +77,7 @@ func latestCheckpoint(ctx context.Context, q queries, jobID string) (Resumable, 
 	return Resumable{RunID: latest.ID, Checkpoint: cp}, true, nil
 }
 
-// The bool is false when no new run can resume from the checkpoint.
-func (s *Store) LatestCheckpoint(ctx context.Context, jobID string) (Resumable, bool, error) {
-	return latestCheckpoint(ctx, s.pool, jobID)
-}
-
-// LatestCheckpointTx is LatestCheckpoint inside the caller's transaction tx.
+// LatestCheckpointTx is latestCheckpoint inside the caller's transaction tx.
 // The caller holds the job's row, which every DropCheckpoints holds too, so
 // the checkpoint it finds still exists when the transaction commits.
 func (s *Store) LatestCheckpointTx(ctx context.Context, tx *sql.Tx, jobID string) (Resumable, bool, error) {

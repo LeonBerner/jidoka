@@ -22,7 +22,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestAGateTimesOutOnlyPastItsDeadline(t *testing.T) {
@@ -623,11 +622,10 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	if err != nil {
 		t.Fatal(err)
 	}
-	runs1 := runstore.New(store1DB)
-	store1 := jobstore.New(store1DB, runs1)
+	store1 := jobstore.New(store1DB)
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	store1.SetClock(func() time.Time { return now })
-	e1 := engine.New(engine.Options{Store: store1, Runs: runs1, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
+	e1 := engine.New(engine.Options{Store: store1, Runs: store1, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
 	e1.Clock = func() time.Time { return now }
 
 	tk := newJob(t, e1, jobstore.NewJob{
@@ -673,12 +671,11 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	if err != nil {
 		t.Fatal(err)
 	}
-	runs2 := runstore.New(store2DB)
-	store2 := jobstore.New(store2DB, runs2)
+	store2 := jobstore.New(store2DB)
 	t.Cleanup(func() { _ = store2DB.Close() })
 	now = now.Add(2 * time.Hour)
 	store2.SetClock(func() time.Time { return now })
-	e2 := engine.New(engine.Options{Store: store2, Runs: runs2, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
+	e2 := engine.New(engine.Options{Store: store2, Runs: store2, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
 	e2.Clock = func() time.Time { return now }
 
 	reloaded, err := store2.Job(t.Context(), tk.ID)
@@ -772,8 +769,8 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 			State:    string(runs.Waiting),
 			GateStep: "approve-spec",
 		})
-		if !errors.Is(err, runstore.ErrNotFound) {
-			t.Fatalf("Complete(missing) = %v, want %v", err, runstore.ErrNotFound)
+		if !errors.Is(err, jobstore.ErrNotFound) {
+			t.Fatalf("Complete(missing) = %v, want %v", err, jobstore.ErrNotFound)
 		}
 	})
 
@@ -850,7 +847,7 @@ func waitAtGates(t *testing.T, e *engine.Engine, gates map[string]jobs.Pause) {
 		if !ok {
 			t.Fatalf("run %s is for job %s, which has no gate", request.RunID, request.JobID)
 		}
-		if _, _, err := e.Store.CompleteRun(t.Context(), runstore.Completion{RunID: request.RunID, Status: runs.Waiting}, jobs.RunEnded{Gate: &pause}, nil, nil); err != nil {
+		if _, _, err := e.Store.CompleteRun(t.Context(), jobstore.Completion{RunID: request.RunID, Status: runs.Waiting}, jobs.RunEnded{Gate: &pause}, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

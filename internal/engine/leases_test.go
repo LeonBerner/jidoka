@@ -14,7 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
@@ -68,10 +67,9 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runStore := runstore.New(db)
-	store := jobstore.New(db, runStore)
+	store := jobstore.New(db)
 	pipelines := map[string]factory.Pipeline{"default": testPipeline()}
-	options := engine.Options{Store: store, Runs: runStore, Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: pipelines}, RunTimeout: time.Hour, Handle: "bot"})}
+	options := engine.Options{Store: store, Runs: store, Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: pipelines}, RunTimeout: time.Hour, Handle: "bot"})}
 	first := engine.New(options)
 	if _, _, err = store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "o/r", Title: "T", Body: "B", Agent: "default", CreatedBy: "a", SourceKey: "k"}); err != nil {
 		t.Fatal(err)
@@ -89,10 +87,9 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reopenedRuns := runstore.New(reopenedDB)
-	reopened := jobstore.New(reopenedDB, reopenedRuns)
+	reopened := jobstore.New(reopenedDB)
 	defer reopenedDB.Close()
-	options.Store, options.Runs = reopened, reopenedRuns
+	options.Store, options.Runs = reopened, reopened
 	second := engine.New(options)
 	expireLeases(t, second)
 	if _, err = second.Heartbeat(t.Context(), request.RunID); err != nil {

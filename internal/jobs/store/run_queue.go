@@ -1,4 +1,4 @@
-package runstore
+package jobstore
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
 )
 
 type NewRun struct {
@@ -54,14 +54,11 @@ func (s *Store) Enqueue(ctx context.Context, tx *sql.Tx, run NewRun, now time.Ti
 	}); err != nil {
 		return Run{}, err
 	}
-	return get(ctx, queries, id)
+	return getRun(ctx, queries, id)
 }
 
 func (s *Store) Queued(ctx context.Context, harnesses []string, limit, offset int) ([]Run, error) {
-	wanted, err := names(harnesses)
-	if err != nil {
-		return nil, err
-	}
+	wanted := names(harnesses)
 	rows, err := s.pool.ListQueuedRuns(ctx, sqlitedb.ListQueuedRunsParams{
 		Status:     string(runs.Queued),
 		Harnesses:  wanted,

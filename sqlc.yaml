@@ -88,32 +88,10 @@ sql:
   - engine: sqlite
     schema: internal/database/migrations/sqlite
     queries:
-      - internal/runs/store/queries/shared.sql
-      - internal/runs/store/queries/sqlite.sql
-    gen:
-      go:
-        package: sqlitedb
-        out: internal/runs/store/internal/sqlitedb
-        sql_package: database/sql
-        emit_interface: true
-        omit_unused_structs: true
-  - engine: postgresql
-    schema: internal/database/migrations/postgres
-    queries:
-      - internal/runs/store/queries/shared.sql
-      - internal/runs/store/queries/postgres.sql
-    gen:
-      go:
-        package: postgresdb
-        out: internal/runs/store/internal/postgresdb
-        sql_package: database/sql
-        emit_interface: true
-        omit_unused_structs: true
-  - engine: sqlite
-    schema: internal/database/migrations/sqlite
-    queries:
       - internal/jobs/store/queries/shared.sql
       - internal/jobs/store/queries/sqlite.sql
+      - internal/jobs/store/queries/runs_shared.sql
+      - internal/jobs/store/queries/runs_sqlite.sql
     gen:
       go:
         package: sqlitedb
@@ -126,6 +104,8 @@ sql:
     queries:
       - internal/jobs/store/queries/shared.sql
       - internal/jobs/store/queries/postgres.sql
+      - internal/jobs/store/queries/runs_shared.sql
+      - internal/jobs/store/queries/runs_postgres.sql
     gen:
       go:
         package: postgresdb

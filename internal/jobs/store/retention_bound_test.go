@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 func heldBytes(t *testing.T, store *Store, jobID string) int64 {
@@ -49,7 +48,7 @@ func busyJob(t *testing.T, store *Store, key string, perStep int) Job {
 		if _, err := store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, nil, 0); err != nil {
 			t.Fatal(err)
 		}
-		claim, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), func(_ runstore.Run, candidate Job) bool {
+		claim, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), func(_ Run, candidate Job) bool {
 			return candidate.ID == job.ID
 		}, nil)
 		if err != nil || claim == nil {
@@ -75,7 +74,7 @@ func busyJob(t *testing.T, store *Store, key string, perStep int) Job {
 		}
 		for len(events) > 0 {
 			batch := events[:min(runnerv1.MaxRunEventBatch, len(events))]
-			if _, err := store.runs.IngestEvents(ctx, claim.Run.ID, batch); err != nil {
+			if _, err := store.IngestEvents(ctx, claim.Run.ID, batch); err != nil {
 				t.Fatal(err)
 			}
 			events = events[len(batch):]
@@ -83,7 +82,7 @@ func busyJob(t *testing.T, store *Store, key string, perStep int) Job {
 		return claim.Run.ID
 	}
 	gated := run("plan", "spec", "review-spec")
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{
+	if _, _, err := store.CompleteRun(ctx, Completion{
 		RunID: gated, Status: runs.Waiting,
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", HeadSHA: "abc", BaseRef: "origin/main", BaseSHA: "base", Patch: []byte(strings.Repeat("+ a line of the spec\n", 400)), ControlFiles: map[string]string{"spec.md": "# Spec\n"}},
 	}, jobs.RunEnded{Status: runs.Waiting, Gate: &jobs.Pause{Step: "approve", Message: "Ship the spec?", Details: strings.Repeat("a detail of the spec\n", 60<<10/21)}}, nil, nil); err != nil {
@@ -93,7 +92,7 @@ func busyJob(t *testing.T, store *Store, key string, perStep int) Job {
 		t.Fatal(err)
 	}
 	done := run("implement", "test", "review")
-	if _, _, err := store.CompleteRun(ctx, runstore.Completion{
+	if _, _, err := store.CompleteRun(ctx, Completion{
 		RunID: done, Status: runs.Succeeded, Patch: []byte(strings.Repeat("+ a line of the change\n", 400)),
 	}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
 		t.Fatal(err)

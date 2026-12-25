@@ -1,4 +1,4 @@
-package runstore
+package jobstore
 
 import (
 	"bytes"
@@ -12,7 +12,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 

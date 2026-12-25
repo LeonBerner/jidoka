@@ -32,7 +32,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -40,7 +39,7 @@ type system struct {
 	db        *database.DB
 	database  string
 	store     *jobstore.Store
-	runs      *runstore.Store
+	runs      *jobstore.Store
 	people    *identity.Store
 	remote    string
 	output    string
@@ -480,7 +479,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 			t.Fatalf("%s reached a step:\n%s", unwanted, environment)
 		}
 	}
-	page, err := s.runs.Events(t.Context(), run.ID, 0)
+	page, err := s.runs.RunEvents(t.Context(), run.ID, 0)
 	if err != nil || len(page.Events) == 0 {
 		t.Fatalf("no activity arrived: %+v, %v", page, err)
 	}
@@ -534,7 +533,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	}
 }
 
-func stepStates(run runstore.Run) string {
+func stepStates(run jobstore.Run) string {
 	states := []string{}
 	for _, stage := range run.Stages {
 		states = append(states, stage.Name+"="+stage.State)

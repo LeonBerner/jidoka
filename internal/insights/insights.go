@@ -1,21 +1,20 @@
 // Package insights measures what Jidoka did. It owns no table, and joins the
-// facts of the jobs store and the runs store by job ID.
+// facts of the jobs store by job ID.
 package insights
 
 import (
 	"time"
 
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
 type Insights struct {
 	jobs *jobstore.Store
-	runs *runstore.Store
+	runs *jobstore.Store
 	now  func() time.Time
 }
 
-func New(jobs *jobstore.Store, runs *runstore.Store) *Insights {
+func New(jobs *jobstore.Store, runs *jobstore.Store) *Insights {
 	return &Insights{jobs: jobs, runs: runs, now: time.Now}
 }
 
