@@ -156,3 +156,15 @@ func TestACompletionCarriesEverythingTheRunReported(t *testing.T) {
 		t.Fatalf("completion = %+v\nwant %+v", got, want)
 	}
 }
+
+func TestTotalsAddUpWhatTheStagesReported(t *testing.T) {
+	if tokens, cost := totals([]runnerv1.StageResult{{Name: "build"}}); tokens != nil || cost != nil {
+		t.Fatalf("totals of nothing = %v, %v", tokens, cost)
+	}
+	tokens, cost := totals([]runnerv1.StageResult{
+		{Name: "plan", Tokens: new(int64(100)), Cost: new(0.25)}, {Name: "build"}, {Name: "review", Tokens: new(int64(40)), Cost: new(0.05)},
+	})
+	if tokens == nil || *tokens != 140 || cost == nil || *cost != 0.3 {
+		t.Fatalf("totals = %v, %v", tokens, cost)
+	}
+}

@@ -32,7 +32,7 @@ type RunEnded struct {
 	MergeTriggers bool
 	MergeGateHead string
 	Retry         RetryPolicies
-	Spent         runnerv1.Spend
+	Spent         runs.Spend
 	OverBudget    *runnerv1.OverBudget
 	UsageLimit    *Limit
 	FailedStep    string

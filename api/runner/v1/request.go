@@ -1,6 +1,6 @@
 // Package runnerv1 is the runner protocol: every payload the control plane
-// and its runners send each other, and the rules both sides apply to them. It
-// imports nothing else from Jidoka, so the two sides share only this.
+// and its runners send each other, and the checks that make one valid. It
+// imports nothing else from Jidoka, so a runner outside Jidoka can use it.
 package runnerv1
 
 import (

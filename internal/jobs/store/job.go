@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -181,7 +182,7 @@ func toJob(row jobRow, err error) (Job, error) {
 			AwaitsMerge:         row.AwaitsMerge,
 			SentMerge:           sent,
 			PushAllowedBy:       row.PushAllowedBy,
-			Spent:               runnerv1.Spend{Tokens: row.SpentTokens, USD: row.SpentUsd},
+			Spent:               runs.Spend{Tokens: row.SpentTokens, USD: row.SpentUsd},
 			Budget:              budget,
 			OverBudget:          over,
 			HoldsPlace:          row.HoldsPlace != 0,

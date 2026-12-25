@@ -327,11 +327,11 @@ func TestAnAutomationsJobsGetItsBudget(t *testing.T) {
 	automations := c.schedule.fileAutomations()
 	automations[0].Budget, automations[0].DailyBudget = budget, daily
 	job, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{})
-	if err != nil || !created || !runnerv1.BudgetsEqual(job.Budget, budget) {
+	if err != nil || !created || !factory.BudgetsEqual(job.Budget, budget) {
 		t.Fatalf("job budget = %v, created = %v, err = %v, want %v", job.Budget, created, err, budget)
 	}
 	statuses, err := c.schedule.Status(t.Context())
-	if err != nil || !runnerv1.BudgetsEqual(statuses[0].Budget, budget) || !runnerv1.BudgetsEqual(statuses[0].DailyBudget, daily) {
+	if err != nil || !factory.BudgetsEqual(statuses[0].Budget, budget) || !factory.BudgetsEqual(statuses[0].DailyBudget, daily) {
 		t.Fatalf("statuses = %+v, err = %v", statuses, err)
 	}
 }

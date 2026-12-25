@@ -31,7 +31,7 @@ func TestARunSpendsFromItsJobsBudgetUntilNoneIsLeft(t *testing.T) {
 		t.Fatalf("budget = %v, want %v", run.Budget, want)
 	}
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit status 1", Tokens: new(int64(600)), Cost: new(0.5)})
-	if got := jobOf(t, e, job.ID); got.Spent != (runnerv1.Spend{Tokens: 600, USD: 0.5}) || got.State != jobs.Working {
+	if got := jobOf(t, e, job.ID); got.Spent != (runs.Spend{Tokens: 600, USD: 0.5}) || got.State != jobs.Working {
 		t.Fatalf("job after a failed run = %+v", got)
 	}
 
@@ -81,7 +81,7 @@ func TestARunOverTheJobsBudgetFailsTheJobAtOnce(t *testing.T) {
 	if *run.Budget.Tokens != 5000 {
 		t.Fatalf("budget after running again = %v, want 5000 tokens", run.Budget)
 	}
-	if got := jobOf(t, e, job.ID); got.OverBudget != nil || got.Spent != (runnerv1.Spend{}) {
+	if got := jobOf(t, e, job.ID); got.OverBudget != nil || got.Spent != (runs.Spend{}) {
 		t.Fatalf("job after running again = %+v", got.Job)
 	}
 }

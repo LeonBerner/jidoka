@@ -345,7 +345,7 @@ func price(usage *Usage, prices []runnerv1.Price, models []string) {
 		return
 	}
 	for _, model := range models {
-		found, ok := runnerv1.PriceOf(prices, model)
+		found, ok := priceOf(prices, model)
 		if model == "" || !ok {
 			continue
 		}
@@ -353,7 +353,7 @@ func price(usage *Usage, prices []runnerv1.Price, models []string) {
 		if usage.CachedInput != nil {
 			cached = *usage.CachedInput
 		}
-		usage.Cost += found.Cost(*usage.Input, cached, *usage.Output)
+		usage.Cost += costAt(found, *usage.Input, cached, *usage.Output)
 		usage.CostUnknown = false
 		return
 	}

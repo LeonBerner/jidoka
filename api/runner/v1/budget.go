@@ -20,30 +20,6 @@ const (
 	UnitUSD    = "usd"
 )
 
-// Spend is what was spent: every token, and the dollars of the agents whose
-// cost is known. It never goes on the wire: each side adds it up from the
-// stages' tokens and cost.
-type Spend struct {
-	Tokens int64
-	USD    float64
-}
-
-func (s Spend) Add(more Spend) Spend {
-	return Spend{Tokens: s.Tokens + more.Tokens, USD: s.USD + more.USD}
-}
-
-// SpendOf is what a stage, a run or a step's usage reported spending.
-func SpendOf(tokens *int64, cost *float64) Spend {
-	var spend Spend
-	if tokens != nil {
-		spend.Tokens = *tokens
-	}
-	if cost != nil {
-		spend.USD = *cost
-	}
-	return spend
-}
-
 // Validate refuses a cap below zero, and dollars that are not a number.
 func (b Budget) Validate() error {
 	var problems []error
@@ -58,65 +34,6 @@ func (b Budget) Validate() error {
 
 // IsZero reports a budget that caps nothing.
 func (b *Budget) IsZero() bool { return b == nil || b.Tokens == nil && b.USD == nil }
-
-// Left is what b leaves after spent, never below zero, in the units b caps.
-func (b *Budget) Left(spent Spend) *Budget {
-	if b.IsZero() {
-		return nil
-	}
-	left := &Budget{}
-	if b.Tokens != nil {
-		left.Tokens = new(max(*b.Tokens-spent.Tokens, 0))
-	}
-	if b.USD != nil {
-		left.USD = new(max(*b.USD-spent.USD, 0))
-	}
-	return left
-}
-
-// Tighter is the smaller cap of a and b in each unit.
-func Tighter(a, b *Budget) *Budget {
-	if a.IsZero() {
-		return b
-	}
-	if b.IsZero() {
-		return a
-	}
-	tighter := &Budget{Tokens: a.Tokens, USD: a.USD}
-	if b.Tokens != nil && (tighter.Tokens == nil || *b.Tokens < *tighter.Tokens) {
-		tighter.Tokens = b.Tokens
-	}
-	if b.USD != nil && (tighter.USD == nil || *b.USD < *tighter.USD) {
-		tighter.USD = b.USD
-	}
-	return tighter
-}
-
-// Passed is the first cap that spent went past, tokens first, or false when
-// spent is within b. Spending exactly the cap is within it.
-func (b *Budget) Passed(spent Spend) (unit string, limit, used float64, passed bool) {
-	switch {
-	case b == nil:
-	case b.Tokens != nil && spent.Tokens > *b.Tokens:
-		return UnitTokens, float64(*b.Tokens), float64(spent.Tokens), true
-	case b.USD != nil && spent.USD > *b.USD:
-		return UnitUSD, *b.USD, spent.USD, true
-	}
-	return "", 0, 0, false
-}
-
-// Spent is the first cap that spent used up, tokens first, or false when
-// some of each cap is left. A run under a budget that is spent never starts.
-func (b *Budget) Spent(spent Spend) (unit string, limit, used float64, ok bool) {
-	switch {
-	case b == nil:
-	case b.Tokens != nil && spent.Tokens >= *b.Tokens:
-		return UnitTokens, float64(*b.Tokens), float64(spent.Tokens), true
-	case b.USD != nil && spent.USD >= *b.USD:
-		return UnitUSD, *b.USD, spent.USD, true
-	}
-	return "", 0, 0, false
-}
 
 // String says what b caps, such as "2M tokens and $5.00".
 func (b *Budget) String() string {
@@ -193,31 +110,4 @@ func formatCount(count float64) string {
 
 func trimDecimal(value float64) string {
 	return strings.TrimSuffix(strconv.FormatFloat(math.Round(value*10)/10, 'f', 1, 64), ".0")
-}
-
-func BudgetsEqual(a, b *Budget) bool {
-	if a.IsZero() || b.IsZero() {
-		return a.IsZero() == b.IsZero()
-	}
-	same := func(x, y *float64) bool { return x == nil && y == nil || x != nil && y != nil && *x == *y }
-	sameTokens := a.Tokens == nil && b.Tokens == nil || a.Tokens != nil && b.Tokens != nil && *a.Tokens == *b.Tokens
-	return sameTokens && same(a.USD, b.USD)
-}
-
-// Over is base with each cap b sets in place of base's.
-func (b *Budget) Over(base *Budget) *Budget {
-	if b.IsZero() {
-		return base
-	}
-	if base.IsZero() {
-		return b
-	}
-	merged := &Budget{Tokens: base.Tokens, USD: base.USD}
-	if b.Tokens != nil {
-		merged.Tokens = b.Tokens
-	}
-	if b.USD != nil {
-		merged.USD = b.USD
-	}
-	return merged
 }

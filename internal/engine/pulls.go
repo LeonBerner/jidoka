@@ -646,7 +646,7 @@ func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBran
 	if prURL == "" {
 		prURL = fallbackURL
 	}
-	baseRef := runnerv1.BaseRef(baseBranch)
+	baseRef := contract.BaseRef(baseBranch)
 	mergeStep := fmt.Sprintf("1. Fetch the latest default branch (`git fetch origin`) and merge `%s` into this branch (prefer merging over rebasing published commits so the pipeline's non-force push stays fast-forward).\n", baseRef)
 	if baseBranch != "" {
 		mergeStep = fmt.Sprintf("1. Fetch the latest target base branch (`git fetch origin`) and merge `%s` into this branch (prefer merging over rebasing published commits so the pipeline's non-force push stays fast-forward).\n", baseRef)

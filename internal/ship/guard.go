@@ -62,7 +62,7 @@ type Guard struct {
 // shows them. An error means the change could not be checked.
 func (g Guard) Findings(ctx context.Context) ([]string, error) {
 	if g.Base == "" {
-		g.Base = runnerv1.DefaultBaseRef
+		g.Base = contract.DefaultBaseRef
 	}
 	var findings []string
 	for _, check := range []func(context.Context) ([]string, error){g.secrets, g.protectedPaths, g.limits, g.scanner} {

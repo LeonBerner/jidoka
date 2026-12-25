@@ -115,7 +115,7 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 			}
 			base := os.Getenv(contract.BaseRefEnv)
 			if base == "" {
-				base = runnerv1.DefaultBaseRef
+				base = contract.DefaultBaseRef
 			}
 			git := hardenedGit(command.Context())
 			guard, err := pushGuard(base, options)
@@ -295,7 +295,7 @@ func newCheckCommand(options *commandOptions) *cobra.Command {
 			return nil
 		},
 	}
-	command.Flags().StringVar(&base, "base", runnerv1.DefaultBaseRef, "base ref to read the repository's checks from")
+	command.Flags().StringVar(&base, "base", contract.DefaultBaseRef, "base ref to read the repository's checks from")
 	return command
 }
 
@@ -364,7 +364,7 @@ func newVerifyCommand(options *commandOptions) *cobra.Command {
 			return nil
 		},
 	}
-	command.Flags().StringVar(&base, "base", runnerv1.DefaultBaseRef, "base ref to read the formal checks from and diff against")
+	command.Flags().StringVar(&base, "base", contract.DefaultBaseRef, "base ref to read the formal checks from and diff against")
 	return command
 }
 

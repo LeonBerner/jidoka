@@ -9,6 +9,6 @@ diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
  		next := job.newTurn().decideGate(event.By, now, SentBack, event.Message).resume(event.ToStep, event.CheckpointRun)
  		next.State = Working
 -		next.FixingCheck = nil
- 		next.Spent = runnerv1.Spend{}
+ 		next.Spent = runs.Spend{}
  		next.RemainingTimeoutMillis = nil
  		next.UpdatedAt = now

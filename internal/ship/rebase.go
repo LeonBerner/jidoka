@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const originRefs = "refs/remotes/origin/"
@@ -120,7 +120,7 @@ func checkRebase(ctx context.Context, options PushOptions, commits string) (int,
 func fetchMoved(ctx context.Context, options PushOptions, branch string, log io.Writer) error {
 	base := options.Base
 	if base == "" {
-		base = runnerv1.DefaultBaseRef
+		base = contract.DefaultBaseRef
 	}
 	branches := []string{branch}
 	if full, err := gitOutput(ctx, options.Git, "rev-parse", "--symbolic-full-name", base); err == nil {

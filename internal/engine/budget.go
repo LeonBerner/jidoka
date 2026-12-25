@@ -14,14 +14,28 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func jobBudget(job jobstore.Job, pipeline factory.Pipeline) *runnerv1.Budget {
-	return job.Budget.Over(pipeline.Budget)
+	return factory.OverrideBudget(pipeline.Budget, job.Budget)
 }
 
-func spentBudget(scope string, budget *runnerv1.Budget, spent runnerv1.Spend) *runnerv1.OverBudget {
-	unit, limit, used, ok := budget.Spent(spent)
+// spentCap is the first cap that spent used up, tokens first, or false when
+// some of each cap is left. A run under a budget that is spent never starts.
+func spentCap(b *runnerv1.Budget, spent runs.Spend) (unit string, limit, used float64, ok bool) {
+	switch {
+	case b == nil:
+	case b.Tokens != nil && spent.Tokens >= *b.Tokens:
+		return runnerv1.UnitTokens, float64(*b.Tokens), float64(spent.Tokens), true
+	case b.USD != nil && spent.USD >= *b.USD:
+		return runnerv1.UnitUSD, *b.USD, spent.USD, true
+	}
+	return "", 0, 0, false
+}
+
+func spentBudget(scope string, budget *runnerv1.Budget, spent runs.Spend) *runnerv1.OverBudget {
+	unit, limit, used, ok := spentCap(budget, spent)
 	if !ok {
 		return nil
 	}
@@ -58,7 +72,7 @@ func (e *Engine) dailyOverBudget(ctx context.Context, job jobstore.Job) (*runner
 		return nil, err
 	}
 	byAutomation := strings.HasPrefix(job.Source, automationPrefix)
-	var projectSpent, automationSpent runnerv1.Spend
+	var projectSpent, automationSpent runs.Spend
 	for _, other := range found {
 		if strings.EqualFold(other.Repo, job.Repo) {
 			projectSpent = projectSpent.Add(spent[other.ID])
@@ -101,7 +115,7 @@ func (e *Engine) refuseOverBudget(ctx context.Context, runID string, over *runne
 
 // The runner sees only what was left of the job's budget for the run. So
 // runOverBudget puts the cap back in terms of the whole budget.
-func runOverBudget(completion runnerv1.Completion, budget *runnerv1.Budget, spent runnerv1.Spend) (*runnerv1.OverBudget, error) {
+func runOverBudget(completion runnerv1.Completion, budget *runnerv1.Budget, spent runs.Spend) (*runnerv1.OverBudget, error) {
 	over := completion.OverBudget
 	if over == nil || runs.State(completion.State) != runs.Failed {
 		return nil, nil
@@ -113,7 +127,7 @@ func runOverBudget(completion runnerv1.Completion, budget *runnerv1.Budget, spen
 	if over.Scope != runnerv1.ScopeJob || budget.IsZero() {
 		return &whole, nil
 	}
-	total := spent.Add(runnerv1.SpendOf(completion.Tokens, completion.Cost))
+	total := spent.Add(runs.Spend(contract.SpendOf(completion.Tokens, completion.Cost)))
 	switch {
 	case over.Unit == runnerv1.UnitTokens && budget.Tokens != nil:
 		whole.Limit, whole.Spent = float64(*budget.Tokens), float64(total.Tokens)

@@ -5,18 +5,6 @@ import (
 	"testing"
 )
 
-func TestBaseRef(t *testing.T) {
-	if got := BaseRef(""); got != "origin/HEAD" {
-		t.Fatalf("BaseRef(\"\") = %q, want origin/HEAD", got)
-	}
-	if got := BaseRef("develop"); got != "origin/develop" {
-		t.Fatalf("BaseRef(\"develop\") = %q, want origin/develop", got)
-	}
-	if got := BaseRef("release/1.2"); got != "origin/release/1.2" {
-		t.Fatalf("BaseRef(\"release/1.2\") = %q, want origin/release/1.2", got)
-	}
-}
-
 func TestValidateBaseSHA(t *testing.T) {
 	for _, sha := range []string{"", strings.Repeat("a", 40), strings.Repeat("0", 64)} {
 		if err := ValidateBaseSHA(sha); err != nil {
@@ -27,16 +15,6 @@ func TestValidateBaseSHA(t *testing.T) {
 		if err := ValidateBaseSHA(sha); err == nil {
 			t.Errorf("ValidateBaseSHA(%q) = nil, want an error", sha)
 		}
-	}
-}
-
-func TestRunBaseRefPrefersTheBaseCommit(t *testing.T) {
-	sha := strings.Repeat("b", 40)
-	if got := RunBaseRef("develop", sha); got != sha {
-		t.Fatalf("RunBaseRef(develop, sha) = %q, want the commit", got)
-	}
-	if got := RunBaseRef("develop", ""); got != "origin/develop" {
-		t.Fatalf("RunBaseRef(develop, \"\") = %q, want origin/develop", got)
 	}
 }
 

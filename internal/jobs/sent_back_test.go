@@ -3,21 +3,20 @@ package jobs
 import (
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 func TestAJobSentBackWorksOnItsOwnChangeWithAFreshTurn(t *testing.T) {
 	waiting := Job{
 		State: Waiting, Gate: &Gate{Step: "approve", Message: "Ship it?", WaitingSince: at(t0)}, RemainingTimeoutMillis: millis(1),
-		Spent: runnerv1.Spend{Tokens: 900}, FixingCheck: &FixingCheck{Check: "test"}, Replied: true, UpdatedAt: t0,
+		Spent: runs.Spend{Tokens: 900}, FixingCheck: &FixingCheck{Check: "test"}, Replied: true, UpdatedAt: t0,
 	}
 	event := GateSentBack{By: "ana", Message: "Use the helper.", ToStep: "implement", CheckpointRun: "run_1"}
 	job, _ := decide(t, waiting, event, now)
 	if job.State != Working || job.ResumeFromStep != "implement" || job.ResumeCheckpointRun != "run_1" {
 		t.Fatalf("job = %+v, want it to resume at implement from the gate's checkpoint", job)
 	}
-	if job.Spent != (runnerv1.Spend{}) || job.RemainingTimeoutMillis != nil || job.FixingCheck != nil {
+	if job.Spent != (runs.Spend{}) || job.RemainingTimeoutMillis != nil || job.FixingCheck != nil {
 		t.Fatalf("job = %+v, want a fresh budget, a whole run timeout and no check to fix", job)
 	}
 	if job.Gate.Decision != SentBack || job.Gate.DecidedBy != "ana" || job.Gate.Reason != "Use the helper." || job.Gate.WaitingSince != nil {

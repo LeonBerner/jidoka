@@ -315,7 +315,7 @@ func resolveCheckpointBase(ctx context.Context, git workspaceGit, branch, baseBr
 		}
 	}
 	if baseBranch != "" {
-		for _, candidate := range []string{runnerv1.BaseRef(baseBranch), "refs/remotes/origin/" + baseBranch} {
+		for _, candidate := range []string{contract.BaseRef(baseBranch), "refs/remotes/origin/" + baseBranch} {
 			if _, err := git.output(ctx, "rev-parse", "--verify", candidate); err == nil {
 				return candidate, nil
 			}
@@ -405,7 +405,7 @@ func captureCommitPatch(ctx context.Context, workspace Workspace, git workspaceG
 	if ahead == "" || ahead == "0" {
 		return base, baseSHA, nil, nil
 	}
-	if base == runnerv1.BaseRef(baseBranch) {
+	if base == contract.BaseRef(baseBranch) {
 		if saved := savedPatch(workspace.Control); len(saved) > 0 {
 			return base, baseSHA, saved, nil
 		}

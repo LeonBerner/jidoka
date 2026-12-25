@@ -315,10 +315,6 @@ func TestEachStepRecordsTheUsageItsAgentReported(t *testing.T) {
 	if plan.Tokens == nil || *plan.Tokens != 100 || *plan.Cost != 0.25 || build.Tokens != nil || build.Cost != nil || *review.Tokens != 40 {
 		t.Fatalf("stages = %+v", result.Stages)
 	}
-	tokens, cost := runnerv1.Totals(result.Stages)
-	if *tokens != 140 || *cost != 0.3 {
-		t.Fatalf("totals = %d, %v", *tokens, *cost)
-	}
 }
 
 func TestEachStepRecordsTheAgentsThatRanIt(t *testing.T) {
@@ -741,5 +737,15 @@ func TestRemoveAllRemovesWhatAStepMadeReadOnlyAndNothingOutside(t *testing.T) {
 	}
 	if info, err := os.Stat(outside); err != nil || info.Mode().Perm() != 0o555 {
 		t.Fatalf("the directory outside the run is %v, err = %v; want it unchanged at 0555", info.Mode(), err)
+	}
+}
+
+func TestRunBaseRefPrefersTheBaseCommit(t *testing.T) {
+	sha := strings.Repeat("b", 40)
+	if got := runBaseRef("develop", sha); got != sha {
+		t.Fatalf("runBaseRef(develop, sha) = %q, want the commit", got)
+	}
+	if got := runBaseRef("develop", ""); got != "origin/develop" {
+		t.Fatalf("runBaseRef(develop, \"\") = %q, want origin/develop", got)
 	}
 }

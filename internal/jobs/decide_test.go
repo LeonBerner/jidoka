@@ -75,7 +75,7 @@ var jobIn = []struct {
 	{"done", Job{State: Done, PRNumber: 7, PRState: PRMerged, PRStateAt: at(t0), PROpenedAt: at(t0), MergedAt: at(t0), UpdatedAt: t0}},
 	{"failed", Job{State: Failed, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), UpdatedAt: t0}},
 	{"failed (over budget)", Job{
-		State: Failed, Spent: runnerv1.Spend{Tokens: 2_100_000, USD: 3}, Budget: &runnerv1.Budget{Tokens: new(int64(2_000_000))},
+		State: Failed, Spent: runs.Spend{Tokens: 2_100_000, USD: 3}, Budget: &runnerv1.Budget{Tokens: new(int64(2_000_000))},
 		OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 2_000_000, Spent: 2_100_000, Step: "implement"},
 		UpdatedAt:  t0,
 	}},
@@ -136,7 +136,7 @@ var events = []struct {
 		return succeeded(runnerv1.OutcomePRReady, "Opened a fix.")
 	}},
 	{"run ended: no change", func(Job) Event {
-		return with(succeeded(runnerv1.OutcomeNoChange, "Nothing to do."), func(e *RunEnded) { e.Spent = runnerv1.Spend{Tokens: 1000, USD: 0.25} })
+		return with(succeeded(runnerv1.OutcomeNoChange, "Nothing to do."), func(e *RunEnded) { e.Spent = runs.Spend{Tokens: 1000, USD: 0.25} })
 	}},
 	{"run ended: no change, pull request left open", func(Job) Event {
 		return with(succeeded(runnerv1.OutcomeNoChange, "Left it for review."), func(e *RunEnded) { e.PR = openPR })
@@ -172,13 +172,13 @@ var events = []struct {
 	{"run ended: timed out", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.TimedOut, Retry: policies} }},
 	{"run ended: over its step's budget", func(Job) Event {
 		return RunEnded{
-			Run: "run_2", Status: runs.Failed, Reason: "step implement: over budget", Retry: policies, Spent: runnerv1.Spend{Tokens: 600_000, USD: 1.5},
+			Run: "run_2", Status: runs.Failed, Reason: "step implement: over budget", Retry: policies, Spent: runs.Spend{Tokens: 600_000, USD: 1.5},
 			OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeStep, Unit: runnerv1.UnitTokens, Limit: 500_000, Spent: 600_000, Step: "implement"},
 		}
 	}},
 	{"run ended: over the job's budget", func(Job) Event {
 		return RunEnded{
-			Run: "run_2", Status: runs.Failed, Reason: "step implement: over budget", Retry: policies, Spent: runnerv1.Spend{Tokens: 900, USD: 2.5},
+			Run: "run_2", Status: runs.Failed, Reason: "step implement: over budget", Retry: policies, Spent: runs.Spend{Tokens: 900, USD: 2.5},
 			OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitUSD, Limit: 2, Spent: 2.5, Step: "implement"},
 		}
 	}},

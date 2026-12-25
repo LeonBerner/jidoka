@@ -13,7 +13,7 @@ func (a Agent) unpriced(spec spec) string {
 	if a.Budget == nil || a.Budget.USD == nil || a.Budget.Tokens != nil || !spec.noCost {
 		return ""
 	}
-	if _, ok := runnerv1.PriceOf(a.Prices, a.Model); ok && a.Model != "" {
+	if _, ok := priceOf(a.Prices, a.Model); ok && a.Model != "" {
 		return ""
 	}
 	model := a.Model
@@ -25,7 +25,7 @@ func (a Agent) unpriced(spec spec) string {
 
 type budgetWatch struct {
 	budget *runnerv1.Budget
-	before runnerv1.Spend
+	before contract.Spend
 	prices []runnerv1.Price
 	model  string
 	stop   context.CancelFunc
@@ -39,7 +39,7 @@ func (a Agent) watchBudget(ctx context.Context, usagePath string) (context.Conte
 	watch := &budgetWatch{budget: a.Budget, prices: a.Prices, model: a.Model, stop: stop}
 	if usagePath != "" {
 		earlier := readUsage(usagePath)
-		watch.before = runnerv1.Spend{Tokens: earlier.Tokens, USD: earlier.Cost}
+		watch.before = contract.Spend{Tokens: earlier.Tokens, USD: earlier.Cost}
 	}
 	return ctx, watch
 }
@@ -49,8 +49,8 @@ func (w *budgetWatch) meter(usage Usage) {
 		return
 	}
 	price(&usage, w.prices, []string{usage.Model, w.model})
-	spent := w.before.Add(runnerv1.Spend{Tokens: usage.Tokens, USD: usage.Cost})
-	unit, limit, used, passed := w.budget.Passed(spent)
+	spent := w.before.Add(contract.Spend{Tokens: usage.Tokens, USD: usage.Cost})
+	unit, limit, used, passed := contract.Passed(w.budget, spent)
 	if !passed {
 		return
 	}

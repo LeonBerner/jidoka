@@ -12,6 +12,7 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func timedRun(t *testing.T, store fixture, at *time.Time, job jobstore.Job, status runs.State, state jobs.State, waitMinutes, runMinutes int) {
@@ -139,8 +140,15 @@ func runWithStatus(t *testing.T, store fixture, job jobstore.Job, status runs.St
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	tokens, cost := runnerv1.Totals(stages)
-	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: status, Tokens: tokens, Cost: cost, Stages: stages}, end.Ended(), nil, nil); err != nil {
+	var spent contract.Spend
+	var cost *float64
+	for _, stage := range stages {
+		spent = spent.Add(contract.SpendOf(stage.Tokens, stage.Cost))
+		if stage.Cost != nil {
+			cost = &spent.USD
+		}
+	}
+	if _, _, err := store.CompleteRun(t.Context(), runstore.Completion{RunID: claim.Run.ID, Status: status, Tokens: &spent.Tokens, Cost: cost, Stages: stages}, end.Ended(), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
