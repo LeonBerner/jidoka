@@ -14,7 +14,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
 func onDefault(prompt string) *jidokav1.AutomationSpec {
@@ -54,13 +53,8 @@ func pipelinesOf(t *testing.T, p *planetest.Plane) *jidokav1.ListPipelinesRespon
 	return planetest.Must(t, p.Operator.Pipelines.ListPipelines, &jidokav1.ListPipelinesRequest{})
 }
 
-func onSchedule(t *testing.T, automation factory.Automation) *factory.Factory {
-	t.Helper()
-	cron, err := triggers.ParseCron("0 9 * * *", "UTC")
-	if err != nil {
-		t.Fatal(err)
-	}
-	automation.Cron = cron
+func onSchedule(automation factory.Automation) *factory.Factory {
+	automation.Schedule, automation.Timezone = "0 9 * * *", "UTC"
 	loaded := planetest.Steps(runnerv1.Step{Name: "work", Run: "true"})
 	loaded.Automations = []factory.Automation{automation}
 	return loaded
@@ -68,7 +62,7 @@ func onSchedule(t *testing.T, automation factory.Automation) *factory.Factory {
 
 func startWithNightly(t *testing.T) (*planetest.Plane, *planetest.Runner) {
 	t.Helper()
-	p := planetest.Start(t, planetest.Options{Factory: onSchedule(t, factory.Automation{Name: "nightly", Repo: planetest.Repository, Pipeline: "default", Prompt: "Do the nightly work"})})
+	p := planetest.Start(t, planetest.Options{Factory: onSchedule(factory.Automation{Name: "nightly", Repo: planetest.Repository, Pipeline: "default", Prompt: "Do the nightly work"})})
 	return p, p.NewRunner(t, "runner-1")
 }
 
@@ -149,7 +143,7 @@ func TestAutomationRoutes(t *testing.T) {
 }
 
 func TestAutomationCRUDAndRunOverrides(t *testing.T) {
-	p := planetest.Start(t, planetest.Options{Factory: onSchedule(t, factory.Automation{Name: "from-file", Repo: "owner/repo", Pipeline: "default", Prompt: "File prompt"})})
+	p := planetest.Start(t, planetest.Options{Factory: onSchedule(factory.Automation{Name: "from-file", Repo: "owner/repo", Pipeline: "default", Prompt: "File prompt"})})
 	addProject(t, p, "owner/other")
 
 	if _, err := createAutomation(t, p, "from-file", onDefault("Clash")); planetest.CodeOf(err) != connect.CodeAlreadyExists {
@@ -192,7 +186,7 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	}
 
 	next := onDefault("Updated audit prompt.")
-	next.Repository, next.Harness, next.Model, next.Effort, next.Advisor, next.Schedule = "owner/other", "claude", "opus", "high", "fable", "0 8 * * 1-5"
+	next.Repository, next.Harness, next.Model, next.Effort, next.Advisor, next.Schedule, next.Timezone = "owner/other", "claude", "opus", "high", "fable", "0 8 * * 1-5", "UTC"
 	updated, err := updateAutomation(t, p, "codex-audit", next)
 	if err != nil || updated.Spec.Timezone != "UTC" || updated.Spec.Repository != "owner/other" || updated.Spec.Effort != "high" || updated.Spec.Advisor != "fable" {
 		t.Fatalf("update = %v, err = %v", updated, err)

@@ -155,19 +155,8 @@ func (f *Factory) Validate(defaultPipeline string, repositories []string) error 
 		problems = append(problems, fmt.Errorf("default_pipeline %q: %w", defaultPipeline, err))
 	}
 	for _, automation := range f.Automations {
-		if !slices.Contains(repositories, automation.Repo) {
-			problems = append(problems, fmt.Errorf("automation %s: repository %q is not listed in config.yaml (github.repositories or forges)", automation.Name, automation.Repo))
-		}
-		pipeline, ok := f.Pipeline(automation.Pipeline)
-		if !ok {
-			problems = append(problems, fmt.Errorf("automation %s: pipeline %q is not in the factory", automation.Name, automation.Pipeline))
-			continue
-		}
-		if _, err := pipeline.ResolveVars(automation.Vars); err != nil {
-			problems = append(problems, fmt.Errorf("automation %s: %w", automation.Name, err))
-		}
-		if err := pipeline.CheckOverride(automation.Override); err != nil {
-			problems = append(problems, fmt.Errorf("automation %s: %w", automation.Name, err))
+		for _, problem := range f.automationProblems(automation, repositories) {
+			problems = append(problems, fmt.Errorf("automation %s: %w", automation.Name, problem))
 		}
 	}
 	return errors.Join(problems...)

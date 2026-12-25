@@ -144,8 +144,8 @@ type AutomationSpec struct {
 	// schedule is a cron expression for when to run. It is empty for an
 	// automation that only runs when asked.
 	Schedule string `protobuf:"bytes,5,opt,name=schedule,proto3" json:"schedule,omitempty"`
-	// timezone is the IANA zone the schedule is in. It is empty when there is no
-	// schedule, and UTC when a schedule names none.
+	// timezone is the IANA zone the schedule is in, such as "UTC". A schedule
+	// needs one, and it is empty when there is no schedule.
 	Timezone string `protobuf:"bytes,6,opt,name=timezone,proto3" json:"timezone,omitempty"`
 	// harness is the agent harness to run in place of the pipeline's. It is empty
 	// when the pipeline's agents choose.

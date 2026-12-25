@@ -9,14 +9,18 @@ import (
 )
 
 func budgetFromAPI(where string, given *jidokav1.Budget) (*runnerv1.Budget, error) {
-	if given == nil {
-		return nil, nil
-	}
-	budget := &runnerv1.Budget{Tokens: given.Tokens, USD: given.Usd}
+	budget := budgetOf(given)
 	if err := config.CheckBudget(where, budget); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return budget, nil
+}
+
+func budgetOf(given *jidokav1.Budget) *runnerv1.Budget {
+	if given == nil {
+		return nil
+	}
+	return &runnerv1.Budget{Tokens: given.Tokens, USD: given.Usd}
 }
 
 func budgetToAPI(budget *runnerv1.Budget) *jidokav1.Budget {

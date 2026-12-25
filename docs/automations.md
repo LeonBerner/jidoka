@@ -45,7 +45,7 @@ normal job on the Jobs page.
 | --- | --- | --- |
 | `schedule` | No | A cron line of five fields, in quotes. Without it, the automation runs only when someone runs it |
 | `timezone` | With `schedule` | The time zone of the schedule, such as `UTC`. A schedule needs one, and an automation without a schedule must not set one |
-| `repo` | Yes | The repository. It must be in `github.repositories`. An automation from the web app can use a repository added in Settings → Projects |
+| `repo` | Yes | The repository, written as in `github.repositories`. It must be in that list. An automation from the web app can use a repository added in Settings → Projects |
 | `base_branch` | No | The branch the pull request is based on. The default is the default branch of the repository |
 | `pipeline` | Yes | The pipeline. It must name a pipeline of the factory |
 | `harness`, `model`, `effort`, `advisor` | No | Overrides for the agents of the pipeline. `advisor` is only for `claude` |

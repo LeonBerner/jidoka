@@ -9,34 +9,13 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/harness"
 )
 
-type SavedAutomation struct {
-	Name       string `json:"name"`
-	Repo       string `json:"repo"`
-	BaseBranch string `json:"base_branch,omitempty"`
-	Pipeline   string `json:"pipeline"`
-	Prompt     string `json:"prompt"`
-	Schedule   string `json:"schedule,omitempty"`
-	Timezone   string `json:"timezone,omitempty"`
-	harness.Override
-	RunsOn      []string          `json:"runs_on,omitempty"`
-	Vars        map[string]string `json:"vars,omitempty"`
-	Budget      *runnerv1.Budget  `json:"budget,omitempty"`
-	DailyBudget *runnerv1.Budget  `json:"daily_budget,omitempty"`
-	// CreatedBy is the user the automation acts for. It is empty for one saved
-	// with a token made on the host.
-	CreatedBy string    `json:"created_by,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
-
-func savedAutomation(row sqlitedb.Automation) (SavedAutomation, error) {
-	a := SavedAutomation{
+func automationOf(row sqlitedb.Automation) (Automation, error) {
+	a := Automation{
 		Name:       row.Name,
 		Repo:       row.Repo,
 		BaseBranch: row.BaseBranch,
@@ -46,60 +25,63 @@ func savedAutomation(row sqlitedb.Automation) (SavedAutomation, error) {
 		Timezone:   row.Timezone,
 		Override:   harness.Override{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
 		RunsOn:     splitLabels(row.RunsOn),
+		Saved:      true,
 		CreatedBy:  row.CreatedBy,
 	}
 	var err error
 	if a.Vars, err = decodeVars(row.Vars); err != nil {
-		return SavedAutomation{}, err
+		return Automation{}, err
 	}
 	if a.Budget, err = decodeBudget(row.Budget); err != nil {
-		return SavedAutomation{}, err
+		return Automation{}, err
 	}
 	if a.DailyBudget, err = decodeBudget(row.DailyBudget); err != nil {
-		return SavedAutomation{}, err
-	}
-	if at := parseStamp(row.CreatedAt); at != nil {
-		a.CreatedAt = *at
-	}
-	if at := parseStamp(row.UpdatedAt); at != nil {
-		a.UpdatedAt = *at
+		return Automation{}, err
 	}
 	return a, nil
 }
 
-type storedAutomation struct {
-	runsOn, vars, budget, dailyBudget string
-}
-
-func (a SavedAutomation) stored() (storedAutomation, error) {
-	if err := runnerv1.ValidateBaseBranch(a.BaseBranch); err != nil {
-		return storedAutomation{}, err
-	}
-	labels, err := runnerv1.NormalizeLabels(a.RunsOn)
+func (a Automation) row(now time.Time) (sqlitedb.InsertAutomationParams, error) {
+	a, err := a.Check()
 	if err != nil {
-		return storedAutomation{}, fmt.Errorf("runs_on: %w", err)
+		return sqlitedb.InsertAutomationParams{}, err
 	}
-	stored := storedAutomation{runsOn: strings.Join(labels, ",")}
-	if stored.vars, err = encodeVars(a.Vars); err != nil {
-		return storedAutomation{}, err
+	row := sqlitedb.InsertAutomationParams{
+		Name:       a.Name,
+		Repo:       a.Repo,
+		BaseBranch: a.BaseBranch,
+		Pipeline:   a.Pipeline,
+		Prompt:     a.Prompt,
+		Schedule:   a.Schedule,
+		Timezone:   a.Timezone,
+		Harness:    a.Harness,
+		Model:      a.Model,
+		Effort:     a.Effort,
+		Advisor:    a.Advisor,
+		RunsOn:     strings.Join(a.RunsOn, ","),
+		CreatedBy:  a.CreatedBy,
+		UpdatedAt:  database.Stamp(now),
 	}
-	if stored.budget, err = encodeBudget("budget", a.Budget); err != nil {
-		return storedAutomation{}, err
+	if row.Vars, err = encodeVars(a.Vars); err != nil {
+		return sqlitedb.InsertAutomationParams{}, err
 	}
-	if stored.dailyBudget, err = encodeBudget("daily_budget", a.DailyBudget); err != nil {
-		return storedAutomation{}, err
+	if row.Budget, err = encodeBudget("budget", a.Budget); err != nil {
+		return sqlitedb.InsertAutomationParams{}, err
 	}
-	return stored, nil
+	if row.DailyBudget, err = encodeBudget("daily_budget", a.DailyBudget); err != nil {
+		return sqlitedb.InsertAutomationParams{}, err
+	}
+	return row, nil
 }
 
-func (s *Store) Automations(ctx context.Context) ([]SavedAutomation, error) {
+func (s *Store) Automations(ctx context.Context) ([]Automation, error) {
 	rows, err := s.pool.ListAutomations(ctx)
 	if err != nil {
 		return nil, err
 	}
-	list := make([]SavedAutomation, 0, len(rows))
+	list := make([]Automation, 0, len(rows))
 	for _, row := range rows {
-		a, err := savedAutomation(row)
+		a, err := automationOf(row)
 		if err != nil {
 			return nil, err
 		}
@@ -108,78 +90,42 @@ func (s *Store) Automations(ctx context.Context) ([]SavedAutomation, error) {
 	return list, nil
 }
 
-func (s *Store) Automation(ctx context.Context, name string) (SavedAutomation, error) {
+func (s *Store) Automation(ctx context.Context, name string) (Automation, error) {
 	row, err := s.pool.GetAutomation(ctx, name)
 	if errors.Is(err, sql.ErrNoRows) {
-		return SavedAutomation{}, ErrNotFound
+		return Automation{}, ErrNotFound
 	} else if err != nil {
-		return SavedAutomation{}, err
+		return Automation{}, err
 	}
-	return savedAutomation(row)
+	return automationOf(row)
 }
 
 // CreateAutomation returns ErrAutomationExists when the name is taken.
-func (s *Store) CreateAutomation(ctx context.Context, a SavedAutomation) (SavedAutomation, error) {
-	stored, err := a.stored()
+func (s *Store) CreateAutomation(ctx context.Context, a Automation) (Automation, error) {
+	row, err := a.row(s.now())
 	if err != nil {
-		return SavedAutomation{}, err
+		return Automation{}, err
 	}
-	err = s.pool.InsertAutomation(ctx, sqlitedb.InsertAutomationParams{
-		Name:        a.Name,
-		Repo:        a.Repo,
-		BaseBranch:  a.BaseBranch,
-		Pipeline:    a.Pipeline,
-		Prompt:      a.Prompt,
-		Schedule:    a.Schedule,
-		Timezone:    a.Timezone,
-		Harness:     a.Harness,
-		Model:       a.Model,
-		Effort:      a.Effort,
-		Advisor:     a.Advisor,
-		RunsOn:      stored.runsOn,
-		Vars:        stored.vars,
-		Budget:      stored.budget,
-		DailyBudget: stored.dailyBudget,
-		CreatedBy:   a.CreatedBy,
-		Now:         database.Stamp(s.now()),
-	})
+	err = s.pool.InsertAutomation(ctx, row)
 	if database.IsUniqueViolation(err) {
-		return SavedAutomation{}, ErrAutomationExists
+		return Automation{}, ErrAutomationExists
 	} else if err != nil {
-		return SavedAutomation{}, err
+		return Automation{}, err
 	}
 	return s.Automation(ctx, a.Name)
 }
 
-func (s *Store) UpdateAutomation(ctx context.Context, a SavedAutomation) (SavedAutomation, error) {
-	stored, err := a.stored()
+func (s *Store) UpdateAutomation(ctx context.Context, a Automation) (Automation, error) {
+	row, err := a.row(s.now())
 	if err != nil {
-		return SavedAutomation{}, err
+		return Automation{}, err
 	}
-	updated, err := s.pool.UpdateAutomation(ctx, sqlitedb.UpdateAutomationParams{
-		Repo:        a.Repo,
-		BaseBranch:  a.BaseBranch,
-		Pipeline:    a.Pipeline,
-		Prompt:      a.Prompt,
-		Schedule:    a.Schedule,
-		Timezone:    a.Timezone,
-		Harness:     a.Harness,
-		Model:       a.Model,
-		Effort:      a.Effort,
-		Advisor:     a.Advisor,
-		RunsOn:      stored.runsOn,
-		Vars:        stored.vars,
-		Budget:      stored.budget,
-		DailyBudget: stored.dailyBudget,
-		CreatedBy:   a.CreatedBy,
-		UpdatedAt:   database.Stamp(s.now()),
-		Name:        a.Name,
-	})
+	updated, err := s.pool.UpdateAutomation(ctx, sqlitedb.UpdateAutomationParams(row))
 	if err != nil {
-		return SavedAutomation{}, err
+		return Automation{}, err
 	}
 	if updated == 0 {
-		return SavedAutomation{}, ErrNotFound
+		return Automation{}, ErrNotFound
 	}
 	return s.Automation(ctx, a.Name)
 }

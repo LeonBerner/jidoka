@@ -90,15 +90,14 @@ func (q *Queries) GetSnapshot(ctx context.Context, hash string) ([]byte, error) 
 }
 
 const insertAutomation = `-- name: InsertAutomation :exec
-INSERT INTO automations(name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, effort, advisor, runs_on, vars, budget, daily_budget, created_by, created_at, updated_at)
-VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $17)
+INSERT INTO automations(repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, effort, advisor, runs_on, vars, budget, daily_budget, created_by, updated_at, created_at, name)
+VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16, $17)
 `
 
 type InsertAutomationParams = sqlitedb.InsertAutomationParams
 
 func (q *Queries) InsertAutomation(ctx context.Context, arg InsertAutomationParams) error {
 	_, err := q.db.ExecContext(ctx, insertAutomation,
-		arg.Name,
 		arg.Repo,
 		arg.BaseBranch,
 		arg.Pipeline,
@@ -114,7 +113,8 @@ func (q *Queries) InsertAutomation(ctx context.Context, arg InsertAutomationPara
 		arg.Budget,
 		arg.DailyBudget,
 		arg.CreatedBy,
-		arg.Now,
+		arg.UpdatedAt,
+		arg.Name,
 	)
 	return err
 }

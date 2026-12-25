@@ -548,6 +548,17 @@ func TestReloadDetectsRunsOnChanges(t *testing.T) {
 	}
 }
 
+func TestReloadDetectsAnotherBaseBranch(t *testing.T) {
+	r := startReloadable(t, planetest.Options{})
+	nightly := func(base string) {
+		r.files.write(t, "automations/nightly.md", "---\nrepo: owner/alpha\npipeline: default\nbase_branch: "+base+"\n---\nRun nightly checks.\n")
+	}
+	nightly("develop")
+	r.changes(t, "automation added: nightly")
+	nightly("release")
+	r.changes(t, "automation updated: nightly")
+}
+
 func TestReloadDetectsPipelineInputsAndAutomationVarsChanges(t *testing.T) {
 	r := startReloadable(t, planetest.Options{})
 	deploysTo := func(env string) {

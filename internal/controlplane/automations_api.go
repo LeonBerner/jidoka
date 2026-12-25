@@ -4,20 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
 type automationAPI struct{ server *Server }
@@ -32,7 +29,7 @@ func (a automationAPI) ListAutomations(ctx context.Context, _ *connect.Request[j
 
 func (a automationAPI) CreateAutomation(ctx context.Context, request *connect.Request[jidokav1.CreateAutomationRequest]) (*connect.Response[jidokav1.CreateAutomationResponse], error) {
 	s, msg := a.server, request.Msg
-	automation, err := s.automationFromSpec(ctx, msg.Name, msg.Spec)
+	automation, err := s.checkedAutomation(ctx, msg.Name, msg.Spec)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +54,7 @@ func (a automationAPI) CreateAutomation(ctx context.Context, request *connect.Re
 	return connect.NewResponse(&jidokav1.CreateAutomationResponse{Automation: saved}), nil
 }
 
-func (s *Server) maySaveAutomation(ctx context.Context, automation *factory.SavedAutomation) error {
+func (s *Server) maySaveAutomation(ctx context.Context, automation *factory.Automation) error {
 	actsFor, err := s.actsFor(ctx)
 	if err != nil {
 		return err
@@ -88,7 +85,7 @@ func (a automationAPI) UpdateAutomation(ctx context.Context, request *connect.Re
 	if s.schedule.HasFileAutomation(msg.Name) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("automations defined in factory/automations/ cannot be edited here"))
 	}
-	automation, err := s.automationFromSpec(ctx, msg.Name, msg.Spec)
+	automation, err := s.checkedAutomation(ctx, msg.Name, msg.Spec)
 	if err != nil {
 		return nil, err
 	}
@@ -131,16 +128,12 @@ func (a automationAPI) RunAutomation(ctx context.Context, request *connect.Reque
 	if err := s.checkAutomation(ctx, msg.Name, "run an automation"); err != nil {
 		return nil, automationError(err, msg.Name)
 	}
-	overrides, err := s.runOverrides(ctx, msg)
-	if err != nil {
-		return nil, err
-	}
 	caller, _ := principalFromContext(ctx)
 	actsFor, err := s.actsFor(ctx)
 	if err != nil {
 		return nil, apiError(err)
 	}
-	record, created, err := s.schedule.RunNow(ctx, msg.Name, caller.Name, actsFor, overrides)
+	record, created, err := s.schedule.RunNow(ctx, msg.Name, caller.Name, actsFor, runOverrides(msg))
 	if err != nil {
 		return nil, automationError(err, msg.Name)
 	}
@@ -168,108 +161,60 @@ func invalidArgument(format string, args ...any) error {
 	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...))
 }
 
-func (s *Server) connectedRepo(ctx context.Context, repo string) (string, error) {
+func (s *Server) checkedAutomation(ctx context.Context, name string, spec *jidokav1.AutomationSpec) (factory.Automation, error) {
+	automation, err := automationFromAPI(name, spec).Check()
+	if err != nil {
+		return factory.Automation{}, invalidArgument("%w", err)
+	}
 	connected, err := s.intake.Connected(ctx)
 	if err != nil {
-		return "", apiError(err)
+		return factory.Automation{}, apiError(err)
 	}
-	for _, candidate := range connected {
-		if strings.EqualFold(candidate, repo) {
-			return candidate, nil
+	if err := s.state().live.Factory.CheckAutomation(automation, connected); err != nil {
+		return factory.Automation{}, invalidArgument("%w", err)
+	}
+	for _, listed := range connected {
+		if strings.EqualFold(listed, automation.Repo) {
+			automation.Repo = listed
 		}
 	}
-	return "", invalidArgument("repository %q is not connected", repo)
+	return automation, nil
 }
 
-func (s *Server) loadedPipeline(name string) (factory.Pipeline, error) {
-	if loaded := s.state().live.Factory; loaded != nil {
-		if pipeline, ok := loaded.Pipeline(name); ok {
-			return pipeline, nil
-		}
-	}
-	return factory.Pipeline{}, invalidArgument("pipeline %q does not exist", name)
-}
-
-func (s *Server) automationFromSpec(ctx context.Context, name string, spec *jidokav1.AutomationSpec) (factory.SavedAutomation, error) {
-	name = strings.TrimSpace(name)
-	if !factory.ValidName(name) {
-		return factory.SavedAutomation{}, invalidArgument("name must start with a letter or digit and contain only letters, digits, hyphens and underscores")
-	}
-	repo := strings.TrimSpace(spec.GetRepository())
-	if repo == "" {
-		return factory.SavedAutomation{}, invalidArgument("repository is required")
-	}
-	canonicalRepo, err := s.connectedRepo(ctx, repo)
-	if err != nil {
-		return factory.SavedAutomation{}, err
-	}
-	if err := runnerv1.ValidateBaseBranch(spec.GetBaseBranch()); err != nil {
-		return factory.SavedAutomation{}, invalidArgument("%w", err)
-	}
-	pipeline := strings.TrimSpace(spec.GetPipeline())
-	if pipeline == "" {
-		return factory.SavedAutomation{}, invalidArgument("pipeline is required")
-	}
-	definition, err := s.loadedPipeline(pipeline)
-	if err != nil {
-		return factory.SavedAutomation{}, err
-	}
-	if _, err := definition.ResolveVars(spec.GetInputs()); err != nil {
-		return factory.SavedAutomation{}, invalidArgument("%w", err)
-	}
-	var inputs map[string]string
-	if len(spec.GetInputs()) > 0 {
-		inputs = maps.Clone(spec.GetInputs())
-	}
-	prompt := strings.TrimSpace(spec.GetPrompt())
-	if prompt == "" {
-		return factory.SavedAutomation{}, invalidArgument("prompt is required")
-	}
-	override := overrideOf(spec)
-	if err := harness.ValidateOverride(override); err != nil {
-		return factory.SavedAutomation{}, invalidArgument("%w", err)
-	}
-	if err := definition.CheckOverride(override); err != nil {
-		return factory.SavedAutomation{}, invalidArgument("%w", err)
-	}
-	runsOn, err := runnerv1.NormalizeLabels(spec.GetRunsOn())
-	if err != nil {
-		return factory.SavedAutomation{}, invalidArgument("runs_on: %w", err)
-	}
-	schedule := strings.TrimSpace(spec.GetSchedule())
-	timezone := strings.TrimSpace(spec.GetTimezone())
-	if schedule != "" {
-		if timezone == "" {
-			timezone = "UTC"
-		}
-		if _, err := triggers.ParseCron(schedule, timezone); err != nil {
-			return factory.SavedAutomation{}, invalidArgument("%w", err)
-		}
-	} else if timezone != "" {
-		return factory.SavedAutomation{}, invalidArgument("timezone requires schedule")
-	}
-	budget, err := budgetFromAPI("budget", spec.GetBudget())
-	if err != nil {
-		return factory.SavedAutomation{}, err
-	}
-	daily, err := budgetFromAPI("daily_budget", spec.GetDailyBudget())
-	if err != nil {
-		return factory.SavedAutomation{}, err
-	}
-	return factory.SavedAutomation{
+func automationFromAPI(name string, spec *jidokav1.AutomationSpec) factory.Automation {
+	return factory.Automation{
 		Name:        name,
-		Repo:        canonicalRepo,
+		Repo:        spec.GetRepository(),
 		BaseBranch:  spec.GetBaseBranch(),
-		Pipeline:    pipeline,
-		Prompt:      prompt,
-		Schedule:    schedule,
-		Timezone:    timezone,
-		Override:    override,
-		RunsOn:      runsOn,
-		Vars:        inputs,
-		Budget:      budget,
-		DailyBudget: daily,
-	}, nil
+		Pipeline:    spec.GetPipeline(),
+		Prompt:      spec.GetPrompt(),
+		Schedule:    spec.GetSchedule(),
+		Timezone:    spec.GetTimezone(),
+		Override:    overrideOf(spec),
+		RunsOn:      spec.GetRunsOn(),
+		Vars:        spec.GetInputs(),
+		Budget:      budgetOf(spec.GetBudget()),
+		DailyBudget: budgetOf(spec.GetDailyBudget()),
+	}
+}
+
+func automationToAPI(automation factory.Automation) *jidokav1.AutomationSpec {
+	return &jidokav1.AutomationSpec{
+		Repository:  automation.Repo,
+		BaseBranch:  automation.BaseBranch,
+		Pipeline:    automation.Pipeline,
+		Prompt:      automation.Prompt,
+		Schedule:    automation.Schedule,
+		Timezone:    automation.Timezone,
+		Harness:     automation.Harness,
+		Model:       automation.Model,
+		Effort:      automation.Effort,
+		Advisor:     automation.Advisor,
+		RunsOn:      automation.RunsOn,
+		Inputs:      automation.Vars,
+		Budget:      budgetToAPI(automation.Budget),
+		DailyBudget: budgetToAPI(automation.DailyBudget),
+	}
 }
 
 func overrideOf(message interface {
@@ -281,63 +226,24 @@ func overrideOf(message interface {
 	return harness.TrimOverride(harness.Override{Harness: message.GetHarness(), Model: message.GetModel(), Effort: message.GetEffort(), Advisor: message.GetAdvisor()})
 }
 
-func (s *Server) runOverrides(ctx context.Context, msg *jidokav1.RunAutomationRequest) (sources.RunOverrides, error) {
-	var overrides sources.RunOverrides
-	if msg.Prompt != nil {
-		overrides.Prompt = strings.TrimSpace(msg.GetPrompt())
-		if overrides.Prompt == "" {
-			return overrides, invalidArgument("prompt cannot be empty")
-		}
+func runOverrides(msg *jidokav1.RunAutomationRequest) sources.RunOverrides {
+	overrides := sources.RunOverrides{
+		Prompt:     msg.Prompt,
+		Repo:       msg.Repository,
+		BaseBranch: msg.BaseBranch,
+		Pipeline:   msg.Pipeline,
+		Harness:    msg.Harness,
+		Model:      msg.Model,
+		Effort:     msg.Effort,
+		Advisor:    msg.Advisor,
 	}
-	if msg.Repository != nil {
-		repo := strings.TrimSpace(msg.GetRepository())
-		if repo == "" {
-			return overrides, invalidArgument("repository cannot be empty")
-		}
-		canonicalRepo, err := s.connectedRepo(ctx, repo)
-		if err != nil {
-			return overrides, err
-		}
-		overrides.Repo = canonicalRepo
-	}
-	if msg.BaseBranch != nil {
-		if err := runnerv1.ValidateBaseBranch(msg.GetBaseBranch()); err != nil {
-			return overrides, invalidArgument("%w", err)
-		}
-		overrides.BaseBranch = msg.GetBaseBranch()
-		overrides.OverrideBaseBranch = true
-	}
-	if msg.Pipeline != nil {
-		pipeline := strings.TrimSpace(msg.GetPipeline())
-		if pipeline == "" {
-			return overrides, invalidArgument("pipeline cannot be empty")
-		}
-		if _, err := s.loadedPipeline(pipeline); err != nil {
-			return overrides, err
-		}
-		overrides.Pipeline = pipeline
-	}
-	overrides.Override = overrideOf(msg)
-	if err := harness.ValidateOverride(overrides.Override); err != nil {
-		return overrides, invalidArgument("%w", err)
-	}
-	overrides.OverrideHarness = msg.Harness != nil
-	overrides.OverrideModel = msg.Model != nil
-	overrides.OverrideEffort = msg.Effort != nil
-	overrides.OverrideAdvisor = msg.Advisor != nil
 	if msg.RunsOn != nil {
-		runsOn, err := runnerv1.NormalizeLabels(msg.RunsOn.Labels)
-		if err != nil {
-			return overrides, invalidArgument("runs_on: %w", err)
-		}
-		overrides.RunsOn = runsOn
-		overrides.OverrideRunsOn = true
+		overrides.RunsOn = &msg.RunsOn.Labels
 	}
 	if msg.Inputs != nil {
-		overrides.Vars = maps.Clone(msg.Inputs.Values)
-		overrides.OverrideVars = true
+		overrides.Vars = &msg.Inputs.Values
 	}
-	return overrides, nil
+	return overrides
 }
 
 func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation, error) {
@@ -377,25 +283,10 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 			continue
 		}
 		automation := &jidokav1.Automation{
-			Name: status.Name,
-			Spec: &jidokav1.AutomationSpec{
-				Repository:  status.Repo,
-				BaseBranch:  status.BaseBranch,
-				Pipeline:    status.Pipeline,
-				Prompt:      status.Prompt,
-				Schedule:    status.Schedule,
-				Timezone:    status.Timezone,
-				Harness:     status.Harness,
-				Model:       status.Model,
-				Effort:      status.Effort,
-				Advisor:     status.Advisor,
-				RunsOn:      status.RunsOn,
-				Inputs:      status.Vars,
-				Budget:      budgetToAPI(status.Budget),
-				DailyBudget: budgetToAPI(status.DailyBudget),
-			},
+			Name:      status.Name,
+			Spec:      automationToAPI(status.Automation),
 			NextDue:   timestampPointer(status.NextDue),
-			Editable:  status.Editable,
+			Editable:  status.Saved,
 			CreatedBy: logins[status.CreatedBy],
 			Paused:    status.Paused,
 		}

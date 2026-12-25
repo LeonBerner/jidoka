@@ -68,7 +68,7 @@ func TestLoadReadsPipelinesAndAutomations(t *testing.T) {
 		t.Fatal("found a pipeline that is not in the factory")
 	}
 	automation := factory.Automations[0]
-	if automation.Name != "nightly" || automation.Repo != "owner/repo" || automation.Pipeline != "default" || automation.Prompt != "Check the repo." || automation.Cron == nil {
+	if automation.Name != "nightly" || automation.Repo != "owner/repo" || automation.Pipeline != "default" || automation.Prompt != "Check the repo." || automation.Schedule != "0 6 * * 1" || automation.Timezone != "UTC" {
 		t.Fatalf("automation = %+v", automation)
 	}
 	if err := factory.Validate("default", []string{"owner/repo"}); err != nil {
