@@ -2,7 +2,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { SetupService } from "@/gen/jidoka/v1/setup_pb";
 import { errorText, useRetry, useRevalidating } from "@/api/query";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 import { OnOff } from "../facts";
 import { SettingsHead } from "../head";
 import { linearLine } from "../integrations";

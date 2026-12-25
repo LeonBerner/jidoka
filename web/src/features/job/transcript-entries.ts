@@ -1,5 +1,5 @@
 import type { Harnesses } from "@/shared/harnesses";
-import { actionPrefix, growsRepeat, parseRepeat } from "@/shared/step-log";
+import { growsRepeat, parseRepeat } from "@/shared/step-log";
 
 export type TranscriptEntry =
   | { kind: "start"; text: string }
@@ -8,6 +8,8 @@ export type TranscriptEntry =
   | { kind: "repeat"; tool: string; count: number; failed: boolean }
   | { kind: "summary"; text: string }
   | { kind: "text"; text: string };
+
+export const actionPrefix = "▸ ";
 
 // startLine matches how each formatter in internal/harness says that its
 // harness started, such as "Claude Code started with claude-opus-4-5".
@@ -60,4 +62,12 @@ export function transcript(output: string, harnesses: Harnesses): TranscriptEntr
     }
   }
   return entries.map(entry => entry.kind === "message" ? { ...entry, text: entry.text.trimEnd() } : entry);
+}
+
+export function latestAction(output = ""): string {
+  const lines = output.split("\n");
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    if (lines[index].startsWith(actionPrefix)) return lines[index].slice(actionPrefix.length).trim();
+  }
+  return "";
 }

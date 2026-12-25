@@ -20,10 +20,13 @@ tests.
 | `gen/` | The generated client |
 
 A feature never imports another feature. Code that two features need moves to `components/`, `shared/` or
-`api/`. `shared/` imports only `shared/` and `gen/`, `api/` can also import `shared/`, and
-`components/` can import both. A primitive in `components/ui/` imports only other primitives and the
-helpers that know nothing of Jidoka. Only `main.tsx` puts the features together. `imports.test.ts` in
-`testing/` checks all of this.
+`api/`. A file stays in `shared/` only while two features, or `components/` or `shell/`, use it. What one
+feature uses belongs in that feature.
+
+`shared/` imports only `shared/` and `gen/`, `api/` can also import `shared/`, and `components/` can
+import both. A primitive in `components/ui/` imports only other primitives and the helpers that know
+nothing of Jidoka. Only `main.tsx` puts the features together. `imports.test.ts` in `testing/` checks all
+of this.
 
 ## Rules
 

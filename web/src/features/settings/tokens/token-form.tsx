@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { PanelSection } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import type { NewToken } from "./use-tokens";
-import { tokenKind, tokenKinds, validateTokenName } from "@/shared/settings";
+import { tokenKind, tokenKinds, validateTokenName } from "./token-words";
 
 export function TokenForm({ busy, creating, onCreate, onCancel }: { busy: unknown; creating: boolean; onCreate: (token: NewToken) => Promise<void>; onCancel: () => void }) {
   const [name, setName] = useState("");

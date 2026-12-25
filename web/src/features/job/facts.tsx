@@ -7,12 +7,15 @@ import { TextLink } from "@/components/ui/text-link";
 import type { Job, JobFigures, Run } from "@/gen/jidoka/v1/jobs_pb";
 import { durationMillis, timestampISO } from "@/shared/timestamp";
 import { relativeTime } from "@/shared/relative-time";
-import { formatDuration, mergedBy, noPullRequest, sourceLink, sourceLinkText, type JobStateName } from "@/shared/jobs";
+import { formatDuration, noPullRequest, type JobStateName } from "@/shared/jobs";
+import { mergedBy } from "./work";
+import { sourceLink, sourceLinkText } from "./source-link";
 import { PRChip } from "@/components/pr-chip";
 import { RiskBadge } from "@/components/risk-badge";
 import { jobHref, navHref } from "@/routes";
 import { Source } from "@/components/source-mark";
-import { spend, spendTitle } from "@/shared/step-log";
+import { spend } from "@/shared/step-log";
+import { spendTitle } from "./run-words";
 
 function Time({ value }: { value: Timestamp | undefined }) {
   return <time dateTime={timestampISO(value)} title={timestampISO(value)}>{relativeTime(value)}</time>;

@@ -6,7 +6,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { AutomationService, type Automation } from "@/gen/jidoka/v1/automations_pb";
 import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { onlineHarnessSet } from "@/shared/automations";
+import { onlineHarnessSet } from "@/shared/runners";
 import { FactoryChanges } from "@/components/factory/factory-changes";
 import { errorText, pollEvery, useAction, useRetry, useWrite } from "@/api/query";
 import { AutomationEditorDialog } from "./automation-editor-dialog";

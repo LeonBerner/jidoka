@@ -29,8 +29,6 @@ export function budgetFields(budget?: Budget): BudgetFields {
   return { tokens: budget?.tokens === undefined ? "" : String(budget.tokens), usd: budget?.usd === undefined ? "" : String(budget.usd) };
 }
 
-export const noBudget: BudgetFields = { tokens: "", usd: "" };
-
 export function budgetAmount(unit: string, amount: number): string {
   if (unit === "usd") return formatUSD(amount);
   const short = (value: number) => String(Math.round(value * 10) / 10);

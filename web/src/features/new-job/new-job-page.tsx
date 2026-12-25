@@ -6,7 +6,7 @@ import { Notice } from "@/components/ui/notice";
 import { TextLink } from "@/components/ui/text-link";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
-import { draftFrom, draftOn } from "@/shared/new-job";
+import { draftFrom, draftOn } from "./draft";
 import { errorText, useRetry } from "@/api/query";
 import { jobHref } from "@/routes";
 import { NewJobForm } from "./new-job-form";

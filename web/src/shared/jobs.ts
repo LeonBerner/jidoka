@@ -1,16 +1,4 @@
-import type { MessageInitShape } from "@bufbuild/protobuf";
-import {
-  HistoryKind,
-  JobSort,
-  JobState,
-  type ChildJob,
-  type HistoryEntry,
-  type Job,
-  type ListJobsRequestSchema,
-  MergeDecision,
-  MergeRisk,
-  PullRequestState,
-} from "@/gen/jidoka/v1/jobs_pb";
+import { HistoryKind, JobState, MergeDecision, MergeRisk, PullRequestState, type HistoryEntry, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import type { Runner, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
 
 export type JobStateName = "queued" | "running" | "waiting" | "waiting_for_ci" | "needs_you" | "done" | "failed" | "cancelled";
@@ -42,10 +30,6 @@ export function jobState(job: Pick<Job, "state" | "pullRequest"> | undefined): J
   return stateName(job?.state ?? JobState.UNSPECIFIED, job?.pullRequest?.waitsForChecks);
 }
 
-export function childState(child: Pick<ChildJob, "state" | "waitsForChecks">): JobStateName {
-  return stateName(child.state, child.waitsForChecks);
-}
-
 export function mergesFromJidoka(job: Pick<Job, "state" | "pullRequest" | "mergeGate" | "source"> | undefined): boolean {
   return jobState(job) === "needs_you" && Boolean(job?.pullRequest?.number) && Boolean(job?.mergeGate?.decision) && job?.source !== "eval";
 }
@@ -60,7 +44,7 @@ const prStateLabels: Partial<Record<PullRequestState, string>> = {
   [PullRequestState.CLOSED]: "Closed",
 };
 
-type WithPullRequest = Pick<Job, "pullRequest">;
+export type WithPullRequest = Pick<Job, "pullRequest">;
 
 export function prState(job: WithPullRequest | undefined): string {
   return job?.pullRequest ? prStateLabels[job.pullRequest.state] ?? "" : "";
@@ -71,11 +55,6 @@ export function prSummary(job: WithPullRequest | undefined): string {
   if (!pullRequest) return "";
   const state = prState(job);
   return state ? `#${pullRequest.number} · ${state}` : `#${pullRequest.number}`;
-}
-
-export function mergedBy(job: WithPullRequest | undefined): string {
-  const by = job?.pullRequest?.mergedBy ?? "";
-  return by === "jidoka" ? "Jidoka" : by;
 }
 
 export function noPullRequest(state: JobStateName): string {
@@ -135,35 +114,9 @@ export const sourceLabels: Record<string, string> = {
   slack: "Slack",
 };
 
-const sourceOrder = Object.keys(sourceLabels);
-
 export function sourceLabel(source: string | undefined): string {
   if (!source) return "Unknown";
   return sourceLabels[source] || source.charAt(0).toUpperCase() + source.slice(1);
-}
-
-// Only a web link is followed, so stored text can never become script.
-export function sourceLink(job: Pick<Job, "sourceUrl"> | undefined): string {
-  const link = job?.sourceUrl || "";
-  return /^https?:\/\//i.test(link) ? link : "";
-}
-
-const siteNames: Record<string, string> = { "linear.app": "Linear", "github.com": "GitHub", "atlassian.net": "Jira", "slack.com": "Slack" };
-export function sourceLinkText(link: string): string {
-  let host;
-  try { host = new URL(link).hostname.replace(/^www\./, ""); } catch { return "Open the original"; }
-  const site = Object.keys(siteNames).find(name => host === name || host.endsWith(`.${name}`));
-  return `Open in ${site ? siteNames[site] : host}`;
-}
-
-export function orderSources(sources: string[] = []): string[] {
-  const found = new Set(sources.filter(Boolean));
-  const rank = (source: string) => sourceOrder.includes(source) ? sourceOrder.indexOf(source) : sourceOrder.length;
-  return [...found].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-}
-
-export function recentJobsRequest(limit: number): MessageInitShape<typeof ListJobsRequestSchema> {
-  return { sort: JobSort.UPDATED, limit };
 }
 
 export function prChip(job: WithPullRequest | undefined): { number: number; state: "open" | "merged" | "closed" | ""; label: string; href: string } | null {

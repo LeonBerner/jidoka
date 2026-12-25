@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Code, CodeBlock } from "@/components/ui/code";
 import { EmptyState } from "@/components/ui/empty-state";
-import { automationExample } from "@/shared/automations";
+import { automationExample } from "./automation-example";
 import { useHarnesses } from "@/shared/harnesses";
 
 export function AutomationsEmpty({ canRun, onNew }: { canRun: boolean; onNew?: () => void }) {

@@ -6,7 +6,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Notice } from "@/components/ui/notice";
 import { AutomationService, type Automation } from "@/gen/jidoka/v1/automations_pb";
 import { JobService, type Job } from "@/gen/jidoka/v1/jobs_pb";
-import { canRunAutomation, isRunEdited, runAutomationRequest } from "@/shared/automations";
+import { canRunAutomation, isRunEdited, runAutomationRequest } from "./run-automation";
 import { jobState } from "@/shared/jobs";
 import { useWrite } from "@/api/query";
 import { jobHref } from "@/routes";

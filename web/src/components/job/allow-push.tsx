@@ -6,7 +6,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { JobService, type HeldPush, type Job } from "@/gen/jidoka/v1/jobs_pb";
 import { cn } from "@/components/class-names";
 import { errorText, useWrite } from "@/api/query";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 
 export function Findings({ push, className }: { push: HeldPush; className?: string }) {
   return <ul data-push-findings className={cn("flex max-w-(--size-prose) list-disc flex-col gap-1 pl-5 text-pretty [overflow-wrap:anywhere] text-text-primary", className)}>

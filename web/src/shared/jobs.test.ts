@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { child, historyEntry, HistoryKind, job, JobState, MergeDecision, MergeRisk, PullRequestState, runner, runnerJob } from "@/testing/fixtures";
-import { childState, failureReason, formatDuration, isFinished, jobsAtOnce, jobState, linkParts, mergedBy, mergeGate, mergeGateDecision, mergeGateRisk, noPullRequest, prChip, prLink, prState, prSummary, runningJobs, sourceLabel, sourceLink, sourceLinkText, stateLabels } from "./jobs";
+import { historyEntry, HistoryKind, job, JobState, MergeDecision, MergeRisk, PullRequestState, runner, runnerJob } from "@/testing/fixtures";
+import { failureReason, formatDuration, isFinished, jobsAtOnce, jobState, linkParts, mergeGate, mergeGateDecision, mergeGateRisk, noPullRequest, prChip, prLink, prState, prSummary, runningJobs, sourceLabel, stateLabels } from "./jobs";
 
 test("job states read as the UI's job states, keeping waiting and pr_ready distinct from done", () => {
   expect(jobState(job({ state: JobState.QUEUED }))).toBe("queued");
@@ -20,12 +20,6 @@ test("job states read as the UI's job states, keeping waiting and pr_ready disti
   expect(isFinished("needs_you")).toBe(true);
   expect(isFinished("queued")).toBe(false);
   expect(isFinished("running")).toBe(false);
-});
-
-test("a job another job started reads its state the same way", () => {
-  expect(childState(child({ state: JobState.PR_READY }))).toBe("needs_you");
-  expect(childState(child({ state: JobState.PR_READY, waitsForChecks: true }))).toBe("waiting_for_ci");
-  expect(childState(child({ state: JobState.RUNNING }))).toBe("running");
 });
 
 test("helpers", () => {
@@ -55,14 +49,6 @@ test("a job's pull request says whether it is open, merged or closed", () => {
   expect(prSummary(pr(PullRequestState.MERGED))).toBe("#4 · Merged");
   expect(prSummary(pr(PullRequestState.UNSPECIFIED))).toBe("#4");
   expect(prSummary(job())).toBe("");
-});
-
-test("a merged pull request says who merged it, when Jidoka knows", () => {
-  const merged = (mergedBy: string) => job({ pullRequest: { number: 4, state: PullRequestState.MERGED, mergedBy } });
-  expect(mergedBy(merged("jidoka"))).toBe("Jidoka");
-  expect(mergedBy(merged("ana"))).toBe("ana");
-  expect(mergedBy(merged(""))).toBe("");
-  expect(mergedBy(job())).toBe("");
 });
 
 test("a job that ended without a pull request has none, not none yet", () => {
@@ -103,7 +89,7 @@ test("links in text are split out so they can be clicked", () => {
   expect(linkParts("")).toStrictEqual([]);
 });
 
-test("a job's source has a label, and a link only when it is a web link", () => {
+test("a job's source has a label", () => {
   expect(sourceLabel("linear")).toBe("Linear");
   expect(sourceLabel("api")).toBe("API");
   expect(sourceLabel("web")).toBe("Web");
@@ -112,23 +98,12 @@ test("a job's source has a label, and a link only when it is a web link", () => 
   expect(sourceLabel("eval")).toBe("Eval");
   expect(sourceLabel("asana"), "a tracker added later shows its name").toBe("Asana");
   expect(sourceLabel("")).toBe("Unknown");
-  expect(sourceLink(job({ source: "linear", sourceUrl: "https://linear.app/x/issue/ENG-1" }))).toBe("https://linear.app/x/issue/ENG-1");
-  expect(sourceLink(job({ source: "api" }))).toBe("");
-  expect(sourceLink(job({ source: "linear", sourceUrl: "javascript:alert(1)" }))).toBe("");
 });
 
 test("a job's pull request chip has its number, state and link", () => {
   expect(prChip(job({ pullRequest: { number: 4, state: PullRequestState.MERGED, url: "https://github.com/owner/repo/pull/4" } }))).toStrictEqual({ number: 4, state: "merged", label: "Merged", href: "https://github.com/owner/repo/pull/4" });
   expect(prChip(job({ pullRequest: { number: 4, url: "https://github.com/owner/repo/pull/4" } }))).toStrictEqual({ number: 4, state: "", label: "", href: "https://github.com/owner/repo/pull/4" });
   expect(prChip(job())).toBe(null);
-});
-
-test("a job's original is named by the site it is on", () => {
-  expect(sourceLinkText("https://linear.app/team/issue/ENG-1/fix")).toBe("Open in Linear");
-  expect(sourceLinkText("https://github.com/owner/repo/issues/7")).toBe("Open in GitHub");
-  expect(sourceLinkText("https://acme.atlassian.net/browse/OPS-1")).toBe("Open in Jira");
-  expect(sourceLinkText("https://tracker.example.com/1")).toBe("Open in tracker.example.com");
-  expect(sourceLinkText("not a link")).toBe("Open the original");
 });
 
 test("merge gate helpers name risk levels, decisions, and absent verdicts", () => {

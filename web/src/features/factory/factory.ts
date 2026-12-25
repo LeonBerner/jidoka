@@ -1,7 +1,7 @@
 import type { Agent } from "@/gen/jidoka/v1/agents_pb";
 import type { ListPipelinesResponse, Pipeline, StepDefinition } from "@/gen/jidoka/v1/pipelines_pb";
 import type { AgentChoice } from "@/shared/agents";
-import { doneRate, formatCount, formatMillis, formatPercent, formatUSD, type ModelStats, type StatsGroup, type StatsView } from "@/shared/stats";
+import { formatCount, formatMillis, formatPercent, formatUSD, type ModelStats, type StatsGroup, type StatsView } from "@/shared/stats";
 
 export const factoryDays = 30;
 
@@ -131,4 +131,11 @@ export function factoryUpdateLine(updates: unknown[]): string {
   return updates.length === 1
     ? "1 factory file is out of date."
     : `${updates.length} factory files are out of date.`;
+}
+
+export function doneRate(group: { jobs?: { done?: number; failed?: number } } | undefined): number {
+  const jobs = group?.jobs || {};
+  const done = jobs.done || 0;
+  const finished = done + (jobs.failed || 0);
+  return finished ? done / finished : NaN;
 }

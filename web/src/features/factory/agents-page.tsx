@@ -13,7 +13,7 @@ import { HarnessMark } from "@/components/harness-mark";
 import { harnessLabel, useHarnesses } from "@/shared/harnesses";
 import { errorText, useRetry } from "@/api/query";
 import { pipelineHref } from "@/routes";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 import { agentRows, factoryDays, type AgentRow, type AgentSteps } from "./factory";
 import { FactoryChanges } from "@/components/factory/factory-changes";
 import { FactoryPage } from "@/components/factory/factory-page";

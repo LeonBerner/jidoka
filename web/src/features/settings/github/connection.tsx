@@ -4,7 +4,7 @@ import { Panel } from "@/components/ui/panel";
 import { Problem } from "@/components/ui/problem";
 import { TextLink } from "@/components/ui/text-link";
 import type { GetGitHubSettingsResponse, GitHubApp } from "@/gen/jidoka/v1/setup_pb";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 import { OnOff } from "../facts";
 import { fixes } from "../integrations";
 

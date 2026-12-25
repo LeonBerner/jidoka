@@ -20,7 +20,7 @@ import { RaiseBudgetButton } from "@/components/job/raise-budget";
 import { overBudgetLine } from "@/shared/budget";
 import { useGateDecision } from "@/api/use-gate-decision";
 import { mergeGateRisk, mergesFromJidoka } from "@/shared/jobs";
-import { checkLink } from "@/shared/settings";
+import { checkLink } from "./check-link";
 import type { NeedsYouRow } from "./home";
 import { HomeSection, JobTitle, Meta, Rows, RowsSkeleton, StateWord } from "./section";
 

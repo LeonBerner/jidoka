@@ -12,7 +12,7 @@ import { relativeTime } from "@/shared/relative-time";
 import { Section } from "@/components/section";
 import { errorText, pollEvery, useRetry } from "@/api/query";
 import { jobHref, shortEvalName } from "@/routes";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 import { comparisonRows, countedLine, evalPollMillis, isRunning, pairs, replayedLine, type ComparisonRow, type Pair, type PairSide } from "./evals";
 
 const num = "text-right";

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { timestampMillis } from "./timestamp";
+import { formatDuration } from "./jobs";
 
 export function useNow(active: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -44,4 +45,8 @@ export function formatCountdown(timeoutAt: Timestamp | undefined, now = Date.now
   const days = Math.floor(hours / 24);
   const remHours = hours % 24;
   return remHours ? `${days}d ${remHours}h` : `${days}d`;
+}
+
+export function elapsed(since: Timestamp | undefined, now = Date.now()) {
+  return formatDuration(Math.max(0, now - timestampMillis(since)));
 }

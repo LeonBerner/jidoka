@@ -11,7 +11,7 @@ import { PipelineService, type Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 import { cn, focusRing } from "@/components/class-names";
 import { errorText, useRetry } from "@/api/query";
 import { pipelineHref } from "@/routes";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 import { factoryDays, pipelineRows, type PipelineRow } from "./factory";
 import { FactoryChanges } from "@/components/factory/factory-changes";
 import { FactoryNotice } from "./factory-notice";

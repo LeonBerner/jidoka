@@ -3,7 +3,7 @@ import { Description, DescriptionList } from "@/components/ui/description-list";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { TextLink } from "@/components/ui/text-link";
 import type { GitHubIssuesSettings } from "@/gen/jidoka/v1/setup_pb";
-import { pollLabel } from "@/shared/settings";
+import { pollLabel } from "../time-labels";
 import { CodeList, OnOff } from "../facts";
 import { fixes } from "../integrations";
 

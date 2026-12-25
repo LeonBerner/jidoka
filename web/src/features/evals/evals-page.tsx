@@ -7,7 +7,7 @@ import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { FactoryChanges } from "@/components/factory/factory-changes";
 import { FactoryPage } from "@/components/factory/factory-page";
 import { errorText, pollEvery, useRetry } from "@/api/query";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 import { EvalDetail } from "./eval-detail";
 import { evalPollMillis, isRunning, shownName } from "./evals";
 import { PastEvals } from "./past-evals";

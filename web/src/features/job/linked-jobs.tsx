@@ -6,12 +6,11 @@ import { StepLamp } from "@/components/ui/step-lamp";
 import { TextLink } from "@/components/ui/text-link";
 import type { ChildJob, LaterJob } from "@/gen/jidoka/v1/jobs_pb";
 import { cn } from "@/components/class-names";
-import { childState } from "@/shared/jobs";
+import { childState, checksLine, depthOf, laterLine, workCount } from "./work";
 import { PRChip } from "@/components/pr-chip";
 import { jobHref } from "@/routes";
 import { stepStateName } from "@/shared/step-log";
 import { jobAndon, stepAndon } from "@/components/job-states";
-import { checksLine, depthOf, laterLine, workCount } from "./work";
 
 const indents = ["", "pl-6", "pl-10", "pl-14"];
 

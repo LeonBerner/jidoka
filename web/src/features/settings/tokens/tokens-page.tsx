@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Panel } from "@/components/ui/panel";
 import type { Token } from "@/gen/jidoka/v1/tokens_pb";
-import { tokenLine } from "@/shared/settings";
+import { tokenLine } from "./token-words";
 import { SettingsHead } from "../head";
 import { TableSkeleton } from "../table-skeleton";
 import { useConfirm } from "../use-confirm";

@@ -1,9 +1,12 @@
 import { expect, test } from "vitest";
 import { utf8, GateDecision, HistoryKind, job, JobState, historyEntry, pipelineStep, processOutput, run, RunState, runnerJob, step, stepStarted, StepKind, StepState, runEvent, type Friendly, type StepResultSchema } from "@/testing/fixtures";
-import { blankStep, gateDecisionNote, jobSteps, latestAction, noStepsNote, outputLimit, pipeline, repeatWords, runDuration, runSpend, runStatus, runViews, spend, stepStateName, stepTime, steps, type RunView } from "./step-log";
+import { blankStep, jobSteps, outputLimit, pipeline, runStatus, runViews, spend, stepStateName, stepTime, steps, type RunView } from "./step-log";
+import { gateDecisionNote, runDuration } from "@/features/job/run-words";
 
 const output = processOutput;
+
 const started = (name: string) => stepStarted(name, "2026-11-17T21:24:57Z");
+
 const result = (name: string, state: StepState, extra: Friendly<typeof StepResultSchema> = {}) => step({ name, state, ...extra });
 
 test("each step keeps what it printed", () => {
@@ -47,7 +50,6 @@ test("a running step shows the repeats its log reports, each at its last count, 
     { tool: "Read", count: 10, failed: false },
     { tool: "Bash", count: 3, failed: true },
   ]);
-  expect(running.repeats.map(repeatWords)).toStrictEqual(["Bash failed the same way 4 times", "Read got the same result 10 times", "Bash failed the same way 3 times"]);
   const [ended] = steps([started("implement"), output(log)], [result("implement", StepState.SUCCEEDED, { repeats: [{ tool: "Bash", count: 5, failed: true }] })], RunState.SUCCEEDED);
   expect(ended.repeats).toStrictEqual([{ tool: "Bash", count: 5, failed: true }]);
   const [none] = steps([started("implement"), output(log)], [result("implement", StepState.SUCCEEDED)], RunState.SUCCEEDED);
@@ -114,12 +116,6 @@ test("the pipeline shows every step it plans, and the ones not reached yet", () 
   expect(pipeline([], ran).map(step => step.name), "with no pipeline, the steps that ran").toStrictEqual(["checkout", "plan"]);
 });
 
-test("the latest action is the last line agent-log marked as one", () => {
-  expect(latestAction("Claude Code started\n▸ Read go.mod\nThinking it over\n▸ Run go test ./...\nok\n")).toBe("Run go test ./...");
-  expect(latestAction("plain output\n")).toBe("");
-  expect(latestAction()).toBe("");
-});
-
 test("a running step counts up from when it started, and an ended one shows how long it took", () => {
   const start = Date.parse("2026-11-19T15:00:00Z");
   expect(stepTime({ state: "running", startedAt: start }, start + 192000)).toBe("3m 12s");
@@ -154,22 +150,9 @@ test("spend never shows an unreported cost as free", () => {
   expect(spend({ tokens: 60000, costUsd: 0.2, costUnknown: true })).toBe("60k tokens · $0.20+");
   expect(spend({ tokens: 12000n }), "the API sends tokens as a bigint").toBe("12k tokens");
   expect(spend({})).toBe("");
-  const results = [step({ name: "checkout" }), step({ name: "implement", tokens: 394651n, costUsd: 0.42 }), step({ name: "review", tokens: 524789n, costUnknown: true }), step({ name: "publish", tokens: 159671n, costUsd: 0.26 })];
-  expect(runSpend(results)).toBe("1.1M tokens · $0.68+");
-  expect(runSpend([step({ name: "review", tokens: 10n, costUnknown: true })])).toBe("10 tokens · cost not reported");
-  expect(runSpend([])).toBe("");
   const [review] = steps([], [result("review", StepState.SUCCEEDED, { tokens: 10n, costUnknown: true })], RunState.SUCCEEDED);
   expect(review.costUnknown).toBe(true);
   expect(review.tokens).toBe(10);
-});
-
-test("a run with no steps says why, and never waits forever on a finished run", () => {
-  expect(noStepsNote("queued", false)).toBe("No step has started.");
-  expect(noStepsNote("running", false)).toBe("Loading steps");
-  expect(noStepsNote("running", true)).toBe("No step has started.");
-  expect(noStepsNote("failed", false)).toBe("Loading steps");
-  expect(noStepsNote("failed", true)).toBe("No steps ran.");
-  expect(noStepsNote("cancelled", true)).toBe("No steps ran.");
 });
 
 const head = "abc1234def5678901234567890abcdef12345678";
@@ -184,7 +167,9 @@ const opened = run({
     result("publish", StepState.SUCCEEDED, { duration: 3000 }),
   ],
 });
+
 const defaultPipeline = ["checkout", "implement", "publish", "merge-gate", "merge"].map(name => pipelineStep({ name }));
+
 const shape = (views: RunView[]) => views.map(view => [view.number, view.mergeGate, view.outcome, view.steps.map(step => `${step.name}:${step.state}`)]);
 
 test("every run is its own, numbered from the first, and a merge gate run is one with its own steps and log", () => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
-import { onlineHarnessSet } from "@/shared/automations";
+import { onlineHarnessSet } from "@/shared/runners";
 import { canStart, createJobRequest, fieldErrors, formStart, initialInputValues, keyFor, pipelineInputs, type DraftFields } from "@/shared/new-job";
 import { harnessOptions, modelPlaceholder, useHarnesses } from "@/shared/harnesses";
 import { errorText, useWrite } from "@/api/query";

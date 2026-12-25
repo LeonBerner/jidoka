@@ -61,8 +61,8 @@ Do this only if a caller must see the field:
 3. Show it in `web/src/features/job/`, such as in `facts.tsx`. Add it to a fixture in
    `web/e2e/fixtures/`.
 4. If a person can set it, add it to the New job form in `web/src`: `shared/new-job.ts`,
-   `components/new-job/` and `features/new-job/`. `draftFrom` in `new-job.ts` copies the fields for
-   **Start one like this**, and drops a field that it does not name.
+   `components/new-job/` and `features/new-job/`. `draftFrom` in `features/new-job/draft.ts` copies the
+   fields for **Start one like this**, and drops a field that it does not name.
 5. If a change of the field makes another read stale, add that read to `web/src/api/live.ts`.
 6. If `jidoka blame` shows it, change `internal/cli/blame.go`.
 7. Document it in `docs/run-api.md`, and in `docs/mcp.md` if an agent uses it.

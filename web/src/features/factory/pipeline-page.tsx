@@ -22,7 +22,7 @@ import { harnessLabel, useHarnesses } from "@/shared/harnesses";
 import { Section } from "@/components/section";
 import { errorText, useRetry } from "@/api/query";
 import { startOnPipelineHref } from "@/routes";
-import { sentence } from "@/shared/settings";
+import { sentence } from "@/shared/sentence";
 import { durationShort, factoryDays, pipelineRows, stepKind, stepPreview, type PipelineFigures } from "./factory";
 import { FactoryChanges } from "@/components/factory/factory-changes";
 import { FactoryPage } from "@/components/factory/factory-page";

@@ -1,11 +1,13 @@
 import { expect, test } from "vitest";
 import { automation, figures, GateDecision, getJob, HistoryKind, job, JobListView, JobState, knownHarnesses, me as meMessage, pipelineStep, PullRequestState, queueWait, run, runner, runnerJob, RunState, setupPage, stats, StepKind, StepState, UserRole } from "@/testing/fixtures";
-import { detailIds, fleetFigures, headline, homeJobs, homeSections, lampsOf, lineRequest, shownRows, upNext, weekFigures } from "./home";
+import { detailIds, fleetFigures, headline, homeJobs, homeSections, lampsOf, lineRequest, shownRows, upNext, weekFigures, handsFreeMerges } from "./home";
 import { inboxItems } from "@/shared/inbox";
 import { setupProblems } from "@/shared/setup";
 
 const now = Date.parse("2026-06-01T12:00:00Z");
+
 const me = meMessage({ user: { githubLogin: "maya" } });
+
 const line = [
   job({ id: "j_queued_old", state: JobState.QUEUED, createdAt: "2026-06-01T10:00:00Z" }),
   job({ id: "j_ci", state: JobState.PR_READY, createdAt: "2026-06-01T09:00:00Z", pullRequest: { number: 2056, waitsForChecks: true } }),
@@ -171,4 +173,10 @@ test("up next is the automations a schedule starts soonest, and none that only r
     automation({ name: "docs-sync", nextDue: "2026-06-09T09:00:00Z" }),
   ];
   expect(upNext(automations).map(item => item.name)).toStrictEqual(["nightly-e2e", "triage", "weekly-deps"]);
+});
+
+test("a merge without a person is one no person reviewed", () => {
+  expect(handsFreeMerges({ merged: 4, reviewed: 1 })).toStrictEqual({ merged: 4, auto: 3, rate: 0.75 });
+  expect(handsFreeMerges({ merged: 3, reviewed: 0 })).toStrictEqual({ merged: 3, auto: 3, rate: 1 });
+  expect(Number.isNaN(handsFreeMerges({ merged: 0, reviewed: 0 }).rate)).toBe(true);
 });

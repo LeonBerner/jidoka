@@ -7,15 +7,16 @@ import type { AgentRef, Runner, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
 import type { SetupCheck } from "@/gen/jidoka/v1/setup_pb";
 import type { AndonState } from "@/components/ui/status";
 import { durationMillis, timestampMillis } from "@/shared/timestamp";
-import { formatMillis, formatPercent, formatSpend, formatTokens, formatUSD, handsFreeMerges } from "@/shared/stats";
+import { formatMillis, formatPercent, formatSpend, formatTokens, formatUSD } from "@/shared/stats";
 import type { InboxItem } from "@/shared/inbox";
 import { failureReason, formatDuration, jobState } from "@/shared/jobs";
 import { stepAndon } from "@/components/job-states";
 import type { Harnesses } from "@/shared/harnesses";
 import { waitLine } from "@/shared/wait";
 import { titleOf } from "@/shared/new-job";
-import { runnerState } from "@/shared/fleet";
+import { runnerState } from "@/shared/runners";
 import { jobSteps } from "@/shared/step-log";
+import type { BudgetFields } from "@/shared/budget";
 
 // doneLimit is enough to hold a day's jobs.
 export const lineRequest: MessageInitShape<typeof ListJobsRequestSchema> = {
@@ -193,4 +194,13 @@ export function upNext(automations: Automation[] = [], count = 3): Automation[] 
     .filter(automation => automation.nextDue)
     .sort((a, b) => timestampMillis(a.nextDue) - timestampMillis(b.nextDue))
     .slice(0, count);
+}
+
+export const noBudget: BudgetFields = { tokens: "", usd: "" };
+
+export function handsFreeMerges(cycle: { merged?: number; reviewed?: number } | undefined = {}): { merged: number; auto: number; rate: number } {
+  const merged = cycle?.merged || 0;
+  const reviewed = Math.min(Math.max(cycle?.reviewed || 0, 0), merged);
+  const auto = merged - reviewed;
+  return { merged, auto, rate: merged > 0 ? auto / merged : NaN };
 }

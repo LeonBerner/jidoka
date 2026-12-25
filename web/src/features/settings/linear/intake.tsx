@@ -2,7 +2,7 @@ import { Code } from "@/components/ui/code";
 import { Description, DescriptionList } from "@/components/ui/description-list";
 import { Panel } from "@/components/ui/panel";
 import type { GetLinearSettingsResponse } from "@/gen/jidoka/v1/setup_pb";
-import { pollLabel } from "@/shared/settings";
+import { pollLabel } from "../time-labels";
 import { CodeAnd, CodeList } from "../facts";
 
 export function Intake({ linear }: { linear: GetLinearSettingsResponse }) {

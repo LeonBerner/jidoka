@@ -6,7 +6,7 @@ import { Code } from "@/components/ui/code";
 import { cn, focusRing } from "@/components/class-names";
 import { useHarnesses } from "@/shared/harnesses";
 import { jobHref } from "@/routes";
-import { blockedHint, blockedLine, labelWaits, queueLine, runnerStartCommand, stalled, type LabelWait } from "@/shared/fleet";
+import { blockedHint, blockedLine, labelWaits, queueLine, runnerStartCommand, stalled, type LabelWait } from "./fleet";
 
 const jobsNamed = 2;
 

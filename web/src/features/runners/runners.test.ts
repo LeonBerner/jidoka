@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import React from "react";
-import { harnessWaits, queueLine, removable, runnerConfigSnippet, runnerHarnesses, runnerStartCommand, stalled } from "@/shared/fleet";
+import { harnessWaits, queueLine, removable, runnerConfigSnippet, runnerHarnesses, runnerStartCommand, stalled } from "./fleet";
 import { RunnersPage } from "./runners-page";
 import { mockApi } from "@/testing/api";
 import { buttonNamed, click, eventually, markup, query, queryAll, render, staticHtml } from "@/testing/dom";

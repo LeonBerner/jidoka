@@ -443,7 +443,7 @@ A job reads as runs, then steps, then what the picked step did.
 
 ### Settings
 
-`settingsPages` in `src/shared/settings.ts` lists the pages, and says which ones only an admin sees.
+`settingsPages` in `src/shared/settings-pages.ts` lists the pages, and says which ones only an admin sees.
 
 - An admin opens Settings on Projects. That is the one page whose settings change in the app and not
   in `config.yaml`. Anyone else opens Settings on My account.

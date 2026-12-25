@@ -7,8 +7,7 @@ import { Kbd } from "@/components/kbd";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { useQuery } from "@connectrpc/connect-query";
 import { type InboxItem } from "@/shared/inbox";
-import { recentJobsRequest } from "@/shared/jobs";
-import { filterCommands, paletteCommands, type PaletteCommand } from "./palette";
+import { recentJobsRequest, filterCommands, paletteCommands, type PaletteCommand } from "./palette";
 import { errorText } from "@/api/query";
 
 type CommandPaletteProps = {

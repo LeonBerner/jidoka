@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { timestampISO } from "@/shared/timestamp";
 import { cn, focusRing } from "@/components/class-names";
-import { relativeTime } from "@/shared/relative-time";
+import { relativeTime, elapsed } from "@/shared/relative-time";
 import { harnessLabel, useHarnesses } from "@/shared/harnesses";
 import { jobHref } from "@/routes";
-import { elapsed, runnerCard, type Fact, type Slot } from "@/shared/fleet";
+import { runnerCard, type Fact, type Slot } from "./fleet";
 import { useRemoval } from "./remove-runner";
 import { RunnerStatus } from "./runner-status";
 
