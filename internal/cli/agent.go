@@ -62,7 +62,7 @@ func newAgentCommand(options *commandOptions) *cobra.Command {
 				return fmt.Errorf("agent %s: %w", agent.Name, err)
 			}
 			if code != 0 {
-				return &runner.OutcomeError{State: runner.State(fmt.Sprintf("agent %s exited with status %d", agent.Name, code)), ExitCode: code}
+				return &runner.OutcomeError{State: fmt.Sprintf("agent %s exited with status %d", agent.Name, code), ExitCode: code}
 			}
 			return nil
 		},

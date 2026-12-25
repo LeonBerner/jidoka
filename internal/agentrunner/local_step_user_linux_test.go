@@ -100,7 +100,7 @@ func newStepUserRunner(t *testing.T, sandbox config.Sandbox, names ...string) st
 	return s
 }
 
-func (s stepUserRunner) run(t *testing.T, script string) (runner.RunResult, string) {
+func (s stepUserRunner) run(t *testing.T, script string) (runnerv1.Completion, string) {
 	t.Helper()
 	path := filepath.Join(s.output, "out")
 	_ = os.Remove(path)
@@ -167,7 +167,7 @@ func TestARunCannotReachTheRunOfAnotherStepUser(t *testing.T) {
 	first := sandboxedRequest(fmt.Sprintf(`echo "the first run's work" > work.txt
 pwd > %[1]s
 exec env JIDOKA_TEST_SECRET=the-first-runs-secret sh -c 'echo $$ > %[2]s; while [ ! -e %[3]s ]; do sleep 0.05; done'`, workspaceFile, pidFile, done))
-	results := make(chan runner.RunResult, 1)
+	results := make(chan runnerv1.Completion, 1)
 	go func() { results <- s.local.Execute(t.Context(), first) }()
 	defer func() {
 		_ = os.WriteFile(done, nil, 0o644)
@@ -346,7 +346,7 @@ temporary="${TMPDIR:-/tmp}/jidoka-test-$$"
 echo "the run's temporary secret" > "$temporary"
 echo "$temporary" > %[1]s
 while [ ! -e %[2]s ]; do sleep 0.05; done`, pathFile, done))
-	results := make(chan runner.RunResult, 1)
+	results := make(chan runnerv1.Completion, 1)
 	go func() { results <- s.local.Execute(t.Context(), request) }()
 	var path string
 	for deadline := time.Now().Add(10 * time.Second); path == ""; time.Sleep(20 * time.Millisecond) {

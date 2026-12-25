@@ -12,29 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/githubapp"
 )
 
-type RunResult struct {
-	State       State
-	Report      *runnerv1.Report
-	Error       string
-	Stages      []runnerv1.StageResult
-	Patch       []byte                    `json:",omitempty"`
-	Ship        *runnerv1.Ship            `json:",omitempty"`
-	FailedStep  string                    `json:"failed_step,omitempty"`
-	GateStep    string                    `json:"gate_step,omitempty"`
-	GateDetails string                    `json:"gate_details,omitempty"`
-	Checkpoint  *runnerv1.Checkpoint      `json:"checkpoint,omitempty"`
-	Triggers    []runnerv1.TriggerRequest `json:"triggers,omitempty"`
-	Change      *runnerv1.Change          `json:"change,omitempty"`
-	Route       *runnerv1.Route           `json:"route,omitempty"`
-	CheckCause  *runnerv1.CheckCause      `json:"check_cause,omitempty"`
-	Reviews     []runnerv1.Review         `json:"reviews,omitempty"`
-	Holdout     *runnerv1.Holdout         `json:"holdout,omitempty"`
-	PushHeld    *runnerv1.PushHeld        `json:"push_held,omitempty"`
-	UsageLimit  *runnerv1.UsageLimit      `json:"usage_limit,omitempty"`
-	Warm        runnerv1.WarmOutcome      `json:"warm,omitempty"`
-	OverBudget  *runnerv1.OverBudget      `json:"over_budget,omitempty"`
-}
-
 func ForgeEndpoint(request runnerv1.RunRequest, repo forge.RepoRef) forge.Endpoint {
 	kind := request.ForgeKind
 	if kind == "" {
@@ -69,11 +46,11 @@ func CheckTokenLasts(request runnerv1.RunRequest, timeout time.Duration, run str
 }
 
 // Ended is a run that stopped at err, before its steps could say how it ended.
-func Ended(ctx context.Context, err error) RunResult {
-	return RunResult{State: endedState(ctx), Error: err.Error()}
+func Ended(ctx context.Context, err error) runnerv1.Completion {
+	return runnerv1.Completion{State: endedState(ctx), Error: err.Error()}
 }
 
-func endedState(ctx context.Context) State {
+func endedState(ctx context.Context) string {
 	switch {
 	case errors.Is(ctx.Err(), context.Canceled):
 		return StateCancelled

@@ -44,7 +44,7 @@ func prepare(t *testing.T, request runnerv1.RunRequest) Workspace {
 	return workspace
 }
 
-func run(t *testing.T, request runnerv1.RunRequest) (RunResult, Workspace) {
+func run(t *testing.T, request runnerv1.RunRequest) (runnerv1.Completion, Workspace) {
 	t.Helper()
 	workspace := prepare(t, request)
 	return RunSteps(t.Context(), request, workspace, t.TempDir()), workspace
@@ -74,7 +74,7 @@ func TestStepsShareTheWorkspaceAndSeeTheJob(t *testing.T) {
 	if err != nil || string(out) != "j_1|coding|owner/repo|jidoka/j_1|jidoka-bot|THE PROMPT" {
 		t.Fatalf("out = %q, err = %v", out, err)
 	}
-	if len(result.Stages) != 2 || result.Stages[0].State != string(StateSucceeded) || result.Stages[1].Kind != "step" {
+	if len(result.Stages) != 2 || result.Stages[0].State != StateSucceeded || result.Stages[1].Kind != "step" {
 		t.Fatalf("stages = %+v", result.Stages)
 	}
 }
@@ -227,7 +227,7 @@ func TestAQuestionFileDoesNotStopTheRun(t *testing.T) {
 		runnerv1.Step{Name: "plan", Run: `printf 'Which database?\n' > "$JIDOKA_DIR/result.md"`},
 		runnerv1.Step{Name: "build", Run: `printf 'Built.' > "$JIDOKA_DIR/result.md"`},
 	))
-	if result.State != StateSucceeded || result.Report == nil || result.Report.Summary != "Built." || result.Stages[1].State != string(StateSucceeded) {
+	if result.State != StateSucceeded || result.Report == nil || result.Report.Summary != "Built." || result.Stages[1].State != StateSucceeded {
 		t.Fatalf("result = %+v", result)
 	}
 }
@@ -235,7 +235,7 @@ func TestAQuestionFileDoesNotStopTheRun(t *testing.T) {
 func TestStepTimeoutAndRunTimeout(t *testing.T) {
 	step := runnerv1.Step{Name: "slow", Run: "sleep 30", TimeoutMillis: 200}
 	result, _ := run(t, stepsRequest(step))
-	if result.State != StateTimedOut || result.Stages[0].State != string(StateTimedOut) {
+	if result.State != StateTimedOut || result.Stages[0].State != StateTimedOut {
 		t.Fatalf("result = %+v", result)
 	}
 	request := stepsRequest(runnerv1.Step{Name: "slow", Run: "sleep 30"})
@@ -248,7 +248,7 @@ func TestStepTimeoutAndRunTimeout(t *testing.T) {
 func TestAQuietStepIsStoppedAndABusyOneIsNot(t *testing.T) {
 	quiet := runnerv1.Step{Name: "quiet", Run: "echo start; sleep 30", IdleTimeoutMillis: 300}
 	result, _ := run(t, stepsRequest(quiet))
-	if result.State != StateTimedOut || result.Stages[0].State != string(StateTimedOut) || !strings.Contains(result.Error, "printing nothing for 300ms") {
+	if result.State != StateTimedOut || result.Stages[0].State != StateTimedOut || !strings.Contains(result.Error, "printing nothing for 300ms") {
 		t.Fatalf("result = %+v", result)
 	}
 	busy := runnerv1.Step{Name: "busy", Run: "for i in 1 2 3 4 5 6; do echo $i; sleep 0.1; done", IdleTimeoutMillis: 300}
@@ -429,7 +429,7 @@ func fakeJidoka(t *testing.T, body string) string {
 	return path
 }
 
-func runWithJidoka(t *testing.T, request runnerv1.RunRequest, jidoka string) (RunResult, Workspace) {
+func runWithJidoka(t *testing.T, request runnerv1.RunRequest, jidoka string) (runnerv1.Completion, Workspace) {
 	t.Helper()
 	root := t.TempDir()
 	workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "token", Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home"), Jidoka: jidoka})
@@ -620,7 +620,7 @@ func TestMultiStepRunCompletesAfterEarlyStepTriggersOutputTruncation(t *testing.
 		t.Fatalf("stages = %d, want %d", len(result.Stages), len(stepNames))
 	}
 	for i, stage := range result.Stages {
-		if stage.State != string(StateSucceeded) {
+		if stage.State != StateSucceeded {
 			t.Fatalf("stage %d (%s) = %+v", i, stage.Name, stage)
 		}
 	}

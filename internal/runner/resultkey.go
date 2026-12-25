@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
 
 // ResultKey signs the result of a run in a container. In a container the steps
@@ -38,7 +40,7 @@ func (key ResultKey) mac(body []byte) []byte {
 }
 
 // Seal is the body that WriteResult writes.
-func (key ResultKey) Seal(result RunResult) ([]byte, error) {
+func (key ResultKey) Seal(result runnerv1.Completion) ([]byte, error) {
 	if len(key) != resultKeyBytes {
 		return nil, errors.New("sign sandbox result: the run has no key")
 	}
@@ -50,17 +52,17 @@ func (key ResultKey) Seal(result RunResult) ([]byte, error) {
 }
 
 // OpenResult reads a result that WriteResult wrote with the same key.
-func OpenResult(body []byte, key ResultKey) (RunResult, error) {
+func OpenResult(body []byte, key ResultKey) (runnerv1.Completion, error) {
 	var sealed sealedResult
 	if err := json.Unmarshal(body, &sealed); err != nil {
-		return RunResult{}, err
+		return runnerv1.Completion{}, err
 	}
 	if len(key) != resultKeyBytes || !hmac.Equal(sealed.MAC, key.mac(sealed.Result)) {
-		return RunResult{}, errors.New("the run's key did not sign the result")
+		return runnerv1.Completion{}, errors.New("the run's key did not sign the result")
 	}
-	var result RunResult
+	var result runnerv1.Completion
 	if err := json.Unmarshal(sealed.Result, &result); err != nil {
-		return RunResult{}, err
+		return runnerv1.Completion{}, err
 	}
 	return result, nil
 }

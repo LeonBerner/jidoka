@@ -89,7 +89,7 @@ func sandboxedRequest(script string) runnerv1.RunRequest {
 	return request
 }
 
-func (s sandboxedRunner) run(t *testing.T, script string) (runner.RunResult, string) {
+func (s sandboxedRunner) run(t *testing.T, script string) (runnerv1.Completion, string) {
 	t.Helper()
 	path := filepath.Join(s.output, "out")
 	_ = os.Remove(path)
@@ -337,7 +337,7 @@ func TestSandboxedStepsDetachedChildStopsOnCancel(t *testing.T) {
 	script := "JIDOKA_SANDBOX_DETACH=parent JIDOKA_SANDBOX_MARK=" + mark + " " + quote(binary) + " -test.run='^TestSandboxDetachHelper$'\nsleep 600"
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	done := make(chan runner.RunResult, 1)
+	done := make(chan runnerv1.Completion, 1)
 	go func() { done <- s.local.Execute(ctx, sandboxedRequest(script)) }()
 	var pid int
 	for deadline := time.Now().Add(10 * time.Second); pid == 0 && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {

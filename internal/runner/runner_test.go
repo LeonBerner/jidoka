@@ -595,7 +595,7 @@ func (writer blockingWriter) Write(data []byte) (int, error) {
 	return 0, errors.New("released")
 }
 
-func assertBlockingWriterStops(t *testing.T, ctx context.Context, timeout time.Duration, wantState State, wantExitCode int) {
+func assertBlockingWriterStops(t *testing.T, ctx context.Context, timeout time.Duration, wantState string, wantExitCode int) {
 	t.Helper()
 	writer := blockingWriter{release: make(chan struct{})}
 	defer close(writer.release)
@@ -650,7 +650,7 @@ func helperAgent(mode string, timeout time.Duration) Command {
 	return Command{Name: "plan", Args: []string{"/bin/sh", "-c", script}, Timeout: timeout}
 }
 
-func assertBlockedOutputStops(t *testing.T, ctx context.Context, timeout time.Duration, wantState State, wantExitCode int) {
+func assertBlockedOutputStops(t *testing.T, ctx context.Context, timeout time.Duration, wantState string, wantExitCode int) {
 	t.Helper()
 	reader, writer, err := os.Pipe()
 	if err != nil {
@@ -661,7 +661,7 @@ func assertBlockedOutputStops(t *testing.T, ctx context.Context, timeout time.Du
 	assertOutputStops(t, ctx, timeout, writer, wantState, wantExitCode)
 }
 
-func assertOutputStops(t *testing.T, ctx context.Context, timeout time.Duration, stdout io.Writer, wantState State, wantExitCode int) {
+func assertOutputStops(t *testing.T, ctx context.Context, timeout time.Duration, stdout io.Writer, wantState string, wantExitCode int) {
 	t.Helper()
 	type execution struct {
 		result Result
@@ -730,7 +730,7 @@ func readEvents(t *testing.T, path string) []Event {
 	return events
 }
 
-func assertPersistedState(t *testing.T, result Result, state State, exitCode int) {
+func assertPersistedState(t *testing.T, result Result, state string, exitCode int) {
 	t.Helper()
 	body, err := os.ReadFile(filepath.Join(filepath.Dir(result.EventsPath), "result.json"))
 	if err != nil {

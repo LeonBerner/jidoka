@@ -22,7 +22,7 @@ func linkedRequest(runID string, steps ...runnerv1.Step) runnerv1.RunRequest {
 	}
 }
 
-func runLinked(t *testing.T, request runnerv1.RunRequest) RunResult {
+func runLinked(t *testing.T, request runnerv1.RunRequest) runnerv1.Completion {
 	t.Helper()
 	root := t.TempDir()
 	workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, Home: filepath.Join(root, "home")})

@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
-type executorFunc func(context.Context, runnerv1.RunRequest) runner.RunResult
+type executorFunc func(context.Context, runnerv1.RunRequest) runnerv1.Completion
 
-func (e executorFunc) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
+func (e executorFunc) Execute(ctx context.Context, request runnerv1.RunRequest) runnerv1.Completion {
 	return e(ctx, request)
 }
 
@@ -60,7 +60,7 @@ func TestTheHelloSaysWhatTheRunnerIs(t *testing.T) {
 }
 
 func TestTheHelloSaysWhetherTheRunnerKeepsWarmWorkspaces(t *testing.T) {
-	says := func(name string, executor Executor, runnerConfig config.Runner, want bool) {
+	says := func(name string, executor sdk.Executor, runnerConfig config.Runner, want bool) {
 		t.Helper()
 		runnerConfig.ControlPlane, runnerConfig.TokenFile = "http://127.0.0.1:1", tokenFile(t)
 		daemon, err := NewDaemon(runnerConfig, executor, io.Discard)
@@ -123,48 +123,5 @@ func TestALocalRunnerWarnsWhenStepsCanReadItsCredentials(t *testing.T) {
 		if got := strings.Contains(log.String(), "can read the runner's credentials"); got != test.warns {
 			t.Errorf("%s: warned = %v, want %v:\n%s", name, got, test.warns, log.String())
 		}
-	}
-}
-
-func TestACompletionCarriesEverythingTheRunReported(t *testing.T) {
-	tokens, cost := int64(7), 0.25
-	result := runner.RunResult{
-		State:       runner.StateWaiting,
-		Report:      &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"},
-		Error:       "",
-		Patch:       []byte("diff"),
-		Ship:        &runnerv1.Ship{Verdict: "accepted"},
-		FailedStep:  "spec",
-		GateStep:    "approve-spec",
-		GateDetails: "# Spec",
-		Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-spec", ControlFiles: map[string]string{"spec.md": "# Spec\n"}},
-		Triggers:    []runnerv1.TriggerRequest{{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}}},
-		Change:      &runnerv1.Change{BaseSHA: strings.Repeat("0", 40), Files: 1},
-		Warm:        runnerv1.WarmBuilt,
-		Stages: []runnerv1.StageResult{
-			{Name: "spec", Kind: "step", State: string(runner.StateSucceeded), Tokens: &tokens, Cost: &cost},
-			{Name: "approve-spec", Kind: "gate", State: runnerv1.StageWaiting},
-		},
-	}
-	got := completion(result)
-	want := runnerv1.Completion{
-		State: "waiting", Report: result.Report, Tokens: &tokens, Cost: &cost, Stages: result.Stages, Patch: result.Patch, Ship: result.Ship,
-		FailedStep: "spec", GateStep: "approve-spec", GateDetails: "# Spec", Checkpoint: result.Checkpoint, Triggers: result.Triggers, Change: result.Change,
-		Warm: runnerv1.WarmBuilt,
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("completion = %+v\nwant %+v", got, want)
-	}
-}
-
-func TestTotalsAddUpWhatTheStagesReported(t *testing.T) {
-	if tokens, cost := totals([]runnerv1.StageResult{{Name: "build"}}); tokens != nil || cost != nil {
-		t.Fatalf("totals of nothing = %v, %v", tokens, cost)
-	}
-	tokens, cost := totals([]runnerv1.StageResult{
-		{Name: "plan", Tokens: new(int64(100)), Cost: new(0.25)}, {Name: "build"}, {Name: "review", Tokens: new(int64(40)), Cost: new(0.05)},
-	})
-	if tokens == nil || *tokens != 140 || cost == nil || *cost != 0.3 {
-		t.Fatalf("totals = %v, %v", tokens, cost)
 	}
 }

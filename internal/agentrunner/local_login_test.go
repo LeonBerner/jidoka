@@ -66,7 +66,7 @@ func sandboxedLoginRunner(t *testing.T, home string, copy ...string) *Local {
 
 var loginRuns atomic.Int64
 
-func look(t *testing.T, local *Local, script string) (runner.RunResult, string) {
+func look(t *testing.T, local *Local, script string) (runnerv1.Completion, string) {
 	t.Helper()
 	output := filepath.Join(t.TempDir(), "out")
 	request := localRequest(runnerv1.Step{Name: "look", Run: "exec > " + output + " 2>&1\n" + script})

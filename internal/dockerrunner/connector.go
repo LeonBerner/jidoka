@@ -398,7 +398,7 @@ func runTimeout(request runnerv1.RunRequest) time.Duration {
 	return time.Hour
 }
 
-func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
+func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runnerv1.Completion {
 	if !runnerv1.ValidRunID(request.RunID) {
 		return runner.Ended(ctx, fmt.Errorf("invalid run ID %q", request.RunID))
 	}
@@ -447,7 +447,7 @@ func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, c
 	return c.Warm.Start(ctx, request, root, runner.WarmBuild{Token: credentials.Token, Access: &credentials.Access, Secrets: secrets, User: c.owner(), Setup: c.runSetup})
 }
 
-func (c Connector) runSetup(ctx context.Context, root string, setup runnerv1.RunRequest) runner.RunResult {
+func (c Connector) runSetup(ctx context.Context, root string, setup runnerv1.RunRequest) runnerv1.Completion {
 	dirs, user, err := c.prepareRunDirs(root)
 	if err != nil {
 		return runner.Ended(ctx, err)
@@ -467,7 +467,7 @@ func (c Connector) owner() *syscall.Credential {
 	return &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}
 }
 
-func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs RunDirs, user string, credentials *runner.RunCredentials, warm, dataDirectory string) runner.RunResult {
+func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs RunDirs, user string, credentials *runner.RunCredentials, warm, dataDirectory string) runnerv1.Completion {
 	timeout := runTimeout(request)
 	exchangeRoot, err := os.OpenRoot(dirs.Exchange)
 	if err != nil {
@@ -683,10 +683,10 @@ func (c Connector) removeContainerContext(ctx context.Context, name string) (boo
 	return false, fmt.Errorf("docker container %s may still be running; remove it with docker rm -f %s", name, name)
 }
 
-func readResultFile(exchangeRoot *os.Root, relPath string, key runner.ResultKey) (runner.RunResult, error) {
+func readResultFile(exchangeRoot *os.Root, relPath string, key runner.ResultKey) (runnerv1.Completion, error) {
 	body, err := runner.ReadRegular(exchangeRoot, relPath, runner.MaxResultBytes)
 	if err != nil {
-		return runner.RunResult{}, err
+		return runnerv1.Completion{}, err
 	}
 	return runner.OpenResult(body, key)
 }

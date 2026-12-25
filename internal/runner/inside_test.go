@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -122,7 +123,7 @@ func TestWriteResultReplacesTheResultWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := NewResultKey()
-	if err := WriteResult(path, key, RunResult{State: StateSucceeded, Report: &runnerv1.Report{Summary: "Done"}}); err != nil {
+	if err := WriteResult(path, key, runnerv1.Completion{State: StateSucceeded, Report: &runnerv1.Report{Summary: "Done"}}); err != nil {
 		t.Fatal(err)
 	}
 	body, err := os.ReadFile(path)
@@ -135,5 +136,35 @@ func TestWriteResultReplacesTheResultWhole(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(filepath.Dir(path)); len(entries) != 1 {
 		t.Fatalf("the directory holds %d files, want only the result", len(entries))
+	}
+}
+
+func TestAResultKeepsAllThatTheRunReported(t *testing.T) {
+	want := runnerv1.Completion{
+		State:       StateWaiting,
+		Report:      &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"},
+		Tokens:      new(int64(7)),
+		Cost:        new(0.25),
+		Patch:       []byte("diff"),
+		Ship:        &runnerv1.Ship{Verdict: "accepted"},
+		FailedStep:  "spec",
+		GateStep:    "approve-spec",
+		GateDetails: "# Spec",
+		Checkpoint:  &runnerv1.Checkpoint{FailedStep: "approve-spec", ControlFiles: map[string]string{"spec.md": "# Spec\n"}},
+		Triggers:    []runnerv1.TriggerRequest{{Step: "start-deploy", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}}},
+		Change:      &runnerv1.Change{BaseSHA: strings.Repeat("0", 40), Files: 1},
+		Warm:        runnerv1.WarmBuilt,
+		Stages: []runnerv1.StageResult{
+			{Name: "spec", Kind: "step", State: StateSucceeded, Tokens: new(int64(7)), Cost: new(0.25)},
+			{Name: "approve-spec", Kind: "gate", State: runnerv1.StageWaiting},
+		},
+	}
+	key := NewResultKey()
+	body, err := key.Seal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := OpenResult(body, key); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("result = %+v, err = %v\nwant %+v", got, err, want)
 	}
 }

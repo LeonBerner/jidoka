@@ -458,11 +458,11 @@ func TestSandboxRunsStepsAndWritesResult(t *testing.T) {
 func TestAResultTheRunsKeyDidNotSignIsRefused(t *testing.T) {
 	for name, write := range map[string]func(exchange string) error{
 		"unsigned": func(exchange string) error {
-			body, _ := json.Marshal(runner.RunResult{State: runner.StateSucceeded})
+			body, _ := json.Marshal(runnerv1.Completion{State: runner.StateSucceeded})
 			return os.WriteFile(filepath.Join(exchange, "result.json"), body, 0o600)
 		},
 		"another key": func(exchange string) error {
-			return runner.WriteResult(filepath.Join(exchange, "result.json"), runner.NewResultKey(), runner.RunResult{State: runner.StateSucceeded})
+			return runner.WriteResult(filepath.Join(exchange, "result.json"), runner.NewResultKey(), runnerv1.Completion{State: runner.StateSucceeded})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -537,7 +537,7 @@ func TestProbeHarnessesScriptExitsZeroWhenPiAbsent(t *testing.T) {
 func TestExchangeReadsRejectSymlinksAndFIFOs(t *testing.T) {
 	outside := t.TempDir()
 	outsideResult := filepath.Join(outside, "secret-result.json")
-	validResultJSON, _ := json.Marshal(runner.RunResult{State: runner.StateSucceeded})
+	validResultJSON, _ := json.Marshal(runnerv1.Completion{State: runner.StateSucceeded})
 	if err := os.WriteFile(outsideResult, validResultJSON, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -874,7 +874,7 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 						if err != nil {
 							return err
 						}
-						return runner.WriteResult(filepath.Join(exchangeDir, "result.json"), key, runner.RunResult{State: runner.StateSucceeded})
+						return runner.WriteResult(filepath.Join(exchangeDir, "result.json"), key, runnerv1.Completion{State: runner.StateSucceeded})
 					},
 				}, nil
 			},

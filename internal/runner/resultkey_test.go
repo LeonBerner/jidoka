@@ -12,7 +12,7 @@ import (
 
 func TestOnlyTheRunsKeyOpensItsResult(t *testing.T) {
 	key := NewResultKey()
-	body, err := key.Seal(RunResult{State: StateFailed, Error: "tests failed"})
+	body, err := key.Seal(runnerv1.Completion{State: StateFailed, Error: "tests failed"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestOnlyTheRunsKeyOpensItsResult(t *testing.T) {
 			t.Errorf("%s: result = %+v", name, result)
 		}
 	}
-	if _, err := ResultKey(nil).Seal(RunResult{State: StateSucceeded}); err == nil {
+	if _, err := ResultKey(nil).Seal(runnerv1.Completion{State: StateSucceeded}); err == nil {
 		t.Error("a result was signed without a key")
 	}
 }

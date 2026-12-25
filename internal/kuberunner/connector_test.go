@@ -254,7 +254,7 @@ type fakeEgress struct {
 }
 
 // sealed is a result that the runner in the Pod signed with the key it received.
-func (f *fakeEgress) sealed(result runner.RunResult) []byte {
+func (f *fakeEgress) sealed(result runnerv1.Completion) []byte {
 	body, err := f.key.Seal(result)
 	if err != nil {
 		panic(err)
@@ -333,7 +333,7 @@ func fakeCluster(c *Connector, deleted *bool, podGone bool, onWait func(context.
 		case strings.HasPrefix(line, "get pod "):
 			return []byte(`{"status":{"phase":"Running"}}`), nil
 		case strings.Contains(line, "/exchange/result.json"):
-			return fake.sealed(runner.RunResult{State: runner.StateSucceeded}), nil
+			return fake.sealed(runnerv1.Completion{State: runner.StateSucceeded}), nil
 		case strings.HasSuffix(line, "jidoka inside receive"):
 			var request podRequest
 			if err := json.NewDecoder(input).Decode(&request); err != nil {
@@ -530,7 +530,7 @@ func TestARunTheProxyLostSaysSo(t *testing.T) {
 		base := c.run
 		c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
 			if strings.Contains(strings.Join(args, " "), "/exchange/result.json") && !succeeds {
-				return fake.sealed(runner.RunResult{State: runner.StateFailed, Error: "git push failed"}), nil
+				return fake.sealed(runnerv1.Completion{State: runner.StateFailed, Error: "git push failed"}), nil
 			}
 			return base(ctx, input, limit, args...)
 		}

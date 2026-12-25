@@ -279,8 +279,8 @@ type failingSweeperExecutor struct {
 	sweepErr error
 }
 
-func (f failingSweeperExecutor) Execute(context.Context, runnerv1.RunRequest) runner.RunResult {
-	return runner.RunResult{State: runner.StateSucceeded}
+func (f failingSweeperExecutor) Execute(context.Context, runnerv1.RunRequest) runnerv1.Completion {
+	return runnerv1.Completion{State: runner.StateSucceeded}
 }
 
 func (f failingSweeperExecutor) SweepOrphans(context.Context, io.Writer) error {

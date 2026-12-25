@@ -41,7 +41,7 @@ func TestARegressionOrAFileThatIsNotValidGoesOnToFixTheCheck(t *testing.T) {
 		"an unknown field":  `{"cause":"flaky","evidence":"x","merge":true}`,
 	} {
 		got, _ := run(t, fixRun(writeCause(body), publish))
-		if got.State != StateSucceeded || got.CheckCause != nil || got.Stages[1].State != string(StateSucceeded) {
+		if got.State != StateSucceeded || got.CheckCause != nil || got.Stages[1].State != StateSucceeded {
 			t.Fatalf("%s: state %s, cause %+v, stages %+v", name, got.State, got.CheckCause, got.Stages)
 		}
 	}
@@ -50,7 +50,7 @@ func TestARegressionOrAFileThatIsNotValidGoesOnToFixTheCheck(t *testing.T) {
 func TestOnlyAFixRunEndsOnACause(t *testing.T) {
 	request := stepsRequest(runnerv1.Step{Name: "implement", Run: `echo '{"cause":"flaky","evidence":"x"}' > "$JIDOKA_DIR/check-cause.json"`}, publish)
 	got, _ := run(t, request)
-	if got.State != StateSucceeded || got.CheckCause != nil || got.Stages[1].State != string(StateSucceeded) {
+	if got.State != StateSucceeded || got.CheckCause != nil || got.Stages[1].State != StateSucceeded {
 		t.Fatalf("state %s, cause %+v, stages %+v", got.State, got.CheckCause, got.Stages)
 	}
 }

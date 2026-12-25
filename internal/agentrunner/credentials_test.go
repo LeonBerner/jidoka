@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/runner"
@@ -135,8 +136,8 @@ const (
 	agentToken    = "agent-token-6e91"
 )
 
-var keepers = map[string]func(t *testing.T, runnerConfig config.Runner) Executor{
-	"local": func(t *testing.T, runnerConfig config.Runner) Executor {
+var keepers = map[string]func(t *testing.T, runnerConfig config.Runner) sdk.Executor{
+	"local": func(t *testing.T, runnerConfig config.Runner) sdk.Executor {
 		local, err := NewLocal(runnerConfig, io.Discard)
 		if err != nil {
 			t.Fatal(err)
@@ -144,15 +145,15 @@ var keepers = map[string]func(t *testing.T, runnerConfig config.Runner) Executor
 		t.Cleanup(local.Close)
 		return local
 	},
-	"docker": func(t *testing.T, runnerConfig config.Runner) Executor {
+	"docker": func(t *testing.T, runnerConfig config.Runner) sdk.Executor {
 		return keepingDocker(t, runnerConfig, "ghcr.io/leonberner/jidoka-runner:latest")
 	},
-	"real docker": func(t *testing.T, runnerConfig config.Runner) Executor {
+	"real docker": func(t *testing.T, runnerConfig config.Runner) sdk.Executor {
 		return keepingDocker(t, runnerConfig, useRealDocker(t))
 	},
 }
 
-func keepingDocker(t *testing.T, runnerConfig config.Runner, image string) Executor {
+func keepingDocker(t *testing.T, runnerConfig config.Runner, image string) sdk.Executor {
 	runnerConfig.Docker = &config.Docker{Image: image}
 	docker, err := NewDocker(t.Context(), runnerConfig, io.Discard)
 	if err != nil {
@@ -374,7 +375,7 @@ func TestARunnerThatCannotReadACredentialDoesNotStart(t *testing.T) {
 
 func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 	const token = "forge-token-5d20"
-	for name, build := range map[string]func(*testing.T, string) (Executor, config.Runner){
+	for name, build := range map[string]func(*testing.T, string) (sdk.Executor, config.Runner){
 		"local": buildLocal, "docker": buildDocker, "kubernetes": buildKubernetes,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -424,7 +425,7 @@ func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 
 func TestARunInAHomeReadsItsProjectsAndCannotWriteToThem(t *testing.T) {
 	const token = "forge-token-5d20"
-	for name, build := range map[string]func(*testing.T, string) (Executor, config.Runner){
+	for name, build := range map[string]func(*testing.T, string) (sdk.Executor, config.Runner){
 		"local": buildLocal, "docker": buildDocker, "kubernetes": buildKubernetes,
 	} {
 		t.Run(name, func(t *testing.T) {
