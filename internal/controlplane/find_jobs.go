@@ -23,7 +23,6 @@ const (
 )
 
 func (a jobAPI) FindJobsByCommit(ctx context.Context, request *connect.Request[jidokav1.FindJobsByCommitRequest]) (*connect.Response[jidokav1.FindJobsByCommitResponse], error) {
-	s := a.server
 	repo, err := forge.ParseRepo(request.Msg.Repository)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("repository: %w", err))
@@ -40,10 +39,10 @@ func (a jobAPI) FindJobsByCommit(ctx context.Context, request *connect.Request[j
 			commits = append(commits, commit)
 		}
 	}
-	if err := s.hasReadableJob(ctx, repo); err != nil {
+	if err := a.hasReadableJob(ctx, repo); err != nil {
 		return nil, err
 	}
-	merged, err := s.mergedPRs(ctx, repo, commits)
+	merged, err := a.mergedPRs(ctx, repo, commits)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +51,7 @@ func (a jobAPI) FindJobsByCommit(ctx context.Context, request *connect.Request[j
 		numbers = append(numbers, found...)
 	}
 	slices.Sort(numbers)
-	records, err := s.store.JobsOfPRs(ctx, repo.String(), slices.Compact(numbers))
+	records, err := a.store.JobsOfPRs(ctx, repo.String(), slices.Compact(numbers))
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -63,14 +62,14 @@ func (a jobAPI) FindJobsByCommit(ctx context.Context, request *connect.Request[j
 		for _, number := range merged[commit] {
 			for _, record := range records {
 				if record.PRNumber == number || record.PreviousPRNumber == number {
-					jobs.PullRequests = append(jobs.PullRequests, &jidokav1.JobPullRequest{JobId: record.ID, Number: int32(number), Url: s.state().live.Forges.PRURL(record.Repo, number)})
+					jobs.PullRequests = append(jobs.PullRequests, &jidokav1.JobPullRequest{JobId: record.ID, Number: int32(number), Url: a.current.Settings().Forges.PRURL(record.Repo, number)})
 				}
 			}
 		}
 		response.Commits = append(response.Commits, jobs)
 	}
 	for _, record := range records {
-		found, err := s.foundJob(ctx, record)
+		found, err := a.foundJob(ctx, record)
 		if err != nil {
 			return nil, apicall.Error(err)
 		}
@@ -82,14 +81,14 @@ func (a jobAPI) FindJobsByCommit(ctx context.Context, request *connect.Request[j
 // hasReadableJob answers in the same way for a repository with no job and for
 // one that the caller may not read. A forge that gives no answer is an error,
 // because a caller would take an empty answer for no job.
-func (s *Server) hasReadableJob(ctx context.Context, repo forge.RepoRef) error {
-	stored, err := s.store.Repos(ctx)
+func (a jobAPI) hasReadableJob(ctx context.Context, repo forge.RepoRef) error {
+	stored, err := a.store.Repos(ctx)
 	if err != nil {
 		return apicall.Error(err)
 	}
 	at := slices.IndexFunc(stored, func(name string) bool { return strings.EqualFold(name, repo.String()) })
 	if at >= 0 {
-		may, err := s.callers.MayRead(ctx, stored[at])
+		may, err := a.callers.MayRead(ctx, stored[at])
 		if err != nil {
 			return err
 		}
@@ -100,8 +99,8 @@ func (s *Server) hasReadableJob(ctx context.Context, repo forge.RepoRef) error {
 	return connect.NewError(connect.CodeNotFound, errors.New("the repository has no job that you can read"))
 }
 
-func (s *Server) mergedPRs(ctx context.Context, repo forge.RepoRef, commits []string) (map[string][]int, error) {
-	host, ref, err := s.state().live.Forges.Resolve(repo.String())
+func (a jobAPI) mergedPRs(ctx context.Context, repo forge.RepoRef, commits []string) (map[string][]int, error) {
+	host, ref, err := a.current.Settings().Forges.Resolve(repo.String())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -115,25 +114,25 @@ func (s *Server) mergedPRs(ctx context.Context, repo forge.RepoRef, commits []st
 	return merged, nil
 }
 
-func (s *Server) foundJob(ctx context.Context, record jobstore.Job) (*jidokav1.FoundJob, error) {
-	history, err := s.runs.ForJob(ctx, record.ID)
+func (v jobViews) foundJob(ctx context.Context, record jobstore.Job) (*jidokav1.FoundJob, error) {
+	history, err := v.runs.ForJob(ctx, record.ID)
 	if err != nil {
 		return nil, err
 	}
-	figures, err := s.insights.JobFigures(ctx, record.ID)
+	figures, err := v.insights.JobFigures(ctx, record.ID)
 	if err != nil {
 		return nil, err
 	}
-	members, err := s.mergers(ctx, record)
+	members, err := v.mergers(ctx, record)
 	if err != nil {
 		return nil, err
 	}
 	found := &jidokav1.FoundJob{
-		Job:     s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(s.state().live.Factory, record), members),
-		Request: truncateUTF8(s.store.Request(ctx, record), maxFoundRequestSize),
+		Job:     v.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(v.current.Settings().Factory, record), members),
+		Request: truncateUTF8(v.store.Request(ctx, record), maxFoundRequestSize),
 		Agents:  agentRefs(agentsOf(history)),
 		CostUsd: figures.Cost,
-		Url:     s.engine.JobURL(record.ID),
+		Url:     v.engine.JobURL(record.ID),
 	}
 	for _, run := range history {
 		if run.Route != nil && run.Route.Invalid == "" {

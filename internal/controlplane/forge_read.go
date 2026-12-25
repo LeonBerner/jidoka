@@ -45,7 +45,7 @@ func (s *Server) readForge(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
-	host, repo, err := s.forgeRead(r.Context(), r, caller, repo, "forge.read")
+	host, repo, err := s.forgeReads().forgeRead(r.Context(), r, caller, repo, "forge.read")
 	if err != nil {
 		http.Error(w, connectMessage(err), forgeReadStatus(err))
 		return

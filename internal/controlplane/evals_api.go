@@ -16,8 +16,10 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/apicall"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/insights"
+	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -26,12 +28,17 @@ import (
 const maxEvalRequestBytes = 8 << 20
 
 type evalAPI struct {
-	server *Server
-	role   Role
+	role     Role
+	current  *current
+	callers  apicall.Callers
+	runs     *runstore.Store
+	insights *insights.Insights
+	engine   *engine.Engine
+	intake   *sources.Intake
+	auditLog *apicall.AuditLog
 }
 
 func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav1.StartEvalRequest]) (*connect.Response[jidokav1.StartEvalResponse], error) {
-	s := a.server
 	caller, _ := apicall.CallerFrom(ctx)
 	ids := make([]string, 0, len(request.Msg.JobIds))
 	for _, id := range request.Msg.JobIds {
@@ -45,11 +52,11 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 		}
 		invalid = connect.CodeFailedPrecondition
 	}
-	candidate, err := s.engine.Candidate(files)
+	candidate, err := a.engine.Candidate(files)
 	if err != nil {
 		return nil, connect.NewError(invalid, fmt.Errorf("the candidate factory is not valid: %w", err))
 	}
-	actsFor, err := s.callers.ActsFor(ctx)
+	actsFor, err := a.callers.ActsFor(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -58,9 +65,9 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 		Count: int(request.Msg.Count), Trials: int(request.Msg.Trials), By: caller.Name, ActsFor: actsFor,
 	}
 	if len(ids) == 0 {
-		eval.Touched = factory.Touched(s.state().live.Factory, candidate.Factory)
+		eval.Touched = factory.Touched(a.current.Settings().Factory, candidate.Factory)
 	}
-	pairs, err := s.intake.StartEval(ctx, eval)
+	pairs, err := a.intake.StartEval(ctx, eval)
 	switch {
 	case errors.Is(err, sources.ErrInvalidEval):
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
@@ -69,7 +76,7 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 	case err != nil:
 		return nil, apicall.Error(err)
 	}
-	s.auditLog.Succeeded(ctx, request, "eval.started", candidate.Hash, slog.Int("jobs", len(pairs)))
+	a.auditLog.Succeeded(ctx, request, "eval.started", candidate.Hash, slog.Int("jobs", len(pairs)))
 	response := &jidokav1.StartEvalResponse{Eval: candidate.Hash}
 	for _, pair := range pairs {
 		response.Jobs = append(response.Jobs, &jidokav1.EvalPair{OriginalJobId: pair.Original, EvalJobId: pair.Eval, Trial: int32(pair.Trial)})
@@ -84,7 +91,7 @@ func (a evalAPI) candidateOnDisk(request *jidokav1.StartEvalRequest) (map[string
 	if a.role != RoleAll {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the control plane runs as separate processes, which apply factory changes only when they restart: restart them to apply the factory directory's changes"))
 	}
-	state := a.server.state()
+	state := a.current.state.Load()
 	if state.config.Path() == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("the control plane was not started from a configuration file, so it has no factory directory to try"))
 	}
@@ -99,20 +106,19 @@ func (a evalAPI) candidateOnDisk(request *jidokav1.StartEvalRequest) (map[string
 }
 
 func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.GetEvalRequest]) (*connect.Response[jidokav1.GetEvalResponse], error) {
-	s := a.server
 	name := strings.TrimSpace(request.Msg.Eval)
-	readable, err := s.callers.ReadableJobRepos(ctx, "")
+	readable, err := a.callers.ReadableJobRepos(ctx, "")
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	report, err := s.insights.Eval(ctx, name, readable)
+	report, err := a.insights.Eval(ctx, name, readable)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
 	if len(report.Rows) == 0 {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("there is no eval %q", name))
 	}
-	running, err := s.runs.RunningJobIDs(ctx)
+	running, err := a.runs.RunningJobIDs(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -137,11 +143,11 @@ func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.
 }
 
 func (a evalAPI) ListEvals(ctx context.Context, _ *connect.Request[jidokav1.ListEvalsRequest]) (*connect.Response[jidokav1.ListEvalsResponse], error) {
-	readable, err := a.server.callers.ReadableJobRepos(ctx, "")
+	readable, err := a.callers.ReadableJobRepos(ctx, "")
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	reports, err := a.server.insights.Evals(ctx, readable)
+	reports, err := a.insights.Evals(ctx, readable)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -166,11 +172,11 @@ func (a evalAPI) CompareEvals(ctx context.Context, request *connect.Request[jido
 	if len(names) < 2 || len(names) > maxComparedEvals {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("name 2 to %d evals to compare", maxComparedEvals))
 	}
-	readable, err := a.server.callers.ReadableJobRepos(ctx, "")
+	readable, err := a.callers.ReadableJobRepos(ctx, "")
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	compared, err := a.server.insights.CompareEvals(ctx, names, readable)
+	compared, err := a.insights.CompareEvals(ctx, names, readable)
 	if errors.Is(err, insights.ErrNoEval) {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}

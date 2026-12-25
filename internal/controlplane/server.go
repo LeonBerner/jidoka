@@ -73,9 +73,6 @@ type Server struct {
 	schedule             *sources.Schedule
 	access               *access.Checker
 	callers              apicall.Callers
-	merge                engine.PersonMerge
-	actions              engine.PersonActions
-	linked               engine.LinkedJobs
 	feed                 *feed
 	lookers              lookers
 	changes              *database.Channel
@@ -209,8 +206,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	audit := apicall.NewAuditLog(log, from.text)
 	checker := newAccess(stores.Identity, now, audit, log)
 	checker.Now = outside.now
-	jobAccess := engine.JobAccess{Jobs: store, Access: checker}
-	intake := &sources.Intake{Live: now, Store: store, Runs: stores.Runs, FactoryStore: stores.Factory, Access: jobAccess}
+	intake := &sources.Intake{Live: now, Store: store, Runs: stores.Runs, FactoryStore: stores.Factory, Access: engine.JobAccess{Jobs: store, Access: checker}}
 	states := stateMaker{outside: outside, calls: measured, access: checker, intake: intake, store: store, saved: stores.Factory, log: log}
 	first, err := states.make(context.Background(), jidokaConfig, loaded)
 	if err != nil {
@@ -264,9 +260,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		outside:              outside,
 		access:               checker,
 		callers:              apicall.Callers{People: stores.Identity, Access: checker, Jobs: store, Runs: stores.Runs},
-		merge:                engine.PersonMerge{Access: jobAccess, Jobs: store, Runs: stores.Runs, People: checker, Forges: checker.Forges, Signals: durable, Log: log},
-		actions:              engine.PersonActions{Access: jobAccess, Jobs: store, Factory: func() *factory.Factory { return now.Settings().Factory }, Signals: durable},
-		linked:               engine.LinkedJobs{Jobs: store},
 		linearChanged:        make(chan struct{}, 1),
 		githubIssuesChanged:  make(chan struct{}, 1),
 		forgejoIssuesChanged: make(chan struct{}, 1),

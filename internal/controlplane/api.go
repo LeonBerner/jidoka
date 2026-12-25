@@ -16,6 +16,9 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
 	"github.com/LeonBerner/jidoka/internal/apicall"
+	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
@@ -26,8 +29,8 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	hide := connect.WithHandlerOptions(s.hideInternalErrors(), callCodes())
 	limit := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), hide)
 	mount(jidokav1connect.NewRunnerServiceHandler(runnerAPI{s}, limit))
-	mount(jidokav1connect.NewJobServiceHandler(jobAPI{s}, limit))
-	mount(jidokav1connect.NewRunServiceHandler(runAPI{s}, limit))
+	mount(jidokav1connect.NewJobServiceHandler(s.jobAPI(), limit))
+	mount(jidokav1connect.NewRunServiceHandler(runAPI{callers: s.callers, runs: s.runs}, limit))
 	mount(jidokav1connect.NewAutomationServiceHandler(automationAPI{s}, limit))
 	mount(jidokav1connect.NewPipelineServiceHandler(pipelineAPI{server: s, role: role}, limit))
 	mount(jidokav1connect.NewAgentServiceHandler(agentAPI{s}, limit))
@@ -35,9 +38,32 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount(jidokav1connect.NewTeamServiceHandler(teamAPI{s}, limit))
 	mount(jidokav1connect.NewTokenServiceHandler(tokenAPI{s}, limit))
 	mount(jidokav1connect.NewSetupServiceHandler(setupAPI{s}, limit))
-	mount(jidokav1connect.NewForgeServiceHandler(forgeAPI{s}, limit))
-	mount(jidokav1connect.NewInsightsServiceHandler(insightsAPI{s}, limit))
-	mount(jidokav1connect.NewEvalServiceHandler(evalAPI{server: s, role: role}, connect.WithReadMaxBytes(maxEvalRequestBytes), hide))
+	mount(jidokav1connect.NewForgeServiceHandler(forgeAPI{reads: s.forgeReads(), auditLog: s.auditLog}, limit))
+	mount(jidokav1connect.NewInsightsServiceHandler(insightsAPI{callers: s.callers, insights: s.insights}, limit))
+	mount(jidokav1connect.NewEvalServiceHandler(evalAPI{role: role, current: s.current, callers: s.callers, runs: s.runs, insights: s.insights, engine: s.engine, intake: s.intake, auditLog: s.auditLog}, connect.WithReadMaxBytes(maxEvalRequestBytes), hide))
+}
+
+func (s *Server) jobViews() jobViews {
+	return jobViews{current: s.current, callers: s.callers, store: s.store, runs: s.runs, insights: s.insights, identity: s.identity, engine: s.engine}
+}
+
+func (s *Server) jobAPI() jobAPI {
+	access := engine.JobAccess{Jobs: s.store, Access: s.access}
+	forges := func() forge.Forges { return s.current.Settings().Forges }
+	loaded := func() *factory.Factory { return s.current.Settings().Factory }
+	return jobAPI{
+		jobViews:     s.jobViews(),
+		actions:      engine.PersonActions{Access: access, Jobs: s.store, Factory: loaded, Signals: s.orchestrator},
+		merge:        engine.PersonMerge{Access: access, Jobs: s.store, Runs: s.runs, People: s.access, Forges: forges, Signals: s.orchestrator, Log: s.log},
+		intake:       s.intake,
+		orchestrator: s.orchestrator,
+		feed:         s.feed,
+		auditLog:     s.auditLog,
+	}
+}
+
+func (s *Server) forgeReads() forgeReads {
+	return forgeReads{current: s.current, intake: s.intake, identity: s.identity, access: s.access, auditLog: s.auditLog}
 }
 
 // A method with no access is refused, so a forgotten option can only close a
