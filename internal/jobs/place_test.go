@@ -20,10 +20,10 @@ func TestAJobHoldsItsPlaceFromItsClaimedRunUntilItStopsWorking(t *testing.T) {
 		{with(succeeded(runnerv1.OutcomePRReady, "Judged it."), func(e *RunEnded) { e.PR = openPR }), PRReady, false},
 		{Reply{By: "ana", Comments: []Comment{{Body: "Also fix the docs."}}}, Working, false},
 		{RunStarted{Run: "run_3"}, Working, true},
-		{RunEnded{Run: "run_3", Status: runs.Waiting, Gate: &Pause{Step: "approve", Timeout: time.Hour}}, Waiting, true},
+		{RunEnded{Run: "run_3", Status: runs.Waiting, Ending: Ending{Gate: &Pause{Step: "approve", Timeout: time.Hour}}}, Waiting, true},
 		{GateApproved{By: "ana", NextStep: "implement", CheckpointRun: "run_3"}, Working, true},
 		{RunStarted{Run: "run_4"}, Working, true},
-		{RunEnded{Run: "run_4", Status: runs.Waiting, Gate: &Pause{Step: "approve", Timeout: time.Hour}}, Waiting, true},
+		{RunEnded{Run: "run_4", Status: runs.Waiting, Ending: Ending{Gate: &Pause{Step: "approve", Timeout: time.Hour}}}, Waiting, true},
 		{GateSentBack{By: "ana", Message: "Use the helper.", ToStep: "implement", CheckpointRun: "run_4"}, Working, true},
 		{Cancel{By: "ana"}, Cancelled, false},
 	}

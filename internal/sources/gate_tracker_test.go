@@ -8,6 +8,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
@@ -26,7 +27,7 @@ func pauseJobAtGate(t *testing.T, p *polling, job jobstore.Job, message, details
 		RunID:      run.ID,
 		Status:     runs.Waiting,
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
-	}, jobs.RunEnded{Gate: &jobs.Pause{Step: "approve-spec", Message: message, Details: details}}, nil, nil); err != nil {
+	}, jobs.Ending{Gate: &jobs.Pause{Step: "approve-spec", Message: message, Details: details}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -52,9 +53,7 @@ func TestRepliesWaitWhileTheJobWaitsAtAGate(t *testing.T) {
 	if _, err := p.store.ApproveGate(t.Context(), job.ID, "octo", "ok", "implement", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Finished.")); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, noChange("Finished."))
 
 	p.now = p.now.Add(time.Minute)
 	p.poll(t)

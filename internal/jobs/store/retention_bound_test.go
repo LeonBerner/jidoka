@@ -85,7 +85,7 @@ func busyJob(t *testing.T, store *Store, key string, perStep int) Job {
 	if _, _, err := store.CompleteRun(ctx, Completion{
 		RunID: gated, Status: runs.Waiting,
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", HeadSHA: "abc", BaseRef: "origin/main", BaseSHA: "base", Patch: []byte(strings.Repeat("+ a line of the spec\n", 400)), ControlFiles: map[string]string{"spec.md": "# Spec\n"}},
-	}, jobs.RunEnded{Status: runs.Waiting, Gate: &jobs.Pause{Step: "approve", Message: "Ship the spec?", Details: strings.Repeat("a detail of the spec\n", 60<<10/21)}}, nil, nil); err != nil {
+	}, jobs.Ending{Gate: &jobs.Pause{Step: "approve", Message: "Ship the spec?", Details: strings.Repeat("a detail of the spec\n", 60<<10/21)}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.ApproveGate(ctx, job.ID, "alice", "ship it", "implement", ""); err != nil {
@@ -94,7 +94,7 @@ func busyJob(t *testing.T, store *Store, key string, perStep int) Job {
 	done := run("implement", "test", "review")
 	if _, _, err := store.CompleteRun(ctx, Completion{
 		RunID: done, Status: runs.Succeeded, Patch: []byte(strings.Repeat("+ a line of the change\n", 400)),
-	}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
+	}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	return job

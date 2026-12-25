@@ -62,8 +62,8 @@ func finishedJobOf(t *testing.T, intake *Intake, key, pipeline, base string) job
 	if base != "" {
 		completion.Change = &runnerv1.Change{BaseSHA: base, Files: 2, Additions: 9, Deletions: 1}
 	}
-	ended := jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."}}
-	if _, _, err := intake.Store.CompleteRun(t.Context(), completion, ended, nil, nil); err != nil {
+	ended := jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."}}}
+	if _, _, err := intake.Store.CompleteRun(t.Context(), completion, ended.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	return job

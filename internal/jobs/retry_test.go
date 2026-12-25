@@ -32,7 +32,7 @@ func posts(effects []Effect) []string {
 
 func TestALostRunnerIsRetriedWithBackoffThenTheJobFails(t *testing.T) {
 	policy := RetryPolicies{RunnerLost: {Retries: 2, Backoff: 10 * time.Second}}
-	lost := RunEnded{Run: "run_1", Status: runs.Interrupted, Retry: policy}
+	lost := RunEnded{Run: "run_1", Status: runs.Interrupted, Ending: Ending{Retry: policy}}
 	job := Job{State: Working, ResumeFromStep: "work", ResumeCheckpointRun: "run_0", UpdatedAt: t0}
 	for retry, wait := range []time.Duration{10 * time.Second, 20 * time.Second} {
 		var effects []Effect
@@ -65,7 +65,7 @@ func TestAJobWhoseRunnerIsLostWithNoRetriesStopsAtOnce(t *testing.T) {
 
 func TestAFailedRunIsRetriedWithBackoffThenTheJobFails(t *testing.T) {
 	policy := RetryPolicies{RunFailed: {Retries: 2, Backoff: time.Minute}}
-	failed := RunEnded{Run: "run_1", Status: runs.Failed, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Lint failed."}, Retry: policy}
+	failed := RunEnded{Run: "run_1", Status: runs.Failed, Ending: Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Lint failed."}, Retry: policy}}
 	job := Job{State: Working, UpdatedAt: t0}
 	for retry, want := range []struct {
 		wait time.Duration
@@ -103,7 +103,7 @@ func TestAFailedRunIsRetriedWithBackoffThenTheJobFails(t *testing.T) {
 
 func TestARetryStartsWhereTheFailedRunStarted(t *testing.T) {
 	job := Job{State: Working, ResumeFromStep: "implement", ResumeCheckpointRun: "run_1", RemainingTimeoutMillis: millis(60_000), UpdatedAt: t0}
-	failed := RunEnded{Run: "run_2", Status: runs.Failed, Reason: "exit status 1", Retry: RetryPolicies{RunFailed: {Retries: 1}}}
+	failed := RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Reason: "exit status 1", Retry: RetryPolicies{RunFailed: {Retries: 1}}}}
 	next, effects := decide(t, job, failed, now)
 	if next.State != Working || next.ResumeFromStep != "implement" || next.ResumeCheckpointRun != "run_1" || next.RemainingTimeoutMillis == nil || *next.RemainingTimeoutMillis != 60_000 {
 		t.Fatalf("job = %+v, want it to resume at implement from run_1 with 60s left", next)
@@ -114,7 +114,7 @@ func TestARetryStartsWhereTheFailedRunStarted(t *testing.T) {
 }
 
 func TestATimedOutRunIsRetried(t *testing.T) {
-	next, _ := decide(t, Job{State: Working, UpdatedAt: t0}, RunEnded{Run: "run_1", Status: runs.TimedOut, Retry: RetryPolicies{RunFailed: {Retries: 1, Backoff: time.Second}}}, now)
+	next, _ := decide(t, Job{State: Working, UpdatedAt: t0}, RunEnded{Run: "run_1", Status: runs.TimedOut, Ending: Ending{Retry: RetryPolicies{RunFailed: {Retries: 1, Backoff: time.Second}}}}, now)
 	if next.State != Working || next.Retried[RunFailed] != 1 || next.RetryAt == nil || !next.RetryAt.Equal(now.Add(time.Second)) {
 		t.Fatalf("job = %+v", next)
 	}
@@ -126,11 +126,9 @@ func TestOnlyARunThatFailedRetries(t *testing.T) {
 		job   Job
 		ended RunEnded
 	}{
-		"refused": {Job{State: Working}, RunEnded{Status: runs.Failed, Refused: "Jidoka could not load the saved checkpoint for this run.", Retry: policy}},
-		"reported failed": {Job{State: Working}, RunEnded{
-			Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Cannot do it."}, Retry: policy,
-		}},
-		"automation at a gate": {Job{State: Working, Automation: true}, RunEnded{Status: runs.Waiting, Gate: &Pause{Step: "approve"}, Retry: policy}},
+		"refused":              {Job{State: Working}, RunEnded{Status: runs.Failed, Ending: Ending{Refused: "Jidoka could not load the saved checkpoint for this run.", Retry: policy}}},
+		"reported failed":      {Job{State: Working}, RunEnded{Status: runs.Succeeded, Ending: Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Cannot do it."}, Retry: policy}}},
+		"automation at a gate": {Job{State: Working, Automation: true}, RunEnded{Status: runs.Waiting, Ending: Ending{Gate: &Pause{Step: "approve"}, Retry: policy}}},
 	} {
 		next, _ := decide(t, test.job, test.ended, now)
 		if next.State != Failed || next.Retried != (Retries{}) || next.RetryAt != nil {
@@ -200,7 +198,7 @@ func TestARetryWaitsLongerEachTimeUpToAnHour(t *testing.T) {
 func TestAHeldPushIsNeverRetriedAndAPersonAllowsIt(t *testing.T) {
 	policy := RetryPolicies{RunFailed: {Retries: 2, Backoff: time.Minute}}
 	held := &PushHeld{Step: "publish", Findings: []string{"a", "b", "c", "d", "e", "f", "g"}}
-	job, effects := decide(t, Job{State: Working, UpdatedAt: t0}, RunEnded{Run: "run_1", Status: runs.Failed, PushHeld: held, PatchSaved: true, Retry: policy}, now)
+	job, effects := decide(t, Job{State: Working, UpdatedAt: t0}, RunEnded{Run: "run_1", Status: runs.Failed, Ending: Ending{PushHeld: held, PatchSaved: true, Retry: policy}}, now)
 	if job.State != Failed || job.PushHeld != held || job.Retried[RunFailed] != 0 || job.RetryAt != nil {
 		t.Fatalf("job = %+v, want failed with the held push and no retry", job)
 	}
@@ -232,7 +230,7 @@ func TestAHeldPushIsNeverRetriedAndAPersonAllowsIt(t *testing.T) {
 		t.Fatalf("log = %+v", effects[0])
 	}
 	// The forge can still refuse the push. The retry makes the same one.
-	retried, _ := decide(t, allowed, RunEnded{Run: "run_2", Status: runs.Failed, Retry: policy}, now)
+	retried, _ := decide(t, allowed, RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Retry: policy}}, now)
 	if retried.State != Working || retried.PushAllowedBy != "ana" {
 		t.Fatalf("after a retry: job = %+v", retried)
 	}
@@ -244,7 +242,7 @@ func TestAHeldPushIsNeverRetriedAndAPersonAllowsIt(t *testing.T) {
 func TestARunOverBudgetIsNeverRetried(t *testing.T) {
 	job := Job{State: Working, UpdatedAt: t0}
 	over := &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 2_000_000, Spent: 2_100_000, Step: "implement"}
-	next, effects := decide(t, job, RunEnded{Run: "run_1", Status: runs.Failed, Retry: policies, OverBudget: over}, now)
+	next, effects := decide(t, job, RunEnded{Run: "run_1", Status: runs.Failed, Ending: Ending{Retry: policies, OverBudget: over}}, now)
 	if next.State != Failed || next.OverBudget != over || next.Retried != job.Retried || next.RetryAt != nil {
 		t.Fatalf("job = %+v", next)
 	}
@@ -257,7 +255,7 @@ func TestARunOverBudgetIsNeverRetried(t *testing.T) {
 func TestAJobsSpendCountsUntilAPersonsTurn(t *testing.T) {
 	spent := func(tokens int64) runs.Spend { return runs.Spend{Tokens: tokens, USD: float64(tokens) / 4} }
 	job := Job{State: Working, UpdatedAt: t0}
-	job, _ = decide(t, job, RunEnded{Run: "run_1", Status: runs.Failed, Retry: policies, Spent: spent(100)}, now)
+	job, _ = decide(t, job, RunEnded{Run: "run_1", Status: runs.Failed, Ending: Ending{Retry: policies, Spent: spent(100)}}, now)
 	if job.State != Working || job.Spent != spent(100) {
 		t.Fatalf("after a retry: %+v", job)
 	}
@@ -265,7 +263,7 @@ func TestAJobsSpendCountsUntilAPersonsTurn(t *testing.T) {
 		e.PR, e.Spent, e.Handover = openPR, spent(200), &Handover{Watch: "watch-1"}
 	}), now)
 	job, _ = decide(t, job, StewardRequeue{Listed: job.Generation(), Retry: RetryPolicy{Retries: 1}, Prompt: "Fix the check."}, now)
-	job, _ = decide(t, job, RunEnded{Run: "run_3", Status: runs.Failed, Retry: policies, Spent: spent(400)}, now)
+	job, _ = decide(t, job, RunEnded{Run: "run_3", Status: runs.Failed, Ending: Ending{Retry: policies, Spent: spent(400)}}, now)
 	if job.Spent != spent(700) {
 		t.Fatalf("after PR Steward's run: spent %+v", job.Spent)
 	}

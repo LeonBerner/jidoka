@@ -85,6 +85,7 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 	// The outbox's rows are written at the wall clock's time, so the engine's
 	// runs a little ahead of it to find them due.
 	now := time.Now().Add(time.Minute)
+	store.SetClock(func() time.Time { return now })
 	setup := &linkedSetup{store: store, clock: &now, starts: map[string]int{}, forge: forgetest.New()}
 	setup.intake = &sources.Intake{
 		Orchestrator: engine.New(engine.Options{Store: store}),
@@ -97,7 +98,6 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 			Store:     store,
 			Snapshots: setup.intake.FactoryStore,
 			Log:       testLog{t},
-			Clock:     func() time.Time { return *setup.clock },
 			Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
 				setup.mu.Lock()
 				setup.starts[req.SourceKey]++

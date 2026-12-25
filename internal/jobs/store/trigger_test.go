@@ -125,10 +125,7 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		_, transitioned, err := store.CompleteRun(ctx, Completion{
 			RunID:  claim.Run.ID,
 			Status: runs.Succeeded,
-		}, jobs.RunEnded{
-			Report:       &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"},
-			StepTriggers: true,
-		}, []Trigger{
+		}, jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []Trigger{
 			{
 				SourceKey:   "trigger:" + claim.Run.ID + ":step-b",
 				ParentJobID: parent.ID,
@@ -176,7 +173,7 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 
 		tk1 := createJob(t, store, "pt-pr-merged")
-		if _, _, err := store.Apply(ctx, tk1.ID, jobstest.EndedAsPR(jobs.PRReady, 10)); err != nil {
+		if _, _, err := store.apply(ctx, tk1.ID, jobstest.EndedAsPR(jobs.PRReady, 10)); err != nil {
 			t.Fatal(err)
 		}
 		listed1, err := store.Job(ctx, tk1.ID)
@@ -202,7 +199,7 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		}
 
 		tk2 := createJob(t, store, "pt-pr-cancelled")
-		if _, _, err := store.Apply(ctx, tk2.ID, jobstest.EndedAsPR(jobs.PRReady, 11)); err != nil {
+		if _, _, err := store.apply(ctx, tk2.ID, jobstest.EndedAsPR(jobs.PRReady, 11)); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := store.Cancel(ctx, tk2.ID, "alice"); err != nil {
@@ -230,7 +227,7 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		}
 
 		tk3 := createJob(t, store, "pt-pr-closed")
-		if _, _, err := store.Apply(ctx, tk3.ID, jobstest.EndedAsPR(jobs.PRReady, 12)); err != nil {
+		if _, _, err := store.apply(ctx, tk3.ID, jobstest.EndedAsPR(jobs.PRReady, 12)); err != nil {
 			t.Fatal(err)
 		}
 		listed3, err := store.Job(ctx, tk3.ID)
@@ -270,7 +267,7 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 
 		tk := createJob(t, store, "pt-shipping")
-		if _, _, err := store.Apply(ctx, tk.ID, jobstest.RunEnd{
+		if _, _, err := store.apply(ctx, tk.ID, jobstest.RunEnd{
 			State:    jobs.PRReady,
 			PRNumber: 20,
 			Shipping: `{"head":"sha1"}`,

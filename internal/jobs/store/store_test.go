@@ -58,7 +58,7 @@ func dropReports(t *testing.T, store *Store, jobID string) {
 }
 
 func failedWith(summary string) jobs.RunEnded {
-	return jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: summary}}
+	return jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: summary}}}
 }
 
 func moveTo(state jobs.State) jobs.Event {
@@ -81,7 +81,7 @@ func reported(state jobs.State) runs.State {
 
 func completeRun(t *testing.T, store *Store, runID string, state jobs.State) {
 	t.Helper()
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: runID, Status: reported(state)}, jobstest.EndedAs(state), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: runID, Status: reported(state)}, jobstest.EndedAs(state).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -148,7 +148,7 @@ func TestAReplyMovesAJobAsItsStateSays(t *testing.T) {
 		store := openStore(t)
 		job := createJob(t, store, "api:1")
 		if from != jobs.Working {
-			if _, _, err := store.Apply(t.Context(), job.ID, moveTo(from)); err != nil {
+			if _, _, err := store.apply(t.Context(), job.ID, moveTo(from)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -172,7 +172,7 @@ func TestAReplyDuringScheduleContentionReturnsErrStillWorking(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("create first schedule job: created=%v err=%v", created, err)
 	}
-	if _, _, err := store.Apply(ctx, first.ID, jobstest.EndedAsPR(jobs.PRReady, 10)); err != nil {
+	if _, _, err := store.apply(ctx, first.ID, jobstest.EndedAsPR(jobs.PRReady, 10)); err != nil {
 		t.Fatal(err)
 	}
 	dropReports(t, store, first.ID)
@@ -203,7 +203,7 @@ func TestAReplyDuringScheduleContentionReturnsErrStillWorking(t *testing.T) {
 		t.Fatalf("create other schedule job: created=%v err=%v", created, err)
 	}
 
-	if _, _, err := store.Apply(ctx, second.ID, moveTo(jobs.Done)); err != nil {
+	if _, _, err := store.apply(ctx, second.ID, moveTo(jobs.Done)); err != nil {
 		t.Fatal(err)
 	}
 	updated, err := store.Reply(ctx, first.ID, "bob", "", []jobs.Comment{{Body: "Please update the tests"}})
@@ -218,8 +218,8 @@ func TestAJobKeepsItsRetriesUntilAPersonReplies(t *testing.T) {
 	store.SetClock(func() time.Time { return now })
 	job := createJob(t, store, "api:1")
 	claim := claimRun(t, store, job)
-	lost := jobs.RunEnded{Retry: jobs.RetryPolicies{jobs.RunnerLost: {Retries: 2, Backoff: 10 * time.Second}}}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, lost, nil, nil); err != nil {
+	lost := jobs.RunEnded{Ending: jobs.Ending{Retry: jobs.RetryPolicies{jobs.RunnerLost: {Retries: 2, Backoff: 10 * time.Second}}}}
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, lost.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	retrying, err := store.Job(t.Context(), job.ID)

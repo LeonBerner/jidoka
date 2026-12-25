@@ -236,7 +236,6 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		Writer:       commentWriters{current: now, people: stores.Identity, access: checker}.writer,
 		PublicURL:    jidokaConfig.Server.PublicURL,
 		PRInterval:   outside.intervals.PullRequests,
-		Clock:        outside.now,
 		Metrics:      meter,
 		Log:          log,
 	})

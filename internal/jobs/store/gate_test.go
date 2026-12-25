@@ -52,7 +52,7 @@ func pauseAtGate(t *testing.T, store *Store, job Job, gate jobs.Gate, remainingM
 			{Name: "checkout", Kind: "step", State: string(runs.Succeeded)},
 			{Name: gate.Step, Kind: "gate", State: string(runs.Waiting)},
 		},
-	}, jobs.RunEnded{Gate: &pause, TimeoutLeft: remainingMS}, nil, nil)
+	}, jobs.Ending{Gate: &pause, TimeoutLeft: remainingMS}, nil, nil)
 	if err != nil || !transitioned {
 		t.Fatalf("CompleteRun(runs.Waiting) = (%+v, %v, %v)", updated, transitioned, err)
 	}
@@ -131,7 +131,7 @@ func TestApproveGateResumesWithCheckpointAndResetsRetries(t *testing.T) {
 	}
 
 	claim0 := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: claim0.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Working), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: claim0.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Working).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -411,7 +411,7 @@ func TestWaitingIncludedInActiveUniqueIndexes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := store.Apply(ctx, prJob.ID, jobstest.EndedAsPR(jobs.PRReady, 9)); err != nil {
+		if _, _, err := store.apply(ctx, prJob.ID, jobstest.EndedAsPR(jobs.PRReady, 9)); err != nil {
 			t.Fatal(err)
 		}
 		waitingReq := request("sched:waiting")
@@ -514,7 +514,7 @@ func TestConcurrentApproveAndExpireSingleWinner(t *testing.T) {
 func finishJob(t *testing.T, store *Store, job Job, status runs.State, state jobs.State) {
 	t.Helper()
 	claim := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: status}, jobstest.EndedAs(state), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: status}, jobstest.EndedAs(state).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -594,7 +594,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 		updated, transitioned, err := store.CompleteRun(ctx, Completion{
 			RunID:  resumedRun.ID,
 			Status: runs.Succeeded,
-		}, jobstest.EndedAsPR(jobs.PRReady, 42), nil, nil)
+		}, jobstest.EndedAsPR(jobs.PRReady, 42).Ending, nil, nil)
 		if err != nil || !transitioned {
 			t.Fatalf("CompleteRun = (%+v, %v, %v)", updated, transitioned, err)
 		}
@@ -643,7 +643,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			updated, transitioned, err := store.CompleteRun(ctx, Completion{
 				RunID:  run.ID,
 				Status: status,
-			}, failedWith("Tests fail."), nil, nil)
+			}, failedWith("Tests fail.").Ending, nil, nil)
 			if err != nil || !transitioned {
 				t.Fatalf("CompleteRun(%s) = (%+v, %v, %v)", status, updated, transitioned, err)
 			}
@@ -687,7 +687,7 @@ func TestCompleteRunRemainingTimeoutOnReturnToWorking(t *testing.T) {
 			updated, transitioned, err := store.CompleteRun(ctx, Completion{
 				RunID:  run.ID,
 				Status: reportStatus,
-			}, jobstest.EndedAs(jobs.Working), nil, nil)
+			}, jobstest.EndedAs(jobs.Working).Ending, nil, nil)
 			if err != nil || !transitioned {
 				t.Fatalf("attempt %d CompleteRun(%s) = (%+v, %v, %v)", i, reportStatus, updated, transitioned, err)
 			}

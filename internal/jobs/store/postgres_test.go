@@ -209,7 +209,7 @@ func TestConcurrentCompleteRunSingleTransition(t *testing.T) {
 			_, transitioned, err := store.CompleteRun(ctx, Completion{
 				RunID:  claim.Run.ID,
 				Status: runs.Succeeded,
-			}, jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Finished"}}, nil, nil)
+			}, jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Finished"}}, nil, nil)
 			switch {
 			case err == nil && transitioned:
 				succeeded.Add(1)
@@ -256,7 +256,7 @@ func TestConcurrentScheduleContentionInReplyAndStewardRequeue(t *testing.T) {
 			if err != nil || !created {
 				t.Fatalf("iter %d: create first: created=%v err=%v", i, created, err)
 			}
-			if _, _, err := store.Apply(ctx, first.ID, jobstest.EndedAsPR(jobs.PRReady, 100+i)); err != nil {
+			if _, _, err := store.apply(ctx, first.ID, jobstest.EndedAsPR(jobs.PRReady, 100+i)); err != nil {
 				t.Fatal(err)
 			}
 
@@ -310,7 +310,7 @@ func TestConcurrentScheduleContentionInReplyAndStewardRequeue(t *testing.T) {
 			if err != nil || !created {
 				t.Fatalf("iter %d: create first: created=%v err=%v", i, created, err)
 			}
-			if _, _, err := store.Apply(ctx, first.ID, jobstest.RunEnd{
+			if _, _, err := store.apply(ctx, first.ID, jobstest.RunEnd{
 				State:    jobs.PRReady,
 				PRNumber: 200 + i,
 				Shipping: `{"head":"sha1"}`,

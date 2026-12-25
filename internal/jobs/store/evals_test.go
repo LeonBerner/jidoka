@@ -110,7 +110,7 @@ func TestFirstTurnsEndWhereEachJobFirstLeftWorkingAndWaiting(t *testing.T) {
 	retried := claimRun(t, store, shipped).Run.ID
 	allowed := jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Safe."}
 	toShip := jobstest.RunEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha1"}`, MergeGate: &allowed}.Ended()
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: retried, Status: runs.Succeeded}, toShip, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: retried, Status: runs.Succeeded}, toShip.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok, err := store.StewardRequeue(ctx, reload(t, store, shipped.ID), StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2}, Prompt: "Fix the failing check."}); err != nil || !ok {
@@ -118,7 +118,7 @@ func TestFirstTurnsEndWhereEachJobFirstLeftWorkingAndWaiting(t *testing.T) {
 	}
 	steward := claimRun(t, store, shipped).Run.ID
 	held := jobs.MergeGate{Decision: "human_review", Risk: "high", Reason: "Risky."}
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: steward, Status: runs.Succeeded}, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha2"}`, MergeGate: &held}.Ended(), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: steward, Status: runs.Succeeded}, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha2"}`, MergeGate: &held}.Ended().Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 

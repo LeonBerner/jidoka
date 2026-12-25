@@ -14,10 +14,7 @@ import (
 var limitPolicy = RetryPolicies{UsageLimit: {Retries: 2, MaxWait: 24 * time.Hour}, RunFailed: {Retries: 3}}
 
 func limited(run string, resets time.Time) RunEnded {
-	return RunEnded{
-		Run: run, Status: runs.Failed, Reason: "step review: exit status 75", Retry: limitPolicy,
-		UsageLimit: &Limit{Harness: "Claude Code", ResetsAt: resets}, FailedStep: "review", Checkpoint: true, TimeoutLeft: millis(20 * 60_000),
-	}
+	return RunEnded{Run: run, Status: runs.Failed, Ending: Ending{Reason: "step review: exit status 75", Retry: limitPolicy, UsageLimit: &Limit{Harness: "Claude Code", ResetsAt: resets}, FailedStep: "review", Checkpoint: true, TimeoutLeft: millis(20 * 60_000)}}
 }
 
 func TestAJobWaitsOutAUsageLimitAndResumesAtTheStepThatHitIt(t *testing.T) {

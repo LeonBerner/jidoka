@@ -145,8 +145,9 @@ func (s *Store) applyLocked(ctx context.Context, jobID string, now time.Time, ev
 	return job, nil
 }
 
-func (s *Store) Apply(ctx context.Context, jobID string, event jobs.Event) (Job, bool, error) {
-	return s.applyAt(ctx, jobID, event, s.now())
+func (s *Store) CannotRun(ctx context.Context, jobID, reason string) error {
+	_, _, err := s.applyAt(ctx, jobID, jobs.CannotRun{Reason: reason}, s.now())
+	return err
 }
 
 func (s *Store) applyAt(ctx context.Context, jobID string, event jobs.Event, now time.Time) (Job, bool, error) {

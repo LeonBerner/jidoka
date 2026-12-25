@@ -129,15 +129,15 @@ func TestListJobsPageFiltersStatesCountsAndSources(t *testing.T) {
 	}
 	queuedJob := newFrom("linear", "linear:2")
 	prReadyJob := newFrom("linear", "linear:3")
-	if _, _, err := store.Apply(t.Context(), prReadyJob.ID, jobstest.EndedAsPR(jobs.PRReady, 7)); err != nil {
+	if _, _, err := store.apply(t.Context(), prReadyJob.ID, jobstest.EndedAsPR(jobs.PRReady, 7)); err != nil {
 		t.Fatal(err)
 	}
 	doneJob := newFrom("api", "api:1")
-	if _, _, err := store.Apply(t.Context(), doneJob.ID, moveTo(jobs.Done)); err != nil {
+	if _, _, err := store.apply(t.Context(), doneJob.ID, moveTo(jobs.Done)); err != nil {
 		t.Fatal(err)
 	}
 	failedJob := newFrom("web", "web:1")
-	if _, _, err := store.Apply(t.Context(), failedJob.ID, moveTo(jobs.Failed)); err != nil {
+	if _, _, err := store.apply(t.Context(), failedJob.ID, moveTo(jobs.Failed)); err != nil {
 		t.Fatal(err)
 	}
 	cancelledJob := newFrom("web", "web:2")
@@ -197,7 +197,7 @@ func TestListBoardJobsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 	reviewIDs := map[string]bool{}
 	for i := range 2 {
 		job := createJob(t, store, fmt.Sprintf("api:review:%d", i))
-		if _, _, err := store.Apply(t.Context(), job.ID, moveTo(jobs.PRReady)); err != nil {
+		if _, _, err := store.apply(t.Context(), job.ID, moveTo(jobs.PRReady)); err != nil {
 			t.Fatal(err)
 		}
 		reviewIDs[job.ID] = true
@@ -212,7 +212,7 @@ func TestListBoardJobsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 		} else if i%3 == 2 {
 			state = jobs.Cancelled
 		}
-		if _, _, err := store.Apply(t.Context(), job.ID, moveTo(state)); err != nil {
+		if _, _, err := store.apply(t.Context(), job.ID, moveTo(state)); err != nil {
 			t.Fatal(err)
 		}
 		finished = append(finished, job)

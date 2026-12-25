@@ -72,7 +72,7 @@ func TestAJobThatDidNotComeFromATrackerOwesNoTracker(t *testing.T) {
 	store := openStore(t)
 	for _, key := range []string{"run:web-1", "schedule:nightly", "trigger:run:deploy"} {
 		job := createJob(t, store, key)
-		if _, _, err := store.Apply(t.Context(), job.ID, jobstest.EndedAs(jobs.Failed)); err != nil {
+		if _, _, err := store.apply(t.Context(), job.ID, jobstest.EndedAs(jobs.Failed)); err != nil {
 			t.Fatal(err)
 		}
 		if messages := told(t, store, job.ID); len(messages) != 0 {
@@ -85,11 +85,11 @@ func TestATrackerJobOwesEachMilestoneItReaches(t *testing.T) {
 	store := openStore(t)
 	apply := func(job Job, event jobs.Event) {
 		t.Helper()
-		if _, _, err := store.Apply(t.Context(), job.ID, event); err != nil {
+		if _, _, err := store.apply(t.Context(), job.ID, event); err != nil {
 			t.Fatalf("%s: %v", event, err)
 		}
 	}
-	gate := jobs.RunEnded{Status: runs.Waiting, Gate: &jobs.Pause{Step: "approve", Message: "Ship it?", Details: "SECRET", Timeout: time.Hour}}
+	gate := jobs.RunEnded{Status: runs.Waiting, Ending: jobs.Ending{Gate: &jobs.Pause{Step: "approve", Message: "Ship it?", Details: "SECRET", Timeout: time.Hour}}}
 
 	t.Run("a gate says its message and never its details", func(t *testing.T) {
 		job := trackerJob(t, store, "gate")
@@ -134,7 +134,7 @@ func TestATrackerJobOwesEachMilestoneItReaches(t *testing.T) {
 
 	t.Run("a job with no pull request says its result", func(t *testing.T) {
 		job := trackerJob(t, store, "finished")
-		apply(job, jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to change."}})
+		apply(job, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to change."}}})
 		messages := wantMilestones(t, store, job.ID, jobs.MilestoneStarted, jobs.MilestoneFinished)
 		if messages[1].Text != "Nothing to change." {
 			t.Fatalf("result = %+v", messages[1])
@@ -143,13 +143,13 @@ func TestATrackerJobOwesEachMilestoneItReaches(t *testing.T) {
 
 	t.Run("a failure says why", func(t *testing.T) {
 		job := trackerJob(t, store, "failed")
-		apply(job, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1"})
+		apply(job, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1"}})
 		messages := wantMilestones(t, store, job.ID, jobs.MilestoneStarted, jobs.MilestoneFailed)
 		if messages[1].Text != "The run ended without a report: exit 1" {
 			t.Fatalf("failure = %+v", messages[1])
 		}
 		apply(job, jobs.RunAgain{By: "ana", Touch: jobs.TouchReply})
-		apply(job, jobs.RunEnded{Status: runs.Failed, Reason: "exit 2"})
+		apply(job, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 2"}})
 		wantMilestones(t, store, job.ID, jobs.MilestoneStarted, jobs.MilestoneFailed, jobs.MilestoneStarted, jobs.MilestoneFailed)
 	})
 
@@ -165,11 +165,7 @@ func TestATrackerJobOwesEachMilestoneItReaches(t *testing.T) {
 func TestTheRowsOfATrackerJobHaveDistinctKeys(t *testing.T) {
 	store := openStore(t)
 	job := trackerJob(t, store, "keys")
-	if _, _, err := store.Apply(t.Context(), job.ID, jobs.RunEnded{
-		Status: runs.Succeeded,
-		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merged it."},
-		PR:     &jobs.PR{Number: 7, Merged: true, ChangedAt: time.Now()},
-	}); err != nil {
+	if _, _, err := store.apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merged it."}, PR: &jobs.PR{Number: 7, Merged: true, ChangedAt: time.Now()}}}); err != nil {
 		t.Fatal(err)
 	}
 	wantMilestones(t, store, job.ID, jobs.MilestoneStarted, jobs.MilestonePR, jobs.MilestoneMerged)
@@ -186,7 +182,7 @@ func TestTrackerRowsAreClaimedInOrderPerJob(t *testing.T) {
 	store := openStore(t)
 	first, second := trackerJob(t, store, "first"), trackerJob(t, store, "second")
 	for _, job := range []Job{first, second} {
-		if _, _, err := store.Apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1"}); err != nil {
+		if _, _, err := store.apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1"}}); err != nil {
 			t.Fatal(err)
 		}
 	}

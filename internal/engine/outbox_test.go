@@ -13,7 +13,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
@@ -137,7 +136,7 @@ func TestARowIsSentOnlyWhileItsClaimOutlastsTheSend(t *testing.T) {
 	claimed := time.Now().Add(time.Minute)
 	var now atomic.Pointer[time.Time]
 	now.Store(&claimed)
-	e.Clock = func() time.Time { return *now.Load() }
+	e.Store.SetClock(func() time.Time { return *now.Load() })
 	var posted []int
 	fakeForge(e).CommentFunc = func(_ context.Context, _ forge.RepoRef, number int, _ string) error {
 		posted = append(posted, number)
@@ -174,7 +173,7 @@ func TestADeliveryThatFailsTwiceIsDeliveredOnTheThirdAttempt(t *testing.T) {
 	var attempts []time.Time
 	failures := []error{errors.New("down"), errors.New("still down"), nil}
 	now := time.Now().Add(time.Minute)
-	e.Clock = func() time.Time { return now }
+	e.Store.SetClock(func() time.Time { return now })
 	fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
 		attempts = append(attempts, now)
 		failure := failures[len(attempts)-1]
@@ -215,7 +214,7 @@ func TestDeliverTruncatesLongMessages(t *testing.T) {
 	e := newEngine(t)
 	posts := recordPosts(e)
 	job := newIssueJob(t, e)
-	if _, _, err := e.Store.Apply(t.Context(), job.ID, jobs.CannotRun{Reason: strings.Repeat("é", longestPost)}); err != nil {
+	if err := e.Store.CannotRun(t.Context(), job.ID, strings.Repeat("é", longestPost)); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.Deliver(t.Context()); err != nil {
@@ -278,7 +277,7 @@ func TestDeliverStillRetriesTransientAndRateLimitErrors(t *testing.T) {
 			job := newIssueJob(t, e)
 			attempts := 0
 			now := time.Now()
-			e.Clock = func() time.Time { return now }
+			e.Store.SetClock(func() time.Time { return now })
 			fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
 				attempts++
 				return postErr

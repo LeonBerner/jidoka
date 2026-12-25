@@ -129,22 +129,22 @@ func TestARunCancelledWhileItRunsOwesItsSubtreeOnce(t *testing.T) {
 
 	reported := cancelled()
 	before := logged()
-	if _, moved, err := store.CompleteRun(t.Context(), Completion{RunID: reported.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil || moved {
+	if _, moved, err := store.CompleteRun(t.Context(), Completion{RunID: reported.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil || moved {
 		t.Fatalf("CompleteRun: moved = %v, err = %v", moved, err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: reported.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done), nil, nil); !errors.Is(err, ErrNotActive) {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: reported.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); !errors.Is(err, ErrNotActive) {
 		t.Fatalf("a second completion: %v", err)
 	}
 	if after := logged(); after != before {
 		t.Errorf("the reported run's end logged %d events", after-before)
 	}
-	if _, _, err := store.Apply(t.Context(), job.ID, jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun}); err != nil {
+	if _, _, err := store.apply(t.Context(), job.ID, jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun}); err != nil {
 		t.Fatal(err)
 	}
 	lost := cancelled()
 	before = logged()
 	store.SetClock(func() time.Time { return time.Now().Add(time.Hour) })
-	if _, moved, err := store.ExpireLease(t.Context(), lost.Run.ID, jobs.RunEnded{Retry: jobstest.Retrying}); err != nil || moved {
+	if _, moved, err := store.ExpireLease(t.Context(), lost.Run.ID, jobs.Ending{Retry: jobstest.Retrying}); err != nil || moved {
 		t.Fatalf("ExpireLease: moved = %v, err = %v", moved, err)
 	}
 	if after := logged(); after != before {
@@ -170,7 +170,7 @@ func TestACancelledRunOfAnUntracedJobOwesNoSpans(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if rows, _ := traceRows(t, store, job.ID); len(rows) != 0 {
@@ -185,7 +185,7 @@ func TestATracedJobRunAgainSendsItsSpanAgainWithTheSameTrace(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.Apply(t.Context(), job.ID, jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun}); err != nil {
+	if _, _, err := store.apply(t.Context(), job.ID, jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.Cancel(t.Context(), job.ID, "ana"); err != nil {

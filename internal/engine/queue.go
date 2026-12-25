@@ -9,7 +9,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -231,11 +230,11 @@ func (e *Engine) expireQueue(ctx context.Context, jobID string) (time.Duration, 
 	if err != nil {
 		return tickInterval, err
 	}
-	timedOut := jobs.QueueTimedOut{Reason: wait.String()}
+	var waited time.Duration
 	if run.QueuedAt != nil {
-		timedOut.Timeout = run.QueueTimeoutAt.Sub(*run.QueuedAt)
+		waited = run.QueueTimeoutAt.Sub(*run.QueuedAt)
 	}
-	_, err = e.Store.TimeOutQueue(ctx, run.ID, timedOut, now)
+	_, err = e.Store.TimeOutQueue(ctx, run.ID, waited, wait.String(), now)
 	if err != nil && !errors.Is(err, jobstore.ErrNotQueued) {
 		return tickInterval, err
 	}

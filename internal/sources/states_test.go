@@ -7,16 +7,9 @@ import (
 )
 
 func noChange(summary string) jobs.RunEnded {
-	return jobs.RunEnded{
-		Status: runs.Succeeded,
-		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: summary},
-	}
+	return jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: summary}}}
 }
 
 func prOpened(number int) jobs.RunEnded {
-	return jobs.RunEnded{
-		Status: runs.Succeeded,
-		Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened a pull request."},
-		PR:     &jobs.PR{Number: number},
-	}
+	return jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened a pull request."}, PR: &jobs.PR{Number: number}}}
 }

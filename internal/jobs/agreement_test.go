@@ -45,7 +45,7 @@ func TestWhatAPersonDoesWithAPullRequestSettlesItsVerdict(t *testing.T) {
 		{"replied to", func(Job) Event { return Reply{By: "ana"} }, tooLoose, agreed, false},
 		{"run again", func(Job) Event { return RunAgain{By: "ana", Touch: TouchRerun} }, tooLoose, agreed, false},
 		{"asked for changes on the pull request", func(job Job) Event {
-			return PRComments{Listed: job.Generation(), Through: later, Act: PRFix, By: "ana"}
+			return PRComments{Listed: job.Generation(), CommentBatch: CommentBatch{Through: later, Act: PRFix, By: "ana"}}
 		}, tooLoose, agreed, false},
 		{"closed", func(job Job) Event {
 			return PRSeen{Listed: job.Generation(), Number: 7, State: PRClosed, At: later}
@@ -57,7 +57,7 @@ func TestWhatAPersonDoesWithAPullRequestSettlesItsVerdict(t *testing.T) {
 			return StewardRequeue{Listed: job.Generation(), Retry: RetryPolicy{Retries: 1}}
 		}, Agreement{}, Agreement{}, false},
 		{"fixed for a review bot", func(job Job) Event {
-			return PRComments{Listed: job.Generation(), Through: later, Act: PRFix, By: "lint[bot]", Bot: true, Retry: RetryPolicy{Retries: 1}}
+			return PRComments{Listed: job.Generation(), CommentBatch: CommentBatch{Through: later, Act: PRFix, By: "lint[bot]", Bot: true, Retry: RetryPolicy{Retries: 1}}}
 		}, Agreement{}, Agreement{}, false},
 		{"still open", func(job Job) Event {
 			return PRSeen{Listed: job.Generation(), Number: 7, State: PROpen, At: later}

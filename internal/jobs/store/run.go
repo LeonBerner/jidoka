@@ -281,7 +281,7 @@ func lockJobAndRun(ctx context.Context, tx transaction, runID string) (Job, runs
 // TimeOutQueue takes the job's row first, as a claim does. So a run claimed a
 // moment before its timeout passed runs on, and TimeOutQueue returns
 // ErrNotQueued.
-func (s *Store) TimeOutQueue(ctx context.Context, runID string, timedOut jobs.QueueTimedOut, now time.Time) (Job, error) {
+func (s *Store) TimeOutQueue(ctx context.Context, runID string, waited time.Duration, reason string, now time.Time) (Job, error) {
 	var updated Job
 	err := s.inTx(ctx, func(tx transaction) error {
 		job, err := lockJobOf(ctx, tx, runID)
@@ -292,8 +292,7 @@ func (s *Store) TimeOutQueue(ctx context.Context, runID string, timedOut jobs.Qu
 			return err
 		}
 		tx.changed(job.ID, runID)
-		timedOut.Run = runID
-		updated, err = s.decide(ctx, tx, job, timedOut, linked{run: runID}, now)
+		updated, err = s.decide(ctx, tx, job, jobs.QueueTimedOut{Run: runID, Timeout: waited, Reason: reason}, linked{run: runID}, now)
 		return err
 	})
 	return updated, err
@@ -312,7 +311,8 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 	return cancel, err
 }
 
-func (s *Store) CompleteRun(ctx context.Context, completion Completion, ended jobs.RunEnded, triggers, onMerge []Trigger) (Job, bool, error) {
+// When CompleteRun returns false, the job stayed as it was, and the job that it returns is empty.
+func (s *Store) CompleteRun(ctx context.Context, completion Completion, ending jobs.Ending, triggers, onMerge []Trigger) (Job, bool, error) {
 	var updated Job
 	var transitioned bool
 	err := s.inTx(ctx, func(tx transaction) error {
@@ -336,7 +336,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion Completion, ended jo
 		var next jobs.Job
 		var effects []jobs.Effect
 		if isTurn {
-			ended.Run, ended.Status = completion.RunID, status
+			ended := jobs.RunEnded{Run: completion.RunID, Status: status, Ending: ending}
 			if next, effects, err = jobs.Decide(job.Job, ended, now); err != nil {
 				return err
 			}
@@ -374,7 +374,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion Completion, ended jo
 
 // ExpireLease returns ErrNotActive when the run ended or its runner
 // renewed the lease meanwhile.
-func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnded) (Job, bool, error) {
+func (s *Store) ExpireLease(ctx context.Context, runID string, ending jobs.Ending) (Job, bool, error) {
 	var updated Job
 	var moved bool
 	err := s.inTx(ctx, func(tx transaction) error {
@@ -398,7 +398,7 @@ func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnd
 		if job.State != jobs.Working || run.CancelRequested {
 			return s.record(ctx, tx, job, job.Job, jobs.OutOfTurn(job.Job, runID), linked{run: runID}, now)
 		}
-		ended.Run, ended.Status = runID, lost.State
+		ended := jobs.RunEnded{Run: runID, Status: lost.State, Ending: ending}
 		next, effects, err := jobs.Decide(job.Job, ended, now)
 		if err != nil {
 			return err

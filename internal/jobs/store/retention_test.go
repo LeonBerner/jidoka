@@ -60,7 +60,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 					Status:     runs.Failed,
 					FailedStep: "review",
 					Checkpoint: testCheckpoint("review"),
-				}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
+				}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 					t.Fatal(err)
 				}
 
@@ -74,7 +74,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 					RunID:  run2.ID,
 					Status: runs.Succeeded,
 					Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Done"},
-				}, jobstest.RunEnd{State: tc.finalState, PRNumber: 12}.Ended(), nil, nil); err != nil {
+				}, jobstest.RunEnd{State: tc.finalState, PRNumber: 12}.Ended().Ending, nil, nil); err != nil {
 					t.Fatal(err)
 				}
 				assertCheckpointExists(t, store, run1.ID, false)
@@ -107,7 +107,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if _, _, err := store.CompleteRun(ctx, Completion{
 			RunID:  resumed.ID,
 			Status: runs.Cancelled,
-		}, jobstest.EndedAs(jobs.Working), nil, nil); err != nil {
+		}, jobstest.EndedAs(jobs.Working).Ending, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		assertCheckpointExists(t, store, gateRun.ID, true)
@@ -126,7 +126,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if _, _, err := store.CompleteRun(ctx, Completion{
 			RunID:  retryRun.ID,
 			Status: runs.Succeeded,
-		}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
+		}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		assertCheckpointExists(t, store, gateRun.ID, false)
@@ -160,7 +160,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			Status:     runs.Failed,
 			FailedStep: "deploy",
 			Checkpoint: testCheckpoint("deploy"),
-		}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
+		}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		assertCheckpointExists(t, store, gate2Run.ID, false)
@@ -214,11 +214,11 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 				Status:     runs.Failed,
 				FailedStep: "review",
 				Checkpoint: testCheckpoint("review"),
-			}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
+			}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			assertCheckpointExists(t, store, claim.Run.ID, true)
-			if _, applied, err := store.Apply(ctx, job.ID, jobs.PRSeen{Listed: reload(t, store, job.ID).Generation(), State: jobs.PRMerged, At: store.now()}); err != nil || !applied {
+			if _, applied, err := store.apply(ctx, job.ID, jobs.PRSeen{Listed: reload(t, store, job.ID).Generation(), State: jobs.PRMerged, At: store.now()}); err != nil || !applied {
 				t.Fatalf("Apply = (%v, %v)", applied, err)
 			}
 			assertCheckpointExists(t, store, claim.Run.ID, false)
@@ -235,7 +235,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 				Status:     runs.Failed,
 				FailedStep: "merge-gate",
 				Checkpoint: testCheckpoint("merge-gate"),
-			}, jobstest.EndedAsPR(jobs.Failed, 77), nil, nil); err != nil {
+			}, jobstest.EndedAsPR(jobs.Failed, 77).Ending, nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			assertCheckpointExists(t, store, claim.Run.ID, true)
@@ -314,7 +314,7 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 			Stages: []runnerv1.StageResult{
 				{Name: "work", Kind: "step", State: string(runStatus), DurationMillis: 250, Tokens: &tokens, Cost: &cost},
 			},
-		}, ended, nil, nil); err != nil {
+		}, ended.Ending, nil, nil); err != nil {
 			t.Fatalf("CompleteRun(%s): %v", key, err)
 		}
 		return job, claim.Run.ID

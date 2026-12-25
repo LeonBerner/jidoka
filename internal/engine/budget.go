@@ -104,8 +104,8 @@ func (e *Engine) refusedForBudget(ctx context.Context, runID string, job jobstor
 }
 
 func (e *Engine) refuseOverBudget(ctx context.Context, runID string, over *runnerv1.OverBudget) error {
-	ended := jobs.RunEnded{Refused: "Over budget.", OverBudget: over}
-	job, moved, err := e.Store.CompleteRun(ctx, jobstore.Completion{RunID: runID, Status: runs.Failed}, ended, nil, nil)
+	ending := jobs.Ending{Refused: "Over budget.", OverBudget: over}
+	job, moved, err := e.Store.CompleteRun(ctx, jobstore.Completion{RunID: runID, Status: runs.Failed}, ending, nil, nil)
 	if moved {
 		e.changed(job.ID)
 	}

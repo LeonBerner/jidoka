@@ -16,7 +16,7 @@ func TestAPullRequestWaitsForItsMergeGateRun(t *testing.T) {
 		t.Fatalf("after the pull request opened: job = %+v, want working toward the merge gate run of abc123", job)
 	}
 
-	lost := RunEnded{Run: "run_2", Status: runs.Interrupted, Retry: RetryPolicies{RunnerLost: {Retries: 2}}}
+	lost := RunEnded{Run: "run_2", Status: runs.Interrupted, Ending: Ending{Retry: RetryPolicies{RunnerLost: {Retries: 2}}}}
 	job, _ = decide(t, job, lost, now)
 	if job.State != Working || job.MergeGateHead != "abc123" {
 		t.Fatalf("after a lost runner: job = %+v, want the merge gate run of abc123 again", job)
@@ -51,7 +51,7 @@ func TestAReplyBeforeTheMergeGateRunRunsTheJobAgainFirst(t *testing.T) {
 
 func TestAFailedMergeGateRunFailsTheJob(t *testing.T) {
 	waiting := Job{State: Working, MergeGateHead: "abc123", PRNumber: 7, UpdatedAt: t0}
-	failed := RunEnded{Run: "run_3", Status: runs.Failed, Reason: "step merge-gate: exit 1", PR: openPR}
+	failed := RunEnded{Run: "run_3", Status: runs.Failed, Ending: Ending{Reason: "step merge-gate: exit 1", PR: openPR}}
 	job, _ := decide(t, waiting, failed, now)
 	if job.State != Failed || job.MergeGateHead != "" {
 		t.Fatalf("job = %+v, want failed with no merge gate run to come", job)

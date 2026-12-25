@@ -19,6 +19,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
@@ -587,9 +588,7 @@ func TestPickingUpAnIssueMovesItToInProgressOnce(t *testing.T) {
 func TestAJobWithNoPullRequestHandsItsIssueBackWithTheResult(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Not enough to go on: which page has the broken toast?")); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, noChange("Not enough to go on: which page has the broken toast?"))
 	p.poll(t)
 	p.poll(t)
 	if got := p.linear.stateOf("a1"); got != "s-todo" {
@@ -604,9 +603,7 @@ func TestAJobWithNoPullRequestHandsItsIssueBackWithTheResult(t *testing.T) {
 func TestAReplyOnADelegatedIssueRunsTheJobAgain(t *testing.T) {
 	p := newPolling(t)
 	job := p.delegated(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Which page?")); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, noChange("Which page?"))
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.linear.reply("a1", "octo", "The checkout page.", p.now)
@@ -626,7 +623,7 @@ func TestAReplyOnADelegatedIssueRunsTheJobAgain(t *testing.T) {
 func TestAFailedJobMovesItsIssueBackWithTheReason(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, jobs.CannotRun{Reason: "The tests would not pass."}); err != nil {
+	if err := p.store.CannotRun(t.Context(), job.ID, "The tests would not pass."); err != nil {
 		t.Fatal(err)
 	}
 	p.poll(t)
@@ -676,9 +673,7 @@ func TestMovingALinearIssueAwayCancelsItsJob(t *testing.T) {
 func TestAMergedPullRequestMovesItsIssueToDoneOnce(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, prOpened(7))
 	p.poll(t)
 	if err := p.setPR(t, job.ID, jobs.PRMerged); err != nil {
 		t.Fatal(err)
@@ -697,9 +692,7 @@ func TestAMergedPullRequestMovesItsIssueToDoneOnce(t *testing.T) {
 func TestAClosedPullRequestIsCommentedOnItsIssue(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, prOpened(7))
 	if err := p.setPR(t, job.ID, jobs.PRClosed); err != nil {
 		t.Fatal(err)
 	}
@@ -727,9 +720,7 @@ func (p *polling) setPR(t *testing.T, id string, state jobs.PRState) error {
 func TestRunningAMergedJobAgainMovesItsIssueBackToInProgress(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, prOpened(7))
 	if err := p.setPR(t, job.ID, jobs.PRMerged); err != nil {
 		t.Fatal(err)
 	}
@@ -755,9 +746,7 @@ func TestRunningAJobAgainAfterItsPullRequestEndedCommentsTheNewOne(t *testing.T)
 		t.Run(string(ended), func(t *testing.T) {
 			p := newPolling(t)
 			job := p.started(t)
-			if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
-				t.Fatal(err)
-			}
+			storetest.EndRun(t, p.store, job.ID, prOpened(7))
 			if err := p.setPR(t, job.ID, ended); err != nil {
 				t.Fatal(err)
 			}
@@ -766,9 +755,7 @@ func TestRunningAJobAgainAfterItsPullRequestEndedCommentsTheNewOne(t *testing.T)
 			if _, err := p.store.Rerun(t.Context(), job.ID, "octo", ""); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(8)); err != nil {
-				t.Fatal(err)
-			}
+			storetest.EndRun(t, p.store, job.ID, prOpened(8))
 			p.poll(t)
 			p.poll(t)
 			got := p.linear.news("a1")[before:]
@@ -784,9 +771,7 @@ func TestNoChangeRerunAfterEndedPRReturnsIssueWithoutRelinkingOldPR(t *testing.T
 		t.Run(string(ended), func(t *testing.T) {
 			p := newPolling(t)
 			job := p.started(t)
-			if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
-				t.Fatal(err)
-			}
+			storetest.EndRun(t, p.store, job.ID, prOpened(7))
 			if err := p.setPR(t, job.ID, ended); err != nil {
 				t.Fatal(err)
 			}
@@ -796,9 +781,7 @@ func TestNoChangeRerunAfterEndedPRReturnsIssueWithoutRelinkingOldPR(t *testing.T
 				t.Fatal(err)
 			}
 			p.poll(t)
-			if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Nothing to change")); err != nil {
-				t.Fatal(err)
-			}
+			storetest.EndRun(t, p.store, job.ID, noChange("Nothing to change"))
 			p.poll(t)
 			p.poll(t)
 			if got := p.linear.stateOf("a1"); got != "s-todo" {
@@ -816,16 +799,12 @@ func TestNoChangeRerunAfterEndedPRReturnsIssueWithoutRelinkingOldPR(t *testing.T
 func TestRunningAJobAgainOnItsOpenPullRequestDoesNotCommentItAgain(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, prOpened(7))
 	p.poll(t)
 	if _, err := p.store.Rerun(t.Context(), job.ID, "octo", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, prOpened(7))
 	p.poll(t)
 	p.poll(t)
 	if got := p.linear.news("a1"); len(got) != 1 {

@@ -63,7 +63,6 @@ type Options struct {
 	Recheck time.Duration
 	// JobChanged hears of each job that must be looked at again. NewDurable sets it.
 	JobChanged func(jobID string)
-	Clock      func() time.Time
 	Metrics    metrics.Meter
 	Log        io.Writer
 }
@@ -83,9 +82,6 @@ func New(options Options) *Engine {
 	if options.Log == nil {
 		options.Log = io.Discard
 	}
-	if options.Clock == nil {
-		options.Clock = time.Now
-	}
 	if options.Live == nil {
 		options.Live = &live.Settings{}
 	}
@@ -96,7 +92,7 @@ func New(options Options) *Engine {
 	return &Engine{Options: options, measured: measure(options.Metrics), wake: make(chan struct{}, 1)}
 }
 
-func (e *Engine) now() time.Time { return e.Clock() }
+func (e *Engine) now() time.Time { return e.Store.Now() }
 
 // An eval job's pull request never merges, whatever its project says. Only a
 // person merges a forked job's, so two pull requests for the same work never
@@ -352,45 +348,45 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		// and their source keys start each once.
 		stepTriggers = append(stepTriggers, e.laterTriggers(ctx, runFac, loadedJob, nil)...)
 	}
-	ended := jobs.RunEnded{Report: report, Reason: reason, PatchSaved: len(completion.Patch) > 0, Reviews: reviews, Retry: e.retryPolicies(runFac, loadedJob.Agent)}
+	ending := jobs.Ending{Report: report, Reason: reason, PatchSaved: len(completion.Patch) > 0, Reviews: reviews, Retry: e.retryPolicies(runFac, loadedJob.Agent)}
 	if refused != nil {
 		// The same file would be refused again.
-		ended.Retry[jobs.RunFailed] = jobs.RetryPolicy{}
+		ending.Retry[jobs.RunFailed] = jobs.RetryPolicy{}
 	}
 	if runStatus == runs.Failed && completion.PushHeld != nil {
-		ended.PushHeld = &jobs.PushHeld{Step: failedStep, Findings: completion.PushHeld.Findings}
+		ending.PushHeld = &jobs.PushHeld{Step: failedStep, Findings: completion.PushHeld.Findings}
 	}
 	if runStatus == runs.Failed && completion.UsageLimit != nil {
-		ended.UsageLimit = limitOf(*completion.UsageLimit)
-		ended.FailedStep, ended.Checkpoint = failedStep, completion.Checkpoint != nil
-		ended.TimeoutLeft = e.remainingBudgetMillisFor(cfg, loadedRun, loadedJob)
+		ending.UsageLimit = limitOf(*completion.UsageLimit)
+		ending.FailedStep, ending.Checkpoint = failedStep, completion.Checkpoint != nil
+		ending.TimeoutLeft = e.remainingBudgetMillisFor(cfg, loadedRun, loadedJob)
 	}
-	ended.Spent = runs.Spend(contract.SpendOf(completion.Tokens, completion.Cost))
+	ending.Spent = runs.Spend(contract.SpendOf(completion.Tokens, completion.Cost))
 	pipeline, _ := runFac.Pipeline(loadedJob.Agent)
-	if ended.OverBudget, err = runOverBudget(completion, jobBudget(loadedJob, pipeline), loadedJob.Spent); err != nil {
+	if ending.OverBudget, err = runOverBudget(completion, jobBudget(loadedJob, pipeline), loadedJob.Spent); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidCompletion, err)
 	}
 	if runStatus == runs.Waiting {
-		ended.Gate = &jobs.Pause{Step: gateStepName, Details: completion.GateDetails}
+		ending.Gate = &jobs.Pause{Step: gateStepName, Details: completion.GateDetails}
 		if gate != nil {
-			ended.Gate.Message = gate.Message
-			ended.Gate.Timeout = time.Duration(gate.TimeoutMillis) * time.Millisecond
+			ending.Gate.Message = gate.Message
+			ending.Gate.Timeout = time.Duration(gate.TimeoutMillis) * time.Millisecond
 		}
-		ended.TimeoutLeft = remainingTimeoutMillis
+		ending.TimeoutLeft = remainingTimeoutMillis
 	}
 	if pr != nil {
-		ended.PR = &jobs.PR{Number: pr.Number, Closed: pr.Closed, Merged: pr.Merged, OpenedAt: pr.OpenedAt, ChangedAt: pr.ChangedAt}
+		ending.PR = &jobs.PR{Number: pr.Number, Closed: pr.Closed, Merged: pr.Merged, OpenedAt: pr.OpenedAt, ChangedAt: pr.ChangedAt}
 		if loadedJob.IssueNumber != 0 {
-			ended.PRLink = e.forges().PRURL(loadedJob.Repo, pr.Number)
+			ending.PRLink = e.forges().PRURL(loadedJob.Repo, pr.Number)
 		}
 	}
 	if completion.CheckCause != nil && runStatus == runs.Succeeded && loadedRun.Head == "" && pr != nil && !pr.Closed && !pr.Merged {
 		// The run ended on its agent's cause and pushed nothing, so the head
 		// the merge gate judged is still the head.
-		ended.Diagnosis = diagnose(loadedJob, *completion.CheckCause, e.forges().PRURL(loadedJob.Repo, pr.Number))
+		ending.Diagnosis = diagnose(loadedJob, *completion.CheckCause, e.forges().PRURL(loadedJob.Repo, pr.Number))
 	}
-	if runStatus == runs.Succeeded && loadedRun.Head == "" && pr != nil && !pr.Closed && !pr.Merged && ended.Diagnosis == nil {
-		if ended.MergeGateHead, err = e.mergeGateHead(ctx, runFac, loadedJob, pr.Number); err != nil {
+	if runStatus == runs.Succeeded && loadedRun.Head == "" && pr != nil && !pr.Closed && !pr.Merged && ending.Diagnosis == nil {
+		if ending.MergeGateHead, err = e.mergeGateHead(ctx, runFac, loadedJob, pr.Number); err != nil {
 			return err
 		}
 	}
@@ -402,11 +398,11 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			if err != nil {
 				return err
 			}
-			ended.Handover = &jobs.Handover{Watch: watch, MergeGate: mergeGateOf(*handed)}
+			ending.Handover = &jobs.Handover{Watch: watch, MergeGate: mergeGateOf(*handed)}
 		}
 	}
-	ended.StepTriggers, ended.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
-	_, moved, err := e.Store.CompleteRun(ctx, jobstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route, Reviews: completion.Reviews, Holdout: completion.Holdout}, ended, stepTriggers, onMergeTriggers)
+	ending.StepTriggers, ending.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
+	_, moved, err := e.Store.CompleteRun(ctx, jobstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route, Reviews: completion.Reviews, Holdout: completion.Holdout}, ending, stepTriggers, onMergeTriggers)
 	if moved {
 		e.changed(loadedJob.ID)
 	}
@@ -595,12 +591,11 @@ func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run jobstore.Run, job 
 }
 
 func (e *Engine) cannotRun(ctx context.Context, jobID, reason string) error {
-	_, _, err := e.Store.Apply(ctx, jobID, jobs.CannotRun{Reason: reason})
-	return err
+	return e.Store.CannotRun(ctx, jobID, reason)
 }
 
 func (e *Engine) refuse(ctx context.Context, runID, reason string) error {
-	job, moved, err := e.Store.CompleteRun(ctx, jobstore.Completion{RunID: runID, Status: runs.Failed}, jobs.RunEnded{Refused: reason}, nil, nil)
+	job, moved, err := e.Store.CompleteRun(ctx, jobstore.Completion{RunID: runID, Status: runs.Failed}, jobs.Ending{Refused: reason}, nil, nil)
 	if moved {
 		e.changed(job.ID)
 	}

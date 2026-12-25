@@ -71,10 +71,10 @@ func TestMergedSinceAndFactsOfReadTheMergeAndWhoWasNeeded(t *testing.T) {
 	merged := createJob(t, store, "api:merged")
 	open := createJob(t, store, "api:open")
 	opened, reviewed, mergedAt := at.Add(time.Hour), at.Add(2*time.Hour), at.Add(3*time.Hour)
-	if _, _, err := store.Apply(ctx, merged.ID, jobstest.RunEnd{State: jobs.Done, PRNumber: 7, PROpenedAt: &opened, MergedAt: &mergedAt, Reviews: &jobs.Reviews{Count: 2, First: &reviewed}}.Ended()); err != nil {
+	if _, _, err := store.apply(ctx, merged.ID, jobstest.RunEnd{State: jobs.Done, PRNumber: 7, PROpenedAt: &opened, MergedAt: &mergedAt, Reviews: &jobs.Reviews{Count: 2, First: &reviewed}}.Ended()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.Apply(ctx, open.ID, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 8, PROpenedAt: &opened}.Ended()); err != nil {
+	if _, _, err := store.apply(ctx, open.ID, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 8, PROpenedAt: &opened}.Ended()); err != nil {
 		t.Fatal(err)
 	}
 

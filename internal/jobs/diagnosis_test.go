@@ -24,11 +24,7 @@ var fixedPR = &PR{Number: 7}
 
 func TestAFlakyDiagnosisSendsTheJobBackToItsPullRequestWithNothingMerged(t *testing.T) {
 	job := fixingJob(t)
-	ended := RunEnded{
-		Run: "run_2", Status: runs.Succeeded, PR: fixedPR, MergeGateHead: "sha1",
-		Report:    &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Check \"ci / test\": flaky."},
-		Diagnosis: &Diagnosis{Cause: runnerv1.CauseFlaky, Watch: `{"head":"sha1","rerun":{"check":"ci / test"}}`, Message: "PR Steward: check looks flaky."},
-	}
+	ended := RunEnded{Run: "run_2", Status: runs.Succeeded, Ending: Ending{PR: fixedPR, MergeGateHead: "sha1", Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Check \"ci / test\": flaky."}, Diagnosis: &Diagnosis{Cause: runnerv1.CauseFlaky, Watch: `{"head":"sha1","rerun":{"check":"ci / test"}}`, Message: "PR Steward: check looks flaky."}}}
 	next, effects := decide(t, job, ended, now)
 	if next.State != PRReady || next.Shipping != ended.Diagnosis.Watch || next.MergeGateHead != "" || next.FixingCheck != nil || next.PRState != PROpen {
 		t.Fatalf("job = %+v", next)
@@ -40,11 +36,7 @@ func TestAFlakyDiagnosisSendsTheJobBackToItsPullRequestWithNothingMerged(t *test
 
 func TestADiagnosisThatLeavesThePullRequestNeedsAPerson(t *testing.T) {
 	job := fixingJob(t)
-	ended := RunEnded{
-		Run: "run_2", Status: runs.Succeeded, PR: fixedPR,
-		Report:    &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "fails on base"},
-		Diagnosis: &Diagnosis{Cause: runnerv1.CauseFailsOnBase, Message: "Left open: check fails on the base branch too."},
-	}
+	ended := RunEnded{Run: "run_2", Status: runs.Succeeded, Ending: Ending{PR: fixedPR, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "fails on base"}, Diagnosis: &Diagnosis{Cause: runnerv1.CauseFailsOnBase, Message: "Left open: check fails on the base branch too."}}}
 	next, effects := decide(t, job, ended, now)
 	if next.State != PRReady || next.Shipping != "" || next.FixingCheck != nil {
 		t.Fatalf("job = %+v", next)
@@ -57,11 +49,7 @@ func TestADiagnosisThatLeavesThePullRequestNeedsAPerson(t *testing.T) {
 func TestADiagnosisCountsOnlyForARunSentToFixACheck(t *testing.T) {
 	job := fixingJob(t)
 	job.FixingCheck = nil
-	ended := RunEnded{
-		Run: "run_2", Status: runs.Succeeded, PR: fixedPR, MergeGateHead: "sha1",
-		Report:    &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "flaky"},
-		Diagnosis: &Diagnosis{Cause: runnerv1.CauseFlaky, Watch: "watch-2", Message: "flaky"},
-	}
+	ended := RunEnded{Run: "run_2", Status: runs.Succeeded, Ending: Ending{PR: fixedPR, MergeGateHead: "sha1", Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "flaky"}, Diagnosis: &Diagnosis{Cause: runnerv1.CauseFlaky, Watch: "watch-2", Message: "flaky"}}}
 	next, _ := decide(t, job, ended, now)
 	if next.Shipping == "watch-2" || next.MergeGateHead != "sha1" {
 		t.Fatalf("job = %+v, want the merge gate run next", next)
@@ -76,19 +64,18 @@ func TestADiagnosisCountsOnlyForARunSentToFixACheck(t *testing.T) {
 func TestTheCheckAPRStewardRunFixesLastsOnlyItsTurn(t *testing.T) {
 	job := fixingJob(t)
 	replied, _ := decide(t, job, Reply{By: "ana", Comments: []Comment{{Body: "It is not flaky."}}}, now)
-	diagnosed := RunEnded{Run: "run_2", Status: runs.Succeeded, PR: fixedPR, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "flaky"},
-		Diagnosis: &Diagnosis{Cause: runnerv1.CauseFlaky, Watch: "watch-2", Message: "flaky"}}
+	diagnosed := RunEnded{Run: "run_2", Status: runs.Succeeded, Ending: Ending{PR: fixedPR, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "flaky"}, Diagnosis: &Diagnosis{Cause: runnerv1.CauseFlaky, Watch: "watch-2", Message: "flaky"}}}
 	if next, _ := decide(t, replied, diagnosed, now); next.State != Working || next.FixingCheck != nil || next.Shipping != "" {
 		t.Fatalf("a reply during the fix run: %+v", next)
 	}
 	if next, _ := decide(t, job, Cancel{By: "ana"}, now); next.FixingCheck != nil {
 		t.Fatalf("a cancel kept %+v", next.FixingCheck)
 	}
-	failed := RunEnded{Run: "run_2", Status: runs.Failed, Reason: "boom"}
+	failed := RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Reason: "boom"}}
 	if next, _ := decide(t, job, failed, now); next.FixingCheck != nil {
 		t.Fatalf("a failed run kept %+v", next.FixingCheck)
 	}
-	lost := RunEnded{Run: "run_2", Status: runs.Interrupted, Retry: RetryPolicies{RunnerLost: {Retries: 2}}}
+	lost := RunEnded{Run: "run_2", Status: runs.Interrupted, Ending: Ending{Retry: RetryPolicies{RunnerLost: {Retries: 2}}}}
 	if next, _ := decide(t, job, lost, now); next.State != Working || next.FixingCheck == nil {
 		t.Fatalf("a lost runner's retry: %+v", next)
 	}

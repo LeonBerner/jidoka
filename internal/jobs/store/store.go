@@ -49,6 +49,9 @@ func New(db *database.DB) *Store {
 
 func (s *Store) SetClock(now func() time.Time) { s.now = now }
 
+// Now is the time that the store writes, so whoever drives it needs no second clock.
+func (s *Store) Now() time.Time { return s.now() }
+
 // OnChange sets a hook that runs on the committing goroutine, so it must return
 // quickly. Set it before the store is used, because it does not synchronise.
 func (s *Store) OnChange(hook func(job, run string)) { s.onChange = hook }

@@ -30,7 +30,7 @@ func TestARunThatEndsWhileAReplyWaitsRunsTheJobAgain(t *testing.T) {
 	replied := Job{State: Working, Replied: true, HoldsPlace: true, UpdatedAt: t0}
 	for name, ended := range map[string]RunEnded{
 		"no change": succeeded(runnerv1.OutcomeNoChange, "Nothing to do."),
-		"failed":    {Run: "run_2", Status: runs.Failed, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Lint failed."}},
+		"failed":    {Run: "run_2", Status: runs.Failed, Ending: Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Lint failed."}}},
 		"pull request ready": with(succeeded(runnerv1.OutcomePRReady, "Opened a fix."), func(e *RunEnded) {
 			e.PR, e.Handover = openPR, &Handover{Watch: "watch-1", MergeGate: &MergeGate{Decision: "approve"}}
 		}),

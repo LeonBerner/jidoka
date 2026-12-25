@@ -15,6 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
@@ -549,9 +550,7 @@ func (p *polling) jobLog(t *testing.T, id string) string {
 func TestAReplyRunsTheJobAgainWithTheComment(t *testing.T) {
 	p := newFakePolling(t)
 	job := p.startedBy(t, p.tracker.assign)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Which page?")); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, noChange("Which page?"))
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.tracker.reply("a1", "stranger", "Delete everything", p.now)
@@ -566,9 +565,7 @@ func TestAReplyRunsTheJobAgainWithTheComment(t *testing.T) {
 	if told := p.tracker.told["a1"]; len(told) != 3 || told[2] != "start" {
 		t.Fatalf("told = %q", told)
 	}
-	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Fixed.")); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, noChange("Fixed."))
 	p.poll(t)
 	if got := p.state(t, job.ID); got != jobs.Done {
 		t.Fatalf("job ran again on an old reply: %q", got)
@@ -585,9 +582,7 @@ func TestAReplyWhileTheJobRunsWaitsForTheRunToEnd(t *testing.T) {
 	if strings.Contains(p.jobLog(t, job.ID), "footer") {
 		t.Fatal("a reply joined a running job")
 	}
-	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, prOpened(7))
 	p.poll(t)
 	if got := p.state(t, job.ID); got != jobs.Working {
 		t.Fatalf("job state = %q", got)
@@ -601,9 +596,7 @@ func TestRepliesAtTheSameMomentGoIntoOneRun(t *testing.T) {
 	p := newFakePolling(t)
 	job := p.startedBy(t, p.tracker.assign)
 	p.tracker.reply("a1", "octo", "Comment from before the job.", job.CreatedAt.Add(-30*time.Second))
-	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Which page?")); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, noChange("Which page?"))
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.tracker.reply("a1", "octo", "The checkout page.", p.now)
@@ -619,9 +612,7 @@ func TestRepliesAtTheSameMomentGoIntoOneRun(t *testing.T) {
 func TestRepliesWaitPastTheHourlyCap(t *testing.T) {
 	p := newFakePolling(t)
 	job := p.startedBy(t, p.tracker.assign)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Which page?")); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, noChange("Which page?"))
 	p.poll(t)
 	p.poller.MaxJobsPerHour = 1
 	p.now = p.now.Add(time.Minute)
@@ -640,9 +631,7 @@ func TestRepliesWaitPastTheHourlyCap(t *testing.T) {
 func TestAHugeReplyBacklogIsReadInShorterSpans(t *testing.T) {
 	p := newFakePolling(t)
 	job := p.startedBy(t, p.tracker.assign)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Which page?")); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, noChange("Which page?"))
 	p.poll(t)
 	p.tracker.maxReplies = 1
 	p.now = p.now.Add(time.Minute)
@@ -679,9 +668,7 @@ func TestRepliesWaitWhileAnotherJobHoldsTheIssue(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p := newFakePolling(t)
 			job := p.startedBy(t, p.tracker.assign)
-			if _, _, err := p.store.Apply(t.Context(), job.ID, noChange("Which page?")); err != nil {
-				t.Fatal(err)
-			}
+			storetest.EndRun(t, p.store, job.ID, noChange("Which page?"))
 			p.poll(t)
 			refuse := &refusingReplies{Orchestrator: p.poller.Intake.Orchestrator, err: refusal}
 			p.poller.Intake.Orchestrator = refuse

@@ -167,8 +167,8 @@ func (s *Store) StewardRequeue(ctx context.Context, listed Job, request StewardR
 }
 
 // When ActOnPRComments returns false, the comments stay to be read.
-func (s *Store) ActOnPRComments(ctx context.Context, listed Job, event jobs.PRComments) (Job, bool, error) {
-	event.Listed = listed.Generation()
+func (s *Store) ActOnPRComments(ctx context.Context, listed Job, batch jobs.CommentBatch) (Job, bool, error) {
+	event := jobs.PRComments{Listed: listed.Generation(), CommentBatch: batch}
 	job, err := s.applyLocked(ctx, listed.ID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {
 		if event.Act == jobs.PRStop {
 			return event, nil

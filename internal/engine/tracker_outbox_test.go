@@ -14,6 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
@@ -89,10 +90,10 @@ func trackerJob(t *testing.T, e *engine.Engine, source, issue string) jobstore.J
 	return job
 }
 
-func apply(t *testing.T, e *engine.Engine, job jobstore.Job, event jobs.Event) {
+func seePR(t *testing.T, e *engine.Engine, job jobstore.Job, number int, state jobs.PRState) {
 	t.Helper()
-	if _, _, err := e.Store.Apply(t.Context(), job.ID, event); err != nil {
-		t.Fatalf("%s: %v", event, err)
+	if _, moved, err := e.Store.SetPRState(t.Context(), reloaded(t, e, job), jobstore.PRUpdate{Number: number, State: state, At: time.Now()}); err != nil || !moved {
+		t.Fatalf("SetPRState = (%v, %v), want the job moved", moved, err)
 	}
 }
 
@@ -118,9 +119,11 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 	withTrackers(e, linear)
 	job := trackerJob(t, e, "linear", "issue-1")
 
-	apply(t, e, job, jobs.RunEnded{Status: runs.Waiting, Gate: &jobs.Pause{Step: "approve", Message: "Ship it?", Details: "SECRET", Timeout: time.Hour}})
-	apply(t, e, job, jobs.GateApproved{By: "ana", NextStep: "implement", CheckpointRun: "run_1"})
-	apply(t, e, job, jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened"}, PR: &jobs.PR{Number: 42, OpenedAt: time.Now()}})
+	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Waiting, Ending: jobs.Ending{Gate: &jobs.Pause{Step: "approve", Message: "Ship it?", Details: "SECRET", Timeout: time.Hour}}})
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "ana", "", "implement", ""); err != nil {
+		t.Fatal(err)
+	}
+	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened"}, PR: &jobs.PR{Number: 42, OpenedAt: time.Now()}}})
 	deliver(t, e)
 
 	calls := linear.made()
@@ -140,9 +143,11 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 		}
 	}
 
-	apply(t, e, job, jobs.PRSeen{Listed: reloaded(t, e, job).Generation(), Number: 42, State: jobs.PRMerged, At: time.Now()})
-	apply(t, e, job, jobs.RunAgain{By: "ana", Touch: jobs.TouchRerun})
-	apply(t, e, job, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1"})
+	seePR(t, e, job, 42, jobs.PRMerged)
+	if _, err := e.Store.Rerun(t.Context(), job.ID, "ana", ""); err != nil {
+		t.Fatal(err)
+	}
+	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1"}})
 	deliver(t, e)
 	more := linear.made()[3:]
 	if got, want := summary(more), []string{"finish issue-1", "start issue-1", "fail issue-1"}; fmt.Sprint(got) != fmt.Sprint(want) {
@@ -152,9 +157,11 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 		t.Fatalf("failure reason = %q, want %q", more[2].text, want)
 	}
 
-	apply(t, e, job, jobs.RunAgain{By: "ana", Touch: jobs.TouchReply})
+	if _, err := e.Store.Reply(t.Context(), job.ID, "ana", "", []jobs.Comment{{Body: "Try again."}}); err != nil {
+		t.Fatal(err)
+	}
 	const leaked = "ghp_0123456789abcdefABCDEF0123456789abcd"
-	apply(t, e, job, jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to change. Used " + leaked}})
+	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to change. Used " + leaked}}})
 	deliver(t, e)
 	last := linear.made()[6:]
 	if got, want := summary(last), []string{"start issue-1", "return issue-1"}; fmt.Sprint(got) != fmt.Sprint(want) {
@@ -180,8 +187,8 @@ func TestAClosedPullRequestIsToldWithItsLink(t *testing.T) {
 	linear := &recordingTracker{name: "linear"}
 	withTrackers(e, linear)
 	job := trackerJob(t, e, "linear", "issue-2")
-	apply(t, e, job, jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened"}, PR: &jobs.PR{Number: 9, OpenedAt: time.Now()}})
-	apply(t, e, job, jobs.PRSeen{Listed: reloaded(t, e, job).Generation(), Number: 9, State: jobs.PRClosed, At: time.Now()})
+	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened"}, PR: &jobs.PR{Number: 9, OpenedAt: time.Now()}}})
+	seePR(t, e, job, 9, jobs.PRClosed)
 	deliver(t, e)
 	calls := linear.made()
 	if len(calls) != 3 || calls[2].text != "Jidoka's pull request was closed without merging: https://github.com/owner/repo/pull/9" {
@@ -220,7 +227,7 @@ func TestTrackerRowsWaitWhileNoTrackerIsConfigured(t *testing.T) {
 func TestARowForATrackerThatIsNotConfiguredWaitsWithItsReason(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now().Add(time.Minute)
-	e.Clock = func() time.Time { return now }
+	e.Store.SetClock(func() time.Time { return now })
 	forgejo := &recordingTracker{name: "forgejo", scope: "git.one"}
 	withTrackers(e, forgejo)
 	job := trackerJob(t, e, "linear", "issue-4")
@@ -241,12 +248,12 @@ func TestARowForATrackerThatIsNotConfiguredWaitsWithItsReason(t *testing.T) {
 func TestAJobsMilestonesAreToldInOrderEvenWhenOneFails(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now().Add(time.Minute)
-	e.Clock = func() time.Time { return now }
+	e.Store.SetClock(func() time.Time { return now })
 	linear := &recordingTracker{name: "linear", fail: []error{errors.New("linear is down")}}
 	withTrackers(e, linear)
 	fakeForge(e)
 	job := trackerJob(t, e, "linear", "issue-5")
-	apply(t, e, job, jobs.RunEnded{Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merged it."}, PR: &jobs.PR{Number: 7, Merged: true, OpenedAt: now, ChangedAt: now}})
+	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merged it."}, PR: &jobs.PR{Number: 7, Merged: true, OpenedAt: now, ChangedAt: now}}})
 
 	deliver(t, e)
 	if got := linear.made(); len(got) != 0 {
@@ -269,7 +276,7 @@ func TestAJobThatDidNotComeFromATrackerIsNeverToldToOne(t *testing.T) {
 	linear := &recordingTracker{name: "linear"}
 	withTrackers(e, linear)
 	job := newJob(t, e, jobstore.NewJob{})
-	apply(t, e, job, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1"})
+	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1"}})
 	deliver(t, e)
 	if got := linear.made(); len(got) != 0 {
 		t.Fatalf("calls = %+v", got)
