@@ -35,7 +35,7 @@ func (s *Server) fleetView(ctx context.Context) (fleetView, error) {
 			repos = append(repos, job.Repo)
 		}
 	}
-	readable, err := s.readable(ctx, repos)
+	readable, err := s.callers.Readable(ctx, repos)
 	if err != nil {
 		return fleetView{}, err
 	}

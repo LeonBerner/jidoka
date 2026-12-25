@@ -11,6 +11,8 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
+	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
@@ -50,13 +52,13 @@ func (s *Server) sendBackStep(record jobstore.Job) string {
 }
 
 func (a jobAPI) GetGateChange(ctx context.Context, request *connect.Request[jidokav1.GetGateChangeRequest]) (*connect.Response[jidokav1.GetGateChangeResponse], error) {
-	record, err := a.server.readableJob(ctx, request.Msg.GetJobId())
+	record, err := a.server.callers.ReadableJob(ctx, request.Msg.GetJobId())
 	if err != nil {
 		return nil, err
 	}
 	run, change, err := a.server.gateChange(ctx, record)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	response := &jidokav1.GetGateChangeResponse{RunId: run, Uncommitted: fileChangeMessages(change.Uncommitted)}
 	for _, commit := range change.Commits {
@@ -103,7 +105,7 @@ func (s *Server) sendBackGate(ctx context.Context, request *jidokav1.SendBackGat
 	invalid := func(format string, args ...any) (jobstore.Job, error) {
 		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...))
 	}
-	existing, err := s.writableJob(ctx, request.GetJobId(), actsFor, "send a job back from a gate")
+	existing, err := s.callers.WritableJob(ctx, request.GetJobId(), actsFor, "send a job back from a gate")
 	if err != nil {
 		return jobstore.Job{}, err
 	}
@@ -124,7 +126,7 @@ func (s *Server) sendBackGate(ctx context.Context, request *jidokav1.SendBackGat
 	}
 	toStep := s.sendBackStep(existing)
 	if toStep == "" {
-		return jobstore.Job{}, fmt.Errorf("%w: pipeline %q has no step to send the job back to; set send_back_to on its gate, or deny the gate", errGateUnresumable, existing.Agent)
+		return jobstore.Job{}, fmt.Errorf("%w: pipeline %q has no step to send the job back to; set send_back_to on its gate, or deny the gate", engine.ErrGateUnresumable, existing.Agent)
 	}
 	if request.GetRunId() != "" && request.GetRunId() != run {
 		return jobstore.Job{}, errChangeRead

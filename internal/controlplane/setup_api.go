@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -24,7 +25,7 @@ type setupAPI struct{ server *Server }
 func (a setupAPI) GetSetup(ctx context.Context, request *connect.Request[jidokav1.GetSetupRequest]) (*connect.Response[jidokav1.GetSetupResponse], error) {
 	setup, err := a.server.setup(ctx, request.Msg.Refresh)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(&jidokav1.GetSetupResponse{Setup: setup}), nil
 }
@@ -46,9 +47,9 @@ func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidok
 	if err := s.permissionsReadable(ctx, ref); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	caller, _ := principalFromContext(ctx)
+	caller, _ := apicall.CallerFrom(ctx)
 	if err := s.factoryStore.AddProject(ctx, repository, caller.Name); err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	if app != nil {
 		s.githubCache.invalidateAccess(repository)
@@ -57,7 +58,7 @@ func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidok
 	}
 	setup, err := s.setup(ctx, false)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(&jidokav1.AddProjectResponse{Setup: setup}), nil
 }
@@ -69,7 +70,7 @@ func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[ji
 	repository := request.Msg.Repository
 	projects, err := s.projects(ctx)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	if project, _ := projects.Of(repository); project.Listed {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errConfigProject)
@@ -81,7 +82,7 @@ func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[ji
 		return nil
 	})
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	if !removed {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("%s is not a project", repository))
@@ -89,7 +90,7 @@ func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[ji
 	s.githubCache.invalidateRepo(repository)
 	setup, err := s.setup(ctx, false)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(&jidokav1.RemoveProjectResponse{Setup: setup}), nil
 }
@@ -97,11 +98,11 @@ func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[ji
 func (a setupAPI) ListRepositories(ctx context.Context, _ *connect.Request[jidokav1.ListRepositoriesRequest]) (*connect.Response[jidokav1.ListRepositoriesResponse], error) {
 	repositories, err := a.server.intake.Connected(ctx)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
-	readable, err := a.server.readable(ctx, repositories)
+	readable, err := a.server.callers.Readable(ctx, repositories)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	repositories = slices.DeleteFunc(repositories, func(repo string) bool { return !readable.Has(repo) })
 	return connect.NewResponse(&jidokav1.ListRepositoriesResponse{Repositories: repositories}), nil
@@ -153,7 +154,7 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 	}
 	projects, err := s.projectViews(ctx, refresh)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	response.Repositories = make([]*jidokav1.RepositoryAccess, len(projects))
 	var wait sync.WaitGroup

@@ -5,19 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
-	"net/http"
 	"slices"
 
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 )
 
-type requestKey struct{}
-
-func newAccess(people *identity.Store, now *current, audit *auditLogger, log io.Writer) *access.Checker {
+func newAccess(people *identity.Store, now *current, audit *apicall.AuditLog, log io.Writer) *access.Checker {
 	return &access.Checker{
 		People: team{people},
 		Forges: func() forge.Forges { return now.Settings().Forges },
@@ -28,40 +24,11 @@ func newAccess(people *identity.Store, now *current, audit *auditLogger, log io.
 			}
 			return slices.Clone(issues.AllowedApps)
 		},
-		Refused: audit.refusal,
+		Refused: audit.WriteRefused,
 		Unread: func(repo string, err error) {
 			fmt.Fprintf(log, "jidoka: %s is hidden from people who are not admins, because its forge did not say who may read it: %v\n", repo, err)
 		},
 	}
-}
-
-func (a *auditLogger) refusal(ctx context.Context, refusal *access.Refusal) {
-	id, name := string(refusal.ActsFor), refusal.Who
-	if caller, ok := principalFromContext(ctx); ok {
-		id, name = caller.TokenID, caller.Name
-		if caller.UserID != "" {
-			id = caller.UserID
-		}
-	}
-	r, _ := ctx.Value(requestKey{}).(*http.Request)
-	a.record(r, "forge.write.refused", id, name, refusal.Target, "denied",
-		slog.String("attempted", refusal.Action), slog.String("repository", refusal.Repo),
-		slog.String("reason", refusal.Reason), slog.Bool("transient", refusal.Transient))
-}
-
-func (s *Server) actsFor(ctx context.Context) (jobs.ActsFor, error) {
-	caller, ok := principalFromContext(ctx)
-	if !ok || caller.maker() == (identity.Maker{}) {
-		return "", nil
-	}
-	user, err := s.identity.ActsFor(ctx, caller.maker())
-	if err != nil {
-		return "", err
-	}
-	if user == "" {
-		return jobs.ActsForOperator, nil
-	}
-	return jobs.ActsForUser(user), nil
 }
 
 type team struct{ people *identity.Store }

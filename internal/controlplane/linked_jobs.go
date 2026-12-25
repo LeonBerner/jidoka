@@ -38,7 +38,7 @@ func (s *Server) linkedJobs(ctx context.Context, parentID string) ([]jobstore.Jo
 				repos = append(repos, child.Repo)
 			}
 		}
-		readable, err := s.readable(ctx, repos)
+		readable, err := s.callers.Readable(ctx, repos)
 		if err != nil {
 			return nil, err
 		}

@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
@@ -63,7 +64,7 @@ func (s *Server) tokenMessages(ctx context.Context, name string) (all []*jidokav
 func (a tokenAPI) ListTokens(ctx context.Context, _ *connect.Request[jidokav1.ListTokensRequest]) (*connect.Response[jidokav1.ListTokensResponse], error) {
 	tokens, _, err := a.server.tokenMessages(ctx, "")
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(&jidokav1.ListTokensResponse{Tokens: tokens}), nil
 }
@@ -95,17 +96,17 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 		return nil, invalid("token scope must be read, run or full")
 	}
 	caller, _ := principalFromContext(ctx)
-	secret, err := s.identity.CreateScopedToken(ctx, name, role, scope, caller.maker())
+	secret, err := s.identity.CreateScopedToken(ctx, name, role, scope, caller.Maker())
 	if errors.Is(err, identity.ErrTokenExists) || errors.Is(err, identity.ErrTokenNameUsed) {
 		return nil, connect.NewError(connect.CodeAlreadyExists, err)
 	}
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
-	s.auditAPI(ctx, request, "token.created", name)
+	s.auditLog.Succeeded(ctx, request, "token.created", name)
 	tokens, created, err := s.tokenMessages(ctx, name)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	reply := connect.NewResponse(&jidokav1.CreateTokenResponse{Secret: secret, Token: created, Tokens: tokens})
 	return reply, nil
@@ -115,7 +116,7 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 	s := a.server
 	name := request.Msg.Name
 	caller, _ := principalFromContext(ctx)
-	secret, newTokenID, err := s.identity.RegenerateTokenWithID(ctx, name, caller.maker())
+	secret, newTokenID, err := s.identity.RegenerateTokenWithID(ctx, name, caller.Maker())
 	if errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no active token is named %q", name))
 	}
@@ -123,21 +124,21 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
-	s.auditAPI(ctx, request, "token.regenerated", name)
+	s.auditLog.Succeeded(ctx, request, "token.regenerated", name)
 	var cookie string
 	if caller.Kind == "token" && caller.ViaCookie && caller.Name == name {
-		r := callRequest(ctx, request)
+		r := apicall.HTTPRequest(ctx, request)
 		session, _, err := s.identity.CreateTokenSession(ctx, newTokenID, r.UserAgent(), s.clientIP(r))
 		if err != nil {
-			return nil, apiError(err)
+			return nil, apicall.Error(err)
 		}
 		cookie = s.cookie(sessionCookie, r, session, sessionMaxAge).String()
 	}
 	tokens, regenerated, err := s.tokenMessages(ctx, name)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	reply := connect.NewResponse(&jidokav1.RegenerateTokenResponse{Secret: secret, Token: regenerated, Tokens: tokens})
 	if cookie != "" {
@@ -154,17 +155,17 @@ func (a tokenAPI) RevokeToken(ctx context.Context, request *connect.Request[jido
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no active token is named %q", name))
 	}
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	caller, _ := principalFromContext(ctx)
-	s.auditAPI(ctx, request, "token.revoked", name)
+	s.auditLog.Succeeded(ctx, request, "token.revoked", name)
 	tokens, _, err := s.tokenMessages(ctx, name)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	reply := connect.NewResponse(&jidokav1.RevokeTokenResponse{Tokens: tokens})
 	if caller.Kind == "token" && caller.Name == name {
-		reply.Header().Add("Set-Cookie", s.cookie(sessionCookie, callRequest(ctx, request), "", -time.Second).String())
+		reply.Header().Add("Set-Cookie", s.cookie(sessionCookie, apicall.HTTPRequest(ctx, request), "", -time.Second).String())
 	}
 	return reply, nil
 }

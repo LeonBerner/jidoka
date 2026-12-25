@@ -13,6 +13,8 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
+var ErrGateUnresumable = errors.New("gate cannot be resumed")
+
 // The gate shows each GateTrigger's jobs, so a person approves the jobs that
 // will start, not a summary an agent wrote beside them.
 type GateTrigger struct {

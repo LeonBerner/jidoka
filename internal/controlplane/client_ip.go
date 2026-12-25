@@ -103,9 +103,14 @@ func (o *origins) of(r *http.Request) (client, peer netip.Addr) {
 	return client, peer
 }
 
+func (o *origins) text(r *http.Request) (client, peer string) {
+	from, sender := o.of(r)
+	return addrText(from), addrText(sender)
+}
+
 func (s *Server) clientIP(r *http.Request) string {
-	client, _ := s.origins.of(r)
-	return addrText(client)
+	client, _ := s.origins.text(r)
+	return client
 }
 
 func addrText(addr netip.Addr) string {

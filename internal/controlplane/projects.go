@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
@@ -20,11 +21,11 @@ func (s *Server) projects(ctx context.Context) (factory.Projects, error) {
 func (a setupAPI) UpdateProject(ctx context.Context, request *connect.Request[jidokav1.UpdateProjectRequest]) (*connect.Response[jidokav1.UpdateProjectResponse], error) {
 	s := a.server
 	if err := s.updateProject(ctx, request.Msg.Project, request.Msg.UpdateMask.GetPaths()); err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	setup, err := s.setup(ctx, false)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(&jidokav1.UpdateProjectResponse{Setup: setup}), nil
 }
@@ -76,7 +77,7 @@ var projectSettings = map[string]func(project *config.Project, given *jidokav1.P
 		}
 		limit := int(given.GetMaxRunningJobs())
 		if limit < 1 {
-			return invalidArgument("max_running_jobs must be at least 1, or unset for no cap")
+			return apicall.Invalid("max_running_jobs must be at least 1, or unset for no cap")
 		}
 		project.MaxRunningJobs = &limit
 		return nil
@@ -88,7 +89,7 @@ var projectSettings = map[string]func(project *config.Project, given *jidokav1.P
 		}
 		home, err := forge.ParseRepo(given.Home)
 		if err != nil {
-			return invalidArgument("%q is not a repository name like owner/name", given.Home)
+			return apicall.Invalid("%q is not a repository name like owner/name", given.Home)
 		}
 		project.Home = home.String()
 		return nil
@@ -105,12 +106,12 @@ var projectSettings = map[string]func(project *config.Project, given *jidokav1.P
 
 func changeSettings(project *config.Project, given *jidokav1.Project, settings []string) error {
 	if given == nil || len(settings) == 0 {
-		return invalidArgument("give the project, and name each setting to change in update_mask")
+		return apicall.Invalid("give the project, and name each setting to change in update_mask")
 	}
 	for _, setting := range settings {
 		change, ok := projectSettings[setting]
 		if !ok {
-			return invalidArgument("update_mask names %q, which is not a setting of a project", setting)
+			return apicall.Invalid("update_mask names %q, which is not a setting of a project", setting)
 		}
 		if err := change(project, given); err != nil {
 			return err

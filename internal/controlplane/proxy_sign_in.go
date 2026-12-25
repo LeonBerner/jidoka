@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
@@ -42,7 +43,7 @@ func (s *Server) proxyHeaders(next http.Handler) http.Handler {
 		r.Header.Del(config.ProxySecretHeader)
 		if len(claim) > 0 {
 			if reason := senderRefusal(cfg, r.RemoteAddr, secrets); reason != "" {
-				s.audit(r, "auth.login.denied", "", "", "proxy", "denied", slog.String("method", authMethodProxy), slog.String("reason", reason))
+				s.auditLog.Record(r, "auth.login.denied", "", "", "proxy", "denied", slog.String("method", authMethodProxy), slog.String("reason", reason))
 			} else {
 				r = r.WithContext(context.WithValue(r.Context(), proxyClaimKey{}, claim))
 			}
@@ -105,14 +106,12 @@ func (s *Server) proxyMember(r *http.Request, claim proxyClaim) (Principal, int,
 		return Principal{}, http.StatusInternalServerError, err
 	}
 	if refusal.reason != "" {
-		s.audit(r, "auth.login.denied", user.ID, user.GitHubLogin(), "proxy:"+claimText(claim), "denied", slog.String("method", authMethodProxy), slog.String("reason", refusal.reason))
+		s.auditLog.Record(r, "auth.login.denied", user.ID, user.GitHubLogin(), "proxy:"+claimText(claim), "denied", slog.String("method", authMethodProxy), slog.String("reason", refusal.reason))
 		return Principal{}, http.StatusForbidden, refusal
 	}
 	return Principal{
+		Caller:      apicall.Caller{UserID: user.ID, Name: memberName(user), AuthMethod: authMethodProxy},
 		Kind:        "user",
-		AuthMethod:  authMethodProxy,
-		UserID:      user.ID,
-		Name:        memberName(user),
 		Role:        user.Role,
 		TokenRole:   identity.RoleOperator,
 		TokenScope:  identity.RoleToScope(user.Role),

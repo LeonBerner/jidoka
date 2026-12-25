@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/dsn"
@@ -71,6 +72,7 @@ type Server struct {
 	intake               *sources.Intake
 	schedule             *sources.Schedule
 	access               *access.Checker
+	callers              apicall.Callers
 	feed                 *feed
 	lookers              lookers
 	changes              *database.Channel
@@ -83,7 +85,7 @@ type Server struct {
 	forgejoIssuesChanged chan struct{}
 	now                  func() time.Time
 	csrf                 *http.CrossOriginProtection
-	auditLog             *auditLogger
+	auditLog             *apicall.AuditLog
 	githubOAuthBase      string
 	githubAPIBase        string
 	oauthHTTPClient      *http.Client
@@ -201,7 +203,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	measured := newCalls(meter)
 	now := &current{}
 	from := &origins{current: now, log: log}
-	audit := &auditLogger{logger: newAuditLog(log), origins: from}
+	audit := apicall.NewAuditLog(log, from.text)
 	checker := newAccess(stores.Identity, now, audit, log)
 	checker.Now = outside.now
 	intake := &sources.Intake{Live: now, Store: store, Runs: stores.Runs, FactoryStore: stores.Factory}
@@ -257,6 +259,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	server := &Server{
 		outside:              outside,
 		access:               checker,
+		callers:              apicall.Callers{People: stores.Identity, Access: checker, Jobs: store, Runs: stores.Runs},
 		linearChanged:        make(chan struct{}, 1),
 		githubIssuesChanged:  make(chan struct{}, 1),
 		forgejoIssuesChanged: make(chan struct{}, 1),

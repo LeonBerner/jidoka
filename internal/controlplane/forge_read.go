@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
@@ -62,7 +63,7 @@ func (s *Server) readForge(w http.ResponseWriter, r *http.Request) {
 	answer, err := host.ReadThrough(r.Context(), repo, read)
 	switch {
 	case errors.Is(err, forge.ErrNotARead):
-		s.audit(r, "forge.read", caller.TokenID, caller.Name, repo.String(), "denied", slog.String("method", r.Method), slog.String("path", read.Path), slog.String("reason", err.Error()))
+		s.auditLog.Record(r, "forge.read", caller.TokenID, caller.Name, repo.String(), "denied", slog.String("method", r.Method), slog.String("path", read.Path), slog.String("reason", err.Error()))
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	case errors.Is(err, forge.ErrNoReadThrough):
@@ -73,7 +74,7 @@ func (s *Server) readForge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer answer.Body.Close()
-	s.audit(r, "forge.read", caller.TokenID, caller.Name, repo.String(), "succeeded", slog.String("path", read.Path))
+	s.auditLog.Record(r, "forge.read", caller.TokenID, caller.Name, repo.String(), "succeeded", slog.String("path", read.Path))
 	for _, name := range forgeAnswerHeaders {
 		if value := answer.Header.Get(name); value != "" {
 			w.Header().Set(name, value)
@@ -117,7 +118,7 @@ func (s *Server) forgeReader(r *http.Request) (Principal, int, error) {
 	if err != nil {
 		return Principal{}, status, err
 	}
-	caller := Principal{Kind: "token", AuthMethod: identity.AuthMethodToken, TokenID: auth.ID, Name: auth.Name, TokenRole: auth.Role, ForgeRead: auth.ForgeRead}
+	caller := Principal{Caller: apicall.Caller{TokenID: auth.ID, Name: auth.Name, AuthMethod: identity.AuthMethodToken}, Kind: "token", TokenRole: auth.Role, ForgeRead: auth.ForgeRead}
 	status, err = authorizeForge(caller)
 	return caller, status, err
 }

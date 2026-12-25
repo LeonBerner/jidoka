@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
@@ -18,7 +19,7 @@ type identityAPI struct{ server *Server }
 
 func refuseSignIn(err error) error {
 	if !errors.Is(err, errTooManyAttempts) {
-		return apiError(err)
+		return apicall.Error(err)
 	}
 	coded := connect.NewError(connect.CodeResourceExhausted, err)
 	coded.Meta().Set("Retry-After", retryAfter)
@@ -28,7 +29,7 @@ func refuseSignIn(err error) error {
 func (a identityAPI) GetAuthStatus(ctx context.Context, request *connect.Request[jidokav1.GetAuthStatusRequest]) (*connect.Response[jidokav1.GetAuthStatusResponse], error) {
 	s := a.server
 	cfg := s.state().config
-	r := callRequest(ctx, request)
+	r := apicall.HTTPRequest(ctx, request)
 	caller, _, err := s.authenticateRequest(r)
 	response := &jidokav1.GetAuthStatusResponse{Authenticated: err == nil}
 	var refusal proxyRefusal
@@ -36,7 +37,7 @@ func (a identityAPI) GetAuthStatus(ctx context.Context, request *connect.Request
 		response.ProxyRefusal = refusal.text
 	}
 	if err == nil && caller.AuthMethod == authMethodProxy {
-		s.audit(r, "auth.login.succeeded", caller.UserID, caller.Name, caller.UserID, "succeeded", slog.String("method", authMethodProxy))
+		s.auditLog.Record(r, "auth.login.succeeded", caller.UserID, caller.Name, caller.UserID, "succeeded", slog.String("method", authMethodProxy))
 	}
 	if cfg.Auth.GitHub.Enabled {
 		response.Methods = append(response.Methods, jidokav1.AuthMethod_AUTH_METHOD_GITHUB)
@@ -54,7 +55,7 @@ func (a identityAPI) GetAuthStatus(ctx context.Context, request *connect.Request
 func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidokav1.SignInRequest]) (*connect.Response[jidokav1.SignInResponse], error) {
 	s := a.server
 	cfg := s.state().config
-	r := callRequest(ctx, request)
+	r := apicall.HTTPRequest(ctx, request)
 	if err := s.allowSignIn(ctx, r); err != nil {
 		return nil, refuseSignIn(err)
 	}
@@ -64,18 +65,18 @@ func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidoka
 	}
 	auth, status, err := s.authenticateToken(ctx, request.Msg.Token)
 	if status == http.StatusUnauthorized {
-		s.audit(r, "auth.login.denied", "", "", "token", "denied", slog.String("reason", "invalid_token"))
+		s.auditLog.Record(r, "auth.login.denied", "", "", "token", "denied", slog.String("reason", "invalid_token"))
 		return nil, connect.NewError(connect.CodeUnauthenticated, errInvalidToken)
 	}
 	deny := func(reason string, err error) error {
-		s.audit(r, "auth.login.denied", auth.ID, auth.Name, "token", "denied", slog.String("reason", reason))
+		s.auditLog.Record(r, "auth.login.denied", auth.ID, auth.Name, "token", "denied", slog.String("reason", reason))
 		return connect.NewError(connect.CodePermissionDenied, err)
 	}
 	if errors.Is(err, errLegacyToken) {
 		return nil, deny("legacy_role_all", err)
 	}
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	if !identity.Allows(auth.Role, identity.RoleOperator) {
 		return nil, deny(auth.Role+"_token", fmt.Errorf("this is a %s token; sign in with your own, from jidoka token create <your-name>", auth.Role))
@@ -85,11 +86,11 @@ func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidoka
 	}
 	secret, _, err := s.identity.CreateTokenSession(ctx, auth.ID, r.UserAgent(), ip)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	reply := connect.NewResponse(&jidokav1.SignInResponse{TokenName: auth.Name})
 	reply.Header().Add("Set-Cookie", s.cookie(sessionCookie, r, secret, sessionMaxAge).String())
-	s.audit(r, "auth.login.succeeded", auth.ID, auth.Name, auth.ID, "succeeded", slog.String("method", "token"))
+	s.auditLog.Record(r, "auth.login.succeeded", auth.ID, auth.Name, auth.ID, "succeeded", slog.String("method", "token"))
 	return reply, nil
 }
 
@@ -99,7 +100,7 @@ func (a identityAPI) SignOut(ctx context.Context, request *connect.Request[jidok
 		_ = s.identity.RevokeSession(ctx, caller.SessionID)
 	}
 	reply := connect.NewResponse(&jidokav1.SignOutResponse{})
-	reply.Header().Add("Set-Cookie", s.cookie(sessionCookie, callRequest(ctx, request), "", -time.Second).String())
+	reply.Header().Add("Set-Cookie", s.cookie(sessionCookie, apicall.HTTPRequest(ctx, request), "", -time.Second).String())
 	return reply, nil
 }
 
@@ -116,7 +117,7 @@ func (a identityAPI) GetMe(ctx context.Context, _ *connect.Request[jidokav1.GetM
 	if caller.Kind == "user" {
 		accounts, err := a.server.identity.ForgeAccounts(ctx, caller.UserID)
 		if err != nil {
-			return nil, apiError(err)
+			return nil, apicall.Error(err)
 		}
 		response.Identity = &jidokav1.GetMeResponse_User{User: &jidokav1.Profile{
 			Id:          caller.UserID,
@@ -151,7 +152,7 @@ func (a identityAPI) ListMySessions(ctx context.Context, _ *connect.Request[jido
 		sessions, err = s.identity.ListActiveSessionsForToken(ctx, caller.TokenID)
 	}
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	response := &jidokav1.ListMySessionsResponse{}
 	for _, session := range sessions {
@@ -179,11 +180,11 @@ func (a identityAPI) RevokeMySession(ctx context.Context, request *connect.Reque
 	if err := s.identity.RevokeSessionForOwner(ctx, id, caller.UserID, caller.TokenID); errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("session not found"))
 	} else if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	reply := connect.NewResponse(&jidokav1.RevokeMySessionResponse{})
 	if id == caller.SessionID {
-		reply.Header().Add("Set-Cookie", s.cookie(sessionCookie, callRequest(ctx, request), "", -time.Second).String())
+		reply.Header().Add("Set-Cookie", s.cookie(sessionCookie, apicall.HTTPRequest(ctx, request), "", -time.Second).String())
 	}
 	return reply, nil
 }
@@ -191,7 +192,7 @@ func (a identityAPI) RevokeMySession(ctx context.Context, request *connect.Reque
 func (a identityAPI) PrepareInvite(ctx context.Context, request *connect.Request[jidokav1.PrepareInviteRequest]) (*connect.Response[jidokav1.PrepareInviteResponse], error) {
 	s := a.server
 	cfg := s.state().config
-	r := callRequest(ctx, request)
+	r := apicall.HTTPRequest(ctx, request)
 	if err := s.allowSignIn(ctx, r); err != nil {
 		return nil, refuseSignIn(err)
 	}
@@ -203,12 +204,12 @@ func (a identityAPI) PrepareInvite(ctx context.Context, request *connect.Request
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("that invite link is invalid or has expired"))
 	}
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	// The invite's secret never goes in a URL or a log.
 	cookieSecret, err := s.identity.CreateOAuthTransaction(ctx, "github", "", "", "/", invite.ID)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	hint := "github:" + invite.GitHubLogin
 	if invite.GitHubLogin == "" {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
@@ -18,12 +19,9 @@ const (
 )
 
 type Principal struct {
+	apicall.Caller
 	Kind        string // "user" or "token"
-	AuthMethod  string // "github", "token" or "proxy"
-	UserID      string
-	TokenID     string
 	SessionID   string
-	Name        string
 	Role        string // "admin", "member", or "viewer"
 	TokenRole   string // raw token role ("", "operator", "runner", "forge")
 	TokenScope  string // raw token scope ("", "run", "read")
@@ -39,14 +37,10 @@ func (p Principal) browser() bool {
 	return p.ViaCookie || p.AuthMethod == authMethodProxy
 }
 
-func (p Principal) maker() identity.Maker {
-	return identity.Maker{UserID: p.UserID, TokenID: p.TokenID}
-}
-
 type principalContextKey struct{}
 
 func withPrincipal(ctx context.Context, p Principal) context.Context {
-	return context.WithValue(ctx, principalContextKey{}, p)
+	return apicall.WithCaller(context.WithValue(ctx, principalContextKey{}, p), p.Caller)
 }
 
 func principalFromContext(ctx context.Context) (Principal, bool) {
@@ -143,10 +137,8 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 			return Principal{}, status, err
 		}
 		return Principal{
+			Caller:     apicall.Caller{TokenID: auth.ID, Name: auth.Name, AuthMethod: identity.AuthMethodToken},
 			Kind:       "token",
-			AuthMethod: identity.AuthMethodToken,
-			TokenID:    auth.ID,
-			Name:       auth.Name,
 			Role:       identity.ScopeToUserRole(auth.Scope),
 			TokenRole:  auth.Role,
 			TokenScope: auth.Scope,
@@ -178,11 +170,9 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 			return Principal{}, http.StatusForbidden, errLegacyToken
 		}
 		return Principal{
+			Caller:     apicall.Caller{TokenID: sess.TokenID, Name: sess.Name, AuthMethod: identity.AuthMethodToken},
 			Kind:       "token",
-			AuthMethod: identity.AuthMethodToken,
-			TokenID:    sess.TokenID,
 			SessionID:  sess.SessionID,
-			Name:       sess.Name,
 			Role:       sess.Role,
 			TokenRole:  sess.TokenRole,
 			TokenScope: sess.TokenScope,
@@ -190,11 +180,9 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 		}, 0, nil
 	}
 	return Principal{
+		Caller:      apicall.Caller{UserID: sess.UserID, Name: sess.Name, AuthMethod: identity.AuthMethodGitHub},
 		Kind:        "user",
-		AuthMethod:  identity.AuthMethodGitHub,
-		UserID:      sess.UserID,
 		SessionID:   sess.SessionID,
-		Name:        sess.Name,
 		Role:        sess.Role,
 		TokenRole:   identity.RoleOperator,
 		TokenScope:  identity.RoleToScope(sess.Role),

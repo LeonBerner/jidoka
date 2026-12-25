@@ -121,49 +121,49 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		if hasCookie {
 			_, _ = s.identity.ConsumeOAuthTransaction(r.Context(), cookieSecret)
 		}
-		s.audit(r, "auth.login.denied", "", "", "github", "denied", slog.String("reason", "oauth_denied"))
+		s.auditLog.Record(r, "auth.login.denied", "", "", "github", "denied", slog.String("reason", "oauth_denied"))
 		http.Redirect(w, r, "/#/sign-in?error=oauth_denied", http.StatusFound)
 		return
 	}
 	if !hasCookie {
-		s.audit(r, "auth.login.denied", "", "", "github", "denied", slog.String("reason", "missing_transaction"))
+		s.auditLog.Record(r, "auth.login.denied", "", "", "github", "denied", slog.String("reason", "missing_transaction"))
 		http.Redirect(w, r, "/#/sign-in?error=oauth_failed", http.StatusFound)
 		return
 	}
 	tx, err := s.identity.ConsumeOAuthTransaction(r.Context(), cookieSecret)
 	if err != nil || tx.State == "" || tx.PKCEVerifier == "" {
-		s.audit(r, "auth.login.denied", "", "", "github", "denied", slog.String("reason", "invalid_transaction"))
+		s.auditLog.Record(r, "auth.login.denied", "", "", "github", "denied", slog.String("reason", "invalid_transaction"))
 		http.Redirect(w, r, "/#/sign-in?error=oauth_failed", http.StatusFound)
 		return
 	}
 	gotState := r.URL.Query().Get("state")
 	if subtle.ConstantTimeCompare([]byte(gotState), []byte(tx.State)) != 1 {
-		s.audit(r, "auth.login.denied", "", "", "github", "denied", slog.String("reason", "state_mismatch"))
+		s.auditLog.Record(r, "auth.login.denied", "", "", "github", "denied", slog.String("reason", "state_mismatch"))
 		http.Redirect(w, r, "/#/sign-in?error=oauth_failed", http.StatusFound)
 		return
 	}
 	code := strings.TrimSpace(r.URL.Query().Get("code"))
 	if code == "" {
-		s.audit(r, "auth.login.denied", "", "", "github", "denied", slog.String("reason", "missing_code"))
+		s.auditLog.Record(r, "auth.login.denied", "", "", "github", "denied", slog.String("reason", "missing_code"))
 		http.Redirect(w, r, "/#/sign-in?error=oauth_failed", http.StatusFound)
 		return
 	}
 
 	profile, err := s.fetchGitHubOAuthProfile(r.Context(), cfg, code, tx.PKCEVerifier)
 	if err != nil {
-		s.audit(r, "auth.login.denied", "", "", "github", "denied", slog.String("reason", "oauth_exchange_failed"))
+		s.auditLog.Record(r, "auth.login.denied", "", "", "github", "denied", slog.String("reason", "oauth_exchange_failed"))
 		http.Redirect(w, r, "/#/sign-in?error=oauth_failed", http.StatusFound)
 		return
 	}
 
 	resolved, err := s.identity.ResolveGitHubLogin(r.Context(), profile, cfg.Auth.BootstrapAdmin, tx.InviteID)
 	if errors.Is(err, identity.ErrUserDisabled) {
-		s.audit(r, "auth.login.denied", resolved.User.ID, resolved.User.GitHubLogin(), "github:"+profile.Login, "denied", slog.String("reason", "disabled"))
+		s.auditLog.Record(r, "auth.login.denied", resolved.User.ID, resolved.User.GitHubLogin(), "github:"+profile.Login, "denied", slog.String("reason", "disabled"))
 		http.Redirect(w, r, "/#/sign-in?error=disabled", http.StatusFound)
 		return
 	}
 	if errors.Is(err, identity.ErrNotInvited) {
-		s.audit(r, "auth.login.denied", "", profile.Login, "github:"+profile.Login, "denied", slog.String("reason", "not_invited"))
+		s.auditLog.Record(r, "auth.login.denied", "", profile.Login, "github:"+profile.Login, "denied", slog.String("reason", "not_invited"))
 		http.Redirect(w, r, "/#/sign-in?error=not_invited", http.StatusFound)
 		return
 	}
@@ -181,11 +181,11 @@ func (s *Server) githubOAuthCallback(w http.ResponseWriter, r *http.Request) {
 
 	switch resolved.Outcome {
 	case "bootstrapped":
-		s.audit(r, "member.bootstrapped", resolved.User.ID, resolved.User.GitHubLogin(), resolved.User.ID, "succeeded", slog.String("role", resolved.User.Role))
+		s.auditLog.Record(r, "member.bootstrapped", resolved.User.ID, resolved.User.GitHubLogin(), resolved.User.ID, "succeeded", slog.String("role", resolved.User.Role))
 	case "invited":
-		s.audit(r, "invite.accepted", resolved.User.ID, resolved.User.GitHubLogin(), resolved.InviteID, "succeeded", slog.String("role", resolved.User.Role))
+		s.auditLog.Record(r, "invite.accepted", resolved.User.ID, resolved.User.GitHubLogin(), resolved.InviteID, "succeeded", slog.String("role", resolved.User.Role))
 	}
-	s.audit(r, "auth.login.succeeded", resolved.User.ID, resolved.User.GitHubLogin(), resolved.User.ID, "succeeded", slog.String("method", "github"))
+	s.auditLog.Record(r, "auth.login.succeeded", resolved.User.ID, resolved.User.GitHubLogin(), resolved.User.ID, "succeeded", slog.String("method", "github"))
 
 	http.Redirect(w, r, sanitizeReturnTo(tx.ReturnTo), http.StatusFound)
 }

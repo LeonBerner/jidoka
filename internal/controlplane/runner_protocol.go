@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/identity"
@@ -93,7 +94,7 @@ func (s *Server) openRunnerSession(ctx context.Context, name string, hello runne
 	if err := s.fleet.RecordRunner(ctx, name, hello); errors.Is(err, fleet.ErrBeyondFirstHello) {
 		return nil, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("runner %q: %w. A runner may claim no more than its first hello did. To change what it claims, an admin removes it on the Runners page, or regenerates its token, and it registers again", name, err))
 	} else if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return &runnerSession{server: s, name: name, hello: hello, held: map[string]string{}}, nil
 }
@@ -315,7 +316,7 @@ func (s *Server) exchange(ctx context.Context, request *connect.Request[runnerv1
 		for look && readies > 0 {
 			run, err := session.assign(ctx)
 			if err != nil {
-				return nil, apiError(err)
+				return nil, apicall.Error(err)
 			}
 			if run == nil {
 				break
@@ -356,14 +357,14 @@ func (s *Server) refreshToken(ctx context.Context, request *connect.Request[runn
 	if _, err := s.ownedRun(ctx, runnerFrom(ctx).name, runID); errors.Is(err, errNotYours) {
 		return nil, connect.NewError(connect.CodePermissionDenied, err)
 	} else if err != nil {
-		return nil, lookupError("run", runID, err)
+		return nil, apicall.LookupError("run", runID, err)
 	}
 	token, err := s.engine.RunToken(ctx, runID)
 	if errors.Is(err, engine.ErrNoGitHubApp) {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(&token), nil
 }

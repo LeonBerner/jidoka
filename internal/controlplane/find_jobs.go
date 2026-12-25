@@ -11,6 +11,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
@@ -53,7 +54,7 @@ func (a jobAPI) FindJobsByCommit(ctx context.Context, request *connect.Request[j
 	slices.Sort(numbers)
 	records, err := s.store.JobsOfPRs(ctx, repo.String(), slices.Compact(numbers))
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 
 	response := &jidokav1.FindJobsByCommitResponse{}
@@ -71,7 +72,7 @@ func (a jobAPI) FindJobsByCommit(ctx context.Context, request *connect.Request[j
 	for _, record := range records {
 		found, err := s.foundJob(ctx, record)
 		if err != nil {
-			return nil, apiError(err)
+			return nil, apicall.Error(err)
 		}
 		response.Jobs = append(response.Jobs, found)
 	}
@@ -84,11 +85,11 @@ func (a jobAPI) FindJobsByCommit(ctx context.Context, request *connect.Request[j
 func (s *Server) hasReadableJob(ctx context.Context, repo forge.RepoRef) error {
 	stored, err := s.store.Repos(ctx)
 	if err != nil {
-		return apiError(err)
+		return apicall.Error(err)
 	}
 	at := slices.IndexFunc(stored, func(name string) bool { return strings.EqualFold(name, repo.String()) })
 	if at >= 0 {
-		may, err := s.mayRead(ctx, stored[at])
+		may, err := s.callers.MayRead(ctx, stored[at])
 		if err != nil {
 			return err
 		}
