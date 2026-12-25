@@ -92,6 +92,23 @@ An approval of a push covers the push of one step. The push guard reads every co
 not only the net change. Its protected paths and those of the tripwire are two lists on purpose. The
 push guard decides what can leave the workspace, and the tripwire decides who merges.
 
+### The tests of each boundary
+
+The placeholders of a run are bound in two places. A local and a Docker runner use `runner.Credentials`,
+and a Kubernetes runner uses `newRun` in `internal/kuberunner/register.go`. They stay apart, because the
+first keeps the values and the second sends them to the proxy of the cluster. If you change one, look at
+the other.
+
+| Boundary | The test that holds it |
+| --- | --- |
+| A placeholder gets its value only at its own hosts, on every kind of runner | `TestEveryRunnerBindsTheSamePlaceholdersToTheSameHosts` in `internal/agentrunner` |
+| The list of those hosts holds no other host | `TestATokenGoesOnlyToTheHostsOfItsForge` and `TestTheCredentialsOfARunNameTheirHostsAndNoOther` in `internal/runner`, `TestTheRunsTokensReachNoContainerOfThePod` in `internal/kuberunner` |
+| A run that has no token for a repository starts no step | `TestNoRunnerStartsARunThatCannotReadARepository` in `internal/agentrunner` |
+| No container of a Pod gets a token of its run | `TestTheRunsTokensReachNoContainerOfThePod` in `internal/kuberunner` |
+| A result counts only with the signature of its run | `TestOnlyTheRunsKeyOpensItsResult` in `internal/runner`, `TestAResultTheRunsKeyDidNotSignIsRefused` in `internal/dockerrunner` |
+| Only the next event of a run reaches the runner's log | `TestTheSpoolLeavesOutWhatFollowsAGap` in `internal/runner`, `TestOnlyTheNextEventReachesTheSpool` in `internal/kuberunner` |
+| What a step left running ends before the merge step starts, and no step inherits the file that says a push was held | `TestTheEffectsOfARunKeepTheirOrder` in `internal/runner` |
+
 ## Text that leaves a run
 
 - Mask first, then cut. A cut can leave a part of a secret that no mask finds.
