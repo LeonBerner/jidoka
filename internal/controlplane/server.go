@@ -73,6 +73,7 @@ type Server struct {
 	schedule             *sources.Schedule
 	access               *access.Checker
 	callers              apicall.Callers
+	jobAccess            engine.JobAccess
 	feed                 *feed
 	lookers              lookers
 	changes              *database.Channel
@@ -260,6 +261,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		outside:              outside,
 		access:               checker,
 		callers:              apicall.Callers{People: stores.Identity, Access: checker, Jobs: store, Runs: stores.Runs},
+		jobAccess:            engine.JobAccess{Jobs: store, Access: checker},
 		linearChanged:        make(chan struct{}, 1),
 		githubIssuesChanged:  make(chan struct{}, 1),
 		forgejoIssuesChanged: make(chan struct{}, 1),

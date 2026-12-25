@@ -105,7 +105,7 @@ func (s *Server) sendBackGate(ctx context.Context, request *jidokav1.SendBackGat
 	invalid := func(format string, args ...any) (jobstore.Job, error) {
 		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(format, args...))
 	}
-	existing, err := s.callers.WritableJob(ctx, request.GetJobId(), actsFor, "send a job back from a gate")
+	existing, err := s.jobAccess.Writable(ctx, request.GetJobId(), actsFor, "send a job back from a gate")
 	if err != nil {
 		return jobstore.Job{}, err
 	}

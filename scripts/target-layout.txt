@@ -20,6 +20,7 @@ job internal/engine/linked.go
 job internal/engine/approved.go
 job internal/engine/merge_order.go
 job internal/engine/access.go
+job internal/engine/job_access.go
 job internal/engine/work.go
 
 shipping internal/engine/pulls.go
