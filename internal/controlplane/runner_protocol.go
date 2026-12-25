@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -37,9 +38,22 @@ func (s *Server) mountRunnerProtocol(mux *http.ServeMux) {
 	timedCall := func(procedure string, handler http.Handler) {
 		mux.Handle("/api"+procedure, http.StripPrefix("/api", s.timed(strings.TrimPrefix(procedure, "/"), s.requireRunner(handler))))
 	}
-	mount(runnerv1.ConnectProcedure, outliveTimeouts(s.sendTimeout, s.counted(streamRunner, connect.NewBidiStreamHandler(runnerv1.ConnectProcedure, s.connectRunner, options...))))
-	timedCall(runnerv1.ExchangeProcedure, connect.NewUnaryHandler(runnerv1.ExchangeProcedure, s.exchange, options...))
-	timedCall(runnerv1.RefreshTokenProcedure, connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, s.refreshToken, options...))
+	mount(runnerv1.ConnectProcedure, outliveTimeouts(s.sendTimeout, s.counted(streamRunner, connect.NewBidiStreamHandler(runnerv1.ConnectProcedure, s.runners.connectRunner, options...))))
+	timedCall(runnerv1.ExchangeProcedure, connect.NewUnaryHandler(runnerv1.ExchangeProcedure, s.runners.exchange, options...))
+	timedCall(runnerv1.RefreshTokenProcedure, connect.NewUnaryHandler(runnerv1.RefreshTokenProcedure, s.runners.refreshToken, options...))
+}
+
+type runnerProtocol struct {
+	auth     authenticator
+	engine   *engine.Engine
+	store    *jobstore.Store
+	runs     *runstore.Store
+	fleet    *fleet.Store
+	feed     *feed
+	lookers  lookers
+	served   *served
+	backstop time.Duration
+	log      io.Writer
 }
 
 type runnerKey struct{}
@@ -55,7 +69,7 @@ func runnerFrom(ctx context.Context) runnerCaller {
 func (s *Server) requireRunner(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := bearerToken(r)
-		name, status, err := s.authenticateRunner(r.Context(), token)
+		name, status, err := s.runners.authenticateRunner(r.Context(), token)
 		if status >= http.StatusInternalServerError {
 			err = s.internal(r.URL.Path, err)
 		}
@@ -68,8 +82,8 @@ func (s *Server) requireRunner(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) authenticateRunner(ctx context.Context, token string) (string, int, error) {
-	auth, status, err := s.auth.authenticateToken(ctx, token)
+func (p *runnerProtocol) authenticateRunner(ctx context.Context, token string) (string, int, error) {
+	auth, status, err := p.auth.authenticateToken(ctx, token)
 	if err == nil {
 		status, err = requireTokenRole(auth.Name, auth.Role, identity.RoleRunner)
 	}
@@ -77,26 +91,26 @@ func (s *Server) authenticateRunner(ctx context.Context, token string) (string, 
 }
 
 type runnerSession struct {
-	server *Server
-	name   string
-	hello  runnerv1.Hello
+	protocol *runnerProtocol
+	name     string
+	hello    runnerv1.Hello
 
 	mu   sync.Mutex
 	held map[string]string
 }
 
-func (s *Server) openRunnerSession(ctx context.Context, name string, hello runnerv1.Hello) (*runnerSession, error) {
+func (p *runnerProtocol) openRunnerSession(ctx context.Context, name string, hello runnerv1.Hello) (*runnerSession, error) {
 	labels, err := runnerv1.NormalizeLabels(hello.Labels)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("labels: %w", err))
 	}
 	hello.Labels = labels
-	if err := s.fleet.RecordRunner(ctx, name, hello); errors.Is(err, fleet.ErrBeyondFirstHello) {
+	if err := p.fleet.RecordRunner(ctx, name, hello); errors.Is(err, fleet.ErrBeyondFirstHello) {
 		return nil, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("runner %q: %w. A runner may claim no more than its first hello did. To change what it claims, an admin removes it on the Runners page, or regenerates its token, and it registers again", name, err))
 	} else if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return &runnerSession{server: s, name: name, hello: hello, held: map[string]string{}}, nil
+	return &runnerSession{protocol: p, name: name, hello: hello, held: map[string]string{}}, nil
 }
 
 func (r *runnerSession) assign(ctx context.Context) (*runnerv1.RunRequest, error) {
@@ -108,7 +122,7 @@ func (r *runnerSession) assign(ctx context.Context) (*runnerv1.RunRequest, error
 // assignMany calls give for each run that it claimed, also when it returns an
 // error.
 func (r *runnerSession) assignMany(ctx context.Context, most int, give func(*runnerv1.RunRequest)) (int, error) {
-	return r.server.engine.AssignMany(ctx, r.name, r.hello, most, func(run *runnerv1.RunRequest) {
+	return r.protocol.engine.AssignMany(ctx, r.name, r.hello, most, func(run *runnerv1.RunRequest) {
 		r.hold(run.RunID, run.JobID)
 		give(run)
 	})
@@ -146,14 +160,14 @@ func (r *runnerSession) stopped(ctx context.Context, jobIDs map[string]bool) []s
 }
 
 func (r *runnerSession) shouldStop(ctx context.Context, runID string) bool {
-	run, err := r.server.ownedRun(ctx, r.name, runID)
+	run, err := r.protocol.ownedRun(ctx, r.name, runID)
 	if err != nil {
 		return !mayRetry(err)
 	}
 	if run.Status != runs.Running {
 		return true
 	}
-	job, err := r.server.store.Job(ctx, run.JobID)
+	job, err := r.protocol.store.Job(ctx, run.JobID)
 	if err != nil {
 		return !mayRetry(err)
 	}
@@ -173,16 +187,16 @@ func (r *runnerSession) answer(ctx context.Context, message runnerv1.RunnerMessa
 }
 
 func (r *runnerSession) heartbeat(ctx context.Context, runID string) *runnerv1.ControlMessage {
-	run, err := r.server.ownedRun(ctx, r.name, runID)
+	run, err := r.protocol.ownedRun(ctx, r.name, runID)
 	if err == nil {
-		err = r.server.fleet.TouchRunner(ctx, r.name)
+		err = r.protocol.fleet.TouchRunner(ctx, r.name)
 	}
 	stop := false
 	if err == nil {
-		stop, err = r.server.engine.Heartbeat(ctx, runID)
+		stop, err = r.protocol.engine.Heartbeat(ctx, runID)
 	}
 	if err != nil && mayRetry(err) {
-		fmt.Fprintf(r.server.log, "jidoka: heartbeat of run %s from runner %s failed: %v\n", runID, r.name, err)
+		fmt.Fprintf(r.protocol.log, "jidoka: heartbeat of run %s from runner %s failed: %v\n", runID, r.name, err)
 		return nil
 	}
 	if err != nil || stop {
@@ -201,7 +215,7 @@ func (r *runnerSession) ingest(ctx context.Context, events runnerv1.Events) *run
 		if ack.Error != "" {
 			outcome = ingestRefused
 		}
-		r.server.served.ingest.Observe(time.Since(start).Seconds(), outcome)
+		r.protocol.served.ingest.Observe(time.Since(start).Seconds(), outcome)
 	}()
 	size := 0
 	for _, event := range events.Events {
@@ -210,10 +224,10 @@ func (r *runnerSession) ingest(ctx context.Context, events runnerv1.Events) *run
 	if size > runnerv1.MaxRunEventBatchBytes {
 		return refused(ack, fmt.Errorf("%w: the batch is larger than %d bytes", runstore.ErrInvalidEvents, runnerv1.MaxRunEventBatchBytes))
 	}
-	if _, err := r.server.ownedRun(ctx, r.name, events.RunID); err != nil {
+	if _, err := r.protocol.ownedRun(ctx, r.name, events.RunID); err != nil {
 		return refused(ack, err)
 	}
-	cursor, err := r.server.runs.IngestEvents(ctx, events.RunID, events.Events)
+	cursor, err := r.protocol.runs.IngestEvents(ctx, events.RunID, events.Events)
 	if err != nil {
 		return refused(ack, err)
 	}
@@ -223,16 +237,16 @@ func (r *runnerSession) ingest(ctx context.Context, events runnerv1.Events) *run
 
 func (r *runnerSession) complete(ctx context.Context, completion runnerv1.Completion) *runnerv1.Ack {
 	ack := &runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion}
-	run, err := r.server.ownedRun(ctx, r.name, completion.RunID)
+	run, err := r.protocol.ownedRun(ctx, r.name, completion.RunID)
 	if err != nil {
 		return refused(ack, err)
 	}
 	// The run is let go first, so the change its completion commits does not
 	// stop it.
 	r.release(run.ID)
-	if err := r.server.engine.Complete(ctx, run.ID, completion); err != nil {
+	if err := r.protocol.engine.Complete(ctx, run.ID, completion); err != nil {
 		if mayRetry(err) {
-			fmt.Fprintf(r.server.log, "jidoka: run %s finished, but recording it failed and the runner will retry: %v\n", run.ID, err)
+			fmt.Fprintf(r.protocol.log, "jidoka: run %s finished, but recording it failed and the runner will retry: %v\n", run.ID, err)
 			r.hold(run.ID, run.JobID)
 		}
 		return refused(ack, err)
@@ -255,8 +269,8 @@ func mayRetry(err error) bool {
 	return true
 }
 
-func (s *Server) ownedRun(ctx context.Context, runner, runID string) (runstore.Run, error) {
-	run, err := s.runs.Get(ctx, runID)
+func (p *runnerProtocol) ownedRun(ctx context.Context, runner, runID string) (runstore.Run, error) {
+	run, err := p.runs.Get(ctx, runID)
 	if err != nil {
 		return runstore.Run{}, err
 	}
@@ -279,14 +293,14 @@ func checkMessage(message runnerv1.RunnerMessage) error {
 	return nil
 }
 
-func (s *Server) exchange(ctx context.Context, request *connect.Request[runnerv1.ExchangeRequest]) (*connect.Response[runnerv1.ExchangeResponse], error) {
-	session, err := s.openRunnerSession(ctx, runnerFrom(ctx).name, request.Msg.Hello)
+func (p *runnerProtocol) exchange(ctx context.Context, request *connect.Request[runnerv1.ExchangeRequest]) (*connect.Response[runnerv1.ExchangeResponse], error) {
+	session, err := p.openRunnerSession(ctx, runnerFrom(ctx).name, request.Msg.Hello)
 	if err != nil {
 		return nil, err
 	}
 	// Watch before the first look for a run, so that a run queued meanwhile
 	// wakes the wait.
-	w, unwatch := s.feed.watch("")
+	w, unwatch := p.feed.watch("")
 	defer unwatch()
 	answers := []runnerv1.ControlMessage{}
 	readies := 0
@@ -310,7 +324,7 @@ func (s *Server) exchange(ctx context.Context, request *connect.Request[runnerv1
 	}
 	wait := time.NewTimer(min(time.Duration(max(request.Msg.WaitMillis, 0))*time.Millisecond, runnerv1.MaxExchangeWait))
 	defer wait.Stop()
-	backstop := time.NewTicker(s.runnerBackstop)
+	backstop := time.NewTicker(p.backstop)
 	defer backstop.Stop()
 	for look := true; ; {
 		for look && readies > 0 {
@@ -331,7 +345,7 @@ func (s *Server) exchange(ctx context.Context, request *connect.Request[runnerv1
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-s.feed.closed:
+		case <-p.feed.closed:
 			return reply()
 		case <-wait.C:
 			return reply()
@@ -352,14 +366,14 @@ func changedJobs(changes []change) map[string]bool {
 	return jobs
 }
 
-func (s *Server) refreshToken(ctx context.Context, request *connect.Request[runnerv1.RefreshTokenRequest]) (*connect.Response[runnerv1.RefreshedToken], error) {
+func (p *runnerProtocol) refreshToken(ctx context.Context, request *connect.Request[runnerv1.RefreshTokenRequest]) (*connect.Response[runnerv1.RefreshedToken], error) {
 	runID := request.Msg.RunID
-	if _, err := s.ownedRun(ctx, runnerFrom(ctx).name, runID); errors.Is(err, errNotYours) {
+	if _, err := p.ownedRun(ctx, runnerFrom(ctx).name, runID); errors.Is(err, errNotYours) {
 		return nil, connect.NewError(connect.CodePermissionDenied, err)
 	} else if err != nil {
 		return nil, apicall.LookupError("run", runID, err)
 	}
-	token, err := s.engine.RunToken(ctx, runID)
+	token, err := p.engine.RunToken(ctx, runID)
 	if errors.Is(err, engine.ErrNoGitHubApp) {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
