@@ -1,6 +1,7 @@
 package examples_test
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path"
@@ -32,6 +33,9 @@ func TestDocLinksFromCodeResolve(t *testing.T) {
 		content, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
 			continue // tracked, but deleted in this working tree
+		}
+		if bytes.IndexByte(content, 0) >= 0 {
+			continue // a picture or a video
 		}
 		for _, m := range siteLink.FindAllStringSubmatch(string(content), -1) {
 			links++
