@@ -34,6 +34,31 @@ func TestMaskSecretsHidesAPrivateKey(t *testing.T) {
 	}
 }
 
+func TestMaskSecretsHidesAPrivateKeyWithoutItsEndAndKeepsTheRest(t *testing.T) {
+	for text, want := range map[string]string{
+		"-----BEGIN RSA PRIVATE KEY-----\nc2VjcmV0c2VjcmV0\nbW9yZQ==\n--- FAIL: TestX\n":                                                     "***\n--- FAIL: TestX\n",
+		"-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\nc2VjcmV0\n--- FAIL":                            "***\n--- FAIL",
+		"-----BEGIN RSA PRIVATE KEY-----\r\nc2VjcmV0c2VjcmV0\r\nbW9yZQ==\r\n--- FAIL: TestX\r\n":                                             "***\n--- FAIL: TestX\r\n",
+		"-----BEGIN RSA PRIVATE KEY-----\r\nProc-Type: 4,ENCRYPTED\r\n\r\nc2VjcmV0\r\n--- FAIL":                                              "***\n--- FAIL",
+		`{"key": "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\nc2VjcmV0\nbW9yZQ==", "next": "kept"}`: `{"key": "***", "next": "kept"}`,
+		`{"key": "-----BEGIN RSA PRIVATE KEY-----\r\nProc-Type: 4,ENCRYPTED\r\n\r\nc2VjcmV0\r\n"}`:                                           `{"key": "***\r\n"}`,
+		`{"key": "-----BEGIN PRIVATE KEY-----\nc2VjcmV0\nbW9yZQ=="}`:                                                                         `{"key": "***"}`,
+		"expected -----BEGIN PRIVATE KEY----- header here\n":                                                                                 "expected *** header here\n",
+		"-----BEGIN PRIVATE KEY-----\nc2VjcmV0 " + githubToken:                                                                               "***\nc2VjcmV0 ***",
+	} {
+		if got := MaskSecrets(text); got != want {
+			t.Errorf("MaskSecrets(%q) = %q, want %q", text, got, want)
+		}
+	}
+}
+
+func TestReplaceGitHubTokensHidesATokenOfAnyLength(t *testing.T) {
+	text := "ghp_abc gho_1 ghs_short1 GHU_x ghr_9 github_pat_a1 " + githubToken + " " + statelessToken + " done"
+	if got, want := ReplaceGitHubTokens(text, "$0"), strings.Repeat("$0 ", 8)+"done"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 func TestMaskerHidesASecretSplitAcrossWrites(t *testing.T) {
 	masker := NewMasker("very-secret-value")
 	var out strings.Builder

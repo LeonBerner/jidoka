@@ -27,9 +27,6 @@ var (
 	terminalCode  = regexp.MustCompile(`\x1b\[[0-9;:?]*[ -/]*[@-~]|\x1b\][^\x07\x1b\n]*(?:\x07|\x1b\\)|\x1b[^\[\]]`)
 	logTimestamp  = regexp.MustCompile(`(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}(?:\.[0-9]+)?Z ?`)
 	longBackticks = regexp.MustCompile("`{" + strconv.Itoa(maxBackticks+1) + ",}")
-	// openPrivateKey is a private key with no last line, up to the first line
-	// that cannot be part of it.
-	openPrivateKey = regexp.MustCompile(`(?m)-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\s+[A-Za-z0-9+/=]+$|\s*(?:\\[rn])+[A-Za-z0-9+/=]+|\s+(?:Proc-Type|DEK-Info):.*$)*`)
 )
 
 // QuoteCheckOutput is what a check printed, as a run's prompt quotes it. It is
@@ -111,11 +108,8 @@ func plain(text string) string {
 	}, strings.Join(lines, "\n"))
 }
 
-// masked also masks a private key whose end is missing, and keeps what follows
-// a mere mention of one.
 func masked(text string) string {
-	text = mask.MaskSecrets(longBackticks.ReplaceAllString(plain(text), strings.Repeat("`", maxBackticks)))
-	return openPrivateKey.ReplaceAllString(text, mask.SecretMask)
+	return mask.MaskSecrets(longBackticks.ReplaceAllString(plain(text), strings.Repeat("`", maxBackticks)))
 }
 
 // cutLog cuts a log to at most limit bytes and keeps its end. The first errors

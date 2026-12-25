@@ -57,6 +57,12 @@ var (
 	privateKeyBegin = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----`)
 	privateKeyEnd   = regexp.MustCompile(`-----END [A-Z ]*PRIVATE KEY-----`)
 	keyMarkerStart  = regexp.MustCompile(`-{1,5}$|-----[A-Z ]*-{0,4}$`)
+	// openPrivateKey is a private key with no last line, up to the first line
+	// that cannot be part of it. Its lines end as in a file, or with the \n or
+	// \r\n that JSON writes.
+	openPrivateKey = regexp.MustCompile(`(?m)-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\s+[A-Za-z0-9+/=]+\r?$|\s+(?:Proc-Type|DEK-Info):.*$|\s*(?:\\[rn])+(?:(?:Proc-Type|DEK-Info):[^\\"\n]*|[A-Za-z0-9+/=]+))*`)
+
+	anyGitHubToken = regexp.MustCompile(`(?i)(github_pat_[A-Za-z0-9_]+|gh[pousr]_[A-Za-z0-9_.-]+)`)
 )
 
 func shapePattern(each func(secretShape) string) string {
@@ -69,10 +75,18 @@ func shapePattern(each func(secretShape) string) string {
 
 // MaskSecrets replaces with SecretMask each of values in text that is 8
 // characters or longer. It also replaces every token of a known shape and
-// every private key block.
+// every private key. When the last line of a key is not there, it replaces the
+// lines after the first that can be part of the key.
 func MaskSecrets(text string, values ...string) string {
 	text = privateKeyBlock.ReplaceAllString(text, SecretMask)
-	return string(maskText([]byte(text), secretValues(values)))
+	text = string(maskText([]byte(text), secretValues(values)))
+	return openPrivateKey.ReplaceAllString(text, SecretMask)
+}
+
+// ReplaceGitHubTokens replaces every GitHub token of any length. Use it only for
+// text from GitHub or gh, because it also replaces a name such as ghs_token.go.
+func ReplaceGitHubTokens(text, with string) string {
+	return anyGitHubToken.ReplaceAllLiteralString(text, with)
 }
 
 // Quote is text as Jidoka quotes it: with its secrets masked, and cut to at
