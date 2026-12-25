@@ -40,6 +40,10 @@ type Intake struct {
 	Store        *jobstore.Store
 	Runs         *runstore.Store
 	FactoryStore *factory.Store
+	// Only Fork asks Access, because the orchestrator checks who may start a job.
+	Access interface {
+		Writable(ctx context.Context, id string, actsFor jobs.ActsFor, action string) (jobstore.Job, error)
+	}
 }
 
 func invalid(format string, arguments ...any) error {

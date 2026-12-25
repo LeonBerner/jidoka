@@ -2,7 +2,6 @@ package controlplane
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -22,7 +21,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -334,7 +332,7 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 	}
 	var rerun string
 	job, err := a.jobAction(ctx, request, "job.rerun", msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
-		record, err := s.rerunJob(ctx, msg.GetJobId(), by, actsFor, fromStep, msg.GetAllowHeldPush(), budget)
+		record, err := s.actions.Rerun(ctx, msg.GetJobId(), by, actsFor, jobstore.Again{FromStep: fromStep, AllowHeldPush: msg.GetAllowHeldPush(), Budget: budget})
 		rerun = record.ID
 		return record, err
 	})
@@ -349,7 +347,7 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 
 func (a jobAPI) ReplyJob(ctx context.Context, request *connect.Request[jidokav1.ReplyJobRequest]) (*connect.Response[jidokav1.ReplyJobResponse], error) {
 	job, err := a.jobAction(ctx, request, "job.replied", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
-		return a.server.replyJob(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetMessage())
+		return a.server.actions.Reply(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetMessage())
 	})
 	if err != nil {
 		return nil, err
@@ -385,64 +383,6 @@ func (a jobAPI) DeleteJob(ctx context.Context, request *connect.Request[jidokav1
 	}
 	s.auditLog.Succeeded(ctx, request, "job.deleted", id)
 	return connect.NewResponse(&jidokav1.DeleteJobResponse{}), nil
-}
-
-func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsFor, fromStep string, allowHeldPush bool, budget *runnerv1.Budget) (jobstore.Job, error) {
-	if fromStep == "" && allowHeldPush {
-		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, errors.New("allow_held_push needs from_step, the step that held the push"))
-	}
-	existing, err := s.jobAccess.Writable(ctx, id, actsFor, "run a job again")
-	if err != nil {
-		return jobstore.Job{}, err
-	}
-	if fromStep == "" {
-		return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, ActsFor: actsFor, Budget: budget})
-	}
-	if existing.State == jobs.Working || existing.State == jobs.Waiting {
-		return jobstore.Job{}, jobs.ErrStillWorking
-	}
-	if loaded := s.state().live.Factory; loaded != nil {
-		if pipeline, ok := loaded.Pipeline(existing.Agent); ok {
-			resumeIdx := pipelineStepIndex(pipeline, fromStep)
-			if resumeIdx < 0 {
-				return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("step %q is not in pipeline %q", fromStep, existing.Agent))
-			}
-			checkoutIdx := pipelineStepIndex(pipeline, "checkout")
-			if resumeIdx == 0 || (checkoutIdx >= 0 && resumeIdx <= checkoutIdx) {
-				return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("cannot resume from step %q; use a full rerun instead", fromStep))
-			}
-			_, cp, err := s.store.LatestCheckpoint(ctx, id)
-			if err != nil {
-				return jobstore.Job{}, err
-			}
-			if cp.FailedStep != "" {
-				if failedIdx := pipelineStepIndex(pipeline, cp.FailedStep); failedIdx >= 0 && resumeIdx > failedIdx {
-					return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("cannot resume from step %q after failed step %q", fromStep, cp.FailedStep))
-				}
-			}
-		}
-	}
-	return s.orchestrator.Signal(ctx, id, orchestrator.Rerun{By: by, ActsFor: actsFor, FromStep: fromStep, AllowHeldPush: allowHeldPush, Budget: budget})
-}
-
-const maxReplyBytes = 4 << 10
-
-func (s *Server) replyJob(ctx context.Context, id, by string, actsFor jobs.ActsFor, message string) (jobstore.Job, error) {
-	message = strings.TrimSpace(message)
-	switch {
-	case message == "":
-		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, errors.New("a reply needs a message"))
-	case len(message) > maxReplyBytes:
-		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("a reply is at most %d bytes, and this one is %d", maxReplyBytes, len(message)))
-	}
-	existing, err := s.jobAccess.Writable(ctx, id, actsFor, "take a reply to a job")
-	if err != nil {
-		return jobstore.Job{}, err
-	}
-	if existing.Eval {
-		return jobstore.Job{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("an eval job replays another job, so it takes no reply"))
-	}
-	return s.orchestrator.Signal(ctx, id, orchestrator.Reply{By: by, ActsFor: actsFor, Comments: []jobs.Comment{{Body: message}}})
 }
 
 func (s *Server) jobFor(ctx context.Context, record jobstore.Job) (*jidokav1.Job, error) {
