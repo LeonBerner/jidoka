@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
@@ -18,7 +18,7 @@ const (
 	maxGateReasonBytes  = 1024
 	maxSendBackComments = 50
 	// maxSendBackBytes keeps the log entry whole in the prompt, where
-	// jobstore.RenderLog cuts an entry that does not fit.
+	// record.RenderLog cuts an entry that does not fit.
 	maxSendBackBytes = 24 << 10
 	maxQuotedLine    = 400
 )
@@ -29,26 +29,26 @@ func gateReason(reason string) string {
 	return strings.TrimSpace(strings.ToValidUTF8(reason[:min(len(reason), maxGateReasonBytes)], ""))
 }
 
-func (p PersonActions) Approve(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (jobstore.Job, error) {
+func (p PersonActions) Approve(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (record.Job, error) {
 	if _, err := p.Access.Writable(ctx, id, actsFor, "approve a gate"); err != nil {
-		return jobstore.Job{}, err
+		return record.Job{}, err
 	}
 	approved, err := p.Signals.Signal(ctx, id, orchestrator.ApproveGate{By: by, ActsFor: actsFor, Reason: gateReason(reason)})
 	if errors.Is(err, jobs.ErrStale) {
-		return jobstore.Job{}, errMovedOn
+		return record.Job{}, errMovedOn
 	}
 	return approved, err
 }
 
-func (p PersonActions) Deny(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (jobstore.Job, error) {
+func (p PersonActions) Deny(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (record.Job, error) {
 	if _, err := p.Access.Writable(ctx, id, actsFor, "deny a gate"); err != nil {
-		return jobstore.Job{}, err
+		return record.Job{}, err
 	}
 	return p.Signals.Signal(ctx, id, orchestrator.DenyGate{By: by, ActsFor: actsFor, Reason: gateReason(reason)})
 }
 
 // GateChange is the change that a gate shows, and the run that made it.
-func (p PersonActions) GateChange(ctx context.Context, job jobstore.Job) (string, contract.Change, error) {
+func (p PersonActions) GateChange(ctx context.Context, job record.Job) (string, contract.Change, error) {
 	if job.State != jobs.Waiting {
 		return "", contract.Change{}, jobs.ErrNotWaiting
 	}
@@ -62,7 +62,7 @@ func (p PersonActions) GateChange(ctx context.Context, job jobstore.Job) (string
 	return run, contract.ReadChange(string(checkpoint.Patch), string(checkpoint.Worktree)), nil
 }
 
-func (p PersonActions) GateTriggers(ctx context.Context, job jobstore.Job) ([]GateTrigger, error) {
+func (p PersonActions) GateTriggers(ctx context.Context, job record.Job) ([]GateTrigger, error) {
 	if job.State != jobs.Waiting {
 		return nil, nil
 	}
@@ -81,7 +81,7 @@ func (p PersonActions) GateTriggers(ctx context.Context, job jobstore.Job) ([]Ga
 }
 
 // SendBackStep is empty when the gate cannot send the job back.
-func (p PersonActions) SendBackStep(job jobstore.Job) string {
+func (p PersonActions) SendBackStep(job record.Job) string {
 	return sendBackStep(p.Factory(), job)
 }
 
@@ -92,13 +92,13 @@ type SendBack struct {
 	Comments []jobs.LineComment
 }
 
-func (p PersonActions) SendBack(ctx context.Context, id, by string, actsFor jobs.ActsFor, back SendBack) (jobstore.Job, error) {
-	invalid := func(format string, args ...any) (jobstore.Job, error) {
-		return jobstore.Job{}, refused(AskInvalid, format, args...)
+func (p PersonActions) SendBack(ctx context.Context, id, by string, actsFor jobs.ActsFor, back SendBack) (record.Job, error) {
+	invalid := func(format string, args ...any) (record.Job, error) {
+		return record.Job{}, refused(AskInvalid, format, args...)
 	}
 	job, err := p.Access.Writable(ctx, id, actsFor, "send a job back from a gate")
 	if err != nil {
-		return jobstore.Job{}, err
+		return record.Job{}, err
 	}
 	message := strings.TrimSpace(back.Message)
 	switch {
@@ -113,14 +113,14 @@ func (p PersonActions) SendBack(ctx context.Context, id, by string, actsFor jobs
 	}
 	run, change, err := p.GateChange(ctx, job)
 	if err != nil {
-		return jobstore.Job{}, err
+		return record.Job{}, err
 	}
 	toStep := p.SendBackStep(job)
 	if toStep == "" {
-		return jobstore.Job{}, errNoSendBack(job)
+		return record.Job{}, errNoSendBack(job)
 	}
 	if back.Run != "" && back.Run != run {
-		return jobstore.Job{}, errChangeRead
+		return record.Job{}, errChangeRead
 	}
 	signal := orchestrator.SendBackGate{By: by, ActsFor: actsFor, Message: message, CheckpointRun: run}
 	for _, comment := range back.Comments {
@@ -135,7 +135,7 @@ func (p PersonActions) SendBack(ctx context.Context, id, by string, actsFor jobs
 	}
 	sent, err := p.Signals.Signal(ctx, job.ID, signal)
 	if errors.Is(err, jobs.ErrStale) {
-		return jobstore.Job{}, errChangeRead
+		return record.Job{}, errChangeRead
 	}
 	return sent, err
 }

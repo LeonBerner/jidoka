@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func TestCreateJobRecordsItsSourceAndLink(t *testing.T) {
@@ -28,7 +29,7 @@ func TestCreateJobRecordsItsSourceAndLink(t *testing.T) {
 		t.Fatalf("link = %q", got.SourceURL)
 	}
 
-	if got := createJob(t, store, "api:plain"); got.Origin != OriginAPI {
+	if got := createJob(t, store, "api:plain"); got.Origin != record.OriginAPI {
 		t.Fatalf("source = %q", got.Origin)
 	}
 }
@@ -42,24 +43,24 @@ func TestListJobsFiltersBySource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	listed, err := store.ListJobs(t.Context(), JobFilter{Source: "linear"})
+	listed, err := store.ListJobs(t.Context(), record.JobFilter{Source: "linear"})
 	if err != nil || len(listed) != 1 || listed[0].ID != want.ID {
 		t.Fatalf("listed = %+v, err = %v", listed, err)
 	}
-	if listed, _ := store.ListJobs(t.Context(), JobFilter{Source: "jira"}); len(listed) != 0 {
+	if listed, _ := store.ListJobs(t.Context(), record.JobFilter{Source: "jira"}); len(listed) != 0 {
 		t.Fatalf("listed = %+v", listed)
 	}
-	if listed, _ := store.ListJobs(t.Context(), JobFilter{}); len(listed) != 2 {
+	if listed, _ := store.ListJobs(t.Context(), record.JobFilter{}); len(listed) != 2 {
 		t.Fatalf("listed = %+v", listed)
 	}
 }
 
 func TestAJobKeepsWhoStartedItAndHow(t *testing.T) {
 	for origin, want := range map[string]string{
-		OriginWeb: "from the web app", OriginAPI: "through the API", OriginMCP: "through MCP", OriginSchedule: "with an automation",
-		OriginTrigger: "through job j_parent", "github": "from an issue", "linear": "from an issue",
+		record.OriginWeb: "from the web app", record.OriginAPI: "through the API", record.OriginMCP: "through MCP", record.OriginSchedule: "with an automation",
+		record.OriginTrigger: "through job j_parent", "github": "from an issue", "linear": "from an issue",
 	} {
-		job := Job{Origin: origin, ParentJobID: "j_parent"}
+		job := record.Job{Origin: origin, ParentJobID: "j_parent"}
 		if got := job.StartedFrom(); got != want {
 			t.Errorf("a job from %s was started %q, want %q", origin, got, want)
 		}

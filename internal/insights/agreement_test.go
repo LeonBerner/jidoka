@@ -7,7 +7,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func TestStatsCountHowOftenPeopleAgreedWithTheMergeGate(t *testing.T) {
@@ -15,9 +15,9 @@ func TestStatsCountHowOftenPeopleAgreedWithTheMergeGate(t *testing.T) {
 	today := time.Date(2026, 6, 15, 9, 0, 0, 0, time.UTC)
 	clock := today
 	store.SetClock(func() time.Time { return clock })
-	judged := func(key, repo string, verdict jobs.MergeGate) jobstore.Job {
+	judged := func(key, repo string, verdict jobs.MergeGate) record.Job {
 		t.Helper()
-		job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", SourceKey: key, Repo: repo, Title: key, Body: key, Agent: "default", CreatedBy: "ana"})
+		job, _, err := store.CreateJob(t.Context(), record.NewJob{Source: "api", SourceKey: key, Repo: repo, Title: key, Body: key, Agent: "default", CreatedBy: "ana"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -28,9 +28,9 @@ func TestStatsCountHowOftenPeopleAgreedWithTheMergeGate(t *testing.T) {
 		}
 		return listed
 	}
-	seen := func(job jobstore.Job, state jobs.PRState, people *int) {
+	seen := func(job record.Job, state jobs.PRState, people *int) {
 		t.Helper()
-		if _, same, err := store.SetPRState(t.Context(), job, jobstore.PRUpdate{Number: 7, State: state, At: clock, PeopleCommits: people}); err != nil || !same {
+		if _, same, err := store.SetPRState(t.Context(), job, record.PRUpdate{Number: 7, State: state, At: clock, PeopleCommits: people}); err != nil || !same {
 			t.Fatalf("same = %v, err = %v", same, err)
 		}
 	}
@@ -80,7 +80,7 @@ func TestStatsCountAVerdictThatHoldsTheMergeAsHeld(t *testing.T) {
 		{Decision: "approve", Risk: "LOW"},
 	} {
 		key := fmt.Sprintf("verdict-%d", i)
-		job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", SourceKey: key, Repo: "owner/api", Title: key, Body: key, Agent: "default", CreatedBy: "ana"})
+		job, _, err := store.CreateJob(t.Context(), record.NewJob{Source: "api", SourceKey: key, Repo: "owner/api", Title: key, Body: key, Agent: "default", CreatedBy: "ana"})
 		if err != nil {
 			t.Fatal(err)
 		}

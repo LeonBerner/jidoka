@@ -13,7 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -54,15 +54,15 @@ func TestDeliverPostsOnceOnTheIssue(t *testing.T) {
 	}
 }
 
-func messageRows(t *testing.T, e *engine.Engine, jobID string) []jobstore.Delivery {
+func messageRows(t *testing.T, e *engine.Engine, jobID string) []record.Delivery {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var messages []jobstore.Delivery
+	var messages []record.Delivery
 	for _, row := range rows {
-		if row.Kind == jobstore.DeliverMessage {
+		if row.Kind == record.DeliverMessage {
 			messages = append(messages, row)
 		}
 	}
@@ -73,7 +73,7 @@ func TestDeliverDoesNotPostToPRWhenThereIsNoIssue(t *testing.T) {
 	e := newEngine(t)
 	withPR(e)
 	posts := recordPosts(e)
-	job := newJob(t, e, jobstore.NewJob{Source: "run"})
+	job := newJob(t, e, record.NewJob{Source: "run"})
 	request := assignRun(t, e)
 	complete(t, e, request.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
 	if err := e.Deliver(t.Context()); err != nil {
@@ -93,7 +93,7 @@ func TestDeliverDoesNotPostToPRWhenThereIsNoIssue(t *testing.T) {
 func TestDeliverKeepsMessagesWithNoDestinationInJidoka(t *testing.T) {
 	e := newEngine(t)
 	posts := recordPosts(e)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	complete(t, e, request.RunID, succeed("failed", "Stuck"))
 	if message := lastMessage(t, e, job.ID); message != "Stuck" {
@@ -110,7 +110,7 @@ func TestDeliverKeepsMessagesWithNoDestinationInJidoka(t *testing.T) {
 func TestDeliverContinuesPastAFailure(t *testing.T) {
 	e := newEngine(t)
 	first := newIssueJob(t, e)
-	second := newJob(t, e, jobstore.NewJob{Source: "github", IssueNumber: 4, Title: "T", Body: "B", SourceKey: "github:comment:2"})
+	second := newJob(t, e, record.NewJob{Source: "github", IssueNumber: 4, Title: "T", Body: "B", SourceKey: "github:comment:2"})
 	posted := []int{}
 	fakeForge(e).CommentFunc = func(_ context.Context, _ forge.RepoRef, number int, _ string) error {
 		if number == 3 {
@@ -132,7 +132,7 @@ func TestDeliverContinuesPastAFailure(t *testing.T) {
 func TestARowIsSentOnlyWhileItsClaimOutlastsTheSend(t *testing.T) {
 	e := newEngine(t)
 	newIssueJob(t, e)
-	waiting := newJob(t, e, jobstore.NewJob{Source: "github", IssueNumber: 4, Title: "T", Body: "B", SourceKey: "github:comment:2"})
+	waiting := newJob(t, e, record.NewJob{Source: "github", IssueNumber: 4, Title: "T", Body: "B", SourceKey: "github:comment:2"})
 	claimed := time.Now().Add(time.Minute)
 	var now atomic.Pointer[time.Time]
 	now.Store(&claimed)
@@ -300,7 +300,7 @@ func TestDeliverDropsMessagesForARepositoryNoForgeServes(t *testing.T) {
 	var log bytes.Buffer
 	e.Log = &log
 	posts := recordPosts(e)
-	job := newJob(t, e, jobstore.NewJob{Source: "github", Repo: "codeberg.org/owner/repo", IssueNumber: 3, SourceKey: "github:comment:codeberg"})
+	job := newJob(t, e, record.NewJob{Source: "github", Repo: "codeberg.org/owner/repo", IssueNumber: 3, SourceKey: "github:comment:codeberg"})
 	deliver(t, e)
 	if len(*posts) != 0 || !strings.Contains(log.String(), "codeberg.org/owner/repo") {
 		t.Fatalf("posts = %+v, log = %q", *posts, log.String())

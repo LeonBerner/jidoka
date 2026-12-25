@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -117,7 +117,7 @@ func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
 	}
 
 	childJob := p.Job(t, child.Id).Job
-	if childJob.ParentId != parentJob.Id || childJob.Source != jobstore.OriginTrigger || childJob.Inputs["environment"] != "staging" {
+	if childJob.ParentId != parentJob.Id || childJob.Source != record.OriginTrigger || childJob.Inputs["environment"] != "staging" {
 		t.Fatalf("child job = %v", childJob)
 	}
 

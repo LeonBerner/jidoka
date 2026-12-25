@@ -8,15 +8,16 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 // The jobs name the project in another case than oneAtOnce does.
-var oneAtOnce = ProjectCaps{"owner/repo": 1}
+var oneAtOnce = record.ProjectCaps{"owner/repo": 1}
 
-func queuedJob(t *testing.T, store *Store, key, repo string) Job {
+func queuedJob(t *testing.T, store *Store, key, repo string) record.Job {
 	t.Helper()
-	job, created, err := store.CreateJob(t.Context(), NewJob{Source: "api", Repo: repo, Title: "Title", Body: "Do the work", Agent: "default", CreatedBy: "alice", SourceKey: key})
+	job, created, err := store.CreateJob(t.Context(), record.NewJob{Source: "api", Repo: repo, Title: "Title", Body: "Do the work", Agent: "default", CreatedBy: "alice", SourceKey: key})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
@@ -26,7 +27,7 @@ func queuedJob(t *testing.T, store *Store, key, repo string) Job {
 	return job
 }
 
-func claimedJob(t *testing.T, store *Store, caps ProjectCaps) string {
+func claimedJob(t *testing.T, store *Store, caps record.ProjectCaps) string {
 	t.Helper()
 	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, caps)
 	if err != nil {
@@ -53,7 +54,7 @@ func TestAProjectAtItsCapHoldsBackItsNextJobButNoOtherProjects(t *testing.T) {
 	if got := claimedJob(t, store, oneAtOnce); got != "" {
 		t.Fatalf("claimed %s while its project was at its cap", got)
 	}
-	if wait, err := store.WaitsForPlace(t.Context(), reload(t, store, second.ID), oneAtOnce); err != nil || wait == nil || *wait != (PlaceWait{Repo: "Owner/Repo", Cap: 1, Held: 1}) {
+	if wait, err := store.WaitsForPlace(t.Context(), reload(t, store, second.ID), oneAtOnce); err != nil || wait == nil || *wait != (record.PlaceWait{Repo: "Owner/Repo", Cap: 1, Held: 1}) {
 		t.Fatalf("the waiting job waits for %+v (err %v), want the cap of 1 with its one place held", wait, err)
 	}
 	if wait, err := store.WaitsForPlace(t.Context(), reload(t, store, first.ID), oneAtOnce); err != nil || wait != nil {
@@ -85,7 +86,7 @@ func TestTheLaterRunsOfAJobThatHoldsAPlaceAreClaimedAtTheCap(t *testing.T) {
 		t.Fatal(err)
 	}
 	judged := jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened it."}, PR: &jobs.PR{Number: 7}, MergeGateHead: "abc123"}}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: history[0].ID, Status: runs.Succeeded}, judged.Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: history[0].ID, Status: runs.Succeeded}, judged.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	gateRun, err := store.QueueRun(t.Context(), holder.ID, "claude", nil, 0)
@@ -115,7 +116,7 @@ func TestClaimsAtOnceNeverTakeMoreThanAProjectsCap(t *testing.T) {
 	for i := range queued {
 		queuedJob(t, store, fmt.Sprintf("api:%d", i), "owner/repo")
 	}
-	caps := ProjectCaps{"owner/repo": limit}
+	caps := record.ProjectCaps{"owner/repo": limit}
 	var mu sync.Mutex
 	claimed := 0
 	var wait sync.WaitGroup

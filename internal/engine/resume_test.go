@@ -13,12 +13,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func twoGates(t *testing.T) (*engine.Engine, jobstore.Job) {
+func twoGates(t *testing.T) (*engine.Engine, record.Job) {
 	t.Helper()
 	e := newEngine(t)
 	factoryOf(e).Pipelines["default"] = factory.Pipeline{
@@ -33,7 +34,7 @@ func twoGates(t *testing.T) (*engine.Engine, jobstore.Job) {
 			{Name: "deploy", Run: "true"},
 		},
 	}
-	return e, newJob(t, e, jobstore.NewJob{})
+	return e, newJob(t, e, record.NewJob{})
 }
 
 func pauseAt(t *testing.T, e *engine.Engine, gate string) *runnerv1.RunRequest {
@@ -117,12 +118,12 @@ func TestARerunFromAStepNeedsTheFailedStepInThePipeline(t *testing.T) {
 
 type anyJobWritable struct{ store *jobstore.Store }
 
-func (a anyJobWritable) Writable(ctx context.Context, id string, _ jobs.ActsFor, _ string) (jobstore.Job, error) {
+func (a anyJobWritable) Writable(ctx context.Context, id string, _ jobs.ActsFor, _ string) (record.Job, error) {
 	return a.store.Job(ctx, id)
 }
 
 func TestAPersonDoesNotActOnAJobThatMovedOn(t *testing.T) {
-	movedOn := func(t *testing.T, e *engine.Engine, job jobstore.Job, want jobs.State, err error) {
+	movedOn := func(t *testing.T, e *engine.Engine, job record.Job, want jobs.State, err error) {
 		t.Helper()
 		var refused *engine.RefusedError
 		if !errors.As(err, &refused) || refused.Because != engine.StateForbids || !strings.Contains(err.Error(), "moved on") {
@@ -160,7 +161,7 @@ func TestAPersonDoesNotActOnAJobThatMovedOn(t *testing.T) {
 			return time.Now()
 		})
 		actions := engine.PersonActions{Access: anyJobWritable{e.Store}, Signals: e}
-		_, err := actions.Rerun(t.Context(), job.ID, "bob", "", jobstore.Again{FromStep: "spec"})
+		_, err := actions.Rerun(t.Context(), job.ID, "bob", "", record.Again{FromStep: "spec"})
 		movedOn(t, e, job, jobs.Failed, err)
 	})
 }
@@ -168,7 +169,7 @@ func TestAPersonDoesNotActOnAJobThatMovedOn(t *testing.T) {
 func TestAMergeGateRunCannotPauseAtAGate(t *testing.T) {
 	e := newMergingEngine(t)
 	judgedPull(e)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	opened(t, e, assignRun(t, e))
 	pauseAt(t, e, "approve")
 	if got := state(t, e, job.ID); got != jobs.Failed || !strings.Contains(lastMessage(t, e, job.ID), "a merge gate run cannot pause at a gate") {

@@ -11,63 +11,30 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
-// SourceKey makes a NewJob idempotent.
-type NewJob struct {
-	Source string
-	Origin string
-	// SourceURL links to the original issue or message. Anything but an http
-	// or https URL is dropped.
-	SourceURL   string
-	Repo        string
-	BaseBranch  string
-	IssueNumber int
-	Title       string
-	Body        string
-	Agent       string
-	contract.AgentOptions
-	RunsOn      []string
-	Vars        map[string]string
-	ParentJobID string
-	MergeSHA    string
-	CreatedBy   string
-	// ActsFor is who the job acts for. CreatedBy only names them.
-	ActsFor   jobs.ActsFor
-	SourceKey string
-	// Only an eval job has a Snapshot. Only an eval job and a forked job have a
-	// BaseSHA.
-	Snapshot Snapshot
-	BaseSHA  string
-	ForkOf   string
-	// Trial counts from 1.
-	ReplayOf string
-	Trial    int
-	Later    Later
-	Budget   *jobs.Budget
-}
-
-func jobForSourceKey(ctx context.Context, q queries, key string) (Job, error) {
+func jobForSourceKey(ctx context.Context, q queries, key string) (record.Job, error) {
 	id, err := q.GetKeyedEntryJob(ctx, key)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Job{}, ErrNotFound
+		return record.Job{}, record.ErrNotFound
 	}
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
 	return loadJob(ctx, q, id)
 }
 
-func findExistingJob(ctx context.Context, q queries, request NewJob) (Job, error) {
+func findExistingJob(ctx context.Context, q queries, request record.NewJob) (record.Job, error) {
 	existing, err := jobForSourceKey(ctx, q, request.SourceKey)
-	if err == nil || !errors.Is(err, ErrNotFound) {
+	if err == nil || !errors.Is(err, record.ErrNotFound) {
 		return existing, err
 	}
 	if request.IssueNumber != 0 {
 		existing, err = toJob(q.FindActiveIssueJob(ctx, sqlitedb.FindActiveIssueJobParams{Repo: request.Repo, IssueNumber: int64(request.IssueNumber)}))
-		if err == nil || !errors.Is(err, ErrNotFound) {
+		if err == nil || !errors.Is(err, record.ErrNotFound) {
 			return existing, err
 		}
 	}
@@ -75,73 +42,73 @@ func findExistingJob(ctx context.Context, q queries, request NewJob) (Job, error
 		// An automation runs one job at a time. An open pull request does not hold
 		// the schedule.
 		existing, err = toJob(q.FindActiveScheduleJob(ctx, sqlitedb.FindActiveScheduleJobParams{Source: request.Source, Working: string(jobs.Working), Waiting: string(jobs.Waiting)}))
-		if err == nil || !errors.Is(err, ErrNotFound) {
+		if err == nil || !errors.Is(err, record.ErrNotFound) {
 			return existing, err
 		}
 	}
-	return Job{}, ErrNotFound
+	return record.Job{}, record.ErrNotFound
 }
 
 // CreateJob returns the existing job for a repeated source key or for an
 // issue that already has an active job. The bool reports whether it created one.
-func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error) {
+func (s *Store) CreateJob(ctx context.Context, request record.NewJob) (record.Job, bool, error) {
 	if request.Source == "" || request.Repo == "" || request.Body == "" || request.Agent == "" || request.SourceKey == "" {
-		return Job{}, false, errors.New("source, repo, body, agent and source key are required")
+		return record.Job{}, false, errors.New("source, repo, body, agent and source key are required")
 	}
 	if err := runnerv1.ValidateBaseBranch(request.BaseBranch); err != nil {
-		return Job{}, false, err
+		return record.Job{}, false, err
 	}
 	if err := runnerv1.ValidateBaseSHA(request.BaseSHA); err != nil {
-		return Job{}, false, err
+		return record.Job{}, false, err
 	}
-	eval := request.Source == OriginEval
+	eval := request.Source == record.OriginEval
 	fork := request.ForkOf != ""
 	if eval != (request.Snapshot != nil) || eval != (request.ReplayOf != "") || eval != (request.Trial > 0) {
-		return Job{}, false, errors.New("an eval job, and only an eval job, replays a job as a trial from 1 and keeps a factory snapshot")
+		return record.Job{}, false, errors.New("an eval job, and only an eval job, replays a job as a trial from 1 and keeps a factory snapshot")
 	}
 	if eval && fork {
-		return Job{}, false, errors.New("an eval job is no fork")
+		return record.Job{}, false, errors.New("an eval job is no fork")
 	}
 	if (eval || fork) != (request.BaseSHA != "") {
-		return Job{}, false, errors.New("an eval job and a forked job, and no other job, start from a base commit")
+		return record.Job{}, false, errors.New("an eval job and a forked job, and no other job, start from a base commit")
 	}
 	if eval && request.IssueNumber != 0 {
-		return Job{}, false, errors.New("an eval job has no issue to post on")
+		return record.Job{}, false, errors.New("an eval job has no issue to post on")
 	}
 	if fork && (request.IssueNumber != 0 || request.ParentJobID != "" || !request.Later.IsZero()) {
-		return Job{}, false, errors.New("a forked job has no issue, no parent and no linked jobs to start later")
+		return record.Job{}, false, errors.New("a forked job has no issue, no parent and no linked jobs to start later")
 	}
 	runsOn, err := runnerv1.NormalizeLabels(request.RunsOn)
 	if err != nil {
-		return Job{}, false, fmt.Errorf("runs_on: %w", err)
+		return record.Job{}, false, fmt.Errorf("runs_on: %w", err)
 	}
 	encodedOptions, err := contract.EncodeAgentOptions(request.AgentOptions)
 	if err != nil {
-		return Job{}, false, err
+		return record.Job{}, false, err
 	}
 	encodedVars, err := encodeVars(request.Vars)
 	if err != nil {
-		return Job{}, false, err
+		return record.Job{}, false, err
 	}
 	if eval && !request.Later.IsZero() {
-		return Job{}, false, errors.New("an eval job starts no linked job")
+		return record.Job{}, false, errors.New("an eval job starts no linked job")
 	}
 	encodedLater, err := encodeLater(request.Later)
 	if err != nil {
-		return Job{}, false, err
+		return record.Job{}, false, err
 	}
 	id, err := database.RandomHex(8)
 	if err != nil {
-		return Job{}, false, err
+		return record.Job{}, false, err
 	}
 	id = "j_" + id
 	traceID := ""
 	if s.tracing {
 		if traceID, err = database.RandomHex(16); err != nil {
-			return Job{}, false, err
+			return record.Job{}, false, err
 		}
 	}
-	var job Job
+	var job record.Job
 	created := false
 	err = s.inTx(ctx, func(tx transaction) error {
 		existing, err := findExistingJob(ctx, tx, request)
@@ -149,7 +116,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			job = existing
 			return nil
 		}
-		if !errors.Is(err, ErrNotFound) {
+		if !errors.Is(err, record.ErrNotFound) {
 			return err
 		}
 		now := s.now()
@@ -195,12 +162,12 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 		}); err != nil {
 			return err
 		}
-		if err = insertEntry(ctx, tx, id, EntryRequest, request.CreatedBy, request.Body, request.SourceKey, now); err != nil {
+		if err = insertEntry(ctx, tx, id, record.EntryRequest, request.CreatedBy, request.Body, request.SourceKey, now); err != nil {
 			return err
 		}
 		greeting := "Working on this as job " + id + "."
 		if request.IssueNumber != 0 {
-			if err = insertEntry(ctx, tx, id, EntryMessage, authorJidoka, greeting, "", now); err != nil {
+			if err = insertEntry(ctx, tx, id, record.EntryMessage, authorJidoka, greeting, "", now); err != nil {
 				return err
 			}
 		}
@@ -218,14 +185,14 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 		// it through jobs.Decide, so creation, which is not an event Decide takes, does it here.
 		var owed []outbound
 		if request.IssueNumber != 0 {
-			owed = append(owed, outbound{kind: DeliverMessage, payload: IssueMessage{Repo: request.Repo, Number: request.IssueNumber, Body: greeting}})
+			owed = append(owed, outbound{kind: record.DeliverMessage, payload: record.IssueMessage{Repo: request.Repo, Number: request.IssueNumber, Body: greeting}})
 		}
-		started, err := trackerMessage(ctx, tx, Job{ID: id, Source: request.Source, Origin: origin, Repo: request.Repo}, jobs.MilestoneStarted, 0, "")
+		started, err := trackerMessage(ctx, tx, record.Job{ID: id, Source: request.Source, Origin: origin, Repo: request.Repo}, jobs.MilestoneStarted, 0, "")
 		if err != nil {
 			return err
 		}
 		if started != nil {
-			owed = append(owed, outbound{kind: DeliverTracker, payload: started})
+			owed = append(owed, outbound{kind: record.DeliverTracker, payload: started})
 		}
 		if err = writeOutbox(ctx, tx, id, owed, now); err != nil {
 			return err
@@ -242,7 +209,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 	return job, created, err
 }
 
-func hasOtherWorkingScheduleJob(ctx context.Context, q queries, job Job) (bool, error) {
+func hasOtherWorkingScheduleJob(ctx context.Context, q queries, job record.Job) (bool, error) {
 	if !job.Automation {
 		return false, nil
 	}
@@ -252,7 +219,7 @@ func hasOtherWorkingScheduleJob(ctx context.Context, q queries, job Job) (bool, 
 	return otherWorking > 0, err
 }
 
-func (s *Store) busy(ctx context.Context, tx transaction, job Job) (bool, error) {
+func (s *Store) busy(ctx context.Context, tx transaction, job record.Job) (bool, error) {
 	if otherWorking, err := hasOtherWorkingScheduleJob(ctx, tx, job); err != nil || otherWorking {
 		return otherWorking, err
 	}
@@ -262,12 +229,12 @@ func (s *Store) busy(ctx context.Context, tx transaction, job Job) (bool, error)
 
 // checkIssueFree reads the same states as the index that allows one active job
 // per issue, through FindActiveIssueJob.
-func checkIssueFree(ctx context.Context, q queries, job Job) error {
+func checkIssueFree(ctx context.Context, q queries, job record.Job) error {
 	if job.IssueNumber == 0 {
 		return nil
 	}
 	holder, err := toJob(q.FindActiveIssueJob(ctx, sqlitedb.FindActiveIssueJobParams{Repo: job.Repo, IssueNumber: int64(job.IssueNumber)}))
-	if errors.Is(err, ErrNotFound) || (err == nil && holder.ID == job.ID) {
+	if errors.Is(err, record.ErrNotFound) || (err == nil && holder.ID == job.ID) {
 		return nil
 	}
 	if err != nil {
@@ -288,15 +255,15 @@ func (s *Store) issueTaken(ctx context.Context, jobID string) error {
 	return jobs.ErrIssueTaken
 }
 
-func (s *Store) JobBySourceKey(ctx context.Context, key string) (Job, error) {
+func (s *Store) JobBySourceKey(ctx context.Context, key string) (record.Job, error) {
 	return jobForSourceKey(ctx, s.pool, key)
 }
 
-func (s *Store) LatestJobBySource(ctx context.Context, source string) (Job, error) {
+func (s *Store) LatestJobBySource(ctx context.Context, source string) (record.Job, error) {
 	return toJob(s.pool.GetLatestSourceJob(ctx, source))
 }
 
-func (s *Store) ActiveJobFor(ctx context.Context, repo string, number int) (Job, error) {
+func (s *Store) ActiveJobFor(ctx context.Context, repo string, number int) (record.Job, error) {
 	return toJob(s.pool.GetActiveNumberJob(ctx, sqlitedb.GetActiveNumberJobParams{
 		Repo: repo, Number: int64(number), Working: string(jobs.Working), Waiting: string(jobs.Waiting), PrReady: string(jobs.PRReady),
 	}))

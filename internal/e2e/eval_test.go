@@ -13,7 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func changingClaude(output string) string {
@@ -183,7 +183,7 @@ func TestAnEvalJobRunsTheHeldOutTestsOfTheJobItReplays(t *testing.T) {
 		t.Fatalf("original = %+v, want its pull request merged", done)
 	}
 
-	start := func(candidate string) (string, jobstore.Job) {
+	start := func(candidate string) (string, record.Job) {
 		t.Helper()
 		started := s.jidokaCLI(t, "eval", "start", "--factory", candidate, original.Id)
 		name := regexp.MustCompile(`Started eval ([0-9a-f]{64}) with 1 eval job:`).FindStringSubmatch(started)
@@ -201,7 +201,7 @@ func TestAnEvalJobRunsTheHeldOutTestsOfTheJobItReplays(t *testing.T) {
 
 	for _, test := range []struct {
 		name, eval, row, total string
-		job                    jobstore.Job
+		job                    record.Job
 	}{
 		{name: "the replay that fixes calc", eval: fixed, job: fixedJob, row: "passed", total: "Held-out tests passed - → 1/1"},
 		{name: "the replay that does not", eval: skipped, job: skippedJob, row: "failed", total: "Held-out tests passed - → 0/1"},

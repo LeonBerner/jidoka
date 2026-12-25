@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -33,7 +33,7 @@ func TestControlPlaneRestartDoesNotDisturbARun(t *testing.T) {
 	if err != nil || len(history) != 1 || history[0].Status != runs.Succeeded || history[0].Report.Summary != "The work needed no change." {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
-	listed, err := s.store.ListJobs(t.Context(), jobstore.JobFilter{})
+	listed, err := s.store.ListJobs(t.Context(), record.JobFilter{})
 	if err != nil || len(listed) != 1 {
 		t.Fatalf("jobs = %+v, err = %v", listed, err)
 	}

@@ -9,13 +9,13 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
-func timedRun(t *testing.T, store fixture, at *time.Time, job jobstore.Job, status runs.State, state jobs.State, waitMinutes, runMinutes int) {
+func timedRun(t *testing.T, store fixture, at *time.Time, job record.Job, status runs.State, state jobs.State, waitMinutes, runMinutes int) {
 	t.Helper()
 	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
@@ -27,7 +27,7 @@ func timedRun(t *testing.T, store fixture, at *time.Time, job jobstore.Job, stat
 	}
 	*at = at.Add(time.Duration(runMinutes) * time.Minute)
 	tokens := int64(10)
-	if _, _, err := store.CompleteRun(t.Context(), jobstore.Completion{RunID: claim.Run.ID, Status: status, Tokens: &tokens}, jobstest.EndedAs(state).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: status, Tokens: &tokens}, jobstest.EndedAs(state).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -75,7 +75,7 @@ func TestStatsSummarisesJobsAndRuns(t *testing.T) {
 	if len(stats.Repos) != 2 || stats.Repos[0].Name != "owner/repo" {
 		t.Fatalf("repos = %+v", stats.Repos)
 	}
-	if len(stats.Sources) != 2 || stats.Sources[0].Name != jobstore.OriginAPI || stats.Sources[0].Total != 2 || stats.Sources[1].Name != "linear" || stats.Sources[1].Done != 1 || *stats.Sources[1].RunMillis != 10*60_000 {
+	if len(stats.Sources) != 2 || stats.Sources[0].Name != record.OriginAPI || stats.Sources[0].Total != 2 || stats.Sources[1].Name != "linear" || stats.Sources[1].Done != 1 || *stats.Sources[1].RunMillis != 10*60_000 {
 		t.Fatalf("sources = %+v", stats.Sources)
 	}
 }
@@ -99,11 +99,11 @@ func TestStatsLeaveAGatePauseOutOfTheSuccessRate(t *testing.T) {
 	if _, err := store.QueueRun(t.Context(), waiting.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, now.Add(time.Hour), func(_ jobstore.Run, candidate jobstore.Job) bool { return candidate.ID == waiting.ID }, nil)
+	claim, err := store.ClaimRun(t.Context(), "runner", []string{"claude"}, now.Add(time.Hour), func(_ record.Run, candidate record.Job) bool { return candidate.ID == waiting.ID }, nil)
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), jobstore.Completion{RunID: claim.Run.ID, Status: runs.Waiting}, jobstest.EndedAs(jobs.Waiting).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: runs.Waiting}, jobstest.EndedAs(jobs.Waiting).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -126,12 +126,12 @@ func TestStatsLeaveAGatePauseOutOfTheSuccessRate(t *testing.T) {
 	}
 }
 
-func runTo(t *testing.T, store fixture, job jobstore.Job, end jobstest.RunEnd, stages ...runnerv1.StageResult) {
+func runTo(t *testing.T, store fixture, job record.Job, end jobstest.RunEnd, stages ...runnerv1.StageResult) {
 	t.Helper()
 	runWithStatus(t, store, job, runs.Succeeded, end, stages...)
 }
 
-func runWithStatus(t *testing.T, store fixture, job jobstore.Job, status runs.State, end jobstest.RunEnd, stages ...runnerv1.StageResult) {
+func runWithStatus(t *testing.T, store fixture, job record.Job, status runs.State, end jobstest.RunEnd, stages ...runnerv1.StageResult) {
 	t.Helper()
 	if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
@@ -148,7 +148,7 @@ func runWithStatus(t *testing.T, store fixture, job jobstore.Job, status runs.St
 			cost = &spent.USD
 		}
 	}
-	if _, _, err := store.CompleteRun(t.Context(), jobstore.Completion{RunID: claim.Run.ID, Status: status, Tokens: &spent.Tokens, Cost: cost, Stages: stages}, end.Ended().Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: claim.Run.ID, Status: status, Tokens: &spent.Tokens, Cost: cost, Stages: stages}, end.Ended().Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -187,7 +187,7 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	}
 	reviewed := clock(11, 0)
 	at = clock(12, 1)
-	if _, _, err := store.SetPRState(ctx, listed[0], jobstore.PRUpdate{Number: 7, State: jobs.PRMerged, At: clock(12, 0), OpenedAt: opened, Reviews: &jobs.Reviews{Count: 2, First: &reviewed}}); err != nil {
+	if _, _, err := store.SetPRState(ctx, listed[0], record.PRUpdate{Number: 7, State: jobs.PRMerged, At: clock(12, 0), OpenedAt: opened, Reviews: &jobs.Reviews{Count: 2, First: &reviewed}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -243,14 +243,14 @@ func TestStatsMeasureTheWayToMergeAndThePeopleItNeeded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var rerunJob jobstore.Job
+	var rerunJob record.Job
 	for _, item := range listed {
 		if item.ID == merged.ID {
 			rerunJob = item
 		}
 	}
 	at = clock(16, 0)
-	if _, _, err := store.SetPRState(ctx, rerunJob, jobstore.PRUpdate{Number: 9, State: jobs.PRMerged, At: clock(16, 0), OpenedAt: opened2, Reviews: &jobs.Reviews{}}); err != nil {
+	if _, _, err := store.SetPRState(ctx, rerunJob, record.PRUpdate{Number: 9, State: jobs.PRMerged, At: clock(16, 0), OpenedAt: opened2, Reviews: &jobs.Reviews{}}); err != nil {
 		t.Fatal(err)
 	}
 	if stats, err = store.insights.Stats(ctx, 7, "", jobs.EveryRepo()); err != nil || stats.Touches.Replies != 0 || stats.Touches.Reruns != 1 || stats.Touches.Reviews != 0 || stats.Touches.PerPR == nil || *stats.Touches.PerPR != 1 {
@@ -398,7 +398,7 @@ func TestStatsComparesModelsAndStepsAndFiltersByRepo(t *testing.T) {
 	}
 	at = at.Add(30 * time.Minute)
 	reviewedAt := at.Add(-10 * time.Minute)
-	if _, _, err := store.SetPRState(ctx, listed[0], jobstore.PRUpdate{Number: 10, State: jobs.PRMerged, At: at, OpenedAt: openedA1, Reviews: &jobs.Reviews{Count: 1, First: &reviewedAt}}); err != nil {
+	if _, _, err := store.SetPRState(ctx, listed[0], record.PRUpdate{Number: 10, State: jobs.PRMerged, At: at, OpenedAt: openedA1, Reviews: &jobs.Reviews{Count: 1, First: &reviewedAt}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -514,7 +514,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	stewardRetry := func(job jobstore.Job, pr int, attempt int, at *time.Time) jobstore.Job {
+	stewardRetry := func(job record.Job, pr int, attempt int, at *time.Time) record.Job {
 		t.Helper()
 		*at = at.Add(time.Minute)
 		storetest.EndRun(t, store.Store, job.ID, jobstest.RunEnd{
@@ -527,7 +527,7 @@ func TestStatsStewardRetriesAndRescued(t *testing.T) {
 			t.Fatal(err)
 		}
 		*at = at.Add(time.Minute)
-		updated, requeued, err := store.StewardRequeue(ctx, listed, jobstore.StewardRequeueRequest{
+		updated, requeued, err := store.StewardRequeue(ctx, listed, record.StewardRequeueRequest{
 			Retry:  jobs.RetryPolicy{Retries: 5},
 			Prompt: "PR Steward fix",
 		})
@@ -635,7 +635,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	createInRepo := func(key, repo string) jobstore.Job {
+	createInRepo := func(key, repo string) record.Job {
 		t.Helper()
 		req := request(key)
 		req.Repo = repo

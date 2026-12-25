@@ -13,6 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/tracker"
@@ -271,8 +272,8 @@ func (p *Poller) replies(ctx context.Context) error {
 	// A run for several replies acts for who wrote the newest.
 	actsFor := map[string]jobs.ActsFor{}
 	for _, reply := range replies {
-		record, err := p.Store.JobBySourceKey(ctx, reply.Key)
-		if errors.Is(err, jobstore.ErrNotFound) {
+		job, err := p.Store.JobBySourceKey(ctx, reply.Key)
+		if errors.Is(err, record.ErrNotFound) {
 			cursor = maxTime(cursor, reply.CreatedAt)
 			continue
 		}
@@ -283,31 +284,31 @@ func (p *Poller) replies(ctx context.Context) error {
 		if _, err := p.Store.JobBySourceKey(ctx, key); err == nil {
 			cursor = maxTime(cursor, reply.CreatedAt)
 			continue
-		} else if !errors.Is(err, jobstore.ErrNotFound) {
+		} else if !errors.Is(err, record.ErrNotFound) {
 			return err
 		}
-		if !reply.CreatedAt.After(record.CreatedAt) {
+		if !reply.CreatedAt.After(job.CreatedAt) {
 			cursor = maxTime(cursor, reply.CreatedAt)
 			continue
 		}
-		sender, refused, err := p.maySend(ctx, reply.Author, access.Request{Repo: record.Repo, Action: "take a reply to a job", Target: record.ID})
+		sender, refused, err := p.maySend(ctx, reply.Author, access.Request{Repo: job.Repo, Action: "take a reply to a job", Target: job.ID})
 		switch {
 		case err != nil:
-			fmt.Fprintf(p.log(), "jidoka: %s reply on job %s waits: %v\n", name, record.ID, err)
+			fmt.Fprintf(p.log(), "jidoka: %s reply on job %s waits: %v\n", name, job.ID, err)
 			cursor = minTime(cursor, reply.CreatedAt.Add(-time.Nanosecond))
 			return p.runReplies(ctx, order, batches, first, actsFor, cursor)
 		case refused != "":
-			fmt.Fprintf(p.log(), "jidoka: %s reply on job %s ignored: %s\n", name, record.ID, refused)
-		case record.State == jobs.Working || record.State == jobs.Waiting:
+			fmt.Fprintf(p.log(), "jidoka: %s reply on job %s ignored: %s\n", name, job.ID, refused)
+		case job.State == jobs.Working || job.State == jobs.Waiting:
 			cursor = minTime(cursor, reply.CreatedAt.Add(-time.Nanosecond))
 			return p.runReplies(ctx, order, batches, first, actsFor, cursor)
 		default:
-			if _, seen := batches[record.ID]; !seen {
-				order = append(order, record.ID)
-				first[record.ID] = reply.CreatedAt
+			if _, seen := batches[job.ID]; !seen {
+				order = append(order, job.ID)
+				first[job.ID] = reply.CreatedAt
 			}
-			actsFor[record.ID] = sender
-			batches[record.ID] = append(batches[record.ID], jobs.Comment{Body: strings.TrimSpace(reply.Body), Key: key})
+			actsFor[job.ID] = sender
+			batches[job.ID] = append(batches[job.ID], jobs.Comment{Body: strings.TrimSpace(reply.Body), Key: key})
 		}
 		cursor = maxTime(cursor, reply.CreatedAt)
 	}
@@ -373,7 +374,7 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 	name := p.Tracker.Name()
 	if _, err := p.Store.JobBySourceKey(ctx, assignment.Key); err == nil {
 		return handledSkipped, nil
-	} else if !errors.Is(err, jobstore.ErrNotFound) {
+	} else if !errors.Is(err, record.ErrNotFound) {
 		return handledLater, err
 	}
 	ignore := func(reason string) {
@@ -583,7 +584,7 @@ func (p *Poller) watch(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	watched := map[string]jobstore.TrackerJob{}
+	watched := map[string]record.TrackerJob{}
 	for _, job := range found {
 		issue, ok := strings.CutPrefix(job.SourceKey, name+":")
 		if !ok || !p.owns(issue) {
@@ -604,7 +605,7 @@ func (p *Poller) owns(issue string) bool {
 	return scope == "" || strings.HasPrefix(issue, scope+"/")
 }
 
-func (p *Poller) cancelMoved(ctx context.Context, watched map[string]jobstore.TrackerJob) error {
+func (p *Poller) cancelMoved(ctx context.Context, watched map[string]record.TrackerJob) error {
 	if len(watched) == 0 {
 		return nil
 	}

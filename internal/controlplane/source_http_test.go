@@ -6,7 +6,7 @@ import (
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func startInTheWebApp(t *testing.T, p *planetest.Plane, key string) *jidokav1.Job {
@@ -17,7 +17,7 @@ func startInTheWebApp(t *testing.T, p *planetest.Plane, key string) *jidokav1.Jo
 func TestAJobStartedWithCurlIsFromTheAPIWithNoLink(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	created := p.StartJob(t, planetest.NewJob("deploy-42"))
-	if created.Source != jobstore.OriginAPI || created.SourceUrl != "" {
+	if created.Source != record.OriginAPI || created.SourceUrl != "" {
 		t.Fatalf("job = %v", created)
 	}
 	if got := p.Job(t, created.Id).Job; got.Source != "api" || got.SourceUrl != "" {
@@ -27,14 +27,14 @@ func TestAJobStartedWithCurlIsFromTheAPIWithNoLink(t *testing.T) {
 
 func TestAJobStartedInTheWebAppIsFromTheWeb(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	if created := startInTheWebApp(t, p, "ui-0123"); created.Source != jobstore.OriginWeb || created.SourceUrl != "" {
+	if created := startInTheWebApp(t, p, "ui-0123"); created.Source != record.OriginWeb || created.SourceUrl != "" {
 		t.Fatalf("job = %v", created)
 	}
 }
 
 func TestAJobFromLinearLinksToItsIssue(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	created, _, err := p.Stores.Jobs.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "linear", Origin: "linear", SourceURL: "https://linear.app/x/issue/ENG-1", Repo: "owner/repo", Title: "Fix", Body: "Fix it", Agent: "default", CreatedBy: "linear", SourceKey: "linear:1"})
+	created, _, err := p.Stores.Jobs.CreateJob(t.Context(), record.NewJob{ActsFor: jobs.ActsForOperator, Source: "linear", Origin: "linear", SourceURL: "https://linear.app/x/issue/ENG-1", Repo: "owner/repo", Title: "Fix", Body: "Fix it", Agent: "default", CreatedBy: "linear", SourceKey: "linear:1"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 var ErrGateUnresumable = errors.New("gate cannot be resumed")
@@ -17,7 +17,7 @@ func unresumable(format string, args ...any) error {
 }
 
 type judgedJob struct {
-	job        jobstore.Job
+	job        record.Job
 	run        string
 	failedStep string
 	factory    *factory.Factory
@@ -79,7 +79,7 @@ func (j judgedJob) stepToSendBack() (string, error) {
 	return step, nil
 }
 
-func sendBackStep(loaded *factory.Factory, job jobstore.Job) string {
+func sendBackStep(loaded *factory.Factory, job record.Job) string {
 	if job.State != jobs.Waiting || job.Gate == nil {
 		return ""
 	}
@@ -87,7 +87,7 @@ func sendBackStep(loaded *factory.Factory, job jobstore.Job) string {
 	return pipeline.SendBackTo[job.Gate.Step]
 }
 
-func errNoSendBack(job jobstore.Job) error {
+func errNoSendBack(job record.Job) error {
 	return unresumable("pipeline %q has no step to send the job back to; set send_back_to on its gate, or deny the gate", job.Agent)
 }
 

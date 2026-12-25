@@ -14,7 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -33,18 +33,18 @@ func (g *githubPRs) find(_ context.Context, _ forge.RepoRef, _, _ string) (*forg
 	return &pr, nil
 }
 
-func jobWithOpenPR(t *testing.T) (*engine.Engine, *githubPRs, jobstore.Job) {
+func jobWithOpenPR(t *testing.T) (*engine.Engine, *githubPRs, record.Job) {
 	t.Helper()
 	e := newEngine(t)
 	github := &githubPRs{pr: forge.PR{Number: 42}}
 	fakeForge(e).FindPRFunc = github.find
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	prReady(t, e, job)
 	github.calls = 0
 	return e, github, job
 }
 
-func jobOf(t *testing.T, e *engine.Engine, id string) jobstore.Job {
+func jobOf(t *testing.T, e *engine.Engine, id string) record.Job {
 	t.Helper()
 	job, err := e.Store.Job(t.Context(), id)
 	if err != nil {
@@ -154,7 +154,7 @@ func TestAPRMergedByTheRunRecordsItsReviews(t *testing.T) {
 		return &forge.PR{Number: 42, Merged: true, ChangedAt: time.Now().UTC(), OpenedAt: opened}, nil
 	}
 	fakeForge(e).SetReviews("owner/repo", 42, reviewsAt(opened)...)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	complete(t, e, request.RunID, succeed("no_change", "Merged"))
 	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
@@ -322,12 +322,12 @@ func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *test
 func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
-		setup func(t *testing.T, e *engine.Engine, pull *forgetest.Pull, job jobstore.Job)
+		setup func(t *testing.T, e *engine.Engine, pull *forgetest.Pull, job record.Job)
 		want  jobs.State
 	}{
 		{
 			name: "failed",
-			setup: func(t *testing.T, e *engine.Engine, pull *forgetest.Pull, job jobstore.Job) {
+			setup: func(t *testing.T, e *engine.Engine, pull *forgetest.Pull, job record.Job) {
 				pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
 				checkPRs(t, e)
 				if got := jobOf(t, e, job.ID); got.State != jobs.Failed {
@@ -338,7 +338,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 		},
 		{
 			name: "cancelled",
-			setup: func(t *testing.T, e *engine.Engine, _ *forgetest.Pull, job jobstore.Job) {
+			setup: func(t *testing.T, e *engine.Engine, _ *forgetest.Pull, job record.Job) {
 				if _, err := e.Store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 					t.Fatal(err)
 				}

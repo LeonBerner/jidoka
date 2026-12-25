@@ -75,7 +75,9 @@ func checkTestPackages(graph map[string][]string) []string {
 	return problems
 }
 
+// With from set, a libraryRule limits only those packages. Without it, it limits all but only.
 type libraryRule struct {
+	from      []string
 	libraries []string
 	only      []string
 	why       string
@@ -89,7 +91,7 @@ func checkLibraries(libraries map[string][]string, rule libraryRule) []string {
 	}
 	sort.Strings(packages)
 	for _, from := range packages {
-		if matchesAny(rule.only, from) {
+		if matchesAny(rule.only, from) || rule.from != nil && !matchesAny(rule.from, from) {
 			continue
 		}
 		for _, to := range libraries[from] {

@@ -9,16 +9,17 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
 type linked struct {
 	run     string
-	step    []Trigger
-	onMerge []Trigger
+	step    []record.Trigger
+	onMerge []record.Trigger
 }
 
-func (s *Store) decide(ctx context.Context, tx transaction, job Job, event jobs.Event, with linked, now time.Time) (Job, error) {
+func (s *Store) decide(ctx context.Context, tx transaction, job record.Job, event jobs.Event, with linked, now time.Time) (record.Job, error) {
 	next, effects, err := jobs.Decide(job.Job, event, now)
 	if err != nil {
 		return job, err
@@ -30,7 +31,7 @@ func (s *Store) decide(ctx context.Context, tx transaction, job Job, event jobs.
 }
 
 // The outbox rows come after the event, so that its seq is part of their keys.
-func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.Job, effects []jobs.Effect, with linked, now time.Time) error {
+func (s *Store) record(ctx context.Context, tx transaction, job record.Job, next jobs.Job, effects []jobs.Effect, with linked, now time.Time) error {
 	var logged *jobs.Append
 	var owed []outbound
 	for i, effect := range effects {
@@ -39,20 +40,20 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 		case jobs.Append:
 			logged = &effect
 		case jobs.Post:
-			err = insertEntry(ctx, tx, job.ID, EntryMessage, authorJidoka, effect.Body, "", now)
+			err = insertEntry(ctx, tx, job.ID, record.EntryMessage, authorJidoka, effect.Body, "", now)
 			if job.IssueNumber != 0 {
-				owed = append(owed, outbound{effect: i, kind: DeliverMessage, payload: IssueMessage{Repo: job.Repo, Number: job.IssueNumber, Body: effect.Body}})
+				owed = append(owed, outbound{effect: i, kind: record.DeliverMessage, payload: record.IssueMessage{Repo: job.Repo, Number: job.IssueNumber, Body: effect.Body}})
 			}
 		case jobs.PRComment:
 			if job.PRNumber != 0 {
-				owed = append(owed, outbound{effect: i, kind: DeliverMessage, payload: IssueMessage{Repo: job.Repo, Number: job.PRNumber, Body: effect.Body}})
+				owed = append(owed, outbound{effect: i, kind: record.DeliverMessage, payload: record.IssueMessage{Repo: job.Repo, Number: job.PRNumber, Body: effect.Body}})
 			}
 		case jobs.Report:
-			err = insertEntry(ctx, tx, job.ID, EntryReport, job.Agent, effect.Body, "", now)
+			err = insertEntry(ctx, tx, job.ID, record.EntryReport, job.Agent, effect.Body, "", now)
 		case jobs.Note:
-			err = insertEntry(ctx, tx, job.ID, EntryComment, effect.By, effect.Comment.Body, effect.Comment.Key, now)
+			err = insertEntry(ctx, tx, job.ID, record.EntryComment, effect.By, effect.Comment.Body, effect.Comment.Key, now)
 		case jobs.Prompt:
-			err = insertEntry(ctx, tx, job.ID, EntryCI, authorJidoka, effect.Body, "", now)
+			err = insertEntry(ctx, tx, job.ID, record.EntryCI, authorJidoka, effect.Body, "", now)
 		case jobs.StopRuns:
 			err = stopRuns(ctx, tx, job.ID, now)
 		case jobs.DropCheckpoints:
@@ -73,24 +74,24 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 					err = errors.New("a trigger needs a source key and a pipeline")
 					break
 				}
-				owed = append(owed, outbound{effect: i, kind: DeliverTrigger, key: trigger.SourceKey, payload: trigger})
+				owed = append(owed, outbound{effect: i, kind: record.DeliverTrigger, key: trigger.SourceKey, payload: trigger})
 			}
 		case jobs.Tell:
-			var message *TrackerMessage
+			var message *record.TrackerMessage
 			if message, err = trackerMessage(ctx, tx, job, effect.Milestone, effect.PR, effect.Text); err == nil && message != nil {
-				owed = append(owed, outbound{effect: i, kind: DeliverTracker, payload: message})
+				owed = append(owed, outbound{effect: i, kind: record.DeliverTracker, payload: message})
 			}
 		case jobs.Trace:
-			message, key := TraceMessage{TraceID: job.TraceID, Run: effect.Run}, ""
+			message, key := record.TraceMessage{TraceID: job.TraceID, Run: effect.Run}, ""
 			if effect.Run == "" {
 				message.State, message.At = next.State, now
 			} else {
 				// A run ends once, so its subtree is owed once, whether or not its job took the end.
-				key = job.ID + ":" + DeliverTrace + ":" + effect.Run
+				key = job.ID + ":" + record.DeliverTrace + ":" + effect.Run
 			}
-			owed = append(owed, outbound{effect: i, kind: DeliverTrace, key: key, payload: message})
+			owed = append(owed, outbound{effect: i, kind: record.DeliverTrace, key: key, payload: message})
 		case jobs.Notify:
-			owed = append(owed, outbound{effect: i, kind: DeliverWebhook, payload: notice(job, next, effect.Reason)})
+			owed = append(owed, outbound{effect: i, kind: record.DeliverWebhook, payload: notice(job, next, effect.Reason)})
 		case jobs.RecordTouch:
 			err = tx.InsertTouch(ctx, sqlitedb.InsertTouchParams{JobID: job.ID, Kind: string(effect.Touch), Author: effect.By, At: database.Stamp(now)})
 		case jobs.ForgetTouches:
@@ -121,12 +122,12 @@ func (s *Store) record(ctx context.Context, tx transaction, job Job, next jobs.J
 	return writeOutbox(ctx, tx, job.ID, owed, now)
 }
 
-func (s *Store) Cancel(ctx context.Context, jobID, by string) (Job, error) {
-	return s.applyLocked(ctx, jobID, s.now(), func(transaction, Job) (jobs.Event, error) { return jobs.Cancel{By: by}, nil })
+func (s *Store) Cancel(ctx context.Context, jobID, by string) (record.Job, error) {
+	return s.applyLocked(ctx, jobID, s.now(), func(transaction, record.Job) (jobs.Event, error) { return jobs.Cancel{By: by}, nil })
 }
 
-func (s *Store) applyLocked(ctx context.Context, jobID string, now time.Time, eventFor func(transaction, Job) (jobs.Event, error)) (Job, error) {
-	var job Job
+func (s *Store) applyLocked(ctx context.Context, jobID string, now time.Time, eventFor func(transaction, record.Job) (jobs.Event, error)) (record.Job, error) {
+	var job record.Job
 	err := s.inTx(ctx, func(tx transaction) error {
 		var err error
 		if job, err = loadJobForUpdate(ctx, tx, jobID); err != nil {
@@ -140,7 +141,7 @@ func (s *Store) applyLocked(ctx context.Context, jobID string, now time.Time, ev
 		return err
 	})
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
 	return job, nil
 }
@@ -150,8 +151,8 @@ func (s *Store) CannotRun(ctx context.Context, jobID, reason string) error {
 	return err
 }
 
-func (s *Store) applyAt(ctx context.Context, jobID string, event jobs.Event, now time.Time) (Job, bool, error) {
-	job, err := s.applyLocked(ctx, jobID, now, func(transaction, Job) (jobs.Event, error) { return event, nil })
+func (s *Store) applyAt(ctx context.Context, jobID string, event jobs.Event, now time.Time) (record.Job, bool, error) {
+	job, err := s.applyLocked(ctx, jobID, now, func(transaction, record.Job) (jobs.Event, error) { return event, nil })
 	var illegal *jobs.IllegalError
 	if errors.As(err, &illegal) {
 		current, err := s.Job(ctx, jobID)

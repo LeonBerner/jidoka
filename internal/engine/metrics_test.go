@@ -16,7 +16,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/metrics"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
@@ -104,7 +104,7 @@ func (r *recorded) wantCounts(t *testing.T, want map[string]int) {
 func TestARunThatFailsAStepAndIsRetriedIsCountedOnceForEachReport(t *testing.T) {
 	e, meter := measuredEngine(t)
 	factoryOf(e).Pipelines["default"] = retryingPipeline("default", factory.Retry{RunFailed: every(1, 0)})
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	started := time.Now()
 	input, output := int64(1200), int64(300)
 	failed := runnerv1.Completion{State: string(runs.Failed), Error: "exit status 1", Stages: []runnerv1.StageResult{
@@ -153,7 +153,7 @@ func TestALostRunIsCountedAsARetryOfItsJob(t *testing.T) {
 	e, meter := measuredEngine(t)
 	now := time.Now()
 	e.Store.SetClock(func() time.Time { return now.Add(-engine.LeaseDuration - time.Minute) })
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	assignRun(t, e)
 	e.Store.SetClock(time.Now)
 	expireLeases(t, e)
@@ -168,7 +168,7 @@ func TestAWaitAtAGateIsObservedWhenItEnds(t *testing.T) {
 	e, meter := measuredEngine(t)
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	e.Store.SetClock(func() time.Time { return now })
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	waitAtGates(t, e, map[string]jobs.Pause{job.ID: {Step: "approve", Message: "Go?", Timeout: time.Hour}})
 	if got := meter.observed["jidoka_gate_wait_seconds{default,timed_out}"]; len(got) != 0 {
 		t.Fatalf("a wait that goes on was observed: %v", got)
@@ -199,7 +199,7 @@ func TestPipelinesBeyondTheBoundAreCountedAsOther(t *testing.T) {
 		factoryOf(e).Pipelines[name] = retryingPipeline(name, factory.Retry{})
 	}
 	for _, name := range names {
-		newJob(t, e, jobstore.NewJob{Agent: name, Title: name})
+		newJob(t, e, record.NewJob{Agent: name, Title: name})
 		complete(t, e, assignRun(t, e).RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit status 1"})
 	}
 	meter.wantCounts(t, map[string]int{
@@ -216,7 +216,7 @@ func TestAClaimRecordsHowLongItsRunWaited(t *testing.T) {
 	e, meter := measuredEngine(t)
 	queuedAt := time.Now()
 	e.Store.SetClock(func() time.Time { return queuedAt })
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	queueRuns(t, e)
 	e.Store.SetClock(func() time.Time { return queuedAt.Add(90 * time.Second) })
 	assignRun(t, e)
@@ -230,7 +230,7 @@ func TestALostRunIsCountedByTheProcessThatEndsIt(t *testing.T) {
 	e, meter := measuredEngine(t)
 	now := time.Now()
 	e.Store.SetClock(func() time.Time { return now.Add(-engine.LeaseDuration - time.Minute) })
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	assignRun(t, e)
 	e.Store.SetClock(time.Now)
 	expireLeases(t, e)

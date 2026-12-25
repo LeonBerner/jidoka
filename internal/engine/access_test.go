@@ -15,7 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
@@ -57,11 +57,11 @@ var (
 
 var alice = jobs.ActsForUser("u-alice")
 
-func guarded(t *testing.T, e *engine.Engine) (*fakeAccess, jobstore.Job) {
+func guarded(t *testing.T, e *engine.Engine) (*fakeAccess, record.Job) {
 	t.Helper()
 	may := &fakeAccess{}
 	e.Access = may
-	return may, newJob(t, e, jobstore.NewJob{ActsFor: alice})
+	return may, newJob(t, e, record.NewJob{ActsFor: alice})
 }
 
 func TestASignalIsRefusedForWhoMayNotWrite(t *testing.T) {
@@ -255,7 +255,7 @@ func TestAGateIsNotApprovedForAHeadNobodyCanRead(t *testing.T) {
 	}
 }
 
-func waitingForApproval(t *testing.T) (*engine.Engine, jobstore.Job) {
+func waitingForApproval(t *testing.T) (*engine.Engine, record.Job) {
 	t.Helper()
 	e := newEngine(t)
 	withPR(e)
@@ -264,7 +264,7 @@ func waitingForApproval(t *testing.T) (*engine.Engine, jobstore.Job) {
 		{Name: "approve-spec", Gate: &runnerv1.Gate{Message: "Build this?", TimeoutMillis: time.Hour.Milliseconds()}},
 		{Name: "implement", Run: "true"},
 	}}
-	job := newJob(t, e, jobstore.NewJob{ActsFor: alice})
+	job := newJob(t, e, record.NewJob{ActsFor: alice})
 	run := assignRun(t, e)
 	complete(t, e, run.RunID, runnerv1.Completion{
 		State: string(runs.Waiting), GateStep: "approve-spec",
@@ -296,10 +296,10 @@ func TestAChildJobStartsAsItsParentsStarter(t *testing.T) {
 			e.Store.SetClock(func() time.Time { return now })
 			may, job := guarded(t, e)
 			attempts := 0
-			e.Trigger = func(ctx context.Context, request jobstore.Trigger) (jobstore.Job, bool, error) {
+			e.Trigger = func(ctx context.Context, request record.Trigger) (record.Job, bool, error) {
 				attempts++
-				return e.Start(ctx, jobstore.NewJob{
-					Source: jobstore.OriginTrigger, Origin: jobstore.OriginTrigger, Repo: request.Repo, Title: "Child", Body: "B", Agent: "default",
+				return e.Start(ctx, record.NewJob{
+					Source: record.OriginTrigger, Origin: record.OriginTrigger, Repo: request.Repo, Title: "Child", Body: "B", Agent: "default",
 					CreatedBy: "alice", SourceKey: request.SourceKey, ParentJobID: request.ParentJobID, ActsFor: request.ActsFor,
 				})
 			}
@@ -345,7 +345,7 @@ func TestARunNamesWhoStartedItsJob(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
 			e.Access = &fakeAccess{credits: test.credits, creditErr: test.err}
-			job := newJob(t, e, jobstore.NewJob{ActsFor: alice, Origin: jobstore.OriginWeb})
+			job := newJob(t, e, record.NewJob{ActsFor: alice, Origin: record.OriginWeb})
 			first := assignRun(t, e)
 			if got := first.StartedBy; (got == nil) != (test.want == nil) || got != nil && *got != *test.want {
 				t.Fatalf("started by = %+v, want %+v", got, test.want)

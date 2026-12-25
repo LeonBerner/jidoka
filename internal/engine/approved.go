@@ -9,7 +9,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -54,7 +54,7 @@ func GateTriggers(pipeline factory.Pipeline, checkpoint *runnerv1.Checkpoint) []
 
 // changedSinceGate stops a step between the gate and the trigger from changing
 // what a person approved.
-func (e *Engine) changedSinceGate(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run jobstore.Run, reported runnerv1.TriggerRequest) (*refusedTrigger, error) {
+func (e *Engine) changedSinceGate(ctx context.Context, fac *factory.Factory, parent record.Job, run record.Run, reported runnerv1.TriggerRequest) (*refusedTrigger, error) {
 	if run.ResumeFromStep == "" || run.CheckpointRunID == "" {
 		return nil, nil
 	}
@@ -63,7 +63,7 @@ func (e *Engine) changedSinceGate(ctx context.Context, fac *factory.Factory, par
 		return nil, nil
 	}
 	checkpoint, err := e.Store.RunCheckpoint(ctx, run.CheckpointRunID)
-	if errors.Is(err, jobstore.ErrNotFound) {
+	if errors.Is(err, record.ErrNotFound) {
 		return &refusedTrigger{step: reported.Step, reason: "Jidoka no longer has the checkpoint this run resumed from, so it cannot tell whether a gate approved these jobs"}, nil
 	}
 	if err != nil {

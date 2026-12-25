@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -49,7 +50,7 @@ func TestAdminExportEventsWritesEachEventAsOneLine(t *testing.T) {
 	db, store := openJobs(t, dbPath)
 	var ids []string
 	for _, key := range []string{"cli:first", "cli:second"} {
-		job, _, err := store.CreateJob(t.Context(), jobstore.NewJob{
+		job, _, err := store.CreateJob(t.Context(), record.NewJob{
 			Source: "api", Repo: "owner/repo", Title: "Fix it", Body: "Fix it", Agent: "default", CreatedBy: "alice", SourceKey: key,
 		})
 		if err != nil {

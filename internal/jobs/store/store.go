@@ -5,30 +5,17 @@ package jobstore
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 const (
-	EntryRequest = "request"
-	EntryComment = "comment"
-	EntryReview  = "review"
-	EntryCI      = "ci"
-	EntryReport  = "report"
-	EntryMessage = "message"
-
 	authorJidoka = jobs.Actor
 
 	sourceSchedulePrefix = "schedule:"
-)
-
-var (
-	ErrNotFound          = errors.New("not found")
-	ErrInvalidResumeStep = errors.New("invalid resume step")
-	ErrInvalidBudget     = errors.New("invalid budget")
 )
 
 type Store struct {
@@ -39,7 +26,7 @@ type Store struct {
 	onChange func(job, run string)
 	onOutput func(job, run string)
 	tracing  bool
-	observer Observer
+	observer record.Observer
 }
 
 func New(db *database.DB) *Store {

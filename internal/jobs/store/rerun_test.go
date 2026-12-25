@@ -8,6 +8,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -26,10 +27,10 @@ func TestRerunReopensAnEndedJob(t *testing.T) {
 	}
 	entries, _ := store.Entries(t.Context(), job.ID)
 	last := entries[len(entries)-1]
-	if last.Kind != EntryComment || last.Author != "alice" {
+	if last.Kind != record.EntryComment || last.Author != "alice" {
 		t.Fatalf("entry = %+v", last)
 	}
-	if _, err := store.Rerun(t.Context(), "j_missing", "alice", ""); err != ErrNotFound {
+	if _, err := store.Rerun(t.Context(), "j_missing", "alice", ""); err != record.ErrNotFound {
 		t.Fatalf("missing: err = %v", err)
 	}
 }
@@ -57,7 +58,7 @@ func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 	if stop, err := store.RenewLease(t.Context(), old.ID, time.Now().Add(time.Minute)); err != nil || !stop {
 		t.Fatalf("revived: stop = %v, err = %v", stop, err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: old.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.PRReady).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: old.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.PRReady).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := store.Job(t.Context(), job.ID); got.State != jobs.Working {
@@ -75,7 +76,7 @@ func TestRerunWaitsForTheCancelledRunToEnd(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: old.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: old.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Rerun(t.Context(), job.ID, "alice", "")
@@ -97,7 +98,7 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 	job := createJob(t, store, "api:reply-merged")
 	run := claimRun(t, store, job).Run
 	merged := time.Now().Add(-time.Hour)
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: run.ID, Status: runs.Succeeded}, jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "merged"}, PR: &jobs.PR{Number: 7, Merged: true, ChangedAt: merged}}, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: run.ID, Status: runs.Succeeded}, jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "merged"}, PR: &jobs.PR{Number: 7, Merged: true, ChangedAt: merged}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Rerun(t.Context(), job.ID, "alice", "")
@@ -108,7 +109,7 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 		t.Fatalf("stale pull request: number = %d, previous = %d, merged_at = %v, state = %q", again.PRNumber, again.PreviousPRNumber, again.MergedAt, again.PRState)
 	}
 	second := claimRun(t, store, again).Run
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: second.ID, Status: runs.Failed}, failedWith("boom").Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: second.ID, Status: runs.Failed}, failedWith("boom").Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	third, err := store.Rerun(t.Context(), job.ID, "alice", "")
@@ -124,7 +125,7 @@ func TestReplyToAnOpenPullRequestKeepsIt(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:reply-open")
 	run := claimRun(t, store, job).Run
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAsPR(jobs.PRReady, 7).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAsPR(jobs.PRReady, 7).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Rename it."}})
@@ -136,7 +137,7 @@ func TestReplyToAnOpenPullRequestKeepsIt(t *testing.T) {
 	}
 }
 
-func issueJobs(t *testing.T, store *Store, held jobs.State, other bool) (a, b Job) {
+func issueJobs(t *testing.T, store *Store, held jobs.State, other bool) (a, b record.Job) {
 	t.Helper()
 	first := request("api:issue-a")
 	first.IssueNumber = 42
@@ -163,10 +164,12 @@ func issueJobs(t *testing.T, store *Store, held jobs.State, other bool) (a, b Jo
 }
 
 func TestRunAgainRefusesWhenAnotherJobHoldsTheIssue(t *testing.T) {
-	again := map[string]func(*Store, string) (Job, error){
-		"rerun":     func(s *Store, id string) (Job, error) { return s.Rerun(t.Context(), id, "alice", "") },
-		"from step": func(s *Store, id string) (Job, error) { return s.RerunFromStep(t.Context(), id, "alice", "", "build") },
-		"reply": func(s *Store, id string) (Job, error) {
+	again := map[string]func(*Store, string) (record.Job, error){
+		"rerun": func(s *Store, id string) (record.Job, error) { return s.Rerun(t.Context(), id, "alice", "") },
+		"from step": func(s *Store, id string) (record.Job, error) {
+			return s.RerunFromStep(t.Context(), id, "alice", "", "build")
+		},
+		"reply": func(s *Store, id string) (record.Job, error) {
 			return s.Reply(t.Context(), id, "alice", "", []jobs.Comment{{Body: "again"}})
 		},
 	}

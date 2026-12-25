@@ -9,12 +9,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
-func newIssueJob(t *testing.T, e *engine.Engine) jobstore.Job {
+func newIssueJob(t *testing.T, e *engine.Engine) record.Job {
 	t.Helper()
-	return newJob(t, e, jobstore.NewJob{Source: "github", IssueNumber: 3, SourceKey: "github:comment:1"})
+	return newJob(t, e, record.NewJob{Source: "github", IssueNumber: 3, SourceKey: "github:comment:1"})
 }
 
 func withPR(e *engine.Engine) {
@@ -23,7 +23,7 @@ func withPR(e *engine.Engine) {
 	}
 }
 
-func prReady(t *testing.T, e *engine.Engine, job jobstore.Job) {
+func prReady(t *testing.T, e *engine.Engine, job record.Job) {
 	t.Helper()
 	request := assignRun(t, e)
 	complete(t, e, request.RunID, succeed("pr_ready", "Opened"))
@@ -40,7 +40,7 @@ func messages(t *testing.T, e *engine.Engine, id string) []string {
 	}
 	bodies := []string{}
 	for _, entry := range entries {
-		if entry.Kind == jobstore.EntryMessage {
+		if entry.Kind == record.EntryMessage {
 			bodies = append(bodies, entry.Body)
 		}
 	}
@@ -65,7 +65,7 @@ func TestFirstPRPostsTheLinkOnce(t *testing.T) {
 func TestFirstPRWithNoIssuePostsNoLink(t *testing.T) {
 	e := newEngine(t)
 	withPR(e)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	prReady(t, e, job)
 	if all := messages(t, e, job.ID); len(all) != 0 {
 		t.Fatalf("messages = %q", all)
@@ -75,7 +75,7 @@ func TestFirstPRWithNoIssuePostsNoLink(t *testing.T) {
 func TestAReplyDuringARunStartsTheNextRunOnceItEnds(t *testing.T) {
 	e := newEngine(t)
 	withPR(e)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	if _, err := e.Store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Also this"}}); err != nil {
 		t.Fatal(err)
@@ -90,9 +90,9 @@ func TestAReplyDuringARunStartsTheNextRunOnceItEnds(t *testing.T) {
 }
 
 func TestCancelFromEveryActiveStateStopsWorkAndKeepsThePR(t *testing.T) {
-	for name, setup := range map[string]func(*testing.T, *engine.Engine, jobstore.Job) string{
-		"working": func(t *testing.T, e *engine.Engine, _ jobstore.Job) string { return assignRun(t, e).RunID },
-		"pr ready": func(t *testing.T, e *engine.Engine, job jobstore.Job) string {
+	for name, setup := range map[string]func(*testing.T, *engine.Engine, record.Job) string{
+		"working": func(t *testing.T, e *engine.Engine, _ record.Job) string { return assignRun(t, e).RunID },
+		"pr ready": func(t *testing.T, e *engine.Engine, job record.Job) string {
 			prReady(t, e, job)
 			return ""
 		},
@@ -100,7 +100,7 @@ func TestCancelFromEveryActiveStateStopsWorkAndKeepsThePR(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e := newEngine(t)
 			withPR(e)
-			job := newJob(t, e, jobstore.NewJob{})
+			job := newJob(t, e, record.NewJob{})
 			running := setup(t, e, job)
 			if _, err := e.Store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 				t.Fatal(err)

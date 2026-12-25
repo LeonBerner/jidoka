@@ -9,18 +9,18 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func TestHideTriggerErrors(t *testing.T) {
 	const hidden = "Jidoka could not start a linked job in a repository that it cannot show you"
-	deliveries := []jobstore.Delivery{
-		{ID: 1, Kind: jobstore.DeliverTrigger, LastError: "open failed", Payload: json.RawMessage(`{"repo":"acme/open"}`)},
-		{ID: 2, Kind: jobstore.DeliverTrigger, LastError: "secret failed", Payload: json.RawMessage(`{"repo":"acme/secret"}`)},
-		{ID: 3, Kind: jobstore.DeliverTrigger, LastError: "secret failed again", Payload: json.RawMessage(`{"repo":"acme/secret"}`)},
-		{ID: 4, Kind: jobstore.DeliverTrigger, LastError: "damaged", Payload: json.RawMessage(`{"repo":7}`)},
-		{ID: 5, Kind: jobstore.DeliverTrigger, Payload: json.RawMessage(`{"repo":"acme/waits"}`)},
-		{ID: 6, Kind: jobstore.DeliverMessage, LastError: "refused", Payload: json.RawMessage(`{}`)},
+	deliveries := []record.Delivery{
+		{ID: 1, Kind: record.DeliverTrigger, LastError: "open failed", Payload: json.RawMessage(`{"repo":"acme/open"}`)},
+		{ID: 2, Kind: record.DeliverTrigger, LastError: "secret failed", Payload: json.RawMessage(`{"repo":"acme/secret"}`)},
+		{ID: 3, Kind: record.DeliverTrigger, LastError: "secret failed again", Payload: json.RawMessage(`{"repo":"acme/secret"}`)},
+		{ID: 4, Kind: record.DeliverTrigger, LastError: "damaged", Payload: json.RawMessage(`{"repo":7}`)},
+		{ID: 5, Kind: record.DeliverTrigger, Payload: json.RawMessage(`{"repo":"acme/waits"}`)},
+		{ID: 6, Kind: record.DeliverMessage, LastError: "refused", Payload: json.RawMessage(`{}`)},
 	}
 	for _, c := range []struct {
 		name string

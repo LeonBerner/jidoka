@@ -12,7 +12,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 type candidate string
@@ -39,16 +39,16 @@ func newEvalClock(t *testing.T) *evalClock {
 	return c
 }
 
-func (c *evalClock) replay(t *testing.T, hash string, original jobstore.Job) jobstore.Job {
+func (c *evalClock) replay(t *testing.T, hash string, original record.Job) record.Job {
 	t.Helper()
 	return c.trial(t, hash, original, 1)
 }
 
-func (c *evalClock) trial(t *testing.T, hash string, original jobstore.Job, trial int) jobstore.Job {
+func (c *evalClock) trial(t *testing.T, hash string, original record.Job, trial int) record.Job {
 	t.Helper()
 	c.at = c.at.Add(time.Minute)
-	replay, _, err := c.store.CreateJob(t.Context(), jobstore.NewJob{
-		Source: jobstore.OriginEval, Repo: "owner/repo", Title: "Title", Body: "Do the work", Agent: "default", CreatedBy: "bob",
+	replay, _, err := c.store.CreateJob(t.Context(), record.NewJob{
+		Source: record.OriginEval, Repo: "owner/repo", Title: "Title", Body: "Do the work", Agent: "default", CreatedBy: "bob",
 		SourceKey: fmt.Sprintf("eval:%s:%s:%d", hash, original.ID, trial), ReplayOf: original.ID, Trial: trial, Snapshot: candidate(hash), BaseSHA: evalBase,
 	})
 	if err != nil {
@@ -73,7 +73,7 @@ func (c *evalClock) run(t *testing.T, jobID string, took time.Duration, tokens i
 	t.Helper()
 	runID := c.start(t, jobID)
 	c.at = c.at.Add(took)
-	completion := jobstore.Completion{RunID: runID, Status: ended.Status, Tokens: &tokens, Cost: cost, Change: change}
+	completion := record.Completion{RunID: runID, Status: ended.Status, Tokens: &tokens, Cost: cost, Change: change}
 	if _, _, err := c.store.CompleteRun(t.Context(), completion, ended.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func (c *evalClock) judged(t *testing.T, jobID string, holdout *runnerv1.Holdout
 	t.Helper()
 	runID := c.start(t, jobID)
 	c.at = c.at.Add(time.Minute)
-	completion := jobstore.Completion{RunID: runID, Status: ended.Status, Holdout: holdout}
+	completion := record.Completion{RunID: runID, Status: ended.Status, Holdout: holdout}
 	if _, _, err := c.store.CompleteRun(t.Context(), completion, ended.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func (c *evalClock) stewardRuns(t *testing.T, jobID string, took time.Duration, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := c.store.StewardRequeue(t.Context(), listed, jobstore.StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2}, Prompt: "Fix the failing check."}); err != nil || !ok {
+	if _, ok, err := c.store.StewardRequeue(t.Context(), listed, record.StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2}, Prompt: "Fix the failing check."}); err != nil || !ok {
 		t.Fatalf("requeued = %v, err = %v", ok, err)
 	}
 	c.run(t, jobID, took, tokens, cost, nil, jobstest.RunEnd{State: jobs.Done, PRNumber: 7, MergeGate: &held}.Ended())

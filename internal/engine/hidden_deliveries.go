@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 const hiddenTriggerError = "Jidoka could not start a linked job in a repository that it cannot show you"
@@ -13,14 +13,14 @@ const hiddenTriggerError = "Jidoka could not start a linked job in a repository 
 // HideTriggerErrors replaces the error of each trigger whose repository
 // readable does not let through, because the error names the repository and
 // whoever it acts for.
-func HideTriggerErrors(ctx context.Context, deliveries []jobstore.Delivery, readable func(ctx context.Context, repos []string) (jobs.Repos, error)) ([]jobstore.Delivery, error) {
+func HideTriggerErrors(ctx context.Context, deliveries []record.Delivery, readable func(ctx context.Context, repos []string) (jobs.Repos, error)) ([]record.Delivery, error) {
 	repoOf := make(map[int64]string)
 	var repos []string
 	for _, delivery := range deliveries {
-		if delivery.Kind != jobstore.DeliverTrigger || delivery.LastError == "" {
+		if delivery.Kind != record.DeliverTrigger || delivery.LastError == "" {
 			continue
 		}
-		var trigger jobstore.Trigger
+		var trigger record.Trigger
 		if delivery.Decode(&trigger) != nil {
 			trigger.Repo = ""
 		}

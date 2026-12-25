@@ -8,7 +8,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func planningPipeline() factory.Pipeline {
@@ -53,9 +53,9 @@ func TestAPullRequestOfWorkAcrossRepositoriesNeverClosesItsIssue(t *testing.T) {
 			setForges(e, fake.Forges())
 			e.PublicURL = "https://jidoka.example.com/"
 			factoryOf(e).Pipelines["plan"] = planningPipeline()
-			planner := newJob(t, e, jobstore.NewJob{Repo: "acme/home", IssueNumber: 12, Agent: "plan"})
-			child := newJob(t, e, jobstore.NewJob{Repo: "acme/storefront", ParentJobID: planner.ID, Source: "trigger", SourceKey: "trigger:1"})
-			grandchild := newJob(t, e, jobstore.NewJob{Repo: test.projectRepo, ParentJobID: child.ID, Source: "trigger", SourceKey: "trigger:2"})
+			planner := newJob(t, e, record.NewJob{Repo: "acme/home", IssueNumber: 12, Agent: "plan"})
+			child := newJob(t, e, record.NewJob{Repo: "acme/storefront", ParentJobID: planner.ID, Source: "trigger", SourceKey: "trigger:1"})
+			grandchild := newJob(t, e, record.NewJob{Repo: test.projectRepo, ParentJobID: child.ID, Source: "trigger", SourceKey: "trigger:2"})
 
 			sent := runsOf(t, e)
 			request, planned := sent[grandchild.ID], sent[planner.ID]
@@ -102,7 +102,7 @@ func TestAnEvalJobGetsNoLinkToItself(t *testing.T) {
 func TestAJobThatPlansNothingClosesItsIssue(t *testing.T) {
 	e := newEngine(t)
 	fakeForge(e)
-	newJob(t, e, jobstore.NewJob{Repo: "acme/home", IssueNumber: 12})
+	newJob(t, e, record.NewJob{Repo: "acme/home", IssueNumber: 12})
 	if request := assignRun(t, e); request.Issue != "#12" || request.PartOf != "" || request.ParentJobURL != "" {
 		t.Fatalf("links = issue %q, part of %q, parent %q", request.Issue, request.PartOf, request.ParentJobURL)
 	}

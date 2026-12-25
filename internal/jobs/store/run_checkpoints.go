@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
@@ -16,7 +17,7 @@ import (
 func (s *Store) RunPatch(ctx context.Context, runID string) ([]byte, error) {
 	body, err := s.pool.GetPatch(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
+		return nil, record.ErrNotFound
 	}
 	return body, err
 }
@@ -24,7 +25,7 @@ func (s *Store) RunPatch(ctx context.Context, runID string) ([]byte, error) {
 func checkpointOf(ctx context.Context, q queries, runID string) (*runnerv1.Checkpoint, error) {
 	row, err := q.GetCheckpoint(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, ErrNotFound
+		return nil, record.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
@@ -68,7 +69,7 @@ func latestCheckpoint(ctx context.Context, q queries, jobID string) (resumable, 
 		return resumable{}, false, nil
 	}
 	cp, err := checkpointOf(ctx, q, latest.ID)
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, record.ErrNotFound) {
 		return resumable{}, false, nil
 	}
 	if err != nil {

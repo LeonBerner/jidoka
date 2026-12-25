@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -29,7 +29,7 @@ func sayHello(t *testing.T, e *engine.Engine, runner string, hello runnerv1.Hell
 func occupy(t *testing.T, e *engine.Engine, runner string, hello runnerv1.Hello) {
 	t.Helper()
 	sayHello(t, e, runner, hello)
-	held := newJob(t, e, jobstore.NewJob{Source: "held by " + runner})
+	held := newJob(t, e, record.NewJob{Source: "held by " + runner})
 	advance(t, e, held.ID)
 	if request, err := e.Assign(t.Context(), runner, hello); err != nil || request == nil || request.JobID != held.ID {
 		t.Fatalf("%s took %+v (err %v), want the run of %s", runner, request, err, held.ID)
@@ -38,7 +38,7 @@ func occupy(t *testing.T, e *engine.Engine, runner string, hello runnerv1.Hello)
 
 func waitingJob(t *testing.T, e *engine.Engine) string {
 	t.Helper()
-	job := newJob(t, e, jobstore.NewJob{Source: "waiting"})
+	job := newJob(t, e, record.NewJob{Source: "waiting"})
 	advance(t, e, job.ID)
 	return job.ID
 }
@@ -122,7 +122,7 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 			pipeline.Steps[1].Run = "jidoka agent implement"
 			factoryOf(e).Pipelines["default"] = pipeline
 			judgedPull(e)
-			job := newJob(t, e, jobstore.NewJob{Source: "judged"})
+			job := newJob(t, e, record.NewJob{Source: "judged"})
 			opened(t, e, assignRun(t, e))
 			advance(t, e, job.ID)
 			if run := queuedRun(t, e, job.ID); run.Head != "sha1" {
@@ -152,15 +152,15 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 			hello.Slots = 2
 			occupy(t, e, "runner-1", hello)
 			return waitingJob(t, e)
-		}, []engine.WaitReason{engine.ProjectCap{jobstore.PlaceWait{Repo: "owner/repo", Cap: 1, Held: 1}}}},
+		}, []engine.WaitReason{engine.ProjectCap{record.PlaceWait{Repo: "owner/repo", Cap: 1, Held: 1}}}},
 		{"its project is at its cap and every runner is busy", func(t *testing.T, e *engine.Engine) string {
 			capAt(e, 1)
 			occupy(t, e, "runner-1", stepsRunner())
 			return waitingJob(t, e)
-		}, []engine.WaitReason{engine.ProjectCap{jobstore.PlaceWait{Repo: "owner/repo", Cap: 1, Held: 1}}, engine.RunnersBusy{Runners: []string{"runner-1"}}}},
+		}, []engine.WaitReason{engine.ProjectCap{record.PlaceWait{Repo: "owner/repo", Cap: 1, Held: 1}}, engine.RunnersBusy{Runners: []string{"runner-1"}}}},
 		{"it waits out the backoff of its retry", func(t *testing.T, e *engine.Engine) string {
 			factoryOf(e).Pipelines["default"] = retryingPipeline("default", factory.Retry{RunFailed: every(1, time.Minute)})
-			job := newJob(t, e, jobstore.NewJob{Source: "retried"})
+			job := newJob(t, e, record.NewJob{Source: "retried"})
 			failRun(t, e, assignRun(t, e))
 			sayHello(t, e, "runner-1", stepsRunner())
 			return job.ID

@@ -20,7 +20,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -94,18 +94,18 @@ func deliverOn(t *testing.T, e *engine.Engine, ctx context.Context) {
 	}
 }
 
-func notices(t *testing.T, e *engine.Engine, jobID string) []jobstore.Notice {
+func notices(t *testing.T, e *engine.Engine, jobID string) []record.Notice {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var notices []jobstore.Notice
+	var notices []record.Notice
 	for _, row := range rows {
-		if row.Kind != jobstore.DeliverWebhook {
+		if row.Kind != record.DeliverWebhook {
 			continue
 		}
-		var notice jobstore.Notice
+		var notice record.Notice
 		if err := row.Decode(&notice); err != nil {
 			t.Fatal(err)
 		}
@@ -114,9 +114,9 @@ func notices(t *testing.T, e *engine.Engine, jobID string) []jobstore.Notice {
 	return notices
 }
 
-func newPrivateJob(t *testing.T, e *engine.Engine, title string) jobstore.Job {
+func newPrivateJob(t *testing.T, e *engine.Engine, title string) record.Job {
 	t.Helper()
-	return newJob(t, e, jobstore.NewJob{Title: title, Body: "SECRET_PROMPT_QUESTION_TEXT private_code_snippet()"})
+	return newJob(t, e, record.NewJob{Title: title, Body: "SECRET_PROMPT_QUESTION_TEXT private_code_snippet()"})
 }
 
 func TestWebhookNotifiesOnPRReadyAndFailedWithoutPrivateOutput(t *testing.T) {
@@ -568,15 +568,15 @@ func TestAFailingWebhookIsLoggedAndRetriedAndNeverFailsTheJob(t *testing.T) {
 	})
 }
 
-func webhookRow(t *testing.T, e *engine.Engine, jobID string) jobstore.Delivery {
+func webhookRow(t *testing.T, e *engine.Engine, jobID string) record.Delivery {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var found []jobstore.Delivery
+	var found []record.Delivery
 	for _, row := range rows {
-		if row.Kind == jobstore.DeliverWebhook {
+		if row.Kind == record.DeliverWebhook {
 			found = append(found, row)
 		}
 	}

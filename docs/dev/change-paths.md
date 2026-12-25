@@ -17,13 +17,14 @@ changes. A **lifecycle** field, such as `awaits_merge`, changes when `jobs.Decid
 2. Change `internal/jobs/store/queries/shared.sql`. A field that is set at creation goes in `InsertJob`,
    and a lifecycle field goes in `SaveJob`.
 3. Run `just generate`.
-4. Change `internal/jobs/store/job.go`: the field, and `toJob`, which reads the row. For a lifecycle
-   field, also change the function that fills `SaveJobParams`.
+4. Add a field that is set at creation to `Job` in `internal/jobs/record/job.go`. Change
+   `internal/jobs/store/job.go`: `toJob`, which reads the row, and for a lifecycle field also the
+   function that fills `SaveJobParams`.
 
 ### Set it at creation
 
-1. Add the field to `NewJob` in `internal/jobs/store/intake.go`, and put it in the insert and in the
-   `Created` event.
+1. Add the field to `NewJob` in `internal/jobs/record/job.go`. Put it in the insert and in the
+   `Created` event in `internal/jobs/store/intake.go`.
 2. Set it at each place in `internal/sources` that makes a `NewJob`. These are `Run` in `run.go`,
    `eval.go`, `schedule.go`, and `Assign` in `intake.go` for a job from an issue. No test fails for a
    place that you miss.

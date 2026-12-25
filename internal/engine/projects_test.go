@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func asHome(e *engine.Engine) (*forgetest.Forge, *[][]string) {
@@ -44,7 +44,7 @@ func readNames(read []runnerv1.ReadRepository) []string {
 func TestARunInAHomeReadsItsProjectsWithOneTokenForEachOwner(t *testing.T) {
 	e := newEngine(t)
 	_, asked := asHome(e)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	run := assignRun(t, e)
 	acme := "reads acme/payments acme/storefront"
 	want := []runnerv1.ReadRepository{
@@ -113,7 +113,7 @@ func TestAProjectJidokaGetsNoTokenForIsLeftOutAlone(t *testing.T) {
 		}
 		return "reads " + repos[0].String(), nil
 	}
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	run := assignRun(t, e)
 	if names := readNames(run.Read); !slices.Equal(names, []string{"acme/storefront", "tools/cli"}) || run.Read[0].Token != "reads acme/storefront" {
 		t.Fatalf("read = %+v", run.Read)
@@ -127,7 +127,7 @@ func TestAForgeWithNoStepTokensLeavesTheProjectsToTheRunnersToken(t *testing.T) 
 	e := newEngine(t)
 	fake, _ := asHome(e)
 	fake.StepTokenFunc, fake.ReadTokenFunc = nil, nil
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	run := assignRun(t, e)
 	if len(run.Read) != 3 || run.Unreadable != nil || slices.ContainsFunc(run.Read, func(each runnerv1.ReadRepository) bool { return each.Token != "" }) {
 		t.Fatalf("read = %+v, unreadable = %v", run.Read, run.Unreadable)
@@ -137,7 +137,7 @@ func TestAForgeWithNoStepTokensLeavesTheProjectsToTheRunnersToken(t *testing.T) 
 func TestAnOrdinaryJobInAProjectReadsNoOtherProject(t *testing.T) {
 	e := newEngine(t)
 	asHome(e)
-	newJob(t, e, jobstore.NewJob{Repo: "acme/storefront"})
+	newJob(t, e, record.NewJob{Repo: "acme/storefront"})
 	if run := assignRun(t, e); !slices.Equal(readNames(run.Read), []string{"owner/repo"}) || run.Unreadable != nil || run.Siblings != nil {
 		t.Fatalf("read = %+v, unreadable = %v, siblings = %+v, want only the home", run.Read, run.Unreadable, run.Siblings)
 	}
@@ -146,7 +146,7 @@ func TestAnOrdinaryJobInAProjectReadsNoOtherProject(t *testing.T) {
 func TestAnEvalJobAndAMergeGateRunReadNoProjects(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
 	fake, _ := asHome(e)
-	original := newJob(t, e, jobstore.NewJob{})
+	original := newJob(t, e, record.NewJob{})
 	first := assignRun(t, e)
 	if len(first.Read) != 3 {
 		t.Fatalf("the original job reads %+v", first.Read)
@@ -156,7 +156,7 @@ func TestAnEvalJobAndAMergeGateRunReadNoProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replay := newJob(t, e, jobstore.NewJob{Source: jobstore.OriginEval, SourceKey: "eval:projects", ParentJobID: original.ID, Snapshot: candidate.Snapshot, BaseSHA: evalBase, ReplayOf: original.ID, Trial: 1})
+	replay := newJob(t, e, record.NewJob{Source: record.OriginEval, SourceKey: "eval:projects", ParentJobID: original.ID, Snapshot: candidate.Snapshot, BaseSHA: evalBase, ReplayOf: original.ID, Trial: 1})
 	fake.SetPR("owner/repo", replay.Branch(), &forge.PR{Number: 42})
 	fake.SetPull("owner/repo", &forgetest.Pull{PR: forge.PullRequest{Number: 42, State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"}})
 	run := assignRun(t, e)
@@ -176,13 +176,13 @@ func TestOnlyALinkedJobOfWorkInAHomeReadsItsSiblings(t *testing.T) {
 	e := newMergingEngine(t)
 	asHome(e)
 	judgedPull(e)
-	planner := newJob(t, e, jobstore.NewJob{Title: "Plan"})
-	child := newJob(t, e, jobstore.NewJob{Repo: "acme/storefront", ParentJobID: planner.ID, Title: "Show the currency"})
-	sibling := newJob(t, e, jobstore.NewJob{Repo: "acme/payments", ParentJobID: planner.ID, Title: "Return the currency"})
-	later := newJob(t, e, jobstore.NewJob{Repo: "tools/cli", ParentJobID: sibling.ID, Title: "Print the currency"})
-	ordinary := newJob(t, e, jobstore.NewJob{Repo: "acme/storefront", Title: "Alone"})
-	outside := newJob(t, e, jobstore.NewJob{Repo: "owner/elsewhere", Title: "Plan elsewhere"})
-	elsewhere := newJob(t, e, jobstore.NewJob{Repo: "acme/storefront", ParentJobID: outside.ID, Title: "Linked elsewhere"})
+	planner := newJob(t, e, record.NewJob{Title: "Plan"})
+	child := newJob(t, e, record.NewJob{Repo: "acme/storefront", ParentJobID: planner.ID, Title: "Show the currency"})
+	sibling := newJob(t, e, record.NewJob{Repo: "acme/payments", ParentJobID: planner.ID, Title: "Return the currency"})
+	later := newJob(t, e, record.NewJob{Repo: "tools/cli", ParentJobID: sibling.ID, Title: "Print the currency"})
+	ordinary := newJob(t, e, record.NewJob{Repo: "acme/storefront", Title: "Alone"})
+	outside := newJob(t, e, record.NewJob{Repo: "owner/elsewhere", Title: "Plan elsewhere"})
+	elsewhere := newJob(t, e, record.NewJob{Repo: "acme/storefront", ParentJobID: outside.ID, Title: "Linked elsewhere"})
 	sent := runsOf(t, e)
 
 	run := sent[child.ID]
@@ -223,9 +223,9 @@ func TestALinkedJobSeesNoSiblingInAProjectItMayNotRead(t *testing.T) {
 	asHome(e)
 	may, planner := guarded(t, e)
 	may.reads = []string{"acme/payments"}
-	child := newJob(t, e, jobstore.NewJob{Repo: "acme/storefront", ParentJobID: planner.ID, ActsFor: alice, Title: "Show the currency"})
-	sibling := newJob(t, e, jobstore.NewJob{Repo: "acme/payments", ParentJobID: planner.ID, ActsFor: alice, Title: "Return the currency"})
-	newJob(t, e, jobstore.NewJob{Repo: "tools/cli", ParentJobID: sibling.ID, ActsFor: alice, Title: "Print the currency"})
+	child := newJob(t, e, record.NewJob{Repo: "acme/storefront", ParentJobID: planner.ID, ActsFor: alice, Title: "Show the currency"})
+	sibling := newJob(t, e, record.NewJob{Repo: "acme/payments", ParentJobID: planner.ID, ActsFor: alice, Title: "Return the currency"})
+	newJob(t, e, record.NewJob{Repo: "tools/cli", ParentJobID: sibling.ID, ActsFor: alice, Title: "Print the currency"})
 	if run := runsOf(t, e)[child.ID]; len(run.Siblings) != 1 || run.Siblings[0].JobID != sibling.ID || !slices.Equal(run.Unreadable, []string{"tools/cli"}) {
 		t.Fatalf("siblings = %+v, unreadable = %v; want only the one in acme/payments", run.Siblings, run.Unreadable)
 	}

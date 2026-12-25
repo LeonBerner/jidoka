@@ -10,6 +10,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func TestAPRResultFromBeforeARerunIsIgnored(t *testing.T) {
@@ -32,7 +33,7 @@ func TestAPRResultFromBeforeARerunIsIgnored(t *testing.T) {
 	if _, _, err := store.apply(ctx, job.ID, jobstest.EndedAsPR(jobs.PRReady, 8)); err != nil {
 		t.Fatal(err)
 	}
-	if _, same, err := store.SetPRState(ctx, listed[0], PRUpdate{Number: 7, State: jobs.PRMerged, At: now}); err != nil || same {
+	if _, same, err := store.SetPRState(ctx, listed[0], record.PRUpdate{Number: 7, State: jobs.PRMerged, At: now}); err != nil || same {
 		t.Fatalf("same = %v, err = %v", same, err)
 	}
 	got, err := store.Job(ctx, job.ID)
@@ -61,7 +62,7 @@ func TestALookAtChecksFromBeforeARerunIsIgnored(t *testing.T) {
 	if _, _, err := store.apply(ctx, job.ID, jobstest.EndedAsPR(jobs.PRReady, 8)); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.SetShipping(ctx, listed[0], Shipped{Merged: true, At: now, Message: "Merged"}); err != nil {
+	if _, _, err := store.SetShipping(ctx, listed[0], record.Shipped{Merged: true, At: now, Message: "Merged"}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.Job(ctx, job.ID)
@@ -73,14 +74,14 @@ func TestALookAtChecksFromBeforeARerunIsIgnored(t *testing.T) {
 func TestSetShippingKeepsTheWatchOrEndsTheJob(t *testing.T) {
 	ctx := context.Background()
 	for name, test := range map[string]struct {
-		shipped Shipped
+		shipped record.Shipped
 		state   jobs.State
 		keep    string
 	}{
-		"waiting": {Shipped{Shipping: `{"updates":1}`}, jobs.PRReady, `{"updates":1}`},
-		"left":    {Shipped{Message: "Left open"}, jobs.PRReady, ""},
-		"merged":  {Shipped{Merged: true, At: time.Now(), Message: "Merged"}, jobs.Done, ""},
-		"failed":  {Shipped{Failed: true, Message: "Failed"}, jobs.Failed, ""},
+		"waiting": {record.Shipped{Shipping: `{"updates":1}`}, jobs.PRReady, `{"updates":1}`},
+		"left":    {record.Shipped{Message: "Left open"}, jobs.PRReady, ""},
+		"merged":  {record.Shipped{Merged: true, At: time.Now(), Message: "Merged"}, jobs.Done, ""},
+		"failed":  {record.Shipped{Failed: true, Message: "Failed"}, jobs.Failed, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			store := openStore(t)
@@ -119,11 +120,11 @@ func TestSetPRStateReturnsTheJobAsItNowStands(t *testing.T) {
 	if err != nil || len(listed) != 1 {
 		t.Fatalf("listed = %+v, err = %v", listed, err)
 	}
-	current, same, err := store.SetPRState(ctx, listed[0], PRUpdate{Number: 8, State: jobs.PROpen, At: now.Add(time.Minute)})
+	current, same, err := store.SetPRState(ctx, listed[0], record.PRUpdate{Number: 8, State: jobs.PROpen, At: now.Add(time.Minute)})
 	if err != nil || !same || current.PRNumber != 8 || current.PRStateAt == nil || !current.PRStateAt.Equal(now.Add(time.Minute)) {
 		t.Fatalf("current = %+v, same = %v, err = %v", current, same, err)
 	}
-	if _, _, err := store.SetShipping(ctx, current, Shipped{Shipping: `{"updates":1}`}); err != nil {
+	if _, _, err := store.SetShipping(ctx, current, record.Shipped{Shipping: `{"updates":1}`}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := store.Job(ctx, job.ID); err != nil || got.Shipping != `{"updates":1}` {
@@ -168,12 +169,12 @@ func TestMergeGateVerdictsPersistAcrossLevelsAndClearOnRerun(t *testing.T) {
 				t.Fatalf("Job() = %+v, want %s/%s/%q", got, tc.decision, tc.risk, tc.reason)
 			}
 
-			listed, err := store.ListJobs(ctx, JobFilter{})
+			listed, err := store.ListJobs(ctx, record.JobFilter{})
 			if err != nil || len(listed) != 1 || listed[0].MergeGateDecision != tc.decision || listed[0].MergeGateRisk != tc.risk || listed[0].MergeGateReason != tc.reason {
 				t.Fatalf("ListJobs() = %+v, err = %v", listed, err)
 			}
 
-			if _, _, err := store.SetShipping(ctx, got, Shipped{Merged: true, At: now.Add(time.Minute), Message: "Merged"}); err != nil {
+			if _, _, err := store.SetShipping(ctx, got, record.Shipped{Merged: true, At: now.Add(time.Minute), Message: "Merged"}); err != nil {
 				t.Fatal(err)
 			}
 			merged, err := store.Job(ctx, job.ID)
@@ -222,7 +223,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	}
 
 	now = now.Add(time.Minute)
-	updated, requeued, err := store.StewardRequeue(ctx, listed, StewardRequeueRequest{
+	updated, requeued, err := store.StewardRequeue(ctx, listed, record.StewardRequeueRequest{
 		Retry:  jobs.RetryPolicy{Retries: 2, Backoff: time.Minute},
 		Prompt: `PR Steward (attempt 1/2): check "test" failed.`,
 	})
@@ -240,7 +241,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
 	last := entries[len(entries)-1]
-	if last.Kind != EntryCI || last.Author != "jidoka" || last.Body != `PR Steward (attempt 1/2): check "test" failed.` {
+	if last.Kind != record.EntryCI || last.Author != "jidoka" || last.Body != `PR Steward (attempt 1/2): check "test" failed.` {
 		t.Fatalf("last entry = %+v", last)
 	}
 
@@ -274,7 +275,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	}
 
 	now = now.Add(time.Minute)
-	updated, requeued, err = store.StewardRequeue(ctx, listed, StewardRequeueRequest{
+	updated, requeued, err = store.StewardRequeue(ctx, listed, record.StewardRequeueRequest{
 		Retry:  jobs.RetryPolicy{Retries: 2},
 		Prompt: `PR Steward (attempt 2/2): check "test" failed.`,
 	})
@@ -294,7 +295,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, requeued, err = store.StewardRequeue(ctx, listed, StewardRequeueRequest{
+	_, requeued, err = store.StewardRequeue(ctx, listed, record.StewardRequeueRequest{
 		Retry:  jobs.RetryPolicy{Retries: 2},
 		Prompt: "should not requeue",
 	})
@@ -303,7 +304,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 	}
 
 	now = now.Add(time.Minute)
-	if _, _, err := store.SetShipping(ctx, listed, Shipped{Merged: true, At: now, Message: "Merged"}); err != nil {
+	if _, _, err := store.SetShipping(ctx, listed, record.Shipped{Merged: true, At: now, Message: "Merged"}); err != nil {
 		t.Fatal(err)
 	}
 	if touches, err := store.TouchesOf(ctx, []string{job.ID}); err != nil || len(touches) != 0 {
@@ -339,7 +340,7 @@ func TestStewardRequeueIgnoresStaleGeneration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, requeued, err := store.StewardRequeue(ctx, listed, StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2}, Prompt: "stale"})
+	_, requeued, err := store.StewardRequeue(ctx, listed, record.StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2}, Prompt: "stale"})
 	if err != nil || requeued {
 		t.Fatalf("stale generation: requeued = %v, err = %v", requeued, err)
 	}
@@ -382,7 +383,7 @@ func TestStewardRequeueDefersOnScheduleContention(t *testing.T) {
 	}
 
 	now = now.Add(time.Minute)
-	deferred, requeued, err := store.StewardRequeue(ctx, listed, StewardRequeueRequest{
+	deferred, requeued, err := store.StewardRequeue(ctx, listed, record.StewardRequeueRequest{
 		Retry:  jobs.RetryPolicy{Retries: 2},
 		Prompt: `PR Steward (attempt 1/2): check "test" failed.`,
 	})
@@ -401,7 +402,7 @@ func TestStewardRequeueDefersOnScheduleContention(t *testing.T) {
 		t.Fatal(err)
 	}
 	now = now.Add(time.Minute)
-	updated, requeued, err := store.StewardRequeue(ctx, listed, StewardRequeueRequest{
+	updated, requeued, err := store.StewardRequeue(ctx, listed, record.StewardRequeueRequest{
 		Retry:  jobs.RetryPolicy{Retries: 2},
 		Prompt: `PR Steward (attempt 1/2): check "test" failed.`,
 	})
@@ -412,7 +413,7 @@ func TestStewardRequeueDefersOnScheduleContention(t *testing.T) {
 		t.Fatalf("updated = %+v", updated)
 	}
 	entries, err = store.Entries(ctx, first.ID)
-	if err != nil || len(entries) != 2 || entries[1].Kind != EntryCI {
+	if err != nil || len(entries) != 2 || entries[1].Kind != record.EntryCI {
 		t.Fatalf("entries after successful StewardRequeue = %+v, err=%v", entries, err)
 	}
 }
@@ -422,7 +423,7 @@ func TestJobsWithOpenPRsIncludesFailedAndCancelledOpenPRs(t *testing.T) {
 	store := openStore(t)
 	now := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return now })
-	nextJob := func(key string) Job {
+	nextJob := func(key string) record.Job {
 		now = now.Add(time.Second)
 		return createJob(t, store, key)
 	}
@@ -440,7 +441,7 @@ func TestJobsWithOpenPRsIncludesFailedAndCancelledOpenPRs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.SetShipping(ctx, failedListed, Shipped{Failed: true, Message: "check failed"}); err != nil {
+	if _, _, err := store.SetShipping(ctx, failedListed, record.Shipped{Failed: true, Message: "check failed"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -499,7 +500,7 @@ func TestJobsWithOpenPRsIncludesFailedAndCancelledOpenPRs(t *testing.T) {
 		}
 	}
 
-	for _, created := range []Job{prReady, failedOpen, failedUnset, cancelledOpen, failedNoPR, cancelledNoPR, workingWithPR, doneMerged} {
+	for _, created := range []record.Job{prReady, failedOpen, failedUnset, cancelledOpen, failedNoPR, cancelledNoPR, workingWithPR, doneMerged} {
 		job, err := store.Job(ctx, created.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -537,7 +538,7 @@ func TestSetPRStateReconcilesFailedAndCancelledJobs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := store.SetShipping(ctx, ready, Shipped{Failed: true, Message: "CI failed"}); err != nil {
+		if _, _, err := store.SetShipping(ctx, ready, record.Shipped{Failed: true, Message: "CI failed"}); err != nil {
 			t.Fatal(err)
 		}
 
@@ -549,7 +550,7 @@ func TestSetPRStateReconcilesFailedAndCancelledJobs(t *testing.T) {
 		opened := now.Add(-2 * time.Hour)
 		reviewed := now.Add(-time.Hour)
 		merged := now.Add(30 * time.Minute)
-		updated, same, err := store.SetPRState(ctx, open[0], PRUpdate{
+		updated, same, err := store.SetPRState(ctx, open[0], record.PRUpdate{
 			Number:   710,
 			State:    jobs.PRMerged,
 			At:       merged,
@@ -585,7 +586,7 @@ func TestSetPRStateReconcilesFailedAndCancelledJobs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := store.SetShipping(ctx, ready, Shipped{Failed: true, Message: "CI failed"}); err != nil {
+		if _, _, err := store.SetShipping(ctx, ready, record.Shipped{Failed: true, Message: "CI failed"}); err != nil {
 			t.Fatal(err)
 		}
 
@@ -595,7 +596,7 @@ func TestSetPRStateReconcilesFailedAndCancelledJobs(t *testing.T) {
 		}
 
 		closed := now.Add(15 * time.Minute)
-		updated, same, err := store.SetPRState(ctx, open[0], PRUpdate{Number: 65, State: jobs.PRClosed, At: closed})
+		updated, same, err := store.SetPRState(ctx, open[0], record.PRUpdate{Number: 65, State: jobs.PRClosed, At: closed})
 		if err != nil || !same {
 			t.Fatalf("SetPRState: same = %v, err = %v", same, err)
 		}
@@ -606,7 +607,7 @@ func TestSetPRStateReconcilesFailedAndCancelledJobs(t *testing.T) {
 		if err != nil || len(remaining) != 0 {
 			t.Fatalf("remaining = %+v, err = %v", remaining, err)
 		}
-		if _, same, err := store.SetPRState(ctx, open[0], PRUpdate{Number: 65, State: jobs.PRClosed, At: closed}); err != nil || same {
+		if _, same, err := store.SetPRState(ctx, open[0], record.PRUpdate{Number: 65, State: jobs.PRClosed, At: closed}); err != nil || same {
 			t.Fatalf("repeat SetPRState: same = %v, err = %v", same, err)
 		}
 	})
@@ -634,7 +635,7 @@ func TestSetPRStateReconcilesFailedAndCancelledJobs(t *testing.T) {
 			}
 
 			at := now.Add(20 * time.Minute)
-			updated, same, err := store.SetPRState(ctx, open[0], PRUpdate{Number: 77, State: prState, At: at})
+			updated, same, err := store.SetPRState(ctx, open[0], record.PRUpdate{Number: 77, State: prState, At: at})
 			if err != nil || !same {
 				t.Fatalf("SetPRState: same = %v, err = %v", same, err)
 			}
@@ -668,7 +669,7 @@ func TestSetPRStateReconcilesFailedAndCancelledJobs(t *testing.T) {
 		if _, err := store.Cancel(ctx, job.ID, "alice"); err != nil {
 			t.Fatal(err)
 		}
-		got, same, err := store.SetPRState(ctx, open[0], PRUpdate{Number: 88, State: jobs.PROpen, At: now.Add(time.Minute)})
+		got, same, err := store.SetPRState(ctx, open[0], record.PRUpdate{Number: 88, State: jobs.PROpen, At: now.Add(time.Minute)})
 		if err != nil || same || got.State != jobs.Cancelled {
 			t.Fatalf("got = %+v, same = %v, err = %v", got, same, err)
 		}
@@ -680,7 +681,7 @@ func TestJobsOfPRsFindsTheJobsThatRecordedAPullRequest(t *testing.T) {
 	ctx := t.Context()
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { now = now.Add(time.Minute); return now })
-	opened := func(key, repo string, number int) Job {
+	opened := func(key, repo string, number int) record.Job {
 		t.Helper()
 		asked := request(key)
 		asked.Repo = repo

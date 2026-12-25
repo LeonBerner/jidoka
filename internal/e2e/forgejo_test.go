@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 const forgejoToken = "fixture-forgejo"
@@ -155,7 +155,7 @@ forges:
 	number := server.AddIssue(app, issue)
 	server.Label(issue, "alice", "jidoka", false, time.Now().UTC())
 	key := "forgejo:forgejo.test/owner/app#" + strconv.Itoa(number)
-	var job jobstore.Job
+	var job record.Job
 	eventually(t, "a job for the labelled issue", func() bool {
 		found, err := s.store.JobBySourceKey(t.Context(), key)
 		job = found

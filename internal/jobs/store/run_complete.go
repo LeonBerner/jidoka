@@ -7,32 +7,15 @@ import (
 	"errors"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-type Completion struct {
-	RunID  string
-	Status runs.State
-
-	Report     *runnerv1.Report
-	Tokens     *int64
-	Cost       *float64
-	Stages     []runnerv1.StageResult
-	Patch      []byte
-	FailedStep string
-	Checkpoint *runnerv1.Checkpoint
-	Change     *runnerv1.Change
-	Route      *runnerv1.Route
-	Reviews    []runnerv1.Review
-	Holdout    *runnerv1.Holdout
-}
-
 func jobOfRun(ctx context.Context, tx transaction, runID string) (string, error) {
 	jobID, err := tx.GetRunJob(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
+		return "", record.ErrNotFound
 	}
 	return jobID, err
 }
@@ -44,13 +27,13 @@ func jobOfRun(ctx context.Context, tx transaction, runID string) (string, error)
 func lockRunning(ctx context.Context, tx transaction, runID string) (runs.Run, error) {
 	row, err := tx.LockRun(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return runs.Run{}, ErrNotFound
+		return runs.Run{}, record.ErrNotFound
 	}
 	if err != nil {
 		return runs.Run{}, err
 	}
 	if runs.State(row.Status) != runs.Running {
-		return runs.Run{}, ErrNotActive
+		return runs.Run{}, record.ErrNotActive
 	}
 	return runs.Run{State: runs.Running, CancelRequested: row.CancelRequestedAt.Valid}, nil
 }
@@ -58,7 +41,7 @@ func lockRunning(ctx context.Context, tx transaction, runID string) (runs.Run, e
 // The caller of finishRun holds the run from lockRunning, and decided the status
 // the run ends in, which is c.Status. It returns ErrNotActive when the run
 // stopped running meanwhile.
-func finishRun(ctx context.Context, tx transaction, c Completion, now time.Time) error {
+func finishRun(ctx context.Context, tx transaction, c record.Completion, now time.Time) error {
 	var report sql.NullString
 	if c.Report != nil {
 		body, err := json.Marshal(c.Report)
@@ -109,7 +92,7 @@ func finishRun(ctx context.Context, tx transaction, c Completion, now time.Time)
 		return err
 	}
 	if finished == 0 {
-		return ErrNotActive
+		return record.ErrNotActive
 	}
 	if len(c.Patch) > 0 {
 		if err = tx.InsertPatch(ctx, sqlitedb.InsertPatchParams{Run: c.RunID, Body: c.Patch}); err != nil {

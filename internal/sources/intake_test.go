@@ -16,6 +16,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -50,11 +51,11 @@ func TestAssignFromIssueReadsIt(t *testing.T) {
 	if err != nil || !created || job.IssueNumber != 5 || job.Title != "Broken login" || job.Repo != "owner/repo" {
 		t.Fatalf("job = %+v, created = %v, err = %v", job, created, err)
 	}
-	if job.Origin != jobstore.OriginAPI || job.SourceURL != "https://github.com/owner/repo/issues/5" {
+	if job.Origin != record.OriginAPI || job.SourceURL != "https://github.com/owner/repo/issues/5" {
 		t.Fatalf("source = %q, link = %q", job.Origin, job.SourceURL)
 	}
 	entries, _ := intake.Store.Entries(t.Context(), job.ID)
-	if !strings.Contains(entries[0].Body, "Login fails on Safari") || !strings.Contains(entries[0].Body, "Issue #5: https://github.com/owner/repo/issues/5") || entries[1].Kind != jobstore.EntryMessage {
+	if !strings.Contains(entries[0].Body, "Login fails on Safari") || !strings.Contains(entries[0].Body, "Issue #5: https://github.com/owner/repo/issues/5") || entries[1].Kind != record.EntryMessage {
 		t.Fatalf("entries = %+v", entries)
 	}
 }
@@ -148,7 +149,7 @@ func TestRunFromTextHasNoIssue(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
-	if job.Source != "run" || job.Origin != jobstore.OriginAPI || job.SourceURL != "" || job.IssueNumber != 0 || job.Title != "Add a thing" || job.CreatedBy != "alice" || job.Agent != "default" {
+	if job.Source != "run" || job.Origin != record.OriginAPI || job.SourceURL != "" || job.IssueNumber != 0 || job.Title != "Add a thing" || job.CreatedBy != "alice" || job.Agent != "default" {
 		t.Fatalf("job = %+v", job)
 	}
 	entries, err := intake.Store.Entries(t.Context(), job.ID)
@@ -188,7 +189,7 @@ func TestAGivenTitleIsCutToOneShortLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, job := range []jobstore.Job{run, assigned} {
+	for _, job := range []record.Job{run, assigned} {
 		if job.Title != title(given) || utf8.RuneCountInString(job.Title) != maxTitleRunes {
 			t.Errorf("title = %q, want the first line cut to %d runes", job.Title, maxTitleRunes)
 		}

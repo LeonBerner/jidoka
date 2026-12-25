@@ -10,7 +10,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -18,18 +18,18 @@ const maxLinkedDepth = 32
 
 var errLinkedTooDeep = errors.New("the chain of parent jobs is too long")
 
-func (e *Engine) planner(ctx context.Context, job jobstore.Job) (jobstore.Job, error) {
+func (e *Engine) planner(ctx context.Context, job record.Job) (record.Job, error) {
 	for range maxLinkedDepth {
 		if job.ParentJobID == "" {
 			return job, nil
 		}
 		parent, err := e.Store.Job(ctx, job.ParentJobID)
 		if err != nil {
-			return jobstore.Job{}, fmt.Errorf("read parent job %s: %w", job.ParentJobID, err)
+			return record.Job{}, fmt.Errorf("read parent job %s: %w", job.ParentJobID, err)
 		}
 		job = parent
 	}
-	return jobstore.Job{}, errLinkedTooDeep
+	return record.Job{}, errLinkedTooDeep
 }
 
 func plansLinkedJobs(pipeline factory.Pipeline) bool {
@@ -44,7 +44,7 @@ func plansLinkedJobs(pipeline factory.Pipeline) bool {
 // Work across repositories is done when its last pull request merges, so
 // issueLinks lets none of its pull requests close the issue. A pull request in
 // a public project never names the issue of a home that is not public.
-func (e *Engine) issueLinks(ctx context.Context, job jobstore.Job, pipeline factory.Pipeline) (issue, partOf string, err error) {
+func (e *Engine) issueLinks(ctx context.Context, job record.Job, pipeline factory.Pipeline) (issue, partOf string, err error) {
 	if job.ParentJobID == "" {
 		issue, err = e.Store.IssueRef(ctx, job)
 		if err != nil || issue == "" || !plansLinkedJobs(pipeline) {
@@ -107,7 +107,7 @@ func (e *Engine) private(ctx context.Context, repo string) (bool, error) {
 	return found.Private, nil
 }
 
-func (e *Engine) withLinks(ctx context.Context, request *runnerv1.RunRequest, job jobstore.Job, pipeline factory.Pipeline) error {
+func (e *Engine) withLinks(ctx context.Context, request *runnerv1.RunRequest, job record.Job, pipeline factory.Pipeline) error {
 	issue, partOf, err := e.issueLinks(ctx, job, pipeline)
 	if err != nil {
 		return err
@@ -122,8 +122,8 @@ func (e *Engine) withLinks(ctx context.Context, request *runnerv1.RunRequest, jo
 	return nil
 }
 
-func (e *Engine) workJobs(ctx context.Context, planner jobstore.Job) ([]jobstore.Job, error) {
-	work := []jobstore.Job{planner}
+func (e *Engine) workJobs(ctx context.Context, planner record.Job) ([]record.Job, error) {
+	work := []record.Job{planner}
 	for index := 0; index < len(work); index++ {
 		if len(work) > maxWorkJobs {
 			return nil, fmt.Errorf("the work of job %s has more than %d jobs", planner.ID, maxWorkJobs)
@@ -141,8 +141,8 @@ const maxWorkJobs = 500
 
 // sendWork's key is the planner's, so the comment is owed once, no matter how
 // many merges see the work done.
-func (e *Engine) sendWork(ctx context.Context, row jobstore.Delivery) error {
-	var message jobstore.WorkMerged
+func (e *Engine) sendWork(ctx context.Context, row record.Delivery) error {
+	var message record.WorkMerged
 	if err := row.Decode(&message); err != nil {
 		return forge.Classify(forge.Permanent, err)
 	}
@@ -183,12 +183,12 @@ func (e *Engine) sendWork(ctx context.Context, row jobstore.Delivery) error {
 	if err != nil {
 		return err
 	}
-	return e.Store.OweComment(ctx, planner.ID, jobstore.DeliverWork+":"+planner.ID+":done", jobstore.IssueMessage{Repo: repo, Number: number, Body: body})
+	return e.Store.OweComment(ctx, planner.ID, record.DeliverWork+":"+planner.ID+":done", record.IssueMessage{Repo: repo, Number: number, Body: body})
 }
 
 // A public issue does not name a pull request in a repository that is not
 // public: workDone only counts them.
-func (e *Engine) workDone(ctx context.Context, repo string, work []jobstore.Job) (string, error) {
+func (e *Engine) workDone(ctx context.Context, repo string, work []record.Job) (string, error) {
 	issuePrivate, err := e.private(ctx, repo)
 	if err != nil {
 		return "", err

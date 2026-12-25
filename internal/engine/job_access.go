@@ -6,14 +6,14 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 var ErrReadUnanswered = errors.New("the forge did not say whether you may read this; try again in a minute")
 
 type JobAccess struct {
 	Jobs interface {
-		Job(ctx context.Context, id string) (jobstore.Job, error)
+		Job(ctx context.Context, id string) (record.Job, error)
 	}
 	Access interface {
 		Check(ctx context.Context, request access.Request) error
@@ -23,13 +23,13 @@ type JobAccess struct {
 
 // Call Writable before anything that depends on the job's state, which would tell
 // that the job exists.
-func (a JobAccess) Writable(ctx context.Context, id string, actsFor jobs.ActsFor, action string) (jobstore.Job, error) {
+func (a JobAccess) Writable(ctx context.Context, id string, actsFor jobs.ActsFor, action string) (record.Job, error) {
 	job, err := a.Jobs.Job(ctx, id)
 	if err != nil {
-		return jobstore.Job{}, err
+		return record.Job{}, err
 	}
 	if refusal := a.Access.Check(ctx, access.Request{ActsFor: actsFor, Repo: job.Repo, Action: action, Target: job.ID}); refusal != nil {
-		return jobstore.Job{}, a.Explain(ctx, actsFor, job.Repo, refusal)
+		return record.Job{}, a.Explain(ctx, actsFor, job.Repo, refusal)
 	}
 	return job, nil
 }
@@ -42,7 +42,7 @@ func (a JobAccess) Explain(ctx context.Context, reader jobs.ActsFor, repo string
 		return err
 	}
 	if !may {
-		return jobstore.ErrNotFound
+		return record.ErrNotFound
 	}
 	return refusal
 }

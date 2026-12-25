@@ -21,6 +21,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
@@ -55,7 +56,7 @@ func newEngine(t *testing.T) *engine.Engine {
 	})
 }
 
-func newJob(t *testing.T, e *engine.Engine, job jobstore.NewJob) jobstore.Job {
+func newJob(t *testing.T, e *engine.Engine, job record.NewJob) record.Job {
 	t.Helper()
 	job.Source = cmp.Or(job.Source, "api")
 	job.Repo = cmp.Or(job.Repo, "owner/repo")
@@ -171,7 +172,7 @@ func lastMessage(t *testing.T, e *engine.Engine, id string) string {
 		t.Fatal(err)
 	}
 	for index := len(entries) - 1; index >= 0; index-- {
-		if entries[index].Kind == jobstore.EntryMessage {
+		if entries[index].Kind == record.EntryMessage {
 			return entries[index].Body
 		}
 	}
@@ -184,7 +185,7 @@ func succeed(outcome, summary string) runnerv1.Completion {
 
 func TestAssignBuildsTheRunRequest(t *testing.T) {
 	e := newEngine(t)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	if request.JobID != job.ID || request.Pipeline != "default" || request.Repository != "owner/repo" || request.Branch != "jidoka/"+job.ID || request.Vars["repo"] != "owner/repo" || request.Vars["auto_merge"] != "false" {
 		t.Fatalf("request = %+v", request)
@@ -208,9 +209,9 @@ func TestAssignBuildsTheRunRequest(t *testing.T) {
 
 func TestAssignPassesJobVarsAsRunRequestInputs(t *testing.T) {
 	e := newEngine(t)
-	newJob(t, e, jobstore.NewJob{
+	newJob(t, e, record.NewJob{
 		Source:    "run",
-		Origin:    jobstore.OriginAPI,
+		Origin:    record.OriginAPI,
 		Title:     "Deploy",
 		Body:      "Deploy staging",
 		Vars:      map[string]string{"environment": "staging", "branch": "release/1", "empty": ""},
@@ -232,7 +233,7 @@ func TestAssignGivesTheRunATokenForItsRepository(t *testing.T) {
 		asked = repository.String()
 		return "ghs_scoped", nil
 	}
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	if request := assignRun(t, e); request.ForgeToken != "ghs_scoped" || asked != "owner/repo" {
 		t.Fatalf("token = %q for %q", request.ForgeToken, asked)
 	}
@@ -255,7 +256,7 @@ func TestAssignGivesTheRunsAgentsATokenThatOnlyReads(t *testing.T) {
 				}
 				return "ghs_writes", nil
 			}
-			newJob(t, e, jobstore.NewJob{})
+			newJob(t, e, record.NewJob{})
 			if request := assignRun(t, e); request.ForgeToken != "ghs_writes" || request.AgentToken != test.want {
 				t.Fatalf("tokens = %q and %q, want ghs_writes and %q", request.ForgeToken, request.AgentToken, test.want)
 			}
@@ -270,7 +271,7 @@ func TestARunTokenRefreshesTheAgentsToken(t *testing.T) {
 		minted++
 		return fmt.Sprintf("ghs_%s_%d", scope, minted), nil
 	}
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	run := assignRun(t, e)
 	fresh, err := e.RunToken(t.Context(), run.RunID)
 	if err != nil || fresh.Token != "ghs_job_3" || fresh.Agent != "ghs_read_4" {
@@ -281,7 +282,7 @@ func TestARunTokenRefreshesTheAgentsToken(t *testing.T) {
 func TestAssignNamesTheRepositorysForge(t *testing.T) {
 	e := newEngine(t)
 	fakeForge(e).Steps = forge.Endpoint{Kind: forge.KindForgejo, APIURL: "https://git.example.com/api/v1"}
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	if request := assignRun(t, e); request.ForgeKind != forge.KindForgejo || request.ForgeAPIURL != "https://git.example.com/api/v1" {
 		t.Fatalf("forge = %q at %q", request.ForgeKind, request.ForgeAPIURL)
 	}
@@ -303,7 +304,7 @@ func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 			fake := fakeForge(e)
 			fake.Steps = forge.Endpoint{Kind: forge.KindForgejo, TokenLifetime: test.lifetime}
 			reload(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": long}}, 3*time.Hour, "jidoka-bot")
-			job := newJob(t, e, jobstore.NewJob{})
+			job := newJob(t, e, record.NewJob{})
 			queueRuns(t, e)
 			request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 			if err != nil || (request == nil) != test.fails {
@@ -323,7 +324,7 @@ func TestAssignCommitsAsTheAppsBotAccount(t *testing.T) {
 	fakeForge(e).IdentityFunc = func(context.Context) (forge.Identity, error) {
 		return forge.Identity{Name: "jidokaagent[bot]", Email: "1+jidokaagent[bot]@users.noreply.github.com"}, nil
 	}
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	if request := assignRun(t, e); request.GitName != "jidokaagent[bot]" || request.GitEmail != "1+jidokaagent[bot]@users.noreply.github.com" {
 		t.Fatalf("git author = %q <%s>", request.GitName, request.GitEmail)
 	}
@@ -334,7 +335,7 @@ func TestAssignFailsTheJobWhenTheAppsAccountIsUnknown(t *testing.T) {
 	fakeForge(e).IdentityFunc = func(context.Context) (forge.Identity, error) {
 		return forge.Identity{Name: "", Email: ""}, errors.New("GitHub replied 401")
 	}
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
@@ -349,7 +350,7 @@ func TestAssignFailsTheJobWhenNoTokenCanBeMade(t *testing.T) {
 	fakeForge(e).StepTokenFunc = func(context.Context, forge.RepoRef, forge.TokenScope) (string, error) {
 		return "", errors.New("the GitHub App is not installed on owner/repo")
 	}
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
@@ -365,7 +366,7 @@ func TestAssignFailsTheJobWhenNoTokenCanBeMade(t *testing.T) {
 func TestAssignFailsTheJobWhenNoForgeServesItsRepository(t *testing.T) {
 	e := newEngine(t)
 	fakeForge(e)
-	job := newJob(t, e, jobstore.NewJob{Repo: "codeberg.org/owner/repo", SourceKey: "key:codeberg"})
+	job := newJob(t, e, record.NewJob{Repo: "codeberg.org/owner/repo", SourceKey: "key:codeberg"})
 	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
@@ -380,7 +381,7 @@ func TestAPipelineTimeoutReplacesTheRunDeadline(t *testing.T) {
 	pipeline := testPipeline()
 	pipeline.Timeout = 2 * time.Minute
 	factoryOf(e).Pipelines["default"] = pipeline
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	if request := assignRun(t, e); request.TimeoutMillis != (2 * time.Minute).Milliseconds() {
 		t.Fatalf("timeout = %d", request.TimeoutMillis)
 	}
@@ -388,7 +389,7 @@ func TestAPipelineTimeoutReplacesTheRunDeadline(t *testing.T) {
 
 func TestAssignReturnsNothingWithoutMatchingWork(t *testing.T) {
 	e := newEngine(t)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"claude"}}); err != nil || request != nil {
 		t.Fatalf("request = %v, err = %v", request, err)
@@ -397,12 +398,12 @@ func TestAssignReturnsNothingWithoutMatchingWork(t *testing.T) {
 
 func TestRepeatedStepsQueueOneRunForAJob(t *testing.T) {
 	e := newEngine(t)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	for range 3 {
 		advance(t, e, job.ID)
 	}
 	runList, err := e.Store.RunsOf(t.Context(), job.ID)
-	if err != nil || len(runList) != 1 || runList[0].Status != runs.Queued || runList[0].Kind != jobstore.KindAgent {
+	if err != nil || len(runList) != 1 || runList[0].Status != runs.Queued || runList[0].Kind != record.KindAgent {
 		t.Fatalf("runs = %+v, err = %v", runList, err)
 	}
 }
@@ -419,7 +420,7 @@ func TestReportIsLabelledWithWhatThePullRequestReached(t *testing.T) {
 	} {
 		e := newEngine(t)
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) { return test.pr, nil }
-		job := newJob(t, e, jobstore.NewJob{})
+		job := newJob(t, e, record.NewJob{})
 		request := assignRun(t, e)
 		complete(t, e, request.RunID, succeed("no_change", "Done"))
 		entries, err := e.Store.Entries(t.Context(), job.ID)
@@ -428,7 +429,7 @@ func TestReportIsLabelledWithWhatThePullRequestReached(t *testing.T) {
 		}
 		report := ""
 		for _, entry := range entries {
-			if entry.Kind == jobstore.EntryReport {
+			if entry.Kind == record.EntryReport {
 				report = entry.Body
 			}
 		}
@@ -468,7 +469,7 @@ func TestReportRows(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
 			fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) { return test.pr, nil }
-			job := newJob(t, e, jobstore.NewJob{})
+			job := newJob(t, e, record.NewJob{})
 			request := assignRun(t, e)
 			complete(t, e, request.RunID, test.completion)
 			got, _ := e.Store.Job(t.Context(), job.ID)
@@ -493,7 +494,7 @@ func TestReportRows(t *testing.T) {
 func TestAutomationNeverWaitsForAPerson(t *testing.T) {
 	for _, completion := range []runnerv1.Completion{succeed("failed", "Broken"), succeed("pr_ready", "Opened"), {State: string(runs.Failed), Error: "exit 1"}} {
 		e := newEngine(t)
-		job := newJob(t, e, jobstore.NewJob{Source: "schedule:nightly"})
+		job := newJob(t, e, record.NewJob{Source: "schedule:nightly"})
 		request := assignRun(t, e)
 		complete(t, e, request.RunID, completion)
 		if got := state(t, e, job.ID); got != jobs.Failed {
@@ -504,7 +505,7 @@ func TestAutomationNeverWaitsForAPerson(t *testing.T) {
 
 func TestAFailedRunWithAPatchSaysHowToRecoverTheChange(t *testing.T) {
 	e := newEngine(t)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	completion := runnerv1.Completion{State: string(runs.Failed), Error: "step publish: GitHub rejected the push", Patch: []byte("Subject: [PATCH] Use Postgres\n")}
 	complete(t, e, request.RunID, completion)
@@ -519,7 +520,7 @@ func TestAFailedRunWithAPatchSaysHowToRecoverTheChange(t *testing.T) {
 
 func TestCompleteRejectsAPatchTooLarge(t *testing.T) {
 	e := newEngine(t)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	completion := runnerv1.Completion{State: string(runs.Failed), Patch: make([]byte, runnerv1.MaxPatchBytes+1)}
 	if err := e.Complete(t.Context(), request.RunID, completion); !errors.Is(err, engine.ErrInvalidCompletion) {
@@ -529,7 +530,7 @@ func TestCompleteRejectsAPatchTooLarge(t *testing.T) {
 
 func TestCompleteRejectsARouteNoRunnerCouldHaveRead(t *testing.T) {
 	e := newEngine(t)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	for _, route := range []runnerv1.Route{{}, {Playbook: "bug-fix", Invalid: "route.json has no reason"}, {Invalid: strings.Repeat("x", runnerv1.MaxControlFileBytes)}} {
 		completion := succeed("no_change", "Done")
@@ -542,20 +543,20 @@ func TestCompleteRejectsARouteNoRunnerCouldHaveRead(t *testing.T) {
 
 func TestCompleteRejectsUnknownStateAndInactiveRuns(t *testing.T) {
 	e := newEngine(t)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	if err := e.Complete(t.Context(), request.RunID, runnerv1.Completion{State: "exploded"}); !errors.Is(err, engine.ErrInvalidCompletion) {
 		t.Fatalf("error = %v", err)
 	}
 	complete(t, e, request.RunID, succeed("no_change", "Done"))
-	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); !errors.Is(err, jobstore.ErrNotActive) {
+	if err := e.Complete(t.Context(), request.RunID, succeed("no_change", "Done")); !errors.Is(err, record.ErrNotActive) {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestPRLookupFailureLeavesRunActiveSoRunnerRetries(t *testing.T) {
 	e := newEngine(t)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	failures := 1
 	fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 		if failures > 0 {
@@ -579,7 +580,7 @@ func TestPRLookupFailureLeavesRunActiveSoRunnerRetries(t *testing.T) {
 
 func TestStoppedRunnerRequeuesWithoutBotheringAPerson(t *testing.T) {
 	e := newEngine(t)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	first := assignRun(t, e)
 	complete(t, e, first.RunID, runnerv1.Completion{State: string(runs.Cancelled)})
 	if got := state(t, e, job.ID); got != jobs.Working {
@@ -602,7 +603,7 @@ func TestEveryJobEndsDoneOrFailed(t *testing.T) {
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 			return &forge.PR{Number: 1}, nil
 		}
-		job := newJob(t, e, jobstore.NewJob{})
+		job := newJob(t, e, record.NewJob{})
 		request := assignRun(t, e)
 		complete(t, e, request.RunID, succeed(outcome, "Summary"))
 		if got := state(t, e, job.ID); got == jobs.Working {
@@ -610,7 +611,7 @@ func TestEveryJobEndsDoneOrFailed(t *testing.T) {
 		}
 	}
 	e := newEngine(t)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	complete(t, e, request.RunID, succeed("needs_input", "Which API?"))
 	if message := lastMessage(t, e, request.JobID); !strings.Contains(message, "report outcome \"needs_input\" is not one of") {
@@ -620,7 +621,7 @@ func TestEveryJobEndsDoneOrFailed(t *testing.T) {
 
 func TestMissingPipelineFailsTheJob(t *testing.T) {
 	e := newEngine(t)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	delete(factoryOf(e).Pipelines, "default")
 	queueRuns(t, e)
 	if got := state(t, e, job.ID); got != jobs.Failed {
@@ -633,7 +634,7 @@ func TestMissingPipelineFailsTheJob(t *testing.T) {
 
 func TestPipelineRemovedAfterQueueingFailsTheJob(t *testing.T) {
 	e := newEngine(t)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	queueRuns(t, e)
 	delete(factoryOf(e).Pipelines, "default")
 	if request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || request != nil {
@@ -646,7 +647,7 @@ func TestPipelineRemovedAfterQueueingFailsTheJob(t *testing.T) {
 
 func TestRunnerIsToldToStopAfterCancel(t *testing.T) {
 	e := newEngine(t)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	if cancel, err := e.Heartbeat(t.Context(), request.RunID); err != nil || cancel {
 		t.Fatalf("cancel = %v, err = %v", cancel, err)
@@ -684,7 +685,7 @@ func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 			"review":    {Name: "review", AgentOptions: contract.AgentOptions{Harness: "agy"}},
 		},
 	})
-	newJob(t, e, jobstore.NewJob{Source: "web"})
+	newJob(t, e, record.NewJob{Source: "web"})
 	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "claude-only", runnerv1.Hello{Harnesses: []string{"steps", "claude"}, Probed: true}); err != nil || request != nil {
 		t.Fatalf("a runner without agy got %v, err %v", request, err)
@@ -693,7 +694,7 @@ func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 		t.Fatalf("a runner with both got %v, err %v", request, err)
 	}
 
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "older", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || request == nil {
 		t.Fatalf("a runner that did not probe got %v, err %v", request, err)
@@ -706,9 +707,9 @@ func TestJobHarnessAndModelOverrideRoutesAndAppliesToSteps(t *testing.T) {
 		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}}}},
 		Agents:    map[string]contract.Agent{"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude", Model: "sonnet"}}},
 	})
-	newJob(t, e, jobstore.NewJob{
+	newJob(t, e, record.NewJob{
 		Source:       "schedule:audit",
-		Origin:       jobstore.OriginSchedule,
+		Origin:       record.OriginSchedule,
 		Title:        "audit",
 		Body:         "Audit the repo.",
 		AgentOptions: contract.AgentOptions{Harness: "codex", Model: "gpt-5-codex"},
@@ -735,13 +736,13 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
 		},
 	})
-	iosJob := newJob(t, e, jobstore.NewJob{
+	iosJob := newJob(t, e, record.NewJob{
 		Title:     "iOS build",
 		Body:      "Build app",
 		Agent:     "ios",
 		SourceKey: "ios-1",
 	})
-	anyJob := newJob(t, e, jobstore.NewJob{Title: "Any host", Body: "Run anywhere", SourceKey: "any-1"})
+	anyJob := newJob(t, e, record.NewJob{Title: "Any host", Body: "Run anywhere", SourceKey: "any-1"})
 	queueRuns(t, e)
 
 	if req, err := e.Assign(t.Context(), "k8s-linux", runnerv1.Hello{Harnesses: []string{"steps"}, Labels: []string{"linux"}}); err != nil || req == nil || req.JobID != anyJob.ID {
@@ -754,7 +755,7 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 		t.Fatalf("mac-mini got %+v, err %v, want %s", req, err, iosJob.ID)
 	}
 
-	gpuJob := newJob(t, e, jobstore.NewJob{
+	gpuJob := newJob(t, e, record.NewJob{
 		Source:    "run",
 		Title:     "GPU job",
 		Body:      "Train",
@@ -782,13 +783,13 @@ func TestAJobGoesOnlyToARunnerThatIsolatesItEnough(t *testing.T) {
 			"default":   {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
 		},
 	})
-	sealed := newJob(t, e, jobstore.NewJob{
+	sealed := newJob(t, e, record.NewJob{
 		Title:     "Untrusted",
 		Body:      "Read the issue",
 		Agent:     "untrusted",
 		SourceKey: "untrusted-1",
 	})
-	open := newJob(t, e, jobstore.NewJob{Title: "Any runner", Body: "Run anywhere", SourceKey: "any-1"})
+	open := newJob(t, e, record.NewJob{Title: "Any runner", Body: "Run anywhere", SourceKey: "any-1"})
 	queueRuns(t, e)
 
 	docker := runnerv1.Hello{Harnesses: []string{"steps"}, Isolation: runnerv1.IsolationContainer}
@@ -822,7 +823,7 @@ func TestAssignFailureMessagesEndWithOneFullStop(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			e := newEngine(t)
 			setup(e)
-			job := newJob(t, e, jobstore.NewJob{})
+			job := newJob(t, e, record.NewJob{})
 			queueRuns(t, e)
 			if _, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil {
 				t.Fatal(err)

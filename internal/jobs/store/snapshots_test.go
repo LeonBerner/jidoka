@@ -11,6 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {
@@ -20,14 +21,14 @@ func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {
 	return store, factory.NewStore(db, store)
 }
 
-func queueSnapshotRun(t *testing.T, store *Store, saved *factory.Store, key, hash string, claim, finish bool) Run {
+func queueSnapshotRun(t *testing.T, store *Store, saved *factory.Store, key, hash string, claim, finish bool) record.Run {
 	t.Helper()
 	run, err := store.QueueRun(t.Context(), createJob(t, store, key).ID, "claude", saved.ForRun(hash, []byte(hash+" body")), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if claim || finish {
-		claimed, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, store.now().Add(time.Hour), func(candidate Run, _ Job) bool { return candidate.ID == run.ID }, nil)
+		claimed, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, store.now().Add(time.Hour), func(candidate record.Run, _ record.Job) bool { return candidate.ID == run.ID }, nil)
 		if err != nil || claimed == nil {
 			t.Fatalf("claim = %+v, %v", claimed, err)
 		}
@@ -92,8 +93,8 @@ func TestARunKeepsTheSnapshotItWasQueuedWith(t *testing.T) {
 	if queued.FactorySnapshot != "hash-1" {
 		t.Fatalf("queued = %+v", queued)
 	}
-	var seen Run
-	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), func(run Run, _ Job) bool {
+	var seen record.Run
+	claim, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), func(run record.Run, _ record.Job) bool {
 		seen = run
 		return true
 	}, nil)

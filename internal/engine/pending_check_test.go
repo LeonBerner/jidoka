@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgejo"
 	"github.com/LeonBerner/jidoka/internal/forge/github"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
@@ -47,7 +47,7 @@ func TestACheckThatStaysPendingEndsTheWatchAndLeavesThePullRequestOpen(t *testin
 			e.Store.SetClock(func() time.Time { return now })
 			forges, open := tc.host(t)
 			setForges(e, forges)
-			job := newJob(t, e, jobstore.NewJob{Repo: tc.repo})
+			job := newJob(t, e, record.NewJob{Repo: tc.repo})
 			open(job.Branch())
 			complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Opened a pull request."))
 			gate := assignRun(t, e)

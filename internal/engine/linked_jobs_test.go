@@ -7,12 +7,12 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
-type startedJobs map[string][]jobstore.Job
+type startedJobs map[string][]record.Job
 
-func (s startedJobs) ChildJobs(_ context.Context, parentID string) ([]jobstore.Job, error) {
+func (s startedJobs) ChildJobs(_ context.Context, parentID string) ([]record.Job, error) {
 	return s[parentID], nil
 }
 
@@ -21,10 +21,10 @@ func (startedJobs) RequestKey(context.Context, string) (string, error) { return 
 func (startedJobs) OwesTriggers(context.Context, string) (bool, error) { return false, nil }
 
 func TestLinkedJobsAskOnceAboutEachRepository(t *testing.T) {
-	then := func(repos ...string) jobstore.Later {
-		var later jobstore.Later
+	then := func(repos ...string) record.Later {
+		var later record.Later
 		for _, repo := range repos {
-			later.OnMerge = append(later.OnMerge, jobstore.Trigger{Repo: repo})
+			later.OnMerge = append(later.OnMerge, record.Trigger{Repo: repo})
 		}
 		return later
 	}

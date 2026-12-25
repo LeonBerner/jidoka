@@ -9,6 +9,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -16,9 +17,9 @@ func TestParentJobIDMergeSHAAndChildJobs(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
 
-	parent, created, err := store.CreateJob(ctx, NewJob{
+	parent, created, err := store.CreateJob(ctx, record.NewJob{
 		Source:    "run",
-		Origin:    OriginAPI,
+		Origin:    record.OriginAPI,
 		Repo:      "owner/repo",
 		Title:     "Ship feature",
 		Body:      "Ship feature",
@@ -30,9 +31,9 @@ func TestParentJobIDMergeSHAAndChildJobs(t *testing.T) {
 		t.Fatalf("create parent: created=%v err=%v", created, err)
 	}
 
-	child1, created, err := store.CreateJob(ctx, NewJob{
+	child1, created, err := store.CreateJob(ctx, record.NewJob{
 		Source:      "trigger",
-		Origin:      OriginTrigger,
+		Origin:      record.OriginTrigger,
 		Repo:        "owner/repo",
 		Title:       "Ship feature",
 		Body:        "Ship feature",
@@ -44,13 +45,13 @@ func TestParentJobIDMergeSHAAndChildJobs(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("create child1: created=%v err=%v", created, err)
 	}
-	if child1.Origin != OriginTrigger || child1.ParentJobID != parent.ID || child1.MergeSHA != "" {
+	if child1.Origin != record.OriginTrigger || child1.ParentJobID != parent.ID || child1.MergeSHA != "" {
 		t.Fatalf("child1 = %+v", child1)
 	}
 
-	child2, created, err := store.CreateJob(ctx, NewJob{
+	child2, created, err := store.CreateJob(ctx, record.NewJob{
 		Source:      "trigger",
-		Origin:      OriginTrigger,
+		Origin:      record.OriginTrigger,
 		Repo:        "owner/repo",
 		Title:       "Ship feature",
 		Body:        "Ship feature",
@@ -67,9 +68,9 @@ func TestParentJobIDMergeSHAAndChildJobs(t *testing.T) {
 		t.Fatalf("child2 = %+v", child2)
 	}
 
-	if _, _, err := store.CreateJob(ctx, NewJob{
+	if _, _, err := store.CreateJob(ctx, record.NewJob{
 		Source:    "run",
-		Origin:    OriginAPI,
+		Origin:    record.OriginAPI,
 		Repo:      "owner/repo",
 		Title:     "Unrelated",
 		Body:      "Unrelated",
@@ -97,14 +98,14 @@ func TestParentJobIDMergeSHAAndChildJobs(t *testing.T) {
 	}
 }
 
-func triggersOf(t *testing.T, store *Store, jobID string) []Trigger {
+func triggersOf(t *testing.T, store *Store, jobID string) []record.Trigger {
 	t.Helper()
-	var triggers []Trigger
+	var triggers []record.Trigger
 	for _, row := range deliveries(t, store, jobID) {
-		if row.Kind != DeliverTrigger {
+		if row.Kind != record.DeliverTrigger {
 			continue
 		}
-		var trigger Trigger
+		var trigger record.Trigger
 		if err := row.Decode(&trigger); err != nil {
 			t.Fatal(err)
 		}
@@ -122,10 +123,10 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		claim := claimRun(t, store, parent)
 
 		wantVars := map[string]string{"environment": "staging", "region": "us-east-1"}
-		_, transitioned, err := store.CompleteRun(ctx, Completion{
+		_, transitioned, err := store.CompleteRun(ctx, record.Completion{
 			RunID:  claim.Run.ID,
 			Status: runs.Succeeded,
-		}, jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []Trigger{
+		}, jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []record.Trigger{
 			{
 				SourceKey:   "trigger:" + claim.Run.ID + ":step-b",
 				ParentJobID: parent.ID,
@@ -134,7 +135,7 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 				Prompt:      "Deploy B",
 				Vars:        wantVars,
 				SourceURL:   "https://example.test/#/jobs/" + parent.ID,
-				CreatedBy:   OriginTrigger,
+				CreatedBy:   record.OriginTrigger,
 			},
 			{
 				SourceKey:   "trigger:" + claim.Run.ID + ":step-a",
@@ -142,7 +143,7 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 				Pipeline:    "notify",
 				Repo:        parent.Repo,
 				Prompt:      "Notify A",
-				CreatedBy:   OriginTrigger,
+				CreatedBy:   record.OriginTrigger,
 			},
 		}, nil)
 		if err != nil || !transitioned {
@@ -180,18 +181,18 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, same, err := store.SetPRState(ctx, listed1, PRUpdate{
+		_, same, err := store.SetPRState(ctx, listed1, record.PRUpdate{
 			Number: 10,
 			State:  jobs.PRMerged,
 			At:     now,
-			Triggers: []Trigger{{
+			Triggers: []record.Trigger{{
 				SourceKey:   "on_merge:" + tk1.ID + ":0:deploy",
 				ParentJobID: tk1.ID,
 				Pipeline:    "deploy",
 				Repo:        tk1.Repo,
 				Prompt:      "Deploy merged PR",
 				MergeSHA:    "deadbeef",
-				CreatedBy:   OriginTrigger,
+				CreatedBy:   record.OriginTrigger,
 			}},
 		})
 		if err != nil || !same {
@@ -209,17 +210,17 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, same, err = store.SetPRState(ctx, listed2, PRUpdate{
+		_, same, err = store.SetPRState(ctx, listed2, record.PRUpdate{
 			Number: 11,
 			State:  jobs.PRMerged,
 			At:     now,
-			Triggers: []Trigger{{
+			Triggers: []record.Trigger{{
 				SourceKey:   "on_merge:" + tk2.ID + ":0:deploy",
 				ParentJobID: tk2.ID,
 				Pipeline:    "deploy",
 				Repo:        tk2.Repo,
 				Prompt:      "Should not persist",
-				CreatedBy:   OriginTrigger,
+				CreatedBy:   record.OriginTrigger,
 			}},
 		})
 		if err != nil || !same {
@@ -234,17 +235,17 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, same, err = store.SetPRState(ctx, listed3, PRUpdate{
+		_, same, err = store.SetPRState(ctx, listed3, record.PRUpdate{
 			Number: 12,
 			State:  jobs.PRClosed,
 			At:     now,
-			Triggers: []Trigger{{
+			Triggers: []record.Trigger{{
 				SourceKey:   "on_merge:" + tk3.ID + ":0:deploy",
 				ParentJobID: tk3.ID,
 				Pipeline:    "deploy",
 				Repo:        tk3.Repo,
 				Prompt:      "Should not persist",
-				CreatedBy:   OriginTrigger,
+				CreatedBy:   record.OriginTrigger,
 			}},
 		})
 		if err != nil || !same {
@@ -278,17 +279,17 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, changed, err := store.SetShipping(ctx, listed, Shipped{
+		_, changed, err := store.SetShipping(ctx, listed, record.Shipped{
 			Merged: true,
 			At:     now,
-			Triggers: []Trigger{{
+			Triggers: []record.Trigger{{
 				SourceKey:   "on_merge:" + tk.ID + ":0:deploy",
 				ParentJobID: tk.ID,
 				Pipeline:    "deploy",
 				Repo:        tk.Repo,
 				Prompt:      "Auto-merged",
 				MergeSHA:    "cafebabe",
-				CreatedBy:   OriginTrigger,
+				CreatedBy:   record.OriginTrigger,
 			}},
 		})
 		if err != nil || !changed {
@@ -305,16 +306,16 @@ func TestTriggersAreWrittenWithCompleteRunSetPRStateAndSetShipping(t *testing.T)
 func TestALinkedJobKeepsTheJobsItStartsLater(t *testing.T) {
 	store := openStore(t)
 	ctx := t.Context()
-	later := Later{
-		OnPR: []Trigger{{Pipeline: "change", Repo: "acme/mobile", Prompt: "Read the currency.", Home: "acme/home"}},
-		OnMerge: []Trigger{{
+	later := record.Later{
+		OnPR: []record.Trigger{{Pipeline: "change", Repo: "acme/mobile", Prompt: "Read the currency.", Home: "acme/home"}},
+		OnMerge: []record.Trigger{{
 			Pipeline: "careful", Repo: "acme/storefront", Title: "Show the currency", Prompt: "Show it.", Vars: map[string]string{"reference": "PAY-12"}, Home: "acme/home",
-			Later: Later{OnMerge: []Trigger{{Pipeline: "change", Repo: "acme/home", Prompt: "Document it.", Home: "acme/home"}}},
+			Later: record.Later{OnMerge: []record.Trigger{{Pipeline: "change", Repo: "acme/home", Prompt: "Document it.", Home: "acme/home"}}},
 		}},
 	}
-	job, created, err := store.CreateJob(ctx, NewJob{
-		Source: OriginTrigger, Origin: OriginTrigger, Repo: "acme/payments-api", Title: "Add currency", Body: "Add currency.",
-		Agent: "change", CreatedBy: OriginTrigger, SourceKey: "trigger:run_1:start-work:0", Later: later,
+	job, created, err := store.CreateJob(ctx, record.NewJob{
+		Source: record.OriginTrigger, Origin: record.OriginTrigger, Repo: "acme/payments-api", Title: "Add currency", Body: "Add currency.",
+		Agent: "change", CreatedBy: record.OriginTrigger, SourceKey: "trigger:run_1:start-work:0", Later: later,
 	})
 	if err != nil || !created {
 		t.Fatalf("create: created=%v err=%v", created, err)

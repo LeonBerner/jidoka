@@ -32,6 +32,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
@@ -225,7 +226,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		Saved:         stores.Factory,
 		NotifyWebhook: jidokaConfig.Notify.Webhook,
 		Traces:        spans,
-		Trigger: func(ctx context.Context, trigger jobstore.Trigger) (jobstore.Job, bool, error) {
+		Trigger: func(ctx context.Context, trigger record.Trigger) (record.Job, bool, error) {
 			tk, created, err := intake.Trigger(ctx, trigger)
 			if errors.Is(err, sources.ErrInvalidRequest) {
 				return tk, created, fmt.Errorf("%w: %w", engine.ErrPermanentTrigger, err)

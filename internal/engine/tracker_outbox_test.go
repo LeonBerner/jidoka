@@ -13,7 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tracker"
@@ -84,28 +84,28 @@ func withTrackers(e *engine.Engine, trackers ...tracker.Tracker) {
 	e.PublicURL = "https://jidoka.example.com"
 }
 
-func trackerJob(t *testing.T, e *engine.Engine, source, issue string) jobstore.Job {
+func trackerJob(t *testing.T, e *engine.Engine, source, issue string) record.Job {
 	t.Helper()
-	job := newJob(t, e, jobstore.NewJob{Source: source, Origin: source, SourceKey: source + ":" + issue})
+	job := newJob(t, e, record.NewJob{Source: source, Origin: source, SourceKey: source + ":" + issue})
 	return job
 }
 
-func seePR(t *testing.T, e *engine.Engine, job jobstore.Job, number int, state jobs.PRState) {
+func seePR(t *testing.T, e *engine.Engine, job record.Job, number int, state jobs.PRState) {
 	t.Helper()
-	if _, moved, err := e.Store.SetPRState(t.Context(), reloaded(t, e, job), jobstore.PRUpdate{Number: number, State: state, At: time.Now()}); err != nil || !moved {
+	if _, moved, err := e.Store.SetPRState(t.Context(), reloaded(t, e, job), record.PRUpdate{Number: number, State: state, At: time.Now()}); err != nil || !moved {
 		t.Fatalf("SetPRState = (%v, %v), want the job moved", moved, err)
 	}
 }
 
-func trackerRows(t *testing.T, e *engine.Engine, jobID string) []jobstore.Delivery {
+func trackerRows(t *testing.T, e *engine.Engine, jobID string) []record.Delivery {
 	t.Helper()
 	rows, err := e.Store.Deliveries(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kept []jobstore.Delivery
+	var kept []record.Delivery
 	for _, row := range rows {
-		if row.Kind == jobstore.DeliverTracker {
+		if row.Kind == record.DeliverTracker {
 			kept = append(kept, row)
 		}
 	}
@@ -172,7 +172,7 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 	}
 }
 
-func reloaded(t *testing.T, e *engine.Engine, job jobstore.Job) jobstore.Job {
+func reloaded(t *testing.T, e *engine.Engine, job record.Job) record.Job {
 	t.Helper()
 	got, err := e.Store.Job(t.Context(), job.ID)
 	if err != nil {
@@ -275,7 +275,7 @@ func TestAJobThatDidNotComeFromATrackerIsNeverToldToOne(t *testing.T) {
 	e := newEngine(t)
 	linear := &recordingTracker{name: "linear"}
 	withTrackers(e, linear)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1"}})
 	deliver(t, e)
 	if got := linear.made(); len(got) != 0 {

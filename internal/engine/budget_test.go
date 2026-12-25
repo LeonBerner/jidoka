@@ -9,7 +9,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
@@ -25,7 +25,7 @@ func budgetedEngine(t *testing.T, tokens int64) *engine.Engine {
 
 func TestARunSpendsFromItsJobsBudgetUntilNoneIsLeft(t *testing.T) {
 	e := budgetedEngine(t, 1000)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	run := assignRun(t, e)
 	if want := (&runnerv1.Budget{Tokens: new(int64(1000))}); !reflect.DeepEqual(run.Budget, want) {
 		t.Fatalf("budget = %v, want %v", run.Budget, want)
@@ -56,7 +56,7 @@ func TestARunSpendsFromItsJobsBudgetUntilNoneIsLeft(t *testing.T) {
 
 func TestARunOverTheJobsBudgetFailsTheJobAtOnce(t *testing.T) {
 	e := budgetedEngine(t, 1000)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	run := assignRun(t, e)
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit status 1", Tokens: new(int64(300))})
 	later(e, time.Minute)
@@ -88,7 +88,7 @@ func TestARunOverTheJobsBudgetFailsTheJobAtOnce(t *testing.T) {
 
 func TestACompletionOverAnUnknownBudgetIsRefused(t *testing.T) {
 	e := newEngine(t)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	run := assignRun(t, e)
 	err := e.Complete(t.Context(), run.RunID, runnerv1.Completion{
 		State: string(runs.Failed), OverBudget: &runnerv1.OverBudget{Scope: "project", Unit: runnerv1.UnitTokens, Limit: 1, Spent: 2},
@@ -107,14 +107,14 @@ func spend(t *testing.T, e *engine.Engine, tokens int64, cost float64) {
 func TestAProjectsDailyBudgetStopsItsRunsForTheDay(t *testing.T) {
 	e := newEngine(t)
 	settingsOf(e).SetProject("owner/repo", func(p *factory.Project) { p.DailyBudget = &runnerv1.Budget{USD: new(5.0)} })
-	newJob(t, e, jobstore.NewJob{Repo: "owner/other", Title: "elsewhere"})
+	newJob(t, e, record.NewJob{Repo: "owner/other", Title: "elsewhere"})
 	spend(t, e, 100, 9)
-	newJob(t, e, jobstore.NewJob{Title: "first"})
+	newJob(t, e, record.NewJob{Title: "first"})
 	spend(t, e, 100, 3)
-	newJob(t, e, jobstore.NewJob{Title: "second"})
+	newJob(t, e, record.NewJob{Title: "second"})
 	spend(t, e, 100, 2.5)
 
-	third := newJob(t, e, jobstore.NewJob{Title: "third"})
+	third := newJob(t, e, record.NewJob{Title: "third"})
 	noRunQueued(t, e, "today's runs spent the project's daily budget")
 	got := jobOf(t, e, third.ID)
 	want := &runnerv1.OverBudget{Scope: runnerv1.ScopeProject, Unit: runnerv1.UnitUSD, Limit: 5, Spent: 5.5}
@@ -126,7 +126,7 @@ func TestAProjectsDailyBudgetStopsItsRunsForTheDay(t *testing.T) {
 	}
 
 	later(e, 24*time.Hour)
-	tomorrow := newJob(t, e, jobstore.NewJob{Title: "tomorrow"})
+	tomorrow := newJob(t, e, record.NewJob{Title: "tomorrow"})
 	if run := assignRun(t, e); run.JobID != tomorrow.ID {
 		t.Fatalf("the next day's run is for %s, want %s", run.JobID, tomorrow.ID)
 	}
@@ -135,16 +135,16 @@ func TestAProjectsDailyBudgetStopsItsRunsForTheDay(t *testing.T) {
 func TestAnAutomationsDailyBudgetStopsOnlyItsJobs(t *testing.T) {
 	e := newEngine(t)
 	factoryOf(e).Automations = []factory.Automation{{Name: "nightly", DailyBudget: &runnerv1.Budget{Tokens: new(int64(1000))}}}
-	newJob(t, e, jobstore.NewJob{Source: "schedule:nightly", Title: "monday"})
+	newJob(t, e, record.NewJob{Source: "schedule:nightly", Title: "monday"})
 	spend(t, e, 1000, 0)
 
-	nightly := newJob(t, e, jobstore.NewJob{Source: "schedule:nightly", Title: "again"})
+	nightly := newJob(t, e, record.NewJob{Source: "schedule:nightly", Title: "again"})
 	noRunQueued(t, e, "today's runs spent the automation's daily budget")
 	want := &runnerv1.OverBudget{Scope: runnerv1.ScopeAutomation, Unit: runnerv1.UnitTokens, Limit: 1000, Spent: 1000}
 	if got := jobOf(t, e, nightly.ID); got.State != jobs.Failed || !reflect.DeepEqual(got.OverBudget, want) {
 		t.Fatalf("job = %+v, want failed over %+v", got.Job, want)
 	}
-	person := newJob(t, e, jobstore.NewJob{Title: "by hand"})
+	person := newJob(t, e, record.NewJob{Title: "by hand"})
 	if run := assignRun(t, e); run.JobID != person.ID {
 		t.Fatalf("run is for %s, want the person's job %s", run.JobID, person.ID)
 	}
@@ -152,7 +152,7 @@ func TestAnAutomationsDailyBudgetStopsOnlyItsJobs(t *testing.T) {
 
 func TestAnAutomationsBudgetCapsItsJobs(t *testing.T) {
 	e := budgetedEngine(t, 1000)
-	newJob(t, e, jobstore.NewJob{Source: "schedule:nightly", Budget: &runnerv1.Budget{Tokens: new(int64(300)), USD: new(1.0)}})
+	newJob(t, e, record.NewJob{Source: "schedule:nightly", Budget: &runnerv1.Budget{Tokens: new(int64(300)), USD: new(1.0)}})
 	run := assignRun(t, e)
 	if want := (&runnerv1.Budget{Tokens: new(int64(300)), USD: new(1.0)}); !reflect.DeepEqual(run.Budget, want) {
 		t.Fatalf("budget = %v, want %v", run.Budget, want)

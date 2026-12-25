@@ -9,6 +9,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -32,7 +33,7 @@ func assertCheckpointExists(t *testing.T, store *Store, runID string, want bool)
 	if want && err != nil {
 		t.Fatalf("RunCheckpoint(%s) = %v, want checkpoint to exist", runID, err)
 	}
-	if !want && !errors.Is(err, ErrNotFound) {
+	if !want && !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("RunCheckpoint(%s) = %v, want ErrNotFound", runID, err)
 	}
 }
@@ -55,7 +56,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 				job, run1, run2 := setupResumedRun(t, store, "api:cleanup:"+tc.name)
 				sibling := createJob(t, store, "api:sibling:"+tc.name)
 				sibClaim := claimRun(t, store, sibling)
-				if _, _, err := store.CompleteRun(ctx, Completion{
+				if _, _, err := store.CompleteRun(ctx, record.Completion{
 					RunID:      sibClaim.Run.ID,
 					Status:     runs.Failed,
 					FailedStep: "review",
@@ -70,7 +71,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 						t.Fatalf("Reply: %v", err)
 					}
 				}
-				if _, _, err := store.CompleteRun(ctx, Completion{
+				if _, _, err := store.CompleteRun(ctx, record.Completion{
 					RunID:  run2.ID,
 					Status: runs.Succeeded,
 					Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Done"},
@@ -104,7 +105,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		}
 		assertCheckpointExists(t, store, gateRun.ID, true)
 
-		if _, _, err := store.CompleteRun(ctx, Completion{
+		if _, _, err := store.CompleteRun(ctx, record.Completion{
 			RunID:  resumed.ID,
 			Status: runs.Cancelled,
 		}, jobstest.EndedAs(jobs.Working).Ending, nil, nil); err != nil {
@@ -123,7 +124,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if err != nil || claim2 == nil || claim2.Run.ID != retryRun.ID {
 			t.Fatalf("ClaimRun retry = (%+v, %v)", claim2, err)
 		}
-		if _, _, err := store.CompleteRun(ctx, Completion{
+		if _, _, err := store.CompleteRun(ctx, record.Completion{
 			RunID:  retryRun.ID,
 			Status: runs.Succeeded,
 		}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
@@ -155,7 +156,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 		if _, err := store.ClaimRun(ctx, "runner-1", []string{runnerv1.StepsHarness}, store.now().Add(time.Hour), nil, nil); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := store.CompleteRun(ctx, Completion{
+		if _, _, err := store.CompleteRun(ctx, record.Completion{
 			RunID:      run3.ID,
 			Status:     runs.Failed,
 			FailedStep: "deploy",
@@ -209,7 +210,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			store := openStore(t)
 			job := createJob(t, store, "api:apply-done")
 			claim := claimRun(t, store, job)
-			if _, _, err := store.CompleteRun(ctx, Completion{
+			if _, _, err := store.CompleteRun(ctx, record.Completion{
 				RunID:      claim.Run.ID,
 				Status:     runs.Failed,
 				FailedStep: "review",
@@ -230,7 +231,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			store.SetClock(func() time.Time { return now })
 			job := createJob(t, store, "api:failed-pr-merge")
 			claim := claimRun(t, store, job)
-			if _, _, err := store.CompleteRun(ctx, Completion{
+			if _, _, err := store.CompleteRun(ctx, record.Completion{
 				RunID:      claim.Run.ID,
 				Status:     runs.Failed,
 				FailedStep: "merge-gate",
@@ -243,7 +244,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			if err != nil || len(openJobs) != 1 {
 				t.Fatalf("JobsWithOpenPRs = (%d, %v)", len(openJobs), err)
 			}
-			updated, same, err := store.SetPRState(ctx, openJobs[0], PRUpdate{Number: 77, State: jobs.PRMerged, At: now.Add(time.Minute)})
+			updated, same, err := store.SetPRState(ctx, openJobs[0], record.PRUpdate{Number: 77, State: jobs.PRMerged, At: now.Add(time.Minute)})
 			if err != nil || !same || updated.State != jobs.Done {
 				t.Fatalf("SetPRState = (%+v, %v, %v)", updated, same, err)
 			}
@@ -260,13 +261,13 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 	now := base
 	store.SetClock(func() time.Time { return now })
 
-	populateRunBlobs := func(t *testing.T, key string, runStatus runs.State, jobState jobs.State, withCheckpoint bool, gate *jobs.Gate) (Job, string) {
+	populateRunBlobs := func(t *testing.T, key string, runStatus runs.State, jobState jobs.State, withCheckpoint bool, gate *jobs.Gate) (record.Job, string) {
 		t.Helper()
 		job := createJob(t, store, key)
 		if _, err := store.QueueRun(ctx, job.ID, "claude", nil, 0); err != nil {
 			t.Fatalf("QueueRun(%s): %v", key, err)
 		}
-		claim, err := store.ClaimRun(ctx, "runner-1", []string{"claude"}, now.Add(time.Hour), func(_ Run, cand Job) bool {
+		claim, err := store.ClaimRun(ctx, "runner-1", []string{"claude"}, now.Add(time.Hour), func(_ record.Run, cand record.Job) bool {
 			return cand.ID == job.ID
 		}, nil)
 		if err != nil || claim == nil {
@@ -303,7 +304,7 @@ func TestRetentionPrunesBlobsAndKeepsActiveJobs(t *testing.T) {
 				t.Fatalf("Cancel(%s): %v", key, err)
 			}
 		}
-		if _, _, err := store.CompleteRun(ctx, Completion{
+		if _, _, err := store.CompleteRun(ctx, record.Completion{
 			RunID:      claim.Run.ID,
 			Status:     reportStatus,
 			FailedStep: "work",

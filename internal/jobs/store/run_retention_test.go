@@ -11,6 +11,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -61,7 +62,7 @@ func (f *fixture) ranAndEnded(job string, steps ...printingStep) string {
 		}
 		events = events[len(batch):]
 	}
-	if err := f.finish(Completion{RunID: id, Status: runs.Succeeded}); err != nil {
+	if err := f.finish(record.Completion{RunID: id, Status: runs.Succeeded}); err != nil {
 		f.t.Fatal(err)
 	}
 	return id

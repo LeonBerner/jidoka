@@ -4,12 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-)
 
-// The jobs store also asks a Snapshot for Keep(context.Context, *sql.Tx) error, and refuses one without it.
-type Snapshot interface {
-	Hash() string
-}
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
+)
 
 type keeper interface {
 	Keep(ctx context.Context, tx *sql.Tx) error
@@ -17,7 +14,7 @@ type keeper interface {
 
 // Call keep before the insert of the run or the job, so that the transaction
 // locks the snapshot first and a prune cannot delete it.
-func keep(ctx context.Context, tx transaction, snapshot Snapshot) (string, error) {
+func keep(ctx context.Context, tx transaction, snapshot record.Snapshot) (string, error) {
 	if snapshot == nil {
 		return "", nil
 	}

@@ -6,7 +6,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -61,7 +61,7 @@ func (e *Engine) retryPolicies(fac *factory.Factory, pipeline string) jobs.Retry
 	return retryPolicies(fac, pipeline, e.Live.Settings().StewardRetries)
 }
 
-func (e *Engine) waitsToRetry(job jobstore.Job) (time.Duration, bool) {
+func (e *Engine) waitsToRetry(job record.Job) (time.Duration, bool) {
 	if job.RetryAt == nil {
 		return 0, false
 	}

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -22,8 +23,8 @@ func TestARunNoRunnerTookInTimeFailsItsJobAndTellsItsTracker(t *testing.T) {
 		t.Fatalf("the run must be taken by %v, want %s", run.QueueTimeoutAt, deadline)
 	}
 	const waited, cause = 30 * time.Minute, "no online runner has label gpu"
-	if _, err := store.TimeOutQueue(t.Context(), run.ID, waited, cause, run.QueueTimeoutAt.Add(-time.Second)); !errors.Is(err, ErrNotQueued) {
-		t.Fatalf("timing out a run before its timeout = %v, want %v", err, ErrNotQueued)
+	if _, err := store.TimeOutQueue(t.Context(), run.ID, waited, cause, run.QueueTimeoutAt.Add(-time.Second)); !errors.Is(err, record.ErrNotQueued) {
+		t.Fatalf("timing out a run before its timeout = %v, want %v", err, record.ErrNotQueued)
 	}
 	if got := reload(t, store, job.ID); got.State != jobs.Working {
 		t.Fatalf("job = %s, want working", got.State)
@@ -46,15 +47,15 @@ func TestARunNoRunnerTookInTimeFailsItsJobAndTellsItsTracker(t *testing.T) {
 	}
 	webhooks := 0
 	for _, row := range deliveries(t, store, job.ID) {
-		if row.Kind == DeliverWebhook {
+		if row.Kind == record.DeliverWebhook {
 			webhooks++
 		}
 	}
 	if webhooks != 1 {
 		t.Fatalf("the webhook is owed %d notices, want one", webhooks)
 	}
-	if _, err := store.TimeOutQueue(t.Context(), run.ID, waited, cause, now); !errors.Is(err, ErrNotQueued) {
-		t.Fatalf("timing out the run again = %v, want %v", err, ErrNotQueued)
+	if _, err := store.TimeOutQueue(t.Context(), run.ID, waited, cause, now); !errors.Is(err, record.ErrNotQueued) {
+		t.Fatalf("timing out the run again = %v, want %v", err, record.ErrNotQueued)
 	}
 }
 
@@ -68,8 +69,8 @@ func TestAClaimedRunCannotTimeOutInTheQueue(t *testing.T) {
 	if _, err := store.ClaimRun(t.Context(), "runner-1", []string{"claude"}, time.Now().Add(time.Minute), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.TimeOutQueue(t.Context(), run.ID, time.Minute, "", time.Now().Add(time.Hour)); !errors.Is(err, ErrNotQueued) {
-		t.Fatalf("timing out a claimed run = %v, want %v", err, ErrNotQueued)
+	if _, err := store.TimeOutQueue(t.Context(), run.ID, time.Minute, "", time.Now().Add(time.Hour)); !errors.Is(err, record.ErrNotQueued) {
+		t.Fatalf("timing out a claimed run = %v, want %v", err, record.ErrNotQueued)
 	}
 	if got := reload(t, store, job.ID); got.State != jobs.Working {
 		t.Fatalf("job = %s, want working", got.State)

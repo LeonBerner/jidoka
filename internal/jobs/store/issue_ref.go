@@ -6,24 +6,26 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 var trackerIdentifier = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*-[0-9]+$`)
 
 // IssueRef reads the request key "<tracker>:<issue>", as trackerMessage does. An
 // eval job has no issue, so its pull request never shows on the real issue.
-func (s *Store) IssueRef(ctx context.Context, job Job) (string, error) {
+func (s *Store) IssueRef(ctx context.Context, job record.Job) (string, error) {
 	return s.IssueRefIn(ctx, job, job.Repo)
 }
 
 // A linked job's pull request names the issue of the job that planned it.
-func (s *Store) IssueRefIn(ctx context.Context, job Job, repo string) (string, error) {
+func (s *Store) IssueRefIn(ctx context.Context, job record.Job, repo string) (string, error) {
 	switch {
 	case job.Eval:
 		return "", nil
 	case job.IssueNumber > 0:
 		return forgeIssueRef(repo, job.Repo, strconv.Itoa(job.IssueNumber)), nil
-	case !fromTracker(job.Origin) || job.Origin != job.Source:
+	case !record.FromTracker(job.Origin) || job.Origin != job.Source:
 		return "", nil
 	}
 	key, err := s.RequestKey(ctx, job.ID)

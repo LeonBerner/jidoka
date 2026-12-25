@@ -3,45 +3,25 @@ package jobstore
 import (
 	"context"
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
-	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
-type RunnerJob struct {
-	Runner        string     `json:"runner"`
-	RunID         string     `json:"run_id"`
-	JobID         string     `json:"job_id"`
-	Repo          string     `json:"repo"`
-	Title         string     `json:"title"`
-	Kind          string     `json:"kind"`
-	Reviewer      string     `json:"reviewer,omitempty"`
-	StartedAt     time.Time  `json:"started_at"`
-	Step          string     `json:"step,omitempty"`
-	StepStartedAt *time.Time `json:"step_started_at,omitempty"`
-	Action        string     `json:"action,omitempty"`
-	// The control plane fills in Agents from the factory.
-	Pipeline string `json:"pipeline"`
-	contract.AgentOptions
-	Agents []runnerv1.Agent `json:"agents,omitempty"`
-}
-
-func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
+func (s *Store) RunningJobs(ctx context.Context) ([]record.RunnerJob, error) {
 	running, err := s.RunningRuns(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var jobs []RunnerJob
+	var jobs []record.RunnerJob
 	for _, run := range running {
 		job, err := s.Job(ctx, run.JobID)
-		if errors.Is(err, ErrNotFound) {
+		if errors.Is(err, record.ErrNotFound) {
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		jobs = append(jobs, RunnerJob{
+		jobs = append(jobs, record.RunnerJob{
 			Runner:        run.Runner,
 			RunID:         run.RunID,
 			JobID:         run.JobID,
@@ -60,13 +40,8 @@ func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
 	return jobs, nil
 }
 
-type QueuedRun struct {
-	Run Run
-	Job Job
-}
-
-func (s *Store) Queue(ctx context.Context, harnesses []string) ([]QueuedRun, error) {
-	var queue []QueuedRun
+func (s *Store) Queue(ctx context.Context, harnesses []string) ([]record.QueuedRun, error) {
+	var queue []record.QueuedRun
 	for offset := 0; ; offset += claimPage {
 		page, err := s.queuedRuns(ctx, harnesses, claimPage, offset)
 		if err != nil {
@@ -77,7 +52,7 @@ func (s *Store) Queue(ctx context.Context, harnesses []string) ([]QueuedRun, err
 			return nil, err
 		}
 		for _, queued := range found {
-			queue = append(queue, QueuedRun{Run: queued.run, Job: queued.job})
+			queue = append(queue, record.QueuedRun{Run: queued.run, Job: queued.job})
 		}
 		if len(page) < claimPage {
 			return queue, nil

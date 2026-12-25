@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func limitedOnce(output string) string {
@@ -57,7 +57,7 @@ steps:
 		t.Fatalf("prepared = %q, want the step before the agent's to run once", prepared)
 	}
 	entries, err := s.store.Entries(t.Context(), created.Id)
-	if err != nil || !slices.ContainsFunc(entries, func(entry jobstore.Entry) bool {
+	if err != nil || !slices.ContainsFunc(entries, func(entry record.Entry) bool {
 		return strings.HasPrefix(entry.Body, "Claude Code hit its usage limit. Resuming at implement at ")
 	}) {
 		t.Fatalf("entries = %+v, err = %v; want the wait posted", entries, err)

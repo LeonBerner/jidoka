@@ -21,6 +21,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -99,7 +100,7 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 			Store:     store,
 			Snapshots: setup.intake.FactoryStore,
 			Log:       testLog{t},
-			Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
+			Trigger: func(ctx context.Context, req record.Trigger) (record.Job, bool, error) {
 				setup.mu.Lock()
 				setup.starts[req.SourceKey]++
 				attempt := setup.starts[req.SourceKey]
@@ -119,16 +120,16 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 	return setup
 }
 
-func (s *linkedSetup) plan(t *testing.T, status runs.State, linked ...runnerv1.LinkedJob) (jobstore.Job, error) {
+func (s *linkedSetup) plan(t *testing.T, status runs.State, linked ...runnerv1.LinkedJob) (record.Job, error) {
 	t.Helper()
 	ctx := t.Context()
-	var parent jobstore.Job
+	var parent record.Job
 	var err error
 	if s.issue > 0 {
 		s.forge.SetIssue("acme/home", s.issue, forge.Issue{Title: "Add a currency field everywhere", Body: "Prices need a currency."})
 		parent, _, err = s.intake.Assign(ctx, sources.AssignRequest{Key: "plan-1", Repo: "acme/home", Pipeline: "plan", IssueNumber: s.issue}, "alice")
 	} else {
-		parent, _, err = s.intake.Run(ctx, sources.RunRequest{Key: "plan-1", Pipeline: "plan", Vars: map[string]string{"repo": "acme/home"}, Prompt: "Add a currency field everywhere", Origin: jobstore.OriginAPI}, "alice")
+		parent, _, err = s.intake.Run(ctx, sources.RunRequest{Key: "plan-1", Pipeline: "plan", Vars: map[string]string{"repo": "acme/home"}, Prompt: "Add a currency field everywhere", Origin: record.OriginAPI}, "alice")
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -194,14 +195,14 @@ func (s *linkedSetup) message(t *testing.T, jobID string) string {
 		t.Fatal(err)
 	}
 	for index := len(entries) - 1; index >= 0; index-- {
-		if entries[index].Kind == jobstore.EntryMessage {
+		if entries[index].Kind == record.EntryMessage {
 			return entries[index].Body
 		}
 	}
 	return ""
 }
 
-func (s *linkedSetup) children(t *testing.T, parentID string) []jobstore.Job {
+func (s *linkedSetup) children(t *testing.T, parentID string) []record.Job {
 	t.Helper()
 	if err := s.eng.Deliver(t.Context()); err != nil {
 		t.Fatal(err)
@@ -210,7 +211,7 @@ func (s *linkedSetup) children(t *testing.T, parentID string) []jobstore.Job {
 	if err != nil {
 		t.Fatal(err)
 	}
-	slices.SortFunc(children, func(a, b jobstore.Job) int { return strings.Compare(a.Repo, b.Repo) })
+	slices.SortFunc(children, func(a, b record.Job) int { return strings.Compare(a.Repo, b.Repo) })
 	return children
 }
 

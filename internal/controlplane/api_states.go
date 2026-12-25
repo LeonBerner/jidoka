@@ -6,7 +6,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -120,12 +120,12 @@ var mergeRisks = names[string, jidokav1.MergeRisk]{
 }
 
 var historyKinds = names[string, jidokav1.HistoryKind]{
-	{jobstore.EntryRequest, jidokav1.HistoryKind_HISTORY_KIND_REQUEST},
-	{jobstore.EntryComment, jidokav1.HistoryKind_HISTORY_KIND_COMMENT},
-	{jobstore.EntryReview, jidokav1.HistoryKind_HISTORY_KIND_REVIEW},
-	{jobstore.EntryCI, jidokav1.HistoryKind_HISTORY_KIND_CI},
-	{jobstore.EntryReport, jidokav1.HistoryKind_HISTORY_KIND_REPORT},
-	{jobstore.EntryMessage, jidokav1.HistoryKind_HISTORY_KIND_MESSAGE},
+	{record.EntryRequest, jidokav1.HistoryKind_HISTORY_KIND_REQUEST},
+	{record.EntryComment, jidokav1.HistoryKind_HISTORY_KIND_COMMENT},
+	{record.EntryReview, jidokav1.HistoryKind_HISTORY_KIND_REVIEW},
+	{record.EntryCI, jidokav1.HistoryKind_HISTORY_KIND_CI},
+	{record.EntryReport, jidokav1.HistoryKind_HISTORY_KIND_REPORT},
+	{record.EntryMessage, jidokav1.HistoryKind_HISTORY_KIND_MESSAGE},
 }
 
 var factoryFileStatuses = names[string, jidokav1.FactoryFileStatus]{

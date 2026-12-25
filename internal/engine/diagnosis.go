@@ -8,18 +8,18 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
-func failedCheck(job jobstore.Job, head string) string {
+func failedCheck(job record.Job, head string) string {
 	if job.FixingCheck == nil || head != "" {
 		return ""
 	}
 	return job.FixingCheck.Check
 }
 
-func diagnose(job jobstore.Job, cause runnerv1.CheckCause, prURL string) *jobs.Diagnosis {
+func diagnose(job record.Job, cause runnerv1.CheckCause, prURL string) *jobs.Diagnosis {
 	fixing := job.FixingCheck
 	if fixing == nil || cause.Cause == runnerv1.CauseRegression {
 		return nil

@@ -7,11 +7,11 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func (s *linkedSetup) finish(t *testing.T, job jobstore.Job, status runs.State, pr *forge.PR) {
+func (s *linkedSetup) finish(t *testing.T, job record.Job, status runs.State, pr *forge.PR) {
 	t.Helper()
 	ctx := t.Context()
 	s.forge.SetPR(job.Repo, job.Branch(), pr)
@@ -29,13 +29,13 @@ func (s *linkedSetup) finish(t *testing.T, job jobstore.Job, status runs.State, 
 	}
 }
 
-func (s *linkedSetup) merge(t *testing.T, job jobstore.Job, sha string) {
+func (s *linkedSetup) merge(t *testing.T, job record.Job, sha string) {
 	t.Helper()
 	s.forge.SetPR(job.Repo, job.Branch(), &forge.PR{Number: 7, Merged: true, MergeSHA: sha, ChangedAt: s.clock.UTC()})
 	advance(t, s.eng, job.ID)
 }
 
-func (s *linkedSetup) only(t *testing.T, parentID string) jobstore.Job {
+func (s *linkedSetup) only(t *testing.T, parentID string) record.Job {
 	t.Helper()
 	children := s.children(t, parentID)
 	if len(children) != 1 {
@@ -98,18 +98,18 @@ func TestTheJobsAfterOneThatFailsNeverStart(t *testing.T) {
 			OnMerge: []runnerv1.LinkedJob{{Repo: "acme/home", Prompt: "Document it."}},
 		}},
 	}
-	for name, end := range map[string]func(*linkedSetup, *testing.T, jobstore.Job){
-		"it fails": func(s *linkedSetup, t *testing.T, job jobstore.Job) {
+	for name, end := range map[string]func(*linkedSetup, *testing.T, record.Job){
+		"it fails": func(s *linkedSetup, t *testing.T, job record.Job) {
 			s.finish(t, job, runs.Failed, nil)
 		},
-		"it is cancelled with its pull request open": func(s *linkedSetup, t *testing.T, job jobstore.Job) {
+		"it is cancelled with its pull request open": func(s *linkedSetup, t *testing.T, job record.Job) {
 			s.finish(t, job, runs.Succeeded, openPR())
 			if _, err := s.store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 				t.Fatal(err)
 			}
 			s.merge(t, job, "latermerge")
 		},
-		"its pull request closes": func(s *linkedSetup, t *testing.T, job jobstore.Job) {
+		"its pull request closes": func(s *linkedSetup, t *testing.T, job record.Job) {
 			s.finish(t, job, runs.Succeeded, openPR())
 			s.forge.SetPR(job.Repo, job.Branch(), &forge.PR{Number: 7, Closed: true, ChangedAt: s.clock.UTC()})
 			advance(t, s.eng, job.ID)

@@ -9,38 +9,19 @@ import (
 
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
-
-// A tracker's jobs take the tracker's name as their origin, such as linear, so
-// a new tracker needs no new constant here.
-const (
-	OriginWeb      = "web"
-	OriginAPI      = "api"
-	OriginMCP      = "mcp"
-	OriginSchedule = "schedule"
-	OriginTrigger  = "trigger"
-	// OriginEval is also the job's source.
-	OriginEval = "eval"
-)
-
-func fromTracker(origin string) bool {
-	switch origin {
-	case OriginWeb, OriginAPI, OriginMCP, OriginSchedule, OriginTrigger, OriginEval, "":
-		return false
-	}
-	return true
-}
 
 const webKeyPrefix = "run:ui-"
 
 func originOf(intake, requestKey string) string {
 	switch {
 	case strings.HasPrefix(intake, sourceSchedulePrefix):
-		return OriginSchedule
+		return record.OriginSchedule
 	case intake == "run" && strings.HasPrefix(requestKey, webKeyPrefix):
-		return OriginWeb
+		return record.OriginWeb
 	case intake == "run", intake == "api", intake == "":
-		return OriginAPI
+		return record.OriginAPI
 	default:
 		return intake
 	}
@@ -60,24 +41,6 @@ func (s *Store) StartedBy(ctx context.Context, jobID string) (jobs.ActsFor, erro
 		return "", fmt.Errorf("event 1 of job %s: %w", jobID, err)
 	}
 	return jobs.ActsFor(created.ActsFor), nil
-}
-
-// StartedFrom is how a job was started, as it reads after who started it.
-func (j Job) StartedFrom() string {
-	switch j.Origin {
-	case OriginWeb:
-		return "from the web app"
-	case OriginMCP:
-		return "through MCP"
-	case OriginSchedule:
-		return "with an automation"
-	case OriginTrigger:
-		return "through job " + j.ParentJobID
-	}
-	if fromTracker(j.Origin) {
-		return "from an issue"
-	}
-	return "through the API"
 }
 
 // SourceURL returns link if it is an absolute http or https URL, and empty

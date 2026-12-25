@@ -6,52 +6,11 @@ import (
 	"slices"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
-const (
-	DefaultJobLimit       = 200
-	MaxJobLimit           = 200
-	DefaultBoardDoneLimit = 20
-	maxListedJobs         = DefaultJobLimit
-)
-
-// An empty field matches all.
-type JobFilter struct {
-	State string
-	// States, when non-empty, matches jobs in any of these states, including
-	// "running" and "queued" which distinguish working jobs held by a runner.
-	States []string
-	Repo   string
-	Source string
-	// Sort orders results. "" or "created" puts newest created first.
-	// "updated" puts most recently updated first.
-	Sort   string
-	Limit  int
-	Offset int
-}
-
-type FilterCounts struct {
-	Queued      int `json:"queued"`
-	Running     int `json:"running"`
-	Waiting     int `json:"waiting"`
-	Done        int `json:"done"`
-	Failed      int `json:"failed"`
-	NeedsPerson int `json:"needs_person"`
-	Cancelled   int `json:"cancelled"`
-}
-
-type JobPage struct {
-	Jobs      []Job        `json:"jobs"`
-	Total     int          `json:"total"`
-	Limit     int          `json:"limit"`
-	Offset    int          `json:"offset"`
-	HasMore   bool         `json:"has_more"`
-	DoneTotal *int         `json:"done_total,omitempty"`
-	DoneLimit *int         `json:"done_limit,omitempty"`
-	Counts    FilterCounts `json:"counts"`
-	Sources   []string     `json:"sources"`
-}
+const maxListedJobs = record.DefaultJobLimit
 
 // The jobs that have a run running are not in the jobs' tables. So the runs
 // store names them, and the filter hands them to the statement.
@@ -63,7 +22,7 @@ type match struct {
 	origin    string
 }
 
-func newMatch(filter JobFilter, readable jobs.Repos, running map[string]bool) match {
+func newMatch(filter record.JobFilter, readable jobs.Repos, running map[string]bool) match {
 	repos := readable.In(filter.Repo)
 	states := make([]string, 0, len(filter.States)+1)
 	if filter.State != "" {
@@ -79,8 +38,8 @@ func newMatch(filter JobFilter, readable jobs.Repos, running map[string]bool) ma
 	}
 }
 
-func jobSummary(ctx context.Context, q queries, m match) (FilterCounts, []string, error) {
-	var counts FilterCounts
+func jobSummary(ctx context.Context, q queries, m match) (record.FilterCounts, []string, error) {
+	var counts record.FilterCounts
 	states, err := q.CountJobsByState(ctx, sqlitedb.CountJobsByStateParams{Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin})
 	if err != nil {
 		return counts, nil, err
@@ -117,20 +76,20 @@ func jobSummary(ctx context.Context, q queries, m match) (FilterCounts, []string
 }
 
 // ListJobsPage lists and counts only jobs in the readable repositories.
-func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter, readable jobs.Repos) (JobPage, error) {
+func (s *Store) ListJobsPage(ctx context.Context, filter record.JobFilter, readable jobs.Repos) (record.JobPage, error) {
 	limit := filter.Limit
 	if limit <= 0 {
-		limit = DefaultJobLimit
+		limit = record.DefaultJobLimit
 	}
-	if limit > MaxJobLimit {
-		limit = MaxJobLimit
+	if limit > record.MaxJobLimit {
+		limit = record.MaxJobLimit
 	}
 	offset := filter.Offset
 	if offset < 0 {
 		offset = 0
 	}
 
-	var page JobPage
+	var page record.JobPage
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {
 		// The runs are read in the same snapshot as the jobs, so the
 		// totals, the page and the queued and running counts agree.
@@ -163,7 +122,7 @@ func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter, readable job
 		if err != nil {
 			return err
 		}
-		page = JobPage{
+		page = record.JobPage{
 			Jobs:    found,
 			Total:   int(total),
 			Limit:   limit,
@@ -175,22 +134,22 @@ func (s *Store) ListJobsPage(ctx context.Context, filter JobFilter, readable job
 		return nil
 	})
 	if err != nil {
-		return JobPage{}, err
+		return record.JobPage{}, err
 	}
 	return page, nil
 }
 
 // ListBoardJobs returns every matching active job, plus at most doneLimit
 // finished jobs. All of them, and every count, are in the readable repositories.
-func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, readable jobs.Repos, doneLimit int) (JobPage, error) {
+func (s *Store) ListBoardJobs(ctx context.Context, filter record.JobFilter, readable jobs.Repos, doneLimit int) (record.JobPage, error) {
 	if doneLimit <= 0 {
-		doneLimit = DefaultBoardDoneLimit
+		doneLimit = record.DefaultBoardDoneLimit
 	}
-	if doneLimit > MaxJobLimit {
-		doneLimit = MaxJobLimit
+	if doneLimit > record.MaxJobLimit {
+		doneLimit = record.MaxJobLimit
 	}
 
-	var page JobPage
+	var page record.JobPage
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {
 		running, err := runningJobIDs(ctx, tx)
 		if err != nil {
@@ -218,11 +177,11 @@ func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, readable jo
 			return err
 		}
 
-		combined := make([]Job, 0, len(active)+len(done))
+		combined := make([]record.Job, 0, len(active)+len(done))
 		combined = append(combined, active...)
 		combined = append(combined, done...)
 		finished := int(doneTotal)
-		page = JobPage{
+		page = record.JobPage{
 			Jobs:      combined,
 			Total:     len(active) + finished,
 			Limit:     doneLimit,
@@ -236,13 +195,13 @@ func (s *Store) ListBoardJobs(ctx context.Context, filter JobFilter, readable jo
 		return nil
 	})
 	if err != nil {
-		return JobPage{}, err
+		return record.JobPage{}, err
 	}
 	return page, nil
 }
 
 // ListJobs lists jobs of every repository, whoever may read them.
-func (s *Store) ListJobs(ctx context.Context, filter JobFilter) ([]Job, error) {
+func (s *Store) ListJobs(ctx context.Context, filter record.JobFilter) ([]record.Job, error) {
 	page, err := s.ListJobsPage(ctx, filter, jobs.EveryRepo())
 	if err != nil {
 		return nil, err

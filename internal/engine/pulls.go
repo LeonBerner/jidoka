@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
@@ -23,9 +24,9 @@ var errShippingStopped = errors.New("job is no longer shipping")
 type guardedPull struct {
 	inner   forge.Pull
 	store   *jobstore.Store
-	job     jobstore.Job
+	job     record.Job
 	stopped bool
-	mayShip func(context.Context, jobstore.Job) error
+	mayShip func(context.Context, record.Job) error
 	refused error
 }
 
@@ -164,7 +165,7 @@ func (e *Engine) wait(ctx context.Context, d time.Duration) bool {
 
 // checkPR finds the pull request by the branch Jidoka named, never by asking
 // the agent.
-func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
+func (e *Engine) checkPR(ctx context.Context, listed record.Job) error {
 	pr, err := e.lookUpPR(ctx, listed)
 	if err != nil {
 		return fmt.Errorf("job %s (%s): %w", listed.ID, listed.Repo, err)
@@ -204,7 +205,7 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 	if at.IsZero() {
 		at = e.now()
 	}
-	update := jobstore.PRUpdate{Number: pr.Number, State: state, At: at, OpenedAt: pr.OpenedAt}
+	update := record.PRUpdate{Number: pr.Number, State: state, At: at, OpenedAt: pr.OpenedAt}
 	if state == jobs.PRMerged {
 		reviews, err := e.humanReviews(ctx, listed.Repo, pr.Number, at)
 		if err != nil {
@@ -261,7 +262,7 @@ func (e *Engine) checkPR(ctx context.Context, listed jobstore.Job) error {
 
 // mergeOfTheWatch says whether the job's watch put its pull request in a merge
 // queue, or sent a merge that got no answer.
-func mergeOfTheWatch(job jobstore.Job) bool {
+func mergeOfTheWatch(job record.Job) bool {
 	if job.State != jobs.PRReady || job.Shipping == "" {
 		return false
 	}
@@ -269,7 +270,7 @@ func mergeOfTheWatch(job jobstore.Job) bool {
 	return json.Unmarshal([]byte(job.Shipping), &watch) == nil && (watch.Queued != "" || watch.MergeSent != "")
 }
 
-func (e *Engine) startWatch(ctx context.Context, job jobstore.Job, request runnerv1.Ship) (string, error) {
+func (e *Engine) startWatch(ctx context.Context, job record.Job, request runnerv1.Ship) (string, error) {
 	autoMerge, err := e.autoMerges(ctx, job)
 	if err != nil {
 		return "", err
@@ -279,7 +280,7 @@ func (e *Engine) startWatch(ctx context.Context, job jobstore.Job, request runne
 	return string(body), nil
 }
 
-func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error {
+func (e *Engine) lookAt(ctx context.Context, job record.Job, number int) error {
 	forges := e.forges()
 	if forges == nil || job.State != jobs.PRReady {
 		return nil
@@ -293,7 +294,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		// What an older Jidoka kept cannot be read, so leave the pull
 		// request for a person rather than guess.
 		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: stopped waiting for checks: %v\n", job.ID, number, err)
-		return e.setShipping(ctx, job, jobstore.Shipped{})
+		return e.setShipping(ctx, job, record.Shipped{})
 	}
 	watchForLook := watch
 	if watchForLook.BaseBranch == "" && job.BaseBranch != "" {
@@ -310,7 +311,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		// fails the job.
 		watchForLook.Hold = "auto-merge is off"
 	}
-	var waitsFor *jobstore.Job
+	var waitsFor *record.Job
 	waited := false
 	if watchForLook.Hold == "" {
 		order, err := e.mergeOrder(ctx, job)
@@ -321,7 +322,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		case order.cannot != "":
 			message := fmt.Sprintf("Left open: job %s, which started this job, %s, so it cannot merge first. %s",
 				order.parent.ID, order.cannot, host.PRURL(repo, number))
-			return e.setShipping(ctx, job, jobstore.Shipped{Failed: true, At: e.now(), Message: message})
+			return e.setShipping(ctx, job, record.Shipped{Failed: true, At: e.now(), Message: message})
 		case order.waits && job.AwaitsMerge == order.parent.ID:
 			// The checks passed at the head that merges, so only the other
 			// job's merge moves this one. Its merge wakes this workflow.
@@ -347,7 +348,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 				look.Watch.Hold = watch.Hold
 			}
 			if body, marshalErr := json.Marshal(look.Watch); marshalErr == nil {
-				_ = e.setShipping(ctx, job, jobstore.Shipped{Shipping: string(body), At: e.now()})
+				_ = e.setShipping(ctx, job, record.Shipped{Shipping: string(body), At: e.now()})
 			}
 		}
 		return err
@@ -356,7 +357,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 		// Only the hold that the wait added leaves the pull request open with
 		// no message, once its checks pass. The watch stays as it was.
 		message := fmt.Sprintf("Checks passed. The merge waits for job %s, which started this job, to merge first.", waitsFor.ID)
-		return e.setShipping(ctx, job, jobstore.Shipped{Shipping: job.Shipping, Awaits: waitsFor.ID, At: e.now(), Message: message})
+		return e.setShipping(ctx, job, record.Shipped{Shipping: job.Shipping, Awaits: waitsFor.ID, At: e.now(), Message: message})
 	}
 	if heldHere {
 		// The watch keeps its own hold, so auto-merge turned on again merges.
@@ -369,7 +370,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 			attempt := job.Retried[jobs.ChecksFailed] + 1
 			printed := e.checkOutput(ctx, host, repo, number, job.ID, look.Steward)
 			prompt := stewardPrompt(host.PRURL(repo, number), number, attempt, maxRetries, job.BaseBranch, look.Steward, printed)
-			_, requeued, err := e.Store.StewardRequeue(ctx, job, jobstore.StewardRequeueRequest{
+			_, requeued, err := e.Store.StewardRequeue(ctx, job, record.StewardRequeueRequest{
 				Retry:  policy,
 				Prompt: prompt,
 				Check:  fixingCheck(look),
@@ -402,7 +403,7 @@ func (e *Engine) lookAt(ctx context.Context, job jobstore.Job, number int) error
 	if look.Log != "" {
 		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: %s\n", job.ID, number, look.Log)
 	}
-	shipped := jobstore.Shipped{Message: look.Message, At: e.now()}
+	shipped := record.Shipped{Message: look.Message, At: e.now()}
 	mergeSHA := ""
 	switch look.Outcome {
 	case ship.Settled:
@@ -477,7 +478,7 @@ func (e *Engine) checkOutput(ctx context.Context, host forge.Forge, repo forge.R
 	return ship.QuoteCheckOutput(output)
 }
 
-func (e *Engine) closeEvalPR(ctx context.Context, job jobstore.Job, pr forge.PR) error {
+func (e *Engine) closeEvalPR(ctx context.Context, job record.Job, pr forge.PR) error {
 	host, repo, err := e.forges().Resolve(job.Repo)
 	if err != nil {
 		return err
@@ -497,7 +498,7 @@ func (e *Engine) closeEvalPR(ctx context.Context, job jobstore.Job, pr forge.PR)
 
 // The forge can merge a pull request and lose its answer. A merge at the head
 // that a person sent from Jidoka is then still theirs.
-func (e *Engine) creditSentMerge(ctx context.Context, job jobstore.Job, number int) error {
+func (e *Engine) creditSentMerge(ctx context.Context, job record.Job, number int) error {
 	host, repo, err := e.forges().Resolve(job.Repo)
 	if err != nil {
 		return err
@@ -520,7 +521,7 @@ func (e *Engine) creditSentMerge(ctx context.Context, job jobstore.Job, number i
 // base is now. Its head must still be the job's branch. Each run of a job uses
 // the same branch. So an open pull request into the job's base comes before a
 // recorded one that is not open. ship.OpenPR and ship.Merge go by the same rule.
-func (e *Engine) lookUpPR(ctx context.Context, job jobstore.Job) (*forge.PR, error) {
+func (e *Engine) lookUpPR(ctx context.Context, job record.Job) (*forge.PR, error) {
 	host, repo, err := e.forges().Resolve(job.Repo)
 	if err != nil {
 		return nil, err

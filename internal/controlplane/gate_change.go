@@ -10,7 +10,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -59,7 +59,7 @@ func (a jobAPI) SendBackGate(ctx context.Context, request *connect.Request[jidok
 	for _, comment := range request.Msg.GetComments() {
 		back.Comments = append(back.Comments, jobs.LineComment{Commit: comment.GetCommit(), Path: comment.GetPath(), Line: int(comment.GetLine()), Old: comment.GetSide() == jidokav1.DiffSide_DIFF_SIDE_OLD, Body: comment.GetBody()})
 	}
-	job, err := a.jobAction(ctx, request, "gate.sent_back", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
+	job, err := a.jobAction(ctx, request, "gate.sent_back", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (record.Job, error) {
 		return a.actions.SendBack(ctx, request.Msg.GetJobId(), by, actsFor, back)
 	})
 	if err != nil {

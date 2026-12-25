@@ -12,7 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 var homeCommit, laterHome = strings.Repeat("a", 40), strings.Repeat("b", 40)
@@ -30,7 +30,7 @@ func withHome(e *engine.Engine) *forgetest.Forge {
 	return fake
 }
 
-func homeOfRun(t *testing.T, e *engine.Engine, runID string) jobstore.Home {
+func homeOfRun(t *testing.T, e *engine.Engine, runID string) record.Home {
 	t.Helper()
 	run, err := e.Store.Run(t.Context(), runID)
 	if err != nil {
@@ -48,7 +48,7 @@ func TestARunGetsItsProjectsHomeAtOneCommitWithATokenThatReadsItAlone(t *testing
 	if len(run.Read) != 1 || run.Read[0] != want || run.ForgeToken != "writes owner/repo" {
 		t.Fatalf("read = %+v, token = %q; want %+v and the job's own token", run.Read, run.ForgeToken, want)
 	}
-	if got := homeOfRun(t, e, run.RunID); got != (jobstore.Home{Repo: "owner/home", SHA: homeCommit}) {
+	if got := homeOfRun(t, e, run.RunID); got != (record.Home{Repo: "owner/home", SHA: homeCommit}) {
 		t.Fatalf("the run records %+v", got)
 	}
 	asked := false
@@ -81,7 +81,7 @@ func TestNobodyGetsAHomeTheyMayNotRead(t *testing.T) {
 	refusal := &access.Refusal{Request: access.Request{Action: "go on with a job", Repo: "owner/home", Reads: true}, Reason: "alice has no access to it"}
 	e := newEngine(t)
 	withHome(e)
-	job := newJob(t, e, jobstore.NewJob{ActsFor: alice})
+	job := newJob(t, e, record.NewJob{ActsFor: alice})
 	queueRuns(t, e)
 	may := &refusesHome{refusal: refusal}
 	e.Access = may
@@ -114,7 +114,7 @@ func TestARunWhoseHomeCannotBeReadDoesNotStart(t *testing.T) {
 		}
 		return "token", nil
 	}
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	queueRuns(t, e)
 	if run := assign(t, e); run != nil {
 		t.Fatalf("a runner was given %+v", run)
@@ -127,7 +127,7 @@ func TestARunWhoseHomeCannotBeReadDoesNotStart(t *testing.T) {
 func TestAForgeWithNoStepTokensLeavesTheHomeToTheRunnersToken(t *testing.T) {
 	e := newEngine(t)
 	withHome(e).StepTokenFunc = nil
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	if run := assignRun(t, e); len(run.Read) != 1 || run.Read[0].Token != "" || run.Read[0].Commit != homeCommit {
 		t.Fatalf("read = %+v", run.Read)
 	}
@@ -136,7 +136,7 @@ func TestAForgeWithNoStepTokensLeavesTheHomeToTheRunnersToken(t *testing.T) {
 func TestAStepsFreshTokensIncludeTheHomes(t *testing.T) {
 	e := newEngine(t)
 	fake := withHome(e)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	run := assignRun(t, e)
 	fresh, err := e.RunToken(t.Context(), run.RunID)
 	if err != nil || fresh.Token != "writes owner/repo" || fresh.Read["owner/home"] != "reads owner/home" {
@@ -168,7 +168,7 @@ func TestAnEvalJobReadsTheCommitItsOriginalReadAndAMergeGateRunNone(t *testing.T
 		if !had {
 			setHome(e, "", "owner/repo")
 		}
-		original := newJob(t, e, jobstore.NewJob{})
+		original := newJob(t, e, record.NewJob{})
 		complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 		setHome(e, "owner/home", "owner/repo")
 		onMain(fake, "owner/home", laterHome, nil)
@@ -177,7 +177,7 @@ func TestAnEvalJobReadsTheCommitItsOriginalReadAndAMergeGateRunNone(t *testing.T
 		if err != nil {
 			t.Fatal(err)
 		}
-		replay := newJob(t, e, jobstore.NewJob{Source: jobstore.OriginEval, SourceKey: "eval:home", Snapshot: candidate.Snapshot, BaseSHA: evalBase, ReplayOf: original.ID, Trial: 1})
+		replay := newJob(t, e, record.NewJob{Source: record.OriginEval, SourceKey: "eval:home", Snapshot: candidate.Snapshot, BaseSHA: evalBase, ReplayOf: original.ID, Trial: 1})
 		fake.SetPR("owner/repo", replay.Branch(), &forge.PR{Number: 42})
 		fake.SetPull("owner/repo", &forgetest.Pull{PR: forge.PullRequest{Number: 42, State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"}})
 		run := assignRun(t, e)
@@ -189,7 +189,7 @@ func TestAnEvalJobReadsTheCommitItsOriginalReadAndAMergeGateRunNone(t *testing.T
 		}
 		opened(t, e, run)
 		gate := assignRun(t, e)
-		if gate.HeadSHA != "sha1" || gate.Read != nil || homeOfRun(t, e, gate.RunID) != (jobstore.Home{}) {
+		if gate.HeadSHA != "sha1" || gate.Read != nil || homeOfRun(t, e, gate.RunID) != (record.Home{}) {
 			t.Fatalf("the merge gate run at %q reads %+v", gate.HeadSHA, gate.Read)
 		}
 	}

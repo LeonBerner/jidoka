@@ -7,7 +7,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func skillWith(description string) string {
@@ -35,8 +35,8 @@ func assignEach(t *testing.T, e *engine.Engine, count int) map[string]*runnerv1.
 
 func TestARunCarriesTheOverlayOfItsProjectAlone(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, overlaid("Project rules.\n")))
-	onA := newJob(t, e, jobstore.NewJob{})
-	onB := newJob(t, e, jobstore.NewJob{Repo: "owner/other"})
+	onA := newJob(t, e, record.NewJob{})
+	onB := newJob(t, e, record.NewJob{Repo: "owner/other"})
 	requests := assignEach(t, e, 2)
 
 	a := requests[onA.ID].Files
@@ -66,11 +66,11 @@ func TestARunCarriesTheOverlayOfItsProjectAlone(t *testing.T) {
 
 func TestARunKeepsTheOverlayItWasQueuedWith(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, overlaid("Project rules one.\n")))
-	before := newJob(t, e, jobstore.NewJob{Source: "before"})
+	before := newJob(t, e, record.NewJob{Source: "before"})
 	queueRuns(t, e)
 
 	reload(e, loadSources(t, overlaid("Project rules two.\n")), 5*time.Minute, "bot-two")
-	after := newJob(t, e, jobstore.NewJob{Source: "after"})
+	after := newJob(t, e, record.NewJob{Source: "after"})
 	requests := assignEach(t, e, 2)
 	for job, want := range map[string]string{
 		before.ID: "Shared rules.\n\nProject rules one.\n",

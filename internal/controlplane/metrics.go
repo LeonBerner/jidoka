@@ -11,7 +11,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/fleet"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/metrics"
 	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
 )
@@ -133,7 +133,7 @@ func (s *Server) readQueueGauges(ctx context.Context) error {
 		}
 	}
 	var undeliveredValues, oldestDueValues []metrics.Value
-	for _, kind := range jobstore.DeliveryKinds {
+	for _, kind := range record.DeliveryKinds {
 		undeliveredValues = append(undeliveredValues, metrics.Value{Labels: []string{kind}, Value: undelivered[kind]})
 		oldestDueValues = append(oldestDueValues, metrics.Value{Labels: []string{kind}, Value: oldestDue[kind]})
 	}

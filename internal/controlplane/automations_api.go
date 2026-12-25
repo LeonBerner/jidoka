@@ -14,6 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
@@ -163,7 +164,7 @@ func (a automationAPI) RunAutomation(ctx context.Context, request *connect.Reque
 }
 
 func automationError(err error, name string) error {
-	if errors.Is(err, factory.ErrNotFound) || errors.Is(err, jobstore.ErrNotFound) {
+	if errors.Is(err, factory.ErrNotFound) || errors.Is(err, record.ErrNotFound) {
 		return connect.NewError(connect.CodeNotFound, fmt.Errorf("no automation is named %q", name))
 	}
 	return apicall.Error(err)

@@ -10,7 +10,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -63,7 +63,7 @@ type Context struct {
 	Runs   int   `json:"runs"`
 }
 
-func (c *Context) add(run jobstore.EndedRun) {
+func (c *Context) add(run record.EndedRun) {
 	if run.ContextTokens > 0 {
 		c.Tokens += run.ContextTokens
 		c.Runs++
@@ -271,7 +271,7 @@ func (in *Insights) Stats(ctx context.Context, days int, repo string, readable j
 	return b.stats, nil
 }
 
-func (in *Insights) ownersOf(ctx context.Context, ended []jobstore.EndedRun, repos jobs.Repos) (map[string]jobstore.Facts, error) {
+func (in *Insights) ownersOf(ctx context.Context, ended []record.EndedRun, repos jobs.Repos) (map[string]record.Facts, error) {
 	seen := map[string]bool{}
 	ids := []string{}
 	for _, run := range ended {
@@ -284,19 +284,19 @@ func (in *Insights) ownersOf(ctx context.Context, ended []jobstore.EndedRun, rep
 	if err != nil {
 		return nil, err
 	}
-	owners := make(map[string]jobstore.Facts, len(facts))
+	owners := make(map[string]record.Facts, len(facts))
 	for _, job := range facts {
 		owners[job.ID] = job
 	}
 	return owners, nil
 }
 
-func (in *Insights) touchesOf(ctx context.Context, ids []string) (map[string][]jobstore.HumanTouch, error) {
+func (in *Insights) touchesOf(ctx context.Context, ids []string) (map[string][]record.HumanTouch, error) {
 	touches, err := in.jobs.TouchesOf(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	byJob := map[string][]jobstore.HumanTouch{}
+	byJob := map[string][]record.HumanTouch{}
 	for _, touch := range touches {
 		byJob[touch.JobID] = append(byJob[touch.JobID], touch)
 	}
@@ -308,10 +308,10 @@ type builder struct {
 	first, monthStart time.Time
 	index             map[string]int
 
-	moved   []jobstore.Facts
-	ended   []jobstore.EndedRun
-	owners  map[string]jobstore.Facts
-	touches map[string][]jobstore.HumanTouch
+	moved   []record.Facts
+	ended   []record.EndedRun
+	owners  map[string]record.Facts
+	touches map[string][]record.HumanTouch
 
 	pipelines, repos, sources                   map[string]*StatsGroup
 	pipelineLengths, repoLengths, sourceLengths map[string][]int64
@@ -373,7 +373,7 @@ func (b *builder) day(at time.Time) (int, bool) {
 
 func (b *builder) inRange(at *time.Time) bool { return at != nil && !at.Before(b.first) }
 
-func (b *builder) eachRun(visit func(jobstore.EndedRun, jobstore.Facts)) {
+func (b *builder) eachRun(visit func(record.EndedRun, record.Facts)) {
 	for _, run := range b.ended {
 		if job, ok := b.owners[run.JobID]; ok && !run.EndedAt.Before(b.first) {
 			visit(run, job)
@@ -399,7 +399,7 @@ func (b *builder) countJobs() {
 func (b *builder) countRuns() {
 	stats := &b.stats
 	var lengths, waits []int64
-	b.eachRun(func(run jobstore.EndedRun, job jobstore.Facts) {
+	b.eachRun(func(run record.EndedRun, job record.Facts) {
 		stats.Tokens += run.Tokens
 		if run.Cost != nil {
 			stats.Cost += *run.Cost
@@ -625,7 +625,7 @@ func (b *builder) countMergeGate() {
 
 func (b *builder) countSteps() {
 	totals := map[string]int{}
-	b.eachRun(func(run jobstore.EndedRun, _ jobstore.Facts) {
+	b.eachRun(func(run record.EndedRun, _ record.Facts) {
 		day, shown := b.day(run.EndedAt)
 		for _, stage := range run.AgentStages {
 			totals[stage.Name]++

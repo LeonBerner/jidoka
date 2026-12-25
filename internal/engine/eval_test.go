@@ -20,6 +20,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -36,10 +37,10 @@ steps:
 
 var evalBase = strings.Repeat("d", 40)
 
-func newEvalJob(t *testing.T, e *engine.Engine, snapshot jobstore.Snapshot) jobstore.Job {
+func newEvalJob(t *testing.T, e *engine.Engine, snapshot record.Snapshot) record.Job {
 	t.Helper()
-	job := newJob(t, e, jobstore.NewJob{
-		Source:    jobstore.OriginEval,
+	job := newJob(t, e, record.NewJob{
+		Source:    record.OriginEval,
 		SourceKey: "eval:" + snapshot.Hash() + ":" + t.Name(),
 		Snapshot:  snapshot,
 		BaseSHA:   evalBase,
@@ -74,7 +75,7 @@ func TestAnEvalJobRunsWithItsCandidateFromItsBaseCommit(t *testing.T) {
 	}
 }
 
-func evalJobWithPR(t *testing.T, e *engine.Engine) (jobstore.Job, *forgetest.Pull) {
+func evalJobWithPR(t *testing.T, e *engine.Engine) (record.Job, *forgetest.Pull) {
 	t.Helper()
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "rules"))
 	if err != nil {
@@ -139,7 +140,7 @@ func TestAnEvalJobsBranchIsDeletedWhenAPersonClosedItsPullRequest(t *testing.T) 
 
 func TestOnlyAnEvalJobsPullRequestIsClosed(t *testing.T) {
 	e := newEngine(t)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	fakeForge(e).SetPR("owner/repo", job.Branch(), &forge.PR{Number: 42})
 	prReady(t, e, job)
 	checkPRs(t, e)
@@ -164,7 +165,7 @@ func TestOnlyAnEvalJobsMergeGateRunGetsThePullRequestItReplays(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
-			original := newJob(t, e, jobstore.NewJob{})
+			original := newJob(t, e, record.NewJob{})
 			fakeForge(e).SetPR("owner/repo", original.Branch(), &forge.PR{Number: 7, Merged: test.merged, Closed: !test.merged})
 			complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 			if got := jobOf(t, e, original.ID); got.State != jobs.Done || got.PRNumber != 7 {
@@ -174,8 +175,8 @@ func TestOnlyAnEvalJobsMergeGateRunGetsThePullRequestItReplays(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			replay := newJob(t, e, jobstore.NewJob{
-				Source:    jobstore.OriginEval,
+			replay := newJob(t, e, record.NewJob{
+				Source:    record.OriginEval,
 				SourceKey: "eval:replay",
 				Snapshot:  candidate.Snapshot,
 				BaseSHA:   evalBase,

@@ -12,7 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -117,7 +117,7 @@ func (e *Engine) currentConfig() *runConfig {
 	return e.current
 }
 
-func (e *Engine) resolveConfig(ctx context.Context, run jobstore.Run) (*runConfig, error) {
+func (e *Engine) resolveConfig(ctx context.Context, run record.Run) (*runConfig, error) {
 	current := e.currentConfig()
 	if run.FactorySnapshot == "" {
 		return current, errNoSnapshot
@@ -194,7 +194,7 @@ func (e *Engine) Candidate(files map[string]string) (Candidate, error) {
 	return Candidate{Hash: cfg.hash, Snapshot: e.Snapshots.ForRun(cfg.hash, cfg.body), Factory: loaded}, nil
 }
 
-func (e *Engine) configForRun(ctx context.Context, run jobstore.Run) *runConfig {
+func (e *Engine) configForRun(ctx context.Context, run record.Run) *runConfig {
 	cfg, err := e.resolveConfig(ctx, run)
 	if err != nil {
 		fmt.Fprintf(e.Log, "jidoka: run %s uses the current factory: %v\n", run.ID, err)
@@ -202,12 +202,12 @@ func (e *Engine) configForRun(ctx context.Context, run jobstore.Run) *runConfig 
 	return cfg
 }
 
-func (e *Engine) FactoryForRun(ctx context.Context, run jobstore.Run) *factory.Factory {
+func (e *Engine) FactoryForRun(ctx context.Context, run record.Run) *factory.Factory {
 	cfg, _ := e.resolveConfig(ctx, run)
 	return cfg.factory
 }
 
-func (e *Engine) FactoryForJob(ctx context.Context, job jobstore.Job, history []jobstore.Run) *factory.Factory {
+func (e *Engine) FactoryForJob(ctx context.Context, job record.Job, history []record.Run) *factory.Factory {
 	if job.State == jobs.Working && len(history) > 0 {
 		if last := history[len(history)-1]; last.Status == runs.Queued || last.Status == runs.Running {
 			return e.FactoryForRun(ctx, last)

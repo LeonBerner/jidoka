@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 var warmHello = runnerv1.Hello{Harnesses: []string{"steps"}, WarmWorkspaces: true}
@@ -28,7 +28,7 @@ func onMain(fake *forgetest.Forge, repo, commit string, files map[string]string)
 
 func assignOn(t *testing.T, e *engine.Engine, repo, name string, hello runnerv1.Hello) *runnerv1.RunRequest {
 	t.Helper()
-	job := newJob(t, e, jobstore.NewJob{Repo: repo, SourceKey: "warm:" + t.Name() + ":" + name})
+	job := newJob(t, e, record.NewJob{Repo: repo, SourceKey: "warm:" + t.Name() + ":" + name})
 	queueRuns(t, e)
 	request, err := e.Assign(t.Context(), "runner-1", hello)
 	if err != nil || request == nil || request.JobID != job.ID {
@@ -162,7 +162,7 @@ func TestAForkedJobsRunStartsAtItsCommitAndDiffsAgainstTheBaseBranch(t *testing.
 	e := newEngine(t)
 	setAutoMerge(e, "owner/repo", true)
 	onMain(fakeForge(e), "owner/repo", "c1", map[string]string{setupPath: warmSetup, "package-lock.json": "{}"})
-	fork := newJob(t, e, jobstore.NewJob{ForkOf: "j_first", BaseSHA: evalBase})
+	fork := newJob(t, e, record.NewJob{ForkOf: "j_first", BaseSHA: evalBase})
 	queueRuns(t, e)
 	request, err := e.Assign(t.Context(), "runner-1", warmHello)
 	if err != nil || request == nil || request.JobID != fork.ID {

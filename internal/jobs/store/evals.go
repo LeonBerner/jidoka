@@ -3,6 +3,7 @@ package jobstore
 import (
 	"context"
 
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 )
 
@@ -11,7 +12,7 @@ func (s *Store) Evals(ctx context.Context, limit int) ([]string, error) {
 	return s.pool.ListEvals(ctx, int64(limit))
 }
 
-func (s *Store) EvalJobs(ctx context.Context, hashes ...string) ([]Job, error) {
+func (s *Store) EvalJobs(ctx context.Context, hashes ...string) ([]record.Job, error) {
 	return toJobs(s.pool.ListEvalJobs(ctx, names(hashes)))
 }
 

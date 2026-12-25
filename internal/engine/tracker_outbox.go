@@ -8,7 +8,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
@@ -17,8 +17,8 @@ const maxReason = 500
 
 // A tracker that takes no key from sendTracker can comment twice at most,
 // after a crash between the call and the mark.
-func (e *Engine) sendTracker(ctx context.Context, row jobstore.Delivery) error {
-	var message jobstore.TrackerMessage
+func (e *Engine) sendTracker(ctx context.Context, row record.Delivery) error {
+	var message record.TrackerMessage
 	if err := row.Decode(&message); err != nil {
 		return forge.Classify(forge.Permanent, err)
 	}
@@ -51,7 +51,7 @@ func (e *Engine) sendTracker(ctx context.Context, row jobstore.Delivery) error {
 	return nil
 }
 
-func (e *Engine) trackerFor(message jobstore.TrackerMessage) (tracker.Tracker, error) {
+func (e *Engine) trackerFor(message record.TrackerMessage) (tracker.Tracker, error) {
 	for _, candidate := range e.Live.Settings().Trackers {
 		scope := candidate.Scope()
 		if candidate.Name() == message.Source && (scope == "" || strings.HasPrefix(message.Issue, scope+"/")) {

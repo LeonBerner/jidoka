@@ -7,13 +7,13 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
-func pauseJobAtGate(t *testing.T, p *polling, job jobstore.Job, message, details string) {
+func pauseJobAtGate(t *testing.T, p *polling, job record.Job, message, details string) {
 	t.Helper()
 	run, err := p.store.QueueRun(t.Context(), job.ID, runnerv1.StepsHarness, nil, 0)
 	if err != nil {
@@ -23,7 +23,7 @@ func pauseJobAtGate(t *testing.T, p *polling, job jobstore.Job, message, details
 	if err != nil || claim == nil || claim.Run.ID != run.ID {
 		t.Fatalf("claim = (%+v, %v)", claim, err)
 	}
-	if _, _, err := p.store.CompleteRun(t.Context(), jobstore.Completion{
+	if _, _, err := p.store.CompleteRun(t.Context(), record.Completion{
 		RunID:      run.ID,
 		Status:     runs.Waiting,
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
@@ -67,7 +67,7 @@ func TestRepliesWaitWhileTheJobWaitsAtAGate(t *testing.T) {
 	}
 	found := false
 	for _, entry := range entries {
-		if entry.Kind == jobstore.EntryComment && entry.Body == "Also add metrics" {
+		if entry.Kind == record.EntryComment && entry.Body == "Also add metrics" {
 			found = true
 		}
 	}

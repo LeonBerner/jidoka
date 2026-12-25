@@ -8,7 +8,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 const listedEvals = 20
@@ -21,7 +21,7 @@ const (
 	HoldoutFailed Holdout = "failed"
 )
 
-// EvalJob counts only the job's first turn (jobstore.FirstTurn), because an
+// EvalJob counts only the job's first turn (record.FirstTurn), because an
 // eval job never gets PR Steward or a reply.
 type EvalJob struct {
 	JobID           string           `json:"job_id"`
@@ -83,7 +83,7 @@ func (in *Insights) evals(ctx context.Context, hashes []string, readable jobs.Re
 	if err != nil {
 		return nil, err
 	}
-	replays = slices.DeleteFunc(replays, func(replay jobstore.Job) bool { return !readable.Has(replay.Repo) })
+	replays = slices.DeleteFunc(replays, func(replay record.Job) bool { return !readable.Has(replay.Repo) })
 	ids := make([]string, 0, 2*len(replays))
 	for _, replay := range replays {
 		ids = append(ids, replay.ReplayOf, replay.ID)

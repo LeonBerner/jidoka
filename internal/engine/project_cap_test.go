@@ -8,7 +8,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -20,12 +20,12 @@ func TestAMergeGateRunOfAJobAtItsProjectsCapIsClaimed(t *testing.T) {
 	e := newMergingEngine(t)
 	capAt(e, 1)
 	judgedPull(e)
-	holder := newJob(t, e, jobstore.NewJob{Source: "api:holder"})
+	holder := newJob(t, e, record.NewJob{Source: "api:holder"})
 	first := assignRun(t, e)
 	if first.JobID != holder.ID {
 		t.Fatalf("the first run is of %s, want %s", first.JobID, holder.ID)
 	}
-	waiting := newJob(t, e, jobstore.NewJob{Source: "api:waiting"})
+	waiting := newJob(t, e, record.NewJob{Source: "api:waiting"})
 	queueRuns(t, e)
 	opened(t, e, first)
 	queueRuns(t, e)
@@ -48,11 +48,11 @@ func TestARunThatWaitsForItsProjectsCapFailsNamingIt(t *testing.T) {
 	capAt(e, 1)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	clockAt(e, &now)
-	holder := newJob(t, e, jobstore.NewJob{Source: "api:holder"})
+	holder := newJob(t, e, record.NewJob{Source: "api:holder"})
 	if run := assignRun(t, e); run.JobID != holder.ID {
 		t.Fatalf("the first run is of %s, want %s", run.JobID, holder.ID)
 	}
-	waiting := newJob(t, e, jobstore.NewJob{Source: "api:waiting"})
+	waiting := newJob(t, e, record.NewJob{Source: "api:waiting"})
 	advance(t, e, waiting.ID)
 	if next := assign(t, e); next != nil {
 		t.Fatalf("assigned a run of %s past its project's cap", next.JobID)

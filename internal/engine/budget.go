@@ -11,12 +11,12 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
-func jobBudget(job jobstore.Job, pipeline factory.Pipeline) *runnerv1.Budget {
+func jobBudget(job record.Job, pipeline factory.Pipeline) *runnerv1.Budget {
 	return factory.OverrideBudget(pipeline.Budget, job.Budget)
 }
 
@@ -43,7 +43,7 @@ func spentBudget(scope string, budget *runnerv1.Budget, spent runs.Spend) *runne
 
 const automationPrefix = "schedule:"
 
-func (e *Engine) dailyBudgets(ctx context.Context, job jobstore.Job) (project, automation *runnerv1.Budget, err error) {
+func (e *Engine) dailyBudgets(ctx context.Context, job record.Job) (project, automation *runnerv1.Budget, err error) {
 	of, err := e.project(ctx, job.Repo)
 	if err != nil {
 		return nil, nil, err
@@ -56,7 +56,7 @@ func (e *Engine) dailyBudgets(ctx context.Context, job jobstore.Job) (project, a
 
 // dailyOverBudget counts a UTC day, as Insights does. A run counts once it
 // ends, so runs that go at once can pass a daily budget together.
-func (e *Engine) dailyOverBudget(ctx context.Context, job jobstore.Job) (*runnerv1.OverBudget, error) {
+func (e *Engine) dailyOverBudget(ctx context.Context, job record.Job) (*runnerv1.OverBudget, error) {
 	project, automation, err := e.dailyBudgets(ctx, job)
 	if err != nil || (project.IsZero() && automation.IsZero()) {
 		return nil, err
@@ -89,7 +89,7 @@ func (e *Engine) dailyOverBudget(ctx context.Context, job jobstore.Job) (*runner
 	return spentBudget(runnerv1.ScopeAutomation, automation, automationSpent), nil
 }
 
-func (e *Engine) refusedForBudget(ctx context.Context, runID string, job jobstore.Job, budget *runnerv1.Budget) (bool, error) {
+func (e *Engine) refusedForBudget(ctx context.Context, runID string, job record.Job, budget *runnerv1.Budget) (bool, error) {
 	if over := spentBudget(runnerv1.ScopeJob, budget, job.Spent); over != nil {
 		return true, e.refuseOverBudget(ctx, runID, over)
 	}
@@ -105,7 +105,7 @@ func (e *Engine) refusedForBudget(ctx context.Context, runID string, job jobstor
 
 func (e *Engine) refuseOverBudget(ctx context.Context, runID string, over *runnerv1.OverBudget) error {
 	ending := jobs.Ending{Refused: "Over budget.", OverBudget: over}
-	job, moved, err := e.Store.CompleteRun(ctx, jobstore.Completion{RunID: runID, Status: runs.Failed}, ending, nil, nil)
+	job, moved, err := e.Store.CompleteRun(ctx, record.Completion{RunID: runID, Status: runs.Failed}, ending, nil, nil)
 	if moved {
 		e.changed(job.ID)
 	}

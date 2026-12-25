@@ -16,6 +16,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/sources"
@@ -96,7 +97,7 @@ func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engin
 		Store:     store,
 		Snapshots: intake.FactoryStore,
 		PublicURL: "https://jidoka.example.com",
-		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
+		Trigger: func(ctx context.Context, req record.Trigger) (record.Job, bool, error) {
 			return intake.Trigger(ctx, req)
 		},
 		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
@@ -118,7 +119,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 			"parent_only": "secret-parent-val",
 		},
 		Prompt: "Release v2.0\n\nFull release notes here.",
-		Origin: jobstore.OriginAPI,
+		Origin: record.OriginAPI,
 	}, "alice")
 	if err != nil || !created {
 		t.Fatalf("intake.Run parent: created=%v err=%v", created, err)
@@ -162,7 +163,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("children count = %d, want 1", len(children))
 	}
 	child1 := children[0]
-	if child1.Source != "trigger" || child1.Origin != jobstore.OriginTrigger {
+	if child1.Source != "trigger" || child1.Origin != record.OriginTrigger {
 		t.Fatalf("child1 source/origin = %q/%q, want trigger/trigger", child1.Source, child1.Origin)
 	}
 	if child1.ParentJobID != parent.ID {
@@ -183,10 +184,10 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("child1 initial prompt entries = %+v, err = %v", entries, err)
 	}
 
-	if err := eng.Complete(ctx, req1.RunID, waitCompletion); !errors.Is(err, jobstore.ErrNotActive) {
+	if err := eng.Complete(ctx, req1.RunID, waitCompletion); !errors.Is(err, record.ErrNotActive) {
 		t.Fatalf("duplicate Complete err = %v, want ErrRunNotActive", err)
 	}
-	dupChild, dupCreated, err := intake.Trigger(ctx, jobstore.Trigger{
+	dupChild, dupCreated, err := intake.Trigger(ctx, record.Trigger{
 		SourceKey:   "trigger:" + req1.RunID + ":start-deploy",
 		Pipeline:    "deploy",
 		Repo:        "owner/repo",
@@ -379,14 +380,14 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 	eng := enginetest.New(t, engine.Options{
 		Store:     store,
 		Snapshots: intake.FactoryStore,
-		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
+		Trigger: func(ctx context.Context, req record.Trigger) (record.Job, bool, error) {
 			triggerCalls++
 			return intake.Trigger(ctx, req)
 		},
 		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
 	})
 
-	startAndAssign := func(t *testing.T, key, pipeline string) (jobstore.Job, *runnerv1.RunRequest) {
+	startAndAssign := func(t *testing.T, key, pipeline string) (record.Job, *runnerv1.RunRequest) {
 		t.Helper()
 		ctx := t.Context()
 		parent, created, err := intake.Run(ctx, sources.RunRequest{
@@ -720,10 +721,10 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 
 	var attempts int
 	baseTrigger := eng.Trigger
-	eng.Trigger = func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
+	eng.Trigger = func(ctx context.Context, req record.Trigger) (record.Job, bool, error) {
 		attempts++
 		if attempts <= 2 {
-			return jobstore.Job{}, false, errors.New("transient database error")
+			return record.Job{}, false, errors.New("transient database error")
 		}
 		return baseTrigger(ctx, req)
 	}
@@ -988,9 +989,9 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 	}
 
 	var calls int
-	eng.Trigger = func(context.Context, jobstore.Trigger) (jobstore.Job, bool, error) {
+	eng.Trigger = func(context.Context, record.Trigger) (record.Job, bool, error) {
 		calls++
-		return jobstore.Job{}, false, errors.Join(engine.ErrPermanentTrigger, errors.New("pipeline removed"))
+		return record.Job{}, false, errors.Join(engine.ErrPermanentTrigger, errors.New("pipeline removed"))
 	}
 	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State:    string(runs.Waiting),
@@ -1022,7 +1023,7 @@ func TestDeliverTriggersDropsPermanentErrorAndPreservesIdempotency(t *testing.T)
 		t.Fatalf("rows = %+v, err = %v", rows, err)
 	}
 	for _, row := range rows {
-		if row.Kind == jobstore.DeliverTrigger && (row.DeliveredAt == nil || !strings.Contains(row.LastError, "pipeline removed")) {
+		if row.Kind == record.DeliverTrigger && (row.DeliveredAt == nil || !strings.Contains(row.LastError, "pipeline removed")) {
 			t.Fatalf("row = %+v, want it dropped with its reason", row)
 		}
 	}

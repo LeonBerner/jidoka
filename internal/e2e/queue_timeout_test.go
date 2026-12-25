@@ -9,7 +9,7 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
@@ -23,7 +23,7 @@ queue_timeout: %s
 	}
 }
 
-func startGPUJob(t *testing.T, timeout time.Duration) (*system, jobstore.Job, jobstore.Run) {
+func startGPUJob(t *testing.T, timeout time.Duration) (*system, record.Job, record.Run) {
 	t.Helper()
 	s := startWith(t, options{claude: claudeScript, factory: gpuFactory(timeout)})
 	runners := fleet.New(s.db, s.store)
@@ -32,7 +32,7 @@ func startGPUJob(t *testing.T, timeout time.Duration) (*system, jobstore.Job, jo
 		return err == nil && len(fleet.Online(listed, time.Now())) == 1
 	})
 	job := s.startJob(t, "api:gpu", "gpu")
-	var queued jobstore.Run
+	var queued record.Run
 	eventually(t, "the job's run to be queued", func() bool {
 		found, ok, err := s.store.QueuedRunOf(t.Context(), job.ID)
 		if err != nil {
@@ -54,7 +54,7 @@ func (s *system) failure(t *testing.T, jobID string) string {
 		t.Fatal(err)
 	}
 	for index := len(entries) - 1; index >= 0; index-- {
-		if entries[index].Kind == jobstore.EntryMessage {
+		if entries[index].Kind == record.EntryMessage {
 			return entries[index].Body
 		}
 	}

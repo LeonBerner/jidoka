@@ -12,11 +12,11 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func (s *system) startJob(t *testing.T, key, pipeline string) jobstore.Job {
+func (s *system) startJob(t *testing.T, key, pipeline string) record.Job {
 	t.Helper()
 	created := s.createPromptJob(t, key, pipeline, "Add a thing\n\nTHE REQUEST")
 	job, err := s.store.Job(t.Context(), created.Id)
@@ -45,7 +45,7 @@ steps:
 	}
 }
 
-func startGated(t *testing.T, gate string) (*system, jobstore.Job) {
+func startGated(t *testing.T, gate string) (*system, record.Job) {
 	t.Helper()
 	output := t.TempDir()
 	s := startWith(t, options{factory: gatedFactory(output, gate)})

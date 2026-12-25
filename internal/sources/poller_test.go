@@ -14,6 +14,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
@@ -219,16 +220,16 @@ func (p *polling) deliver(t *testing.T) {
 	}
 }
 
-func (p *polling) jobs(t *testing.T) []jobstore.Job {
+func (p *polling) jobs(t *testing.T) []record.Job {
 	t.Helper()
-	listed, err := p.store.ListJobs(t.Context(), jobstore.JobFilter{})
+	listed, err := p.store.ListJobs(t.Context(), record.JobFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return listed
 }
 
-func (p *polling) startedBy(t *testing.T, give func(id, team, actor string, at time.Time)) jobstore.Job {
+func (p *polling) startedBy(t *testing.T, give func(id, team, actor string, at time.Time)) record.Job {
 	t.Helper()
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
@@ -544,7 +545,7 @@ func (p *polling) jobLog(t *testing.T, id string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return jobstore.RenderLog(entries)
+	return record.RenderLog(entries)
 }
 
 func TestAReplyRunsTheJobAgainWithTheComment(t *testing.T) {
@@ -653,9 +654,9 @@ type refusingReplies struct {
 	err error
 }
 
-func (r *refusingReplies) Signal(ctx context.Context, jobID string, signal orchestrator.Signal) (jobstore.Job, error) {
+func (r *refusingReplies) Signal(ctx context.Context, jobID string, signal orchestrator.Signal) (record.Job, error) {
 	if _, reply := signal.(orchestrator.Reply); reply && r.err != nil {
-		return jobstore.Job{}, r.err
+		return record.Job{}, r.err
 	}
 	return r.Orchestrator.Signal(ctx, jobID, signal)
 }

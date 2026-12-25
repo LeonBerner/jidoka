@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func TestExportEventsWritesTheWholeLogOfAJob(t *testing.T) {
@@ -38,7 +39,7 @@ func TestExportEventsWritesTheWholeLogOfAJob(t *testing.T) {
 }
 
 func TestExportEventsOfAJobWithNoEventsIsNotFound(t *testing.T) {
-	if _, err := openStore(t).ExportEvents(t.Context(), "j_missing"); !errors.Is(err, ErrNotFound) {
+	if _, err := openStore(t).ExportEvents(t.Context(), "j_missing"); !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("ExportEvents = %v, want ErrNotFound", err)
 	}
 }

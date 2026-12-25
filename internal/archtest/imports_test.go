@@ -51,6 +51,7 @@ var controlPlane = []string{
 	"internal/identity/...",
 	"internal/fleet/...",
 	"internal/jobs/store/...",
+	"internal/jobs/record",
 	"internal/jobs/access",
 	"internal/insights/...",
 	"internal/orchestrator",
@@ -174,8 +175,13 @@ var rules = []rule{
 		why:     "the factory owns the automations, projects and factory_snapshots tables and reaches run data only through an interface it defines; examples and skills only embed the files it ships",
 	},
 	{
+		from:    []string{"internal/jobs/record"},
+		mayOnly: append([]string{"api/runner/v1", "internal/step/contract"}, cores...),
+		why:     "the types of a job and its runs know the rules and the contract, and no store, so code that uses a job needs no SQL",
+	},
+	{
 		from:    []string{"internal/jobs/store/..."},
-		mayOnly: append(append([]string{"api/events/v1", "internal/database/...", "internal/jobs/store/..."}, shared...), cores...),
+		mayOnly: append(append([]string{"api/events/v1", "internal/database/...", "internal/jobs/record", "internal/jobs/store/..."}, shared...), cores...),
 		why:     "the jobs store owns the tables of jobs and runs, records what the lifecycles decide and never decides itself",
 	},
 	{
@@ -185,12 +191,12 @@ var rules = []rule{
 	},
 	{
 		from:    []string{"internal/orchestrator"},
-		mayOnly: []string{"internal/jobs", "internal/jobs/store"},
+		mayOnly: []string{"internal/jobs", "internal/jobs/record"},
 		why:     "the orchestrator port names the job types it passes and nothing else, so a durable engine can implement it without reaching into the modules that call it",
 	},
 	{
 		from:    []string{"internal/insights/..."},
-		mayOnly: append(append([]string{"internal/insights/...", "internal/jobs/store/..."}, shared...), cores...),
+		mayOnly: append(append([]string{"internal/insights/...", "internal/jobs/record", "internal/jobs/store/..."}, shared...), cores...),
 		why:     "insights owns no table: it reads facts from the jobs store and joins them itself, so it holds no SQL and never imports the database",
 	},
 
@@ -201,7 +207,7 @@ var rules = []rule{
 	},
 	{
 		from:    []string{"internal/apicall"},
-		mayOnly: []string{"internal/engine", "internal/factory", "internal/fleet", "internal/identity", "internal/jobs", "internal/jobs/access", "internal/jobs/store", "internal/sources"},
+		mayOnly: []string{"internal/engine", "internal/factory", "internal/fleet", "internal/identity", "internal/jobs", "internal/jobs/access", "internal/jobs/record", "internal/sources"},
 		why:     "a handler of a feature uses it and may not import the server, so it knows the errors and the access rules of the core, and no handler",
 	},
 	{
@@ -230,9 +236,17 @@ func TestImportsFollowTheDependencyRule(t *testing.T) {
 	for _, problem := range checkTestPackages(graph) {
 		t.Error(problem)
 	}
-	for _, problem := range checkLibraries(libraries, metricsLibraries) {
-		t.Error(problem)
+	for _, rule := range []libraryRule{metricsLibraries, sqlLibraries} {
+		for _, problem := range checkLibraries(libraries, rule) {
+			t.Error(problem)
+		}
 	}
+}
+
+var sqlLibraries = libraryRule{
+	from:      []string{"internal/jobs", "internal/jobs/record", "internal/orchestrator", "internal/runs"},
+	libraries: []string{"database/sql", "github.com/jackc/pgx/", "modernc.org/sqlite"},
+	why:       "the rules, the types of a job and the port that starts jobs know no SQL, so only a store does",
 }
 
 var metricsLibraries = libraryRule{

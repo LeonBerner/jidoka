@@ -9,7 +9,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 const heartbeatCheck = 10 * time.Second
@@ -24,7 +24,7 @@ type Access interface {
 
 // startedBy is nil when nobody can say now, because a run never waits for
 // that. An eval job names nobody, since a review must not tell it from another.
-func (e *Engine) startedBy(ctx context.Context, job jobstore.Job) *runnerv1.StartedBy {
+func (e *Engine) startedBy(ctx context.Context, job record.Job) *runnerv1.StartedBy {
 	if job.Eval {
 		return nil
 	}
@@ -50,8 +50,8 @@ func (e *Engine) mayAct(ctx context.Context, request access.Request) error {
 	return e.Access.Check(ctx, request)
 }
 
-func (e *Engine) mayStart(ctx context.Context, job jobstore.NewJob) error {
-	repeats := job.Origin == jobstore.OriginSchedule || job.Origin == jobstore.OriginTrigger
+func (e *Engine) mayStart(ctx context.Context, job record.NewJob) error {
+	repeats := job.Origin == record.OriginSchedule || job.Origin == record.OriginTrigger
 	if err := e.mayAct(ctx, access.Request{ActsFor: job.ActsFor, Repo: job.Repo, Action: "start a job", Target: job.SourceKey, Repeats: repeats}); err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func (e *Engine) maySignal(ctx context.Context, jobID string, actsFor jobs.ActsF
 
 // A job can outlive its access. So the engine asks mayShip again as a run
 // starts, before each step token, at each heartbeat and before it merges.
-func (e *Engine) mayShip(ctx context.Context, job jobstore.Job) error {
+func (e *Engine) mayShip(ctx context.Context, job record.Job) error {
 	return e.mayAct(ctx, access.Request{ActsFor: job.ActsFor, Repo: job.Repo, Action: "go on with a job", Target: job.ID, Repeats: true})
 }
 
@@ -114,7 +114,7 @@ func (e *BranchUnreadError) Error() string {
 
 func (e *BranchUnreadError) Unwrap() error { return e.Err }
 
-func (e *Engine) startRefusal(ctx context.Context, job jobstore.Job) string {
+func (e *Engine) startRefusal(ctx context.Context, job record.Job) string {
 	if err := e.mayShip(ctx, job); err != nil {
 		return jobs.Sentence(err.Error())
 	}

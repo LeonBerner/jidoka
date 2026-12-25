@@ -8,7 +8,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 type noCheckpoint struct{}
@@ -23,7 +23,7 @@ func TestAGateWithNoCheckpointShowsNoJobsToStart(t *testing.T) {
 		{Name: "start-work", Trigger: &runnerv1.Trigger{From: "jobs.json", Pipelines: []string{"approved"}, Max: 1}},
 	}}}}
 	actions := engine.PersonActions{Jobs: noCheckpoint{}, Factory: func() *factory.Factory { return loaded }}
-	waiting := jobstore.Job{Agent: "approved", Job: jobs.Job{State: jobs.Waiting, Gate: &jobs.Gate{Step: "approve"}}}
+	waiting := record.Job{Agent: "approved", Job: jobs.Job{State: jobs.Waiting, Gate: &jobs.Gate{Step: "approve"}}}
 	if triggers, err := actions.GateTriggers(t.Context(), waiting); err != nil || len(triggers) != 0 {
 		t.Fatalf("GateTriggers = %v, %v; want none and no error", triggers, err)
 	}

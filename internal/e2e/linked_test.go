@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 func TestAJobInTheHomeStartsLinkedJobsInTwoProjects(t *testing.T) {
@@ -37,18 +37,18 @@ steps:
 `, 0o600)
 		},
 	})
-	parent, created, err := s.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "acme/home", Title: "Add a currency field everywhere", Body: "Add a currency field everywhere.", Agent: "plan", CreatedBy: "alice", SourceKey: "api:plan"})
+	parent, created, err := s.store.CreateJob(t.Context(), record.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "acme/home", Title: "Add a currency field everywhere", Body: "Add a currency field everywhere.", Agent: "plan", CreatedBy: "alice", SourceKey: "api:plan"})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
 	s.waitForState(t, parent.ID, jobs.Done)
 
-	var children []jobstore.Job
+	var children []record.Job
 	eventually(t, "start both linked jobs", func() bool {
 		children, err = s.store.ChildJobs(t.Context(), parent.ID)
 		return err == nil && len(children) == 2
 	})
-	slices.SortFunc(children, func(a, b jobstore.Job) int { return strings.Compare(a.Repo, b.Repo) })
+	slices.SortFunc(children, func(a, b record.Job) int { return strings.Compare(a.Repo, b.Repo) })
 	want := []struct{ repo, title string }{{"acme/payments-api", "Return the currency"}, {"acme/storefront", "Show the currency"}}
 	for index, child := range children {
 		if child.Repo != want[index].repo || child.Title != want[index].title || child.Agent != "note" {
@@ -93,17 +93,17 @@ steps:
 		},
 	})
 	s.github.SetIssue(12, "Add a currency field everywhere", "Prices need a currency.")
-	parent, created, err := s.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "acme/home", IssueNumber: 12, Title: "Add a currency field everywhere", Body: "Work on issue #12.", Agent: "plan", CreatedBy: "alice", SourceKey: "api:plan-issue"})
+	parent, created, err := s.store.CreateJob(t.Context(), record.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "acme/home", IssueNumber: 12, Title: "Add a currency field everywhere", Body: "Work on issue #12.", Agent: "plan", CreatedBy: "alice", SourceKey: "api:plan-issue"})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
 	s.waitForState(t, parent.ID, jobs.Done)
-	var children []jobstore.Job
+	var children []record.Job
 	eventually(t, "start both linked jobs", func() bool {
 		children, err = s.store.ChildJobs(t.Context(), parent.ID)
 		return err == nil && len(children) == 2
 	})
-	slices.SortFunc(children, func(a, b jobstore.Job) int { return strings.Compare(a.Repo, b.Repo) })
+	slices.SortFunc(children, func(a, b record.Job) int { return strings.Compare(a.Repo, b.Repo) })
 
 	done := func() []string {
 		var found []string
@@ -190,12 +190,12 @@ steps:
 `, 0o600)
 		},
 	})
-	parent, created, err := s.store.CreateJob(t.Context(), jobstore.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "acme/home", Title: "Add a currency field everywhere", Body: "Add a currency field everywhere.", Agent: "plan", CreatedBy: "alice", SourceKey: "api:plan-together"})
+	parent, created, err := s.store.CreateJob(t.Context(), record.NewJob{ActsFor: jobs.ActsForOperator, Source: "api", Repo: "acme/home", Title: "Add a currency field everywhere", Body: "Add a currency field everywhere.", Agent: "plan", CreatedBy: "alice", SourceKey: "api:plan-together"})
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
 	}
 	s.waitForState(t, parent.ID, jobs.Done)
-	var api jobstore.Job
+	var api record.Job
 	eventually(t, "start the API job", func() bool {
 		children, err := s.store.ChildJobs(t.Context(), parent.ID)
 		if err == nil && len(children) == 1 {
@@ -210,7 +210,7 @@ steps:
 	s.github.SetBranchPR(api.Branch(), 40, "OPEN", false)
 	writeFile(t, filepath.Join(gates, api.ID), "", 0o600)
 
-	var storefront jobstore.Job
+	var storefront record.Job
 	eventually(t, "start the storefront when the API's pull request opens", func() bool {
 		children, err := s.store.ChildJobs(t.Context(), api.ID)
 		if err == nil && len(children) == 1 {

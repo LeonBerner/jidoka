@@ -13,7 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -35,7 +35,7 @@ func clockAt(e *engine.Engine, now *time.Time) {
 	e.Fleet.SetClock(clock)
 }
 
-func queuedRun(t *testing.T, e *engine.Engine, jobID string) jobstore.Run {
+func queuedRun(t *testing.T, e *engine.Engine, jobID string) record.Run {
 	t.Helper()
 	run, queued, err := e.Store.QueuedRunOf(t.Context(), jobID)
 	if err != nil || !queued {
@@ -44,7 +44,7 @@ func queuedRun(t *testing.T, e *engine.Engine, jobID string) jobstore.Run {
 	return run
 }
 
-func onlyRun(t *testing.T, e *engine.Engine, jobID string) jobstore.Run {
+func onlyRun(t *testing.T, e *engine.Engine, jobID string) record.Run {
 	t.Helper()
 	history, err := e.Store.RunsOf(t.Context(), jobID)
 	if err != nil || len(history) != 1 {
@@ -86,7 +86,7 @@ func TestAJobFailsWhenNoRunnerTakesItsRunInTime(t *testing.T) {
 			if test.busy {
 				occupy(t, e, "runner-1", *test.runner)
 			}
-			job := newJob(t, e, jobstore.NewJob{})
+			job := newJob(t, e, record.NewJob{})
 			advance(t, e, job.ID)
 			deadline := queuedRun(t, e, job.ID).QueueTimeoutAt
 			if want := now.Add(30 * time.Minute); deadline == nil || !deadline.Equal(want) {
@@ -130,7 +130,7 @@ func TestARunClaimedJustBeforeItsQueueTimeoutRunsOn(t *testing.T) {
 	factoryOf(e).Pipelines["default"] = withQueueTimeout(testPipeline(), 30*time.Minute)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	clockAt(e, &now)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	advance(t, e, job.ID)
 	run := queuedRun(t, e, job.ID)
 
@@ -141,8 +141,8 @@ func TestARunClaimedJustBeforeItsQueueTimeoutRunsOn(t *testing.T) {
 	}
 	now = run.QueueTimeoutAt.Add(time.Hour)
 	advance(t, e, job.ID)
-	if _, err := e.Store.TimeOutQueue(t.Context(), run.ID, 0, "", now); !errors.Is(err, jobstore.ErrNotQueued) {
-		t.Fatalf("timing out a claimed run = %v, want %v", err, jobstore.ErrNotQueued)
+	if _, err := e.Store.TimeOutQueue(t.Context(), run.ID, 0, "", now); !errors.Is(err, record.ErrNotQueued) {
+		t.Fatalf("timing out a claimed run = %v, want %v", err, record.ErrNotQueued)
 	}
 	if got := state(t, e, job.ID); got != jobs.Working {
 		t.Fatalf("job = %s, want working", got)
@@ -160,7 +160,7 @@ func TestAClaimAndAQueueTimeoutAtOnceHaveOneWinner(t *testing.T) {
 	clockAt(e, &now)
 	outcomes := map[string]int{}
 	for i := range 20 {
-		job := newJob(t, e, jobstore.NewJob{Source: fmt.Sprint("api-", i)})
+		job := newJob(t, e, record.NewJob{Source: fmt.Sprint("api-", i)})
 		advance(t, e, job.ID)
 		now = queuedRun(t, e, job.ID).QueueTimeoutAt.Add(time.Second)
 		var request *runnerv1.RunRequest
@@ -194,19 +194,19 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 		queue func(t *testing.T, e *engine.Engine, now *time.Time) string
 	}{
 		{"a first run", func(t *testing.T, e *engine.Engine, _ *time.Time) string {
-			job := newJob(t, e, jobstore.NewJob{})
+			job := newJob(t, e, record.NewJob{})
 			advance(t, e, job.ID)
 			return job.ID
 		}},
 		{"a retry after a lost runner", func(t *testing.T, e *engine.Engine, now *time.Time) string {
-			job := newJob(t, e, jobstore.NewJob{})
+			job := newJob(t, e, record.NewJob{})
 			loseRunner(t, e, assignRun(t, e))
 			*now = jobOf(t, e, job.ID).RetryAt.Add(time.Second)
 			advance(t, e, job.ID)
 			return job.ID
 		}},
 		{"a rerun", func(t *testing.T, e *engine.Engine, _ *time.Time) string {
-			job := newJob(t, e, jobstore.NewJob{})
+			job := newJob(t, e, record.NewJob{})
 			complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
 			if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 				t.Fatal(err)
@@ -215,7 +215,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 			return job.ID
 		}},
 		{"a resumed run", func(t *testing.T, e *engine.Engine, _ *time.Time) string {
-			job := newJob(t, e, jobstore.NewJob{})
+			job := newJob(t, e, record.NewJob{})
 			failed := runnerv1.Completion{State: string(runs.Failed), Error: "exit 1", FailedStep: "work", Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "abc123", BaseRef: "origin/main"}}
 			complete(t, e, assignRun(t, e).RunID, failed)
 			if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "", "work"); err != nil {
@@ -230,7 +230,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 		{"a merge gate run", func(t *testing.T, e *engine.Engine, _ *time.Time) string {
 			factoryOf(e).Pipelines["default"] = withQueueTimeout(mergingPipeline(), 30*time.Minute)
 			judgedPull(e)
-			job := newJob(t, e, jobstore.NewJob{})
+			job := newJob(t, e, record.NewJob{})
 			opened(t, e, assignRun(t, e))
 			advance(t, e, job.ID)
 			if run := queuedRun(t, e, job.ID); run.Head != "sha1" {
@@ -266,7 +266,7 @@ func TestAQueueTimeoutComesFromThePipelineOrTheInstall(t *testing.T) {
 	clockAt(e, &now)
 	waitsFor := func(pipeline, key string) time.Duration {
 		t.Helper()
-		job := newJob(t, e, jobstore.NewJob{Agent: pipeline, SourceKey: "api:" + key})
+		job := newJob(t, e, record.NewJob{Agent: pipeline, SourceKey: "api:" + key})
 		advance(t, e, job.ID)
 		run := queuedRun(t, e, job.ID)
 		if run.QueueTimeoutAt == nil {
@@ -280,7 +280,7 @@ func TestAQueueTimeoutComesFromThePipelineOrTheInstall(t *testing.T) {
 	if got := waitsFor("quick", "pipeline"); got != 10*time.Minute {
 		t.Errorf("a run of a pipeline with queue_timeout: 10m waits %s", got)
 	}
-	queued := newJob(t, e, jobstore.NewJob{Source: "before-reload"})
+	queued := newJob(t, e, record.NewJob{Source: "before-reload"})
 	advance(t, e, queued.ID)
 	setQueueTimeout(e, 0)
 	if got := waitsFor("default", "unlimited"); got != 0 {
@@ -295,7 +295,7 @@ func TestARunWithNoQueueTimeoutWaitsAsLongAsItTakes(t *testing.T) {
 	e := newEngine(t)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	clockAt(e, &now)
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	advance(t, e, job.ID)
 	now = now.AddDate(1, 0, 0)
 	advance(t, e, job.ID)

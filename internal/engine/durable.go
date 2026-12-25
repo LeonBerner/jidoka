@@ -15,7 +15,7 @@ import (
 	_ "github.com/dbos-inc/dbos-transact-golang/dbos/driver/sqlite"
 
 	"github.com/LeonBerner/jidoka/internal/database/dsn"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 )
 
@@ -92,7 +92,7 @@ func (d *Durable) Close() error {
 	return dbos.Shutdown(d.client, shutdownTimeout)
 }
 
-func (d *Durable) Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job, bool, error) {
+func (d *Durable) Start(ctx context.Context, job record.NewJob) (record.Job, bool, error) {
 	started, created, err := d.engine.Start(ctx, job)
 	if err == nil && created {
 		d.wake(started.ID)
@@ -100,7 +100,7 @@ func (d *Durable) Start(ctx context.Context, job jobstore.NewJob) (jobstore.Job,
 	return started, created, err
 }
 
-func (d *Durable) Signal(ctx context.Context, jobID string, signal orchestrator.Signal) (jobstore.Job, error) {
+func (d *Durable) Signal(ctx context.Context, jobID string, signal orchestrator.Signal) (record.Job, error) {
 	job, err := d.engine.Signal(ctx, jobID, signal)
 	if err == nil {
 		d.wake(jobID)
@@ -108,7 +108,7 @@ func (d *Durable) Signal(ctx context.Context, jobID string, signal orchestrator.
 	return job, err
 }
 
-func (d *Durable) Cancel(ctx context.Context, jobID, by string) (jobstore.Job, error) {
+func (d *Durable) Cancel(ctx context.Context, jobID, by string) (record.Job, error) {
 	job, err := d.engine.Cancel(ctx, jobID, by)
 	if err == nil {
 		d.wake(jobID)
@@ -238,7 +238,7 @@ func (d *Durable) reopen(ctx context.Context, runtime dbos.Context, ended ending
 		}
 	}
 	job, err := d.engine.Store.Job(ctx, ended.jobID)
-	if errors.Is(err, jobstore.ErrNotFound) {
+	if errors.Is(err, record.ErrNotFound) {
 		return nil
 	}
 	if err != nil {

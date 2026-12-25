@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
@@ -21,7 +22,7 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now()
 	e.Store.SetClock(func() time.Time { return now.Add(-engine.LeaseDuration - time.Minute) })
-	job := newJob(t, e, jobstore.NewJob{})
+	job := newJob(t, e, record.NewJob{})
 	lost := assignRun(t, e)
 	e.Store.SetClock(time.Now)
 
@@ -47,7 +48,7 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 
 func TestHeartbeatKeepsLease(t *testing.T) {
 	e := newEngine(t)
-	newJob(t, e, jobstore.NewJob{})
+	newJob(t, e, record.NewJob{})
 	now := time.Now()
 	e.Store.SetClock(func() time.Time { return now.Add(-engine.LeaseDuration + time.Minute) })
 	request := assignRun(t, e)
@@ -72,7 +73,7 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	pipelines := map[string]factory.Pipeline{"default": testPipeline()}
 	options := engine.Options{Store: store, Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: pipelines}, RunTimeout: time.Hour, Handle: "bot"})}
 	first := enginetest.New(t, options)
-	if _, _, err = store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "o/r", Title: "T", Body: "B", Agent: "default", CreatedBy: "a", SourceKey: "k"}); err != nil {
+	if _, _, err = store.CreateJob(t.Context(), record.NewJob{Source: "api", Repo: "o/r", Title: "T", Body: "B", Agent: "default", CreatedBy: "a", SourceKey: "k"}); err != nil {
 		t.Fatal(err)
 	}
 	queueRuns(t, first)

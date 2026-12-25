@@ -8,16 +8,16 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 type oneJob struct{}
 
-func (oneJob) Job(_ context.Context, id string) (jobstore.Job, error) {
+func (oneJob) Job(_ context.Context, id string) (record.Job, error) {
 	if id != "job-1" {
-		return jobstore.Job{}, jobstore.ErrNotFound
+		return record.Job{}, record.ErrNotFound
 	}
-	return jobstore.Job{ID: id, Repo: "owner/repo"}, nil
+	return record.Job{ID: id, Repo: "owner/repo"}, nil
 }
 
 type answers struct {
@@ -41,10 +41,10 @@ func TestAJobThatTheAskerCannotReadIsNotFound(t *testing.T) {
 		answer answers
 		want   error
 	}{
-		"a job that does not exist":         {id: "job-2", want: jobstore.ErrNotFound},
+		"a job that does not exist":         {id: "job-2", want: record.ErrNotFound},
 		"a job that they can write to":      {id: "job-1"},
 		"a job that they can only read":     {id: "job-1", answer: answers{refusal: refusal, may: true}, want: refusal},
-		"a job that is hidden from them":    {id: "job-1", answer: answers{refusal: refusal}, want: jobstore.ErrNotFound},
+		"a job that is hidden from them":    {id: "job-1", answer: answers{refusal: refusal}, want: record.ErrNotFound},
 		"a forge that does not say who may": {id: "job-1", answer: answers{refusal: refusal, unread: errors.New("no answer")}, want: engine.ErrReadUnanswered},
 	} {
 		t.Run(name, func(t *testing.T) {

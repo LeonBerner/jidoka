@@ -9,7 +9,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -35,25 +35,25 @@ type RunRequest struct {
 
 // A repeated key returns the first job, so a caller can retry safely. The bool
 // reports whether this call created it.
-func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobstore.Job, bool, error) {
+func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (record.Job, bool, error) {
 	if request.Key == "" || len(request.Key) > maxRequestIDBytes {
-		return jobstore.Job{}, false, invalid("key is required and at most %d bytes", maxRequestIDBytes)
+		return record.Job{}, false, invalid("key is required and at most %d bytes", maxRequestIDBytes)
 	}
 	if err := runnerv1.ValidateBaseBranch(request.BaseBranch); err != nil {
-		return jobstore.Job{}, false, invalid("%v", err)
+		return record.Job{}, false, invalid("%v", err)
 	}
 	pipeline := strings.TrimSpace(request.Pipeline)
 	options := contract.TrimAgentOptions(request.AgentOptions)
 	if err := contract.ValidateAgentOptions(options); err != nil {
-		return jobstore.Job{}, false, invalid("%v", err)
+		return record.Job{}, false, invalid("%v", err)
 	}
 	runsOn, err := runnerv1.NormalizeLabels(request.RunsOn)
 	if err != nil {
-		return jobstore.Job{}, false, invalid("runs_on: %v", err)
+		return record.Job{}, false, invalid("runs_on: %v", err)
 	}
 	origin := request.Origin
 	if origin == "" {
-		origin = jobstore.OriginAPI
+		origin = record.OriginAPI
 	}
 	return i.start(ctx, start{
 		source:     "run",
@@ -73,20 +73,20 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 }
 
 // A repeated SourceKey starts no second job.
-func (i *Intake) Trigger(ctx context.Context, trigger jobstore.Trigger) (jobstore.Job, bool, error) {
+func (i *Intake) Trigger(ctx context.Context, trigger record.Trigger) (record.Job, bool, error) {
 	if trigger.SourceKey == "" {
-		return jobstore.Job{}, false, invalid("key is required")
+		return record.Job{}, false, invalid("key is required")
 	}
 	if trigger.Pipeline == "" {
-		return jobstore.Job{}, false, invalid("pipeline is required")
+		return record.Job{}, false, invalid("pipeline is required")
 	}
 	by := strings.TrimSpace(trigger.CreatedBy)
 	if by == "" {
-		by = jobstore.OriginTrigger
+		by = record.OriginTrigger
 	}
 	return i.start(ctx, start{
-		source:      jobstore.OriginTrigger,
-		origin:      jobstore.OriginTrigger,
+		source:      record.OriginTrigger,
+		origin:      record.OriginTrigger,
 		link:        trigger.SourceURL,
 		key:         trigger.SourceKey,
 		pipeline:    trigger.Pipeline,
@@ -109,7 +109,7 @@ type start struct {
 	vars                                                                     map[string]string
 	runsOn                                                                   []string
 	actsFor                                                                  jobs.ActsFor
-	later                                                                    jobstore.Later
+	later                                                                    record.Later
 	forkOf, baseSHA                                                          string
 	budget                                                                   *jobs.Budget
 	// preResolved means the caller, such as Poller, already validated the
@@ -118,11 +118,11 @@ type start struct {
 	resolvedVars map[string]string
 }
 
-func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, error) {
+func (i *Intake) start(ctx context.Context, job start) (record.Job, bool, error) {
 	if existing, err := i.Store.JobBySourceKey(ctx, job.key); err == nil {
 		return existing, false, nil
-	} else if !errors.Is(err, jobstore.ErrNotFound) {
-		return jobstore.Job{}, false, err
+	} else if !errors.Is(err, record.ErrNotFound) {
+		return record.Job{}, false, err
 	}
 	var pipeline factory.Pipeline
 	if !job.preResolved {
@@ -133,18 +133,18 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 		var ok bool
 		pipeline, ok = now.Pipeline(job.pipeline)
 		if !ok {
-			return jobstore.Job{}, false, invalid("pipeline %q does not exist", job.pipeline)
+			return record.Job{}, false, invalid("pipeline %q does not exist", job.pipeline)
 		}
 		if err := pipeline.CheckAgentOptions(job.options); err != nil {
-			return jobstore.Job{}, false, invalid("%v", err)
+			return record.Job{}, false, invalid("%v", err)
 		}
 	}
 	repository, connected, err := i.repository(ctx, job.repo)
 	if err != nil {
-		return jobstore.Job{}, false, err
+		return record.Job{}, false, err
 	}
 	if !connected {
-		return jobstore.Job{}, false, invalid("repository %q is not connected", job.repo)
+		return record.Job{}, false, invalid("repository %q is not connected", job.repo)
 	}
 	resolvedVars := job.resolvedVars
 	if !job.preResolved {
@@ -160,18 +160,18 @@ func (i *Intake) start(ctx context.Context, job start) (jobstore.Job, bool, erro
 		}
 		resolvedVars, err = pipeline.ResolveVars(inputVars)
 		if err != nil {
-			return jobstore.Job{}, false, invalid("%v", err)
+			return record.Job{}, false, invalid("%v", err)
 		}
 	}
 	prompt := strings.TrimSpace(job.prompt)
 	if prompt == "" {
-		return jobstore.Job{}, false, invalid("prompt is required")
+		return record.Job{}, false, invalid("prompt is required")
 	}
 	jobTitle := title(job.title)
 	if jobTitle == "" {
 		jobTitle = title(prompt)
 	}
-	return i.Orchestrator.Start(ctx, jobstore.NewJob{
+	return i.Orchestrator.Start(ctx, record.NewJob{
 		Source:       job.source,
 		Origin:       job.origin,
 		SourceURL:    job.link,

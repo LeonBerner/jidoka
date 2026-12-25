@@ -12,6 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -131,7 +132,7 @@ func (s *Schedule) base(ctx context.Context, automation factory.Automation) (tim
 	if err == nil {
 		return latest.CreatedAt, true, nil
 	}
-	if !errors.Is(err, jobstore.ErrNotFound) {
+	if !errors.Is(err, record.ErrNotFound) {
 		return time.Time{}, false, err
 	}
 	return s.Store.Cursor(ctx, scheduleCursor, automation.Name)
@@ -198,31 +199,31 @@ func actsFor(automation factory.Automation) jobs.ActsFor {
 	return jobs.ActsForUser(automation.CreatedBy)
 }
 
-func (s *Schedule) create(ctx context.Context, automation factory.Automation, by string, actsFor jobs.ActsFor, occurrence string) (jobstore.Job, bool, error) {
+func (s *Schedule) create(ctx context.Context, automation factory.Automation, by string, actsFor jobs.ActsFor, occurrence string) (record.Job, bool, error) {
 	automation, err := automation.Check()
 	if err != nil {
-		return jobstore.Job{}, false, invalid("%v", err)
+		return record.Job{}, false, invalid("%v", err)
 	}
 	repo, connected, err := s.Intake.repository(ctx, automation.Repo)
 	if err != nil {
-		return jobstore.Job{}, false, err
+		return record.Job{}, false, err
 	}
 	if !connected {
-		return jobstore.Job{}, false, invalid("repository %q is not connected", automation.Repo)
+		return record.Job{}, false, invalid("repository %q is not connected", automation.Repo)
 	}
 	automation.Repo = repo
 	now := s.Intake.Live.Settings()
 	if err := now.Factory.CheckAutomation(automation, []string{repo}); err != nil {
-		return jobstore.Job{}, false, invalid("%v", err)
+		return record.Job{}, false, invalid("%v", err)
 	}
 	pipeline, _ := now.Pipeline(automation.Pipeline)
 	vars, err := pipeline.ResolveVars(automation.Vars)
 	if err != nil {
-		return jobstore.Job{}, false, invalid("%v", err)
+		return record.Job{}, false, invalid("%v", err)
 	}
-	return s.Intake.Orchestrator.Start(ctx, jobstore.NewJob{
+	return s.Intake.Orchestrator.Start(ctx, record.NewJob{
 		Source:       source(automation),
-		Origin:       jobstore.OriginSchedule,
+		Origin:       record.OriginSchedule,
 		Repo:         automation.Repo,
 		BaseBranch:   automation.BaseBranch,
 		Title:        automation.Name,
@@ -239,10 +240,10 @@ func (s *Schedule) create(ctx context.Context, automation factory.Automation, by
 }
 
 // If the automation's last job is still active, RunNow returns that job.
-func (s *Schedule) RunNow(ctx context.Context, name, by string, actsFor jobs.ActsFor, overrides RunOverrides) (jobstore.Job, bool, error) {
+func (s *Schedule) RunNow(ctx context.Context, name, by string, actsFor jobs.ActsFor, overrides RunOverrides) (record.Job, bool, error) {
 	automation, err := s.Automation(ctx, name)
 	if err != nil {
-		return jobstore.Job{}, false, err
+		return record.Job{}, false, err
 	}
 	automation.Schedule, automation.Timezone = "", ""
 	return s.create(ctx, overrides.of(automation), by, actsFor, fmt.Sprintf("manual:%d", s.Now().UnixNano()))
@@ -258,11 +259,11 @@ func (s *Schedule) Automation(ctx context.Context, name string) (factory.Automat
 			return automation, nil
 		}
 	}
-	return factory.Automation{}, jobstore.ErrNotFound
+	return factory.Automation{}, record.ErrNotFound
 }
 
 type LastJob struct {
-	jobstore.Job
+	record.Job
 	Outcome string
 }
 
@@ -304,7 +305,7 @@ func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 				return nil, err
 			}
 			status.LastJob = &LastJob{Job: latest, Outcome: outcome}
-		} else if !errors.Is(err, jobstore.ErrNotFound) {
+		} else if !errors.Is(err, record.ErrNotFound) {
 			return nil, err
 		}
 		statuses = append(statuses, status)

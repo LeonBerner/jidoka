@@ -12,7 +12,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -29,13 +29,13 @@ func approved(head string) *runnerv1.Ship {
 	return &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: head, MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskLow, MergeGateReason: "judged the diff"}
 }
 
-func toMergeGateRun(t *testing.T, e *engine.Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
+func toMergeGateRun(t *testing.T, e *engine.Engine) (*forgetest.Pull, record.Job, *runnerv1.RunRequest) {
 	t.Helper()
-	pull, gate := toMergeGateRunOf(t, e, jobstore.NewJob{})
+	pull, gate := toMergeGateRunOf(t, e, record.NewJob{})
 	return pull, jobOf(t, e, gate.JobID), gate
 }
 
-func toMergeGateRunOf(t *testing.T, e *engine.Engine, job jobstore.NewJob) (*forgetest.Pull, *runnerv1.RunRequest) {
+func toMergeGateRunOf(t *testing.T, e *engine.Engine, job record.NewJob) (*forgetest.Pull, *runnerv1.RunRequest) {
 	t.Helper()
 	pull := judgedPull(e)
 	newJob(t, e, job)
@@ -93,17 +93,17 @@ func (w witnesses) require(t *testing.T, property string) {
 
 type runKind struct {
 	name  string
-	start func(*testing.T, *engine.Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest)
+	start func(*testing.T, *engine.Engine) (*forgetest.Pull, record.Job, *runnerv1.RunRequest)
 }
 
 var (
-	firstRun = runKind{"the run that opened the pull request", func(t *testing.T, e *engine.Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
+	firstRun = runKind{"the run that opened the pull request", func(t *testing.T, e *engine.Engine) (*forgetest.Pull, record.Job, *runnerv1.RunRequest) {
 		pull := judgedPull(e)
-		job := newJob(t, e, jobstore.NewJob{})
+		job := newJob(t, e, record.NewJob{})
 		return pull, job, assignRun(t, e)
 	}}
 	mergeGateRun = runKind{"the merge gate run", toMergeGateRun}
-	stewardRun   = runKind{"PR Steward's fix run", func(t *testing.T, e *engine.Engine) (*forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
+	stewardRun   = runKind{"PR Steward's fix run", func(t *testing.T, e *engine.Engine) (*forgetest.Pull, record.Job, *runnerv1.RunRequest) {
 		pull, job, gate := toMergeGateRun(t, e)
 		end(t, e, gate, approved("sha1"))
 		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
@@ -270,7 +270,7 @@ func TestMergeRuleTheControlPlaneMergesByItsOwnRules(t *testing.T) {
 				pipeline.Steps[2].Run = step
 				factoryOf(e).Pipelines["default"] = pipeline
 				setAutoMerge(e, "owner/repo", s.atHandOff)
-				var job jobstore.NewJob
+				var job record.NewJob
 				if s.fork {
 					job.ForkOf, job.BaseSHA = "j_first", evalBase
 				}

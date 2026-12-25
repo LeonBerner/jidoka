@@ -7,13 +7,13 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
-type writable func(ctx context.Context, id string) (jobstore.Job, error)
+type writable func(ctx context.Context, id string) (record.Job, error)
 
-func (w writable) Writable(ctx context.Context, id string, _ jobs.ActsFor, _ string) (jobstore.Job, error) {
+func (w writable) Writable(ctx context.Context, id string, _ jobs.ActsFor, _ string) (record.Job, error) {
 	return w(ctx, id)
 }
 
@@ -89,7 +89,7 @@ func TestAForkNeedsAKeyAStartCommitAndAJobThatIsNoEval(t *testing.T) {
 	noCheckout := finishedJob(t, intake, "api:no-checkout", "")
 	evalJob := first
 	evalJob.ID, evalJob.Eval, evalJob.BaseSHA = "eval", true, evalBase
-	intake.Access = writable(func(ctx context.Context, id string) (jobstore.Job, error) {
+	intake.Access = writable(func(ctx context.Context, id string) (record.Job, error) {
 		if id == evalJob.ID {
 			return evalJob, nil
 		}
@@ -114,7 +114,7 @@ func TestAForkOfAJobThatTheAskerCannotWriteToStartsNothing(t *testing.T) {
 	intake := newForkIntake(t)
 	first := finishedJob(t, intake, "api:first", evalBase)
 	refusal := errors.New("no")
-	intake.Access = writable(func(context.Context, string) (jobstore.Job, error) { return jobstore.Job{}, refusal })
+	intake.Access = writable(func(context.Context, string) (record.Job, error) { return record.Job{}, refusal })
 	fork, created, err := intake.Fork(t.Context(), ForkRequest{JobID: first.ID}, "bob")
 	if !errors.Is(err, refusal) || created || fork.ID != "" {
 		t.Fatalf("fork = %q, created = %t, err = %v; want the refusal before any other error", fork.ID, created, err)

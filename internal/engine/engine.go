@@ -22,6 +22,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/metrics"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -38,7 +39,7 @@ var ErrPermanentTrigger = errors.New("permanent trigger failure")
 func BotEmail(handle string) string { return handle + "@users.noreply.github.com" }
 
 // TriggerStarter is idempotent: the same SourceKey gives the job the first call made.
-type TriggerStarter func(ctx context.Context, trigger jobstore.Trigger) (jobstore.Job, bool, error)
+type TriggerStarter func(ctx context.Context, trigger record.Trigger) (record.Job, bool, error)
 
 // New needs Store and Access, and a nil pointer in any interface here counts as absent.
 type Options struct {
@@ -124,7 +125,7 @@ func (e *Engine) now() time.Time { return e.Store.Now() }
 // person merges a forked job's, so two pull requests for the same work never
 // both merge by themselves. autoMerges is asked at each claim, hand-off and
 // look, so turning it off stops a pull request that already waits for its checks.
-func (e *Engine) autoMerges(ctx context.Context, job jobstore.Job) (bool, error) {
+func (e *Engine) autoMerges(ctx context.Context, job record.Job) (bool, error) {
 	if job.Eval || job.ForkOf != "" || e.Writer == nil {
 		return false, nil
 	}
@@ -144,12 +145,12 @@ func (e *Engine) project(ctx context.Context, repo string) (factory.Project, err
 	return project, err
 }
 
-func (e *Engine) projectCaps(ctx context.Context) (jobstore.ProjectCaps, error) {
+func (e *Engine) projectCaps(ctx context.Context) (record.ProjectCaps, error) {
 	projects, err := e.projects(ctx)
 	if err != nil {
 		return nil, err
 	}
-	caps := jobstore.ProjectCaps{}
+	caps := record.ProjectCaps{}
 	for _, project := range projects {
 		if project.MaxRunningJobs != nil {
 			caps.Set(project.Repo, *project.MaxRunningJobs)
@@ -181,7 +182,7 @@ func (e *Engine) serve(ctx context.Context) {
 	}
 }
 
-func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
+func (e *Engine) advance(ctx context.Context, job record.Job) error {
 	if _, waits := e.waitsToRetry(job); waits {
 		return nil
 	}
@@ -201,7 +202,7 @@ func (e *Engine) advance(ctx context.Context, job jobstore.Job) error {
 		return e.cannotRun(ctx, job.ID, missingPipelineMessage(job.Agent))
 	}
 	// The job can leave working between the listing and here.
-	var snapshot jobstore.Snapshot
+	var snapshot record.Snapshot
 	if cfg.hash != "" && e.Snapshots != nil {
 		snapshot = e.Snapshots.ForRun(cfg.hash, cfg.body)
 	}
@@ -307,7 +308,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 	}
 	// Linked jobs start only from a run that went on past its trigger steps,
 	// and only while the job still waits for it.
-	var stepTriggers []jobstore.Trigger
+	var stepTriggers []record.Trigger
 	var refused *refusedTrigger
 	if len(completion.Triggers) > 0 && (runStatus == runs.Succeeded || runStatus == runs.Waiting) && loadedRun.Status == runs.Running && !loadedRun.CancelRequested && loadedJob.State == jobs.Working {
 		stepTriggers, refused, err = e.resolveTriggers(ctx, runFac, loadedJob, loadedRun, runStatus, gateStepName, completion.Triggers)
@@ -375,7 +376,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			}
 		}
 	}
-	var onMergeTriggers []jobstore.Trigger
+	var onMergeTriggers []record.Trigger
 	if pr != nil && pr.Merged && runStatus == runs.Succeeded && loadedRun.Status == runs.Running && !loadedRun.CancelRequested && loadedJob.State == jobs.Working {
 		onMergeTriggers = e.resolveOnMerge(ctx, runFac, loadedJob, pr.MergeSHA)
 	}
@@ -434,7 +435,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		}
 	}
 	ending.StepTriggers, ending.MergeTriggers = len(stepTriggers) > 0, len(onMergeTriggers) > 0
-	_, moved, err := e.Store.CompleteRun(ctx, jobstore.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route, Reviews: completion.Reviews, Holdout: completion.Holdout}, ending, stepTriggers, onMergeTriggers)
+	_, moved, err := e.Store.CompleteRun(ctx, record.Completion{RunID: runID, Status: runStatus, Report: runReport, Tokens: completion.Tokens, Cost: completion.Cost, Stages: completion.Stages, Patch: completion.Patch, FailedStep: failedStep, Checkpoint: completion.Checkpoint, Change: completion.Change, Route: completion.Route, Reviews: completion.Reviews, Holdout: completion.Holdout}, ending, stepTriggers, onMergeTriggers)
 	if moved {
 		e.changed(loadedJob.ID)
 	}
@@ -455,7 +456,7 @@ func pipelineStepIndex(steps []runnerv1.Step, name string) int {
 
 // resolveTriggers ignores a report that does not match the pipeline, as a
 // runner's mistake.
-func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent jobstore.Job, run jobstore.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) ([]jobstore.Trigger, *refusedTrigger, error) {
+func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, parent record.Job, run record.Run, runStatus runs.State, gateStepName string, triggers []runnerv1.TriggerRequest) ([]record.Trigger, *refusedTrigger, error) {
 	if len(triggers) == 0 {
 		return nil, nil, nil
 	}
@@ -511,7 +512,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 	prompt := parent.Title
 	parentURL := e.JobURL(parent.ID)
 	seen := make(map[string]struct{}, len(triggers))
-	var pending []jobstore.Trigger
+	var pending []record.Trigger
 	for _, trig := range triggers {
 		if _, dup := seen[trig.Step]; dup {
 			continue
@@ -544,7 +545,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 			promptLoaded = true
 		}
 		childVars := buildChildVars(parent.Vars, targetPipeline, declared.Vars)
-		pending = append(pending, jobstore.Trigger{
+		pending = append(pending, record.Trigger{
 			SourceKey:   "trigger:" + run.ID + ":" + trig.Step,
 			ParentJobID: parent.ID,
 			Pipeline:    declared.Pipeline,
@@ -552,7 +553,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 			Prompt:      prompt,
 			Vars:        childVars,
 			SourceURL:   parentURL,
-			CreatedBy:   jobstore.OriginTrigger,
+			CreatedBy:   record.OriginTrigger,
 			ActsFor:     parent.ActsFor,
 		})
 	}
@@ -598,7 +599,7 @@ func lookupGateIn(fac *factory.Factory, pipelineName, stepName string) *runnerv1
 	return nil
 }
 
-func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run jobstore.Run, job jobstore.Job) *int64 {
+func (e *Engine) remainingBudgetMillisFor(cfg *runConfig, run record.Run, job record.Job) *int64 {
 	if run.StartedAt == nil {
 		return nil
 	}
@@ -627,14 +628,14 @@ func (e *Engine) cannotRun(ctx context.Context, jobID, reason string) error {
 }
 
 func (e *Engine) refuse(ctx context.Context, runID, reason string) error {
-	job, moved, err := e.Store.CompleteRun(ctx, jobstore.Completion{RunID: runID, Status: runs.Failed}, jobs.Ending{Refused: reason}, nil, nil)
+	job, moved, err := e.Store.CompleteRun(ctx, record.Completion{RunID: runID, Status: runs.Failed}, jobs.Ending{Refused: reason}, nil, nil)
 	if moved {
 		e.changed(job.ID)
 	}
 	return err
 }
 
-func (e *Engine) setShipping(ctx context.Context, listed jobstore.Job, shipped jobstore.Shipped) error {
+func (e *Engine) setShipping(ctx context.Context, listed record.Job, shipped record.Shipped) error {
 	_, _, err := e.Store.SetShipping(ctx, listed, shipped)
 	return err
 }
@@ -665,7 +666,7 @@ func (e *Engine) findPR(ctx context.Context, runID string) (*forge.PR, error) {
 	if err != nil {
 		return nil, err
 	}
-	if run.Kind != jobstore.KindAgent || run.Status != runs.Running {
+	if run.Kind != record.KindAgent || run.Status != runs.Running {
 		return nil, nil
 	}
 	job, err := e.Store.Job(ctx, run.JobID)

@@ -9,15 +9,10 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
-
-type Claim struct {
-	Run     Run
-	Job     Job
-	Entries []Entry
-}
 
 // LatestCheckpoint returns jobs.ErrNoCheckpoint when no new run can resume
 // from the job's latest run.
@@ -51,8 +46,8 @@ func (s *Store) AwaitsRun(ctx context.Context, jobID string) (bool, error) {
 // cancelled or merged a moment ago gets no run. The same transaction stores the
 // snapshot, or marks it as used, so a prune can never delete it from under the
 // run.
-func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Snapshot, queueTimeout time.Duration) (Run, error) {
-	var run Run
+func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot record.Snapshot, queueTimeout time.Duration) (record.Run, error) {
+	var run record.Run
 	err := s.inTx(ctx, func(tx transaction) error {
 		job, err := loadJobForUpdate(ctx, tx, jobID)
 		if err != nil {
@@ -85,7 +80,7 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Sn
 // claimPage is a variable so that a test can page through a short queue.
 var claimPage = 50
 
-func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(Run, Job) bool, caps ProjectCaps) (*Claim, error) {
+func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(record.Run, record.Job) bool, caps record.ProjectCaps) (*record.Claim, error) {
 	claims, err := s.ClaimRuns(ctx, runner, harnesses, leaseUntil, accept, caps, 1)
 	if err != nil || len(claims) == 0 {
 		return nil, err
@@ -100,7 +95,7 @@ func (s *Store) ClaimRun(ctx context.Context, runner string, harnesses []string,
 // So two claims at once never both take a project's last place, and never wait
 // for each other. A claim locks only the jobs that no other transaction holds,
 // so no claim waits behind another.
-func (s *Store) ClaimRuns(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(Run, Job) bool, caps ProjectCaps, most int) ([]Claim, error) {
+func (s *Store) ClaimRuns(ctx context.Context, runner string, harnesses []string, leaseUntil time.Time, accept func(record.Run, record.Job) bool, caps record.ProjectCaps, most int) ([]record.Claim, error) {
 	if len(harnesses) == 0 || most < 1 {
 		return nil, nil
 	}
@@ -119,7 +114,7 @@ func (s *Store) ClaimRuns(ctx context.Context, runner string, harnesses []string
 		claims, err := s.claim(ctx, candidates, runner, leaseUntil, caps, most)
 		switch {
 		case errors.Is(err, errAllHeld):
-		case errors.Is(err, ErrContended):
+		case errors.Is(err, errContended):
 			offset = 0
 			continue
 		default:
@@ -132,11 +127,11 @@ func (s *Store) ClaimRuns(ctx context.Context, runner string, harnesses []string
 }
 
 type candidate struct {
-	run Run
-	job Job
+	run record.Run
+	job record.Job
 }
 
-func (s *Store) accepted(ctx context.Context, queued []Run, accept func(Run, Job) bool) ([]candidate, error) {
+func (s *Store) accepted(ctx context.Context, queued []record.Run, accept func(record.Run, record.Job) bool) ([]candidate, error) {
 	if len(queued) == 0 {
 		return nil, nil
 	}
@@ -148,7 +143,7 @@ func (s *Store) accepted(ctx context.Context, queued []Run, accept func(Run, Job
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[string]Job, len(found))
+	byID := make(map[string]record.Job, len(found))
 	for _, job := range found {
 		byID[job.ID] = job
 	}
@@ -161,10 +156,13 @@ func (s *Store) accepted(ctx context.Context, queued []Run, accept func(Run, Job
 	return allowed, nil
 }
 
-var errAllHeld = errors.New("every job held by another transaction")
+var (
+	errAllHeld   = errors.New("every job held by another transaction")
+	errContended = errors.New("claim contended")
+)
 
-func (s *Store) claim(ctx context.Context, candidates []candidate, runner string, leaseUntil time.Time, caps ProjectCaps, most int) ([]Claim, error) {
-	var claims []Claim
+func (s *Store) claim(ctx context.Context, candidates []candidate, runner string, leaseUntil time.Time, caps record.ProjectCaps, most int) ([]record.Claim, error) {
+	var claims []record.Claim
 	err := s.inTx(ctx, func(tx transaction) error {
 		claims = nil
 		left := slices.Clone(candidates)
@@ -177,7 +175,7 @@ func (s *Store) claim(ctx context.Context, candidates []candidate, runner string
 			// Global lock order: jobs FOR UPDATE, then the project's places, then runs.
 			// Locking a job never waits, so a batch may lock one after a run.
 			locked, err := toJob(tx.LockJobToClaim(ctx, names(ids)))
-			if errors.Is(err, ErrNotFound) {
+			if errors.Is(err, record.ErrNotFound) {
 				break
 			}
 			if err != nil {
@@ -204,7 +202,7 @@ func (s *Store) claim(ctx context.Context, candidates []candidate, runner string
 				counted = locked.Repo
 			}
 			claim, err := s.claimOne(ctx, tx, locked, run, runner, leaseUntil)
-			if errors.Is(err, ErrContended) {
+			if errors.Is(err, errContended) {
 				contended = true
 				continue
 			}
@@ -217,17 +215,17 @@ func (s *Store) claim(ctx context.Context, candidates []candidate, runner string
 		case len(claims) > 0:
 			return nil
 		case contended:
-			return ErrContended
+			return errContended
 		}
 		return errAllHeld
 	})
 	return claims, err
 }
 
-func (s *Store) claimOne(ctx context.Context, tx transaction, locked Job, candidate Run, runner string, leaseUntil time.Time) (Claim, error) {
+func (s *Store) claimOne(ctx context.Context, tx transaction, locked record.Job, candidate record.Run, runner string, leaseUntil time.Time) (record.Claim, error) {
 	now := s.now()
 	if err := claimQueuedRun(ctx, tx, candidate.ID, runner, leaseUntil, now); err != nil {
-		return Claim{}, err
+		return record.Claim{}, err
 	}
 	tx.changed(candidate.JobID, candidate.ID)
 	// The job moves from queued to running, so it changed, and it takes one
@@ -236,40 +234,40 @@ func (s *Store) claimOne(ctx context.Context, tx transaction, locked Job, candid
 	job, err := s.decide(ctx, tx, locked, jobs.RunStarted{Run: candidate.ID}, linked{}, now)
 	var illegal *jobs.IllegalError
 	if err != nil && !errors.As(err, &illegal) {
-		return Claim{}, err
+		return record.Claim{}, err
 	}
 	// A merge gate run reads no log, so a reply that waits stays unread.
-	if candidate.Kind == KindAgent && candidate.Head == "" {
+	if candidate.Kind == record.KindAgent && candidate.Head == "" {
 		if err = tx.MarkInputRead(ctx, sqlitedb.MarkInputReadParams{
-			Run: some(candidate.ID), JobID: candidate.JobID, Request: EntryRequest, Comment: EntryComment, Review: EntryReview, Ci: EntryCI,
+			Run: some(candidate.ID), JobID: candidate.JobID, Request: record.EntryRequest, Comment: record.EntryComment, Review: record.EntryReview, Ci: record.EntryCI,
 		}); err != nil {
-			return Claim{}, err
+			return record.Claim{}, err
 		}
 	}
 	run, err := getRun(ctx, tx, candidate.ID)
 	if err != nil {
-		return Claim{}, err
+		return record.Claim{}, err
 	}
 	entries, err := loadEntries(ctx, tx, candidate.JobID)
 	if err != nil {
-		return Claim{}, err
+		return record.Claim{}, err
 	}
-	return Claim{Run: run, Job: job, Entries: entries}, nil
+	return record.Claim{Run: run, Job: job, Entries: entries}, nil
 }
 
-func lockJobOf(ctx context.Context, tx transaction, runID string) (Job, error) {
+func lockJobOf(ctx context.Context, tx transaction, runID string) (record.Job, error) {
 	jobID, err := jobOfRun(ctx, tx, runID)
 	if err != nil {
-		return Job{}, err
+		return record.Job{}, err
 	}
 	return loadJobForUpdate(ctx, tx, jobID)
 }
 
 // Global lock order: jobs FOR UPDATE -> runs FOR UPDATE.
-func lockJobAndRun(ctx context.Context, tx transaction, runID string) (Job, runs.Run, error) {
+func lockJobAndRun(ctx context.Context, tx transaction, runID string) (record.Job, runs.Run, error) {
 	job, err := lockJobOf(ctx, tx, runID)
 	if err != nil {
-		return Job{}, runs.Run{}, err
+		return record.Job{}, runs.Run{}, err
 	}
 	run, err := lockRunning(ctx, tx, runID)
 	return job, run, err
@@ -278,8 +276,8 @@ func lockJobAndRun(ctx context.Context, tx transaction, runID string) (Job, runs
 // TimeOutQueue takes the job's row first, as a claim does. So a run claimed a
 // moment before its timeout passed runs on, and TimeOutQueue returns
 // ErrNotQueued.
-func (s *Store) TimeOutQueue(ctx context.Context, runID string, waited time.Duration, reason string, now time.Time) (Job, error) {
-	var updated Job
+func (s *Store) TimeOutQueue(ctx context.Context, runID string, waited time.Duration, reason string, now time.Time) (record.Job, error) {
+	var updated record.Job
 	err := s.inTx(ctx, func(tx transaction) error {
 		job, err := lockJobOf(ctx, tx, runID)
 		if err != nil {
@@ -309,8 +307,8 @@ func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Ti
 }
 
 // When CompleteRun returns false, the job stayed as it was, and the job that it returns is empty.
-func (s *Store) CompleteRun(ctx context.Context, completion Completion, ending jobs.Ending, triggers, onMerge []Trigger) (Job, bool, error) {
-	var updated Job
+func (s *Store) CompleteRun(ctx context.Context, completion record.Completion, ending jobs.Ending, triggers, onMerge []record.Trigger) (record.Job, bool, error) {
+	var updated record.Job
 	var transitioned bool
 	err := s.inTx(ctx, func(tx transaction) error {
 		job, run, err := lockJobAndRun(ctx, tx, completion.RunID)
@@ -364,15 +362,15 @@ func (s *Store) CompleteRun(ctx context.Context, completion Completion, ending j
 		return err
 	})
 	if err != nil {
-		return Job{}, false, err
+		return record.Job{}, false, err
 	}
 	return updated, transitioned, nil
 }
 
 // ExpireLease returns ErrNotActive when the run ended or its runner
 // renewed the lease meanwhile.
-func (s *Store) ExpireLease(ctx context.Context, runID string, ending jobs.Ending) (Job, bool, error) {
-	var updated Job
+func (s *Store) ExpireLease(ctx context.Context, runID string, ending jobs.Ending) (record.Job, bool, error) {
+	var updated record.Job
 	var moved bool
 	err := s.inTx(ctx, func(tx transaction) error {
 		job, run, err := lockJobAndRun(ctx, tx, runID)
@@ -408,12 +406,12 @@ func (s *Store) ExpireLease(ctx context.Context, runID string, ending jobs.Endin
 		return err
 	})
 	if err != nil {
-		return Job{}, false, err
+		return record.Job{}, false, err
 	}
 	return updated, moved, nil
 }
 
-func (s *Store) JobsByID(ctx context.Context, ids []string) ([]Job, error) {
+func (s *Store) JobsByID(ctx context.Context, ids []string) ([]record.Job, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}

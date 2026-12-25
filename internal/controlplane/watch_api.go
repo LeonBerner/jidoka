@@ -13,7 +13,7 @@ import (
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/apicall"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 const (
@@ -147,7 +147,7 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 					return err
 				}
 			}
-			if err != nil && !errors.Is(err, jobstore.ErrNotFound) {
+			if err != nil && !errors.Is(err, record.ErrNotFound) {
 				return apicall.Error(err)
 			}
 			if err := out.send(&jidokav1.WatchJobsResponse{JobId: c.job}); err != nil {

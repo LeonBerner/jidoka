@@ -7,10 +7,11 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func jobIDs(listed []Job) []string {
+func jobIDs(listed []record.Job) []string {
 	ids := make([]string, 0, len(listed))
 	for _, job := range listed {
 		ids = append(ids, job.ID)
@@ -23,7 +24,7 @@ func TestEvalsListTheNewestFirstAndTheirJobsOldestFirst(t *testing.T) {
 	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return at })
 	original := createJob(t, store, "original")
-	start := func(key, hash string) Job {
+	start := func(key, hash string) record.Job {
 		t.Helper()
 		at = at.Add(time.Minute)
 		job, _, err := store.CreateJob(t.Context(), evalRequest(key, original.ID, saved.ForRun(hash, []byte(hash))))
@@ -56,7 +57,7 @@ func TestFinishedJobsOfListsTheJobsAnEvalMayReplayNewestFirst(t *testing.T) {
 	store, saved := openStoreWithFactory(t)
 	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return at })
-	ended := func(key, pipeline string, state jobs.State) Job {
+	ended := func(key, pipeline string, state jobs.State) record.Job {
 		t.Helper()
 		at = at.Add(time.Minute)
 		made := request(key)
@@ -110,15 +111,15 @@ func TestFirstTurnsEndWhereEachJobFirstLeftWorkingAndWaiting(t *testing.T) {
 	retried := claimRun(t, store, shipped).Run.ID
 	allowed := jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Safe."}
 	toShip := jobstest.RunEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha1"}`, MergeGate: &allowed}.Ended()
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: retried, Status: runs.Succeeded}, toShip.Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, record.Completion{RunID: retried, Status: runs.Succeeded}, toShip.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := store.StewardRequeue(ctx, reload(t, store, shipped.ID), StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2}, Prompt: "Fix the failing check."}); err != nil || !ok {
+	if _, ok, err := store.StewardRequeue(ctx, reload(t, store, shipped.ID), record.StewardRequeueRequest{Retry: jobs.RetryPolicy{Retries: 2}, Prompt: "Fix the failing check."}); err != nil || !ok {
 		t.Fatalf("requeued = %v, err = %v", ok, err)
 	}
 	steward := claimRun(t, store, shipped).Run.ID
 	held := jobs.MergeGate{Decision: "human_review", Risk: "high", Reason: "Risky."}
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: steward, Status: runs.Succeeded}, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha2"}`, MergeGate: &held}.Ended().Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, record.Completion{RunID: steward, Status: runs.Succeeded}, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 42, Shipping: `{"head":"sha2"}`, MergeGate: &held}.Ended().Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 

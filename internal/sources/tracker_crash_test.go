@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
 )
@@ -17,15 +18,15 @@ import (
 
 const afterTheClaim = 10 * time.Minute
 
-func trackerRows(t *testing.T, store *jobstore.Store, jobID string) []jobstore.Delivery {
+func trackerRows(t *testing.T, store *jobstore.Store, jobID string) []record.Delivery {
 	t.Helper()
 	rows, err := store.Deliveries(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kept []jobstore.Delivery
+	var kept []record.Delivery
 	for _, row := range rows {
-		if row.Kind == jobstore.DeliverTracker {
+		if row.Kind == record.DeliverTracker {
 			kept = append(kept, row)
 		}
 	}

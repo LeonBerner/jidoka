@@ -13,16 +13,17 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-func failedWithExpiredCheckpoint(t *testing.T, store *Store) (Job, string) {
+func failedWithExpiredCheckpoint(t *testing.T, store *Store) (record.Job, string) {
 	t.Helper()
 	now := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return now })
 	job := createJob(t, store, "api:prune-resume")
 	claim := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(t.Context(), Completion{
+	if _, _, err := store.CompleteRun(t.Context(), record.Completion{
 		RunID:      claim.Run.ID,
 		Status:     runs.Failed,
 		FailedStep: "work",
@@ -57,7 +58,7 @@ func TestRetentionWaitsForAJobRetryingFromACheckpoint(t *testing.T) {
 	go func() {
 		// RerunFromStep, held open once it locked the job and found the
 		// checkpoint, before it commits.
-		_, err := store.applyLocked(ctx, job.ID, store.now(), func(transaction, Job) (jobs.Event, error) {
+		_, err := store.applyLocked(ctx, job.ID, store.now(), func(transaction, record.Job) (jobs.Event, error) {
 			close(locked)
 			<-release
 			return jobs.RunAgain{By: "alice", Touch: jobs.TouchRerun, FromStep: "work", CheckpointRun: runID}, nil
@@ -123,7 +124,7 @@ func waitUntilAPruneWaitsForAJob(t *testing.T, store *Store) {
 	}
 }
 
-func endedWithOldData(t *testing.T, store *Store, key string, now *time.Time) Job {
+func endedWithOldData(t *testing.T, store *Store, key string, now *time.Time) record.Job {
 	t.Helper()
 	ctx := t.Context()
 	job := createJob(t, store, key)
@@ -134,7 +135,7 @@ func endedWithOldData(t *testing.T, store *Store, key string, now *time.Time) Jo
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: claim.Run.ID, Status: runs.Failed, FailedStep: "work", Patch: []byte("diff"), Checkpoint: testCheckpoint("work")}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, record.Completion{RunID: claim.Run.ID, Status: runs.Failed, FailedStep: "work", Patch: []byte("diff"), Checkpoint: testCheckpoint("work")}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	*now = now.Add(DefaultBlobRetention + time.Hour)
@@ -184,7 +185,7 @@ func TestRetentionAndADeleteOfTheSameJobBothFinish(t *testing.T) {
 			if err := <-pruned; err != nil {
 				t.Errorf("prune while the job is deleted: %v", err)
 			}
-			if _, err := store.Job(ctx, job.ID); !errors.Is(err, ErrNotFound) {
+			if _, err := store.Job(ctx, job.ID); !errors.Is(err, record.ErrNotFound) {
 				t.Errorf("Job = %v, want ErrNotFound", err)
 			}
 		})

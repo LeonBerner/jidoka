@@ -10,18 +10,18 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/record"
 )
 
 type runProjects struct {
 	read       []runnerv1.ReadRepository
 	unreadable []string
-	planner    *jobstore.Job
+	planner    *record.Job
 }
 
 // projectsForRun gives an eval job none: the projects went on since the job it
 // replays, and may hold the very change that job planned.
-func (e *Engine) projectsForRun(ctx context.Context, job jobstore.Job, run jobstore.Run) (runProjects, error) {
+func (e *Engine) projectsForRun(ctx context.Context, job record.Job, run record.Run) (runProjects, error) {
 	if run.Head != "" || job.Eval {
 		return runProjects{}, nil
 	}
@@ -46,7 +46,7 @@ func (e *Engine) projectsForRun(ctx context.Context, job jobstore.Job, run jobst
 	return reach, nil
 }
 
-func (e *Engine) readableProjects(ctx context.Context, job jobstore.Job) ([]string, *jobstore.Job, error) {
+func (e *Engine) readableProjects(ctx context.Context, job record.Job) ([]string, *record.Job, error) {
 	own, err := e.homeProjectsOf(ctx, job.Repo)
 	if err != nil || job.ParentJobID == "" {
 		return own, nil, err
@@ -73,13 +73,13 @@ func (e *Engine) readableProjects(ctx context.Context, job jobstore.Job) ([]stri
 	return others, &planner, nil
 }
 
-func (e *Engine) readProjects(ctx context.Context, job jobstore.Job, run jobstore.Run) (runProjects, error) {
+func (e *Engine) readProjects(ctx context.Context, job record.Job, run record.Run) (runProjects, error) {
 	ctx, done := context.WithTimeout(ctx, homeReadTimeout)
 	defer done()
 	return e.projectsForRun(ctx, job, run)
 }
 
-func (e *Engine) siblingsForRun(ctx context.Context, job jobstore.Job, planner *jobstore.Job, read []runnerv1.ReadRepository) ([]runnerv1.Sibling, error) {
+func (e *Engine) siblingsForRun(ctx context.Context, job record.Job, planner *record.Job, read []runnerv1.ReadRepository) ([]runnerv1.Sibling, error) {
 	if planner == nil {
 		return nil, nil
 	}
@@ -168,7 +168,7 @@ func (e *Engine) readTokens(ctx context.Context, runID string, repos []string) m
 	return found
 }
 
-func (e *Engine) freshProjectTokens(ctx context.Context, job jobstore.Job, run jobstore.Run) map[string]string {
+func (e *Engine) freshProjectTokens(ctx context.Context, job record.Job, run record.Run) map[string]string {
 	reach, err := e.projectsForRun(ctx, job, run)
 	if err != nil {
 		fmt.Fprintf(e.Log, "jidoka: run %s gets no new tokens for the projects of %s: %v\n", run.ID, job.Repo, err)
