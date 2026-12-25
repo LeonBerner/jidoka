@@ -96,19 +96,37 @@ func parseProxies(entries []string, from string) (Proxies, error) {
 			}
 			prefix = netip.PrefixFrom(addr.WithZone(""), addr.BitLen())
 		}
-		prefix = prefix.Masked()
-		if carriesIPv4(prefix) {
-			if prefix.Bits() < 96 {
-				return nil, fmt.Errorf("%s: %s is wider than the IPv4 addresses written as IPv6; write IPv4 ranges as IPv4", from, entry)
-			}
-			prefix = netip.PrefixFrom(Unmap(prefix.Addr()), prefix.Bits()-96)
-		}
-		if limit := publicLimit(prefix); prefix.Bits() < limit {
-			return nil, fmt.Errorf("%s: %s is wider than a /%d of public addresses, so anyone in it could name any address; list the addresses your proxies connect from", from, entry, limit)
+		if prefix, err = proxyRange(prefix, from, entry); err != nil {
+			return nil, err
 		}
 		proxies = append(proxies, prefix)
 	}
 	return proxies, nil
+}
+
+func proxyRange(prefix netip.Prefix, from, entry string) (netip.Prefix, error) {
+	prefix = prefix.Masked()
+	if carriesIPv4(prefix) {
+		if prefix.Bits() < 96 {
+			return netip.Prefix{}, fmt.Errorf("%s: %s is wider than the IPv4 addresses written as IPv6; write IPv4 ranges as IPv4", from, entry)
+		}
+		prefix = netip.PrefixFrom(Unmap(prefix.Addr()), prefix.Bits()-96)
+	}
+	if limit := publicLimit(prefix); prefix.Bits() < limit {
+		return netip.Prefix{}, fmt.Errorf("%s: %s is wider than a /%d of public addresses, so anyone in it could name any address; list the addresses your proxies connect from", from, entry, limit)
+	}
+	return prefix, nil
+}
+
+// Check refuses the ranges that the file and the environment refuse, for a program that fills Proxies
+// itself.
+func (p Proxies) Check() error {
+	for _, prefix := range p {
+		if _, err := proxyRange(prefix, "server.trusted_proxies", prefix.String()); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func carriesIPv4(prefix netip.Prefix) bool {
@@ -237,6 +255,9 @@ type ProxySignIn struct {
 func (p ProxySignIn) Enabled() bool { return p.Header != "" }
 
 func (p ProxySignIn) Check() error {
+	if err := p.checkHeader("auth.proxy.header", "auth.proxy.match"); err != nil {
+		return err
+	}
 	if !p.Enabled() {
 		return nil
 	}
@@ -266,29 +287,37 @@ func proxySignInFromEnv(proxy ProxySignIn, getenv func(string) string) (ProxySig
 	}
 	proxy.Secret = strings.TrimSpace(getenv(contract.ProxySecretEnv))
 	proxy.Header = strings.TrimSpace(proxy.Header)
-	if proxy.Header == "" {
-		if proxy.Match != "" {
-			return ProxySignIn{}, fmt.Errorf("%s needs auth.proxy.header, the header the proxy names the person in", matchFrom)
-		}
-		return proxy, nil
-	}
-	if strings.Trim(proxy.Header, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-") != "" {
-		return ProxySignIn{}, fmt.Errorf("%s: %q is not a header name", headerFrom, proxy.Header)
+	if err := proxy.checkHeader(headerFrom, matchFrom); err != nil {
+		return ProxySignIn{}, err
 	}
 	proxy.Header = textproto.CanonicalMIMEHeaderKey(proxy.Header)
-	if slices.Contains(ownHeaders, proxy.Header) {
-		return ProxySignIn{}, fmt.Errorf("%s: Jidoka reads %s for something else; name the header the proxy puts the person in", headerFrom, proxy.Header)
+	return proxy, nil
+}
+
+func (p ProxySignIn) checkHeader(headerFrom, matchFrom string) error {
+	if p.Header == "" {
+		if p.Match != "" {
+			return fmt.Errorf("%s needs auth.proxy.header, the header the proxy names the person in", matchFrom)
+		}
+		return nil
 	}
-	switch proxy.Match {
+	if strings.Trim(p.Header, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-") != "" {
+		return fmt.Errorf("%s: %q is not a header name", headerFrom, p.Header)
+	}
+	header := textproto.CanonicalMIMEHeaderKey(p.Header)
+	if slices.Contains(ownHeaders, header) {
+		return fmt.Errorf("%s: Jidoka reads %s for something else; name the header the proxy puts the person in", headerFrom, header)
+	}
+	switch p.Match {
 	case "":
-		return ProxySignIn{}, fmt.Errorf("%s needs auth.proxy.match or %s: %s when the header holds the person's GitHub user ID, %s when it holds their email", headerFrom, ProxyMatchEnv, MatchGitHubID, MatchEmail)
+		return fmt.Errorf("%s needs auth.proxy.match or %s: %s when the header holds the person's GitHub user ID, %s when it holds their email", headerFrom, ProxyMatchEnv, MatchGitHubID, MatchEmail)
 	case MatchGitHubID:
-		if slices.Contains(loginHeaders, proxy.Header) {
-			return ProxySignIn{}, fmt.Errorf("%s: %s holds a login at the common proxies, and a person who renames their GitHub login to another member's user ID would sign in as them; use %s with the header that holds the email", matchFrom, proxy.Header, MatchEmail)
+		if slices.Contains(loginHeaders, header) {
+			return fmt.Errorf("%s: %s holds a login at the common proxies, and a person who renames their GitHub login to another member's user ID would sign in as them; use %s with the header that holds the email", matchFrom, header, MatchEmail)
 		}
 	case MatchEmail:
 	default:
-		return ProxySignIn{}, fmt.Errorf("%s must be %s or %s, not %q", matchFrom, MatchGitHubID, MatchEmail, proxy.Match)
+		return fmt.Errorf("%s must be %s or %s, not %q", matchFrom, MatchGitHubID, MatchEmail, p.Match)
 	}
-	return proxy, nil
+	return nil
 }

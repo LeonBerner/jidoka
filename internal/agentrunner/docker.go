@@ -23,10 +23,11 @@ func NewDocker(ctx context.Context, runnerConfig Settings, log io.Writer) (*Dock
 	if runnerConfig.Docker == nil {
 		return nil, errors.New("this runner has no docker configuration")
 	}
-	cfg := runnerConfig.Docker.WithDefaults()
-	if err := cfg.Validate(); err != nil {
+	runnerConfig, err := runnerConfig.completeSteps("")
+	if err != nil {
 		return nil, err
 	}
+	cfg := *runnerConfig.Docker
 	effectiveEnv := runnerConfig.EffectiveEnv()
 	for _, name := range effectiveEnv {
 		if os.Getenv(name) == "" {

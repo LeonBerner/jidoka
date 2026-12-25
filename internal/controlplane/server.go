@@ -339,6 +339,9 @@ func validateAuthStartup(cfg config.Config) error {
 			return err
 		}
 	}
+	if err := cfg.Server.TrustedProxies.Check(); err != nil {
+		return err
+	}
 	return cfg.Auth.Proxy.Check()
 }
 

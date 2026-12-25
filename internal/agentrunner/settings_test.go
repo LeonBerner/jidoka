@@ -1,14 +1,19 @@
 package agentrunner
 
 import (
+	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/dockerrunner"
+	"github.com/LeonBerner/jidoka/internal/kuberunner"
+	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/strictyaml"
 )
 
@@ -58,6 +63,84 @@ kubernetes:
 	}
 	if got := strings.Join(runner.Harnesses(), ",") + " " + strings.Join(runner.Env, ","); got != "steps ANTHROPIC_API_KEY,OPENAI_API_KEY" {
 		t.Fatalf("harnesses = %q", got)
+	}
+}
+
+func TestCompletedSettingsStayTheSameWhenTheRulesRunAgain(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	const credentials = "credentials:\n  - {name: A_KEY, hosts: [\" API.example.com\", b.example.com]KEYFILE}\n"
+	withFile := strings.Replace(credentials, "KEYFILE", ", file: a.key", 1)
+	for name, test := range map[string]struct{ host, body string }{
+		"local":      {"linux", withFile + "env: [B_KEY]\nlabels: [GPU, arm]\nacp: [opencode]\nstep_users: [nobody]\nwarm_workspaces: true\nsandbox:\n  enabled: true\n  read: [\"~/tools\", data/../data]\n  write: [out]\n"},
+		"login":      {"darwin", "login:\n  copy: [./.claude/skills, .claude/skills]\nsandbox: {enabled: true}\n"},
+		"docker":     {"linux", withFile + "docker:\n  image: \" img:latest \"\n  env: [C_KEY]\n  harnesses: [codex, \" claude\", codex]\n"},
+		"kubernetes": {"linux", strings.Replace(credentials, "KEYFILE", "", 1) + "kubernetes:\n  kubeconfig: cluster/config\n  secret: s\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			onHost(t, test.host)
+			once, directory, err := completeBody(t, runnerBase+test.body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if twice, err := once.Complete(directory); err != nil || !reflect.DeepEqual(twice, once) {
+				t.Errorf("Complete again = %+v, %v, want %+v", twice, err, once)
+			}
+			if twice, err := once.completeSteps(""); err != nil || !reflect.DeepEqual(twice, once) {
+				t.Errorf("completeSteps again = %+v, %v, want %+v", twice, err, once)
+			}
+		})
+	}
+}
+
+func TestARunnerRefusesSettingsThatNoFileCouldGive(t *testing.T) {
+	t.Setenv("JIDOKA_PROXY_SECRET", "a secret")
+	t.Setenv("A_KEY", "a key")
+	hosts := []string{"api.example.com"}
+	for want, settings := range map[string]Settings{
+		"JIDOKA_PROXY_SECRET proves a request came through the proxy": {Env: []string{"JIDOKA_PROXY_SECRET"}},
+		"credentials: Jidoka sets GH_TOKEN itself":                    {Credentials: []runner.Credential{{Name: "GH_TOKEN", Hosts: hosts}}},
+		"credentials: A_KEY is in env too":                            {Env: []string{"A_KEY"}, Credentials: []runner.Credential{{Name: "A_KEY", Hosts: hosts}}},
+	} {
+		settings.DataDirectory, settings.Slots = t.TempDir(), 1
+		_, local := NewLocal(settings, io.Discard)
+		settings.Docker = &dockerrunner.Settings{Image: "img:latest"}
+		_, docker := NewDocker(t.Context(), settings, io.Discard)
+		settings.Docker, settings.Kubernetes = nil, &kuberunner.Settings{Context: "c", Namespace: "n", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "s", ProxyURL: "http://egress:3128"}
+		_, kubernetes := NewKubernetes(settings)
+		for name, err := range map[string]error{"NewLocal": local, "NewDocker": docker, "NewKubernetes": kubernetes} {
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%s = %v, want %q", name, err, want)
+			}
+		}
+	}
+	for want, settings := range map[string]Settings{
+		"step_users: a step that runs as another user cannot use this user's logins": {StepUsers: []string{"nobody"}, Login: Login{Enabled: true}},
+		"of the kind docker (runsc)": {Docker: &dockerrunner.Settings{Image: "img:latest", Runtime: "runsc"}},
+		"of the kind kubernetes":     {Kubernetes: &kuberunner.Settings{Secret: "s"}},
+		"login.copy: only a sandboxed run has a private home to copy into": {Login: Login{Enabled: true, Copy: []string{".claude"}}},
+	} {
+		onHost(t, "linux")
+		if _, err := NewLocal(settings, io.Discard); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("NewLocal = %v, want %q", err, want)
+		}
+	}
+}
+
+func TestARunnerLeavesTheSettingsOfItsCallerAlone(t *testing.T) {
+	given := func() Settings {
+		return Settings{
+			DataDirectory: "data", Slots: 1,
+			Credentials: []runner.Credential{{Name: "A_KEY", Hosts: []string{" API.example.com"}, File: "a.key"}},
+			Docker:      &dockerrunner.Settings{Image: " img:latest"},
+		}
+	}
+	settings := given()
+	if _, err := settings.completeSteps("/etc/jidoka"); err != nil {
+		t.Fatal(err)
+	}
+	if want := given(); !reflect.DeepEqual(settings, want) {
+		t.Errorf("settings = %+v, want %+v", settings, want)
 	}
 }
 

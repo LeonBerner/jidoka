@@ -161,6 +161,13 @@ func (s Settings) Complete(directory string) (Settings, error) {
 	if err != nil {
 		return Settings{}, fmt.Errorf("resolve data_directory: %w", err)
 	}
+	return s.completeSteps(directory)
+}
+
+// completeSteps has the rules for what a step can reach. Each constructor of a runner calls it again,
+// because a program can fill Settings without Complete.
+func (s Settings) completeSteps(directory string) (Settings, error) {
+	s = s.copied()
 	for _, name := range s.Env {
 		if !runner.ValidEnvironmentName(name) {
 			return Settings{}, fmt.Errorf("env: invalid environment variable name %q", name)
@@ -169,8 +176,8 @@ func (s Settings) Complete(directory string) (Settings, error) {
 	if err := s.checkCredentials(directory); err != nil {
 		return Settings{}, err
 	}
-	s.Labels, err = runnerv1.NormalizeLabels(s.Labels)
-	if err != nil {
+	var err error
+	if s.Labels, err = runnerv1.NormalizeLabels(s.Labels); err != nil {
 		return Settings{}, fmt.Errorf("labels: %w", err)
 	}
 	if s.Docker != nil && s.Kubernetes != nil {
@@ -237,11 +244,26 @@ func (s Settings) Complete(directory string) (Settings, error) {
 	return s, nil
 }
 
+func (s Settings) copied() Settings {
+	s.Credentials = slices.Clone(s.Credentials)
+	for index := range s.Credentials {
+		s.Credentials[index].Hosts = slices.Clone(s.Credentials[index].Hosts)
+	}
+	s.Sandbox.Read, s.Sandbox.Write = slices.Clone(s.Sandbox.Read), slices.Clone(s.Sandbox.Write)
+	if s.Docker != nil {
+		s.Docker = new(*s.Docker)
+	}
+	if s.Kubernetes != nil {
+		s.Kubernetes = new(*s.Kubernetes)
+	}
+	return s
+}
+
 func cleanLoginCopy(paths []string) ([]string, error) {
 	var cleaned []string
 	for _, path := range paths {
 		clean := filepath.Clean(path)
-		if strings.TrimSpace(path) == "" || clean == "." || !filepath.IsLocal(clean) {
+		if strings.TrimSpace(clean) == "" || clean == "." || !filepath.IsLocal(clean) {
 			return nil, fmt.Errorf("%q must name a path below your home directory, such as .claude/skills", path)
 		}
 		if !slices.Contains(cleaned, clean) {

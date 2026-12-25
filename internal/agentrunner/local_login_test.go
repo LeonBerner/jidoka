@@ -44,13 +44,13 @@ func fakeHome(t *testing.T) string {
 	return home
 }
 
-func loginRunner(t *testing.T, home string, copy ...string) *Local {
+func loginRunner(t *testing.T, home string) *Local {
 	t.Helper()
 	t.Setenv("HOME", home)
 	t.Setenv("USER", "someone")
 	t.Setenv("LOGNAME", "someone")
 	t.Setenv("ANTHROPIC_API_KEY", "must-not-pass")
-	local, _ := newLocal(t, Settings{Login: Login{Enabled: true, Copy: copy}})
+	local, _ := newLocal(t, Settings{Login: Login{Enabled: true}})
 	return local
 }
 
@@ -58,8 +58,8 @@ func loginRunner(t *testing.T, home string, copy ...string) *Local {
 // runner whose steps are not confined, and run on every host.
 func sandboxedLoginRunner(t *testing.T, home string, copy ...string) *Local {
 	t.Helper()
-	local := loginRunner(t, home, copy...)
-	local.config.Sandbox.Enabled = true
+	local := loginRunner(t, home)
+	local.config.Sandbox.Enabled, local.config.Login.Copy = true, copy
 	return local
 }
 
