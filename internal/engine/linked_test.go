@@ -101,18 +101,14 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 			Snapshots: setup.intake.FactoryStore,
 			Log:       testLog{t},
 			Clock:     func() time.Time { return *setup.clock },
-			Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
+			Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
 				setup.mu.Lock()
-				setup.starts[req.Key]++
-				attempt := setup.starts[req.Key]
+				setup.starts[req.SourceKey]++
+				attempt := setup.starts[req.SourceKey]
 				setup.mu.Unlock()
-				job, created, err := setup.intake.Trigger(ctx, sources.TriggerRequest{
-					Key: req.Key, Pipeline: req.Pipeline, Repo: req.Repo, Title: req.Title, Prompt: req.Prompt,
-					Vars: req.Vars, ParentJobID: req.ParentJobID, MergeSHA: req.MergeSHA, SourceURL: req.SourceURL, By: req.By,
-					Later: req.Later,
-				})
+				job, created, err := setup.intake.Trigger(ctx, req)
 				if err == nil && setup.fail != nil {
-					err = setup.fail(req.Key, attempt)
+					err = setup.fail(req.SourceKey, attempt)
 				}
 				return job, created, err
 			},

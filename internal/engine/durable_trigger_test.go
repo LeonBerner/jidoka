@@ -42,23 +42,13 @@ func startLinkedJobs(t *testing.T, e *engine.Engine, d *engine.Durable) {
 	}
 	durable, unwoken := intake(d), intake(e)
 	var failed atomic.Bool
-	e.Trigger = func(ctx context.Context, request engine.TriggerRequest) (jobstore.Job, bool, error) {
+	e.Trigger = func(ctx context.Context, request jobstore.Trigger) (jobstore.Job, bool, error) {
 		first := failed.CompareAndSwap(false, true)
 		start := durable
 		if first {
 			start = unwoken
 		}
-		job, created, err := start.Trigger(ctx, sources.TriggerRequest{
-			Key:         request.Key,
-			Pipeline:    request.Pipeline,
-			Repo:        request.Repo,
-			Prompt:      request.Prompt,
-			Vars:        request.Vars,
-			ParentJobID: request.ParentJobID,
-			MergeSHA:    request.MergeSHA,
-			SourceURL:   request.SourceURL,
-			By:          request.By,
-		})
+		job, created, err := start.Trigger(ctx, request)
 		if !first {
 			return job, created, err
 		}

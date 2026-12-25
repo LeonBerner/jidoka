@@ -72,48 +72,33 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 	})
 }
 
-// A repeated Key starts no second job.
-type TriggerRequest struct {
-	Key         string
-	Pipeline    string
-	Repo        string
-	Title       string
-	Prompt      string
-	Vars        map[string]string
-	ParentJobID string
-	MergeSHA    string
-	SourceURL   string
-	By          string
-	ActsFor     jobs.ActsFor
-	Later       jobstore.Later
-}
-
-func (i *Intake) Trigger(ctx context.Context, request TriggerRequest) (jobstore.Job, bool, error) {
-	if request.Key == "" {
+// A repeated SourceKey starts no second job.
+func (i *Intake) Trigger(ctx context.Context, trigger jobstore.Trigger) (jobstore.Job, bool, error) {
+	if trigger.SourceKey == "" {
 		return jobstore.Job{}, false, invalid("key is required")
 	}
-	if request.Pipeline == "" {
+	if trigger.Pipeline == "" {
 		return jobstore.Job{}, false, invalid("pipeline is required")
 	}
-	by := strings.TrimSpace(request.By)
+	by := strings.TrimSpace(trigger.CreatedBy)
 	if by == "" {
 		by = jobstore.OriginTrigger
 	}
 	return i.start(ctx, start{
 		source:      jobstore.OriginTrigger,
 		origin:      jobstore.OriginTrigger,
-		link:        request.SourceURL,
-		key:         request.Key,
-		pipeline:    request.Pipeline,
-		repo:        request.Repo,
-		title:       strings.TrimSpace(request.Title),
-		prompt:      request.Prompt,
-		vars:        request.Vars,
-		parentJobID: request.ParentJobID,
-		mergeSHA:    request.MergeSHA,
+		link:        trigger.SourceURL,
+		key:         trigger.SourceKey,
+		pipeline:    trigger.Pipeline,
+		repo:        trigger.Repo,
+		title:       strings.TrimSpace(trigger.Title),
+		prompt:      trigger.Prompt,
+		vars:        trigger.Vars,
+		parentJobID: trigger.ParentJobID,
+		mergeSHA:    trigger.MergeSHA,
 		by:          by,
-		actsFor:     request.ActsFor,
-		later:       request.Later,
+		actsFor:     trigger.ActsFor,
+		later:       trigger.Later,
 	})
 }
 
