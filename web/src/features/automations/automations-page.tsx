@@ -1,0 +1,95 @@
+import { useState } from "react";
+import { useQuery } from "@connectrpc/connect-query";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { AutomationService, type Automation } from "@/gen/jidoka/v1/automations_pb";
+import type { Runner } from "@/gen/jidoka/v1/runners_pb";
+import { UserRole } from "@/gen/jidoka/v1/identity_pb";
+import { onlineHarnessSet } from "@/shared/automations";
+import { FactoryChanges } from "@/features/factory/factory-changes";
+import { errorText, pollEvery, useAction, useRetry, useWrite } from "@/api/query";
+import { AutomationEditorDialog } from "./automation-editor-dialog";
+import { AutomationList } from "./automation-list";
+import { AutomationsEmpty } from "./automations-empty";
+import { AutomationsSkeleton } from "./automations-skeleton";
+import { RunAutomationDialog } from "./run-automation-dialog";
+
+const pollMillis = 2000;
+
+function useAutomations() {
+  const list = useQuery(AutomationService.method.listAutomations, {}, { refetchInterval: pollEvery(pollMillis) });
+  const { retry, retrying } = useRetry(list.refetch);
+  return { automations: list.data?.automations ?? [], loaded: list.data !== undefined, loadError: errorText(list.error), now: list.dataUpdatedAt, retry, retrying };
+}
+
+type AutomationsViewProps = {
+  runners?: Runner[];
+  role?: UserRole;
+  createOpen?: boolean;
+  onCloseCreate?: () => void;
+  onOpenCreate?: () => void;
+};
+
+export function AutomationsView({ runners = [], role = UserRole.ADMIN, createOpen = false, onCloseCreate, onOpenCreate }: AutomationsViewProps) {
+  const canRun = role !== UserRole.VIEWER;
+  const onlineHarnesses = onlineHarnessSet(runners);
+  const { automations, loaded, loadError, now, retry, retrying } = useAutomations();
+  const { error: actionError, run } = useAction();
+  const [selected, setSelected] = useState<Automation | null>(null);
+  const [editing, setEditing] = useState<Automation | null>(null);
+  const removeAutomation = useWrite(AutomationService.method.deleteAutomation);
+
+  async function deleteAutomation({ name }: Automation) {
+    await run(name, () => removeAutomation.mutateAsync({ name }));
+  }
+
+  const selectedLive = selected ? automations.find(item => item.name === selected.name) || selected : null;
+
+  return <>
+    {loadError && <ErrorBanner message={loadError} onRetry={retry} retrying={retrying} />}
+    {actionError && <ErrorBanner message={actionError} />}
+    {!loaded && !loadError && <AutomationsSkeleton />}
+    {loaded && !loadError && automations.length === 0 && <AutomationsEmpty canRun={canRun} onNew={onOpenCreate} />}
+    {loaded && automations.length > 0 && <AutomationList
+      automations={automations}
+      now={now}
+      canRun={canRun}
+      onRun={setSelected}
+      onEdit={setEditing}
+      onDelete={deleteAutomation}
+    />}
+    {selectedLive && <RunAutomationDialog
+      key={selectedLive.name}
+      automation={selectedLive}
+      onlineHarnesses={onlineHarnesses}
+      onClose={() => setSelected(null)}
+    />}
+    {(createOpen || editing) && <AutomationEditorDialog
+      key={editing ? `edit:${editing.name}` : "new"}
+      automation={editing}
+      onlineHarnesses={onlineHarnesses}
+      onClose={() => { setEditing(null); onCloseCreate?.(); }}
+    />}
+  </>;
+}
+
+export function AutomationsPage({ runners = [], role = UserRole.ADMIN }: { runners?: Runner[]; role?: UserRole }) {
+  const canRun = role !== UserRole.VIEWER;
+  const [createOpen, setCreateOpen] = useState(false);
+
+  return <div data-page="automations" className="flex flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-lg font-medium text-balance">Automations</h1>
+      {canRun && <Button variant="primary" onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />New automation</Button>}
+    </header>
+    <FactoryChanges role={role} />
+    <AutomationsView
+      runners={runners}
+      role={role}
+      createOpen={createOpen}
+      onOpenCreate={() => setCreateOpen(true)}
+      onCloseCreate={() => setCreateOpen(false)}
+    />
+  </div>;
+}

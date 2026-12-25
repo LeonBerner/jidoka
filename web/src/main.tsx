@@ -8,30 +8,30 @@ import { AuthMethod, IdentityService, UserRole, type GetMeResponse } from "@/gen
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { RunnerService } from "@/gen/jidoka/v1/runners_pb";
 import { SetupService } from "@/gen/jidoka/v1/setup_pb";
-import { AppShell, BootSkeleton, scrollPageToTop } from "./app-shell";
-import { CommandPalette } from "./command-palette";
-import { HarnessesProvider, useLoadedHarnesses } from "./harnesses";
-import { HomePage } from "./home/home-page";
-import { inboxItems, inboxRequest } from "./inbox";
-import { AutomationsPage } from "./automations/automations-page";
-import { InsightsPage } from "./insights/insights-page";
-import { EvalsPage } from "./evals/evals-page";
-import { AgentsPage } from "./factory/agents-page";
-import { PipelinePage } from "./factory/pipeline-page";
-import { PipelinesPage } from "./factory/pipelines-page";
-import { JobPage } from "./job/page";
-import { JobsPage } from "./jobs/jobs-page";
-import { NewJobPage } from "./new-job/new-job-page";
-import { useLiveJobs } from "./live";
-import { createQueryClient, DataProvider, errorText, pollEvery, refetchOnWindowFocus, useEndSession, useWrite } from "./query";
-import { RunnersPage } from "./runners/runners-page";
-import { endSession, useSession } from "./session";
-import { setupProblems } from "./setup";
-import { SettingsPage } from "./settings/shell";
-import { setupOf } from "./settings/use-setup";
-import { isNewJobShortcut, isPaletteShortcut } from "./shortcuts";
-import { SignIn } from "./sign-in";
-import { useKeydown } from "./use-keydown";
+import { AppShell, BootSkeleton, scrollPageToTop } from "@/shell/app-shell";
+import { CommandPalette } from "@/shell/command-palette";
+import { HarnessesProvider, useLoadedHarnesses } from "@/shared/harnesses";
+import { HomePage } from "@/features/home/home-page";
+import { inboxItems, inboxRequest } from "@/shared/inbox";
+import { AutomationsPage } from "@/features/automations/automations-page";
+import { InsightsPage } from "@/features/insights/insights-page";
+import { EvalsPage } from "@/features/evals/evals-page";
+import { AgentsPage } from "@/features/factory/agents-page";
+import { PipelinePage } from "@/features/factory/pipeline-page";
+import { PipelinesPage } from "@/features/factory/pipelines-page";
+import { JobPage } from "@/features/job/page";
+import { JobsPage } from "@/features/jobs/jobs-page";
+import { NewJobPage } from "@/features/new-job/new-job-page";
+import { useLiveJobs } from "@/api/live";
+import { createQueryClient, DataProvider, errorText, pollEvery, refetchOnWindowFocus, useEndSession, useWrite } from "@/api/query";
+import { RunnersPage } from "@/features/runners/runners-page";
+import { endSession, useSession } from "@/api/session";
+import { setupProblems } from "@/shared/setup";
+import { SettingsPage } from "@/features/settings/shell";
+import { setupOf } from "@/features/settings/use-setup";
+import { isNewJobShortcut, isPaletteShortcut } from "@/components/shortcuts";
+import { SignIn } from "@/features/sign-in/sign-in";
+import { useKeydown } from "@/components/use-keydown";
 import "./styles.css";
 
 const fleetPollMillis = 2000;
@@ -130,7 +130,7 @@ function App() {
   return <Workspace me={me} />;
 }
 
-const Gallery = lazy(() => import("./gallery"));
+const Gallery = lazy(() => import("@/features/gallery/gallery"));
 
 function Root() {
   const [gallery, setGallery] = useState(() => window.location.hash === galleryHash);

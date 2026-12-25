@@ -37,6 +37,7 @@ NOT_PRODUCTION = re.compile(
             r"\.test\.tsx?$",
             r"/e2e/",
             r"test-fixtures",
+            r"^web/src/testing/",
             r"/gallery",
             r"^internal/(archtest|fake\w+|splittest|testkit|tools)/",
             r"/(databasetest|forgetest|jobstest|trackertest)/",

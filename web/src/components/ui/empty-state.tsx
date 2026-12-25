@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 import { Figure, type FigureName } from "@/components/ui/figure";
 
 export function EmptyState({ title, figure, action, className, children }: {

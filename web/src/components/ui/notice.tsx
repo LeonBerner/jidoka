@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 import { andon, type AndonState } from "@/components/ui/status";
 
 export function Notice({ state = "queued", className, children, ...props }: ComponentProps<"div"> & { state?: AndonState }) {

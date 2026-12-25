@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { ChevronDown } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 import { controlBase } from "@/components/ui/input";
 
 // Select is the browser's own select, with a chevron drawn over it, so it

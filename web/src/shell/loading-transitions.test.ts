@@ -1,0 +1,365 @@
+import { expect, test } from "vitest";
+import React, { act } from "react";
+import type { DescMessage, DescMethodUnary, MessageInitShape } from "@bufbuild/protobuf";
+import { AutomationsPage } from "@/features/automations/automations-page";
+import { InsightsPage } from "@/features/insights/insights-page";
+import { JobPage } from "@/features/job/page";
+import { JobsPage } from "@/features/jobs/jobs-page";
+import { NewJobPage } from "@/features/new-job/new-job-page";
+import { RunnersPage } from "@/features/runners/runners-page";
+
+import * as c from "@/testing/fixtures";
+import { connectFailure, mockApi, type Handler } from "@/testing/api";
+import { buttonNamed, click, deferred, eventually, found, navigate, openApp, query, queryAll, render, setValue } from "@/testing/dom";
+
+const { AutomationService, IdentityService, InsightsService, JobService, PipelineService, RunnerService, RunService, SetupService, TeamService } = c;
+
+test("App boot renders a layout-matched shell skeleton instead of a blank screen while checking session", async () => {
+  const authStatus = deferred<c.GetAuthStatusResponse>();
+  const who = deferred<c.GetMeResponse>();
+  const api = mockApi()
+    .on(IdentityService.method.getAuthStatus, () => authStatus.promise)
+    .on(IdentityService.method.getMe, () => who.promise)
+    .on(SetupService.method.getSetup, () => c.getSetup())
+    .on(RunnerService.method.listRunners, () => ({ runners: [], queue: { waiting: 0 } }))
+    .on(JobService.method.listJobs, () => c.listJobs({ doneTotal: 0 }));
+
+  await openApp("#/jobs");
+
+  const booting = () => document.querySelector('[role="status"][aria-busy="true"]');
+  await eventually(() => expect(booting()?.textContent || "").toMatch(/Loading Jidoka/));
+  expect(document.querySelector('[data-slot="brand"]'), "the shell's mark shows while booting").toBeTruthy();
+  expect(document.querySelectorAll('[data-slot="skeleton"]').length > 5).toBeTruthy();
+  expect(document.querySelector("#token")).toBe(null);
+
+  await act(async () => authStatus.resolve(c.authStatus()));
+  await eventually(() => expect(api.calls(IdentityService.method.getMe), "who it is is asked for").toHaveLength(1));
+  expect(booting()?.textContent || "").toMatch(/Loading Jidoka/);
+  expect(document.querySelector("[data-sign-in]"), "the sign-in screen does not flash by").toBe(null);
+
+  await act(async () => who.resolve(c.me()));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Jobs"));
+  expect(booting()).toBe(null);
+});
+
+test("Insights holds its layout on a cold load, and keeps its numbers while a new range or project loads", async () => {
+  const pending: { days: number; repository: string; resolve: () => void }[] = [];
+  // Jobs finished, by range: the 7 and 30 days, and the 14 and 60 the page reads beside them.
+  const finished: Record<number, [done: number, failed: number]> = { 7: [3, 0], 14: [5, 1], 30: [8, 1], 60: [14, 2] };
+  const makeStats = (days: number, repository: string) => c.stats({
+    days,
+    repository,
+    repositories: ["owner/app", "owner/api"],
+    jobs: { total: finished[days][0] + finished[days][1], done: finished[days][0], failed: finished[days][1] },
+    runs: { total: 4, succeeded: 3, failed: 1 },
+    daily: [{ day: "2026-11-28", jobs: 1, succeeded: 3, failed: 1 }],
+  });
+  mockApi().on(InsightsService.method.getStats, ({ days, repository }) => new Promise(resolve => {
+    pending.push({ days, repository, resolve: () => resolve(makeStats(days, repository)) });
+  }));
+  const answer = async () => {
+    const asked = pending.splice(0);
+    await act(async () => asked.forEach(request => request.resolve()));
+    return asked.map(({ days, repository }) => [days, repository]);
+  };
+  const jobsFinished = () => query("[data-slot=stat] dt + dd").textContent;
+
+  await render(React.createElement(InsightsPage));
+
+  const busy = () => document.querySelector('[data-insights][aria-busy="true"]');
+  expect(query('[role="status"]', found(busy())).textContent).toBe("Loading Insights");
+  expect(document.querySelector("header [data-project-skeleton]"), "the project filter keeps its place").toBeTruthy();
+  expect(document.querySelector("[data-refresh]"), "no updating mark on a cold load").toBe(null);
+  expect(queryAll("[data-slot=stat] dt", found(busy())).map(label => label.textContent)).toStrictEqual(["Jobs finished", "Success rate", "Merged without a person", "Spend"]);
+  expect(queryAll("[data-slot=panel][aria-busy=true] h2", found(busy())).map(title => title.textContent)).toStrictEqual(["Runs per day", "Merge gate", "Harness and model"]);
+
+  await eventually(() => expect(pending.length).toBe(2));
+  expect(await answer(), "the range, and twice the range to compare with").toStrictEqual([[30, ""], [60, ""]]);
+  await eventually(() => expect(busy()).toBe(null));
+  expect(document.querySelector("[data-project-skeleton]")).toBe(null);
+  expect(document.querySelector('select[aria-label="Project"]')).toBeTruthy();
+  expect(jobsFinished()).toBe("9");
+
+  await click(buttonNamed("7 days", query('[aria-label="Range"]')));
+  await eventually(() => expect(pending.length).toBe(2));
+  expect(busy(), "a new range does not fall back to skeletons").toBe(null);
+  expect(jobsFinished(), "the last numbers stay").toBe("9");
+  expect(query("[data-insights]").getAttribute("data-refreshing")).toBe("true");
+  expect(document.querySelector('[data-refresh][aria-label="Updating Insights"]')).toBeTruthy();
+  expect(await answer()).toStrictEqual([[7, ""], [14, ""]]);
+  await eventually(() => expect(jobsFinished()).toBe("3"));
+  expect(document.querySelector("[data-refresh]")).toBe(null);
+  expect(query("[data-insights]").getAttribute("data-refreshing")).toBe(null);
+
+  await setValue(query<HTMLSelectElement>('select[aria-label="Project"]'), "owner/app");
+  await eventually(() => expect(pending.length).toBe(2));
+  expect(jobsFinished()).toBe("3");
+  expect(document.querySelector('[data-refresh][aria-label="Updating Insights"]')).toBeTruthy();
+  expect(await answer()).toStrictEqual([[7, "owner/app"], [14, "owner/app"]]);
+  await eventually(() => expect(document.querySelector("[data-refresh]")).toBe(null));
+});
+
+test("Jobs holds the list's shape on a cold load, and keeps its rows while it asks for older jobs", async () => {
+  const now = new Date().toISOString();
+  const makeJob = (id: string, state = c.JobState.DONE) => c.job({ id, title: `Job ${id}`, repository: "owner/repo", pipeline: "default", state, source: "linear", createdAt: now, updatedAt: now });
+  const { QUEUED, DONE } = c.JobState;
+  const pending: { asked: c.ListJobsRequest; resolve: (reply: c.ListJobsResponse) => void }[] = [];
+  mockApi()
+    .on(JobService.method.listJobs, asked => new Promise(resolve => { pending.push({ asked, resolve }); }))
+    .on(JobService.method.getJob, ({ jobId }) => c.getJob({ job: makeJob(jobId, QUEUED) }));
+
+  await render(React.createElement(JobsPage, { runners: [] }));
+
+  expect(document.querySelector("[data-jobs-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-jobs-skeleton] [data-skeleton-row]").length).toBe(6);
+
+  await eventually(() => expect(pending).toHaveLength(1));
+  await act(async () => found(pending.pop()).resolve(c.listJobs({ jobs: [makeJob("j_1", QUEUED), makeJob("j_2")], total: 4, hasMore: true, doneTotal: 3, doneLimit: 1 })));
+  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(2));
+  expect(document.querySelector("[data-jobs-skeleton]")).toBe(null);
+
+  await click(buttonNamed("Show older jobs"));
+  await eventually(() => expect(pending.map(({ asked }) => asked.doneLimit)).toStrictEqual([100]));
+  expect(document.querySelectorAll("[data-job-row]").length, "the rows stay while older jobs load").toBe(2);
+  expect(buttonNamed("Show older jobs").disabled).toBe(true);
+  await act(async () => found(pending.pop()).resolve(c.listJobs({ jobs: [makeJob("j_1", QUEUED), makeJob("j_2"), makeJob("j_3"), makeJob("j_4")], total: 4, doneTotal: 3, doneLimit: 100 })));
+  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(4));
+});
+
+test("Job detail and step log render layout-matched skeletons during cold loads", async () => {
+  const now = new Date().toISOString();
+  const detail = deferred<c.GetJobResponse>();
+  const events = deferred<c.ListRunEventsResponse>();
+  mockApi()
+    .on(JobService.method.getJob, () => detail.promise)
+    .on(RunService.method.listRunEvents, () => events.promise);
+
+  await render(React.createElement(JobPage, { jobID: "j_99" }));
+
+  expect(document.querySelector("[data-job-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(query("[data-job-skeleton] [data-slot=skeleton]").getAttribute("aria-hidden")).toBe("true");
+  expect(document.querySelectorAll("[data-job-skeleton] [data-skeleton-step]").length).toBe(4);
+
+  await act(async () => detail.resolve(c.getJob({
+    job: c.job({ id: "j_99", title: "Build skeletons", repository: "owner/repo", pipeline: "default", state: c.JobState.RUNNING, createdBy: "alice", createdAt: now, updatedAt: now }),
+    steps: [c.pipelineStep({ name: "checkout" }), c.pipelineStep({ name: "implement" }), c.pipelineStep({ name: "publish" })],
+    runs: [c.run({ id: "run_99", state: c.RunState.RUNNING, runner: "vm-1", startedAt: now })],
+  })));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Build skeletons"));
+  expect(document.querySelector("[data-job-skeleton]")).toBe(null);
+  expect(queryAll("[data-runs] li[data-step]").map(step => [step.dataset.step, step.dataset.state])).toStrictEqual([["checkout", "pending"], ["implement", "pending"], ["publish", "pending"]]);
+
+  await act(async () => events.resolve(c.runEvents({
+    events: [c.stepStarted("checkout", now), c.processOutput("cloned\n")],
+  })));
+  await eventually(() => expect(document.querySelector("[data-step-panel] [data-log]")?.textContent || "").toMatch(/cloned/));
+  expect(query('[data-runs] li[data-step="checkout"]').dataset.state).toBe("running");
+});
+
+test("Runners and NewJob render layout-matched skeletons and Runners reserves subtitle height", async () => {
+  const pipelines = deferred<c.ListPipelinesResponse>();
+  mockApi()
+    .on(PipelineService.method.listPipelines, () => pipelines.promise)
+    .on(SetupService.method.listRepositories, () => c.listRepositories(["owner/repo"]))
+    .on(RunnerService.method.listRunners, () => ({ runners: [] }));
+
+  await render(React.createElement(RunnersPage, { runners: [], queue: undefined, loaded: false, error: "" }));
+  expect(document.querySelector("[data-runners-sub] [data-slot=skeleton]"), "Runners reserves subtitle geometry during cold load").toBeTruthy();
+  expect(document.querySelector("[data-runners-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-runners-skeleton] [data-skeleton-card]").length).toBe(3);
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
+
+  await render(React.createElement(NewJobPage));
+  expect(document.querySelector("[data-new-job-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelector("[data-new-job-skeleton] [data-prompt-skeleton]"), "the skeleton holds the prompt's place").toBeTruthy();
+  expect(query("h1").textContent, "the title shows while the form loads").toBe("New job");
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
+
+  await act(async () => pipelines.resolve(c.listPipelines({ defaultPipeline: "ship", pipelines: [c.pipelineSpec({ name: "ship", steps: [{ name: "work" }] })] })));
+  await eventually(() => expect(document.querySelector("#new-job-prompt")).toBeTruthy());
+  expect(document.querySelector("[data-new-job-skeleton]")).toBe(null);
+});
+
+function automationsApi() {
+  const options = { held: deferred<void>(), failing: true };
+  const nightlyAudit = c.automation({
+    name: "nightly-audit",
+    spec: { repository: "owner/app", pipeline: "default", schedule: "0 9 * * 1-5", timezone: "UTC", prompt: "Audit dependencies." },
+    editable: true,
+  });
+  mockApi()
+    .on(AutomationService.method.listAutomations, () => c.listAutomations([nightlyAudit]))
+    .on(SetupService.method.listRepositories, async () => {
+      await options.held.promise;
+      return options.failing ? connectFailure("internal", "repositories unavailable") : { repositories: ["owner/app", "owner/api"] };
+    })
+    .on(PipelineService.method.listPipelines, async () => {
+      await options.held.promise;
+      return options.failing ? connectFailure("internal", "pipelines unavailable") : { defaultPipeline: "default", pipelines: [{ name: "default" }, { name: "neon" }] };
+    });
+  return options;
+}
+
+test("RunAutomationDialog shows loading status on a cold open, surfaces a load error with Retry, and retries cleanly", async () => {
+  const options = automationsApi();
+  await render(React.createElement(AutomationsPage, { runners: [] }));
+  await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(1));
+
+  await click(query('button[aria-label="Run nightly-audit"]'));
+  expect(document.querySelector('[role="dialog"] [role="status"]')).toBeTruthy();
+  await act(async () => options.held.resolve());
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/repositories unavailable|pipelines unavailable/));
+
+  options.failing = false;
+  options.held = deferred<void>();
+  await click(query('[role="dialog"] [data-slot="error-banner"] button'));
+  await act(async () => options.held.resolve());
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"]')).toBe(null));
+  expect(document.querySelectorAll("#automation-run-repo option").length).toBe(2);
+});
+
+test("Automations renders list skeleton and shows option loading + retryable errors in the Editor dialog, and a reopened dialog starts from what it loaded", async () => {
+  const list = deferred<c.ListAutomationsResponse>();
+  let editorOptions = deferred<void>();
+  let failOptions = true;
+  const nightlyAudit = c.automation({
+    name: "nightly-audit",
+    spec: { repository: "owner/app", pipeline: "default", schedule: "0 9 * * 1-5", timezone: "UTC", prompt: "Audit dependencies." },
+    editable: true,
+  });
+  mockApi()
+    .on(AutomationService.method.listAutomations, () => list.promise)
+    .on(SetupService.method.listRepositories, async () => {
+      await editorOptions.promise;
+      return failOptions ? connectFailure("internal", "repositories unavailable") : { repositories: ["owner/app", "owner/api"] };
+    })
+    .on(PipelineService.method.listPipelines, async () => {
+      await editorOptions.promise;
+      return failOptions ? connectFailure("internal", "pipelines unavailable") : { defaultPipeline: "default", pipelines: [{ name: "default" }, { name: "neon" }] };
+    });
+
+  await render(React.createElement(AutomationsPage, { runners: [] }));
+
+  expect(document.querySelector("[data-automations-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-automations-skeleton] table [data-skeleton-row]").length).toBe(4);
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
+
+  await act(async () => list.resolve(c.listAutomations([nightlyAudit])));
+  await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(1));
+  expect(document.querySelector("[data-automations-skeleton]")).toBe(null);
+
+  await click(buttonNamed("New automation", query("header")));
+  expect(document.querySelector('[role="dialog"] [role="status"]')).toBeTruthy();
+  expect(document.querySelectorAll('[role="dialog"] [data-slot="skeleton"]').length).toBe(2);
+
+  await act(async () => editorOptions.resolve());
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/repositories unavailable|pipelines unavailable/));
+  expect(document.querySelector('[role="dialog"] [role="status"]')).toBe(null);
+
+  failOptions = false;
+  editorOptions = deferred<void>();
+  await click(query('[role="dialog"] [data-slot="error-banner"] button'));
+  await act(async () => editorOptions.resolve());
+  await eventually(() => expect(document.querySelector("#automation-edit-repo")).toBeTruthy());
+  expect(document.querySelector('[role="dialog"] [data-slot="error-banner"]')).toBe(null);
+  await click(query('[role="dialog"] button[aria-label="Close"]'));
+
+  failOptions = true;
+  editorOptions = deferred<void>();
+  await click(query('button[aria-label="Run nightly-audit"]'));
+  expect(document.querySelector('[role="dialog"] [role="status"]'), "the choices are already cached").toBe(null);
+  expect(document.querySelectorAll("#automation-run-repo option").length, "so the form is filled at once").toBe(2);
+  await act(async () => editorOptions.resolve());
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/repositories unavailable|pipelines unavailable/));
+  expect(document.querySelectorAll("#automation-run-repo option").length, "the failed refresh leaves the choices in place").toBe(2);
+
+  failOptions = false;
+  editorOptions = deferred<void>();
+  await click(query('[role="dialog"] [data-slot="error-banner"] button'));
+  await act(async () => editorOptions.resolve());
+  await eventually(() => expect(document.querySelector('[role="dialog"] [data-slot="error-banner"]')).toBe(null));
+  expect(document.querySelectorAll("#automation-run-repo option").length).toBe(2);
+});
+
+test("Settings Account and Team show skeletons on cold load, preserve cached data across tab switches, and clear on sign-out", async () => {
+  const pending = new Map<string, (() => void)[]>();
+  let signedIn = true;
+  let memberName = "Boss v1";
+  let sessionAgent = "Chrome v1";
+
+  const api = mockApi()
+    .on(IdentityService.method.getAuthStatus, () => c.authStatus({ authenticated: signedIn }))
+    .on(IdentityService.method.signIn, () => { signedIn = true; return { tokenName: "boss" }; })
+    .on(IdentityService.method.signOut, () => { signedIn = false; return {}; });
+  const whenSignedIn = <I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, handler: Handler<I, O>) =>
+    api.on(method, (request, call) => (signedIn ? handler(request, call) : connectFailure("unauthenticated", "unauthorized")));
+  const hold = <I extends DescMessage, O extends DescMessage>(method: DescMethodUnary<I, O>, answer: () => MessageInitShape<O>) =>
+    whenSignedIn(method, () => new Promise<MessageInitShape<O>>(resolve => {
+      pending.set(method.name, [...(pending.get(method.name) ?? []), () => resolve(answer())]);
+    }));
+  whenSignedIn(IdentityService.method.getMe, () => c.me({ user: { id: "usr_1", githubLogin: "boss", name: "Boss" } }));
+  whenSignedIn(SetupService.method.getSetup, () => c.getSetup());
+  whenSignedIn(RunnerService.method.listRunners, () => ({ runners: [], queue: { waiting: 0 } }));
+  hold(IdentityService.method.listMySessions, () => ({ sessions: [c.browserSession({ id: "ses_1", userAgent: sessionAgent, ipAddress: "127.0.0.1", createdAt: "2026-11-26T12:00:00Z", lastSeenAt: "2026-11-26T12:00:00Z", current: true })] }));
+  hold(TeamService.method.listMembers, () => ({ members: [c.teamMember({ id: "usr_1", role: c.UserRole.ADMIN, githubLogin: "boss", name: memberName, email: "boss@team.example", lastSeenAt: "2026-11-26T12:00:00Z" })] }));
+  hold(TeamService.method.listInvites, () => ({ invites: [c.teamInvite({ id: "inv_1", role: c.UserRole.MEMBER, githubLogin: "newdev", expiresAt: "2026-12-03T00:00:00Z" })] }));
+
+  const release = async (method: DescMethodUnary) => {
+    await eventually(() => expect((pending.get(method.name) || []).length > 0, `expected pending request for ${method.name}`).toBeTruthy());
+    const resolvers = (pending.get(method.name) ?? []).splice(0);
+    await act(async () => { for (const done of resolvers) done(); });
+  };
+
+  await openApp("#/settings/account");
+
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("My account"));
+  expect(document.querySelector("[data-settings-sub]")).toBeTruthy();
+  expect(document.querySelector("[data-settings-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-settings-skeleton] [data-skeleton-row]").length).toBe(2);
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
+  expect(document.querySelector("[data-settings-refresh]")).toBe(null);
+
+  await release(IdentityService.method.listMySessions);
+  await eventually(() => expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v1/));
+  expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
+
+  await navigate("#/settings/team");
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Team"));
+  expect(document.querySelector("[data-settings-sub]")).toBeTruthy();
+  const skeletons = queryAll("[data-settings-skeleton][role='status'][aria-busy='true']");
+  expect(skeletons.map(skeleton => skeleton.querySelectorAll("[data-skeleton-row]").length), "members, then invites, in the shape of their tables").toStrictEqual([3, 2]);
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
+
+  await release(TeamService.method.listMembers);
+  await release(TeamService.method.listInvites);
+  await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v1/));
+  expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy();
+
+  sessionAgent = "Chrome v2";
+  await navigate("#/settings/account");
+  expect(document.querySelector("h1")?.textContent).toBe("My account");
+  expect(document.querySelector("[data-settings-skeleton]"), "Account renders cached sessions immediately").toBe(null);
+  expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v1/);
+  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing My account"]')).toBeTruthy();
+  await release(IdentityService.method.listMySessions);
+  await eventually(() => expect(document.querySelector('table[aria-label="Sessions"]')?.textContent || "").toMatch(/Chrome v2/));
+  await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
+
+  memberName = "Boss v2";
+  await navigate("#/settings/team");
+  expect(document.querySelector("h1")?.textContent).toBe("Team");
+  expect(document.querySelector("[data-settings-skeleton]"), "Team renders cached content immediately").toBe(null);
+  expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v1/);
+  expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing Team"]')).toBeTruthy();
+  await release(TeamService.method.listMembers);
+  await release(TeamService.method.listInvites);
+  await eventually(() => expect(document.querySelector('tr[data-member="boss"]')?.textContent || "").toMatch(/Boss v2/));
+  await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
+
+  await click(query('button[aria-label="Sign out"]'));
+  await eventually(() => expect(document.querySelector("#token")).toBeTruthy());
+  await setValue(query<HTMLInputElement>("#token"), "good");
+  await click(query("form button"));
+  await eventually(() => expect(document.querySelector("h1")?.textContent).toBe("Team"));
+  expect(document.querySelectorAll("[data-settings-skeleton]").length, "Team cache cleared on sign-out").toBe(2);
+});

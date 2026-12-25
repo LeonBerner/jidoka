@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { andon, type AndonState } from "@/components/ui/status";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 
 const lamps: Record<AndonState, string> = {
   stopped: "bg-(--status-stopped)",

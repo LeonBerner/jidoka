@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 import { andon, type AndonState } from "@/components/ui/status";
 import { TextLink } from "@/components/ui/text-link";
 

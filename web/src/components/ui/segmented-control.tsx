@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { cn, focusRing, pressable } from "@/lib/utils";
+import { cn, focusRing, pressable } from "@/components/class-names";
 
 export function SegmentedControl<V extends string | number>({ label, options, value, onChange, className }: {
   label: string;

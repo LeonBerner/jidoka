@@ -15,7 +15,7 @@ and query keys.
 
 ## Decision
 
-- **One `QueryClient` and the Connect `TransportProvider`** wrap the app (`src/query.tsx`).
+- **One `QueryClient` and the Connect `TransportProvider`** wrap the app (`src/api/query.tsx`).
   Reads are `useQuery`, writes are `useMutation` (`useWrite`), and nothing calls a Connect
   client from an effect.
 - **Nothing is fresh, and the cache keeps unused answers for five minutes.** A screen shows the
@@ -48,7 +48,7 @@ and query keys.
 ## Consequences
 
 - The bundle grows by about 34 kB (13 kB gzipped).
-- Tests get a fresh client per render (`src/test-dom.ts`) and keep asserting through
+- Tests get a fresh client per render (`src/testing/dom.ts`) and keep asserting through
   `mockApi`. A page that is left and shown again in one test finds its answers cached.
 - A screen opened again shows its last answer for a moment, then the new one. Screens whose
   data a write changed while they were away show the old answer until the refetch on mount

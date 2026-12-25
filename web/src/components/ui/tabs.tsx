@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
-import { cn, focusRing } from "@/lib/utils";
+import { cn, focusRing } from "@/components/class-names";
 
 export const Tabs = TabsPrimitive.Root;
 

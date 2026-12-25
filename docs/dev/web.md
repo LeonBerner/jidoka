@@ -1,16 +1,31 @@
 # Web app
 
-Read this page before you change `web`. The web app is React and TypeScript, and
-Jidoka's binary serves it. [The design system](../design-system.md) has the rules for how a screen
-looks and what it says. This page has the rules for its code and its checks.
+Read this page before you change `web/`. The web app is React and TypeScript, and Jidoka's binary
+serves it. [The design system](../design-system.md) has the rules for how a screen looks and what it
+says. This page has the rules for its code and its checks.
+
+## Where code goes
+
+The root of `web/src` has only the entry, the routes and the styles. Put a test beside the code that it
+tests.
+
+| Folder | What it holds |
+| --- | --- |
+| `features/<name>/` | One screen, or a few that belong together, with its state and its tests |
+| `components/` | The parts that more than one feature shows. `components/ui/` has the primitives, which know nothing of Jidoka. |
+| `shared/` | What at least two features need and that draws nothing, such as the states of a job, a budget or the words for a wait. It has one file for each subject, and makes no request. |
+| `api/` | The client, the query cache, the live updates and the reads and writes that more than one feature makes |
+| `shell/` | The frame around each screen, with the command palette, and the tests of the whole app |
+| `testing/` | What the tests share |
+| `gen/` | The generated client |
 
 ## Rules
 
 - **Read and write through the query cache.** Read with `useQuery`, and write with `useWrite` from
-  `src/query.tsx`. Never call a Connect client in an effect
+  `src/api/query.tsx`. Never call a Connect client in an effect
   ([ADR 0006](../adr/0006-server-state-in-query-cache.md)). `useWrite` asks again for every read of the
   service that it changed.
-- **Open a stream only in `src/live.ts`.** `WatchJobs` and `WatchJob` say which reads of jobs went
+- **Open a stream only in `src/api/live.ts`.** `WatchJobs` and `WatchJob` say which reads of jobs went
   stale ([ADR 0008](../adr/0008-live-updates-over-connect-streams.md)). So job screens do not poll. If
   a change of a job makes another read stale, add that read there.
 - **Poll only what no stream announces.** Runners, automations, setup and a running eval poll with
@@ -29,9 +44,9 @@ The compiler cannot see these pairs. Change both sides together:
 
 | The Go side | The web side |
 | --- | --- |
-| The lines of the step log that `internal/harness` writes: the start line, `ActionPrefix`, `failed`, `RepeatLine` and the summary | `transcript.ts` and `step-log.ts`, which the Transcript tab uses to parse them |
-| The names of the harnesses in `internal/step/contract/harness.go` | The logos in `harness-mark.tsx`. Without one, the harness shows a generic icon. `ListRunners` gives everything else about a harness. |
-| The `Name()` of a tracker, which is the source of its jobs | `sourceLabels` in `jobs.ts` and the icon in `source-mark.tsx`. Without them, the tracker shows a generic icon. |
+| The lines of the step log that `internal/harness` writes: the start line, `ActionPrefix`, `failed`, `RepeatLine` and the summary | `features/job/transcript-entries.ts` and `shared/step-log.ts`, which the Transcript tab uses to parse them |
+| The names of the harnesses in `internal/step/contract/harness.go` | The logos in `components/harness-mark.tsx`. Without one, the harness shows a generic icon. `ListRunners` gives everything else about a harness. |
+| The `Name()` of a tracker, which is the source of its jobs | `sourceLabels` in `shared/jobs.ts` and the icon in `components/source-mark.tsx`. Without them, the tracker shows a generic icon. |
 
 ## Types
 
@@ -49,7 +64,7 @@ which runs as plain Node, stays JavaScript.
 `npm test` runs the unit tests on Vitest, in the jsdom environment. They share `vite.config.ts` and
 the `@/` alias with the app.
 
-- `src/test-fixtures.ts` builds messages from the generated types. If you rename a field in a `.proto`
+- `src/testing/fixtures.ts` builds messages from the generated types. If you rename a field in a `.proto`
   file, the build fails in each test that sets it.
 - A test renders into a fresh cache and answers the calls with `mockApi`. When it leaves a screen and
   shows it again, the screen finds what it loaded.

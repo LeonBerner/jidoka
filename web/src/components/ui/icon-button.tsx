@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn, focusRing, pressable } from "@/lib/utils";
+import { cn, focusRing, pressable } from "@/components/class-names";
 import { Tooltip } from "@/components/ui/tooltip";
 
 const iconButtonVariants = cva(

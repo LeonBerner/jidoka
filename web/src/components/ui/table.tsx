@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 
 // The wrapper is the containing block of what it holds, so a visually hidden
 // head scrolls with the table instead of widening the page.

@@ -1,5 +1,5 @@
 import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 
 type Layout = "columns" | "inline" | "rows";
 

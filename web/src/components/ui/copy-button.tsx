@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { copyText } from "@/lib/clipboard";
+import { copyText } from "@/components/clipboard";
 import { IconButton, type IconButtonSize } from "@/components/ui/icon-button";
 
 const settleMillis = 1500;

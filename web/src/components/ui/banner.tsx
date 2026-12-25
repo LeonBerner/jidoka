@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { andon, type AndonState } from "@/components/ui/status";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/class-names";
 
 export function Banner({ state = "attention", title, action, className, children, ...props }: Omit<ComponentProps<"div">, "title"> & {
   state?: AndonState;
