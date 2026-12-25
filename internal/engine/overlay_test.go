@@ -69,7 +69,7 @@ func TestARunKeepsTheOverlayItWasQueuedWith(t *testing.T) {
 	before := newJob(t, e, jobstore.NewJob{Source: "before"})
 	queueRuns(t, e)
 
-	e.Reload(loadSources(t, overlaid("Project rules two.\n")), 5*time.Minute, 0, "bot-two", 0, e.Forges)
+	reload(e, loadSources(t, overlaid("Project rules two.\n")), 5*time.Minute, "bot-two")
 	after := newJob(t, e, jobstore.NewJob{Source: "after"})
 	requests := assignEach(t, e, 2)
 	for job, want := range map[string]string{

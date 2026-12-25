@@ -1,21 +1,19 @@
 package engine_test
 
 import (
-	"context"
 	"testing"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
 func capAt(e *engine.Engine, limit int) {
-	e.ProjectCaps = func(context.Context) (jobstore.ProjectCaps, error) {
-		return jobstore.ProjectCaps{"owner/repo": limit}, nil
-	}
+	settingsOf(e).SetProject("owner/repo", func(p *factory.Project) { p.MaxRunningJobs = &limit })
 }
 
 func TestAMergeGateRunOfAJobAtItsProjectsCapIsClaimed(t *testing.T) {
@@ -46,7 +44,7 @@ func TestAMergeGateRunOfAJobAtItsProjectsCapIsClaimed(t *testing.T) {
 
 func TestARunThatWaitsForItsProjectsCapFailsNamingIt(t *testing.T) {
 	e := newEngine(t)
-	e.Factory.Pipelines["default"] = withQueueTimeout(testPipeline(), 30*time.Minute)
+	factoryOf(e).Pipelines["default"] = withQueueTimeout(testPipeline(), 30*time.Minute)
 	capAt(e, 1)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	clockAt(e, &now)

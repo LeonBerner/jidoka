@@ -9,6 +9,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
+	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
@@ -18,13 +20,28 @@ import (
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
+func connected(settings live.Settings, repos ...string) *livetest.Settings {
+	settings.Projects = factory.ListedProjects(repos, nil)
+	return livetest.New(settings)
+}
+
+func (i *Intake) change(change func(*live.Settings)) { i.Live.(*livetest.Settings).Change(change) }
+
+func (i *Intake) connect(repos ...string) {
+	i.change(func(s *live.Settings) { s.Projects = factory.ListedProjects(repos, nil) })
+}
+
+func (i *Intake) load(pipelines map[string]factory.Pipeline) {
+	i.change(func(s *live.Settings) { s.Factory = &factory.Factory{Pipelines: pipelines} })
+}
+
 func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
 	t.Helper()
 	github := fakegh.Install(t, "jidoka-bot")
 	db := databasetest.OpenSQLite(t)
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
-	return &Intake{Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}, Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: factory.NewStore(db, store), DefaultPipeline: "default", Repositories: []string{"owner/repo"}}, github
+	return &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: factory.NewStore(db, store), Live: connected(live.Settings{DefaultPipeline: "default", Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}}, "owner/repo")}, github
 }
 
 func TestAssignFromIssueReadsIt(t *testing.T) {
@@ -121,15 +138,8 @@ func TestAssignAcceptsARepositoryAddedInTheApp(t *testing.T) {
 
 func withPipelines(intake *Intake) {
 	deploy := factory.Pipeline{Name: "deploy", Inputs: map[string]factory.Input{"environment": {Description: "Target"}}}
-	intake.Pipelines = func(name string) (factory.Pipeline, bool) {
-		switch name {
-		case "default":
-			return factory.Pipeline{Name: name}, true
-		case "deploy":
-			return deploy, true
-		}
-		return factory.Pipeline{}, false
-	}
+	intake.load(map[string]factory.Pipeline{"default": {Name: "default"}, "deploy": deploy})
+
 }
 
 func TestRunFromTextHasNoIssue(t *testing.T) {

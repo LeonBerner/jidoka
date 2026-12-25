@@ -14,6 +14,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
+	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/insights"
@@ -36,7 +38,7 @@ func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*engine.E
 
 func handedOverOn(t *testing.T, e *engine.Engine, autoMerge bool, request *runnerv1.Ship) (*engine.Engine, *forgetest.Pull, jobstore.Job) {
 	t.Helper()
-	e.AutoMerges = autoMerging(autoMerge)
+	setAutoMerge(e, "owner/repo", autoMerge)
 	withPR(e)
 	pull := &forgetest.Pull{
 		PR:     forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"},
@@ -47,7 +49,7 @@ func handedOverOn(t *testing.T, e *engine.Engine, autoMerge bool, request *runne
 	run := assignRun(t, e)
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass: https://github.com/owner/repo/pull/42")
 	completion.Ship = request
-	if e.Factory.Pipelines["default"].MergeGateRun != "" {
+	if factoryOf(e).Pipelines["default"].MergeGateRun != "" {
 		handOver(t, e, run, completion)
 	} else {
 		complete(t, e, run.RunID, completion)
@@ -161,7 +163,7 @@ func TestAHandedOverPullRequestStaysOpenWhenAutoMergeIsOff(t *testing.T) {
 
 func TestTurningAutoMergeOffStopsAnInFlightPullRequestFromMerging(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
-	e.AutoMerges = autoMerging(false)
+	setAutoMerge(e, "owner/repo", false)
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 	checkPRs(t, e)
 	got := jobOf(t, e, job.ID)
@@ -176,7 +178,7 @@ func TestTurningAutoMergeOffStopsAnInFlightPullRequestFromMerging(t *testing.T) 
 func enginePipelineSteps(t *testing.T, steps ...runnerv1.Step) *engine.Engine {
 	t.Helper()
 	e := newEngine(t)
-	e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: steps}}}
+	setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: steps}}})
 	return e
 }
 
@@ -205,9 +207,9 @@ func TestThePipelinesMergeStepSetsTheMergeRules(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := enginePipelineSteps(t, runnerv1.Step{Name: "checkout", Run: "checkout.sh"}, runnerv1.Step{Name: "work", Run: "claude -p"}, runnerv1.Step{Name: "merge", Run: tc.run})
-			judged := e.Factory.Pipelines["default"]
+			judged := factoryOf(e).Pipelines["default"]
 			judged.MergeGateRun = "merge"
-			e.Factory.Pipelines["default"] = judged
+			factoryOf(e).Pipelines["default"] = judged
 			e, pull, job := handedOverOn(t, e, true, &tc.request)
 			var watch ship.Watch
 			if err := json.Unmarshal([]byte(jobOf(t, e, job.ID).Shipping), &watch); err != nil {
@@ -481,7 +483,7 @@ func TestPRStewardRequeuesFailedCheckAndMergesWithoutCountingHumanReruns(t *test
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	log := &bytes.Buffer{}
 	e.Log = log
-	e.StewardRetries = 2
+	setStewardRetries(e, 2)
 
 	pull.Checks = []forge.Check{{Name: "Linux checks", State: forge.CheckFail, Link: "https://ci.example.test/99"}}
 	checkPRs(t, e)
@@ -550,7 +552,7 @@ func TestPRStewardRequeuesMergeConflicts(t *testing.T) {
 			e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 			log := &bytes.Buffer{}
 			e.Log = log
-			e.StewardRetries = 2
+			setStewardRetries(e, 2)
 			pull.PR.MergeState = tc.mergeState
 			pull.Checks = tc.checks
 			pull.UpdateErr = tc.updateErr
@@ -589,7 +591,7 @@ func TestPRStewardRequeuesMergeConflicts(t *testing.T) {
 func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 	t.Run("CI failure exhausts retries and fails", func(t *testing.T) {
 		e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-		e.StewardRetries = 2
+		setStewardRetries(e, 2)
 		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/fail"}}
 
 		for attempt := 1; attempt <= 2; attempt++ {
@@ -621,7 +623,7 @@ func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 
 	t.Run("merge conflict exhausts retries and leaves PR open", func(t *testing.T) {
 		e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-		e.StewardRetries = 1
+		setStewardRetries(e, 1)
 		pull.PR.MergeState = forge.MergeConflicting
 
 		checkPRs(t, e)
@@ -648,7 +650,7 @@ func TestPRStewardExhaustionFallsBackToFailedOrLeftOpen(t *testing.T) {
 func TestPRStewardDisabledWhenZero(t *testing.T) {
 	t.Run("CI failure fails immediately", func(t *testing.T) {
 		e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-		e.StewardRetries = 0
+		setStewardRetries(e, 0)
 		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/2"}}
 		checkPRs(t, e)
 		got := jobOf(t, e, job.ID)
@@ -662,7 +664,7 @@ func TestPRStewardDisabledWhenZero(t *testing.T) {
 
 	t.Run("merge conflict leaves open immediately", func(t *testing.T) {
 		e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-		e.StewardRetries = 0
+		setStewardRetries(e, 0)
 		pull.PR.MergeState = forge.MergeConflicting
 		checkPRs(t, e)
 		got := jobOf(t, e, job.ID)
@@ -677,7 +679,7 @@ func TestPRStewardDisabledWhenZero(t *testing.T) {
 
 func TestPRStewardNeverTriggersOnHumanCommits(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-	e.StewardRetries = 2
+	setStewardRetries(e, 2)
 	pull.PR.HeadSHA = "sha9"
 	pull.PR.MergeState = forge.MergeConflicting
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
@@ -702,14 +704,9 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	github.SetPull("owner/repo", pull)
 	makeEngine := func(store *jobstore.Store, runs *runstore.Store) *engine.Engine {
 		e := engine.New(engine.Options{
-			Store:          store,
-			Runs:           runs,
-			Factory:        &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": mergingPipeline()}},
-			RunTimeout:     time.Hour,
-			Handle:         "jidoka-bot",
-			AutoMerges:     autoMerging(true),
-			StewardRetries: 2,
-			Forges:         github.Forges(),
+			Store: store,
+			Runs:  runs,
+			Live:  livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": mergingPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot", Projects: mergingProjects(), StewardRetries: 2, Forges: github.Forges()}),
 		})
 		return e
 	}
@@ -770,7 +767,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 
 func TestPRStewardIgnoresStaleGenerationDuringLookOnce(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-	e.StewardRetries = 2
+	setStewardRetries(e, 2)
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/fail"}}
 
 	newer := time.Now().UTC().Add(time.Hour)
@@ -807,8 +804,8 @@ func TestPRStewardIgnoresStaleGenerationDuringLookOnce(t *testing.T) {
 
 func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 	e := newMergingEngine(t)
-	e.AutoMerges = autoMerging(true)
-	e.StewardRetries = 2
+	setAutoMerge(e, "owner/repo", true)
+	setStewardRetries(e, 2)
 	withPR(e)
 	pull := &forgetest.Pull{
 		PR:     forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"},

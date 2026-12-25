@@ -58,7 +58,7 @@ func limitOf(reported runnerv1.UsageLimit) *jobs.Limit {
 }
 
 func (e *Engine) retryPolicies(fac *factory.Factory, pipeline string) jobs.RetryPolicies {
-	return retryPolicies(fac, pipeline, e.stewardRetries())
+	return retryPolicies(fac, pipeline, e.Live.Settings().StewardRetries)
 }
 
 func (e *Engine) waitsToRetry(job jobstore.Job) (time.Duration, bool) {

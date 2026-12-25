@@ -65,8 +65,8 @@ func TestLaterRunsGetTheReviewsOfTheRunsBefore(t *testing.T) {
 	if got := historyOf(t, assignRun(t, e)); !reflect.DeepEqual(got, []runnerv1.Review{found, again, final}) {
 		t.Fatalf("the run after a reply gets %+v, oldest first", got)
 	}
-	if len(e.Factory.Files) != 0 {
-		t.Fatalf("the history leaked into the factory's files: %v", e.Factory.Files)
+	if len(factoryOf(e).Files) != 0 {
+		t.Fatalf("the history leaked into the factory's files: %v", factoryOf(e).Files)
 	}
 
 	newJob(t, e, jobstore.NewJob{SourceKey: "api:other"})
@@ -86,7 +86,7 @@ func TestAReportedReviewCannotChangeTheVerdictTheMergeReads(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newMergingEngine(t)
-			e.AutoMerges = autoMerging(true)
+			setAutoMerge(e, "owner/repo", true)
 			pull := judgedPull(e)
 			job := newJob(t, e, jobstore.NewJob{})
 			reports := []runnerv1.Review{reviewAt(firstHead, test.reported, "Told you.")}

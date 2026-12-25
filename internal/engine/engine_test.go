@@ -13,6 +13,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
+	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
@@ -25,11 +27,11 @@ import (
 )
 
 func fakeForge(e *engine.Engine) *forgetest.Forge {
-	if fake, ok := e.Forges[forge.GitHubHost].(*forgetest.Forge); ok {
+	if fake, ok := e.Live.Settings().Forges[forge.GitHubHost].(*forgetest.Forge); ok {
 		return fake
 	}
 	fake := forgetest.New()
-	e.Forges = fake.Forges()
+	setForges(e, fake.Forges())
 	return fake
 }
 
@@ -47,13 +49,11 @@ func newEngine(t *testing.T) *engine.Engine {
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
 	return engine.New(engine.Options{
-		Store:      store,
-		Runs:       runStore,
-		Snapshots:  factory.NewStore(db, store),
-		Fleet:      fleet.New(db, runStore),
-		Factory:    &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}},
-		RunTimeout: time.Hour,
-		Handle:     "jidoka-bot",
+		Store:     store,
+		Runs:      runStore,
+		Snapshots: factory.NewStore(db, store),
+		Fleet:     fleet.New(db, runStore),
+		Live:      livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
 	})
 }
 
@@ -148,7 +148,7 @@ func mergingPipeline() factory.Pipeline {
 func newMergingEngine(t *testing.T) *engine.Engine {
 	t.Helper()
 	e := newEngine(t)
-	e.Factory.Pipelines["default"] = mergingPipeline()
+	factoryOf(e).Pipelines["default"] = mergingPipeline()
 	return e
 }
 
@@ -304,7 +304,7 @@ func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 			long.Steps[1].TimeoutMillis = (2 * time.Hour).Milliseconds()
 			fake := fakeForge(e)
 			fake.Steps = forge.Endpoint{Kind: forge.KindForgejo, TokenLifetime: test.lifetime}
-			e.Reload(&factory.Factory{Pipelines: map[string]factory.Pipeline{"default": long}}, 3*time.Hour, 0, "jidoka-bot", 0, fake.Forges())
+			reload(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": long}}, 3*time.Hour, "jidoka-bot")
 			job := newJob(t, e, jobstore.NewJob{})
 			queueRuns(t, e)
 			request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
@@ -381,7 +381,7 @@ func TestAPipelineTimeoutReplacesTheRunDeadline(t *testing.T) {
 	e := newEngine(t)
 	pipeline := testPipeline()
 	pipeline.Timeout = 2 * time.Minute
-	e.Factory.Pipelines["default"] = pipeline
+	factoryOf(e).Pipelines["default"] = pipeline
 	newJob(t, e, jobstore.NewJob{})
 	if request := assignRun(t, e); request.TimeoutMillis != (2 * time.Minute).Milliseconds() {
 		t.Fatalf("timeout = %d", request.TimeoutMillis)
@@ -623,7 +623,7 @@ func TestEveryJobEndsDoneOrFailed(t *testing.T) {
 func TestMissingPipelineFailsTheJob(t *testing.T) {
 	e := newEngine(t)
 	job := newJob(t, e, jobstore.NewJob{})
-	delete(e.Factory.Pipelines, "default")
+	delete(factoryOf(e).Pipelines, "default")
 	queueRuns(t, e)
 	if got := state(t, e, job.ID); got != jobs.Failed {
 		t.Fatalf("state = %s", got)
@@ -637,7 +637,7 @@ func TestPipelineRemovedAfterQueueingFailsTheJob(t *testing.T) {
 	e := newEngine(t)
 	job := newJob(t, e, jobstore.NewJob{})
 	queueRuns(t, e)
-	delete(e.Factory.Pipelines, "default")
+	delete(factoryOf(e).Pipelines, "default")
 	if request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || request != nil {
 		t.Fatalf("request = %v, err = %v", request, err)
 	}
@@ -679,13 +679,13 @@ func TestServingStopsAtContextEnd(t *testing.T) {
 
 func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 	e := newEngine(t)
-	e.Factory = &factory.Factory{
+	setFactory(e, &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
 		Agents: map[string]harness.Agent{
 			"implement": {Name: "implement", Harness: "claude"},
 			"review":    {Name: "review", Harness: "agy"},
 		},
-	}
+	})
 	newJob(t, e, jobstore.NewJob{Source: "web"})
 	queueRuns(t, e)
 	if request, err := e.Assign(t.Context(), "claude-only", runnerv1.Hello{Harnesses: []string{"steps", "claude"}, Probed: true}); err != nil || request != nil {
@@ -704,10 +704,10 @@ func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 
 func TestJobHarnessAndModelOverrideRoutesAndAppliesToSteps(t *testing.T) {
 	e := newEngine(t)
-	e.Factory = &factory.Factory{
+	setFactory(e, &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}}}},
 		Agents:    map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude", Model: "sonnet"}},
-	}
+	})
 	newJob(t, e, jobstore.NewJob{
 		Source:    "schedule:audit",
 		Origin:    jobstore.OriginSchedule,
@@ -731,12 +731,12 @@ func TestJobHarnessAndModelOverrideRoutesAndAppliesToSteps(t *testing.T) {
 
 func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 	e := newEngine(t)
-	e.Factory = &factory.Factory{
+	setFactory(e, &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
 			"ios":     {Name: "ios", RunsOn: []string{"arm64", "macos"}, Steps: []runnerv1.Step{{Name: "build", Run: "xcodebuild"}}},
 			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
 		},
-	}
+	})
 	iosJob := newJob(t, e, jobstore.NewJob{
 		Title:     "iOS build",
 		Body:      "Build app",
@@ -778,12 +778,12 @@ func TestAJobGoesOnlyToARunnerWithAllRunsOnLabels(t *testing.T) {
 
 func TestAJobGoesOnlyToARunnerThatIsolatesItEnough(t *testing.T) {
 	e := newEngine(t)
-	e.Factory = &factory.Factory{
+	setFactory(e, &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
 			"untrusted": {Name: "untrusted", Isolation: runnerv1.IsolationGVisor, Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
 			"default":   {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "echo hi"}}},
 		},
-	}
+	})
 	sealed := newJob(t, e, jobstore.NewJob{
 		Title:     "Untrusted",
 		Body:      "Read the issue",

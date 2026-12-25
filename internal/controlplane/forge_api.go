@@ -80,7 +80,7 @@ func (s *Server) forgeRead(ctx context.Context, r *http.Request, caller Principa
 	if err != nil {
 		return refuse(connect.CodeOf(apiError(err)), err)
 	}
-	host, repo, err := s.state().forges.Resolve(connected[index])
+	host, repo, err := s.state().live.Forges.Resolve(connected[index])
 	if err != nil {
 		return nil, forge.RepoRef{}, apiError(err)
 	}

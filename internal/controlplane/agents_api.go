@@ -13,7 +13,7 @@ import (
 type agentAPI struct{ server *Server }
 
 func (a agentAPI) ListAgents(context.Context, *connect.Request[jidokav1.ListAgentsRequest]) (*connect.Response[jidokav1.ListAgentsResponse], error) {
-	loaded := a.server.state().factory
+	loaded := a.server.state().live.Factory
 	response := &jidokav1.ListAgentsResponse{}
 	if loaded == nil {
 		return connect.NewResponse(response), nil

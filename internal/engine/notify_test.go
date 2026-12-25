@@ -349,7 +349,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		e := newMergingEngine(t)
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com"
-		e.AutoMerges = autoMerging(false)
+		setAutoMerge(e, "owner/repo", false)
 		withPR(e)
 		pull := &forgetest.Pull{
 			PR:     forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"},
@@ -405,7 +405,7 @@ func TestWebhookNotifiesOnEngineFailurePaths(t *testing.T) {
 		e := newEngine(t)
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, ""
 		job := newPrivateJob(t, e, "Missing pipeline")
-		delete(e.Factory.Pipelines, "default")
+		delete(factoryOf(e).Pipelines, "default")
 		queueRuns(t, e)
 		deliver(t, e)
 		posts := spy.snapshot()
@@ -635,7 +635,7 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 	t.Run("waiting gate notifies with static message and URL, never gate details", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		e := newEngine(t)
-		e.Factory = gateFactory()
+		setFactory(e, gateFactory())
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com/"
 
 		job := newPrivateJob(t, e, "Deploy release v2")
@@ -686,7 +686,7 @@ func TestWebhookNotifiesOnWaitingGateWithoutDetails(t *testing.T) {
 	t.Run("waiting gate without public_url omits link but keeps static message and omits details", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
 		e := newEngine(t)
-		e.Factory = gateFactory()
+		setFactory(e, gateFactory())
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, ""
 
 		job := newPrivateJob(t, e, "Deploy staging")

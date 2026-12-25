@@ -18,10 +18,8 @@ import (
 const homeReadTimeout = 15 * time.Second
 
 func (e *Engine) homeOf(ctx context.Context, repo string) (string, error) {
-	if e.Home == nil {
-		return "", nil
-	}
-	return e.Home(ctx, repo)
+	project, err := e.project(ctx, repo)
+	return project.Home, err
 }
 
 func (e *Engine) mayReadHome(ctx context.Context, actsFor jobs.ActsFor, home, action, target string, repeats bool) error {

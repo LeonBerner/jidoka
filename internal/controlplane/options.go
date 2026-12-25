@@ -91,8 +91,8 @@ func (o outside) loadApp(ctx context.Context, jidokaConfig config.Config, loaded
 	return app, keyHash, err
 }
 
-func (o outside) linearPoller(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
-	poller, err := linearPoller(ctx, jidokaConfig, loaded, intake, store, log)
+func (o outside) linearPoller(jidokaConfig config.Config, loaded *factory.Factory, projects factory.Projects, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
+	poller, err := linearPoller(jidokaConfig, loaded, projects, intake, store, log)
 	if poller == nil || o.linear == "" {
 		return poller, err
 	}

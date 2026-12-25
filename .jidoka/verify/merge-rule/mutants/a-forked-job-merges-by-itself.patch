@@ -4,12 +4,12 @@ Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head
 diff --git a/internal/engine/engine.go b/internal/engine/engine.go
 --- a/internal/engine/engine.go
 +++ b/internal/engine/engine.go
-@@ -127,7 +127,7 @@
- // project. Only a person merges a forked job's, so two pull requests for the
- // same work never both merge by themselves.
+@@ -119,7 +119,7 @@ func (e *Engine) now() time.Time { return e.Clock() }
+ // both merge by themselves. autoMerges is asked at each claim, hand-off and
+ // look, so turning it off stops a pull request that already waits for its checks.
  func (e *Engine) autoMerges(ctx context.Context, job jobstore.Job) (bool, error) {
--	if job.Eval || job.ForkOf != "" || e.AutoMerges == nil {
-+	if job.Eval || e.AutoMerges == nil {
+-	if job.Eval || job.ForkOf != "" {
++	if job.Eval {
  		return false, nil
  	}
- 	return e.AutoMerges(ctx, job.Repo)
+ 	project, err := e.project(ctx, job.Repo)

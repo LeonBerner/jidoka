@@ -182,7 +182,7 @@ func (s *Server) connectedRepo(ctx context.Context, repo string) (string, error)
 }
 
 func (s *Server) loadedPipeline(name string) (factory.Pipeline, error) {
-	if loaded := s.state().factory; loaded != nil {
+	if loaded := s.state().live.Factory; loaded != nil {
 		if pipeline, ok := loaded.Pipeline(name); ok {
 			return pipeline, nil
 		}
@@ -370,7 +370,7 @@ func (s *Server) automationMessages(ctx context.Context) ([]*jidokav1.Automation
 		logins[user.ID] = user.GitHubLogin()
 	}
 	members := memberNames(users)
-	loaded := s.state().factory
+	loaded := s.state().live.Factory
 	automations := make([]*jidokav1.Automation, 0, len(statuses))
 	for _, status := range statuses {
 		if !readable.Has(status.Repo) {

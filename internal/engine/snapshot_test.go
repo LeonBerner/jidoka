@@ -10,6 +10,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
+	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -46,16 +48,14 @@ func loadSources(t *testing.T, files map[string]string) *factory.Factory {
 }
 
 func restartedOn(e *engine.Engine, loaded *factory.Factory, runTimeout time.Duration, handle string) *engine.Engine {
-	return engine.New(engine.Options{Store: e.Store, Runs: e.Runs, Snapshots: e.Snapshots, Factory: loaded, RunTimeout: runTimeout, Handle: handle})
+	return engine.New(engine.Options{Store: e.Store, Runs: e.Runs, Snapshots: e.Snapshots, Live: livetest.New(live.Settings{Factory: loaded, RunTimeout: runTimeout, Handle: handle})})
 }
 
 func newSnapshotEngine(t *testing.T, loaded *factory.Factory) *engine.Engine {
 	t.Helper()
 	e := newEngine(t)
-	e.Factory = loaded
-	e.RunTimeout = 30 * time.Minute
-	e.Handle = "bot-one"
-	e.AutoMerges = autoMerging(true)
+	reload(e, loaded, 30*time.Minute, "bot-one")
+	setAutoMerge(e, "owner/repo", true)
 	return e
 }
 
@@ -97,7 +97,7 @@ func TestAQueuedRunKeepsItsPricesAcrossAReload(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, priced("1.25")))
 	newJob(t, e, jobstore.NewJob{})
 	queueRuns(t, e)
-	e.Reload(loadSources(t, priced("9")), 5*time.Minute, 0, "bot-two", 0, e.Forges)
+	reload(e, loadSources(t, priced("9")), 5*time.Minute, "bot-two")
 
 	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request == nil {
@@ -113,7 +113,7 @@ func TestAReloadChangesOnlyTheRunsQueuedAfterIt(t *testing.T) {
 	before := newJob(t, e, jobstore.NewJob{Source: "before"})
 	queueRuns(t, e)
 
-	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, 0, "bot-two", 0, e.Forges)
+	reload(e, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two")
 	after := newJob(t, e, jobstore.NewJob{Source: "after"})
 	queueRuns(t, e)
 
@@ -143,7 +143,7 @@ func TestARunKeepsTheSkillsItWasQueuedWith(t *testing.T) {
 	newJob(t, e, jobstore.NewJob{})
 	queueRuns(t, e)
 
-	e.Reload(withSkill("After."), 5*time.Minute, 0, "bot-two", 0, e.Forges)
+	reload(e, withSkill("After."), 5*time.Minute, "bot-two")
 	request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
 	if err != nil || request == nil {
 		t.Fatalf("request = %+v, err = %v", request, err)
@@ -217,7 +217,7 @@ func TestPruningKeepsTheSnapshotsRunsAndTheEngineStillNeed(t *testing.T) {
 	waiting := newJob(t, e, jobstore.NewJob{Source: "old"})
 	queueRuns(t, e)
 	old := snapshotOf(t, e, waiting.ID)
-	e.Reload(loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, 0, "bot-two", 0, e.Forges)
+	reload(e, loadSources(t, sourcesWith(quickPipeline, "rules two")), 5*time.Minute, "bot-two")
 	queued := newJob(t, e, jobstore.NewJob{Source: "new"})
 	queueRuns(t, e)
 	current := snapshotOf(t, e, queued.ID)

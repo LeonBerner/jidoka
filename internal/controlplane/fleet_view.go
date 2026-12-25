@@ -84,7 +84,7 @@ func blocked(lacking []fleet.Needs) []runstore.HarnessWait {
 }
 
 func (s *Server) currentAgents(pipelineName, step string, override harness.Override) []runnerv1.Agent {
-	loaded := s.state().factory
+	loaded := s.state().live.Factory
 	if loaded == nil {
 		return nil
 	}

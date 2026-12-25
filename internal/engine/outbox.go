@@ -97,7 +97,7 @@ func (e *Engine) senders() map[string]sender {
 		senders[jobstore.DeliverMessage] = e.sendMessage
 		senders[jobstore.DeliverWork] = e.sendWork
 	}
-	if e.Trackers != nil && len(e.Trackers()) > 0 {
+	if len(e.Live.Settings().Trackers) > 0 {
 		senders[jobstore.DeliverTracker] = e.sendTracker
 	}
 	if e.Traces != nil {

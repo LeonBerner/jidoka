@@ -50,9 +50,9 @@ func TestAPullRequestOfWorkAcrossRepositoriesNeverClosesItsIssue(t *testing.T) {
 				fake.SetAccess("acme/home", forge.Access{DefaultBranch: "main", Private: test.private.home})
 				fake.SetAccess("acme/storefront", forge.Access{DefaultBranch: "main", Private: test.private.project})
 			}
-			e.Forges = fake.Forges()
+			setForges(e, fake.Forges())
 			e.PublicURL = "https://jidoka.example.com/"
-			e.Factory.Pipelines["plan"] = planningPipeline()
+			factoryOf(e).Pipelines["plan"] = planningPipeline()
 			planner := newJob(t, e, jobstore.NewJob{Repo: "acme/home", IssueNumber: 12, Agent: "plan"})
 			child := newJob(t, e, jobstore.NewJob{Repo: "acme/storefront", ParentJobID: planner.ID, Source: "trigger", SourceKey: "trigger:1"})
 			grandchild := newJob(t, e, jobstore.NewJob{Repo: test.projectRepo, ParentJobID: child.ID, Source: "trigger", SourceKey: "trigger:2"})

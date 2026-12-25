@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -87,17 +88,23 @@ func (s *ignoredSenders) add(sender netip.Addr) bool {
 	return true
 }
 
-func (s *Server) origin(r *http.Request) (client, peer netip.Addr) {
-	proxies := s.state().config.Server.TrustedProxies
+type origins struct {
+	current *current
+	ignored ignoredSenders
+	log     io.Writer
+}
+
+func (o *origins) of(r *http.Request) (client, peer netip.Addr) {
+	proxies := o.current.state.Load().config.Server.TrustedProxies
 	client, peer = requestFrom(r, proxies)
-	if len(r.Header.Values("X-Forwarded-For")) > 0 && !proxies.Contains(peer) && s.ignoredForward.add(peer) {
-		fmt.Fprintf(s.log, "jidoka: ignored X-Forwarded-For from %s, which is not in server.trusted_proxies, so its requests count as its own. Add it only if it is your proxy's address. (Said once for each of the first %d senders.)\n", cmp.Or(addrText(peer), r.RemoteAddr), maxIgnoredSenders)
+	if len(r.Header.Values("X-Forwarded-For")) > 0 && !proxies.Contains(peer) && o.ignored.add(peer) {
+		fmt.Fprintf(o.log, "jidoka: ignored X-Forwarded-For from %s, which is not in server.trusted_proxies, so its requests count as its own. Add it only if it is your proxy's address. (Said once for each of the first %d senders.)\n", cmp.Or(addrText(peer), r.RemoteAddr), maxIgnoredSenders)
 	}
 	return client, peer
 }
 
 func (s *Server) clientIP(r *http.Request) string {
-	client, _ := s.origin(r)
+	client, _ := s.origins.of(r)
 	return addrText(client)
 }
 
@@ -174,7 +181,7 @@ var retryAfter = strconv.Itoa(int(identity.SignInInterval.Seconds()))
 var errTooManyAttempts = errors.New("too many attempts; try again shortly")
 
 func (s *Server) allowSignIn(ctx context.Context, r *http.Request) error {
-	client, _ := s.origin(r)
+	client, _ := s.origins.of(r)
 	allowed, err := s.identity.AllowSignIn(ctx, config.Unmap(client))
 	if err != nil {
 		return err

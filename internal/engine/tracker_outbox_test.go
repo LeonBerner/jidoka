@@ -11,6 +11,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
@@ -78,7 +79,7 @@ func summary(calls []call) []string {
 }
 
 func withTrackers(e *engine.Engine, trackers ...tracker.Tracker) {
-	e.Trackers = func() []tracker.Tracker { return trackers }
+	settingsOf(e).Change(func(s *live.Settings) { s.Trackers = trackers })
 	e.PublicURL = "https://jidoka.example.com"
 }
 

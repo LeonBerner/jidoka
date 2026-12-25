@@ -12,6 +12,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
+	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
@@ -33,11 +35,12 @@ func (d durableDatabase) engine(t *testing.T) *engine.Engine {
 	runStore := runstore.New(db)
 	store := jobstore.New(db, runStore)
 	return engine.New(engine.Options{
-		Store:     store,
-		Runs:      runStore,
-		Snapshots: factory.NewStore(db, store),
-		Fleet:     fleet.New(db, runStore),
-		Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{
+		Store:      store,
+		Runs:       runStore,
+		Snapshots:  factory.NewStore(db, store),
+		Fleet:      fleet.New(db, runStore),
+		PRInterval: 50 * time.Millisecond,
+		Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"default":        testPipeline(),
 			"queued-briefly": waitsForAGPU(5 * time.Second),
 			"merging":        mergingPipeline(),
@@ -47,10 +50,7 @@ func (d durableDatabase) engine(t *testing.T) *engine.Engine {
 				RunnerLost: every(2, 100*time.Millisecond),
 				RunFailed:  every(1, time.Second),
 			}),
-		}},
-		RunTimeout: time.Hour,
-		Handle:     "jidoka-bot",
-		PRInterval: 50 * time.Millisecond,
+		}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
 	})
 }
 
@@ -255,7 +255,7 @@ func TestADurableQueueTimesOutOnceAcrossARestart(t *testing.T) {
 func TestADurableJobWaitsForItsChecksAndMerges(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
-	e.AutoMerges = autoMerging(true)
+	setAutoMerge(e, "owner/repo", true)
 	withPR(e)
 	pending := forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"}
 	fakeForge(e).SetPull("owner/repo", &forgetest.Pull{PR: pending, Checks: []forge.Check{{Name: "test", State: forge.CheckPending}}})

@@ -31,8 +31,8 @@ func newOrderSetup(t *testing.T, startedOn string) *orderSetup {
 	e := newMergingEngine(t)
 	plain := testPipeline()
 	plain.Name = "plain"
-	e.Factory.Pipelines["plain"] = plain
-	e.AutoMerges = autoMerging(true)
+	factoryOf(e).Pipelines["plain"] = plain
+	setAutoMerge(e, "owner/repo", true)
 	s := &orderSetup{e: e, parentPR: forge.PR{Number: 7}}
 	e.JobChanged = func(id string) { s.woken = append(s.woken, id) }
 	fake := fakeForge(e)
@@ -203,7 +203,7 @@ func TestOnlyAJobStartedOnPRWaitsForTheJobThatStartedIt(t *testing.T) {
 func TestAJobThatWaitsForAnotherJobsMergeIsLeftOpenWhenAutoMergeTurnsOff(t *testing.T) {
 	s := newOrderSetup(t, "on_pr")
 	s.waits(t)
-	s.e.AutoMerges = autoMerging(false)
+	setAutoMerge(s.e, "owner/repo", false)
 	got := s.look(t)
 	if got.State != jobs.PRReady || got.Shipping != "" || got.AwaitsMerge != "" || len(s.pull.Merged) != 0 {
 		t.Fatalf("job = %+v, merged %v, want it left open for a person", got, s.pull.Merged)

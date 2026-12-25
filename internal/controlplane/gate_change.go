@@ -41,7 +41,7 @@ func (s *Server) gateChange(ctx context.Context, record jobstore.Job) (string, s
 
 // sendBackStep is empty when the gate cannot send the job back.
 func (s *Server) sendBackStep(record jobstore.Job) string {
-	loaded := s.state().factory
+	loaded := s.state().live.Factory
 	if loaded == nil || record.State != jobs.Waiting || record.Gate == nil {
 		return ""
 	}

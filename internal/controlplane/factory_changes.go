@@ -20,7 +20,7 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[jidokav
 	if st.config.Path() == "" {
 		return connect.NewResponse(&jidokav1.GetFactoryChangesResponse{}), nil
 	}
-	live := st.factory
+	live := st.live.Factory
 	if live == nil {
 		live = &factory.Factory{}
 	}

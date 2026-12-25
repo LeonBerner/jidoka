@@ -15,7 +15,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
 var errReloadInvalid = errors.New("invalid reload")
@@ -48,10 +47,6 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		return ReloadResult{}, invalidReload(errors.New("github.handle is required"))
 	}
 
-	if err := checkAddedHomes(ctx, nextConfig, s.factoryStore); err != nil {
-		return ReloadResult{}, invalidReload(err)
-	}
-
 	restartNeeded := restartSettingsDiff(prev.config, nextConfig)
 	effectiveConfig := nextConfig
 	effectiveConfig.Server.Listen = prev.config.Server.Listen
@@ -69,78 +64,26 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		return ReloadResult{}, invalidReload(fmt.Errorf("load factory: %w", err))
 	}
 
-	nextApp, nextAppKeyHash, err := s.outside.loadApp(ctx, effectiveConfig, nextFactory)
+	next, err := s.states.make(ctx, effectiveConfig, nextFactory)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}
-
-	candidateIntake := &sources.Intake{Store: s.store, FactoryStore: s.factoryStore, Repositories: effectiveConfig.Repositories()}
-	nextForges := s.calls.measureForges(s.outside.forgesFor(nextApp, effectiveConfig.Forges))
-	nextLinear, err := s.outside.linearPoller(ctx, effectiveConfig, nextFactory, candidateIntake, s.store, s.log)
-	if err != nil {
-		return ReloadResult{}, invalidReload(err)
+	changed := diffReload(prev.config, prev.appKeyHash, prev.live.Factory, next.config, next.appKeyHash, next.live.Factory)
+	linearChanged := linearPollerChanged(prev.config, prev.linear != nil, next.config, next.linear != nil)
+	githubIssuesChanged := githubIssuesPollerChanged(prev.config, prev.appKeyHash, prev.githubIssues != nil, next.config, next.appKeyHash, next.githubIssues != nil)
+	forgejoIssuesChanged := forgejoIssuesPollersChanged(prev.config, next.config)
+	// A poller that nothing changed runs on.
+	if !linearChanged {
+		next.linear = prev.linear
 	}
-	if nextLinear != nil {
-		nextLinear.Intake = s.intake
+	if !githubIssuesChanged {
+		next.githubIssues = prev.githubIssues
 	}
-	nextGitHubIssues, err := githubIssuesPoller(effectiveConfig, nextFactory, nextApp, s.access, candidateIntake, s.store, s.log)
-	if err != nil {
-		return ReloadResult{}, invalidReload(err)
+	if !forgejoIssuesChanged {
+		next.forgejoIssues = prev.forgejoIssues
 	}
-	if nextGitHubIssues != nil {
-		nextGitHubIssues.Intake = s.intake
-	}
-	nextForgejoIssues, err := forgejoIssuesPollers(effectiveConfig, nextFactory, s.access, candidateIntake, s.store, s.log)
-	if err != nil {
-		return ReloadResult{}, invalidReload(err)
-	}
-	for _, poller := range nextForgejoIssues {
-		poller.Intake = s.intake
-	}
-	s.calls.measurePollers(append([]*sources.Poller{nextLinear, nextGitHubIssues}, nextForgejoIssues...))
-
-	changed := diffReload(prev.config, prev.appKeyHash, prev.factory, effectiveConfig, nextAppKeyHash, nextFactory)
-	linearChanged := linearPollerChanged(prev.config, prev.linear != nil, effectiveConfig, nextLinear != nil)
-	githubIssuesChanged := githubIssuesPollerChanged(prev.config, prev.appKeyHash, prev.githubIssues != nil, effectiveConfig, nextAppKeyHash, nextGitHubIssues != nil)
-	forgejoIssuesChanged := forgejoIssuesPollersChanged(prev.config, effectiveConfig)
-
-	s.engine.Reload(
-		nextFactory,
-		effectiveConfig.Server.RunDeadline(),
-		effectiveConfig.Server.QueueDeadline(),
-		effectiveConfig.GitHub.Handle,
-		effectiveConfig.GitHub.StewardRetryLimit(),
-		nextForges,
-	)
-	s.intake.SetForges(nextForges)
-	s.intake.Update(
-		effectiveConfig.Server.EffectiveDefaultPipeline(),
-		effectiveConfig.Repositories(),
-		nextFactory.Pipeline,
-	)
-	s.schedule.SetAutomations(nextFactory.Automations)
-
-	s.mu.Lock()
-	s.config = effectiveConfig
-	s.factory = nextFactory
-	s.appKeyHash = nextAppKeyHash
-	s.forges = nextForges
-	if nextApp != nil {
-		s.app = nextApp
-	} else {
-		s.app = nil
-	}
-	if linearChanged {
-		s.linear = nextLinear
-	}
-	if githubIssuesChanged {
-		s.githubIssues = nextGitHubIssues
-	}
-	if forgejoIssuesChanged {
-		s.forgejoIssues = nextForgejoIssues
-	}
+	s.current.set(next)
 	s.githubCache.clear()
-	s.mu.Unlock()
 
 	if linearChanged {
 		notify(s.linearChanged)

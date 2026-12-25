@@ -179,7 +179,7 @@ func TestAJobThatStartsLaterIsCheckedAgainstTheHomeWhenItStarts(t *testing.T) {
 	}
 	api := s.only(t, parent.ID)
 	s.finish(t, api, runs.Succeeded, openPR())
-	s.projects = []string{"acme/payments-api"}
+	setHome(s.eng, "", "acme/storefront")
 	s.merge(t, api, "apimerge")
 	if docs := s.only(t, api.ID); docs.Repo != "acme/home" {
 		t.Fatalf("child = %+v, want only the home's", docs)

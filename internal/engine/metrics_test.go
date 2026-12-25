@@ -103,7 +103,7 @@ func (r *recorded) wantCounts(t *testing.T, want map[string]int) {
 
 func TestARunThatFailsAStepAndIsRetriedIsCountedOnceForEachReport(t *testing.T) {
 	e, meter := measuredEngine(t)
-	e.Factory.Pipelines["default"] = retryingPipeline("default", factory.Retry{RunFailed: every(1, 0)})
+	factoryOf(e).Pipelines["default"] = retryingPipeline("default", factory.Retry{RunFailed: every(1, 0)})
 	newJob(t, e, jobstore.NewJob{})
 	started := time.Now()
 	input, output := int64(1200), int64(300)
@@ -184,7 +184,7 @@ func TestAWaitAtAGateIsObservedWhenItEnds(t *testing.T) {
 func TestAFixRunOfPRStewardIsCountedByWhyItWasSent(t *testing.T) {
 	e, pull, _ := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
 	e, meter := measuredAs(e)
-	e.StewardRetries = 2
+	setStewardRetries(e, 2)
 	pull.Checks = []forge.Check{{Name: "Linux checks", State: forge.CheckFail, Link: "https://ci.example.test/99"}}
 	checkPRs(t, e)
 	checkPRs(t, e)
@@ -197,7 +197,7 @@ func TestPipelinesBeyondTheBoundAreCountedAsOther(t *testing.T) {
 	for i := range 101 {
 		name := fmt.Sprintf("pipeline-%03d", i)
 		names = append(names, name)
-		e.Factory.Pipelines[name] = retryingPipeline(name, factory.Retry{})
+		factoryOf(e).Pipelines[name] = retryingPipeline(name, factory.Retry{})
 	}
 	for _, name := range names {
 		newJob(t, e, jobstore.NewJob{Agent: name, Title: name})

@@ -56,7 +56,7 @@ func (s *Server) mergePullRequest(ctx context.Context, id, by string, actsFor jo
 	if err != nil {
 		return jobstore.Job{}, err
 	}
-	host, repo, err := s.state().forges.Resolve(job.Repo)
+	host, repo, err := s.state().live.Forges.Resolve(job.Repo)
 	if err != nil {
 		return jobstore.Job{}, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -102,7 +102,7 @@ const mergeTimeout = 2 * time.Minute
 // sentMergeLanded signals Merged for the merge that a person sent from Jidoka
 // earlier, when the forge merged it at that head and lost its answer.
 func (s *Server) sentMergeLanded(ctx context.Context, job jobstore.Job) (jobstore.Job, bool, error) {
-	host, repo, err := s.state().forges.Resolve(job.Repo)
+	host, repo, err := s.state().live.Forges.Resolve(job.Repo)
 	if err != nil {
 		return jobstore.Job{}, false, connect.NewError(connect.CodeFailedPrecondition, err)
 	}

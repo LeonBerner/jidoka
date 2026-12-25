@@ -168,11 +168,7 @@ func (i *Intake) pickEvalJobs(ctx context.Context, pipelines []string, count int
 // An eval tries other steps and prompts, never other runners. So the candidate's pipeline must ask
 // for at least the isolation and every runs_on label of the current one.
 func (i *Intake) runsWhereItMay(name string, tried factory.Pipeline) error {
-	_, pipelines := i.pipelineConfig()
-	current, ok := factory.Pipeline{}, false
-	if pipelines != nil {
-		current, ok = pipelines(name)
-	}
+	current, ok := i.Live.Settings().Pipeline(name)
 	if !ok {
 		return fmt.Errorf("the current factory has no pipeline %q to say where it may run", name)
 	}

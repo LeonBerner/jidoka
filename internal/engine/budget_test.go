@@ -1,7 +1,6 @@
 package engine_test
 
 import (
-	"context"
 	"reflect"
 	"testing"
 	"time"
@@ -20,7 +19,7 @@ func budgetedEngine(t *testing.T, tokens int64) *engine.Engine {
 	e := newEngine(t)
 	pipeline := retryingPipeline("default", factory.Retry{RunFailed: every(2, time.Minute)})
 	pipeline.Budget = &runnerv1.Budget{Tokens: &tokens}
-	e.Factory.Pipelines["default"] = pipeline
+	factoryOf(e).Pipelines["default"] = pipeline
 	return e
 }
 
@@ -99,19 +98,6 @@ func TestACompletionOverAnUnknownBudgetIsRefused(t *testing.T) {
 	}
 }
 
-func dailyBudgets(project, automation *runnerv1.Budget) func(context.Context, jobstore.Job) (*runnerv1.Budget, *runnerv1.Budget, error) {
-	return func(_ context.Context, job jobstore.Job) (*runnerv1.Budget, *runnerv1.Budget, error) {
-		var mine, its *runnerv1.Budget
-		if job.Repo == "owner/repo" {
-			mine = project
-		}
-		if job.Source == "schedule:nightly" {
-			its = automation
-		}
-		return mine, its, nil
-	}
-}
-
 func spend(t *testing.T, e *engine.Engine, tokens int64, cost float64) {
 	t.Helper()
 	run := assignRun(t, e)
@@ -120,7 +106,7 @@ func spend(t *testing.T, e *engine.Engine, tokens int64, cost float64) {
 
 func TestAProjectsDailyBudgetStopsItsRunsForTheDay(t *testing.T) {
 	e := newEngine(t)
-	e.DailyBudgets = dailyBudgets(&runnerv1.Budget{USD: new(5.0)}, nil)
+	settingsOf(e).SetProject("owner/repo", func(p *factory.Project) { p.DailyBudget = &runnerv1.Budget{USD: new(5.0)} })
 	newJob(t, e, jobstore.NewJob{Repo: "owner/other", Title: "elsewhere"})
 	spend(t, e, 100, 9)
 	newJob(t, e, jobstore.NewJob{Title: "first"})
@@ -148,7 +134,7 @@ func TestAProjectsDailyBudgetStopsItsRunsForTheDay(t *testing.T) {
 
 func TestAnAutomationsDailyBudgetStopsOnlyItsJobs(t *testing.T) {
 	e := newEngine(t)
-	e.DailyBudgets = dailyBudgets(nil, &runnerv1.Budget{Tokens: new(int64(1000))})
+	factoryOf(e).Automations = []factory.Automation{{Name: "nightly", DailyBudget: &runnerv1.Budget{Tokens: new(int64(1000))}}}
 	newJob(t, e, jobstore.NewJob{Source: "schedule:nightly", Title: "monday"})
 	spend(t, e, 1000, 0)
 

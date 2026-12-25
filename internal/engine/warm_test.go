@@ -160,7 +160,7 @@ func TestAnEvalJobsRunGoesOutWithoutWarm(t *testing.T) {
 
 func TestAForkedJobsRunStartsAtItsCommitAndDiffsAgainstTheBaseBranch(t *testing.T) {
 	e := newEngine(t)
-	e.AutoMerges = autoMerging(true)
+	setAutoMerge(e, "owner/repo", true)
 	onMain(fakeForge(e), "owner/repo", "c1", map[string]string{setupPath: warmSetup, "package-lock.json": "{}"})
 	fork := newJob(t, e, jobstore.NewJob{ForkOf: "j_first", BaseSHA: evalBase})
 	queueRuns(t, e)

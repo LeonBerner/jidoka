@@ -14,6 +14,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
+	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
@@ -300,8 +302,7 @@ func TestATraceRowForARunThatIsGoneIsDropped(t *testing.T) {
 	exporter := &recordingExporter{}
 	e := engine.New(engine.Options{
 		Store: store, Runs: runStore, Snapshots: factory.NewStore(db, store), Traces: exporter,
-		Factory:    &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}},
-		RunTimeout: time.Hour, Handle: "jidoka-bot",
+		Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
 	})
 	e.Store.SetTracing(true)
 	job := newJob(t, e, jobstore.NewJob{})

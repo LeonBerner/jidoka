@@ -139,8 +139,9 @@ func TestMergeRuleOnlyAMergeGateRunHandsAPullRequestOver(t *testing.T) {
 			for _, report := range reports {
 				for _, head := range []string{"sha1", "sha2", ""} {
 					e := newEngine(t)
-					e.Factory.Pipelines["default"] = p.pipeline
-					e.AutoMerges, e.StewardRetries = autoMerging(true), 1
+					factoryOf(e).Pipelines["default"] = p.pipeline
+					setAutoMerge(e, "owner/repo", true)
+					setStewardRetries(e, 1)
 					pull, job, run := kind.start(t, e)
 					pull.PR.HeadSHA = head
 					end(t, e, run, report)
@@ -201,7 +202,8 @@ func TestMergeRuleNeverStewardsACommitAPersonPushed(t *testing.T) {
 				for _, conflict := range []bool{false, true} {
 					for _, autoMerge := range []bool{true, false} {
 						e := newMergingEngine(t)
-						e.AutoMerges, e.StewardRetries = autoMerging(true), 1
+						setAutoMerge(e, "owner/repo", true)
+						setStewardRetries(e, 1)
 						pull, job, gate := toMergeGateRun(t, e)
 						pull.PR.HeadSHA = atMerge
 						end(t, e, gate, report.of(atMerge))
@@ -212,7 +214,7 @@ func TestMergeRuleNeverStewardsACommitAPersonPushed(t *testing.T) {
 						} else {
 							pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail}}
 						}
-						e.AutoMerges = autoMerging(autoMerge)
+						setAutoMerge(e, "owner/repo", autoMerge)
 						checkPRs(t, e)
 						got := jobOf(t, e, job.ID)
 						requeued := got.State == jobs.Working && got.Retried[jobs.ChecksFailed] == 1
@@ -265,8 +267,8 @@ func TestMergeRuleTheControlPlaneMergesByItsOwnRules(t *testing.T) {
 				e := newMergingEngine(t)
 				pipeline := mergingPipeline()
 				pipeline.Steps[2].Run = step
-				e.Factory.Pipelines["default"] = pipeline
-				e.AutoMerges = autoMerging(s.atHandOff)
+				factoryOf(e).Pipelines["default"] = pipeline
+				setAutoMerge(e, "owner/repo", s.atHandOff)
 				var job jobstore.NewJob
 				if s.fork {
 					job.ForkOf, job.BaseSHA = "j_first", evalBase
@@ -274,7 +276,7 @@ func TestMergeRuleTheControlPlaneMergesByItsOwnRules(t *testing.T) {
 				pull, gate := toMergeGateRunOf(t, e, job)
 				report := r.report
 				end(t, e, gate, &report)
-				e.AutoMerges = autoMerging(s.atLook)
+				setAutoMerge(e, "owner/repo", s.atLook)
 				checkPRs(t, e)
 				merged := len(pull.Merged) > 0
 				gateOK := report.MergeGateDecision == ship.GateApprove && report.MergeGateRisk == ship.RiskLow || report.MergeGateDecision == "" && !policy.RequireGate

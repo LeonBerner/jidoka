@@ -91,26 +91,26 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 			return waitingJob(t, e)
 		}, []engine.WaitReason{engine.NoRunnerOnline{}}},
 		{"no runner has its label", func(t *testing.T, e *engine.Engine) string {
-			e.Factory.Pipelines["default"] = waitsForAGPU(0)
+			factoryOf(e).Pipelines["default"] = waitsForAGPU(0)
 			sayHello(t, e, "runner-1", stepsRunner("arm64"))
 			return waitingJob(t, e)
 		}, []engine.WaitReason{engine.RunnerLacks{fleet.Needs{Labels: []string{"gpu"}}}}},
 		{"no runner has its harness", func(t *testing.T, e *engine.Engine) string {
-			e.Factory.Pipelines["default"].Steps[1].Run = "jidoka agent implement"
+			factoryOf(e).Pipelines["default"].Steps[1].Run = "jidoka agent implement"
 			hello := stepsRunner()
 			hello.Harnesses, hello.Probed = append(hello.Harnesses, "claude"), true
 			sayHello(t, e, "runner-1", hello)
 			return waitingJob(t, e)
 		}, []engine.WaitReason{engine.RunnerLacks{fleet.Needs{Harnesses: []string{"codex"}}}}},
 		{"a runner that did not look up its harnesses may have it", func(t *testing.T, e *engine.Engine) string {
-			e.Factory.Pipelines["default"].Steps[1].Run = "jidoka agent implement"
+			factoryOf(e).Pipelines["default"].Steps[1].Run = "jidoka agent implement"
 			sayHello(t, e, "runner-1", stepsRunner())
 			return waitingJob(t, e)
 		}, nil},
 		{"no runner gives its isolation", func(t *testing.T, e *engine.Engine) string {
-			pipeline := e.Factory.Pipelines["default"]
+			pipeline := factoryOf(e).Pipelines["default"]
 			pipeline.Isolation = runnerv1.IsolationGVisor
-			e.Factory.Pipelines["default"] = pipeline
+			factoryOf(e).Pipelines["default"] = pipeline
 			hello := stepsRunner()
 			hello.Isolation = runnerv1.IsolationContainer
 			sayHello(t, e, "runner-1", hello)
@@ -119,7 +119,7 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 		{"a merge gate run needs only the harnesses of its own steps", func(t *testing.T, e *engine.Engine) string {
 			pipeline := mergingPipeline()
 			pipeline.Steps[1].Run = "jidoka agent implement"
-			e.Factory.Pipelines["default"] = pipeline
+			factoryOf(e).Pipelines["default"] = pipeline
 			judgedPull(e)
 			job := newJob(t, e, jobstore.NewJob{Source: "judged"})
 			opened(t, e, assignRun(t, e))
@@ -133,14 +133,14 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 			return job.ID
 		}, nil},
 		{"a run claimed only to fail needs nothing", func(t *testing.T, e *engine.Engine) string {
-			e.Factory.Pipelines["default"] = waitsForAGPU(0)
+			factoryOf(e).Pipelines["default"] = waitsForAGPU(0)
 			sayHello(t, e, "runner-1", stepsRunner())
 			job := waitingJob(t, e)
-			delete(e.Factory.Pipelines, "default")
+			delete(factoryOf(e).Pipelines, "default")
 			return job
 		}, nil},
 		{"every runner that could take it is busy", func(t *testing.T, e *engine.Engine) string {
-			e.Factory.Pipelines["default"] = waitsForAGPU(0)
+			factoryOf(e).Pipelines["default"] = waitsForAGPU(0)
 			occupy(t, e, "runner-1", stepsRunner("gpu"))
 			sayHello(t, e, "runner-2", stepsRunner("arm64"))
 			return waitingJob(t, e)
@@ -158,7 +158,7 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 			return waitingJob(t, e)
 		}, []engine.WaitReason{engine.ProjectCap{jobstore.PlaceWait{Repo: "owner/repo", Cap: 1, Held: 1}}, engine.RunnersBusy{Runners: []string{"runner-1"}}}},
 		{"it waits out the backoff of its retry", func(t *testing.T, e *engine.Engine) string {
-			e.Factory.Pipelines["default"] = retryingPipeline("default", factory.Retry{RunFailed: every(1, time.Minute)})
+			factoryOf(e).Pipelines["default"] = retryingPipeline("default", factory.Retry{RunFailed: every(1, time.Minute)})
 			job := newJob(t, e, jobstore.NewJob{Source: "retried"})
 			failRun(t, e, assignRun(t, e))
 			sayHello(t, e, "runner-1", stepsRunner())
@@ -182,8 +182,8 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
-			e.QueueTimeout = 30 * time.Minute
-			e.Factory.Agents = map[string]harness.Agent{"implement": {Name: "implement", Harness: "codex"}}
+			setQueueTimeout(e, 30*time.Minute)
+			factoryOf(e).Agents = map[string]harness.Agent{"implement": {Name: "implement", Harness: "codex"}}
 			now := start
 			clockAt(e, &now)
 			jobID := test.queue(t, e)

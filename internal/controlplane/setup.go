@@ -77,7 +77,7 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 		runnerCheck.Fix = "Start one with jidoka runner start, and check it with jidoka runner check --repo <owner/name>."
 	}
 	setup.Checks = append(setup.Checks, runnerCheck)
-	if check, ok := s.harnessCheck(st.factory, runners); ok {
+	if check, ok := s.harnessCheck(st.live.Factory, runners); ok {
 		setup.Checks = append(setup.Checks, check)
 	}
 
@@ -133,9 +133,9 @@ func (s *Server) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, erro
 	setup.Checks = append(setup.Checks, ghIssues)
 	setup.Checks = append(setup.Checks, s.tracesCheck())
 
-	if check, ok := factoryCheck(st.factory); ok {
+	if check, ok := factoryCheck(st.live.Factory); ok {
 		setup.Checks = append(setup.Checks, check)
-		setup.FactoryUpdates = factoryUpdateMessages(st.factory.Updates)
+		setup.FactoryUpdates = factoryUpdateMessages(st.live.Factory.Updates)
 	}
 
 	setup.Ready = !slices.ContainsFunc(setup.Checks, func(check *jidokav1.SetupCheck) bool { return check.Required && !check.Ok })
@@ -162,7 +162,7 @@ func (s *Server) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
 	for index, entry := range st.config.Forges {
 		wait.Go(func() {
 			check := &jidokav1.SetupCheck{Name: entry.Host, Required: true}
-			host, err := st.forges.For(forge.RepoRef{Host: entry.Host})
+			host, err := st.live.Forges.For(forge.RepoRef{Host: entry.Host})
 			var identity forge.Identity
 			if err == nil {
 				identity, err = host.Identity(ctx)

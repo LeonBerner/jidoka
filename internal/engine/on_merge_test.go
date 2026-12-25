@@ -12,6 +12,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database/databasetest"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
+	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -101,12 +103,10 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	}
 
 	intake := &sources.Intake{
-		Orchestrator:    engine.New(engine.Options{Store: store}),
-		Store:           store,
-		FactoryStore:    factory.NewStore(db, store),
-		DefaultPipeline: "feature",
-		Repositories:    []string{"owner/repo"},
-		Pipelines:       fac.Pipeline,
+		Orchestrator: engine.New(engine.Options{Store: store}),
+		Store:        store,
+		FactoryStore: factory.NewStore(db, store),
+		Live:         livetest.New(live.Settings{Factory: fac, DefaultPipeline: "feature", Projects: factory.ListedProjects([]string{"owner/repo"}, nil)}),
 	}
 
 	env := &onMergeTestEnv{
@@ -136,14 +136,9 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	}
 	env.forge.SetPull("owner/repo", env.pull)
 	env.eng = engine.New(engine.Options{
-		Store:      store,
-		Runs:       runStore,
-		Factory:    fac,
-		RunTimeout: 30 * time.Minute,
-		Handle:     "jidoka-bot",
-		AutoMerges: func(context.Context, string) (bool, error) { return true, nil },
-		PublicURL:  "https://jidoka.example.com",
-		Forges:     env.forge.Forges(),
+		Store:     store,
+		Runs:      runStore,
+		PublicURL: "https://jidoka.example.com",
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			return intake.Trigger(ctx, sources.TriggerRequest{
 				Key:         req.Key,
@@ -157,6 +152,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 				By:          req.By,
 			})
 		},
+		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot", Projects: mergingProjects(), Forges: env.forge.Forges()}),
 	})
 	return env
 }
@@ -622,13 +618,11 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		}
 
 		restarted := engine.New(engine.Options{
-			Store:      env.store,
-			Runs:       env.eng.Runs,
-			Factory:    env.eng.Factory,
-			RunTimeout: 30 * time.Minute,
-			Handle:     "jidoka-bot",
-			PublicURL:  "https://jidoka.example.com",
-			Trigger:    baseTrigger,
+			Store:     env.store,
+			Runs:      env.eng.Runs,
+			PublicURL: "https://jidoka.example.com",
+			Trigger:   baseTrigger,
+			Live:      livetest.New(live.Settings{Factory: factoryOf(env.eng), RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
 		})
 		restarted.Clock = func() time.Time { return time.Now().Add(time.Minute) }
 		deliverOutbox(t, restarted)
@@ -710,12 +704,10 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	}
 
 	intake := &sources.Intake{
-		Orchestrator:    engine.New(engine.Options{Store: store}),
-		Store:           store,
-		FactoryStore:    factory.NewStore(db, store),
-		DefaultPipeline: "feature",
-		Repositories:    []string{"owner/repo"},
-		Pipelines:       fac.Pipeline,
+		Orchestrator: engine.New(engine.Options{Store: store}),
+		Store:        store,
+		FactoryStore: factory.NewStore(db, store),
+		Live:         livetest.New(live.Settings{Factory: fac, DefaultPipeline: "feature", Projects: factory.ListedProjects([]string{"owner/repo"}, nil)}),
 	}
 
 	if _, _, err := intake.Run(ctx, sources.RunRequest{
@@ -741,12 +733,8 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	}
 	const sha = "def1111111111111111111111111111111111111"
 	eng := engine.New(engine.Options{
-		Store:      store,
-		Runs:       runStore,
-		Factory:    fac,
-		RunTimeout: 30 * time.Minute,
-		Handle:     "jidoka-bot",
-		Forges:     mergedForge(&forge.PR{Number: 12, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()}),
+		Store: store,
+		Runs:  runStore,
 		Trigger: func(ctx context.Context, req engine.TriggerRequest) (jobstore.Job, bool, error) {
 			tk, created, err := intake.Trigger(ctx, sources.TriggerRequest{
 				Key:         req.Key,
@@ -764,6 +752,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 			}
 			return tk, created, err
 		},
+		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot", Forges: mergedForge(&forge.PR{Number: 12, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()})}),
 	})
 	req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req == nil {

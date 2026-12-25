@@ -11,7 +11,6 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -471,18 +470,11 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 }
 
 func (p *Poller) validatePipeline(selected string) (string, map[string]string, string) {
-	var defaultPipeline string
-	var pipelines func(string) (factory.Pipeline, bool)
-	if p.Intake != nil {
-		defaultPipeline, pipelines = p.Intake.pipelineConfig()
-	}
+	now := p.Intake.Live.Settings()
 	if selected == "" {
-		selected = defaultPipeline
+		selected = now.DefaultPipeline
 	}
-	if pipelines == nil {
-		return "", nil, fmt.Sprintf("pipeline %q does not exist", selected)
-	}
-	pipeline, ok := pipelines(selected)
+	pipeline, ok := now.Pipeline(selected)
 	if !ok {
 		return "", nil, fmt.Sprintf("pipeline %q does not exist", selected)
 	}
@@ -520,7 +512,7 @@ func (p *Poller) baseBranch(ctx context.Context, assignment tracker.Assignment, 
 	if err := runnerv1.ValidateBaseBranch(branch); err != nil {
 		return "", fmt.Sprintf("label %q does not name a valid branch: %v", "base:"+branch, err), nil
 	}
-	host, repo, err := p.Intake.forges().Resolve(repository)
+	host, repo, err := p.Intake.Live.Settings().Forges.Resolve(repository)
 	if err != nil {
 		return "", "", err
 	}

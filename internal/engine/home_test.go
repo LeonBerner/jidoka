@@ -27,12 +27,7 @@ func withHome(e *engine.Engine) *forgetest.Forge {
 		}
 		return "writes " + repo.String(), nil
 	}
-	e.Home = func(_ context.Context, repo string) (string, error) {
-		if strings.EqualFold(repo, "owner/repo") {
-			return "owner/home", nil
-		}
-		return "", nil
-	}
+	setHome(e, "owner/home", "owner/repo")
 	return fake
 }
 
@@ -161,7 +156,7 @@ func TestAStepsFreshTokensIncludeTheHomes(t *testing.T) {
 	}
 
 	fake.StepTokenFunc = tokens
-	e.Home = func(context.Context, string) (string, error) { return "owner/elsewhere", nil }
+	setHome(e, "owner/elsewhere", "owner/repo")
 	if fresh, err = e.RunToken(t.Context(), run.RunID); err != nil || len(fresh.Read) != 0 {
 		t.Fatalf("fresh = %+v, err = %v; want no token for a home that was taken away", fresh, err)
 	}
@@ -171,13 +166,12 @@ func TestAnEvalJobReadsTheCommitItsOriginalReadAndAMergeGateRunNone(t *testing.T
 	for _, had := range []bool{true, false} {
 		e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
 		fake := withHome(e)
-		home := e.Home
 		if !had {
-			e.Home = nil
+			setHome(e, "", "owner/repo")
 		}
 		original := newJob(t, e, jobstore.NewJob{})
 		complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
-		e.Home = home
+		setHome(e, "owner/home", "owner/repo")
 		onMain(fake, "owner/home", laterHome, nil)
 
 		candidate, err := e.Candidate(sourcesWith(candidatePipeline, "rules"))

@@ -314,7 +314,7 @@ func (s *Server) factoryForJob(ctx context.Context, job jobstore.Job, history []
 			return s.engine.FactoryForRun(ctx, last)
 		}
 	}
-	return s.state().factory
+	return s.state().live.Factory
 }
 
 func (s *Server) pipelineStepsForJob(ctx context.Context, job jobstore.Job, history []runstore.Run) []stepView {
@@ -376,7 +376,7 @@ func (s *Server) approveGate(ctx context.Context, id, by string, actsFor jobs.Ac
 	if gateStep == "" {
 		return jobstore.Job{}, fmt.Errorf("%w: job %q has no active gate step", errGateUnresumable, existing.ID)
 	}
-	loaded := s.state().factory
+	loaded := s.state().live.Factory
 	if loaded == nil {
 		return jobstore.Job{}, fmt.Errorf("%w: pipeline %q is no longer in the factory; cancel this job instead", errGateUnresumable, existing.Agent)
 	}

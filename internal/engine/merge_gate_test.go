@@ -37,10 +37,10 @@ func TestAPullRequestIsJudgedByAMergeGateRunAtItsHead(t *testing.T) {
 	e := newEngine(t)
 	pipeline := mergingPipeline()
 	pipeline.Steps[1].Run, pipeline.Steps[2] = "jidoka agent implement", runnerv1.Step{Name: "merge", Run: "jidoka agent judge"}
-	e.Factory = &factory.Factory{
+	setFactory(e, &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{"default": pipeline},
 		Agents:    map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude"}, "judge": {Name: "judge", Harness: "claude", Model: "haiku"}},
-	}
+	})
 	judgedPull(e)
 	job := newJob(t, e, jobstore.NewJob{Title: "T", Body: "B", Override: harness.Override{Harness: "codex"}, SourceKey: "api:judged"})
 	first := assignRun(t, e)
@@ -108,8 +108,8 @@ func TestARunStartsOnlyTheTriggersOfItsOwnSteps(t *testing.T) {
 	pipeline := mergingPipeline()
 	pipeline.Steps = slices.Insert(pipeline.Steps, 1, runnerv1.Step{Name: "fan-out", Trigger: &runnerv1.Trigger{Pipeline: "child"}})
 	pipeline.Steps = append(pipeline.Steps, runnerv1.Step{Name: "announce", Trigger: &runnerv1.Trigger{Pipeline: "child"}})
-	e.Factory.Pipelines["default"] = pipeline
-	e.Factory.Pipelines["child"] = factory.Pipeline{Name: "child", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}
+	factoryOf(e).Pipelines["default"] = pipeline
+	factoryOf(e).Pipelines["child"] = factory.Pipeline{Name: "child", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}
 	var started []string
 	e.Trigger = func(_ context.Context, request engine.TriggerRequest) (jobstore.Job, bool, error) {
 		started = append(started, request.Key)
@@ -147,7 +147,7 @@ func TestAMergeGateRunWhosePipelineLostItIsRefused(t *testing.T) {
 	job := newJob(t, e, jobstore.NewJob{})
 	opened(t, e, assignRun(t, e))
 	queueRuns(t, e)
-	e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}
+	setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}})
 	if request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}}); err != nil || request != nil {
 		t.Fatalf("request = %+v, err = %v; want the run refused", request, err)
 	}

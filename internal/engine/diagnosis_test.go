@@ -20,7 +20,7 @@ var failedTestCheck = forge.Check{Name: "test", State: forge.CheckFail, Link: "h
 func fixing(t *testing.T) (*engine.Engine, *forgetest.Pull, jobstore.Job, *runnerv1.RunRequest) {
 	t.Helper()
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
-	e.StewardRetries = 2
+	setStewardRetries(e, 2)
 	pull.Checks = []forge.Check{failedTestCheck}
 	checkPRs(t, e)
 	if got := jobOf(t, e, job.ID); got.State != jobs.Working || got.FixingCheck == nil || got.FixingCheck.Check != "test" {
@@ -139,7 +139,7 @@ func TestACheckThatFailsOnTheBaseBranchIsLeftForAPerson(t *testing.T) {
 
 func TestACauseFromARunNotSentToFixACheckCountsForNothing(t *testing.T) {
 	e := newMergingEngine(t)
-	e.AutoMerges = autoMerging(true)
+	setAutoMerge(e, "owner/repo", true)
 	withPR(e)
 	fakeForge(e).SetPull("owner/repo", &forgetest.Pull{PR: forge.PullRequest{Number: 42, URL: "https://github.com/owner/repo/pull/42", State: forge.PROpen, MergeState: forge.MergeReady, HeadSHA: "sha1"}})
 	job := newJob(t, e, jobstore.NewJob{})

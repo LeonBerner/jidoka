@@ -17,6 +17,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
@@ -25,7 +26,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
 const tickInterval = time.Second
@@ -55,31 +55,20 @@ type TriggerRequest struct {
 type TriggerStarter func(ctx context.Context, request TriggerRequest) (jobstore.Job, bool, error)
 
 type Options struct {
-	Store      *jobstore.Store
-	Runs       *runstore.Store
-	Snapshots  *factory.Store
-	Fleet      *fleet.Store
-	Factory    *factory.Factory
-	RunTimeout time.Duration
-	// Zero waits without limit.
-	QueueTimeout time.Duration
-	Handle       string
-	// Zero turns off automatic PR Steward retries.
-	StewardRetries int
-	Forges         forge.Forges
-	NotifyWebhook  string
-	WebhookClient  *http.Client
-	Trigger        TriggerStarter
-	Trackers       func() []tracker.Tracker
-	ProjectCaps    func(context.Context) (jobstore.ProjectCaps, error)
-	DailyBudgets   func(ctx context.Context, job jobstore.Job) (project, automation *runnerv1.Budget, err error)
-	Home           func(ctx context.Context, repo string) (string, error)
-	Projects       func(ctx context.Context, repo string) ([]string, error)
-	// AutoMerges is read at each claim, hand-off and look, so turning it off
-	// stops a pull request that already waits for its checks.
-	AutoMerges   func(ctx context.Context, repo string) (bool, error)
-	Traces       SpanExporter
-	MayStartJobs func(ctx context.Context, login string) (bool, error)
+	Store     *jobstore.Store
+	Runs      *runstore.Store
+	Snapshots *factory.Store
+	Fleet     *fleet.Store
+	// Live is asked at each use. A run keeps the factory, the run timeout and the
+	// handle that it was queued with. All else applies to every run at once.
+	Live live.Reader
+	// Without Saved, only config.yaml has projects.
+	Saved         live.Saved
+	NotifyWebhook string
+	WebhookClient *http.Client
+	Trigger       TriggerStarter
+	Traces        SpanExporter
+	MayStartJobs  func(ctx context.Context, login string) (bool, error)
 	// An error from Writer stops work on every comment until a later look.
 	Writer func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error)
 	// Without Access, nobody is refused.
@@ -113,6 +102,9 @@ func New(options Options) *Engine {
 	if options.Clock == nil {
 		options.Clock = time.Now
 	}
+	if options.Live == nil {
+		options.Live = &live.Settings{}
+	}
 	options.Recheck = cmp.Or(options.Recheck, LeaseDuration)
 	if options.Metrics != nil && options.Metrics != metrics.Discard && options.Store != nil {
 		options.Store.Observe(measureWork(options.Metrics))
@@ -122,50 +114,46 @@ func New(options Options) *Engine {
 
 func (e *Engine) now() time.Time { return e.Clock() }
 
-// An eval job's pull request never merges, whatever autoMerges reads for its
-// project. Only a person merges a forked job's, so two pull requests for the
-// same work never both merge by themselves.
+// An eval job's pull request never merges, whatever its project says. Only a
+// person merges a forked job's, so two pull requests for the same work never
+// both merge by themselves. autoMerges is asked at each claim, hand-off and
+// look, so turning it off stops a pull request that already waits for its checks.
 func (e *Engine) autoMerges(ctx context.Context, job jobstore.Job) (bool, error) {
-	if job.Eval || job.ForkOf != "" || e.AutoMerges == nil {
+	if job.Eval || job.ForkOf != "" {
 		return false, nil
 	}
-	return e.AutoMerges(ctx, job.Repo)
+	project, err := e.project(ctx, job.Repo)
+	return project.AutoMerge, err
 }
 
-func (e *Engine) stewardRetries() int {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	return e.StewardRetries
+func (e *Engine) forges() forge.Forges { return e.Live.Settings().Forges }
+
+func (e *Engine) projects(ctx context.Context) (factory.Projects, error) {
+	return e.Live.Settings().AllProjects(ctx, e.Saved)
 }
 
-func (e *Engine) forges() forge.Forges {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	return e.Forges
+func (e *Engine) project(ctx context.Context, repo string) (factory.Project, error) {
+	projects, err := e.projects(ctx)
+	project, _ := projects.Of(repo)
+	return project, err
 }
 
 func (e *Engine) projectCaps(ctx context.Context) (jobstore.ProjectCaps, error) {
-	if e.ProjectCaps == nil {
-		return nil, nil
+	projects, err := e.projects(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return e.ProjectCaps(ctx)
+	caps := jobstore.ProjectCaps{}
+	for _, project := range projects {
+		if project.MaxRunningJobs != nil {
+			caps.Set(project.Repo, *project.MaxRunningJobs)
+		}
+	}
+	return caps, nil
 }
 
 func (e *Engine) currentFactory() *factory.Factory {
 	return e.currentConfig().factory
-}
-
-// Runs already queued keep the factory and settings they were queued with.
-// Forges and steward retries are live: they apply to every run at once.
-func (e *Engine) Reload(loaded *factory.Factory, runTimeout, queueTimeout time.Duration, handle string, stewardRetries int, forges forge.Forges) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.Factory = loaded
-	e.RunTimeout = runTimeout
-	e.QueueTimeout = queueTimeout
-	e.Handle = handle
-	e.StewardRetries = stewardRetries
-	e.Forges = forges
 }
 
 // In serve, delivery has its own loop, so a slow target cannot delay leases.

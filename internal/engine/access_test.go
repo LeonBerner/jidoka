@@ -169,7 +169,7 @@ func TestJidokaMergesOnlyForWhoMayStillWrite(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newMergingEngine(t)
-			e.AutoMerges = autoMerging(true)
+			setAutoMerge(e, "owner/repo", true)
 			pull := judgedPull(e)
 			may, job := guarded(t, e)
 			opened(t, e, assignRun(t, e))
@@ -260,7 +260,7 @@ func waitingForApproval(t *testing.T) (*engine.Engine, jobstore.Job) {
 	t.Helper()
 	e := newEngine(t)
 	withPR(e)
-	e.Factory.Pipelines["default"] = factory.Pipeline{Name: "default", Timeout: time.Hour, Steps: []runnerv1.Step{
+	factoryOf(e).Pipelines["default"] = factory.Pipeline{Name: "default", Timeout: time.Hour, Steps: []runnerv1.Step{
 		{Name: "checkout", Run: "true"},
 		{Name: "approve-spec", Gate: &runnerv1.Gate{Message: "Build this?", TimeoutMillis: time.Hour.Milliseconds()}},
 		{Name: "implement", Run: "true"},
@@ -290,7 +290,7 @@ func TestAChildJobStartsAsItsParentsStarter(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
-			e.Factory.Pipelines["default"] = factory.Pipeline{Name: "default", Steps: []runnerv1.Step{
+			factoryOf(e).Pipelines["default"] = factory.Pipeline{Name: "default", Steps: []runnerv1.Step{
 				{Name: "work", Run: "true"}, {Name: "next", Trigger: &runnerv1.Trigger{Pipeline: "default"}},
 			}}
 			now := time.Now()

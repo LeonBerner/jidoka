@@ -15,6 +15,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/database"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/jidoka/internal/factory/live"
+	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -67,7 +69,7 @@ func TestAGateTimesOutOnlyPastItsDeadline(t *testing.T) {
 
 func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 	e := newEngine(t)
-	e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
+	setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{
 		"default": {
 			Name:    "default",
 			Timeout: 60 * time.Minute,
@@ -77,7 +79,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 				{Name: "implement", Run: "implement.sh"},
 			},
 		},
-	}}
+	}})
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	e.Clock = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
@@ -142,7 +144,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 	t.Run("pipeline timeout", func(t *testing.T) {
 		e := newEngine(t)
-		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
+		setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name:    "default",
 				Timeout: 60 * time.Minute,
@@ -153,7 +155,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 					{Name: "implement", Run: "implement.sh"},
 				},
 			},
-		}}
+		}})
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 			return &forge.PR{Number: 7}, nil
 		}
@@ -233,8 +235,8 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 
 	t.Run("control-plane default timeout", func(t *testing.T) {
 		e := newEngine(t)
-		e.RunTimeout = 40 * time.Minute
-		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
+		settingsOf(e).Change(func(s *live.Settings) { s.RunTimeout = 40 * time.Minute })
+		setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name: "default",
 				Steps: []runnerv1.Step{
@@ -243,7 +245,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 					{Name: "implement", Run: "implement.sh"},
 				},
 			},
-		}}
+		}})
 		fakeForge(e).FindPRFunc = func(context.Context, forge.RepoRef, string, string) (*forge.PR, error) {
 			return &forge.PR{Number: 9}, nil
 		}
@@ -283,7 +285,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 
 	t.Run("interrupted post-gate run preserves remaining timeout", func(t *testing.T) {
 		e := newEngine(t)
-		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
+		setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"default": {
 				Name:    "default",
 				Timeout: 60 * time.Minute,
@@ -293,7 +295,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 					{Name: "implement", Run: "implement.sh"},
 				},
 			},
-		}}
+		}})
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 		e.Clock = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
@@ -373,7 +375,7 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 
 func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 	e := newEngine(t)
-	e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
+	setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{
 		"default": {
 			Name:    "default",
 			Timeout: time.Hour,
@@ -391,7 +393,7 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 				{Name: "implement", Run: "implement.sh"},
 			},
 		},
-	}}
+	}})
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	e.Clock = func() time.Time { return now }
 	e.Store.SetClock(func() time.Time { return now })
@@ -452,7 +454,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 
 	t.Run("automation without gate timeout fails immediately", func(t *testing.T) {
 		e := newEngine(t)
-		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
+		setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"deploy": {
 				Name:    "deploy",
 				Timeout: time.Hour,
@@ -463,7 +465,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 					{Name: "prod", Run: "deploy.sh prod"},
 				},
 			},
-		}}
+		}})
 		e.Clock = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
@@ -501,7 +503,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 
 	t.Run("automation with gate timeout waits cleanly", func(t *testing.T) {
 		e := newEngine(t)
-		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
+		setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"deploy": {
 				Name:    "deploy",
 				Timeout: time.Hour,
@@ -519,7 +521,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 					{Name: "prod", Run: "deploy.sh prod"},
 				},
 			},
-		}}
+		}})
 		e.Clock = func() time.Time { return now }
 		e.Store.SetClock(func() time.Time { return now })
 
@@ -625,7 +627,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	store1 := jobstore.New(store1DB, runs1)
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	store1.SetClock(func() time.Time { return now })
-	e1 := engine.New(engine.Options{Store: store1, Runs: runs1, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
+	e1 := engine.New(engine.Options{Store: store1, Runs: runs1, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
 	e1.Clock = func() time.Time { return now }
 
 	tk := newJob(t, e1, jobstore.NewJob{
@@ -676,7 +678,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	t.Cleanup(func() { _ = store2DB.Close() })
 	now = now.Add(2 * time.Hour)
 	store2.SetClock(func() time.Time { return now })
-	e2 := engine.New(engine.Options{Store: store2, Runs: runs2, Factory: fac, RunTimeout: time.Hour, Handle: "bot"})
+	e2 := engine.New(engine.Options{Store: store2, Runs: runs2, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
 	e2.Clock = func() time.Time { return now }
 
 	reloaded, err := store2.Job(t.Context(), tk.ID)
@@ -777,7 +779,7 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 
 	t.Run("transient store error fails closed without parking automated job", func(t *testing.T) {
 		e := newEngine(t)
-		e.Factory = &factory.Factory{Pipelines: map[string]factory.Pipeline{
+		setFactory(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{
 			"deploy": {
 				Name:    "deploy",
 				Timeout: time.Hour,
@@ -788,7 +790,7 @@ func TestCompleteWaitingReturnsStoreErrors(t *testing.T) {
 					{Name: "prod", Run: "deploy.sh prod"},
 				},
 			},
-		}}
+		}})
 		tk := newJob(t, e, jobstore.NewJob{
 			Source:    "schedule:nightly-deploy",
 			Title:     "Nightly deploy",

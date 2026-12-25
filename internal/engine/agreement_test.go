@@ -42,7 +42,6 @@ func TestAMergeOnTheForgeSettlesTheMergeGatesVerdict(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e, _, job := handedOver(t, false, &accepted)
-			e.Handle = "jidoka-bot"
 			e.MayStartJobs = func(_ context.Context, login string) (bool, error) {
 				return login == "ana" && test.mayErr == nil, test.mayErr
 			}
