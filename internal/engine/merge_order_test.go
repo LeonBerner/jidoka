@@ -96,7 +96,7 @@ func (s *orderSetup) waits(t *testing.T) {
 	if got.HoldsPlace {
 		t.Fatal("a job that waits for another job's merge holds a place")
 	}
-	if last := lastMessage(t, s.e, s.child.ID); !strings.Contains(last, "The merge waits for job "+s.parent.ID+" in owner/api") {
+	if last := lastMessage(t, s.e, s.child.ID); last != "Checks passed. The merge waits for job "+s.parent.ID+", which started this job, to merge first." {
 		t.Fatalf("message = %q", last)
 	}
 }
@@ -165,7 +165,7 @@ func TestAJobStartedOnPRFailsWhenTheJobThatStartedItCannotMerge(t *testing.T) {
 				if got.State != jobs.Failed || got.PRState != jobs.PROpen || got.Shipping != "" || got.AwaitsMerge != "" || len(s.pull.Merged) != 0 {
 					t.Fatalf("job = %+v, merged %v, want it failed with its pull request open", got, s.pull.Merged)
 				}
-				want := "Left open: job " + s.parent.ID + " in owner/api, which started this job, " + c.says
+				want := "Left open: job " + s.parent.ID + ", which started this job, " + c.says
 				if last := lastMessage(t, s.e, s.child.ID); !strings.HasPrefix(last, want) || !strings.HasSuffix(last, "https://github.com/owner/repo/pull/42") {
 					t.Fatalf("message = %q, want it to start %q and link the pull request", last, want)
 				}

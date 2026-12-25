@@ -10,7 +10,7 @@ diff --git a/internal/engine/pulls.go b/internal/engine/pulls.go
  			return nil
 -		case order.waits:
 -			waitsFor = &order.parent
--			watchForLook.Hold = "waits for " + e.parentName(order.parent) + " to merge"
+-			watchForLook.Hold = "waits for job " + order.parent.ID + " to merge"
  		default:
  			waited = job.AwaitsMerge != ""
  		}
