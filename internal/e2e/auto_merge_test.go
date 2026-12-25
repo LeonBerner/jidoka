@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
@@ -28,8 +29,11 @@ func TestANewProjectIsInObserveModeUntilItsAutoMergeIsTurnedOn(t *testing.T) {
 		t.Fatalf("merged = %v, labels = %+v, want the pull request left open with merge-gate:observe", merged, s.github.RepoLabels())
 	}
 
-	on := connect.NewRequest(&jidokav1.SetProjectAutoMergeRequest{Repository: "owner/repo", AutoMerge: true})
-	if _, err := setup.SetProjectAutoMerge(t.Context(), withToken(on, s.token)); err != nil {
+	on := connect.NewRequest(&jidokav1.UpdateProjectRequest{
+		Project:    &jidokav1.Project{Repository: "owner/repo", AutoMerge: true},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"auto_merge"}},
+	})
+	if _, err := setup.UpdateProject(t.Context(), withToken(on, s.token)); err != nil {
 		t.Fatal(err)
 	}
 	merging := s.createPromptJob(t, "api:merging", "default", "Add another thing")

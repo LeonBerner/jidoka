@@ -32,17 +32,9 @@ DELETE FROM projects WHERE LOWER(repo) = LOWER(sqlc.arg(repo));
 -- projects run one after another.
 UPDATE projects SET home = home;
 
--- name: SetProjectHome :execrows
-UPDATE projects SET home = sqlc.arg(home) WHERE LOWER(repo) = LOWER(sqlc.arg(repo));
-
--- name: SetProjectCap :execrows
-UPDATE projects SET max_running_jobs = sqlc.narg(max_running_jobs) WHERE LOWER(repo) = LOWER(sqlc.arg(repo));
-
--- name: SetProjectDailyBudget :execrows
-UPDATE projects SET daily_budget = sqlc.arg(daily_budget) WHERE LOWER(repo) = LOWER(sqlc.arg(repo));
-
--- name: SetProjectAutoMerge :execrows
-UPDATE projects SET auto_merge = sqlc.arg(auto_merge) WHERE LOWER(repo) = LOWER(sqlc.arg(repo));
+-- name: UpdateProject :exec
+UPDATE projects SET max_running_jobs = sqlc.narg(max_running_jobs), home = sqlc.arg(home), auto_merge = sqlc.arg(auto_merge), daily_budget = sqlc.arg(daily_budget)
+WHERE repo = sqlc.arg(repo);
 
 -- name: TouchSnapshot :exec
 -- Moves used_at on only while it is older than stale, so of the queues that

@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -661,6 +663,36 @@ func sortedUnionKeys[V any](a, b map[string]V) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+func diffProjects(prev, next map[string]config.Project) []string {
+	capOf := func(projects map[string]config.Project, repository string) string {
+		if limit := projects[repository].MaxRunningJobs; limit != nil {
+			return strconv.Itoa(*limit)
+		}
+		return "none"
+	}
+	homeOf := func(projects map[string]config.Project, repository string) string {
+		return cmp.Or(projects[repository].Home, "none")
+	}
+	repositories := slices.AppendSeq(slices.Collect(maps.Keys(prev)), maps.Keys(next))
+	slices.Sort(repositories)
+	var changed []string
+	for _, repository := range slices.Compact(repositories) {
+		if before, after := capOf(prev, repository), capOf(next, repository); before != after {
+			changed = append(changed, fmt.Sprintf("projects.%s.max_running_jobs: %s -> %s", repository, before, after))
+		}
+		if before, after := homeOf(prev, repository), homeOf(next, repository); before != after {
+			changed = append(changed, fmt.Sprintf("projects.%s.home: %s -> %s", repository, before, after))
+		}
+		if before, after := prev[repository].AutoMerge, next[repository].AutoMerge; before != after {
+			changed = append(changed, fmt.Sprintf("projects.%s.auto_merge: %t -> %t", repository, before, after))
+		}
+		if before, after := prev[repository].DailyBudget.String(), next[repository].DailyBudget.String(); before != after {
+			changed = append(changed, fmt.Sprintf("projects.%s.daily_budget: %s -> %s", repository, before, after))
+		}
+	}
+	return changed
 }
 
 func queueDeadline(server config.Server) string {

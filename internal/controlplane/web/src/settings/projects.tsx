@@ -243,10 +243,7 @@ function useProjectChanges() {
   const seed = useSeed();
   const addProject = useWrite(SetupService.method.addProject, { invalidates: [] });
   const removeProject = useWrite(SetupService.method.removeProject, { invalidates: [] });
-  const setProjectCap = useWrite(SetupService.method.setProjectCap, { invalidates: [] });
-  const setProjectHome = useWrite(SetupService.method.setProjectHome, { invalidates: [] });
-  const setProjectAutoMerge = useWrite(SetupService.method.setProjectAutoMerge, { invalidates: [] });
-  const setProjectDailyBudget = useWrite(SetupService.method.setProjectDailyBudget, { invalidates: [] });
+  const updateProject = useWrite(SetupService.method.updateProject, { invalidates: [] });
   const { busy, error: actionError, run } = useAction();
 
   function change(key: string, request: () => Promise<{ setup?: Setup }>): Promise<boolean> {
@@ -261,10 +258,10 @@ function useProjectChanges() {
     busyAction: busy ?? "",
     add: (repository: string) => change("add", () => addProject.mutateAsync({ repository })),
     remove: (repository: string) => change(`remove:${repository}`, () => removeProject.mutateAsync({ repository })),
-    setCap: (repository: string, maxRunningJobs?: number) => change(`cap:${repository}`, () => setProjectCap.mutateAsync({ repository, maxRunningJobs })),
-    setHome: (repository: string, home: string) => change(`home:${repository}`, () => setProjectHome.mutateAsync({ repository, home })),
-    setAutoMerge: (repository: string, autoMerge: boolean) => change(`auto-merge:${repository}`, () => setProjectAutoMerge.mutateAsync({ repository, autoMerge })),
-    setDailyBudget: ((repository, dailyBudget) => change(`daily-budget:${repository}`, () => setProjectDailyBudget.mutateAsync({ repository, dailyBudget }))) as DailyBudgetSave,
+    setCap: (repository: string, maxRunningJobs?: number) => change(`cap:${repository}`, () => updateProject.mutateAsync({ project: { repository, maxRunningJobs }, updateMask: { paths: ["max_running_jobs"] } })),
+    setHome: (repository: string, home: string) => change(`home:${repository}`, () => updateProject.mutateAsync({ project: { repository, home }, updateMask: { paths: ["home"] } })),
+    setAutoMerge: (repository: string, autoMerge: boolean) => change(`auto-merge:${repository}`, () => updateProject.mutateAsync({ project: { repository, autoMerge }, updateMask: { paths: ["auto_merge"] } })),
+    setDailyBudget: ((repository, dailyBudget) => change(`daily-budget:${repository}`, () => updateProject.mutateAsync({ project: { repository, dailyBudget }, updateMask: { paths: ["daily_budget"] } }))) as DailyBudgetSave,
   };
 }
 

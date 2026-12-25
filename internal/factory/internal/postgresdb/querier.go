@@ -26,10 +26,6 @@ type Querier interface {
 	// deadlock, until the transaction ends. A queue that shares a row's lock holds
 	// this up until it commits.
 	LockStaleSnapshots(ctx context.Context, arg LockStaleSnapshotsParams) ([]string, error)
-	SetProjectAutoMerge(ctx context.Context, arg SetProjectAutoMergeParams) (int64, error)
-	SetProjectCap(ctx context.Context, arg SetProjectCapParams) (int64, error)
-	SetProjectDailyBudget(ctx context.Context, arg SetProjectDailyBudgetParams) (int64, error)
-	SetProjectHome(ctx context.Context, arg SetProjectHomeParams) (int64, error)
 	// Takes the row's key share lock until the transaction ends. Queues share it
 	// with each other, and a prune's lock on a stale row waits for it.
 	ShareSnapshot(ctx context.Context, hash string) (string, error)
@@ -37,6 +33,7 @@ type Querier interface {
 	// find it stale at once, one writes it and the others skip the row.
 	TouchSnapshot(ctx context.Context, arg TouchSnapshotParams) error
 	UpdateAutomation(ctx context.Context, arg UpdateAutomationParams) (int64, error)
+	UpdateProject(ctx context.Context, arg UpdateProjectParams) error
 }
 
 var _ Querier = (*Queries)(nil)

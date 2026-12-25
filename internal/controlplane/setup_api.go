@@ -64,82 +64,18 @@ func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidok
 
 var errConfigProject = errors.New("this repository is listed in config.yaml; remove it there")
 
-var errConfigProjectCap = errors.New("this repository is listed in config.yaml; set its cap under projects there")
-
-func (a setupAPI) SetProjectCap(ctx context.Context, request *connect.Request[jidokav1.SetProjectCapRequest]) (*connect.Response[jidokav1.SetProjectCapResponse], error) {
-	s := a.server
-	repository := request.Msg.Repository
-	var limit *int
-	if request.Msg.MaxRunningJobs != nil {
-		value := int(request.Msg.GetMaxRunningJobs())
-		if value < 1 {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("max_running_jobs must be at least 1, or unset for no cap"))
-		}
-		limit = &value
-	}
-	if slices.ContainsFunc(s.intake.ConfigRepositories(), func(listed string) bool { return strings.EqualFold(listed, repository) }) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errConfigProjectCap)
-	}
-	found, err := s.factoryStore.SetProjectCap(ctx, repository, limit)
-	if err != nil {
-		return nil, apiError(err)
-	}
-	if !found {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("%s is not a project", repository))
-	}
-	setup, err := s.setup(ctx, false)
-	if err != nil {
-		return nil, apiError(err)
-	}
-	return connect.NewResponse(&jidokav1.SetProjectCapResponse{Setup: setup}), nil
-}
-
-func (a setupAPI) SetProjectHome(ctx context.Context, request *connect.Request[jidokav1.SetProjectHomeRequest]) (*connect.Response[jidokav1.SetProjectHomeResponse], error) {
-	s := a.server
-	repository := request.Msg.Repository
-	found, err := s.setProjectHome(ctx, repository, request.Msg.Home)
-	if err != nil {
-		return nil, apiError(err)
-	}
-	if !found {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("%s is not a project", repository))
-	}
-	setup, err := s.setup(ctx, false)
-	if err != nil {
-		return nil, apiError(err)
-	}
-	return connect.NewResponse(&jidokav1.SetProjectHomeResponse{Setup: setup}), nil
-}
-
-func (a setupAPI) SetProjectAutoMerge(ctx context.Context, request *connect.Request[jidokav1.SetProjectAutoMergeRequest]) (*connect.Response[jidokav1.SetProjectAutoMergeResponse], error) {
-	s := a.server
-	repository := request.Msg.Repository
-	if slices.ContainsFunc(s.intake.ConfigRepositories(), func(listed string) bool { return strings.EqualFold(listed, repository) }) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errConfigProjectAutoMerge)
-	}
-	found, err := s.factoryStore.SetProjectAutoMerge(ctx, repository, request.Msg.AutoMerge)
-	if err != nil {
-		return nil, apiError(err)
-	}
-	if !found {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("%s is not a project", repository))
-	}
-	setup, err := s.setup(ctx, false)
-	if err != nil {
-		return nil, apiError(err)
-	}
-	return connect.NewResponse(&jidokav1.SetProjectAutoMergeResponse{Setup: setup}), nil
-}
-
 func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[jidokav1.RemoveProjectRequest]) (*connect.Response[jidokav1.RemoveProjectResponse], error) {
 	s := a.server
 	repository := request.Msg.Repository
-	if slices.ContainsFunc(s.intake.ConfigRepositories(), func(listed string) bool { return strings.EqualFold(listed, repository) }) {
+	projects, err := s.projects(ctx)
+	if err != nil {
+		return nil, apiError(err)
+	}
+	if project, _ := projects.Of(repository); project.Listed {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errConfigProject)
 	}
 	removed, err := s.factoryStore.RemoveProject(ctx, repository, func(left []factory.Project) error {
-		homes, _ := projectHomes(s.state().config, left)
-		if users := homeUsers(homes, repository); len(users) > 0 {
+		if users := projectsOf(s.state().config, left).UsersOf(repository); len(users) > 0 {
 			return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s is the home repository of %s; change that first", repository, strings.Join(users, ", ")))
 		}
 		return nil
@@ -215,7 +151,7 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 			}
 		}
 	}
-	projects, err := s.projects(ctx, refresh)
+	projects, err := s.projectViews(ctx, refresh)
 	if err != nil {
 		return nil, apiError(err)
 	}

@@ -18,7 +18,7 @@ import (
 
 func setHome(t *testing.T, p *planetest.Plane, repository, home string) (*jidokav1.Setup, error) {
 	t.Helper()
-	return setupOf(planetest.Call(t, p.Operator.Setup.SetProjectHome, &jidokav1.SetProjectHomeRequest{Repository: repository, Home: home}))
+	return updateProject(t, p.Operator, &jidokav1.Project{Repository: repository, Home: home}, "home")
 }
 
 func TestSettingsSetsTheHomeRepositoryOfAProjectAddedInTheApp(t *testing.T) {

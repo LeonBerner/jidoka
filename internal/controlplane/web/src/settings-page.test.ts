@@ -658,13 +658,13 @@ test("Settings: Projects shows each project's cap, an admin sets and clears the 
   const setup = () => c.setupPage({ ready: true, checks: [check("Projects", true)], projects: projects.map(project => ({ ...project })) });
   const api = appApi(session)
     .on(SetupService.method.getSetup, () => ({ setup: setup() }))
-    .on(SetupService.method.setProjectCap, async ({ maxRunningJobs }) => {
+    .on(SetupService.method.updateProject, async ({ project }) => {
       await saving.wait();
       if (refuse) {
         refuse = false;
         return connectFailure("unavailable", "the database is not answering");
       }
-      projects[2] = { ...projects[2], maxRunningJobs };
+      projects[2] = { ...projects[2], maxRunningJobs: project?.maxRunningJobs };
       return { setup: setup() };
     });
   await openApp("#/settings/projects");
@@ -704,10 +704,10 @@ test("Settings: Projects shows each project's cap, an admin sets and clears the 
   await click(save());
   await eventually(() => expect(save().disabled).toBe(true));
   expect(field().value).toBe("");
-  expect(api.calls(SetupService.method.setProjectCap).map(call => call.wire)).toStrictEqual([
-    { repository: "owner/web", maxRunningJobs: 2 },
-    { repository: "owner/web", maxRunningJobs: 2 },
-    { repository: "owner/web" },
+  expect(api.calls(SetupService.method.updateProject).map(call => call.wire)).toStrictEqual([
+    { project: { repository: "owner/web", maxRunningJobs: 2 }, updateMask: "maxRunningJobs" },
+    { project: { repository: "owner/web", maxRunningJobs: 2 }, updateMask: "maxRunningJobs" },
+    { project: { repository: "owner/web" }, updateMask: "maxRunningJobs" },
   ]);
   expect(api.calls(SetupService.method.getSetup).length, "each answer is the new setup, so the page does not ask again").toBe(1);
 });
@@ -721,8 +721,8 @@ test("Settings: Projects shows each project's daily budget, and an admin sets an
   const setup = () => c.setupPage({ ready: true, checks: [check("Projects", true)], projects: projects.map(project => ({ ...project })) });
   const api = appApi(session)
     .on(SetupService.method.getSetup, () => ({ setup: setup() }))
-    .on(SetupService.method.setProjectDailyBudget, ({ dailyBudget }) => {
-      projects[1] = { ...projects[1], dailyBudget };
+    .on(SetupService.method.updateProject, ({ project }) => {
+      projects[1] = { ...projects[1], dailyBudget: project?.dailyBudget };
       return { setup: setup() };
     });
   await openApp("#/settings/projects");
@@ -747,9 +747,9 @@ test("Settings: Projects shows each project's daily budget, and an admin sets an
   await setValue(dollars(), "");
   await click(save());
   await eventually(() => expect(save().disabled).toBe(true));
-  expect(api.calls(SetupService.method.setProjectDailyBudget).map(call => call.wire)).toStrictEqual([
-    { repository: "owner/web", dailyBudget: { usd: 20 } },
-    { repository: "owner/web" },
+  expect(api.calls(SetupService.method.updateProject).map(call => call.wire)).toStrictEqual([
+    { project: { repository: "owner/web", dailyBudget: { usd: 20 } }, updateMask: "dailyBudget" },
+    { project: { repository: "owner/web" }, updateMask: "dailyBudget" },
   ]);
 });
 
@@ -765,12 +765,12 @@ test("Settings: Projects shows each project's home repository, and an admin sets
   const setup = () => c.setupPage({ ready: true, checks: [check("Projects", true)], projects: projects.map(project => ({ ...project })) });
   const api = appApi(session)
     .on(SetupService.method.getSetup, () => ({ setup: setup() }))
-    .on(SetupService.method.setProjectHome, ({ home }) => {
+    .on(SetupService.method.updateProject, ({ project }) => {
       if (refuse) {
         refuse = false;
         return connectFailure("invalid_argument", "the home repository of owner/web, owner/home, is not a project");
       }
-      projects[3] = { ...projects[3], home };
+      projects[3] = { ...projects[3], home: project?.home };
       return { setup: setup() };
     });
   await openApp("#/settings/projects");
@@ -798,10 +798,10 @@ test("Settings: Projects shows each project's home repository, and an admin sets
   await setValue(field(), "");
   await click(save()!);
   await eventually(() => expect(name("owner/home")).toMatch(/Home repository of 1 project$/));
-  expect(api.calls(SetupService.method.setProjectHome).map(call => call.wire)).toStrictEqual([
-    { repository: "owner/web", home: "owner/home" },
-    { repository: "owner/web", home: "owner/home" },
-    { repository: "owner/web" },
+  expect(api.calls(SetupService.method.updateProject).map(call => call.wire)).toStrictEqual([
+    { project: { repository: "owner/web", home: "owner/home" }, updateMask: "home" },
+    { project: { repository: "owner/web", home: "owner/home" }, updateMask: "home" },
+    { project: { repository: "owner/web" }, updateMask: "home" },
   ]);
 });
 
@@ -817,13 +817,13 @@ test("Settings: Projects shows each project's auto-merge, and an admin turns it 
   const setup = () => c.setupPage({ ready: true, checks: [check("Projects", true)], projects: projects.map(project => ({ ...project })) });
   const api = appApi(session)
     .on(SetupService.method.getSetup, () => ({ setup: setup() }))
-    .on(SetupService.method.setProjectAutoMerge, async ({ autoMerge }) => {
+    .on(SetupService.method.updateProject, async ({ project }) => {
       await saving.wait();
       if (refuse) {
         refuse = false;
         return connectFailure("unavailable", "the database is not answering");
       }
-      projects[2] = { ...projects[2], autoMerge };
+      projects[2] = { ...projects[2], autoMerge: project?.autoMerge };
       return { setup: setup() };
     })
     .on(c.InsightsService.method.getStats, ({ days }) => c.stats({ days, byRepository: [{ name: "owner/web", agreement: { agreed: 10, tooLoose: 1, tooStrict: 1 } }] }));
@@ -857,10 +857,10 @@ test("Settings: Projects shows each project's auto-merge, and an admin turns it 
 
   await click(toggle());
   await eventually(() => expect(toggle().checked).toBe(false));
-  expect(api.calls(SetupService.method.setProjectAutoMerge).map(call => call.wire)).toStrictEqual([
-    { repository: "owner/web", autoMerge: true },
-    { repository: "owner/web", autoMerge: true },
-    { repository: "owner/web" },
+  expect(api.calls(SetupService.method.updateProject).map(call => call.wire)).toStrictEqual([
+    { project: { repository: "owner/web", autoMerge: true }, updateMask: "autoMerge" },
+    { project: { repository: "owner/web", autoMerge: true }, updateMask: "autoMerge" },
+    { project: { repository: "owner/web" }, updateMask: "autoMerge" },
   ]);
 });
 

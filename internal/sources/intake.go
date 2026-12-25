@@ -101,17 +101,11 @@ func (i *Intake) repository(ctx context.Context, name string) (string, bool, err
 }
 
 func (i *Intake) Connected(ctx context.Context) ([]string, error) {
-	repositories := i.ConfigRepositories()
-	projects, err := i.FactoryStore.Projects(ctx)
+	added, err := i.FactoryStore.Projects(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for _, project := range projects {
-		if !slices.ContainsFunc(repositories, func(listed string) bool { return strings.EqualFold(listed, project.Repo) }) {
-			repositories = append(repositories, project.Repo)
-		}
-	}
-	return repositories, nil
+	return factory.ListedProjects(i.ConfigRepositories(), nil).With(added).Names(), nil
 }
 
 // A repeated key, or an issue that already has an active job, returns the

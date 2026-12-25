@@ -261,74 +261,6 @@ func (q *Queries) LockProjects(ctx context.Context) error {
 	return err
 }
 
-const setProjectAutoMerge = `-- name: SetProjectAutoMerge :execrows
-UPDATE projects SET auto_merge = ?1 WHERE LOWER(repo) = LOWER(?2)
-`
-
-type SetProjectAutoMergeParams struct {
-	AutoMerge int64
-	Repo      string
-}
-
-func (q *Queries) SetProjectAutoMerge(ctx context.Context, arg SetProjectAutoMergeParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setProjectAutoMerge, arg.AutoMerge, arg.Repo)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const setProjectCap = `-- name: SetProjectCap :execrows
-UPDATE projects SET max_running_jobs = ?1 WHERE LOWER(repo) = LOWER(?2)
-`
-
-type SetProjectCapParams struct {
-	MaxRunningJobs sql.NullInt64
-	Repo           string
-}
-
-func (q *Queries) SetProjectCap(ctx context.Context, arg SetProjectCapParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setProjectCap, arg.MaxRunningJobs, arg.Repo)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const setProjectDailyBudget = `-- name: SetProjectDailyBudget :execrows
-UPDATE projects SET daily_budget = ?1 WHERE LOWER(repo) = LOWER(?2)
-`
-
-type SetProjectDailyBudgetParams struct {
-	DailyBudget string
-	Repo        string
-}
-
-func (q *Queries) SetProjectDailyBudget(ctx context.Context, arg SetProjectDailyBudgetParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setProjectDailyBudget, arg.DailyBudget, arg.Repo)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const setProjectHome = `-- name: SetProjectHome :execrows
-UPDATE projects SET home = ?1 WHERE LOWER(repo) = LOWER(?2)
-`
-
-type SetProjectHomeParams struct {
-	Home string
-	Repo string
-}
-
-func (q *Queries) SetProjectHome(ctx context.Context, arg SetProjectHomeParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setProjectHome, arg.Home, arg.Repo)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const touchSnapshot = `-- name: TouchSnapshot :exec
 UPDATE factory_snapshots SET used_at = ?1 WHERE hash = ?2 AND used_at < ?3
 `
@@ -395,4 +327,28 @@ func (q *Queries) UpdateAutomation(ctx context.Context, arg UpdateAutomationPara
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const updateProject = `-- name: UpdateProject :exec
+UPDATE projects SET max_running_jobs = ?1, home = ?2, auto_merge = ?3, daily_budget = ?4
+WHERE repo = ?5
+`
+
+type UpdateProjectParams struct {
+	MaxRunningJobs sql.NullInt64
+	Home           string
+	AutoMerge      int64
+	DailyBudget    string
+	Repo           string
+}
+
+func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) error {
+	_, err := q.db.ExecContext(ctx, updateProject,
+		arg.MaxRunningJobs,
+		arg.Home,
+		arg.AutoMerge,
+		arg.DailyBudget,
+		arg.Repo,
+	)
+	return err
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -33,19 +34,24 @@ func addProject(t *testing.T, p *planetest.Plane, repository string) *jidokav1.S
 	return planetest.Must(t, p.Operator.Setup.AddProject, &jidokav1.AddProjectRequest{Repository: repository}).Setup
 }
 
+func updateProject(t *testing.T, by *planetest.Client, project *jidokav1.Project, settings ...string) (*jidokav1.Setup, error) {
+	t.Helper()
+	return setupOf(planetest.Call(t, by.Setup.UpdateProject, &jidokav1.UpdateProjectRequest{Project: project, UpdateMask: &fieldmaskpb.FieldMask{Paths: settings}}))
+}
+
 func setCap(t *testing.T, p *planetest.Plane, repository string, limit *int32) (*jidokav1.Setup, error) {
 	t.Helper()
-	return setupOf(planetest.Call(t, p.Operator.Setup.SetProjectCap, &jidokav1.SetProjectCapRequest{Repository: repository, MaxRunningJobs: limit}))
+	return updateProject(t, p.Operator, &jidokav1.Project{Repository: repository, MaxRunningJobs: limit}, "max_running_jobs")
 }
 
 func setAutoMerge(t *testing.T, by *planetest.Client, repository string, on bool) (*jidokav1.Setup, error) {
 	t.Helper()
-	return setupOf(planetest.Call(t, by.Setup.SetProjectAutoMerge, &jidokav1.SetProjectAutoMergeRequest{Repository: repository, AutoMerge: on}))
+	return updateProject(t, by, &jidokav1.Project{Repository: repository, AutoMerge: on}, "auto_merge")
 }
 
 func setDailyBudget(t *testing.T, by *planetest.Client, repository string, budget *jidokav1.Budget) (*jidokav1.Setup, error) {
 	t.Helper()
-	return setupOf(planetest.Call(t, by.Setup.SetProjectDailyBudget, &jidokav1.SetProjectDailyBudgetRequest{Repository: repository, DailyBudget: budget}))
+	return updateProject(t, by, &jidokav1.Project{Repository: repository, DailyBudget: budget}, "daily_budget")
 }
 
 func projectIn(setup *jidokav1.Setup, repository string) *jidokav1.Project {
@@ -235,6 +241,30 @@ func TestSettingsTurnsAutoMergeOnForAProjectAddedInTheApp(t *testing.T) {
 		if _, err := setAutoMerge(t, refused.by, refused.repository, true); planetest.CodeOf(err) != refused.code || !strings.Contains(err.Error(), refused.want) {
 			t.Errorf("%s: err = %v, want %s with %q", refused.name, err, refused.code, refused.want)
 		}
+	}
+}
+
+func TestAChangeOfAProjectKeepsTheSettingsItDoesNotName(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	addProject(t, p, "owner/app")
+	given := &jidokav1.Project{Repository: "owner/app", MaxRunningJobs: new(int32(2)), Home: "owner/repo", AutoMerge: true, DailyBudget: &jidokav1.Budget{Usd: new(5.0)}}
+	if _, err := updateProject(t, p.Operator, given, "max_running_jobs", "home", "auto_merge", "daily_budget"); err != nil {
+		t.Fatal(err)
+	}
+	setup, err := updateProject(t, p.Operator, &jidokav1.Project{Repository: "owner/app"}, "home", "daily_budget")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := projectIn(setup, "owner/app"); got.GetMaxRunningJobs() != 2 || !got.AutoMerge || got.Home != "" || got.DailyBudget != nil {
+		t.Fatalf("project = %v, want only the cap and auto-merge left", got)
+	}
+	for _, refused := range [][]string{nil, {"repository"}, {"auto_merge", "colour"}} {
+		if _, err := updateProject(t, p.Operator, &jidokav1.Project{Repository: "owner/app"}, refused...); planetest.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("a mask of %q: err = %v, want %s", refused, err, connect.CodeInvalidArgument)
+		}
+	}
+	if got := projectIn(planetest.Must(t, p.Operator.Setup.GetSetup, &jidokav1.GetSetupRequest{}).Setup, "owner/app"); !got.AutoMerge {
+		t.Fatal("a refused change turned auto-merge off")
 	}
 }
 
