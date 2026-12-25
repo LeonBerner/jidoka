@@ -41,7 +41,7 @@ func TestASavedAutomationPausesWhileItsCreatorCannotStartJobs(t *testing.T) {
 	dev := p.NewTeam(t).Member
 	p.GitHub.SetPermission(2, "write")
 	spec := onDefault("Review the open pull requests.")
-	spec.Schedule = "0 9 * * *"
+	spec.Schedule, spec.Timezone = "0 9 * * *", "UTC"
 	planetest.Must(t, p.TokenOf(t, dev, identity.ScopeRun).Automations.CreateAutomation, &jidokav1.CreateAutomationRequest{Name: "nightly", Spec: spec})
 	if _, err := createAutomation(t, p, "sweep", spec); err != nil {
 		t.Fatal(err)
@@ -100,7 +100,7 @@ func TestASavedAutomationPausesWhileItsCreatorCannotStartJobs(t *testing.T) {
 func TestAnAutomationSavedOnTheHostActsForNoOne(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	spec := onDefault("Sweep.")
-	spec.Schedule = "0 9 * * *"
+	spec.Schedule, spec.Timezone = "0 9 * * *", "UTC"
 	created, err := createAutomation(t, p, "sweep", spec)
 	if err != nil {
 		t.Fatal(err)

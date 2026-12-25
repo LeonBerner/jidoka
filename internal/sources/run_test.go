@@ -210,8 +210,7 @@ steps:
 	}}
 	schedule := NewSchedule(intake, everyoneMayStart, nil)
 	if _, _, err := schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{
-		Vars:         map[string]string{"environment": ""},
-		OverrideVars: true,
+		Vars: &map[string]string{"environment": ""},
 	}); !errors.Is(err, ErrInvalidRequest) || !strings.Contains(err.Error(), "must not be empty") {
 		t.Fatalf("Schedule.RunNow(environment=\"\") err = %v, want ErrInvalidRequest must not be empty", err)
 	}

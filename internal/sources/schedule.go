@@ -5,19 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
 const (
@@ -26,23 +22,50 @@ const (
 	schedulerName    = "schedule"
 )
 
-// Empty fields fall back to the automation's saved configuration, unless the
-// corresponding Override* flag is set to clear the saved value.
+// A nil field keeps what the automation says, and an empty value clears it.
 type RunOverrides struct {
-	Prompt             string
-	Repo               string
-	BaseBranch         string
-	OverrideBaseBranch bool
-	Pipeline           string
-	harness.Override
-	OverrideHarness bool
-	OverrideModel   bool
-	OverrideEffort  bool
-	OverrideAdvisor bool
-	RunsOn          []string
-	OverrideRunsOn  bool
-	Vars            map[string]string
-	OverrideVars    bool
+	Prompt     *string
+	Repo       *string
+	BaseBranch *string
+	Pipeline   *string
+	Harness    *string
+	Model      *string
+	Effort     *string
+	Advisor    *string
+	RunsOn     *[]string
+	Vars       *map[string]string
+}
+
+func (o RunOverrides) of(a factory.Automation) factory.Automation {
+	replace(&a.Prompt, o.Prompt)
+	replace(&a.Repo, trimmed(o.Repo))
+	replace(&a.BaseBranch, o.BaseBranch)
+	if pipeline := trimmed(o.Pipeline); pipeline != nil && *pipeline != a.Pipeline {
+		a.Pipeline, a.Vars = *pipeline, nil
+	}
+	if name := trimmed(o.Harness); name != nil && *name != a.Harness {
+		// The rest named the last harness's model, effort and advisor.
+		a.Override = harness.Override{Harness: *name}
+	}
+	replace(&a.Model, o.Model)
+	replace(&a.Effort, o.Effort)
+	replace(&a.Advisor, o.Advisor)
+	replace(&a.RunsOn, o.RunsOn)
+	replace(&a.Vars, o.Vars)
+	return a
+}
+
+func replace[T any](value, with *T) {
+	if with != nil {
+		*value = *with
+	}
+}
+
+func trimmed(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	return new(strings.TrimSpace(*value))
 }
 
 type Schedule struct {
@@ -60,65 +83,28 @@ func (s *Schedule) fileAutomations() []factory.Automation {
 }
 
 func (s *Schedule) HasFileAutomation(name string) bool {
-	return slices.ContainsFunc(s.fileAutomations(), func(a factory.Automation) bool { return a.Name == name })
+	return hasAutomation(s.fileAutomations(), name)
 }
 
-type resolvedAutomation struct {
-	factory.Automation
-	editable  bool
-	createdBy string
+func hasAutomation(list []factory.Automation, name string) bool {
+	return slices.ContainsFunc(list, func(a factory.Automation) bool { return a.Name == name })
 }
 
-func (s *Schedule) allAutomations(ctx context.Context) ([]resolvedAutomation, error) {
-	fileList := s.fileAutomations()
-	seen := make(map[string]bool, len(fileList))
-	all := make([]resolvedAutomation, 0, len(fileList))
-	for _, a := range fileList {
-		seen[a.Name] = true
-		all = append(all, resolvedAutomation{Automation: a, editable: false})
-	}
+func (s *Schedule) allAutomations(ctx context.Context) ([]factory.Automation, error) {
+	files := s.fileAutomations()
+	all := slices.Clone(files)
 	if s.FactoryStore != nil {
-		stored, err := s.FactoryStore.Automations(ctx)
+		saved, err := s.FactoryStore.Automations(ctx)
 		if err != nil {
 			return nil, err
 		}
-		for _, a := range stored {
-			if seen[a.Name] {
-				continue
+		for _, a := range saved {
+			if !hasAutomation(files, a.Name) {
+				all = append(all, a)
 			}
-			var cron *triggers.Cron
-			if strings.TrimSpace(a.Schedule) != "" {
-				tz := strings.TrimSpace(a.Timezone)
-				if tz == "" {
-					tz = "UTC"
-				}
-				parsed, err := triggers.ParseCron(a.Schedule, tz)
-				if err != nil {
-					fmt.Fprintf(s.Log, "jidoka: schedule: %s: %v\n", a.Name, err)
-				} else {
-					cron = parsed
-				}
-			}
-			all = append(all, resolvedAutomation{
-				Automation: factory.Automation{
-					Name:        a.Name,
-					Repo:        a.Repo,
-					BaseBranch:  a.BaseBranch,
-					Pipeline:    a.Pipeline,
-					Override:    a.Override,
-					RunsOn:      slices.Clone(a.RunsOn),
-					Vars:        maps.Clone(a.Vars),
-					Prompt:      a.Prompt,
-					Cron:        cron,
-					Budget:      a.Budget,
-					DailyBudget: a.DailyBudget,
-				},
-				editable:  true,
-				createdBy: a.CreatedBy,
-			})
 		}
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].Name < all[j].Name })
+	slices.SortFunc(all, func(a, b factory.Automation) int { return strings.Compare(a.Name, b.Name) })
 	return all, nil
 }
 
@@ -167,7 +153,7 @@ func (s *Schedule) Poll(ctx context.Context) error {
 	}
 	var failures []error
 	for _, automation := range all {
-		if automation.Cron == nil {
+		if automation.Schedule == "" {
 			continue
 		}
 		paused, err := s.paused(ctx, automation)
@@ -181,27 +167,31 @@ func (s *Schedule) Poll(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-func (s *Schedule) paused(ctx context.Context, automation resolvedAutomation) (bool, error) {
-	if automation.createdBy == "" {
+func (s *Schedule) paused(ctx context.Context, automation factory.Automation) (bool, error) {
+	if automation.CreatedBy == "" {
 		return false, nil
 	}
-	may, err := s.MayStart(ctx, automation.createdBy)
+	may, err := s.MayStart(ctx, automation.CreatedBy)
 	return !may, err
 }
 
-func (s *Schedule) poll(ctx context.Context, automation resolvedAutomation) error {
-	base, found, err := s.base(ctx, automation.Automation)
+func (s *Schedule) poll(ctx context.Context, automation factory.Automation) error {
+	cron, err := automation.Cron()
+	if err != nil {
+		return err
+	}
+	base, found, err := s.base(ctx, automation)
 	if err != nil {
 		return err
 	}
 	if !found {
 		return s.Store.SetCursor(ctx, scheduleCursor, automation.Name, s.Now())
 	}
-	occurrence := automation.Cron.Next(base)
+	occurrence := cron.Next(base)
 	if occurrence.After(s.Now()) {
 		return nil
 	}
-	_, _, err = s.create(ctx, automation.Automation, schedulerName, automation.actsFor(), occurrence.UTC().Format(time.RFC3339), RunOverrides{})
+	_, _, err = s.create(ctx, automation, schedulerName, actsFor(automation), occurrence.UTC().Format(time.RFC3339))
 	if access.Permanent(err) {
 		// The audit log has it. The automation stays due, so it starts once
 		// whoever it acts for has access again.
@@ -210,89 +200,45 @@ func (s *Schedule) poll(ctx context.Context, automation resolvedAutomation) erro
 	return err
 }
 
-func (a resolvedAutomation) actsFor() jobs.ActsFor {
-	if a.createdBy == "" {
+func actsFor(automation factory.Automation) jobs.ActsFor {
+	if automation.CreatedBy == "" {
 		return jobs.ActsForOperator
 	}
-	return jobs.ActsForUser(a.createdBy)
+	return jobs.ActsForUser(automation.CreatedBy)
 }
 
-func (s *Schedule) create(ctx context.Context, automation factory.Automation, by string, actsFor jobs.ActsFor, occurrence string, overrides RunOverrides) (jobstore.Job, bool, error) {
-	prompt := overrides.Prompt
-	if prompt == "" {
-		prompt = automation.Prompt
+func (s *Schedule) create(ctx context.Context, automation factory.Automation, by string, actsFor jobs.ActsFor, occurrence string) (jobstore.Job, bool, error) {
+	automation, err := automation.Check()
+	if err != nil {
+		return jobstore.Job{}, false, invalid("%v", err)
 	}
-	repo := overrides.Repo
-	if repo == "" {
-		repo = automation.Repo
-	}
-	canonical, connected, err := s.Intake.repository(ctx, repo)
+	repo, connected, err := s.Intake.repository(ctx, automation.Repo)
 	if err != nil {
 		return jobstore.Job{}, false, err
 	}
 	if !connected {
-		return jobstore.Job{}, false, invalid("repository %q is not connected", repo)
+		return jobstore.Job{}, false, invalid("repository %q is not connected", automation.Repo)
 	}
-	repo = canonical
-	pipeline := overrides.Pipeline
-	if pipeline == "" {
-		pipeline = automation.Pipeline
-	}
-	baseBranch := automation.BaseBranch
-	if overrides.OverrideBaseBranch {
-		baseBranch = overrides.BaseBranch
-	}
-	if err := runnerv1.ValidateBaseBranch(baseBranch); err != nil {
+	automation.Repo = repo
+	now := s.Intake.Live.Settings()
+	if err := now.Factory.CheckAutomation(automation, []string{repo}); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
-	base := automation.Override
-	if overrides.OverrideHarness && overrides.Harness != base.Harness {
-		// The rest named the last harness's model, effort and advisor.
-		base = harness.Override{Harness: overrides.Harness}
-	}
-	if overrides.OverrideModel {
-		base.Model = overrides.Model
-	}
-	if overrides.OverrideEffort {
-		base.Effort = overrides.Effort
-	}
-	if overrides.OverrideAdvisor {
-		base.Advisor = overrides.Advisor
-	}
-	override := harness.MergeOverride(base, overrides.Override)
-	if err := harness.ValidateOverride(override); err != nil {
-		return jobstore.Job{}, false, invalid("%v", err)
-	}
-	runsOn := automation.RunsOn
-	if overrides.OverrideRunsOn {
-		runsOn = overrides.RunsOn
-	}
-	vars := maps.Clone(automation.Vars)
-	if overrides.OverrideVars {
-		vars = maps.Clone(overrides.Vars)
-	} else if overrides.Pipeline != "" && overrides.Pipeline != automation.Pipeline {
-		vars = nil
-	}
-	loadedPipeline, ok := s.Intake.Live.Settings().Pipeline(pipeline)
-	if !ok {
-		return jobstore.Job{}, false, invalid("pipeline %q does not exist", pipeline)
-	}
-	if vars, err = loadedPipeline.ResolveVars(vars); err != nil {
-		return jobstore.Job{}, false, invalid("%v", err)
-	}
-	if err := loadedPipeline.CheckOverride(override); err != nil {
+	pipeline, _ := now.Pipeline(automation.Pipeline)
+	vars, err := pipeline.ResolveVars(automation.Vars)
+	if err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	return s.Intake.Orchestrator.Start(ctx, jobstore.NewJob{
 		Source:     source(automation),
 		Origin:     jobstore.OriginSchedule,
-		Repo:       repo,
-		BaseBranch: baseBranch,
+		Repo:       automation.Repo,
+		BaseBranch: automation.BaseBranch,
 		Title:      automation.Name,
-		Body:       prompt,
-		Agent:      pipeline,
-		Override:   override,
-		RunsOn:     runsOn,
+		Body:       automation.Prompt,
+		Agent:      automation.Pipeline,
+		Override:   automation.Override,
+		RunsOn:     automation.RunsOn,
 		Vars:       vars,
 		CreatedBy:  by,
 		ActsFor:    actsFor,
@@ -307,7 +253,8 @@ func (s *Schedule) RunNow(ctx context.Context, name, by string, actsFor jobs.Act
 	if err != nil {
 		return jobstore.Job{}, false, err
 	}
-	return s.create(ctx, automation, by, actsFor, fmt.Sprintf("manual:%d", s.Now().UnixNano()), overrides)
+	automation.Schedule, automation.Timezone = "", ""
+	return s.create(ctx, overrides.of(automation), by, actsFor, fmt.Sprintf("manual:%d", s.Now().UnixNano()))
 }
 
 func (s *Schedule) Automation(ctx context.Context, name string) (factory.Automation, error) {
@@ -317,7 +264,7 @@ func (s *Schedule) Automation(ctx context.Context, name string) (factory.Automat
 	}
 	for _, automation := range all {
 		if automation.Name == name {
-			return automation.Automation, nil
+			return automation, nil
 		}
 	}
 	return factory.Automation{}, jobstore.ErrNotFound
@@ -325,28 +272,14 @@ func (s *Schedule) Automation(ctx context.Context, name string) (factory.Automat
 
 type LastJob struct {
 	jobstore.Job
-	Outcome string `json:"outcome,omitempty"`
+	Outcome string
 }
 
 type AutomationStatus struct {
-	Name       string `json:"name"`
-	Repo       string `json:"repo"`
-	BaseBranch string `json:"base_branch,omitempty"`
-	Agent      string `json:"agent"`
-	Pipeline   string `json:"pipeline"`
-	harness.Override
-	RunsOn      []string          `json:"runs_on,omitempty"`
-	Vars        map[string]string `json:"vars,omitempty"`
-	Schedule    string            `json:"schedule"`
-	Timezone    string            `json:"timezone"`
-	NextDue     *time.Time        `json:"next_due,omitempty"`
-	Prompt      string            `json:"prompt"`
-	Editable    bool              `json:"editable"`
-	CreatedBy   string            `json:"created_by,omitempty"`
-	Paused      bool              `json:"paused,omitempty"`
-	LastJob     *LastJob          `json:"last_job,omitempty"`
-	Budget      *runnerv1.Budget  `json:"budget,omitempty"`
-	DailyBudget *runnerv1.Budget  `json:"daily_budget,omitempty"`
+	factory.Automation
+	NextDue *time.Time
+	Paused  bool
+	LastJob *LastJob
 }
 
 func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
@@ -355,31 +288,15 @@ func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 		return nil, err
 	}
 	statuses := make([]AutomationStatus, 0, len(all))
-	for _, item := range all {
-		automation := item.Automation
-		status := AutomationStatus{
-			Name:        automation.Name,
-			Repo:        automation.Repo,
-			BaseBranch:  automation.BaseBranch,
-			Agent:       automation.Pipeline,
-			Pipeline:    automation.Pipeline,
-			Override:    automation.Override,
-			RunsOn:      slices.Clone(automation.RunsOn),
-			Vars:        maps.Clone(automation.Vars),
-			Prompt:      automation.Prompt,
-			Editable:    item.editable,
-			CreatedBy:   item.createdBy,
-			Budget:      automation.Budget,
-			DailyBudget: automation.DailyBudget,
-		}
-		if automation.Cron != nil {
-			status.Schedule = automation.Cron.Expression()
-			status.Timezone = automation.Cron.Timezone()
-			if status.Paused, err = s.paused(ctx, item); err != nil {
+	for _, automation := range all {
+		status := AutomationStatus{Automation: automation}
+		if automation.Schedule != "" {
+			if status.Paused, err = s.paused(ctx, automation); err != nil {
 				return nil, err
 			}
 		}
-		if automation.Cron != nil && !status.Paused {
+		// Poll reports a schedule that no longer parses.
+		if cron, err := automation.Cron(); err == nil && !status.Paused {
 			base, found, err := s.base(ctx, automation)
 			if err != nil {
 				return nil, err
@@ -387,8 +304,7 @@ func (s *Schedule) Status(ctx context.Context) ([]AutomationStatus, error) {
 			if !found {
 				base = s.Now()
 			}
-			next := automation.Cron.Next(base)
-			status.NextDue = &next
+			status.NextDue = new(cron.Next(base))
 		}
 		latest, err := s.Store.LatestJobBySource(ctx, source(automation))
 		if err == nil {

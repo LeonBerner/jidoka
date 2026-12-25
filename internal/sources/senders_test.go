@@ -193,7 +193,7 @@ func TestAScheduledStartNeedsWhoSavedItToStillHaveWriteAccess(t *testing.T) {
 	if err := c.saved.AddProject(t.Context(), "owner/repo", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.saved.CreateAutomation(t.Context(), factory.SavedAutomation{Name: "hourly", Repo: "owner/repo", Pipeline: "default", Prompt: "Look", Schedule: "0 * * * *", Timezone: "UTC", CreatedBy: "u1"}); err != nil {
+	if _, err := c.saved.CreateAutomation(t.Context(), factory.Automation{Name: "hourly", Repo: "owner/repo", Pipeline: "default", Prompt: "Look", Schedule: "0 * * * *", Timezone: "UTC", CreatedBy: "u1"}); err != nil {
 		t.Fatal(err)
 	}
 	c.poll(t)

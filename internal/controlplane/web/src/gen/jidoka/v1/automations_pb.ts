@@ -131,8 +131,8 @@ export type AutomationSpec = Message<"jidoka.v1.AutomationSpec"> & {
   schedule: string;
 
   /**
-   * timezone is the IANA zone the schedule is in. It is empty when there is no
-   * schedule, and UTC when a schedule names none.
+   * timezone is the IANA zone the schedule is in, such as "UTC". A schedule
+   * needs one, and it is empty when there is no schedule.
    *
    * @generated from field: string timezone = 6;
    */

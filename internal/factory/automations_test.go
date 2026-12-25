@@ -18,7 +18,7 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 		t.Fatalf("empty list = %v, %v", list, err)
 	}
 
-	created, err := store.CreateAutomation(ctx, SavedAutomation{
+	created, err := store.CreateAutomation(ctx, Automation{
 		Name:      "triage-prs",
 		Repo:      "owner/app",
 		Pipeline:  "default",
@@ -37,11 +37,11 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 		t.Fatalf("created = %+v", created)
 	}
 
-	if _, err := store.CreateAutomation(ctx, SavedAutomation{Name: "triage-prs", Repo: "owner/app", Pipeline: "default", Prompt: "Dup"}); !errors.Is(err, ErrAutomationExists) {
+	if _, err := store.CreateAutomation(ctx, Automation{Name: "triage-prs", Repo: "owner/app", Pipeline: "default", Prompt: "Dup"}); !errors.Is(err, ErrAutomationExists) {
 		t.Fatalf("duplicate err = %v, want ErrAutomationExists", err)
 	}
 
-	if _, err := store.CreateAutomation(ctx, SavedAutomation{
+	if _, err := store.CreateAutomation(ctx, Automation{
 		Name:     "audit-deps",
 		Repo:     "owner/api",
 		Pipeline: "neon",
@@ -61,7 +61,7 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 		t.Fatalf("listed runs_on = %v, want [gpu linux]", list[1].RunsOn)
 	}
 
-	updated, err := store.UpdateAutomation(ctx, SavedAutomation{
+	updated, err := store.UpdateAutomation(ctx, Automation{
 		Name:     "triage-prs",
 		Repo:     "owner/api",
 		Pipeline: "opus",
@@ -81,7 +81,7 @@ func TestSavedAutomationsCreateListUpdateAndDelete(t *testing.T) {
 		t.Fatalf("fetched automation = %+v, %v", fetched, err)
 	}
 
-	if _, err := store.UpdateAutomation(ctx, SavedAutomation{Name: "missing", Repo: "owner/app", Pipeline: "default", Prompt: "x"}); !errors.Is(err, ErrNotFound) {
+	if _, err := store.UpdateAutomation(ctx, Automation{Name: "missing", Repo: "owner/app", Pipeline: "default", Prompt: "x"}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing update err = %v", err)
 	}
 

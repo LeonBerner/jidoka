@@ -7,8 +7,8 @@ SELECT name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, m
 FROM automations WHERE name = sqlc.arg(name);
 
 -- name: InsertAutomation :exec
-INSERT INTO automations(name, repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, effort, advisor, runs_on, vars, budget, daily_budget, created_by, created_at, updated_at)
-VALUES(sqlc.arg(name), sqlc.arg(repo), sqlc.arg(base_branch), sqlc.arg(pipeline), sqlc.arg(prompt), sqlc.arg(schedule), sqlc.arg(timezone), sqlc.arg(harness), sqlc.arg(model), sqlc.arg(effort), sqlc.arg(advisor), sqlc.arg(runs_on), sqlc.arg(vars), sqlc.arg(budget), sqlc.arg(daily_budget), sqlc.arg(created_by), sqlc.arg(now), sqlc.arg(now));
+INSERT INTO automations(repo, base_branch, pipeline, prompt, schedule, timezone, harness, model, effort, advisor, runs_on, vars, budget, daily_budget, created_by, updated_at, created_at, name)
+VALUES(sqlc.arg(repo), sqlc.arg(base_branch), sqlc.arg(pipeline), sqlc.arg(prompt), sqlc.arg(schedule), sqlc.arg(timezone), sqlc.arg(harness), sqlc.arg(model), sqlc.arg(effort), sqlc.arg(advisor), sqlc.arg(runs_on), sqlc.arg(vars), sqlc.arg(budget), sqlc.arg(daily_budget), sqlc.arg(created_by), sqlc.arg(updated_at), sqlc.arg(updated_at), sqlc.arg(name));
 
 -- name: UpdateAutomation :execrows
 UPDATE automations SET repo = sqlc.arg(repo), base_branch = sqlc.arg(base_branch), pipeline = sqlc.arg(pipeline), prompt = sqlc.arg(prompt), schedule = sqlc.arg(schedule), timezone = sqlc.arg(timezone), harness = sqlc.arg(harness), model = sqlc.arg(model), effort = sqlc.arg(effort), advisor = sqlc.arg(advisor), runs_on = sqlc.arg(runs_on), vars = sqlc.arg(vars), budget = sqlc.arg(budget), daily_budget = sqlc.arg(daily_budget), created_by = sqlc.arg(created_by), updated_at = sqlc.arg(updated_at)

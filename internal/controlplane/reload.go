@@ -4,13 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"reflect"
-	"slices"
 	"sort"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/factory"
 )
@@ -163,28 +160,12 @@ func diffFactory(prev, next *factory.Factory) []string {
 			changed = append(changed, "automation added: "+name)
 		case hadOld && !hasNew:
 			changed = append(changed, "automation removed: "+name)
-		case !automationsEqual(oldAuto, newAuto):
+		case !reflect.DeepEqual(oldAuto, newAuto):
 			changed = append(changed, "automation updated: "+name)
 		}
 	}
 
 	return changed
-}
-
-func automationsEqual(a, b factory.Automation) bool {
-	if a.Name != b.Name || a.Repo != b.Repo || a.Pipeline != b.Pipeline || a.Override != b.Override || a.Prompt != b.Prompt || !slices.Equal(a.RunsOn, b.RunsOn) || !maps.Equal(a.Vars, b.Vars) {
-		return false
-	}
-	if !runnerv1.BudgetsEqual(a.Budget, b.Budget) || !runnerv1.BudgetsEqual(a.DailyBudget, b.DailyBudget) {
-		return false
-	}
-	if (a.Cron == nil) != (b.Cron == nil) {
-		return false
-	}
-	if a.Cron == nil {
-		return true
-	}
-	return a.Cron.Expression() == b.Cron.Expression() && a.Cron.Timezone() == b.Cron.Timezone()
 }
 
 func indexAutomations(list []factory.Automation) map[string]factory.Automation {

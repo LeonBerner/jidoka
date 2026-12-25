@@ -129,14 +129,14 @@ func TestAnAutomationFileSetsABudgetAndADailyBudget(t *testing.T) {
 func TestSavedBudgetsAreKept(t *testing.T) {
 	store, _ := openStore(t, nil)
 	ctx := t.Context()
-	saved, err := store.CreateAutomation(ctx, SavedAutomation{Name: "nightly", Repo: "owner/app", Pipeline: "default", Prompt: "Tidy.", Budget: budgetOf(1000, 0), DailyBudget: budgetOf(0, 7.5)})
+	saved, err := store.CreateAutomation(ctx, Automation{Name: "nightly", Repo: "owner/app", Pipeline: "default", Prompt: "Tidy.", Budget: budgetOf(1000, 0), DailyBudget: budgetOf(0, 7.5)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !runnerv1.BudgetsEqual(saved.Budget, budgetOf(1000, 0)) || !runnerv1.BudgetsEqual(saved.DailyBudget, budgetOf(0, 7.5)) {
 		t.Fatalf("saved = %+v", saved)
 	}
-	if _, err := store.UpdateAutomation(ctx, SavedAutomation{Name: "nightly", Repo: "owner/app", Pipeline: "default", Prompt: "Tidy.", Budget: &runnerv1.Budget{}}); err == nil {
+	if _, err := store.UpdateAutomation(ctx, Automation{Name: "nightly", Repo: "owner/app", Pipeline: "default", Prompt: "Tidy.", Budget: &runnerv1.Budget{}}); err == nil {
 		t.Fatal("an automation whose budget caps nothing was saved")
 	}
 

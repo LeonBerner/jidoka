@@ -103,8 +103,8 @@ message AutomationSpec {
   // schedule is a cron expression for when to run. It is empty for an
   // automation that only runs when asked.
   string schedule = 5;
-  // timezone is the IANA zone the schedule is in. It is empty when there is no
-  // schedule, and UTC when a schedule names none.
+  // timezone is the IANA zone the schedule is in, such as "UTC". A schedule
+  // needs one, and it is empty when there is no schedule.
   string timezone = 6;
   // harness is the agent harness to run in place of the pipeline's. It is empty
   // when the pipeline's agents choose.

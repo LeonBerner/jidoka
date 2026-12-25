@@ -17,7 +17,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
 func everyoneMayStart(context.Context, string) (bool, error) { return true, nil }
@@ -35,11 +34,7 @@ func newSchedule(t *testing.T, expression string) *clockedSchedule {
 	runs := runstore.New(db)
 	store := jobstore.New(db, runs)
 	saved := factory.NewStore(db, store)
-	cron, err := triggers.ParseCron(expression, "UTC")
-	if err != nil {
-		t.Fatal(err)
-	}
-	automation := factory.Automation{Name: "nightly", Repo: "owner/repo", Pipeline: "maintainer", Prompt: "THE PROMPT", Cron: cron}
+	automation := factory.Automation{Name: "nightly", Repo: "owner/repo", Pipeline: "maintainer", Prompt: "THE PROMPT", Schedule: expression, Timezone: "UTC"}
 	pipelines := map[string]factory.Pipeline{"maintainer": {Name: "maintainer"}, "default": {Name: "default"}, "neon": {Name: "neon"}}
 	intake := &Intake{Orchestrator: engine.New(engine.Options{Store: store}), Store: store, FactoryStore: saved, Live: connected(live.Settings{Factory: &factory.Factory{Pipelines: pipelines, Automations: []factory.Automation{automation}}}, "owner/repo", "owner/other")}
 	c := &clockedSchedule{schedule: NewSchedule(intake, everyoneMayStart, nil), store: store, saved: saved, now: time.Date(2026, 3, 1, 8, 0, 0, 0, time.UTC)}
@@ -141,9 +136,31 @@ func TestRunNowReturnsTheActiveJob(t *testing.T) {
 	}
 }
 
+func TestRunNowStartsAnAutomationWithABrokenSchedule(t *testing.T) {
+	c := newSchedule(t, "no cron line")
+	if _, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{}); err != nil || !created {
+		t.Fatalf("created = %v, err = %v", created, err)
+	}
+}
+
+func TestAnotherPipelineDropsTheInputsOfTheLast(t *testing.T) {
+	c := newSchedule(t, "0 9 * * *")
+	c.schedule.Intake.load(map[string]factory.Pipeline{
+		"deploy": {Name: "deploy", Inputs: map[string]factory.Input{"environment": {}}},
+		"audit":  {Name: "audit"},
+	})
+	if _, err := c.saved.CreateAutomation(t.Context(), factory.Automation{Name: "ship", Repo: "owner/repo", Pipeline: "deploy", Vars: map[string]string{"environment": "staging"}, Prompt: "Ship."}); err != nil {
+		t.Fatal(err)
+	}
+	job, _, err := c.schedule.RunNow(t.Context(), "ship", "alice", jobs.ActsForUser("alice"), RunOverrides{Pipeline: new("audit")})
+	if err != nil || len(job.Vars) != 0 {
+		t.Fatalf("vars = %v, err = %v", job.Vars, err)
+	}
+}
+
 func TestRunNowPromptOverrideAppliesOnlyToThatRun(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
-	custom, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{Prompt: "ONE-OFF PROMPT"})
+	custom, created, err := c.schedule.RunNow(t.Context(), "nightly", "alice", jobs.ActsForUser("alice"), RunOverrides{Prompt: new("ONE-OFF PROMPT")})
 	if err != nil || !created {
 		t.Fatalf("job = %+v, created = %v, err = %v", custom, created, err)
 	}
@@ -171,7 +188,7 @@ func TestRunNowPromptOverrideAppliesOnlyToThatRun(t *testing.T) {
 func TestStatusShowsNextDueAndLastJob(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	statuses, err := c.schedule.Status(t.Context())
-	if err != nil || len(statuses) != 1 || statuses[0].LastJob != nil || statuses[0].Schedule != "0 9 * * *" || statuses[0].Timezone != "UTC" || statuses[0].Prompt != "THE PROMPT" || statuses[0].Editable {
+	if err != nil || len(statuses) != 1 || statuses[0].LastJob != nil || statuses[0].Schedule != "0 9 * * *" || statuses[0].Timezone != "UTC" || statuses[0].Prompt != "THE PROMPT" || statuses[0].Saved {
 		t.Fatalf("statuses = %+v, err = %v", statuses, err)
 	}
 	if want := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC); statuses[0].NextDue == nil || !statuses[0].NextDue.Equal(want) {
@@ -192,7 +209,7 @@ func TestStatusShowsNextDueAndLastJob(t *testing.T) {
 
 func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
-	if _, err := c.saved.CreateAutomation(t.Context(), factory.SavedAutomation{
+	if _, err := c.saved.CreateAutomation(t.Context(), factory.Automation{
 		Name:     "adhoc-audit",
 		Repo:     "owner/app",
 		Pipeline: "default",
@@ -216,15 +233,15 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 	if err != nil || len(statuses) != 2 {
 		t.Fatalf("statuses = %+v, err = %v", statuses, err)
 	}
-	if statuses[0].Name != "adhoc-audit" || !statuses[0].Editable || statuses[0].NextDue != nil || statuses[0].Schedule != "" || statuses[0].Harness != "claude" || statuses[0].Model != "opus" || !slices.Equal(statuses[0].RunsOn, []string{"gpu", "vpc"}) {
+	if statuses[0].Name != "adhoc-audit" || !statuses[0].Saved || statuses[0].NextDue != nil || statuses[0].Schedule != "" || statuses[0].Harness != "claude" || statuses[0].Model != "opus" || !slices.Equal(statuses[0].RunsOn, []string{"gpu", "vpc"}) {
 		t.Fatalf("manual status = %+v", statuses[0])
 	}
 
 	job, created, err := c.schedule.RunNow(t.Context(), "adhoc-audit", "alice", jobs.ActsForUser("alice"), RunOverrides{
-		Repo:     "owner/other",
-		Pipeline: "neon",
-		Override: harness.Override{Harness: "codex"},
-		Prompt:   "Audit auth only.",
+		Repo:     new("owner/other"),
+		Pipeline: new("neon"),
+		Harness:  new("codex"),
+		Prompt:   new("Audit auth only."),
 	})
 	if err != nil || !created {
 		t.Fatalf("run = %+v, %v, %v", job, created, err)
@@ -237,7 +254,7 @@ func TestStoredManualAutomationAndRunOverrides(t *testing.T) {
 func TestARunOverridesItsAutomationsEffortAndAdvisor(t *testing.T) {
 	c := newSchedule(t, "0 9 * * *")
 	saved := harness.Override{Harness: "claude", Model: "sonnet", Effort: "high", Advisor: "opus"}
-	if _, err := c.saved.CreateAutomation(t.Context(), factory.SavedAutomation{Name: "audit", Repo: "owner/other", Pipeline: "default", Override: saved, Prompt: "Audit."}); err != nil {
+	if _, err := c.saved.CreateAutomation(t.Context(), factory.Automation{Name: "audit", Repo: "owner/other", Pipeline: "default", Override: saved, Prompt: "Audit."}); err != nil {
 		t.Fatal(err)
 	}
 	for _, test := range []struct {
@@ -246,10 +263,10 @@ func TestARunOverridesItsAutomationsEffortAndAdvisor(t *testing.T) {
 		want      harness.Override
 	}{
 		{"nothing", RunOverrides{}, saved},
-		{"another effort", RunOverrides{Override: harness.Override{Effort: "low"}, OverrideEffort: true}, harness.Override{Harness: "claude", Model: "sonnet", Effort: "low", Advisor: "opus"}},
-		{"neither", RunOverrides{OverrideEffort: true, OverrideAdvisor: true}, harness.Override{Harness: "claude", Model: "sonnet"}},
-		{"another harness", RunOverrides{Override: harness.Override{Harness: "codex"}, OverrideHarness: true}, harness.Override{Harness: "codex"}},
-		{"the pipeline's harness", RunOverrides{OverrideHarness: true}, harness.Override{}},
+		{"another effort", RunOverrides{Effort: new("low")}, harness.Override{Harness: "claude", Model: "sonnet", Effort: "low", Advisor: "opus"}},
+		{"neither", RunOverrides{Effort: new(""), Advisor: new("")}, harness.Override{Harness: "claude", Model: "sonnet"}},
+		{"another harness", RunOverrides{Harness: new("codex")}, harness.Override{Harness: "codex"}},
+		{"the pipeline's harness", RunOverrides{Harness: new("")}, harness.Override{}},
 	} {
 		job, created, err := c.schedule.RunNow(t.Context(), "audit", "alice", jobs.ActsForUser("alice"), test.overrides)
 		if err != nil || !created || job.Override != test.want {
@@ -260,7 +277,7 @@ func TestARunOverridesItsAutomationsEffortAndAdvisor(t *testing.T) {
 		}
 		c.now = c.now.Add(time.Second)
 	}
-	if _, _, err := c.schedule.RunNow(t.Context(), "audit", "alice", jobs.ActsForUser("alice"), RunOverrides{Override: harness.Override{Effort: "ultra"}, OverrideEffort: true}); !errors.Is(err, ErrInvalidRequest) {
+	if _, _, err := c.schedule.RunNow(t.Context(), "audit", "alice", jobs.ActsForUser("alice"), RunOverrides{Effort: new("ultra")}); !errors.Is(err, ErrInvalidRequest) {
 		t.Errorf("a level claude does not take: err = %v", err)
 	}
 }
@@ -273,7 +290,7 @@ func TestDisconnectedProjectStopsScheduledAndManualRuns(t *testing.T) {
 	if err := c.saved.AddProject(t.Context(), "owner/dynamic", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.saved.CreateAutomation(t.Context(), factory.SavedAutomation{
+	if _, err := c.saved.CreateAutomation(t.Context(), factory.Automation{
 		Name:     "nightly-dynamic",
 		Repo:     "owner/dynamic",
 		Pipeline: "default",

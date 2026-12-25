@@ -37,7 +37,7 @@ type Reader interface {
 // another replica can change it.
 type Saved interface {
 	Projects(ctx context.Context) ([]factory.Project, error)
-	Automation(ctx context.Context, name string) (factory.SavedAutomation, error)
+	Automation(ctx context.Context, name string) (factory.Automation, error)
 }
 
 func (s *Settings) Settings() *Settings { return s }
