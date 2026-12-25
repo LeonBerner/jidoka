@@ -8,20 +8,9 @@ on:
     # scripts/test_ci_changes.py holds this list equal to the files that the site reads.
     paths:
       - site/**
-      - docs/**/*.md
-      - "!docs/adr/**"
-      - ARCHITECTURE.md
-      - GLOSSARY.md
       - README.md
-      - SECURITY.md
-      - VISION.md
-      - .github/assets/harness-claude-light.svg
-      - .github/assets/harness-google-light.svg
-      - .github/assets/harness-openai-light.svg
       - .github/workflows/site.yml
       - .tool-versions
-      - docs/design-system/tokens.css
-      - examples/factory/pipelines/default.yaml
   workflow_dispatch:
 
 permissions:

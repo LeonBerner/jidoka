@@ -1,6 +1,6 @@
 # 0030: The public site is static files, built by Astro outside the binary
 
-*   **Status:** Accepted
+*   **Status:** Accepted, amended by [0036](0036-the-public-site-is-a-placeholder.md)
 *   **Date:** 2026-12-22
 *   **Issue:** [#620](https://github.com/LeonBerner/jidoka/issues/620)
 

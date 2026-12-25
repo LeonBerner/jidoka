@@ -147,8 +147,7 @@ An agent that speaks the Agent Client Protocol needs no code. A factory names it
    `features/gallery/gallery.tsx`. Without a logo, the web app shows a generic icon.
 7. Install it in `deploy/docker/Dockerfile`, `deploy/kubernetes/agent-clis/package.json` with its lock,
    and `scripts/setup-vm.sh`.
-8. Add it to `site/src/components/WorksWith.astro`.
-9. Document it in `agents-and-skills.md`, `runners.md`, `credentials.md`, `budgets.md` and
+8. Document it in `agents-and-skills.md`, `runners.md`, `credentials.md`, `budgets.md` and
    `configuration.md` in `docs/`.
 
 Take the test data for `Format` from a real run of the harness, a failed one included.

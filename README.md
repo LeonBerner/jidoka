@@ -5,9 +5,9 @@ same steps on machines that you control: a laptop, a VM, Docker with optional gV
 Kubernetes. Everyone sees what each job does, and which jobs wait on a person. Jidoka is
 early-access, open-source software.
 
-See Jidoka and read the guides on [its site](https://tsune.dev/).
+Read the [guides](docs/README.md).
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="site/src/assets/screenshots/jobs-dark.png"><img src="site/src/assets/screenshots/jobs-light.png" alt="The list of jobs in the web app, with sample data. It has the groups Needs a person, Failed, On the line and Finished." width="640"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/jobs-dark.png"><img src=".github/assets/jobs-light.png" alt="The list of jobs in the web app, with sample data. It has the groups Needs a person, Failed, On the line and Finished." width="640"></picture>
 
 Jidoka is the Toyota rule that a machine stops itself when something goes wrong, and a person
 comes to look. The mark is the andon cord that any worker on the line can pull, drawn as a J.

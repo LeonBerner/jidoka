@@ -1,11 +1,7 @@
 ---
-import "../../../docs/design-system/tokens.css";
-import "@fontsource-variable/geist";
-import "@fontsource-variable/geist-mono";
-import "../styles/scale.css";
+import "@fontsource-variable/figtree";
 import "../styles/page.css";
-import Footer from "../components/Footer.astro";
-import Header from "../components/Header.astro";
+import kit from "../brand/kit.svg?url";
 import Metadata from "../components/Metadata.astro";
 
 const { title, description } = Astro.props;
@@ -17,9 +13,9 @@ const { title, description } = Astro.props;
     <Metadata title={title} description={description} />
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
-    <Header />
-    <main id="main" tabindex="-1"><slot /></main>
-    <Footer />
+    <main>
+      <img src={kit} alt="" width="336" height="336" />
+      <slot />
+    </main>
   </body>
 </html>

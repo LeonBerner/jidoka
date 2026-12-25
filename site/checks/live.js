@@ -3,10 +3,9 @@ import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { installCommand } from "./install.js";
-import { checkLandingPage } from "./rules.js";
+import { checkInstallCommand } from "./rules.js";
 
-const GUIDE = "docs/quick-start/";
-const MISSING = "docs/no-such-page/";
+const MISSING = "no-such-page/";
 const PAUSE = 15_000;
 // GitHub Pages can answer with the old site for some minutes after a deploy.
 const PATIENCE = 10 * 60_000;
@@ -21,7 +20,7 @@ async function main(address) {
   const install = installCommand(readFileSync(new URL("../../README.md", import.meta.url), "utf8"));
   const problems = await retry(() => checkLive(address, install), { pause: PAUSE, patience: PATIENCE });
   for (const problem of problems) console.error(process.env.GITHUB_ACTIONS ? `::error title=Live site::${problem}` : problem);
-  if (problems.length === 0) console.log(`${address} is live, with the install command of README.md`);
+  if (problems.length === 0) console.log(`${address} is live`);
   return problems.length ? 1 : 0;
 }
 
@@ -52,12 +51,11 @@ export async function checkLive(address, install) {
 
   const landing = await request("", 200);
   if (landing !== undefined) {
-    problems.push(...checkLandingPage(landing, install).map((problem) => `${home.href} ${problem}`));
+    problems.push(...checkInstallCommand(landing, install).map((problem) => `${home.href} ${problem}`));
     const stylesheet = landing.match(/[^"'\s]*\/_astro\/[^"'\s]+\.css/)?.[0];
     if (stylesheet) await request(stylesheet, 200);
     else problems.push(`${home.href} loads no stylesheet`);
   }
-  await request(GUIDE, 200);
   await request(MISSING, 404);
   return problems;
 }

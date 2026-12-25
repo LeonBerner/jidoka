@@ -285,7 +285,7 @@ func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 		t.Fatalf("linear check = %+v", linearCheck)
 	}
 	ghIssues := check(setup, "GitHub Issues")
-	if ghIssues.Ok || ghIssues.Required || !strings.Contains(ghIssues.Detail, "Off") || !strings.Contains(ghIssues.Fix, "github_issues") || !strings.HasSuffix(ghIssues.Link, "/docs/github-issues/#set-it-up") {
+	if ghIssues.Ok || ghIssues.Required || !strings.Contains(ghIssues.Detail, "Off") || !strings.Contains(ghIssues.Fix, "github_issues") || !strings.HasSuffix(ghIssues.Link, "/docs/github-issues.md#set-it-up") {
 		t.Fatalf("github issues off check = %+v", ghIssues)
 	}
 
@@ -309,7 +309,7 @@ func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 
 func TestSetupSaysWhetherJobsAreTraced(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	if got := check(getSetup(t, p, false), "OpenTelemetry"); got.Ok || got.Required || got.Warning || !strings.Contains(got.Fix, "telemetry.otlp_endpoint") || !strings.HasSuffix(got.Link, "/docs/monitoring/#turn-on-job-traces") {
+	if got := check(getSetup(t, p, false), "OpenTelemetry"); got.Ok || got.Required || got.Warning || !strings.Contains(got.Fix, "telemetry.otlp_endpoint") || !strings.HasSuffix(got.Link, "/docs/monitoring.md#turn-on-job-traces") {
 		t.Errorf("with no endpoint, the check = %+v", got)
 	}
 	traced := p.Beside(t, planetest.Options{Config: func(settings *config.Config) { settings.Telemetry.OTLPEndpoint = "http://127.0.0.1:4318" }})
