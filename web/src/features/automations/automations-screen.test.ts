@@ -13,7 +13,7 @@ const inHours = (hours: number) => new Date(now + hours * 3600 * 1000).toISOStri
 
 const weekdays = automation({ name: "nightly-review", spec: { repository: "acme/web", pipeline: "default", schedule: "0 9 * * 1-5", timezone: "Europe/Oslo", prompt: "Review open pull requests." }, nextDue: inHours(2), editable: false, lastJob: { job: job({ id: "j_last", state: JobState.DONE, createdAt: ago(600), updatedAt: ago(300) }), outcome: "Reviewed 2 pull requests" } });
 const unsayable = automation({ name: "odd-hours", spec: { repository: "acme/api", pipeline: "default", schedule: "*/7 * * * *", timezone: "UTC", prompt: "Sweep." }, nextDue: inHours(1), editable: true });
-const manual = automation({ name: "triage", spec: { repository: "acme/api", pipeline: "default", harness: "codex", model: "gpt-5-codex", prompt: "Triage errors." }, editable: true });
+const manual = automation({ name: "triage", spec: { repository: "acme/api", pipeline: "default", options: { harness: "codex", model: "gpt-5-codex" }, prompt: "Triage errors." }, editable: true });
 
 function listOf(automations: Automation[], props: Partial<ComponentProps<typeof AutomationList>> = {}) {
   return markup(React.createElement(AutomationList, { automations, now, canRun: true, onRun() {}, onEdit() {}, onDelete() {}, ...props }));

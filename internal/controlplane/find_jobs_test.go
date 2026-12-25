@@ -75,7 +75,7 @@ func TestFindJobsByCommitNamesTheJobAndWhyItRan(t *testing.T) {
 	if len(job.Request) != foundRequestSize || !strings.HasPrefix(job.Request, "Retry the upload. ") {
 		t.Errorf("request has %d bytes, want it cut to %d", len(job.Request), foundRequestSize)
 	}
-	if len(job.Agents) != 2 || job.Agents[0].Model != "opus" || job.Agents[1].Harness != "codex" {
+	if len(job.Agents) != 2 || job.Agents[0].Options.GetModel() != "opus" || job.Agents[1].Options.GetHarness() != "codex" {
 		t.Errorf("agents = %v, want the builder and the reviewer once each", job.Agents)
 	}
 }

@@ -27,7 +27,7 @@ function StepAgent({ stepAgent, fileAgent }: { stepAgent: AgentRef; fileAgent: A
       <Code>factory/agents/{stepAgent.name}.md</Code>
       <AgentBadge agent={stepAgent} />
       {overridden && <Badge>Overridden</Badge>}
-      {overridden && fileAgent && <span className="text-sm text-text-secondary">File default: {harnessLabel(harnesses, fileAgent.harness)} {fileAgent.model ? <Code>{fileAgent.model}</Code> : "default model"}{agentOptions(fileAgent).map(option => `, ${option}`)}</span>}
+      {overridden && fileAgent && <span className="text-sm text-text-secondary">File default: {harnessLabel(harnesses, fileAgent.options?.harness)} {fileAgent.options?.model ? <Code>{fileAgent.options.model}</Code> : "default model"}{agentOptions(fileAgent.options).map(option => `, ${option}`)}</span>}
     </div>
     <FrontMatter text={agentFrontMatter(fileAgent)} />
     <Block title="Prompt">

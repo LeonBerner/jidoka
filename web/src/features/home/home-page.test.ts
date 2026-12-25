@@ -189,7 +189,7 @@ test("the composer starts a job with CreateJob and opens it, with ⌘ Enter as w
   await press(query("#home-prompt"), "Enter", { metaKey: true });
   await eventually(() => expect(window.location.hash).toBe("#/jobs/j_new"));
   const [started] = api.calls(JobService.method.createJob);
-  expect({ ...started.wire, key: typeof started.wire.key }).toMatchObject({ key: "string", repository: "acme/api", pipeline: "default", harness: "codex", model: "gpt-5-codex", prompt: "Add an index on invoices.customer_id" });
+  expect({ ...started.wire, key: typeof started.wire.key }).toMatchObject({ key: "string", repository: "acme/api", pipeline: "default", options: { harness: "codex", model: "gpt-5-codex" }, prompt: "Add an index on invoices.customer_id" });
 });
 
 test("Save as automation sends the composer's fields with CreateAutomation, under a name it suggests", async () => {

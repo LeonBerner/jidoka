@@ -437,18 +437,8 @@ type RunnerJob struct {
 	Action string `protobuf:"bytes,7,opt,name=action,proto3" json:"action,omitempty"`
 	// pipeline is the pipeline the job runs.
 	Pipeline string `protobuf:"bytes,8,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
-	// harness is the harness the job asked for in place of its pipeline's. It is
-	// empty when the pipeline's agents choose.
-	Harness string `protobuf:"bytes,9,opt,name=harness,proto3" json:"harness,omitempty"`
-	// model is the model the job asked for in place of its pipeline's. It is
-	// empty when the pipeline's agents choose.
-	Model string `protobuf:"bytes,10,opt,name=model,proto3" json:"model,omitempty"`
-	// effort is the effort the job asked for in place of its pipeline's. It is
-	// empty when the pipeline's agents choose.
-	Effort string `protobuf:"bytes,12,opt,name=effort,proto3" json:"effort,omitempty"`
-	// advisor is the advisor the job asked for in place of its pipeline's. It is
-	// empty when the pipeline's agents choose.
-	Advisor string `protobuf:"bytes,13,opt,name=advisor,proto3" json:"advisor,omitempty"`
+	// options are what the job asked for in place of its pipeline's.
+	Options *AgentOptions `protobuf:"bytes,14,opt,name=options,proto3" json:"options,omitempty"`
 	// agents are the agents the current step runs, from the factory as it is
 	// now. It is empty when step is empty or the pipeline no longer exists.
 	Agents        []*AgentRef `protobuf:"bytes,11,rep,name=agents,proto3" json:"agents,omitempty"`
@@ -542,32 +532,11 @@ func (x *RunnerJob) GetPipeline() string {
 	return ""
 }
 
-func (x *RunnerJob) GetHarness() string {
+func (x *RunnerJob) GetOptions() *AgentOptions {
 	if x != nil {
-		return x.Harness
+		return x.Options
 	}
-	return ""
-}
-
-func (x *RunnerJob) GetModel() string {
-	if x != nil {
-		return x.Model
-	}
-	return ""
-}
-
-func (x *RunnerJob) GetEffort() string {
-	if x != nil {
-		return x.Effort
-	}
-	return ""
-}
-
-func (x *RunnerJob) GetAdvisor() string {
-	if x != nil {
-		return x.Advisor
-	}
-	return ""
+	return nil
 }
 
 func (x *RunnerJob) GetAgents() []*AgentRef {
@@ -582,16 +551,8 @@ type AgentRef struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// name is the agent's name in the factory.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// harness is the agent harness that runs it, such as "claude".
-	Harness string `protobuf:"bytes,2,opt,name=harness,proto3" json:"harness,omitempty"`
-	// model is the model it runs. It is empty when the agent uses its harness's
-	// default.
-	Model string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
-	// effort is how hard its model thinks, such as "high". It is empty when the
-	// agent leaves it to its harness.
-	Effort string `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"`
-	// advisor is the model the agent may consult. It is empty when it has none.
-	Advisor       string `protobuf:"bytes,5,opt,name=advisor,proto3" json:"advisor,omitempty"`
+	// options are what the agent runs with.
+	Options       *AgentOptions `protobuf:"bytes,6,opt,name=options,proto3" json:"options,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -633,32 +594,11 @@ func (x *AgentRef) GetName() string {
 	return ""
 }
 
-func (x *AgentRef) GetHarness() string {
+func (x *AgentRef) GetOptions() *AgentOptions {
 	if x != nil {
-		return x.Harness
+		return x.Options
 	}
-	return ""
-}
-
-func (x *AgentRef) GetModel() string {
-	if x != nil {
-		return x.Model
-	}
-	return ""
-}
-
-func (x *AgentRef) GetEffort() string {
-	if x != nil {
-		return x.Effort
-	}
-	return ""
-}
-
-func (x *AgentRef) GetAdvisor() string {
-	if x != nil {
-		return x.Advisor
-	}
-	return ""
+	return nil
 }
 
 // RunQueue is the runs that no runner took yet.
@@ -892,7 +832,7 @@ var File_jidoka_v1_runners_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_runners_proto_rawDesc = "" +
 	"\n" +
-	"\x17jidoka/v1/runners.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\"\x14\n" +
+	"\x17jidoka/v1/runners.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x1djidoka/v1/agent_options.proto\"\x14\n" +
 	"\x12ListRunnersRequest\"\x9f\x01\n" +
 	"\x13ListRunnersResponse\x12+\n" +
 	"\arunners\x18\x01 \x03(\v2\x11.jidoka.v1.RunnerR\arunners\x12)\n" +
@@ -917,7 +857,7 @@ const file_jidoka_v1_runners_proto_rawDesc = "" +
 	"\vhidden_jobs\x18\n" +
 	" \x01(\x05R\n" +
 	"hiddenJobs\x12\x16\n" +
-	"\x06online\x18\v \x01(\bR\x06online\"\xa5\x03\n" +
+	"\x06online\x18\v \x01(\bR\x06online\"\xaf\x03\n" +
 	"\tRunnerJob\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x15\n" +
 	"\x06job_id\x18\x02 \x01(\tR\x05jobId\x12\x14\n" +
@@ -927,19 +867,14 @@ const file_jidoka_v1_runners_proto_rawDesc = "" +
 	"\x04step\x18\x05 \x01(\tR\x04step\x12B\n" +
 	"\x0fstep_started_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\rstepStartedAt\x12\x16\n" +
 	"\x06action\x18\a \x01(\tR\x06action\x12\x1a\n" +
-	"\bpipeline\x18\b \x01(\tR\bpipeline\x12\x18\n" +
-	"\aharness\x18\t \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\n" +
-	" \x01(\tR\x05model\x12\x16\n" +
-	"\x06effort\x18\f \x01(\tR\x06effort\x12\x18\n" +
-	"\aadvisor\x18\r \x01(\tR\aadvisor\x12+\n" +
-	"\x06agents\x18\v \x03(\v2\x13.jidoka.v1.AgentRefR\x06agents\"\x80\x01\n" +
+	"\bpipeline\x18\b \x01(\tR\bpipeline\x121\n" +
+	"\aoptions\x18\x0e \x01(\v2\x17.jidoka.v1.AgentOptionsR\aoptions\x12+\n" +
+	"\x06agents\x18\v \x03(\v2\x13.jidoka.v1.AgentRefR\x06agentsJ\x04\b\t\x10\n" +
+	"J\x04\b\n" +
+	"\x10\vJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eR\aharnessR\x05modelR\x06effortR\aadvisor\"\x8a\x01\n" +
 	"\bAgentRef\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
-	"\aharness\x18\x02 \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
-	"\x06effort\x18\x04 \x01(\tR\x06effort\x12\x18\n" +
-	"\aadvisor\x18\x05 \x01(\tR\aadvisor\"\x9c\x01\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x121\n" +
+	"\aoptions\x18\x06 \x01(\v2\x17.jidoka.v1.AgentOptionsR\aoptionsJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06R\aharnessR\x05modelR\x06effortR\aadvisor\"\x9c\x01\n" +
 	"\bRunQueue\x12\x18\n" +
 	"\awaiting\x18\x01 \x01(\x05R\awaiting\x12D\n" +
 	"\x10oldest_queued_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x0eoldestQueuedAt\x120\n" +
@@ -990,6 +925,7 @@ var file_jidoka_v1_runners_proto_goTypes = []any{
 	(*RemoveRunnerRequest)(nil),   // 9: jidoka.v1.RemoveRunnerRequest
 	(*RemoveRunnerResponse)(nil),  // 10: jidoka.v1.RemoveRunnerResponse
 	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
+	(*AgentOptions)(nil),          // 12: jidoka.v1.AgentOptions
 }
 var file_jidoka_v1_runners_proto_depIdxs = []int32{
 	4,  // 0: jidoka.v1.ListRunnersResponse.runners:type_name -> jidoka.v1.Runner
@@ -1000,19 +936,21 @@ var file_jidoka_v1_runners_proto_depIdxs = []int32{
 	0,  // 5: jidoka.v1.Runner.isolation:type_name -> jidoka.v1.Isolation
 	11, // 6: jidoka.v1.RunnerJob.started_at:type_name -> google.protobuf.Timestamp
 	11, // 7: jidoka.v1.RunnerJob.step_started_at:type_name -> google.protobuf.Timestamp
-	6,  // 8: jidoka.v1.RunnerJob.agents:type_name -> jidoka.v1.AgentRef
-	11, // 9: jidoka.v1.RunQueue.oldest_queued_at:type_name -> google.protobuf.Timestamp
-	8,  // 10: jidoka.v1.RunQueue.blocked:type_name -> jidoka.v1.BlockedRuns
-	0,  // 11: jidoka.v1.BlockedRuns.isolation:type_name -> jidoka.v1.Isolation
-	1,  // 12: jidoka.v1.RunnerService.ListRunners:input_type -> jidoka.v1.ListRunnersRequest
-	9,  // 13: jidoka.v1.RunnerService.RemoveRunner:input_type -> jidoka.v1.RemoveRunnerRequest
-	2,  // 14: jidoka.v1.RunnerService.ListRunners:output_type -> jidoka.v1.ListRunnersResponse
-	10, // 15: jidoka.v1.RunnerService.RemoveRunner:output_type -> jidoka.v1.RemoveRunnerResponse
-	14, // [14:16] is the sub-list for method output_type
-	12, // [12:14] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	12, // 8: jidoka.v1.RunnerJob.options:type_name -> jidoka.v1.AgentOptions
+	6,  // 9: jidoka.v1.RunnerJob.agents:type_name -> jidoka.v1.AgentRef
+	12, // 10: jidoka.v1.AgentRef.options:type_name -> jidoka.v1.AgentOptions
+	11, // 11: jidoka.v1.RunQueue.oldest_queued_at:type_name -> google.protobuf.Timestamp
+	8,  // 12: jidoka.v1.RunQueue.blocked:type_name -> jidoka.v1.BlockedRuns
+	0,  // 13: jidoka.v1.BlockedRuns.isolation:type_name -> jidoka.v1.Isolation
+	1,  // 14: jidoka.v1.RunnerService.ListRunners:input_type -> jidoka.v1.ListRunnersRequest
+	9,  // 15: jidoka.v1.RunnerService.RemoveRunner:input_type -> jidoka.v1.RemoveRunnerRequest
+	2,  // 16: jidoka.v1.RunnerService.ListRunners:output_type -> jidoka.v1.ListRunnersResponse
+	10, // 17: jidoka.v1.RunnerService.RemoveRunner:output_type -> jidoka.v1.RemoveRunnerResponse
+	16, // [16:18] is the sub-list for method output_type
+	14, // [14:16] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_runners_proto_init() }
@@ -1021,6 +959,7 @@ func file_jidoka_v1_runners_proto_init() {
 		return
 	}
 	file_jidoka_v1_access_proto_init()
+	file_jidoka_v1_agent_options_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

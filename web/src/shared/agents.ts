@@ -1,25 +1,25 @@
 import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
-import { fileKey, optionNames, type AgentOptions } from "./agent-options";
+import { fileKey, optionNames, readOptions, type AgentOptions } from "./agent-options";
 import { harnessLabel, type Harnesses } from "./harnesses";
 
-export type AgentChoice = Pick<AgentOptions, "harness" | "model"> & Partial<AgentOptions>;
+export type AgentChoice = { options?: Partial<AgentOptions> };
 
 const furtherOptions = optionNames.filter(name => name !== "harness" && name !== "model");
 
 const words = (name: string) => fileKey(name).replaceAll("_", " ");
 
-export function agentOptions(options: Partial<AgentOptions>): string[] {
+export function agentOptions(options: Partial<AgentOptions> = {}): string[] {
   return furtherOptions.flatMap(name => options[name] ? [name === "effort" ? options[name] : `${words(name)} ${options[name]}`] : []);
 }
 
-export function agentSummary(harnesses: Harnesses, agent: AgentChoice, unnamed = `${harnessLabel(harnesses, agent.harness)} default`): string {
-  return [agent.model || unnamed, ...agentOptions(agent)].join(" · ");
+export function agentSummary(harnesses: Harnesses, { options }: AgentChoice, unnamed = `${harnessLabel(harnesses, options?.harness)} default`): string {
+  return [options?.model || unnamed, ...agentOptions(options)].join(" · ");
 }
 
-export function agentTitle(harnesses: Harnesses, agent: AgentChoice & Pick<AgentRef, "name">): string {
-  return [`Agent ${agent.name}`, `on ${harnessLabel(harnesses, agent.harness)}`, `model ${agent.model || "the harness default"}`, ...furtherOptions.filter(name => agent[name]).map(name => `${words(name)} ${agent[name]}`)].join(", ");
+export function agentTitle(harnesses: Harnesses, { name, options = {} }: AgentChoice & Pick<AgentRef, "name">): string {
+  return [`Agent ${name}`, `on ${harnessLabel(harnesses, options.harness)}`, `model ${options.model || "the harness default"}`, ...furtherOptions.filter(option => options[option]).map(option => `${words(option)} ${options[option]}`)].join(", ");
 }
 
-export function agentKey(agent: AgentChoice & Pick<AgentRef, "name">): string {
-  return [agent.name, ...optionNames.map(name => agent[name])].join("\u0000");
+export function agentKey({ name, options }: AgentChoice & Pick<AgentRef, "name">): string {
+  return [name, ...Object.values(readOptions(options))].join("\u0000");
 }

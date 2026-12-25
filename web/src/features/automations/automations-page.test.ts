@@ -31,7 +31,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
     }),
     automation({
       name: "manual-codex-audit",
-      spec: { repository: "owner/api", pipeline: "default", harness: "codex", model: "gpt-5-codex", runsOn: ["gpu", "vpc"], prompt: "Audit outdated dependencies." },
+      spec: { repository: "owner/api", pipeline: "default", options: { harness: "codex", model: "gpt-5-codex" }, runsOn: ["gpu", "vpc"], prompt: "Audit outdated dependencies." },
       editable: true,
     }),
   ];
@@ -98,7 +98,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   await eventually(() => expect(wires(createAutomation).length).toBe(1));
   expect(wires(createAutomation)[0]).toStrictEqual({
     name: "quick-lint",
-    spec: { repository: "owner/app", pipeline: "default", harness: "codex", model: "gpt-5.3-codex", prompt: "Fix lint issues.", budget: { tokens: "300000" }, dailyBudget: { usd: 20 } },
+    spec: { repository: "owner/app", pipeline: "default", options: { harness: "codex", model: "gpt-5.3-codex" }, prompt: "Fix lint issues.", budget: { tokens: "300000" }, dailyBudget: { usd: 20 } },
   });
   await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(3));
 
@@ -132,8 +132,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
     name: "nightly-review",
     repository: "owner/api",
     pipeline: "neon",
-    harness: "codex",
-    model: "gpt-5-codex",
+    options: { harness: "codex", model: "gpt-5-codex" },
     prompt: "Focus only on security PRs.",
   });
   expect(window.location.hash).toBe("#/jobs/j_run_3");
@@ -145,7 +144,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
   await eventually(() => expect(wires(updateAutomation).length).toBe(1));
   expect(wires(updateAutomation)[0]).toStrictEqual({
     name: "manual-codex-audit",
-    spec: { repository: "owner/api", pipeline: "default", harness: "codex", model: "gpt-5-codex", prompt: "Audit outdated and vulnerable dependencies.", runsOn: ["gpu", "vpc"] },
+    spec: { repository: "owner/api", pipeline: "default", options: { harness: "codex", model: "gpt-5-codex" }, prompt: "Audit outdated and vulnerable dependencies.", runsOn: ["gpu", "vpc"] },
   });
 
   await click(query('button[aria-label="Delete manual-codex-audit"]'));

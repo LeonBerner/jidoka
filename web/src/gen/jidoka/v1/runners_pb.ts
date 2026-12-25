@@ -7,13 +7,15 @@ import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_jidoka_v1_access } from "./access_pb";
+import type { AgentOptions } from "./agent_options_pb";
+import { file_jidoka_v1_agent_options } from "./agent_options_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file jidoka/v1/runners.proto.
  */
 export const file_jidoka_v1_runners: GenFile = /*@__PURE__*/
-  fileDesc("ChdqaWRva2EvdjEvcnVubmVycy5wcm90bxIJamlkb2thLnYxIhQKEkxpc3RSdW5uZXJzUmVxdWVzdCKEAQoTTGlzdFJ1bm5lcnNSZXNwb25zZRIiCgdydW5uZXJzGAEgAygLMhEuamlkb2thLnYxLlJ1bm5lchIiCgVxdWV1ZRgCIAEoCzITLmppZG9rYS52MS5SdW5RdWV1ZRIlCgloYXJuZXNzZXMYAyADKAsyEi5qaWRva2EudjEuSGFybmVzcyJgCgdIYXJuZXNzEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHZWZmb3J0cxgDIAMoCRIPCgdhZHZpc29yGAQgASgIEhYKDm1vZGVsX2V4YW1wbGVzGAUgAygJIooCCgZSdW5uZXISDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJEhEKCWhhcm5lc3NlcxgDIAMoCRIOCgZsYWJlbHMYBCADKAkSDgoGcHJvYmVkGAUgASgIEg0KBXNsb3RzGAYgASgFEjAKDGxhc3RfY29udGFjdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoEam9icxgIIAMoCzIULmppZG9rYS52MS5SdW5uZXJKb2ISJwoJaXNvbGF0aW9uGAkgASgOMhQuamlkb2thLnYxLklzb2xhdGlvbhITCgtoaWRkZW5fam9icxgKIAEoBRIOCgZvbmxpbmUYCyABKAgitQIKCVJ1bm5lckpvYhIOCgZydW5faWQYASABKAkSDgoGam9iX2lkGAIgASgJEg0KBXRpdGxlGAMgASgJEi4KCnN0YXJ0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBHN0ZXAYBSABKAkSMwoPc3RlcF9zdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZhY3Rpb24YByABKAkSEAoIcGlwZWxpbmUYCCABKAkSDwoHaGFybmVzcxgJIAEoCRINCgVtb2RlbBgKIAEoCRIOCgZlZmZvcnQYDCABKAkSDwoHYWR2aXNvchgNIAEoCRIjCgZhZ2VudHMYCyADKAsyEy5qaWRva2EudjEuQWdlbnRSZWYiWQoIQWdlbnRSZWYSDAoEbmFtZRgBIAEoCRIPCgdoYXJuZXNzGAIgASgJEg0KBW1vZGVsGAMgASgJEg4KBmVmZm9ydBgEIAEoCRIPCgdhZHZpc29yGAUgASgJInoKCFJ1blF1ZXVlEg8KB3dhaXRpbmcYASABKAUSNAoQb2xkZXN0X3F1ZXVlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoHYmxvY2tlZBgDIAMoCzIWLmppZG9rYS52MS5CbG9ja2VkUnVucyJqCgtCbG9ja2VkUnVucxIRCgloYXJuZXNzZXMYASADKAkSDgoGbGFiZWxzGAIgAygJEg8KB3dhaXRpbmcYAyABKAUSJwoJaXNvbGF0aW9uGAQgASgOMhQuamlkb2thLnYxLklzb2xhdGlvbiIjChNSZW1vdmVSdW5uZXJSZXF1ZXN0EgwKBG5hbWUYASABKAkiFgoUUmVtb3ZlUnVubmVyUmVzcG9uc2UqlwEKCUlzb2xhdGlvbhIZChVJU09MQVRJT05fVU5TUEVDSUZJRUQQABISCg5JU09MQVRJT05fTk9ORRABEhUKEUlTT0xBVElPTl9QUk9DRVNTEAISFwoTSVNPTEFUSU9OX0NPTlRBSU5FUhADEhQKEElTT0xBVElPTl9HVklTT1IQBBIVChFJU09MQVRJT05fTUlDUk9WTRAFMsUBCg1SdW5uZXJTZXJ2aWNlElkKC0xpc3RSdW5uZXJzEh0uamlkb2thLnYxLkxpc3RSdW5uZXJzUmVxdWVzdBoeLmppZG9rYS52MS5MaXN0UnVubmVyc1Jlc3BvbnNlIguQAgGItRgCmLUYAxJZCgxSZW1vdmVSdW5uZXISHi5qaWRva2EudjEuUmVtb3ZlUnVubmVyUmVxdWVzdBofLmppZG9rYS52MS5SZW1vdmVSdW5uZXJSZXNwb25zZSIIiLUYBJi1GAFCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_jidoka_v1_access]);
+  fileDesc("ChdqaWRva2EvdjEvcnVubmVycy5wcm90bxIJamlkb2thLnYxIhQKEkxpc3RSdW5uZXJzUmVxdWVzdCKEAQoTTGlzdFJ1bm5lcnNSZXNwb25zZRIiCgdydW5uZXJzGAEgAygLMhEuamlkb2thLnYxLlJ1bm5lchIiCgVxdWV1ZRgCIAEoCzITLmppZG9rYS52MS5SdW5RdWV1ZRIlCgloYXJuZXNzZXMYAyADKAsyEi5qaWRva2EudjEuSGFybmVzcyJgCgdIYXJuZXNzEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSDwoHZWZmb3J0cxgDIAMoCRIPCgdhZHZpc29yGAQgASgIEhYKDm1vZGVsX2V4YW1wbGVzGAUgAygJIooCCgZSdW5uZXISDAoEbmFtZRgBIAEoCRIMCgRraW5kGAIgASgJEhEKCWhhcm5lc3NlcxgDIAMoCRIOCgZsYWJlbHMYBCADKAkSDgoGcHJvYmVkGAUgASgIEg0KBXNsb3RzGAYgASgFEjAKDGxhc3RfY29udGFjdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASIgoEam9icxgIIAMoCzIULmppZG9rYS52MS5SdW5uZXJKb2ISJwoJaXNvbGF0aW9uGAkgASgOMhQuamlkb2thLnYxLklzb2xhdGlvbhITCgtoaWRkZW5fam9icxgKIAEoBRIOCgZvbmxpbmUYCyABKAgi1wIKCVJ1bm5lckpvYhIOCgZydW5faWQYASABKAkSDgoGam9iX2lkGAIgASgJEg0KBXRpdGxlGAMgASgJEi4KCnN0YXJ0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBHN0ZXAYBSABKAkSMwoPc3RlcF9zdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZhY3Rpb24YByABKAkSEAoIcGlwZWxpbmUYCCABKAkSKAoHb3B0aW9ucxgOIAEoCzIXLmppZG9rYS52MS5BZ2VudE9wdGlvbnMSIwoGYWdlbnRzGAsgAygLMhMuamlkb2thLnYxLkFnZW50UmVmSgQICRAKSgQIChALSgQIDBANSgQIDRAOUgdoYXJuZXNzUgVtb2RlbFIGZWZmb3J0UgdhZHZpc29yInsKCEFnZW50UmVmEgwKBG5hbWUYASABKAkSKAoHb3B0aW9ucxgGIAEoCzIXLmppZG9rYS52MS5BZ2VudE9wdGlvbnNKBAgCEANKBAgDEARKBAgEEAVKBAgFEAZSB2hhcm5lc3NSBW1vZGVsUgZlZmZvcnRSB2Fkdmlzb3IiegoIUnVuUXVldWUSDwoHd2FpdGluZxgBIAEoBRI0ChBvbGRlc3RfcXVldWVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBInCgdibG9ja2VkGAMgAygLMhYuamlkb2thLnYxLkJsb2NrZWRSdW5zImoKC0Jsb2NrZWRSdW5zEhEKCWhhcm5lc3NlcxgBIAMoCRIOCgZsYWJlbHMYAiADKAkSDwoHd2FpdGluZxgDIAEoBRInCglpc29sYXRpb24YBCABKA4yFC5qaWRva2EudjEuSXNvbGF0aW9uIiMKE1JlbW92ZVJ1bm5lclJlcXVlc3QSDAoEbmFtZRgBIAEoCSIWChRSZW1vdmVSdW5uZXJSZXNwb25zZSqXAQoJSXNvbGF0aW9uEhkKFUlTT0xBVElPTl9VTlNQRUNJRklFRBAAEhIKDklTT0xBVElPTl9OT05FEAESFQoRSVNPTEFUSU9OX1BST0NFU1MQAhIXChNJU09MQVRJT05fQ09OVEFJTkVSEAMSFAoQSVNPTEFUSU9OX0dWSVNPUhAEEhUKEUlTT0xBVElPTl9NSUNST1ZNEAUyxQEKDVJ1bm5lclNlcnZpY2USWQoLTGlzdFJ1bm5lcnMSHS5qaWRva2EudjEuTGlzdFJ1bm5lcnNSZXF1ZXN0Gh4uamlkb2thLnYxLkxpc3RSdW5uZXJzUmVzcG9uc2UiC5ACAYi1GAKYtRgDElkKDFJlbW92ZVJ1bm5lchIeLmppZG9rYS52MS5SZW1vdmVSdW5uZXJSZXF1ZXN0Gh8uamlkb2thLnYxLlJlbW92ZVJ1bm5lclJlc3BvbnNlIgiItRgEmLUYAUI1WjNnaXRodWIuY29tL0xlb25CZXJuZXIvamlkb2thL2FwaS9qaWRva2EvdjE7amlkb2thdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_jidoka_v1_access, file_jidoka_v1_agent_options]);
 
 /**
  * @generated from message jidoka.v1.ListRunnersRequest
@@ -274,36 +276,11 @@ export type RunnerJob = Message<"jidoka.v1.RunnerJob"> & {
   pipeline: string;
 
   /**
-   * harness is the harness the job asked for in place of its pipeline's. It is
-   * empty when the pipeline's agents choose.
+   * options are what the job asked for in place of its pipeline's.
    *
-   * @generated from field: string harness = 9;
+   * @generated from field: jidoka.v1.AgentOptions options = 14;
    */
-  harness: string;
-
-  /**
-   * model is the model the job asked for in place of its pipeline's. It is
-   * empty when the pipeline's agents choose.
-   *
-   * @generated from field: string model = 10;
-   */
-  model: string;
-
-  /**
-   * effort is the effort the job asked for in place of its pipeline's. It is
-   * empty when the pipeline's agents choose.
-   *
-   * @generated from field: string effort = 12;
-   */
-  effort: string;
-
-  /**
-   * advisor is the advisor the job asked for in place of its pipeline's. It is
-   * empty when the pipeline's agents choose.
-   *
-   * @generated from field: string advisor = 13;
-   */
-  advisor: string;
+  options?: AgentOptions | undefined;
 
   /**
    * agents are the agents the current step runs, from the factory as it is
@@ -335,34 +312,11 @@ export type AgentRef = Message<"jidoka.v1.AgentRef"> & {
   name: string;
 
   /**
-   * harness is the agent harness that runs it, such as "claude".
+   * options are what the agent runs with.
    *
-   * @generated from field: string harness = 2;
+   * @generated from field: jidoka.v1.AgentOptions options = 6;
    */
-  harness: string;
-
-  /**
-   * model is the model it runs. It is empty when the agent uses its harness's
-   * default.
-   *
-   * @generated from field: string model = 3;
-   */
-  model: string;
-
-  /**
-   * effort is how hard its model thinks, such as "high". It is empty when the
-   * agent leaves it to its harness.
-   *
-   * @generated from field: string effort = 4;
-   */
-  effort: string;
-
-  /**
-   * advisor is the model the agent may consult. It is empty when it has none.
-   *
-   * @generated from field: string advisor = 5;
-   */
-  advisor: string;
+  options?: AgentOptions | undefined;
 };
 
 /**

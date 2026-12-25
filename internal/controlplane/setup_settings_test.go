@@ -267,17 +267,17 @@ func TestListAgentsReturnsFrontMatterPromptAndUses(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Factory: loaded})
 	want := []*jidokav1.Agent{
 		{
-			Name: "implement", Harness: "claude", Model: "opus", Prompt: "Implement the request.",
+			Name: "implement", Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus")}, Prompt: "Implement the request.",
 			Uses: []*jidokav1.AgentUse{
-				{Pipeline: "default", Step: "implement", Harness: "claude", Model: "opus"},
-				{Pipeline: "quick", Step: "implement", Harness: "agy", Model: "gemini-4-neon-high"},
+				{Pipeline: "default", Step: "implement", Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus")}},
+				{Pipeline: "quick", Step: "implement", Options: &jidokav1.AgentOptions{Harness: new("agy"), Model: new("gemini-4-neon-high")}},
 			},
 		},
 		{
-			Name: "review", Harness: "codex", Command: "/opt/codex", Prompt: "Review the diff.",
-			Uses: []*jidokav1.AgentUse{{Pipeline: "default", Step: "review", Harness: "codex"}},
+			Name: "review", Options: &jidokav1.AgentOptions{Harness: new("codex")}, Command: "/opt/codex", Prompt: "Review the diff.",
+			Uses: []*jidokav1.AgentUse{{Pipeline: "default", Step: "review", Options: &jidokav1.AgentOptions{Harness: new("codex")}}},
 		},
-		{Name: "unused", Harness: "pi", Prompt: "Unused instructions."},
+		{Name: "unused", Options: &jidokav1.AgentOptions{Harness: new("pi")}, Prompt: "Unused instructions."},
 	}
 	sameMessages(t, want, planetest.Must(t, p.Operator.Agents.ListAgents, &jidokav1.ListAgentsRequest{}).Agents)
 }

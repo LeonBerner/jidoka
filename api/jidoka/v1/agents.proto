@@ -3,6 +3,7 @@ syntax = "proto3";
 package jidoka.v1;
 
 import "jidoka/v1/access.proto";
+import "jidoka/v1/agent_options.proto";
 
 option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
 
@@ -29,18 +30,12 @@ message ListAgentsResponse {
 
 // Agent is one agent file: its front matter, its prompt, and where it runs.
 message Agent {
+  reserved 2, 3, 7, 8;
+  reserved "harness", "model", "effort", "advisor";
   // name identifies the agent. It is the file's name.
   string name = 1;
-  // harness is the agent harness that runs it, such as "claude".
-  string harness = 2;
-  // model is the model it runs. It is empty when the agent uses its harness's
-  // default.
-  string model = 3;
-  // effort is how hard its model thinks, such as "high". It is empty when the
-  // agent leaves it to its harness.
-  string effort = 7;
-  // advisor is the model the agent may consult. It is empty when it has none.
-  string advisor = 8;
+  // options are what the front matter sets for the agent.
+  AgentOptions options = 9;
   // command is the program the harness runs in place of its own. It is empty
   // when the agent sets none.
   string command = 4;
@@ -54,18 +49,11 @@ message Agent {
 // AgentUse is one pipeline step that runs an agent, with the harness and model
 // it runs the agent on after any pipeline or step overrides.
 message AgentUse {
+  reserved 3, 4, 5, 6;
+  reserved "harness", "model", "effort", "advisor";
   // pipeline is the pipeline that has the step.
   string pipeline = 1;
   string step = 2;
-  // harness is the harness the step runs the agent on.
-  string harness = 3;
-  // model is the model the step runs. It is empty when the harness's default
-  // runs.
-  string model = 4;
-  // effort is how hard the step's model thinks, such as "high". It is empty when
-  // the harness chooses.
-  string effort = 5;
-  // advisor is the model the agent may consult in the step. It is empty when it
-  // has none.
-  string advisor = 6;
+  // options are what the step runs the agent with.
+  AgentOptions options = 7;
 }

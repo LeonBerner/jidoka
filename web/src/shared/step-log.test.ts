@@ -127,15 +127,15 @@ test("a running step counts up from when it started, and an ended one shows how 
 });
 
 test("a run's steps name their agents, from the run once it ran and the pipeline before", () => {
-  const review = { name: "review", harness: "agy", model: "gemini-4-neon-high" };
-  const implement = { name: "implement", harness: "claude" };
+  const review = { name: "review", options: { harness: "agy", model: "gemini-4-neon-high" } };
+  const implement = { name: "implement", options: { harness: "claude", model: "" } };
   const planned = [pipelineStep({ name: "checkout" }), pipelineStep({ name: "implement", agents: [implement] }), pipelineStep({ name: "review", agents: [review] })];
-  const agents = (views: RunView[]) => views[0].steps.map(each => (each.agents ?? []).map(({ name, harness, model }) => ({ name, harness, model })));
-  const withModel = { ...implement, model: "opus" };
+  const agents = (views: RunView[]) => views[0].steps.map(each => (each.agents ?? []).map(({ name, options }) => ({ name, options: { harness: options?.harness, model: options?.model } })));
+  const withModel = { ...implement, options: { harness: "claude", model: "opus" } };
 
   const going = run({ id: "run_1", state: RunState.RUNNING });
   const events = { run_1: [started("implement")] };
-  expect(agents(runViews([going], events, { planned })), "while it goes, the pipeline's").toStrictEqual([[], [{ ...implement, model: "" }], [{ ...review }]]);
+  expect(agents(runViews([going], events, { planned })), "while it goes, the pipeline's").toStrictEqual([[], [{ ...implement }], [{ ...review }]]);
 
   const ran = run({ id: "run_1", state: RunState.SUCCEEDED, steps: [result("checkout", StepState.SUCCEEDED), result("implement", StepState.SUCCEEDED, { agents: [withModel] }), result("review", StepState.SKIPPED)] });
   expect(agents(runViews([ran], {}, { planned })), "once it ran, its own, and the pipeline's for a step it skipped").toStrictEqual([[], [{ ...withModel }], [{ ...review }]]);

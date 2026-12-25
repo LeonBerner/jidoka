@@ -9,10 +9,10 @@ const jobs = [
   job({ id: "j_gate", state: JobState.WAITING, gate: { step: "deploy", waitingSince: at(90) }, repository: "acme/api", pipeline: "deploy", source: "api", createdBy: "deploy-bot", updatedAt: at(5) }),
   job({ id: "j_failed_old", state: JobState.FAILED, repository: "acme/api", pipeline: "default", source: "web", createdBy: "maya", updatedAt: at(300) }),
   job({ id: "j_failed_new", state: JobState.FAILED, repository: "acme/web", pipeline: "nightly", source: "schedule", createdBy: "nightly", updatedAt: at(30) }),
-  job({ id: "j_queued", state: JobState.QUEUED, repository: "acme/web", pipeline: "default", source: "web", createdBy: "maya", harness: "codex", createdAt: at(50), updatedAt: at(50) }),
+  job({ id: "j_queued", state: JobState.QUEUED, repository: "acme/web", pipeline: "default", source: "web", createdBy: "maya", options: { harness: "codex" }, createdAt: at(50), updatedAt: at(50) }),
   job({ id: "j_ci", state: JobState.PR_READY, pullRequest: { number: 8, waitsForChecks: true }, repository: "acme/api", pipeline: "default", source: "linear", createdBy: "priya", createdAt: at(40), updatedAt: at(2) }),
   job({ id: "j_running_new", state: JobState.RUNNING, repository: "acme/api", pipeline: "default", source: "web", createdBy: "maya", createdAt: at(10), updatedAt: at(1) }),
-  job({ id: "j_running_old", state: JobState.RUNNING, repository: "acme/api", pipeline: "default", source: "api", createdBy: "deploy-bot", harness: "claude", createdAt: at(20), updatedAt: at(1) }),
+  job({ id: "j_running_old", state: JobState.RUNNING, repository: "acme/api", pipeline: "default", source: "api", createdBy: "deploy-bot", options: { harness: "claude" }, createdAt: at(20), updatedAt: at(1) }),
   job({ id: "j_done", state: JobState.DONE, repository: "acme/web", pipeline: "default", source: "schedule", createdBy: "weekly-deps", updatedAt: at(120) }),
   job({ id: "j_cancelled", state: JobState.CANCELLED, repository: "acme/api", pipeline: "default", source: "api", createdBy: "maya", updatedAt: at(20) }),
 ];

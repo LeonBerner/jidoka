@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 	"go.yaml.in/yaml/v3"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
@@ -40,10 +41,10 @@ func automationFile(t *testing.T, spec *jidokav1.AutomationSpec) string {
 	set("pipeline", spec.Pipeline)
 	set("schedule", spec.Schedule)
 	set("timezone", spec.Timezone)
-	set("harness", spec.Harness)
-	set("model", spec.Model)
-	set("effort", spec.Effort)
-	set("advisor", spec.Advisor)
+	spec.Options.ProtoReflect().Range(func(option protoreflect.FieldDescriptor, value protoreflect.Value) bool {
+		set(string(option.Name()), value.String())
+		return true
+	})
 	budget("budget", spec.Budget)
 	budget("daily_budget", spec.DailyBudget)
 	if spec.RunsOn != nil {
@@ -81,13 +82,15 @@ func TestAFileAndTheAPITakeTheSameAutomations(t *testing.T) {
 	}
 	everyField := &jidokav1.AutomationSpec{
 		Repository: planetest.Repository, BaseBranch: "release/1.2", Pipeline: "deploy", Prompt: "Deploy it.", Schedule: "0 9 * * mon-fri", Timezone: "Europe/Berlin",
-		Harness: "claude", Model: "opus", Effort: "high", Advisor: "fable", RunsOn: []string{"gpu", "linux"}, Inputs: map[string]string{"environment": "staging"},
+		Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus"), Effort: new("high"), Advisor: new("fable")}, RunsOn: []string{"gpu", "linux"}, Inputs: map[string]string{"environment": "staging"},
 		Budget: &jidokav1.Budget{Tokens: new(int64(300_000))}, DailyBudget: &jidokav1.Budget{Usd: new(20.0)},
 	}
-	fields := everyField.ProtoReflect().Descriptor().Fields()
-	for i := range fields.Len() {
-		if field := fields.Get(i); !everyField.ProtoReflect().Has(field) {
-			t.Fatalf("the case of every field does not set %s", field.Name())
+	for _, message := range []proto.Message{everyField, everyField.Options} {
+		fields := message.ProtoReflect().Descriptor().Fields()
+		for i := range fields.Len() {
+			if field := fields.Get(i); !message.ProtoReflect().Has(field) {
+				t.Fatalf("the case of every field does not set %s", field.Name())
+			}
 		}
 	}
 
@@ -100,7 +103,8 @@ func TestAFileAndTheAPITakeTheSameAutomations(t *testing.T) {
 		{"the least", "a", func(*jidokav1.AutomationSpec) {}, ""},
 		{"every field", "b", func(spec *jidokav1.AutomationSpec) { proto.Merge(spec, everyField); spec.Prompt = "Deploy it." }, ""},
 		{"spaces around words", "c", func(spec *jidokav1.AutomationSpec) {
-			spec.Pipeline, spec.Prompt, spec.Harness, spec.Model, spec.Effort = " default ", "\n  Work. \n", " codex ", " gpt-5-codex ", " ultra "
+			spec.Pipeline, spec.Prompt = " default ", "\n  Work. \n"
+			spec.Options = &jidokav1.AgentOptions{Harness: new(" codex "), Model: new(" gpt-5-codex "), Effort: new(" ultra ")}
 			spec.Schedule, spec.Timezone = "  0  9 * * *", " UTC "
 		}, ""},
 		{"labels in no form", "d", func(spec *jidokav1.AutomationSpec) { spec.RunsOn = []string{" GPU ", "linux", "gpu"} }, ""},
@@ -121,12 +125,16 @@ func TestAFileAndTheAPITakeTheSameAutomations(t *testing.T) {
 		{"no pipeline", "x", func(spec *jidokav1.AutomationSpec) { spec.Pipeline = " " }, "repo and pipeline are required"},
 		{"an unknown pipeline", "x", func(spec *jidokav1.AutomationSpec) { spec.Pipeline = "ghost" }, `pipeline "ghost" does not exist`},
 		{"no prompt", "x", func(spec *jidokav1.AutomationSpec) { spec.Prompt = " \n" }, "prompt is empty"},
-		{"an unknown harness", "x", func(spec *jidokav1.AutomationSpec) { spec.Harness = "gemini" }, "harness must be one of"},
-		{"a harness that needs a command", "x", func(spec *jidokav1.AutomationSpec) { spec.Harness = "acp" }, "cannot switch to acp"},
-		{"a model that is a flag", "x", func(spec *jidokav1.AutomationSpec) { spec.Model = "--yolo" }, "model must be"},
-		{"an effort that the harness does not take", "x", func(spec *jidokav1.AutomationSpec) { spec.Harness, spec.Effort = "claude", "ultra" }, "effort on harness claude"},
-		{"an effort that the pipeline's agent does not take", "x", func(spec *jidokav1.AutomationSpec) { spec.Effort = "ultra" }, "effort on harness claude"},
-		{"an advisor for a harness without one", "x", func(spec *jidokav1.AutomationSpec) { spec.Harness, spec.Advisor = "codex", "opus" }, "no advisor setting"},
+		{"an unknown harness", "x", func(spec *jidokav1.AutomationSpec) { spec.Options = &jidokav1.AgentOptions{Harness: new("gemini")} }, "harness must be one of"},
+		{"a harness that needs a command", "x", func(spec *jidokav1.AutomationSpec) { spec.Options = &jidokav1.AgentOptions{Harness: new("acp")} }, "cannot switch to acp"},
+		{"a model that is a flag", "x", func(spec *jidokav1.AutomationSpec) { spec.Options = &jidokav1.AgentOptions{Model: new("--yolo")} }, "model must be"},
+		{"an effort that the harness does not take", "x", func(spec *jidokav1.AutomationSpec) {
+			spec.Options = &jidokav1.AgentOptions{Harness: new("claude"), Effort: new("ultra")}
+		}, "effort on harness claude"},
+		{"an effort that the pipeline's agent does not take", "x", func(spec *jidokav1.AutomationSpec) { spec.Options = &jidokav1.AgentOptions{Effort: new("ultra")} }, "effort on harness claude"},
+		{"an advisor for a harness without one", "x", func(spec *jidokav1.AutomationSpec) {
+			spec.Options = &jidokav1.AgentOptions{Harness: new("codex"), Advisor: new("opus")}
+		}, "no advisor setting"},
 		{"a label with a space", "x", func(spec *jidokav1.AutomationSpec) { spec.RunsOn = []string{"big gpu"} }, "runs_on: invalid label"},
 		{"no value for a required input", "x", func(spec *jidokav1.AutomationSpec) { spec.Pipeline = "deploy" }, "missing required vars: environment"},
 		{"an input that the pipeline does not have", "x", func(spec *jidokav1.AutomationSpec) { spec.Inputs = map[string]string{"bogus": "1"} }, "unknown vars: bogus"},

@@ -14,7 +14,7 @@ export function formFromAutomation(automation: Automation | null | undefined): A
     repository: spec?.repository ?? "",
     baseBranch: spec?.baseBranch ?? "",
     pipeline: spec?.pipeline ?? "",
-    options: readOptions(spec),
+    options: readOptions(spec?.options),
     schedule: spec?.schedule ?? "",
     timezone: spec?.timezone || "UTC",
     inputs: { ...spec?.inputs },

@@ -12,8 +12,8 @@ export function AgentBadge({ agent, step = "", compact = false }: {
 }) {
   const harnesses = useHarnesses();
   const title = agentTitle(harnesses, agent);
-  return <Badge data-agent-badge data-harness={agent.harness} title={title}>
-    <HarnessMark harness={agent.harness} className="text-text-primary" />
+  return <Badge data-agent-badge data-harness={agent.options?.harness} title={title}>
+    <HarnessMark harness={agent.options?.harness} className="text-text-primary" />
     {agent.name !== step && <span className="text-text-primary">{agent.name}</span>}
     <span className="min-w-0 truncate font-mono font-normal">{compact ? agentSummary(harnesses, agent, "default") : agentSummary(harnesses, agent)}</span>
     <span className="sr-only">{title}</span>

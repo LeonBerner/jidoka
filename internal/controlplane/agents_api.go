@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 )
@@ -22,11 +23,8 @@ func (a agentAPI) ListAgents(context.Context, *connect.Request[jidokav1.ListAgen
 	for _, pipeline := range pipelineMessages(loaded) {
 		for _, step := range pipeline.Steps {
 			for _, agent := range step.Agents {
-				use := &jidokav1.AgentUse{Pipeline: pipeline.Name, Step: step.Name, Harness: agent.Harness, Model: agent.Model, Effort: agent.Effort, Advisor: agent.Advisor}
-				if !slices.ContainsFunc(uses[agent.Name], func(seen *jidokav1.AgentUse) bool {
-					return seen.Pipeline == use.Pipeline && seen.Step == use.Step && seen.Harness == use.Harness && seen.Model == use.Model &&
-						seen.Effort == use.Effort && seen.Advisor == use.Advisor
-				}) {
+				use := &jidokav1.AgentUse{Pipeline: pipeline.Name, Step: step.Name, Options: agent.Options}
+				if !slices.ContainsFunc(uses[agent.Name], func(seen *jidokav1.AgentUse) bool { return proto.Equal(seen, use) }) {
 					uses[agent.Name] = append(uses[agent.Name], use)
 				}
 			}
@@ -35,10 +33,7 @@ func (a agentAPI) ListAgents(context.Context, *connect.Request[jidokav1.ListAgen
 	for name, agent := range loaded.Agents {
 		response.Agents = append(response.Agents, &jidokav1.Agent{
 			Name:    name,
-			Harness: agent.Harness,
-			Model:   agent.Model,
-			Effort:  agent.Effort,
-			Advisor: agent.Advisor,
+			Options: optionsToAPI(agent.AgentOptions),
 			Command: agent.Program,
 			Prompt:  agent.Prompt,
 			Uses:    uses[name],

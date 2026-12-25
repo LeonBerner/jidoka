@@ -30,20 +30,8 @@ var Tools = []Tool{
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
-		"advisor": {
-			"description": "advisor is the model an agent may consult, in place of the pipeline's. Only the claude harness takes one. It is empty when the pipeline's agents choose.",
-			"type": "string"
-		},
 		"base_branch": {
 			"description": "base_branch is the branch the pull request is based on. It is empty for the repository's default branch.",
-			"type": "string"
-		},
-		"effort": {
-			"description": "effort is how hard the model thinks, in place of the pipeline's, such as \"high\". The harness says which levels it takes. It is empty when the pipeline's agents choose.",
-			"type": "string"
-		},
-		"harness": {
-			"description": "harness is the agent harness to run in place of the pipeline's. It is empty when the pipeline's agents choose.",
 			"type": "string"
 		},
 		"inputs": {
@@ -61,9 +49,28 @@ var Tools = []Tool{
 			"description": "key identifies this request. A retry can have the same key and the same kind of work (a prompt, or an issue_number). Such a retry gets the same job instead of starting a second one. It is required, and at most 200 bytes.",
 			"type": "string"
 		},
-		"model": {
-			"description": "model is the model to run in place of the pipeline's. It is empty when the pipeline's agents choose.",
-			"type": "string"
+		"options": {
+			"additionalProperties": false,
+			"description": "options replace those of the pipeline.",
+			"properties": {
+				"advisor": {
+					"description": "advisor is the model that the agent may consult. Only the claude harness takes one.",
+					"type": "string"
+				},
+				"effort": {
+					"description": "effort is how hard the model thinks, such as \"high\". The harness says which levels it takes.",
+					"type": "string"
+				},
+				"harness": {
+					"description": "harness is the agent harness that runs the agent, such as \"claude\". The other options belong to it, so another harness clears them.",
+					"type": "string"
+				},
+				"model": {
+					"description": "model is the model that the agent runs.",
+					"type": "string"
+				}
+			},
+			"type": "object"
 		},
 		"pipeline": {
 			"description": "pipeline is the pipeline to run. It is empty for the default pipeline.",
@@ -257,18 +264,6 @@ var Tools = []Tool{
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
-		"advisor": {
-			"description": "advisor is the model an agent may consult. Only the claude harness takes one.",
-			"type": "string"
-		},
-		"effort": {
-			"description": "effort is how hard the model thinks, such as \"high\".",
-			"type": "string"
-		},
-		"harness": {
-			"description": "harness is the agent harness to run. A harness other than the first job's also clears the first job's model, effort and advisor, because they belong to its harness.",
-			"type": "string"
-		},
 		"job_id": {
 			"description": "job_id names the job to fork.",
 			"type": "string"
@@ -277,9 +272,28 @@ var Tools = []Tool{
 			"description": "key identifies this request, as in CreateJobRequest. A retry with the same job and key gets the same new job. It is required, and at most 200 bytes.",
 			"type": "string"
 		},
-		"model": {
-			"description": "model is the model to run.",
-			"type": "string"
+		"options": {
+			"additionalProperties": false,
+			"description": "options replace those of the first job. An option that is not set, or is an empty string, keeps what the first job has. Another harness clears the options that the request does not set.",
+			"properties": {
+				"advisor": {
+					"description": "advisor is the model that the agent may consult. Only the claude harness takes one.",
+					"type": "string"
+				},
+				"effort": {
+					"description": "effort is how hard the model thinks, such as \"high\". The harness says which levels it takes.",
+					"type": "string"
+				},
+				"harness": {
+					"description": "harness is the agent harness that runs the agent, such as \"claude\". The other options belong to it, so another harness clears them.",
+					"type": "string"
+				},
+				"model": {
+					"description": "model is the model that the agent runs.",
+					"type": "string"
+				}
+			},
+			"type": "object"
 		},
 		"prompt": {
 			"description": "prompt tells the agents what to do, in place of the first job's request.",
@@ -453,20 +467,8 @@ var Tools = []Tool{
 		InputSchema: json.RawMessage(`{
 	"additionalProperties": false,
 	"properties": {
-		"advisor": {
-			"description": "advisor replaces the automation's advisor. An empty string lets the pipeline's agents choose.",
-			"type": "string"
-		},
 		"base_branch": {
 			"description": "base_branch replaces the branch the pull request is based on. An empty string is the repository's default branch.",
-			"type": "string"
-		},
-		"effort": {
-			"description": "effort replaces the automation's effort. An empty string lets the pipeline's agents choose.",
-			"type": "string"
-		},
-		"harness": {
-			"description": "harness replaces the automation's harness. An empty string lets the pipeline's agents choose.",
 			"type": "string"
 		},
 		"inputs": {
@@ -483,12 +485,31 @@ var Tools = []Tool{
 			},
 			"type": "object"
 		},
-		"model": {
-			"description": "model replaces the automation's model. An empty string lets the pipeline's agents choose.",
-			"type": "string"
-		},
 		"name": {
 			"type": "string"
+		},
+		"options": {
+			"additionalProperties": false,
+			"description": "options replace those of the automation. An option that is not set keeps what the automation says, and an empty string clears it. Another harness clears the options that the request does not set.",
+			"properties": {
+				"advisor": {
+					"description": "advisor is the model that the agent may consult. Only the claude harness takes one.",
+					"type": "string"
+				},
+				"effort": {
+					"description": "effort is how hard the model thinks, such as \"high\". The harness says which levels it takes.",
+					"type": "string"
+				},
+				"harness": {
+					"description": "harness is the agent harness that runs the agent, such as \"claude\". The other options belong to it, so another harness clears them.",
+					"type": "string"
+				},
+				"model": {
+					"description": "model is the model that the agent runs.",
+					"type": "string"
+				}
+			},
+			"type": "object"
 		},
 		"pipeline": {
 			"description": "pipeline replaces the automation's pipeline. It must exist.",

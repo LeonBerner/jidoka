@@ -108,16 +108,8 @@ type Agent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// name identifies the agent. It is the file's name.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// harness is the agent harness that runs it, such as "claude".
-	Harness string `protobuf:"bytes,2,opt,name=harness,proto3" json:"harness,omitempty"`
-	// model is the model it runs. It is empty when the agent uses its harness's
-	// default.
-	Model string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
-	// effort is how hard its model thinks, such as "high". It is empty when the
-	// agent leaves it to its harness.
-	Effort string `protobuf:"bytes,7,opt,name=effort,proto3" json:"effort,omitempty"`
-	// advisor is the model the agent may consult. It is empty when it has none.
-	Advisor string `protobuf:"bytes,8,opt,name=advisor,proto3" json:"advisor,omitempty"`
+	// options are what the front matter sets for the agent.
+	Options *AgentOptions `protobuf:"bytes,9,opt,name=options,proto3" json:"options,omitempty"`
 	// command is the program the harness runs in place of its own. It is empty
 	// when the agent sets none.
 	Command string `protobuf:"bytes,4,opt,name=command,proto3" json:"command,omitempty"`
@@ -167,32 +159,11 @@ func (x *Agent) GetName() string {
 	return ""
 }
 
-func (x *Agent) GetHarness() string {
+func (x *Agent) GetOptions() *AgentOptions {
 	if x != nil {
-		return x.Harness
+		return x.Options
 	}
-	return ""
-}
-
-func (x *Agent) GetModel() string {
-	if x != nil {
-		return x.Model
-	}
-	return ""
-}
-
-func (x *Agent) GetEffort() string {
-	if x != nil {
-		return x.Effort
-	}
-	return ""
-}
-
-func (x *Agent) GetAdvisor() string {
-	if x != nil {
-		return x.Advisor
-	}
-	return ""
+	return nil
 }
 
 func (x *Agent) GetCommand() string {
@@ -223,17 +194,8 @@ type AgentUse struct {
 	// pipeline is the pipeline that has the step.
 	Pipeline string `protobuf:"bytes,1,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
 	Step     string `protobuf:"bytes,2,opt,name=step,proto3" json:"step,omitempty"`
-	// harness is the harness the step runs the agent on.
-	Harness string `protobuf:"bytes,3,opt,name=harness,proto3" json:"harness,omitempty"`
-	// model is the model the step runs. It is empty when the harness's default
-	// runs.
-	Model string `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
-	// effort is how hard the step's model thinks, such as "high". It is empty when
-	// the harness chooses.
-	Effort string `protobuf:"bytes,5,opt,name=effort,proto3" json:"effort,omitempty"`
-	// advisor is the model the agent may consult in the step. It is empty when it
-	// has none.
-	Advisor       string `protobuf:"bytes,6,opt,name=advisor,proto3" json:"advisor,omitempty"`
+	// options are what the step runs the agent with.
+	Options       *AgentOptions `protobuf:"bytes,7,opt,name=options,proto3" json:"options,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -282,58 +244,31 @@ func (x *AgentUse) GetStep() string {
 	return ""
 }
 
-func (x *AgentUse) GetHarness() string {
+func (x *AgentUse) GetOptions() *AgentOptions {
 	if x != nil {
-		return x.Harness
+		return x.Options
 	}
-	return ""
-}
-
-func (x *AgentUse) GetModel() string {
-	if x != nil {
-		return x.Model
-	}
-	return ""
-}
-
-func (x *AgentUse) GetEffort() string {
-	if x != nil {
-		return x.Effort
-	}
-	return ""
-}
-
-func (x *AgentUse) GetAdvisor() string {
-	if x != nil {
-		return x.Advisor
-	}
-	return ""
+	return nil
 }
 
 var File_jidoka_v1_agents_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_agents_proto_rawDesc = "" +
 	"\n" +
-	"\x16jidoka/v1/agents.proto\x12\tjidoka.v1\x1a\x16jidoka/v1/access.proto\"\x13\n" +
+	"\x16jidoka/v1/agents.proto\x12\tjidoka.v1\x1a\x16jidoka/v1/access.proto\x1a\x1djidoka/v1/agent_options.proto\"\x13\n" +
 	"\x11ListAgentsRequest\">\n" +
 	"\x12ListAgentsResponse\x12(\n" +
-	"\x06agents\x18\x01 \x03(\v2\x10.jidoka.v1.AgentR\x06agents\"\xd8\x01\n" +
+	"\x06agents\x18\x01 \x03(\v2\x10.jidoka.v1.AgentR\x06agents\"\xe2\x01\n" +
 	"\x05Agent\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
-	"\aharness\x18\x02 \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
-	"\x06effort\x18\a \x01(\tR\x06effort\x12\x18\n" +
-	"\aadvisor\x18\b \x01(\tR\aadvisor\x12\x18\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x121\n" +
+	"\aoptions\x18\t \x01(\v2\x17.jidoka.v1.AgentOptionsR\aoptions\x12\x18\n" +
 	"\acommand\x18\x04 \x01(\tR\acommand\x12\x16\n" +
 	"\x06prompt\x18\x05 \x01(\tR\x06prompt\x12'\n" +
-	"\x04uses\x18\x06 \x03(\v2\x13.jidoka.v1.AgentUseR\x04uses\"\x9c\x01\n" +
+	"\x04uses\x18\x06 \x03(\v2\x13.jidoka.v1.AgentUseR\x04usesJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04J\x04\b\a\x10\bJ\x04\b\b\x10\tR\aharnessR\x05modelR\x06effortR\aadvisor\"\xa6\x01\n" +
 	"\bAgentUse\x12\x1a\n" +
 	"\bpipeline\x18\x01 \x01(\tR\bpipeline\x12\x12\n" +
-	"\x04step\x18\x02 \x01(\tR\x04step\x12\x18\n" +
-	"\aharness\x18\x03 \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\x04 \x01(\tR\x05model\x12\x16\n" +
-	"\x06effort\x18\x05 \x01(\tR\x06effort\x12\x18\n" +
-	"\aadvisor\x18\x06 \x01(\tR\aadvisor2f\n" +
+	"\x04step\x18\x02 \x01(\tR\x04step\x121\n" +
+	"\aoptions\x18\a \x01(\v2\x17.jidoka.v1.AgentOptionsR\aoptionsJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\aharnessR\x05modelR\x06effortR\aadvisor2f\n" +
 	"\fAgentService\x12V\n" +
 	"\n" +
 	"ListAgents\x12\x1c.jidoka.v1.ListAgentsRequest\x1a\x1d.jidoka.v1.ListAgentsResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x01\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
@@ -356,17 +291,20 @@ var file_jidoka_v1_agents_proto_goTypes = []any{
 	(*ListAgentsResponse)(nil), // 1: jidoka.v1.ListAgentsResponse
 	(*Agent)(nil),              // 2: jidoka.v1.Agent
 	(*AgentUse)(nil),           // 3: jidoka.v1.AgentUse
+	(*AgentOptions)(nil),       // 4: jidoka.v1.AgentOptions
 }
 var file_jidoka_v1_agents_proto_depIdxs = []int32{
 	2, // 0: jidoka.v1.ListAgentsResponse.agents:type_name -> jidoka.v1.Agent
-	3, // 1: jidoka.v1.Agent.uses:type_name -> jidoka.v1.AgentUse
-	0, // 2: jidoka.v1.AgentService.ListAgents:input_type -> jidoka.v1.ListAgentsRequest
-	1, // 3: jidoka.v1.AgentService.ListAgents:output_type -> jidoka.v1.ListAgentsResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	4, // 1: jidoka.v1.Agent.options:type_name -> jidoka.v1.AgentOptions
+	3, // 2: jidoka.v1.Agent.uses:type_name -> jidoka.v1.AgentUse
+	4, // 3: jidoka.v1.AgentUse.options:type_name -> jidoka.v1.AgentOptions
+	0, // 4: jidoka.v1.AgentService.ListAgents:input_type -> jidoka.v1.ListAgentsRequest
+	1, // 5: jidoka.v1.AgentService.ListAgents:output_type -> jidoka.v1.ListAgentsResponse
+	5, // [5:6] is the sub-list for method output_type
+	4, // [4:5] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_agents_proto_init() }
@@ -375,6 +313,7 @@ func file_jidoka_v1_agents_proto_init() {
 		return
 	}
 	file_jidoka_v1_access_proto_init()
+	file_jidoka_v1_agent_options_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

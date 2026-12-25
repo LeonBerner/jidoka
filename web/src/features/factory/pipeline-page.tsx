@@ -34,14 +34,15 @@ import { kindOf } from "./step-kinds";
 function PipelineBadges({ pipeline, isDefault }: { pipeline: Pipeline; isDefault: boolean }) {
   const harnesses = useHarnesses();
   const timeout = durationShort(durationMillis(pipeline.timeout));
-  const choices = [pipeline.model, ...agentOptions(pipeline)].filter(Boolean).join(" · ");
-  if (!isDefault && !pipeline.extends && !pipeline.harness && !choices && !timeout) return null;
+  const { harness, model } = pipeline.options ?? {};
+  const choices = [model, ...agentOptions(pipeline.options)].filter(Boolean).join(" · ");
+  if (!isDefault && !pipeline.extends && !harness && !choices && !timeout) return null;
   return <p data-pipeline-badges className="flex min-w-0 flex-wrap items-center gap-2">
     {isDefault && <Badge>Default</Badge>}
     {pipeline.extends && <Badge><GitFork aria-hidden="true" />Extends <Code className="bg-transparent px-0">{pipeline.extends}</Code></Badge>}
-    {(pipeline.harness || choices) && <Badge data-override>
-      {pipeline.harness && <HarnessMark harness={pipeline.harness} />}
-      {pipeline.harness ? harnessLabel(harnesses, pipeline.harness) : pipeline.model ? "Model override" : "Override"}
+    {(harness || choices) && <Badge data-override>
+      {harness && <HarnessMark harness={harness} />}
+      {harness ? harnessLabel(harnesses, harness) : model ? "Model override" : "Override"}
       {choices && <span className="min-w-0 truncate font-mono font-normal">{choices}</span>}
     </Badge>}
     {timeout && <Badge>{timeout} timeout</Badge>}

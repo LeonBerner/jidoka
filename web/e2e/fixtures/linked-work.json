@@ -97,8 +97,10 @@
                 "agents": [
                   {
                     "name": "plan",
-                    "harness": "claude",
-                    "model": "opus"
+                    "options": {
+                      "harness": "claude",
+                      "model": "opus"
+                    }
                   }
                 ]
               },
@@ -127,8 +129,10 @@
             "agents": [
               {
                 "name": "plan",
-                "harness": "claude",
-                "model": "opus"
+                "options": {
+                  "harness": "claude",
+                  "model": "opus"
+                }
               }
             ]
           },
@@ -189,8 +193,10 @@
                 "agents": [
                   {
                     "name": "plan",
-                    "harness": "claude",
-                    "model": "opus"
+                    "options": {
+                      "harness": "claude",
+                      "model": "opus"
+                    }
                   }
                 ]
               },
@@ -224,8 +230,10 @@
             "agents": [
               {
                 "name": "plan",
-                "harness": "claude",
-                "model": "opus"
+                "options": {
+                  "harness": "claude",
+                  "model": "opus"
+                }
               }
             ]
           },

@@ -127,7 +127,7 @@ func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 		t.Fatalf("runners = %v", fleet.Runners)
 	}
 	job := fleet.Runners[0].Jobs[0]
-	if job.Step != "work" || job.Pipeline != "default" || len(job.Agents) != 1 || job.Agents[0].Name != "review" || job.Agents[0].Harness != "agy" || job.Agents[0].Model != "gemini-4-neon-high" {
+	if job.Step != "work" || job.Pipeline != "default" || len(job.Agents) != 1 || job.Agents[0].Name != "review" || job.Agents[0].Options.GetHarness() != "agy" || job.Agents[0].Options.GetModel() != "gemini-4-neon-high" {
 		t.Fatalf("job = %v", job)
 	}
 }

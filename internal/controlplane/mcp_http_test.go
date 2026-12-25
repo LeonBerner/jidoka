@@ -410,3 +410,16 @@ func TestMCPToolsDecideGates(t *testing.T) {
 		t.Fatalf("sent back = %v", sent)
 	}
 }
+
+func TestAnMCPToolTakesTheOptionsOfAnAgentAsOneArgument(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	run := p.HostToken(t, "grokbot", identity.ScopeRun)
+	arguments := map[string]any{"key": "options", "repository": "owner/repo", "prompt": "Fix it", "options": map[string]any{"harness": "codex", "effort": "ultra"}}
+	if job := mcpOutput(t, callTool(t, run, "create_job", arguments), &jidokav1.CreateJobResponse{}).Job; optionsOf(job) != (gotOptions{harness: "codex", effort: "ultra"}) {
+		t.Errorf("the options of the job = %+v", optionsOf(job))
+	}
+	arguments = map[string]any{"key": "flat", "repository": "owner/repo", "prompt": "Fix it", "harness": "codex"}
+	if failure := mcpFailure(t, callTool(t, run, "create_job", arguments)); !strings.Contains(failure, `unknown field "harness"`) {
+		t.Errorf("a harness outside the options: %s", failure)
+	}
+}

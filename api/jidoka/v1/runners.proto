@@ -4,6 +4,7 @@ package jidoka.v1;
 
 import "google/protobuf/timestamp.proto";
 import "jidoka/v1/access.proto";
+import "jidoka/v1/agent_options.proto";
 
 option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
 
@@ -115,6 +116,8 @@ enum Isolation {
 // RunnerJob is one run that a runner holds, with the step it is on and the last
 // action that step's agent named.
 message RunnerJob {
+  reserved 9, 10, 12, 13;
+  reserved "harness", "model", "effort", "advisor";
   string run_id = 1;
   // job_id identifies the job the run belongs to.
   string job_id = 2;
@@ -129,18 +132,8 @@ message RunnerJob {
   string action = 7;
   // pipeline is the pipeline the job runs.
   string pipeline = 8;
-  // harness is the harness the job asked for in place of its pipeline's. It is
-  // empty when the pipeline's agents choose.
-  string harness = 9;
-  // model is the model the job asked for in place of its pipeline's. It is
-  // empty when the pipeline's agents choose.
-  string model = 10;
-  // effort is the effort the job asked for in place of its pipeline's. It is
-  // empty when the pipeline's agents choose.
-  string effort = 12;
-  // advisor is the advisor the job asked for in place of its pipeline's. It is
-  // empty when the pipeline's agents choose.
-  string advisor = 13;
+  // options are what the job asked for in place of its pipeline's.
+  AgentOptions options = 14;
   // agents are the agents the current step runs, from the factory as it is
   // now. It is empty when step is empty or the pipeline no longer exists.
   repeated AgentRef agents = 11;
@@ -148,18 +141,12 @@ message RunnerJob {
 
 // AgentRef names one of the factory's agents and what runs it.
 message AgentRef {
+  reserved 2, 3, 4, 5;
+  reserved "harness", "model", "effort", "advisor";
   // name is the agent's name in the factory.
   string name = 1;
-  // harness is the agent harness that runs it, such as "claude".
-  string harness = 2;
-  // model is the model it runs. It is empty when the agent uses its harness's
-  // default.
-  string model = 3;
-  // effort is how hard its model thinks, such as "high". It is empty when the
-  // agent leaves it to its harness.
-  string effort = 4;
-  // advisor is the model the agent may consult. It is empty when it has none.
-  string advisor = 5;
+  // options are what the agent runs with.
+  AgentOptions options = 6;
 }
 
 // RunQueue is the runs that no runner took yet.

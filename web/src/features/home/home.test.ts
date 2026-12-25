@@ -108,12 +108,12 @@ test("each row says what its job is doing, where it failed and what it cost", ()
     ["j_merged_today", getJob({ job: line[6], figures: figures({ costUsd: 1.7, elapsed: 586_900 }) })],
     ["j_done_today", getJob({ job: line[7], figures: figures({ tokens: 232_400n }) })],
   ]);
-  const running = new Map([["j_running_old", runnerJob({ jobId: "j_running_old", step: "implement", stepStartedAt: "2026-06-01T11:47:00Z", agents: [{ name: "implement", harness: "claude", model: "opus" }] })]]);
+  const running = new Map([["j_running_old", runnerJob({ jobId: "j_running_old", step: "implement", stepStartedAt: "2026-06-01T11:47:00Z", agents: [{ name: "implement", options: { harness: "claude", model: "opus" } }] })]]);
   const { needsYou, onTheLine, shippedToday } = homeSections(jobs, { details, loading: new Set(["j_running_new"]), running, harnesses: knownHarnesses });
 
   expect(needsYou[0]).toMatchObject({ kind: "failed", failure: { step: "test", reason: "2 of 214 tests failed" }, loading: false });
   const doing = Object.fromEntries(onTheLine.rows.map(row => [row.job.id, row.doing]));
-  expect(doing.j_running_old).toMatchObject({ kind: "step", step: "implement", agents: [{ harness: "claude", model: "opus" }] });
+  expect(doing.j_running_old).toMatchObject({ kind: "step", step: "implement", agents: [{ options: { harness: "claude", model: "opus" } }] });
   expect(doing.j_running_new, "a job no runner reports yet says nothing it does not know").toBe(undefined);
   expect(doing.j_ci).toStrictEqual({ kind: "checks", pullRequest: 2056 });
   expect(doing.j_queued_old).toStrictEqual({ kind: "waiting", reason: "Waiting for a runner with Codex" });

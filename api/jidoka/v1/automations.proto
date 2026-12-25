@@ -4,6 +4,7 @@ package jidoka.v1;
 
 import "google/protobuf/timestamp.proto";
 import "jidoka/v1/access.proto";
+import "jidoka/v1/agent_options.proto";
 import "jidoka/v1/jobs.proto";
 import "jidoka/v1/mcp.proto";
 
@@ -91,6 +92,8 @@ message Automation {
 
 // AutomationSpec is what an automation does and when it does it.
 message AutomationSpec {
+  reserved 7, 8, 11, 12;
+  reserved "harness", "model", "effort", "advisor";
   // repository is the connected repository to work on, as "owner/name".
   string repository = 1;
   // base_branch is the branch the pull request is based on. It is empty for the
@@ -106,19 +109,8 @@ message AutomationSpec {
   // timezone is the IANA zone the schedule is in, such as "UTC". A schedule
   // needs one, and it is empty when there is no schedule.
   string timezone = 6;
-  // harness is the agent harness to run in place of the pipeline's. It is empty
-  // when the pipeline's agents choose.
-  string harness = 7;
-  // model is the model to run in place of the pipeline's. It is empty when the
-  // pipeline's agents choose.
-  string model = 8;
-  // effort is how hard the model thinks, in place of the pipeline's, such as
-  // "high". The harness says which levels it takes. It is empty when the
-  // pipeline's agents choose.
-  string effort = 11;
-  // advisor is the model an agent may consult, in place of the pipeline's. Only
-  // the claude harness takes one. It is empty when the pipeline's agents choose.
-  string advisor = 12;
+  // options replace those of the pipeline.
+  AgentOptions options = 15;
   // runs_on names host labels a runner needs to take the job's runs, on top
   // of the pipeline's. It is empty when the pipeline's labels are enough.
   repeated string runs_on = 9;
@@ -202,6 +194,8 @@ message PipelineInputValues {
 // automation says. A field set to an empty string clears the value, where an
 // empty value means the pipeline chooses.
 message RunAutomationRequest {
+  reserved 6, 7, 10, 11;
+  reserved "harness", "model", "effort", "advisor";
   string name = 1;
   // prompt replaces the automation's prompt. It must not be empty.
   optional string prompt = 2;
@@ -212,18 +206,10 @@ message RunAutomationRequest {
   optional string base_branch = 4;
   // pipeline replaces the automation's pipeline. It must exist.
   optional string pipeline = 5;
-  // harness replaces the automation's harness. An empty string lets the
-  // pipeline's agents choose.
-  optional string harness = 6;
-  // model replaces the automation's model. An empty string lets the
-  // pipeline's agents choose.
-  optional string model = 7;
-  // effort replaces the automation's effort. An empty string lets the
-  // pipeline's agents choose.
-  optional string effort = 10;
-  // advisor replaces the automation's advisor. An empty string lets the
-  // pipeline's agents choose.
-  optional string advisor = 11;
+  // options replace those of the automation. An option that is not set keeps what
+  // the automation says, and an empty string clears it. Another harness clears
+  // the options that the request does not set.
+  AgentOptions options = 12;
   // runs_on replaces the automation's own host labels, which add to the
   // pipeline's. An empty list leaves only the pipeline's.
   HostLabels runs_on = 8;

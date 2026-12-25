@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { noOptions } from "@/shared/agent-options";
 import { canStart, createJobRequest, fieldErrors, formStart, initialInputValues, initialPipeline, keyFor, newJobKey, pipelineInputs, titleOf } from "./new-job";
 import { job, knownHarnesses, pipelineSpec } from "@/testing/fixtures";
 
@@ -7,13 +8,13 @@ test("a new job is a CreateJob request with a key of its own", () => {
   expect(newJobKey()).not.toBe(newJobKey());
   expect(newJobKey()).toMatch(/^ui-[0-9a-f]{32}$/);
   const expected = (fields = {}) => ({
-    key: "ui-1", repository: "owner/repo", pipeline: "coding", baseBranch: "", inputs: {}, harness: "", model: "", effort: "", advisor: "", work: { case: "prompt", value: "Fix it" }, ...fields,
+    key: "ui-1", repository: "owner/repo", pipeline: "coding", baseBranch: "", inputs: {}, options: undefined, work: { case: "prompt", value: "Fix it" }, ...fields,
   });
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "  Fix it \n" }), "the repository is its own field, not an input called repo").toStrictEqual(expected());
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", options: { harness: "  ", model: "  " } })).toStrictEqual(expected());
-  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", options: { harness: " codex ", model: " gpt-5-codex " } })).toStrictEqual(expected({ harness: "codex", model: "gpt-5-codex" }));
-  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", options: { harness: "claude", model: "" } })).toStrictEqual(expected({ harness: "claude" }));
-  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", options: { harness: "", model: "opus" } })).toStrictEqual(expected({ model: "opus" }));
+  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", options: { harness: " codex ", model: " gpt-5-codex " } })).toStrictEqual(expected({ options: { harness: "codex", model: "gpt-5-codex" } }));
+  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", options: { harness: "claude", model: "" } })).toStrictEqual(expected({ options: { harness: "claude" } }));
+  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", options: { harness: "", model: "opus" } })).toStrictEqual(expected({ options: { model: "opus" } }));
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", baseBranch: "  release/1.2  ", prompt: "Fix it" })).toStrictEqual(expected({ baseBranch: "release/1.2" }));
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", baseBranch: "   ", prompt: "Fix it" })).toStrictEqual(expected());
   expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", inputs: { repo: "other/repo", issue: "ENG-4" } }).inputs, "an input called repo never reaches the API, which refuses it").toStrictEqual({ issue: "ENG-4" });
@@ -76,7 +77,7 @@ test("pipelineInputs, initialInputValues, canStart and createJobRequest handle d
   expect(initialInputValues(deploy)).toStrictEqual({ environment: "", notes: "", region: "us-east-1" });
   expect(canStart({ pipeline: "deploy", repo: "owner/repo", prompt: "Deploy", inputs: { environment: "", region: "us-east-1" }, pipelineInputs: declared })).toBe(false);
   expect(canStart({ pipeline: "deploy", repo: "owner/repo", prompt: "Deploy", inputs: { environment: "staging", region: "us-east-1" }, pipelineInputs: declared })).toBe(true);
-  expect(createJobRequest({ key: "ui-1", pipeline: "deploy", repo: "owner/repo", prompt: "Deploy", inputs: { environment: "staging", notes: "", region: "eu-west-1" }, pipelineInputs: declared })).toStrictEqual({ key: "ui-1", repository: "owner/repo", pipeline: "deploy", baseBranch: "", inputs: { environment: "staging", notes: "", region: "eu-west-1" }, harness: "", model: "", effort: "", advisor: "", work: { case: "prompt", value: "Deploy" } });
+  expect(createJobRequest({ key: "ui-1", pipeline: "deploy", repo: "owner/repo", prompt: "Deploy", inputs: { environment: "staging", notes: "", region: "eu-west-1" }, pipelineInputs: declared })).toStrictEqual({ key: "ui-1", repository: "owner/repo", pipeline: "deploy", baseBranch: "", inputs: { environment: "staging", notes: "", region: "eu-west-1" }, options: undefined, work: { case: "prompt", value: "Deploy" } });
 });
 
 test("fieldErrors names each field a job cannot start without, in the form's order", () => {
@@ -93,12 +94,12 @@ test("fieldErrors names each field a job cannot start without, in the form's ord
 
 test("a draft keeps only what the form still offers", () => {
   const options = { pipelines: [{ name: "default", inputs: [] }], defaultPipeline: "default", repositories: ["owner/repo"] };
-  const draft = { repo: "owner/gone", baseBranch: "", pipeline: "removed", inputs: { x: "1" }, options: { harness: "old-harness", model: "m", effort: "", advisor: "" }, prompt: "Do it" };
-  expect(formStart(options, knownHarnesses, draft)).toStrictEqual({ repo: "owner/repo", baseBranch: "", pipeline: "default", inputs: {}, options: { harness: "", model: "m", effort: "", advisor: "" }, prompt: "Do it" });
+  const draft = { repo: "owner/gone", baseBranch: "", pipeline: "removed", inputs: { x: "1" }, options: { ...noOptions, harness: "old-harness", model: "m" }, prompt: "Do it" };
+  expect(formStart(options, knownHarnesses, draft)).toStrictEqual({ repo: "owner/repo", baseBranch: "", pipeline: "default", inputs: {}, options: { ...noOptions, model: "m" }, prompt: "Do it" });
   expect(formStart(options, [], draft).options.harness, "the harnesses did not load, so the control plane decides").toBe("old-harness");
   expect(formStart(options, knownHarnesses).prompt).toBe("");
 });
 
 test("a new job sends its effort and advisor without the spaces around them", () => {
-  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", options: { effort: " high ", advisor: " opus " } })).toMatchObject({ effort: "high", advisor: "opus" });
+  expect(createJobRequest({ key: "ui-1", pipeline: "coding", repo: "owner/repo", prompt: "Fix it", options: { effort: " high ", advisor: " opus " } })).toMatchObject({ options: { effort: "high", advisor: "opus" } });
 });

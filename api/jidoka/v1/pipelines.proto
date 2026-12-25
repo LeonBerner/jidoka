@@ -4,6 +4,7 @@ package jidoka.v1;
 
 import "google/protobuf/duration.proto";
 import "jidoka/v1/access.proto";
+import "jidoka/v1/agent_options.proto";
 import "jidoka/v1/runners.proto";
 
 option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
@@ -72,6 +73,8 @@ message ListPipelinesResponse {
 // Pipeline is one pipeline file: what it is for, what it inherits and
 // overrides, the inputs it asks for, and its steps in order.
 message Pipeline {
+  reserved 4, 5, 11, 12;
+  reserved "harness", "model", "effort", "advisor";
   // name identifies the pipeline. It is the file's name.
   string name = 1;
   // description says what the pipeline is for.
@@ -79,18 +82,8 @@ message Pipeline {
   // extends names the pipeline this one inherits steps from. It is empty when it
   // inherits none.
   string extends = 3;
-  // harness is the agent harness every agent step runs on in place of its
-  // agent's own. It is empty when the agents choose.
-  string harness = 4;
-  // model is the model every agent step runs in place of its agent's own. It is
-  // empty when the agents choose.
-  string model = 5;
-  // effort is how hard every agent step's model thinks in place of its agent's
-  // own. It is empty when the agents choose.
-  string effort = 11;
-  // advisor is the model every agent step may consult in place of its agent's
-  // own. It is empty when the agents choose.
-  string advisor = 12;
+  // options replace those of each agent that the pipeline runs.
+  AgentOptions options = 13;
   // runs_on names the host labels a runner needs to take the pipeline's runs.
   repeated string runs_on = 6;
   // timeout is how long a run of the pipeline may take. It is unset when the

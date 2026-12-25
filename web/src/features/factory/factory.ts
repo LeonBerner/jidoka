@@ -63,7 +63,7 @@ const useKey = (step: string, harness: string, model: string) => `${step}\u0000$
 // GetStats counts a step by its name. So two pipelines that run the agent in a
 // step of the same name are one entry, counted once.
 function agentFigures(agent: Pick<Agent, "uses">, modelSteps: ModelStats[]): AgentFigures {
-  const uses = new Set(agent.uses.map(use => useKey(use.step, use.harness, use.model)));
+  const uses = new Set(agent.uses.map(({ step, options }) => useKey(step, options?.harness ?? "", options?.model ?? "")));
   const ran = modelSteps.filter(entry => uses.has(useKey(entry.step, entry.harness, entry.model)));
   const total = (field: "passed" | "failed" | "steps" | "costUsd" | "costUnknown") => ran.reduce((sum, entry) => sum + entry[field], 0);
   const ended = total("passed") + total("failed");
@@ -119,12 +119,13 @@ export function durationShort(millis: number | undefined): string {
 
 export function agentOverridden(stepAgent: AgentChoice | undefined, fileAgent: AgentChoice | undefined): boolean {
   if (!stepAgent || !fileAgent) return false;
-  return changedOptions(readOptions(fileAgent), readOptions(stepAgent)).length > 0;
+  return changedOptions(readOptions(fileAgent.options), readOptions(stepAgent.options)).length > 0;
 }
 
 export function agentFrontMatter(agent: AgentChoice & Pick<Agent, "command"> | undefined): string {
   if (!agent) return "";
-  return ([...optionNames, "command"] as const).filter(key => agent[key]).map(key => `${fileKey(key)}: ${agent[key]}`).join("\n");
+  const options = readOptions(agent.options);
+  return [...optionNames.map(name => [fileKey(name), options[name]]), ["command", agent.command]].filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join("\n");
 }
 
 export function factoryUpdateLine(updates: unknown[]): string {

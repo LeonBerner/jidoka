@@ -11,6 +11,11 @@ export function readOptions(from: Partial<AgentOptions> = {}): AgentOptions {
   return Object.fromEntries(optionNames.map(name => [name, (from[name] ?? "").trim()])) as AgentOptions;
 }
 
+export function optionsMessage(options: Partial<AgentOptions> = {}): Partial<AgentOptions> | undefined {
+  const given = Object.entries(readOptions(options)).filter(([, value]) => value);
+  return given.length ? Object.fromEntries(given) : undefined;
+}
+
 export const noOptions = readOptions();
 
 export function changedOptions(from: AgentOptions, to: AgentOptions): OptionName[] {

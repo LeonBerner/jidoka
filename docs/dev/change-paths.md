@@ -1,8 +1,9 @@
 # Change paths
 
-Four changes touch many files: a job field, a setting, a harness and a merge rule. This page lists the
-files of each, in the order that works best. Skip a line that your change does not need. After each
-path, run `just check` and [the formal checks](setup.md#formal-checks) that cover the files.
+Five changes touch many files: a job field, an option of an agent, a setting, a harness and a merge
+rule. This page lists the files of each, in the order that works best. Skip a line that your change
+does not need. After each path, run `just check` and [the formal checks](setup.md#formal-checks) that
+cover the files.
 
 ## Add a job field
 
@@ -80,6 +81,31 @@ Do this only if a step must read the field:
 5. Document it in `docs/runner-protocol.md` and `docs/step-reference.md`.
 
 If the field brings a new word, add the word to `GLOSSARY.md`.
+
+## Add an option of an agent
+
+A person can set an [option of an agent](../../GLOSSARY.md), such as the effort, on an
+agent, a pipeline, a step, an automation and a job. One type holds the options, so these places need no
+change of their own.
+
+1. Add the field to `AgentOptions`, `ReportedOptions` and `EachOption` in `api/runner/v1/agent_options.go`.
+2. In `internal/step/contract/agent_options.go`, add it to `AgentOptionChanges` with its two functions and
+   to `agentFile`, and check its value. `TestEachOptionIsInEachList` finds a list that you miss.
+3. If only some harnesses take it, say so in `internal/step/contract/harness.go`, and in `Harness` in
+   `api/jidoka/v1/runners.proto` and `internal/controlplane/runners_api.go`.
+4. Give it to each harness program in `internal/harness`.
+5. Add it to `api/jidoka/v1/agent_options.proto`, run `just generate`, and change
+   `internal/controlplane/agent_options.go`.
+6. In `web/src`, add it to `shared/agent-options.ts` and `components/agent-option-fields.tsx`. If only
+   some harnesses take it, add that rule to `shared/harnesses.ts`.
+7. Document it in `docs/agents-and-skills.md`, `docs/pipelines.md`, `docs/automations.md`,
+   `docs/run-api.md` and `docs/step-reference.md`.
+
+Three places show only some of the options. Decide if the new one belongs there:
+
+- the composer of Home, in `web/src/features/home/composer.tsx`
+- the comparison of jobs, in `web/src/features/job/compared.tsx`
+- `jidoka blame`, in `internal/cli/blame.go`
 
 ## Add a setting
 
