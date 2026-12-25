@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -53,6 +54,24 @@ func TestFactorySnapshotsAreStoredOnceByHash(t *testing.T) {
 	got, err := saved.Snapshot(t.Context(), "abc")
 	if err != nil || !bytes.Equal(got, body) {
 		t.Fatalf("snapshot = %v, %v", got, err)
+	}
+}
+
+type hashOnly struct{}
+
+func (hashOnly) Hash() string { return "abc" }
+
+func TestASnapshotThatTheStoreCannotKeepIsRefused(t *testing.T) {
+	store, _ := openStoreWithFactory(t)
+	job := createJob(t, store, "first")
+	if _, err := store.QueueRun(t.Context(), job.ID, "claude", hashOnly{}, 0); err == nil || !strings.Contains(err.Error(), "cannot keep factory snapshot") {
+		t.Fatalf("QueueRun = %v, want the snapshot refused", err)
+	}
+	if _, _, err := store.CreateJob(t.Context(), evalRequest("eval:abc", job.ID, hashOnly{})); err == nil || !strings.Contains(err.Error(), "cannot keep factory snapshot") {
+		t.Fatalf("CreateJob = %v, want the snapshot refused", err)
+	}
+	if queued, err := store.RunsOf(t.Context(), job.ID); err != nil || len(queued) != 0 {
+		t.Fatalf("runs = %+v, %v; want none", queued, err)
 	}
 }
 
