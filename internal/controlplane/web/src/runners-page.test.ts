@@ -7,7 +7,7 @@ import { buttonNamed, click, eventually, openApp, query, render } from "./test-d
 
 test("Runners: removing an offline runner asks first, then drops it from the fleet", async () => {
   let runners = [
-    runner({ name: "laptop", kind: "local", lastContact: new Date().toISOString(), jobs: [] }),
+    runner({ name: "laptop", kind: "local", lastContact: new Date().toISOString(), online: true, jobs: [] }),
     runner({ name: "old-laptop", kind: "local", lastContact: "2026-01-01T00:00:00Z", jobs: [] }),
   ];
   const api = mockApi()

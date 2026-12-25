@@ -8,8 +8,8 @@ const now = Date.UTC(2026, 10, 24, 12, 0, 0);
 const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
 
 const fleet = [
-  runner({ name: "busy-box", kind: "docker", slots: 2, lastContact: ago(5), jobs: [{ runId: "r1", jobId: "j_1", title: "Add dark mode", step: "implement", startedAt: ago(120) }] }),
-  runner({ name: "idle-box", kind: "local", slots: 1, lastContact: ago(5), jobs: [] }),
+  runner({ name: "busy-box", kind: "docker", slots: 2, lastContact: ago(5), online: true, jobs: [{ runId: "r1", jobId: "j_1", title: "Add dark mode", step: "implement", startedAt: ago(120) }] }),
+  runner({ name: "idle-box", kind: "local", slots: 1, lastContact: ago(5), online: true, jobs: [] }),
   runner({ name: "lost-box", kind: "local", slots: 1, lastContact: ago(3600), jobs: [] }),
 ];
 

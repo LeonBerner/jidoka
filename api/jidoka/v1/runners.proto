@@ -60,8 +60,7 @@ message Runner {
   bool probed = 5;
   // slots is how many runs the runner takes at once.
   int32 slots = 6;
-  // last_contact is when the runner last asked for work or sent a heartbeat. A
-  // runner that made no contact for 90 seconds is offline.
+  // last_contact is when the runner last asked for work or sent a heartbeat.
   google.protobuf.Timestamp last_contact = 7;
   // jobs are the runs the runner holds now, but for those in hidden_jobs.
   repeated RunnerJob jobs = 8;
@@ -71,6 +70,8 @@ message Runner {
   // hidden_jobs is how many more runs the runner holds, of jobs in repositories
   // the caller may not read.
   int32 hidden_jobs = 10;
+  // online is true when the runner made contact in the last 90 seconds.
+  bool online = 11;
 }
 
 // Isolation is how strongly a runner keeps a run from the machine it runs on,

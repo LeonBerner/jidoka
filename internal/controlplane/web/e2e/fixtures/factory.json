@@ -150,6 +150,7 @@
             "probed": true,
             "slots": 4,
             "lastContact": "2026-06-01T11:59:53Z",
+            "online": true,
             "jobs": [],
             "isolation": "ISOLATION_CONTAINER"
           },
@@ -185,6 +186,7 @@
             "probed": true,
             "slots": 2,
             "lastContact": "2026-06-01T11:59:57Z",
+            "online": true,
             "jobs": [
               {
                 "runId": "run_running_1",

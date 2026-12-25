@@ -5,9 +5,6 @@ import { timestampMillis } from "@/lib/timestamp";
 import { isolationName, runnerNeeds } from "../agents";
 import { formatDuration } from "../jobs";
 
-// A runner sends a heartbeat every 30 seconds while it runs work.
-const onlineWindowMillis = 90_000;
-
 const slotsShownOneByOne = 4;
 
 export type RunnerState = "busy" | "online" | "offline";
@@ -42,12 +39,8 @@ export function runnerHarnesses(runner: Runner) {
   return runner.harnesses.filter(name => name !== "steps");
 }
 
-export function runnerOnline(runner: Runner, now = Date.now()) {
-  return now - timestampMillis(runner.lastContact) < onlineWindowMillis;
-}
-
-export function runnerState(runner: Runner, now = Date.now()): RunnerState {
-  if (!runnerOnline(runner, now)) return "offline";
+export function runnerState(runner: Runner): RunnerState {
+  if (!runner.online) return "offline";
   return heldBy(runner) ? "busy" : "online";
 }
 
@@ -65,15 +58,15 @@ function slotsOf(runner: Runner): Slot[] {
   return [...held, ...Array.from({ length: idle }, () => ({ idle: 1 }))];
 }
 
-export function runnerCard(runner: Runner, now = Date.now()): RunnerCard {
+export function runnerCard(runner: Runner): RunnerCard {
   return {
     name: runner.name,
-    state: runnerState(runner, now),
+    state: runnerState(runner),
     slots: slotsOf(runner),
     facts: ([["kind", runner.kind], ["isolation", isolationName(runner.isolation)], ["labels", runner.labels.join(" ")]] satisfies Fact[]).filter(([, value]) => value),
     harnesses: runnerHarnesses(runner),
     lastContact: runner.lastContact,
-    removable: removable(runner, now),
+    removable: removable(runner),
   };
 }
 
@@ -133,20 +126,20 @@ export function blockedLine(queue: RunQueue | undefined) {
   return `${waits.join(". ")}. No online runner has ${missing === 1 ? "it" : "them"}.`;
 }
 
-export function removable(runner: Runner, now = Date.now()) {
-  return !runnerOnline(runner, now) && !heldBy(runner);
+export function removable(runner: Runner) {
+  return !runner.online && !heldBy(runner);
 }
 
-export function stalled(runners: Runner[], queue: RunQueue | undefined, now = Date.now()) {
-  return Boolean(queue?.waiting) && !runners.some(runner => runnerOnline(runner, now));
+export function stalled(runners: Runner[], queue: RunQueue | undefined) {
+  return Boolean(queue?.waiting) && !runners.some(runner => runner.online);
 }
 
 export function slotLine(busy: number, slots: number) {
   return `${busy} of ${slots} ${slots === 1 ? "slot" : "slots"} busy`;
 }
 
-export function fleet(runners: Runner[], now = Date.now()) {
-  const online = runners.filter(runner => runnerOnline(runner, now));
+export function fleet(runners: Runner[]) {
+  const online = runners.filter(runner => runner.online);
   return {
     online: online.length,
     slots: online.reduce((total, runner) => total + (runner.slots || 1), 0),
@@ -154,7 +147,7 @@ export function fleet(runners: Runner[], now = Date.now()) {
   };
 }
 
-export function fleetSummary(runners: Runner[], now = Date.now()) {
-  const { online, slots, busy } = fleet(runners, now);
+export function fleetSummary(runners: Runner[]) {
+  const { online, slots, busy } = fleet(runners);
   return `${online} of ${runners.length} online, ${slotLine(busy, slots)}`;
 }

@@ -59,13 +59,10 @@ test("automationSpec and canSaveAutomation handle manual and scheduled forms", (
   expect(automationSpec(form({ repository: "owner/app", prompt: "Audit", budget: { tokens: "300000", usd: "" }, dailyBudget: { tokens: "", usd: "20" } })), "a unit left empty stays unset").toStrictEqual(spec({ budget: { tokens: 300000n }, dailyBudget: { usd: 20 } }));
   expect(canSaveAutomation(form({ dailyBudget: { tokens: "", usd: "-1" } })), "a budget below zero").toBe(false);
 
-  const now = Date.parse("2026-11-29T12:00:00Z");
   expect([...onlineHarnessSet([
-      runner({ name: "fresh", lastContact: "2026-11-29T11:59:30Z", harnesses: ["steps", "claude", "codex"] }),
-      runner({ name: "boundary", lastContact: "2026-11-29T11:58:30Z", harnesses: ["steps", "pi"] }),
-      runner({ name: "stale", lastContact: "2026-11-29T11:50:00Z", harnesses: ["steps", "agy"] }),
-      runner({ name: "missing-contact", harnesses: ["steps", "agy"] }),
-    ], now)]).toStrictEqual(["claude", "codex"]);
+      runner({ name: "online", online: true, harnesses: ["steps", "claude", "codex"] }),
+      runner({ name: "offline", harnesses: ["steps", "agy"] }),
+    ])]).toStrictEqual(["claude", "codex"]);
 });
 
 test("automation helpers validate, serialize, and override pipeline inputs", () => {

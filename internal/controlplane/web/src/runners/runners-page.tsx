@@ -19,9 +19,9 @@ import { RunnersSkeleton } from "./runners-skeleton";
 const queuedRequest: MessageInitShape<typeof ListJobsRequestSchema> = { states: [JobState.QUEUED], limit: 100 };
 
 function Summary({ runners, queue, loading, now }: { runners: Runner[]; queue?: RunQueue; loading: boolean; now?: number }) {
-  const waiting = stalled(runners, queue, now) ? "" : queueLine(queue, now);
+  const waiting = stalled(runners, queue) ? "" : queueLine(queue, now);
   return <p data-runners-sub className="min-h-(--text-sm--line-height) text-sm text-text-secondary tabular-nums">
-    {runners.length > 0 && <>{fleetSummary(runners, now)}{waiting && `. ${waiting}`}</>}
+    {runners.length > 0 && <>{fleetSummary(runners)}{waiting && `. ${waiting}`}</>}
     {!runners.length && loading && <Skeleton className="w-64" />}
   </p>;
 }

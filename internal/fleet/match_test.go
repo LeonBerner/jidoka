@@ -72,6 +72,7 @@ func TestOnlineKeepsTheRunnersThatMadeContactRecently(t *testing.T) {
 	runners := []Runner{
 		{Name: "now", LastContact: now},
 		{Name: "a minute ago", LastContact: now.Add(-time.Minute)},
+		{Name: "at the end of the window", LastContact: now.Add(-OnlineWindow)},
 		{Name: "an hour ago", LastContact: now.Add(-time.Hour)},
 		{Name: "never"},
 	}

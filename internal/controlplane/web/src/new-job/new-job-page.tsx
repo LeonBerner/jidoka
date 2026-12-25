@@ -6,7 +6,7 @@ import { Notice } from "@/components/ui/notice";
 import { TextLink } from "@/components/ui/text-link";
 import { UserRole } from "@/gen/jidoka/v1/identity_pb";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
-import { draftFrom, draftOn, hasOnlineRunner } from "../new-job";
+import { draftFrom, draftOn } from "../new-job";
 import { errorText, useRetry } from "../query";
 import { jobHref } from "../routes";
 import { NewJobForm } from "./new-job-form";
@@ -21,7 +21,7 @@ export function NewJobPage({ role = UserRole.ADMIN, from = "", pipeline = "" }: 
   const sourceError = from ? errorText(source.error) : "";
   const filling = Boolean(from) && !source.data && !sourceError;
   const form = options?.repositories.length ? options : null;
-  const noRunners = form && form.runnersLoaded && !hasOnlineRunner(form.runners);
+  const noRunners = form && form.runnersLoaded && !form.runners.some(runner => runner.online);
 
   return <div className="flex min-w-0 flex-col gap-6 px-4 pt-6 pb-12 md:px-8">
     <header className="flex flex-col items-start gap-2">

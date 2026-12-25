@@ -167,8 +167,8 @@ export function headline(needsYou: number, onTheLine: number, setup = 0): string
 
 export type FleetFigures = { busy: number; total: number; notResponding: string[] };
 
-export function fleetFigures(runners: Runner[] = [], now = Date.now()): FleetFigures {
-  const states = runners.map(runner => ({ name: runner.name, state: runnerState(runner, now) }));
+export function fleetFigures(runners: Runner[] = []): FleetFigures {
+  const states = runners.map(runner => ({ name: runner.name, state: runnerState(runner) }));
   return {
     busy: states.filter(runner => runner.state === "busy").length,
     total: runners.length,

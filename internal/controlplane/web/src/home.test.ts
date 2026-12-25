@@ -149,11 +149,11 @@ test("the headline counts the jobs and setup problems that need the person, and 
 test("the fleet says how many runners hold a job, of how many, and which stopped answering", () => {
   const seen = new Date(now - 5_000).toISOString();
   const runners = [
-    runner({ name: "build-01", lastContact: seen, jobs: [{ jobId: "j_1" }] }),
-    runner({ name: "build-02", lastContact: seen }),
+    runner({ name: "build-01", lastContact: seen, online: true, jobs: [{ jobId: "j_1" }] }),
+    runner({ name: "build-02", lastContact: seen, online: true }),
     runner({ name: "gpu-01", lastContact: "2026-05-30T17:48:12Z" }),
   ];
-  expect(fleetFigures(runners, now)).toStrictEqual({ busy: 1, total: 3, notResponding: ["gpu-01"] });
+  expect(fleetFigures(runners)).toStrictEqual({ busy: 1, total: 3, notResponding: ["gpu-01"] });
 });
 
 test("the week is merges without a person, success rate, median time to merge and spend", () => {

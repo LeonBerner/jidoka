@@ -39,7 +39,7 @@ function Figures({ label, rows }: { label: string; rows: FigureRow[] }) {
 export function SideColumn({ fleet, now }: { fleet: { runners: Runner[]; loaded: boolean; error: string }; now: number }) {
   const stats = useQuery(InsightsService.method.getStats, statsRequest);
   const automations = useQuery(AutomationService.method.listAutomations, {}, { refetchInterval: pollEvery(automationsPollMillis) });
-  const runners = fleetFigures(fleet.runners, now);
+  const runners = fleetFigures(fleet.runners);
   const runnerRows: FigureRow[] = [["Busy", `${runners.busy} of ${runners.total}`]];
   if (runners.notResponding.length) runnerRows.push(["Not responding", <span className="text-(--status-stopped-fg)">{runners.notResponding.join(", ")}</span>]);
   const week = stats.data && weekFigures(stats.data);

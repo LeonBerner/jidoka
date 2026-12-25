@@ -65,7 +65,7 @@ test("Automations page lists file and UI automations, creates/edits/deletes, and
     });
   const wires = <I extends DescMessage>(method: DescMethodUnary<I>) => api.calls(method).map(call => call.wire);
 
-  await render(React.createElement(AutomationsPage, { runners: [runner({ name: "vm-runner", lastContact: new Date().toISOString(), harnesses: ["steps", "claude", "codex"] })] }));
+  await render(React.createElement(AutomationsPage, { runners: [runner({ name: "vm-runner", lastContact: new Date().toISOString(), online: true, harnesses: ["steps", "claude", "codex"] })] }));
 
   await eventually(() => expect(document.querySelectorAll("tr[data-automation]").length).toBe(2));
   expect(query("h1").textContent).toBe("Automations");

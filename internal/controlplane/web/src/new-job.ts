@@ -1,9 +1,8 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { HistoryKind, type CreateJobRequestSchema, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
-import type { Runner } from "@/gen/jidoka/v1/runners_pb";
 import { harnessLabel } from "./agents";
-import { automationHarnesses, runnerOnline } from "./automations";
+import { automationHarnesses } from "./automations";
 
 export type DeclaredInput = { name: string; description: string; default: string | undefined; required: boolean };
 
@@ -178,10 +177,6 @@ export function formStart(options: { pipelines: Pick<Pipeline, "name" | "inputs"
     advisor: draft?.advisor ?? "",
     prompt: draft?.prompt ?? "",
   };
-}
-
-export function hasOnlineRunner(runners: Runner[] = [], now = Date.now()): boolean {
-  return runners.some(runner => runnerOnline(runner, now));
 }
 
 // The first line of the prompt becomes the job's title, as the server does it.
