@@ -22,7 +22,7 @@ func finishRun(t *testing.T, store fixture, jobID string, report *runnerv1.Repor
 	if err != nil || claim == nil {
 		t.Fatalf("claim = %v, err = %v", claim, err)
 	}
-	_, _, err = store.CompleteRun(t.Context(), jobstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: cost}, jobstest.EndedAs(jobs.PRReady), nil, nil)
+	_, _, err = store.CompleteRun(t.Context(), jobstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: cost}, jobstest.EndedAs(jobs.PRReady).Ending, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestJobElapsedCountsOnlyTimeRunsSpentRunning(t *testing.T) {
 			t.Fatalf("claim = %v, err = %v", claim, err)
 		}
 		at(ended)
-		if _, _, err := store.CompleteRun(ctx, jobstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}}, jobstest.EndedAs(jobs.PRReady), nil, nil); err != nil {
+		if _, _, err := store.CompleteRun(ctx, jobstore.Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: "pr_ready", Summary: "s"}}, jobstest.EndedAs(jobs.PRReady).Ending, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -90,7 +90,7 @@ func always(event func(jobs.Job) jobs.Event) func(jobs.Job, time.Time) (jobs.Eve
 
 func ended(status runs.State, change func(*jobs.RunEnded)) func(jobs.Job, time.Time) (jobs.Event, time.Time) {
 	return always(func(jobs.Job) jobs.Event {
-		e := jobs.RunEnded{Run: "run", Status: status, Retry: retries}
+		e := jobs.RunEnded{Run: "run", Status: status, Ending: jobs.Ending{Retry: retries}}
 		if change != nil {
 			change(&e)
 		}
@@ -285,7 +285,7 @@ var moves = []move{
 
 func commented(act jobs.PRAct, bot bool, change func(jobs.Job, *jobs.PRComments)) func(jobs.Job, time.Time) (jobs.Event, time.Time) {
 	return func(job jobs.Job, now time.Time) (jobs.Event, time.Time) {
-		e := jobs.PRComments{Listed: job.Generation(), Through: now, Act: act, By: "ana", Retry: rounds}
+		e := jobs.PRComments{Listed: job.Generation(), CommentBatch: jobs.CommentBatch{Through: now, Act: act, By: "ana", Retry: rounds}}
 		if bot {
 			e.By, e.Bot = "lint[bot]", true
 		}

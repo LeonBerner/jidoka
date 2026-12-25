@@ -31,7 +31,6 @@ func withQueueTimeout(pipeline factory.Pipeline, timeout time.Duration) factory.
 
 func clockAt(e *engine.Engine, now *time.Time) {
 	clock := func() time.Time { return *now }
-	e.Clock = clock
 	e.Store.SetClock(clock)
 	e.Fleet.SetClock(clock)
 }
@@ -142,7 +141,7 @@ func TestARunClaimedJustBeforeItsQueueTimeoutRunsOn(t *testing.T) {
 	}
 	now = run.QueueTimeoutAt.Add(time.Hour)
 	advance(t, e, job.ID)
-	if _, err := e.Store.TimeOutQueue(t.Context(), run.ID, jobs.QueueTimedOut{}, now); !errors.Is(err, jobstore.ErrNotQueued) {
+	if _, err := e.Store.TimeOutQueue(t.Context(), run.ID, 0, "", now); !errors.Is(err, jobstore.ErrNotQueued) {
 		t.Fatalf("timing out a claimed run = %v, want %v", err, jobstore.ErrNotQueued)
 	}
 	if got := state(t, e, job.ID); got != jobs.Working {

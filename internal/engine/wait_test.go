@@ -60,7 +60,7 @@ func askFree(t *testing.T, e *engine.Engine, jobID string) bool {
 	for _, held := range running {
 		taken[held.Runner]++
 	}
-	for _, runner := range fleet.Online(runners, e.Clock()) {
+	for _, runner := range fleet.Online(runners, e.Store.Now()) {
 		if taken[runner.Name] >= runner.Slots {
 			continue
 		}

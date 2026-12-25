@@ -27,7 +27,7 @@ func failedWithExpiredCheckpoint(t *testing.T, store *Store) (Job, string) {
 		Status:     runs.Failed,
 		FailedStep: "work",
 		Checkpoint: testCheckpoint("work"),
-	}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
+	}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	now = now.Add(DefaultCheckpointRetention + time.Hour)
@@ -134,7 +134,7 @@ func endedWithOldData(t *testing.T, store *Store, key string, now *time.Time) Jo
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: claim.Run.ID, Status: runs.Failed, FailedStep: "work", Patch: []byte("diff"), Checkpoint: testCheckpoint("work")}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: claim.Run.ID, Status: runs.Failed, FailedStep: "work", Patch: []byte("diff"), Checkpoint: testCheckpoint("work")}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	*now = now.Add(DefaultBlobRetention + time.Hour)

@@ -74,7 +74,7 @@ func (c *evalClock) run(t *testing.T, jobID string, took time.Duration, tokens i
 	runID := c.start(t, jobID)
 	c.at = c.at.Add(took)
 	completion := jobstore.Completion{RunID: runID, Status: ended.Status, Tokens: &tokens, Cost: cost, Change: change}
-	if _, _, err := c.store.CompleteRun(t.Context(), completion, ended, nil, nil); err != nil {
+	if _, _, err := c.store.CompleteRun(t.Context(), completion, ended.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -84,7 +84,7 @@ func (c *evalClock) judged(t *testing.T, jobID string, holdout *runnerv1.Holdout
 	runID := c.start(t, jobID)
 	c.at = c.at.Add(time.Minute)
 	completion := jobstore.Completion{RunID: runID, Status: ended.Status, Holdout: holdout}
-	if _, _, err := c.store.CompleteRun(t.Context(), completion, ended, nil, nil); err != nil {
+	if _, _, err := c.store.CompleteRun(t.Context(), completion, ended.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }

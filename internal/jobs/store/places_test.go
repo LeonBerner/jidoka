@@ -84,11 +84,8 @@ func TestTheLaterRunsOfAJobThatHoldsAPlaceAreClaimedAtTheCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	judged := jobs.RunEnded{
-		Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened it."},
-		PR: &jobs.PR{Number: 7}, MergeGateHead: "abc123",
-	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: history[0].ID, Status: runs.Succeeded}, judged, nil, nil); err != nil {
+	judged := jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened it."}, PR: &jobs.PR{Number: 7}, MergeGateHead: "abc123"}}
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: history[0].ID, Status: runs.Succeeded}, judged.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	gateRun, err := store.QueueRun(t.Context(), holder.ID, "claude", nil, 0)

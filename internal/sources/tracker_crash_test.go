@@ -7,6 +7,7 @@ import (
 	"time"
 
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
 )
 
 // A worker that dies after it told a tracker something and before it marked the row leaves the row
@@ -41,9 +42,7 @@ func TestACrashAfterLinearCreatedACommentLeavesOneComment(t *testing.T) {
 	for name, crashAt := range map[string]func(p *polling){
 		"the start": func(*polling) {},
 		"the pull request": func(p *polling) {
-			if _, _, err := p.store.Apply(t.Context(), p.jobs(t)[0].ID, prOpened(7)); err != nil {
-				t.Fatal(err)
-			}
+			storetest.EndRun(t, p.store, p.jobs(t)[0].ID, prOpened(7))
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

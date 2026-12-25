@@ -44,7 +44,7 @@ func TestCompleteRunAppliesTransitionAndStoresResult(t *testing.T) {
 	claim := claimRun(t, store, job)
 	tokens, cost := int64(12), 0.5
 	report := &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Stuck"}
-	_, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: &cost}, jobs.RunEnded{Report: report}, nil, nil)
+	_, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded, Report: report, Tokens: &tokens, Cost: &cost}, jobs.Ending{Report: report}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestCompleteRunAppliesTransitionAndStoresResult(t *testing.T) {
 	if entries[1].Kind != EntryReport || entries[2].Kind != EntryMessage || entries[2].Body != "Stuck" {
 		t.Fatalf("entries = %+v", entries)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done), nil, nil); !errors.Is(err, ErrNotActive) {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); !errors.Is(err, ErrNotActive) {
 		t.Fatalf("second completion: %v", err)
 	}
 }
@@ -72,7 +72,7 @@ func TestCompleteRunKeepsTheSavedPatch(t *testing.T) {
 		t.Fatalf("patch before completion: %v", err)
 	}
 	patch := []byte("Subject: [PATCH] Use Postgres\n\x00binary")
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Failed, Patch: patch}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Failed, Patch: patch}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if body, err := store.RunPatch(t.Context(), claim.Run.ID); err != nil || string(body) != string(patch) {
@@ -88,7 +88,7 @@ func TestARunWithoutAPatchSaysSo(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:1")
 	claim := claimRun(t, store, job)
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Failed}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Failed}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if run, err := store.Run(t.Context(), claim.Run.ID); err != nil || run.Patch {
@@ -109,7 +109,7 @@ func TestCompleteRunStoresStagesInOrder(t *testing.T) {
 		{Name: "test", Kind: "script", State: "failed", DurationMillis: 20, Error: "command exited with status 1"},
 		{Name: "review", Kind: "agent", State: runnerv1.StageSkipped, Tokens: &tokens, CostUnknown: true},
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Failed, Stages: stages}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Failed, Stages: stages}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	runs, err := store.RunsOf(t.Context(), job.ID)
@@ -173,7 +173,7 @@ func TestEndedJobIgnoresTheCompletionOfItsCancelledRun(t *testing.T) {
 	if _, err := store.Reply(t.Context(), job.ID, "bob", "", []jobs.Comment{{Body: "early"}}); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("Reply before the run stopped: err = %v, want %v", err, jobs.ErrStillWorking)
 	}
-	_, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done), nil, nil)
+	_, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil)
 	if err != nil {
 		t.Fatalf("err = %v", err)
 	}
@@ -206,7 +206,7 @@ func TestLeasesRenewExpireAndAskRunnersToStop(t *testing.T) {
 	if err != nil || len(expired) != 1 || expired[0].ID != claim.Run.ID {
 		t.Fatalf("expired = %v, err = %v", expired, err)
 	}
-	if lost, moved, err := store.ExpireLease(t.Context(), claim.Run.ID, jobs.RunEnded{Retry: jobstest.Retrying}); err != nil || !moved || lost.State != jobs.Working || lost.Retried[jobs.RunnerLost] != 1 {
+	if lost, moved, err := store.ExpireLease(t.Context(), claim.Run.ID, jobs.Ending{Retry: jobstest.Retrying}); err != nil || !moved || lost.State != jobs.Working || lost.Retried[jobs.RunnerLost] != 1 {
 		t.Fatalf("ExpireLease = (%+v, %v, %v), want the job working on, retried once", lost, moved, err)
 	}
 	if run, _ := store.Run(t.Context(), claim.Run.ID); run.Status != runs.Interrupted {
@@ -215,7 +215,7 @@ func TestLeasesRenewExpireAndAskRunnersToStop(t *testing.T) {
 	if _, err := store.RenewLease(t.Context(), claim.Run.ID, now); !errors.Is(err, ErrNotActive) {
 		t.Fatalf("expired run renewed: %v", err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done), nil, nil); !errors.Is(err, ErrNotActive) {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); !errors.Is(err, ErrNotActive) {
 		t.Fatalf("expired run completed: %v", err)
 	}
 	if _, err := store.RenewLease(t.Context(), "run_unknown", now); !errors.Is(err, ErrNotFound) {
@@ -278,7 +278,7 @@ func TestAwaitsRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	if _, err := store.QueueRun(t.Context(), busy.ID, "claude", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.Apply(t.Context(), paused.ID, moveTo(jobs.PRReady)); err != nil {
+	if _, _, err := store.apply(t.Context(), paused.ID, moveTo(jobs.PRReady)); err != nil {
 		t.Fatal(err)
 	}
 	for _, job := range []Job{waiting, busy, paused} {

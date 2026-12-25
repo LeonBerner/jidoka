@@ -99,7 +99,7 @@ var policies = RetryPolicies{
 }
 
 func succeeded(outcome, summary string) RunEnded {
-	return RunEnded{Run: "run_2", Status: runs.Succeeded, Report: &runnerv1.Report{Outcome: outcome, Summary: summary}, Retry: policies}
+	return RunEnded{Run: "run_2", Status: runs.Succeeded, Ending: Ending{Report: &runnerv1.Report{Outcome: outcome, Summary: summary}, Retry: policies}}
 }
 
 func with(e RunEnded, change func(*RunEnded)) RunEnded {
@@ -114,12 +114,14 @@ var events = []struct {
 	event func(Job) Event
 }{
 	{"run started", func(Job) Event { return RunStarted{Run: "run_1"} }},
-	{"run ended: runner lost", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.Interrupted, Retry: policies} }},
+	{"run ended: runner lost", func(Job) Event {
+		return RunEnded{Run: "run_2", Status: runs.Interrupted, Ending: Ending{Retry: policies}}
+	}},
 	{"run ended: waiting at a gate with a timeout", func(Job) Event {
-		return RunEnded{Run: "run_2", Status: runs.Waiting, Gate: &Pause{Step: "approve", Message: "Check the plan.", Details: "plan.md", Timeout: time.Hour}, TimeoutLeft: millis(300_000)}
+		return RunEnded{Run: "run_2", Status: runs.Waiting, Ending: Ending{Gate: &Pause{Step: "approve", Message: "Check the plan.", Details: "plan.md", Timeout: time.Hour}, TimeoutLeft: millis(300_000)}}
 	}},
 	{"run ended: waiting at a gate without a timeout", func(Job) Event {
-		return RunEnded{Run: "run_2", Status: runs.Waiting, Gate: &Pause{Step: "approve"}}
+		return RunEnded{Run: "run_2", Status: runs.Waiting, Ending: Ending{Gate: &Pause{Step: "approve"}}}
 	}},
 	{"run ended: pull request ready and open", func(Job) Event {
 		return with(succeeded(runnerv1.OutcomePRReady, "Opened a fix."), func(e *RunEnded) {
@@ -152,44 +154,29 @@ var events = []struct {
 		return with(succeeded(runnerv1.OutcomeFailed, "Tests fail"), func(e *RunEnded) { e.PatchSaved = true })
 	}},
 	{"run ended: no report", func(Job) Event {
-		return RunEnded{Run: "run_2", Status: runs.Succeeded, Reason: "result.json is missing", Retry: policies}
+		return RunEnded{Run: "run_2", Status: runs.Succeeded, Ending: Ending{Reason: "result.json is missing", Retry: policies}}
 	}},
 	{"run ended: step failed", func(Job) Event {
-		return RunEnded{Run: "run_2", Status: runs.Failed, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Lint failed."}, Retry: policies}
+		return RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Lint failed."}, Retry: policies}}
 	}},
 	{"run ended: push held, patch saved", func(Job) Event {
-		return RunEnded{
-			Run: "run_2", Status: runs.Failed, Reason: "step publish: exit status 1", PatchSaved: true, Retry: policies,
-			PushHeld: &PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}},
-		}
+		return RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Reason: "step publish: exit status 1", PatchSaved: true, Retry: policies, PushHeld: &PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}}}
 	}},
 	{"run ended: usage limit", func(Job) Event {
-		return RunEnded{
-			Run: "run_2", Status: runs.Failed, Reason: "step review: exit status 75", Retry: policies, TimeoutLeft: millis(300_000),
-			UsageLimit: &Limit{Harness: "Claude Code", ResetsAt: now.Add(3 * time.Hour)}, FailedStep: "review", Checkpoint: true,
-		}
+		return RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Reason: "step review: exit status 75", Retry: policies, TimeoutLeft: millis(300_000), UsageLimit: &Limit{Harness: "Claude Code", ResetsAt: now.Add(3 * time.Hour)}, FailedStep: "review", Checkpoint: true}}
 	}},
-	{"run ended: timed out", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.TimedOut, Retry: policies} }},
+	{"run ended: timed out", func(Job) Event { return RunEnded{Run: "run_2", Status: runs.TimedOut, Ending: Ending{Retry: policies}} }},
 	{"run ended: over its step's budget", func(Job) Event {
-		return RunEnded{
-			Run: "run_2", Status: runs.Failed, Reason: "step implement: over budget", Retry: policies, Spent: runs.Spend{Tokens: 600_000, USD: 1.5},
-			OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeStep, Unit: runnerv1.UnitTokens, Limit: 500_000, Spent: 600_000, Step: "implement"},
-		}
+		return RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Reason: "step implement: over budget", Retry: policies, Spent: runs.Spend{Tokens: 600_000, USD: 1.5}, OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeStep, Unit: runnerv1.UnitTokens, Limit: 500_000, Spent: 600_000, Step: "implement"}}}
 	}},
 	{"run ended: over the job's budget", func(Job) Event {
-		return RunEnded{
-			Run: "run_2", Status: runs.Failed, Reason: "step implement: over budget", Retry: policies, Spent: runs.Spend{Tokens: 900, USD: 2.5},
-			OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitUSD, Limit: 2, Spent: 2.5, Step: "implement"},
-		}
+		return RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Reason: "step implement: over budget", Retry: policies, Spent: runs.Spend{Tokens: 900, USD: 2.5}, OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitUSD, Limit: 2, Spent: 2.5, Step: "implement"}}}
 	}},
 	{"run ended: refused, budget spent", func(Job) Event {
-		return RunEnded{
-			Run: "run_2", Status: runs.Failed, Refused: "Over budget.", Retry: policies,
-			OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 2_000_000, Spent: 2_100_000},
-		}
+		return RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Refused: "Over budget.", Retry: policies, OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 2_000_000, Spent: 2_100_000}}}
 	}},
 	{"run ended: refused", func(Job) Event {
-		return RunEnded{Run: "run_2", Status: runs.Failed, Refused: "Jidoka could not load the saved checkpoint for this run.", Retry: policies}
+		return RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Refused: "Jidoka could not load the saved checkpoint for this run.", Retry: policies}}
 	}},
 	{"cannot run", func(Job) Event { return CannotRun{Reason: `Pipeline "fix" is not in the factory.`} }},
 	{"queue timed out", func(Job) Event {
@@ -284,22 +271,22 @@ var events = []struct {
 		return StewardRequeue{Listed: j.Generation(), Retry: RetryPolicy{Retries: 1}, Prompt: "Fix the failing check."}
 	}},
 	{"pull request comments, a person's fix", func(j Job) Event {
-		return PRComments{Listed: j.Generation(), Through: now, Act: PRFix, By: "ana", Notes: []Note{{By: "ana", Comment: Comment{Body: "Rename it.", Key: "pr-comment:c1"}}}, Findings: "A bot found this.", Answer: "Working on it."}
+		return PRComments{Listed: j.Generation(), CommentBatch: CommentBatch{Through: now, Act: PRFix, By: "ana", Notes: []Note{{By: "ana", Comment: Comment{Body: "Rename it.", Key: "pr-comment:c1"}}}, Findings: "A bot found this.", Answer: "Working on it."}}
 	}},
 	{"pull request comments, a person's stop", func(j Job) Event {
-		return PRComments{Listed: j.Generation(), Through: now, Act: PRStop, By: "ana", Notes: []Note{{By: "ana", Comment: Comment{Body: "/jidoka stop"}}}, Answer: "Stopped."}
+		return PRComments{Listed: j.Generation(), CommentBatch: CommentBatch{Through: now, Act: PRStop, By: "ana", Notes: []Note{{By: "ana", Comment: Comment{Body: "/jidoka stop"}}}, Answer: "Stopped."}}
 	}},
 	{"pull request comments, a person's retry", func(j Job) Event {
-		return PRComments{Listed: j.Generation(), Through: now, Act: PRRetry, By: "ana", Answer: "Running again."}
+		return PRComments{Listed: j.Generation(), CommentBatch: CommentBatch{Through: now, Act: PRRetry, By: "ana", Answer: "Running again."}}
 	}},
 	{"pull request comments, a person's retry while a run is going", func(j Job) Event {
-		return PRComments{Listed: j.Generation(), Through: now, Act: PRRetry, By: "ana", Busy: true}
+		return PRComments{Listed: j.Generation(), Busy: true, CommentBatch: CommentBatch{Through: now, Act: PRRetry, By: "ana"}}
 	}},
 	{"pull request comments, a bot's fix", func(j Job) Event {
-		return PRComments{Listed: j.Generation(), Through: now, Act: PRFix, By: "lint[bot]", Bot: true, Findings: "A bot found this.", Answer: "Working on it.", Retry: RetryPolicy{Retries: 2, Backoff: time.Minute}}
+		return PRComments{Listed: j.Generation(), CommentBatch: CommentBatch{Through: now, Act: PRFix, By: "lint[bot]", Bot: true, Findings: "A bot found this.", Answer: "Working on it.", Retry: RetryPolicy{Retries: 2, Backoff: time.Minute}}}
 	}},
 	{"pull request comments, a bot's fix with its retries used up", func(j Job) Event {
-		return PRComments{Listed: j.Generation(), Through: now, Act: PRFix, By: "lint[bot]", Bot: true, Findings: "A bot found this.", Answer: "Working on it."}
+		return PRComments{Listed: j.Generation(), CommentBatch: CommentBatch{Through: now, Act: PRFix, By: "lint[bot]", Bot: true, Findings: "A bot found this.", Answer: "Working on it."}}
 	}},
 	{"merged by a person", func(Job) Event { return Merged{By: "ana", User: "u-ana", Number: 7, Head: "abc123"} }},
 	{"merged by a person, another pull request", func(Job) Event { return Merged{By: "ana", User: "u-ana", Number: 8, Head: "abc123"} }},

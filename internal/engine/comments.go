@@ -92,7 +92,7 @@ func (e *Engine) actOnComments(ctx context.Context, job jobstore.Job, pr forge.P
 		}
 		return false, nil
 	}
-	event := e.commentsEvent(job, repo.Host, batch)
+	event := e.commentBatch(job, repo.Host, batch)
 	event.Retry = policy
 	_, moved, err := e.Store.ActOnPRComments(ctx, job, event)
 	if errors.Is(err, jobs.ErrStillWorking) || errors.Is(err, jobs.ErrIssueTaken) {
@@ -137,9 +137,9 @@ func (e *Engine) unread(ctx context.Context, job jobstore.Job, repo forge.RepoRe
 	return comments, nil
 }
 
-func (e *Engine) commentsEvent(job jobstore.Job, host string, batch ship.Batch) jobs.PRComments {
+func (e *Engine) commentBatch(job jobstore.Job, host string, batch ship.Batch) jobs.CommentBatch {
 	quoted := batch.Quote()
-	event := jobs.PRComments{Through: batch.Through, Act: jobs.PRAct(batch.Act), By: batch.By, Bot: batch.Bot, Findings: quoted.Findings}
+	event := jobs.CommentBatch{Through: batch.Through, Act: jobs.PRAct(batch.Act), By: batch.By, Bot: batch.Bot, Findings: quoted.Findings}
 	if batch.User != "" {
 		event.ActsFor = jobs.ActsForUser(batch.User)
 	}

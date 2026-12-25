@@ -11,9 +11,9 @@ import (
 )
 
 func newDeliverer(store *jobstore.Store, clock func() time.Time, trackers ...tracker.Tracker) *engine.Engine {
+	store.SetClock(clock)
 	return engine.New(engine.Options{
 		Store: store,
-		Clock: clock,
 		Live:  &live.Settings{Forges: forgetest.New().Forges(), Trackers: trackers},
 	})
 }

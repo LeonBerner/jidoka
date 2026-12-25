@@ -46,7 +46,7 @@ func TestAnIssueJobOwesItsGreetingAndEachMessageAfterIt(t *testing.T) {
 		t.Fatalf("greeting = %+v, err = %v", greeting, err)
 	}
 
-	if _, _, err := store.Apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1", PR: &jobs.PR{Number: 42}}); err != nil {
+	if _, _, err := store.apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1", PR: &jobs.PR{Number: 42}}}); err != nil {
 		t.Fatal(err)
 	}
 	rows = deliveries(t, store, job.ID)
@@ -66,7 +66,7 @@ func TestAnIssueJobOwesItsGreetingAndEachMessageAfterIt(t *testing.T) {
 func TestAJobWithNoIssueOwesNoMessage(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "run:web-1")
-	if _, _, err := store.Apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1"}); err != nil {
+	if _, _, err := store.apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1"}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, row := range deliveries(t, store, job.ID) {
@@ -79,11 +79,7 @@ func TestAJobWithNoIssueOwesNoMessage(t *testing.T) {
 func TestANoticeNamesTheJobAndTheGateMessageAndNothingElse(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "run:gate-1")
-	_, _, err := store.Apply(t.Context(), job.ID, jobs.RunEnded{
-		Status: runs.Waiting,
-		Gate:   &jobs.Pause{Step: "approve", Message: "Ship it?", Details: "SECRET_DETAILS", Timeout: time.Hour},
-		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "SECRET_OUTPUT"},
-	})
+	_, _, err := store.apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Waiting, Ending: jobs.Ending{Gate: &jobs.Pause{Step: "approve", Message: "Ship it?", Details: "SECRET_DETAILS", Timeout: time.Hour}, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "SECRET_OUTPUT"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +111,7 @@ func TestTriggerRowsAreKeyedBySourceKey(t *testing.T) {
 		Prompt: "Deploy", Vars: map[string]string{"environment": "staging"}, SourceURL: "https://example.test/#/jobs/" + parent.ID, CreatedBy: OriginTrigger,
 	}
 	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded},
-		jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []Trigger{trigger}, nil); err != nil {
+		jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []Trigger{trigger}, nil); err != nil {
 		t.Fatal(err)
 	}
 	rows := deliveries(t, store, parent.ID)
@@ -142,7 +138,7 @@ func TestATriggerWithoutASourceKeyOrPipelineIsRefused(t *testing.T) {
 			claim := claimRun(t, store, parent)
 			trigger.ParentJobID = parent.ID
 			_, _, err := store.CompleteRun(t.Context(), Completion{RunID: claim.Run.ID, Status: runs.Succeeded},
-				jobs.RunEnded{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []Trigger{trigger}, nil)
+				jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done"}, StepTriggers: true}, []Trigger{trigger}, nil)
 			if err == nil {
 				t.Fatal("the invalid trigger was written")
 			}
@@ -333,7 +329,7 @@ func TestALateRetryOrDropLeavesTheNextClaimStanding(t *testing.T) {
 func TestDeleteJobDeletesItsRows(t *testing.T) {
 	store := openStore(t)
 	job := issueJob(t, store, 9)
-	if _, _, err := store.Apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Failed, Reason: "exit 1"}); err != nil {
+	if _, _, err := store.apply(t.Context(), job.ID, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1"}}); err != nil {
 		t.Fatal(err)
 	}
 	if len(deliveries(t, store, job.ID)) == 0 {

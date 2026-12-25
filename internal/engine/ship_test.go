@@ -841,7 +841,7 @@ func TestPRStewardDefersWhenSameScheduleJobIsWorking(t *testing.T) {
 		t.Fatalf("claimed job %s, want the newer schedule job %s", secondRun.JobID, second.ID)
 	}
 	finished := runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to do"}
-	if _, _, err := e.Store.CompleteRun(t.Context(), jobstore.Completion{RunID: secondRun.RunID, Status: runs.Succeeded, Report: &finished}, jobs.RunEnded{Report: &finished}, nil, nil); err != nil {
+	if _, _, err := e.Store.CompleteRun(t.Context(), jobstore.Completion{RunID: secondRun.RunID, Status: runs.Succeeded, Report: &finished}, jobs.Ending{Report: &finished}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	checkPRs(t, e)

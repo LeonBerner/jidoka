@@ -191,7 +191,7 @@ func TestJidokaMergesOnlyForWhoMayStillWrite(t *testing.T) {
 					t.Fatalf("job = %+v, want it still waiting to merge", got)
 				}
 				may.answer = nil
-				e.Clock = func() time.Time { return time.Now().Add(time.Hour) }
+				e.Store.SetClock(func() time.Time { return time.Now().Add(time.Hour) })
 				advance(t, e, job.ID)
 				if len(pull.Merged) != 1 {
 					t.Fatal("the pull request did not merge once the forge answered")
@@ -293,8 +293,7 @@ func TestAChildJobStartsAsItsParentsStarter(t *testing.T) {
 				{Name: "work", Run: "true"}, {Name: "next", Trigger: &runnerv1.Trigger{Pipeline: "default"}},
 			}}
 			now := time.Now()
-			e.Clock = func() time.Time { return now }
-			e.Store.SetClock(e.Clock)
+			e.Store.SetClock(func() time.Time { return now })
 			may, job := guarded(t, e)
 			attempts := 0
 			e.Trigger = func(ctx context.Context, request jobstore.Trigger) (jobstore.Job, bool, error) {

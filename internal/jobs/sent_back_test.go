@@ -27,7 +27,7 @@ func TestAJobSentBackWorksOnItsOwnChangeWithAFreshTurn(t *testing.T) {
 	}
 
 	job, _ = decide(t, job, RunStarted{Run: "run_2"}, now)
-	job, effects := decide(t, job, RunEnded{Run: "run_2", Status: runs.Waiting, Gate: &Pause{Step: "approve", Message: "Ship it?"}}, now)
+	job, effects := decide(t, job, RunEnded{Run: "run_2", Status: runs.Waiting, Ending: Ending{Gate: &Pause{Step: "approve", Message: "Ship it?"}}}, now)
 	if job.State != Waiting || job.Replied || job.Gate.Step != "approve" || job.Gate.Decision != "" {
 		t.Fatalf("job = %+v, effects = %v, want it to wait at the gate again", job, effects)
 	}

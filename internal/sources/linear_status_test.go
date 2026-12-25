@@ -2,14 +2,14 @@ package sources
 
 import (
 	"testing"
+
+	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
 )
 
 func TestAPullRequestMovesItsLinearIssueToInReview(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, prOpened(7))
 	p.poll(t)
 	p.poll(t)
 	if got := p.linear.stateOf("a1"); got != "s-review" {
@@ -24,9 +24,7 @@ func TestAPullRequestLeavesTheStateOfATeamWithNoInReview(t *testing.T) {
 	p := newPolling(t)
 	p.linear.noReview = true
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, prOpened(7))
 	p.poll(t)
 	if got := p.linear.stateOf("a1"); got != "s-progress" {
 		t.Fatalf("state = %q, want In Progress kept", got)
@@ -39,9 +37,7 @@ func TestAPullRequestLeavesTheStateOfATeamWithNoInReview(t *testing.T) {
 func TestARerunLeavesAnIssueInReviewWhereItIs(t *testing.T) {
 	p := newPolling(t)
 	job := p.started(t)
-	if _, _, err := p.store.Apply(t.Context(), job.ID, prOpened(7)); err != nil {
-		t.Fatal(err)
-	}
+	storetest.EndRun(t, p.store, job.ID, prOpened(7))
 	p.poll(t)
 	moves := p.linear.moves
 	if _, err := p.store.Rerun(t.Context(), job.ID, "octo", ""); err != nil {

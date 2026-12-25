@@ -17,7 +17,7 @@ func TestRerunReopensAnEndedJob(t *testing.T) {
 	if _, err := store.Rerun(t.Context(), job.ID, "alice", ""); !errors.Is(err, jobs.ErrStillWorking) {
 		t.Fatalf("working: err = %v", err)
 	}
-	if _, _, err := store.Apply(t.Context(), job.ID, moveTo(jobs.Failed)); err != nil {
+	if _, _, err := store.apply(t.Context(), job.ID, moveTo(jobs.Failed)); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Rerun(t.Context(), job.ID, "alice", "")
@@ -57,7 +57,7 @@ func TestACancelledRunNeverLandsOnTheRerun(t *testing.T) {
 	if stop, err := store.RenewLease(t.Context(), old.ID, time.Now().Add(time.Minute)); err != nil || !stop {
 		t.Fatalf("revived: stop = %v, err = %v", stop, err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: old.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.PRReady), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: old.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.PRReady).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := store.Job(t.Context(), job.ID); got.State != jobs.Working {
@@ -75,7 +75,7 @@ func TestRerunWaitsForTheCancelledRunToEnd(t *testing.T) {
 	if _, err := store.Cancel(t.Context(), job.ID, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: old.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: old.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Rerun(t.Context(), job.ID, "alice", "")
@@ -97,10 +97,7 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 	job := createJob(t, store, "api:reply-merged")
 	run := claimRun(t, store, job).Run
 	merged := time.Now().Add(-time.Hour)
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: run.ID, Status: runs.Succeeded}, jobs.RunEnded{
-		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "merged"},
-		PR:     &jobs.PR{Number: 7, Merged: true, ChangedAt: merged},
-	}, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: run.ID, Status: runs.Succeeded}, jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "merged"}, PR: &jobs.PR{Number: 7, Merged: true, ChangedAt: merged}}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Rerun(t.Context(), job.ID, "alice", "")
@@ -111,7 +108,7 @@ func TestReplyAfterAMergeForgetsTheMergedPullRequest(t *testing.T) {
 		t.Fatalf("stale pull request: number = %d, previous = %d, merged_at = %v, state = %q", again.PRNumber, again.PreviousPRNumber, again.MergedAt, again.PRState)
 	}
 	second := claimRun(t, store, again).Run
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: second.ID, Status: runs.Failed}, failedWith("boom"), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: second.ID, Status: runs.Failed}, failedWith("boom").Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	third, err := store.Rerun(t.Context(), job.ID, "alice", "")
@@ -127,7 +124,7 @@ func TestReplyToAnOpenPullRequestKeepsIt(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:reply-open")
 	run := claimRun(t, store, job).Run
-	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAsPR(jobs.PRReady, 7), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(t.Context(), Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAsPR(jobs.PRReady, 7).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	again, err := store.Reply(t.Context(), job.ID, "alice", "", []jobs.Comment{{Body: "Rename it."}})
@@ -147,7 +144,7 @@ func issueJobs(t *testing.T, store *Store, held jobs.State, other bool) (a, b Jo
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.Apply(t.Context(), a.ID, moveTo(jobs.Failed)); err != nil {
+	if _, _, err := store.apply(t.Context(), a.ID, moveTo(jobs.Failed)); err != nil {
 		t.Fatal(err)
 	}
 	second := request("api:issue-b")

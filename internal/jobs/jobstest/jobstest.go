@@ -21,15 +21,15 @@ func EndedAsPR(state jobs.State, number int) jobs.RunEnded {
 	report := func(outcome string) *runnerv1.Report { return &runnerv1.Report{Outcome: outcome, Summary: "ended"} }
 	switch state {
 	case jobs.Working:
-		return jobs.RunEnded{Status: runs.Interrupted, PR: prFor(number), Retry: Retrying}
+		return jobs.RunEnded{Status: runs.Interrupted, Ending: jobs.Ending{PR: prFor(number), Retry: Retrying}}
 	case jobs.Waiting:
-		return jobs.RunEnded{Status: runs.Waiting, Gate: &jobs.Pause{Step: "approve"}, PR: prFor(number)}
+		return jobs.RunEnded{Status: runs.Waiting, Ending: jobs.Ending{Gate: &jobs.Pause{Step: "approve"}, PR: prFor(number)}}
 	case jobs.PRReady:
-		return jobs.RunEnded{Status: runs.Succeeded, Report: report(runnerv1.OutcomePRReady), PR: &jobs.PR{Number: number}}
+		return jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: report(runnerv1.OutcomePRReady), PR: &jobs.PR{Number: number}}}
 	case jobs.Done:
-		return jobs.RunEnded{Status: runs.Succeeded, Report: report(runnerv1.OutcomeNoChange), PR: prFor(number)}
+		return jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: report(runnerv1.OutcomeNoChange), PR: prFor(number)}}
 	case jobs.Failed:
-		return jobs.RunEnded{Status: runs.Succeeded, Report: report(runnerv1.OutcomeFailed), PR: prFor(number)}
+		return jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: report(runnerv1.OutcomeFailed), PR: prFor(number)}}
 	}
 	panic("a run cannot end a job " + string(state))
 }

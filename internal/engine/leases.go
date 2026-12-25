@@ -26,8 +26,8 @@ func (e *Engine) ExpireLeases(ctx context.Context) error {
 			failures = append(failures, fmt.Errorf("run %s: %w", run.ID, err))
 			continue
 		}
-		ended := jobs.RunEnded{Retry: e.retryPolicies(e.configForRun(ctx, run).factory, job.Agent)}
-		_, _, err = e.Store.ExpireLease(ctx, run.ID, ended)
+		ending := jobs.Ending{Retry: e.retryPolicies(e.configForRun(ctx, run).factory, job.Agent)}
+		_, _, err = e.Store.ExpireLease(ctx, run.ID, ending)
 		switch {
 		case errors.Is(err, jobstore.ErrNotActive):
 			// The run ended, or its runner renewed the lease, since it was listed.

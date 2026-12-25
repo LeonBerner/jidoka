@@ -15,8 +15,13 @@ type RunStarted struct {
 }
 
 type RunEnded struct {
-	Run           string
-	Status        runs.State
+	Run    string
+	Status runs.State
+	Ending
+}
+
+// Ending has no status, because a cancel can change the one that a runner reports.
+type Ending struct {
 	Report        *runnerv1.Report
 	Reason        string
 	Refused       string
@@ -173,7 +178,12 @@ const (
 )
 
 type PRComments struct {
-	Listed  Generation
+	Listed Generation
+	Busy   bool
+	CommentBatch
+}
+
+type CommentBatch struct {
 	Through time.Time
 	Act     PRAct
 	// Only a PRFix may come from a bot.
@@ -184,7 +194,6 @@ type PRComments struct {
 	Findings string
 	Answer   string
 	Retry    RetryPolicy
-	Busy     bool
 }
 
 func PRCommentKey(host, id string) string { return prCommentPrefix + host + ":" + id }

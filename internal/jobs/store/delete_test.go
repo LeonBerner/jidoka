@@ -37,7 +37,7 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 				ControlFiles: map[string]string{"note.txt": "hi"},
 			},
 		}
-		if _, _, err := store.CompleteRun(ctx, completion, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
+		if _, _, err := store.CompleteRun(ctx, completion, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 			t.Fatalf("CompleteRun: %v", err)
 		}
 		if _, err := store.Rerun(ctx, job.ID, "alice", ""); err != nil {
@@ -62,7 +62,7 @@ func TestDeleteJobRemovesAllRelatedRows(t *testing.T) {
 						BaseRef:    "main",
 						Patch:      []byte("patch2"),
 					},
-				}, jobstest.EndedAs(jobs.Failed), nil, nil); err != nil {
+				}, jobstest.EndedAs(jobs.Failed).Ending, nil, nil); err != nil {
 					t.Fatalf("CompleteRun(failed): %v", err)
 				}
 			} else {
@@ -185,7 +185,7 @@ func TestDeleteJobRejectsWorkingActiveRunsAndMissing(t *testing.T) {
 			t.Fatalf("refused deletion should leave job intact: %v", err)
 		}
 
-		if _, _, err := store.CompleteRun(ctx, Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
+		if _, _, err := store.CompleteRun(ctx, Completion{RunID: claim.Run.ID, Status: runs.Cancelled}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.DeleteJob(ctx, running.ID); err != nil {

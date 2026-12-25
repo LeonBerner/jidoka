@@ -69,7 +69,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	}
 	apply := func(job Job, event jobs.Event) {
 		t.Helper()
-		if _, ok, err := store.Apply(ctx, job.ID, event); err != nil || !ok {
+		if _, ok, err := store.apply(ctx, job.ID, event); err != nil || !ok {
 			t.Fatalf("Apply(%s) = %v, %v", event, ok, err)
 		}
 		track(job)
@@ -133,7 +133,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.TimeOutQueue(ctx, waited.ID, jobs.QueueTimedOut{Timeout: time.Minute, Reason: "no runner was online"}, waited.QueueTimeoutAt.Add(time.Second)); err != nil {
+	if _, err := store.TimeOutQueue(ctx, waited.ID, time.Minute, "no runner was online", waited.QueueTimeoutAt.Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	track(unclaimed)
@@ -144,7 +144,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 		t.Fatalf("Reply: %v", err)
 	}
 	track(replied)
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: running.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: running.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(replied)
@@ -204,7 +204,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 
 	reviewed := start("walk:reviewed")
 	apply(reviewed, jobstest.RunEnd{State: jobs.PRReady, PRNumber: 43, Shipping: `{}`}.Ended())
-	if _, ok, err := store.ActOnPRComments(ctx, listed(reviewed), jobs.PRComments{Through: clock, Act: jobs.PRFix, By: "lint[bot]", Bot: true, Findings: "Unused.", Retry: jobs.RetryPolicy{Retries: 1, Backoff: time.Minute}}); err != nil || !ok {
+	if _, ok, err := store.ActOnPRComments(ctx, listed(reviewed), jobs.CommentBatch{Through: clock, Act: jobs.PRFix, By: "lint[bot]", Bot: true, Findings: "Unused.", Retry: jobs.RetryPolicy{Retries: 1, Backoff: time.Minute}}); err != nil || !ok {
 		t.Fatalf("ActOnPRComments of a bot = %v, %v", ok, err)
 	}
 	track(reviewed)
@@ -212,15 +212,15 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	if got := reload(t, store, reviewed.ID); got.Retried[jobs.ReviewRequested] != 1 || got.PRReadThrough == nil {
 		t.Fatalf("after a bot's round: %+v", got.Job)
 	}
-	if _, ok, err := store.ActOnPRComments(ctx, listed(reviewed), jobs.PRComments{Through: clock, Act: jobs.PRFix, By: "alice", Notes: []jobs.Note{{By: "alice", Comment: jobs.Comment{Body: "Rename it.", Key: jobs.PRCommentKey("github.com", "diff-1")}}}}); err != nil || !ok {
+	if _, ok, err := store.ActOnPRComments(ctx, listed(reviewed), jobs.CommentBatch{Through: clock, Act: jobs.PRFix, By: "alice", Notes: []jobs.Note{{By: "alice", Comment: jobs.Comment{Body: "Rename it.", Key: jobs.PRCommentKey("github.com", "diff-1")}}}}); err != nil || !ok {
 		t.Fatalf("ActOnPRComments of a person = %v, %v", ok, err)
 	}
 	track(reviewed)
 
 	retried := start("walk:retried")
 	failed := claimRun(t, store, retried).Run
-	retry := jobs.RunEnded{Retry: jobs.RetryPolicies{jobs.RunnerLost: {Retries: 1}, jobs.RunFailed: {Retries: 1, Backoff: time.Minute}}}
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: failed.ID, Status: runs.Failed}, retry, nil, nil); err != nil {
+	retry := jobs.RunEnded{Ending: jobs.Ending{Retry: jobs.RetryPolicies{jobs.RunnerLost: {Retries: 1}, jobs.RunFailed: {Retries: 1, Backoff: time.Minute}}}}
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: failed.ID, Status: runs.Failed}, retry.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(retried)
@@ -232,7 +232,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 		t.Fatalf("ClaimRun = %v, %v", lost, err)
 	}
 	clock = clock.Add(time.Hour)
-	if _, moved, err := store.ExpireLease(ctx, lost.Run.ID, retry); err != nil || !moved {
+	if _, moved, err := store.ExpireLease(ctx, lost.Run.ID, retry.Ending); err != nil || !moved {
 		t.Fatalf("ExpireLease = %v, %v", moved, err)
 	}
 	if got := track(reload(t, store, retried.ID)); got.Retried != (jobs.Retries{jobs.RunnerLost: 1, jobs.RunFailed: 1}) {
@@ -242,8 +242,8 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	limited := start("walk:usage-limit")
 	stopped := claimRun(t, store, limited).Run
 	limit := &jobs.Limit{Harness: "Claude Code", ResetsAt: clock.Add(3 * time.Hour)}
-	waits := jobs.RunEnded{Retry: jobs.RetryPolicies{jobs.UsageLimit: {Retries: 1, MaxWait: 24 * time.Hour}}, UsageLimit: limit, FailedStep: "review", Checkpoint: true}
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: stopped.ID, Status: runs.Failed, FailedStep: "review", Checkpoint: &runnerv1.Checkpoint{FailedStep: "review", HeadSHA: "abc123"}}, waits, nil, nil); err != nil {
+	waits := jobs.RunEnded{Ending: jobs.Ending{Retry: jobs.RetryPolicies{jobs.UsageLimit: {Retries: 1, MaxWait: 24 * time.Hour}}, UsageLimit: limit, FailedStep: "review", Checkpoint: true}}
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: stopped.ID, Status: runs.Failed, FailedStep: "review", Checkpoint: &runnerv1.Checkpoint{FailedStep: "review", HeadSHA: "abc123"}}, waits.Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := track(reload(t, store, limited.ID)); got.Retried[jobs.UsageLimit] != 1 || !reflect.DeepEqual(got.UsageLimit, limit) || got.ResumeFromStep != "review" || got.ResumeCheckpointRun != stopped.ID {
@@ -253,7 +253,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	held := start("walk:held-push")
 	pushed := claimRun(t, store, held).Run
 	push := &jobs.PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: pushed.ID, Status: runs.Failed, FailedStep: "publish", Checkpoint: &runnerv1.Checkpoint{FailedStep: "publish", HeadSHA: "abc123"}}, jobs.RunEnded{PushHeld: push}, nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: pushed.ID, Status: runs.Failed, FailedStep: "publish", Checkpoint: &runnerv1.Checkpoint{FailedStep: "publish", HeadSHA: "abc123"}}, jobs.Ending{PushHeld: push}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(held)
@@ -270,7 +270,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 
 	ended := start("walk:ended")
 	run := claimRun(t, store, ended).Run
-	if _, _, err := store.CompleteRun(ctx, Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done), nil, nil); err != nil {
+	if _, _, err := store.CompleteRun(ctx, Completion{RunID: run.ID, Status: runs.Succeeded}, jobstest.EndedAs(jobs.Done).Ending, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	track(ended)
