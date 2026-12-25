@@ -1,6 +1,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { CreateJobRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
+import { noOptions, optionNames, readOptions, type AgentOptions } from "./agent-options";
 import type { Harnesses } from "./harnesses";
 
 export type DeclaredInput = { name: string; description: string; default: string | undefined; required: boolean };
@@ -16,7 +17,7 @@ export function newJobKey(random = randomHex): string {
   return `ui-${random()}`;
 }
 
-const trimmedFields = ["harness", "model", "effort", "advisor", "baseBranch"];
+const trimmedFields: string[] = [...optionNames, "baseBranch"];
 
 function normalizedKeyFields(body: Record<string, unknown>) {
   const normalized: Record<string, unknown> = {};
@@ -51,7 +52,7 @@ export function initialInputValues(pipeline: Pick<Pipeline, "inputs"> | undefine
   return values;
 }
 
-export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt, inputs, pipelineInputs: declared, harness = "", model = "", effort = "", advisor = "" }: {
+export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt, inputs, pipelineInputs: declared, options }: {
   key: string;
   pipeline: string;
   repo: string;
@@ -59,10 +60,7 @@ export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt,
   prompt: string;
   inputs?: Record<string, unknown>;
   pipelineInputs?: DeclaredInput[];
-  harness?: string;
-  model?: string;
-  effort?: string;
-  advisor?: string;
+  options?: Partial<AgentOptions>;
 }): MessageInitShape<typeof CreateJobRequestSchema> {
   const values: Record<string, string> = {};
   if (declared && declared.length > 0) {
@@ -82,10 +80,7 @@ export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt,
     pipeline,
     baseBranch: baseBranch.trim(),
     inputs: values,
-    harness: harness.trim(),
-    model: model.trim(),
-    effort: effort.trim(),
-    advisor: advisor.trim(),
+    ...readOptions(options),
     work: { case: "prompt", value: prompt.trim() },
   };
 }
@@ -108,7 +103,7 @@ export function initialPipeline(pipelines: Pick<Pipeline, "name">[], preferred: 
   return pipelines.find(pipeline => pipeline.name === preferred)?.name ?? pipelines[0]?.name ?? "";
 }
 
-export type DraftFields = { repo: string; baseBranch: string; pipeline: string; inputs: Record<string, string>; harness: string; model: string; effort: string; advisor: string; prompt: string };
+export type DraftFields = { repo: string; baseBranch: string; pipeline: string; inputs: Record<string, string>; options: AgentOptions; prompt: string };
 
 export function formStart(options: { pipelines: Pick<Pipeline, "name" | "inputs">[]; defaultPipeline?: string; repositories: string[] }, harnesses: Harnesses, draft?: DraftFields): DraftFields {
   const offered = (name: string) => harnesses.length === 0 || harnesses.some(harness => harness.name === name);
@@ -118,10 +113,7 @@ export function formStart(options: { pipelines: Pick<Pipeline, "name" | "inputs"
     baseBranch: draft?.baseBranch ?? "",
     pipeline,
     inputs: initialInputValues(options.pipelines.find(item => item.name === pipeline), draft?.inputs ?? null),
-    harness: draft && offered(draft.harness) ? draft.harness : "",
-    model: draft?.model ?? "",
-    effort: draft?.effort ?? "",
-    advisor: draft?.advisor ?? "",
+    options: draft ? { ...draft.options, harness: offered(draft.options.harness) ? draft.options.harness : "" } : noOptions,
     prompt: draft?.prompt ?? "",
   };
 }

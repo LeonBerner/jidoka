@@ -22,9 +22,9 @@ test("formatDueAt formats in the given timezone and falls back safely", () => {
 });
 
 test("a manual or scheduled form saves as the automation it describes", () => {
-  const form = (fields = {}) => ({ name: "audit", repository: "o/r", baseBranch: "", pipeline: "default", harness: "", model: "", effort: "", advisor: "", schedule: "", timezone: "UTC", inputs: {}, prompt: "Go", budget: { tokens: "", usd: "" }, dailyBudget: { tokens: "", usd: "" }, ...fields });
+  const form = (fields = {}) => ({ name: "audit", repository: "o/r", baseBranch: "", pipeline: "default", options: { harness: "", model: "", effort: "", advisor: "" }, schedule: "", timezone: "UTC", inputs: {}, prompt: "Go", budget: { tokens: "", usd: "" }, dailyBudget: { tokens: "", usd: "" }, ...fields });
   const spec = (fields = {}) => ({ repository: "owner/app", baseBranch: "", pipeline: "default", prompt: "Audit", schedule: "", timezone: "", harness: "", model: "", effort: "", advisor: "", runsOn: [], inputs: {}, budget: undefined, dailyBudget: undefined, ...fields });
-  expect(automationSpec(form({ repository: "owner/app", harness: "codex", model: "gpt-5-codex", prompt: " Audit " })), "a form without a schedule has no timezone").toStrictEqual(spec({ harness: "codex", model: "gpt-5-codex" }));
+  expect(automationSpec(form({ repository: "owner/app", options: { harness: "codex", model: "gpt-5-codex", effort: "", advisor: "" }, prompt: " Audit " })), "a form without a schedule has no timezone").toStrictEqual(spec({ harness: "codex", model: "gpt-5-codex" }));
   expect(automationSpec(form({ repository: "owner/app", schedule: "0 9 * * *", timezone: "", prompt: "Audit" }))).toStrictEqual(spec({ schedule: "0 9 * * *", timezone: "UTC" }));
   expect(automationSpec(form({ repository: "owner/app", prompt: "Audit" }), { runsOn: ["gpu", "vpc"] }), "saving keeps the labels the form does not edit").toStrictEqual(spec({ runsOn: ["gpu", "vpc"] }));
   expect(automationSpec(form({ repository: "owner/app", baseBranch: " release/2.0 ", prompt: "Audit" }))).toStrictEqual(spec({ baseBranch: "release/2.0" }));
@@ -37,7 +37,7 @@ test("a form saves the inputs that its pipeline declares", () => {
     { name: "environment", description: "Env", default: undefined, required: true },
     { name: "region", description: "Region", default: "us-east-1", required: false },
   ];
-  const form = (inputs: Record<string, string>, fields = {}) => ({ name: "deploy", repository: "o/r", baseBranch: "", pipeline: "deploy", harness: "", model: "", effort: "", advisor: "", schedule: "", timezone: "UTC", inputs, prompt: "Go", budget: { tokens: "", usd: "" }, dailyBudget: { tokens: "", usd: "" }, ...fields });
+  const form = (inputs: Record<string, string>, fields = {}) => ({ name: "deploy", repository: "o/r", baseBranch: "", pipeline: "deploy", options: { harness: "", model: "", effort: "", advisor: "" }, schedule: "", timezone: "UTC", inputs, prompt: "Go", budget: { tokens: "", usd: "" }, dailyBudget: { tokens: "", usd: "" }, ...fields });
   expect(automationSpec(form({ environment: "staging" }), { pipelineInputs: declared }).inputs).toStrictEqual({ environment: "staging", region: "us-east-1" });
   expect(automationSpec(form({ environment: "staging", region: "us-east-1" })).inputs, "before the pipeline is known the form's inputs go as they are").toStrictEqual({ environment: "staging", region: "us-east-1" });
   expect(automationSpec(form({ environment: "staging" }), { pipelineInputs: [] }).inputs, "a pipeline that declares none takes none").toStrictEqual({});

@@ -12,12 +12,13 @@ test("runAutomationRequest overrides only the fields the run changed", () => {
   expect(canRunAutomation("Check PRs")).toBe(true);
 
   const saved = create(AutomationSpecSchema, { repository: "owner/app", pipeline: "default", harness: "claude", model: "opus", prompt: "Check PRs", baseBranch: "", inputs: {} });
-  const form = (fields = {}) => ({ repository: "owner/app", pipeline: "default", harness: "claude", model: "opus", effort: "", advisor: "", prompt: "Check PRs", baseBranch: "", ...fields });
+  const options = { harness: "claude", model: "opus", effort: "", advisor: "" };
+  const form = (fields = {}) => ({ repository: "owner/app", pipeline: "default", options, prompt: "Check PRs", baseBranch: "", ...fields });
   expect(isRunEdited(form(), saved)).toBe(false);
   expect(runAutomationRequest("daily", form(), saved)).toStrictEqual({ name: "daily" });
   expect(runAutomationRequest("daily", form({ prompt: "  Custom prompt  " }), saved)).toStrictEqual({ name: "daily", prompt: "Custom prompt" });
-  expect(runAutomationRequest("daily", form({ repository: "owner/api", pipeline: "neon", harness: "codex", model: "gpt-5-codex" }), saved)).toStrictEqual({ name: "daily", repository: "owner/api", pipeline: "neon", harness: "codex", model: "gpt-5-codex" });
-  expect(runAutomationRequest("daily", form({ harness: "", model: "" }), saved)).toStrictEqual({ name: "daily", harness: "", model: "" });
+  expect(runAutomationRequest("daily", form({ repository: "owner/api", pipeline: "neon", options: { ...options, harness: "codex", model: "gpt-5-codex" } }), saved)).toStrictEqual({ name: "daily", repository: "owner/api", pipeline: "neon", harness: "codex", model: "gpt-5-codex" });
+  expect(runAutomationRequest("daily", form({ options: { ...options, harness: "", model: "" } }), saved)).toStrictEqual({ name: "daily", harness: "", model: "" });
 });
 
 test("a run overrides the inputs of its pipeline, and needs each required one", () => {
@@ -26,7 +27,7 @@ test("a run overrides the inputs of its pipeline, and needs each required one", 
     { name: "region", description: "Region", default: "us-east-1", required: false },
   ];
   const saved = create(AutomationSpecSchema, { repository: "o/r", pipeline: "deploy", harness: "", model: "", prompt: "Go", baseBranch: "", inputs: { environment: "staging", region: "us-east-1" } });
-  const run = (inputs: Record<string, string>) => ({ repository: "o/r", pipeline: "deploy", harness: "", model: "", effort: "", advisor: "", prompt: "Go", baseBranch: "", inputs });
+  const run = (inputs: Record<string, string>) => ({ repository: "o/r", pipeline: "deploy", options: { harness: "", model: "", effort: "", advisor: "" }, prompt: "Go", baseBranch: "", inputs });
   expect(isRunEdited(run({ environment: "staging", region: "us-east-1" }), saved, declared)).toBe(false);
   expect(runAutomationRequest("deploy", run({ environment: "staging", region: "us-east-1" }), saved, declared)).toStrictEqual({ name: "deploy" });
   expect(isRunEdited(run({ environment: "prod", region: "us-east-1" }), saved, declared)).toBe(true);
@@ -37,7 +38,7 @@ test("a run overrides the inputs of its pipeline, and needs each required one", 
 
 test("a run overrides the base branch only when it differs, and can clear it", () => {
   const saved = create(AutomationSpecSchema, { repository: "owner/app", baseBranch: "develop", pipeline: "default", harness: "", model: "", prompt: "Verify", inputs: {} });
-  const run = (baseBranch: string) => ({ repository: "owner/app", baseBranch, pipeline: "default", harness: "", model: "", effort: "", advisor: "", prompt: "Verify" });
+  const run = (baseBranch: string) => ({ repository: "owner/app", baseBranch, pipeline: "default", options: { harness: "", model: "", effort: "", advisor: "" }, prompt: "Verify" });
   expect(isRunEdited(run("develop"), saved)).toBe(false);
   expect(runAutomationRequest("release", run("develop"), saved)).toStrictEqual({ name: "release" });
   expect(isRunEdited(run("staging"), saved)).toBe(true);
@@ -47,7 +48,7 @@ test("a run overrides the base branch only when it differs, and can clear it", (
 
 test("a run overrides the effort and advisor only where they differ", () => {
   const saved = create(AutomationSpecSchema, { repository: "o/r", pipeline: "default", harness: "claude", effort: "high", advisor: "opus", prompt: "Go" });
-  const run = (effort: string, advisor: string) => ({ repository: "o/r", pipeline: "default", harness: "claude", model: "", effort, advisor, prompt: "Go", baseBranch: "" });
+  const run = (effort: string, advisor: string) => ({ repository: "o/r", pipeline: "default", options: { harness: "claude", model: "", effort, advisor }, prompt: "Go", baseBranch: "" });
   expect(isRunEdited(run("high", "opus"), saved)).toBe(false);
   expect(runAutomationRequest("daily", run("high", "opus"), saved)).toStrictEqual({ name: "daily" });
   expect(isRunEdited(run("low", ""), saved)).toBe(true);
@@ -66,7 +67,7 @@ test.each([
 ])("a run with %s sends only that", (_, changed, sent) => {
   const options = { harness: "claude", model: "sonnet", effort: "high", advisor: "opus" };
   const saved = create(AutomationSpecSchema, { repository: "o/r", pipeline: "default", prompt: "Go", ...options });
-  const form = { repository: "o/r", pipeline: "default", prompt: "Go", baseBranch: "", ...options, ...changed };
+  const form = { repository: "o/r", pipeline: "default", prompt: "Go", baseBranch: "", options: { ...options, ...changed } };
   expect(isRunEdited(form, saved)).toBe(true);
   expect(runAutomationRequest("daily", form, saved)).toStrictEqual({ name: "daily", ...sent });
 });

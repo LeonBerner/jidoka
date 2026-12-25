@@ -25,7 +25,7 @@ const isSubmitShortcut = (event: KeyboardEvent) => event.key === "Enter" && (eve
 
 function ComposerForm({ options }: { options: RunOptions }) {
   const draft = useJobDraft(options);
-  const { repo, pipeline, harness, model, effort, advisor, prompt, inputs, declaredInputs, errors, pending } = draft;
+  const { repo, pipeline, options: agentOptions, prompt, inputs, declaredInputs, errors, pending } = draft;
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [saved, setSaved] = useState("");
@@ -57,7 +57,7 @@ function ComposerForm({ options }: { options: RunOptions }) {
   function saveAutomation() {
     const chosen = name.trim();
     if (!chosen || save.pending) return;
-    const spec = automationSpec({ name: chosen, repository: repo, baseBranch: "", pipeline, harness, model, effort, advisor, schedule: "", timezone: "", inputs, prompt, budget: noBudget, dailyBudget: noBudget }, { pipelineInputs: declaredInputs });
+    const spec = automationSpec({ name: chosen, repository: repo, baseBranch: "", pipeline, options: agentOptions, schedule: "", timezone: "", inputs, prompt, budget: noBudget, dailyBudget: noBudget }, { pipelineInputs: declaredInputs });
     save.submit(() => createAutomation.mutateAsync({ name: chosen, spec }), () => {
       setSaved(chosen);
       setNaming(false);
@@ -98,12 +98,12 @@ function ComposerForm({ options }: { options: RunOptions }) {
         <Select aria-label="Pipeline" value={pipeline} onChange={(event: ChangeEvent<HTMLSelectElement>) => draft.changePipeline(event.target.value)} disabled={pending} className="w-auto max-w-full">
           {options.pipelines.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}
         </Select>
-        <Select aria-label="Harness" value={harness} onChange={(event: ChangeEvent<HTMLSelectElement>) => draft.changeHarness(event.target.value)} disabled={pending} className="w-auto max-w-full">
+        <Select aria-label="Harness" value={agentOptions.harness} onChange={(event: ChangeEvent<HTMLSelectElement>) => draft.changeHarness(event.target.value)} disabled={pending} className="w-auto max-w-full">
           <option value="">Pipeline’s agents</option>
           {draft.harnessOptions.map(item => <option key={item.name} value={item.name}>{item.label}</option>)}
         </Select>
-        <Input aria-label="Model" value={model} onChange={(event: ChangeEvent<HTMLInputElement>) => draft.setModel(event.target.value)} placeholder="Default model" autoComplete="off" spellCheck={false} disabled={pending} className="w-40" />
-        <EffortSelect aria-label="Effort" harness={harness} value={effort} onValue={draft.setEffort} unset="Default effort" disabled={pending} className="w-auto max-w-full" />
+        <Input aria-label="Model" value={agentOptions.model} onChange={(event: ChangeEvent<HTMLInputElement>) => draft.setOptions({ ...agentOptions, model: event.target.value })} placeholder="Default model" autoComplete="off" spellCheck={false} disabled={pending} className="w-40" />
+        <EffortSelect aria-label="Effort" harness={agentOptions.harness} value={agentOptions.effort} onValue={effort => draft.setOptions({ ...agentOptions, effort })} unset="Default effort" disabled={pending} className="w-auto max-w-full" />
         <span className="flex flex-1 flex-wrap items-center justify-end gap-2">
           <Button variant="ghost" onClick={openSave} disabled={pending || save.pending} aria-expanded={naming}>
             <CalendarClock aria-hidden="true" />
