@@ -37,34 +37,31 @@ func terminateProcessTree(process *os.Process, owner processOwner) error {
 	// When a scan fails, the runner still kills all that the other scan and the
 	// step's own group hold.
 	descendants, scanErr := processDescendants(process.Pid)
-	if owner.marker != "" {
-		owned, err := ownedProcesses(owner.user, map[string]bool{owner.marker: true})
-		scanErr = errors.Join(scanErr, err)
-		seen := map[int]bool{process.Pid: true}
-		for _, pid := range descendants {
-			seen[pid] = true
-		}
-		for _, pid := range owned {
-			if !seen[pid] {
-				descendants = append(descendants, pid)
-				seen[pid] = true
-			}
-		}
-	}
-	var cleanupErr error
-	for i := len(descendants) - 1; i >= 0; i-- {
-		pid := descendants[i]
-		if err := syscall.Kill(pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
-			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("stop descendant %d: %w", pid, err))
-		}
-	}
+	slices.Reverse(descendants)
+	cleanupErr := killAll(descendants)
 	err := syscall.Kill(-process.Pid, syscall.SIGKILL)
-	if ignorableProcessTreeTerminationError(err, func() error {
+	if !ignorableProcessTreeTerminationError(err, func() error {
 		return syscall.Kill(-process.Pid, 0)
 	}) {
-		return errors.Join(scanErr, cleanupErr)
+		cleanupErr = errors.Join(err, cleanupErr)
 	}
-	return errors.Join(err, scanErr, cleanupErr)
+	// This scan can take seconds, so it comes after the kill: a cancelled step must not run on meanwhile.
+	if owner.marker != "" {
+		owned, err := ownedProcesses(context.Background(), owner.user, map[string]bool{owner.marker: true})
+		scanErr = errors.Join(scanErr, err)
+		cleanupErr = errors.Join(cleanupErr, killAll(owned))
+	}
+	return errors.Join(scanErr, cleanupErr)
+}
+
+func killAll(pids []int) error {
+	var failed error
+	for _, pid := range pids {
+		if err := syscall.Kill(pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+			failed = errors.Join(failed, fmt.Errorf("stop process %d: %w", pid, err))
+		}
+	}
+	return failed
 }
 
 func ignorableProcessTreeTerminationError(err error, probeProcessGroup func() error) bool {
@@ -163,22 +160,15 @@ func killFamilies(owned []int) (killErr, scanErr error) {
 		}
 	}
 	family = append(family, descendantsIn(table, family...)...)
-	for _, pid := range family {
-		if pid == os.Getpid() {
-			continue
-		}
-		if err := syscall.Kill(pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
-			killErr = errors.Join(killErr, fmt.Errorf("stop process %d: %w", pid, err))
-		}
-	}
-	return killErr, nil
+	family = slices.DeleteFunc(family, func(pid int) bool { return pid == os.Getpid() })
+	return killAll(family), nil
 }
 
 // Do not log ps output: it holds process environments. ps runs as the step's
 // user, since a root runner without CAP_SYS_PTRACE cannot read the environments
 // of another user.
-func ownedProcesses(user *syscall.Credential, markers map[string]bool) ([]int, error) {
-	raw, err := scanEnvironments(user)
+func ownedProcesses(ctx context.Context, user *syscall.Credential, markers map[string]bool) ([]int, error) {
+	raw, err := scanEnvironments(ctx, user, scanLimit, firstScanTry)
 	if err != nil {
 		return nil, fmt.Errorf("find the processes that hold the owner marker: %w", err)
 	}
@@ -201,28 +191,44 @@ func ownedProcesses(user *syscall.Credential, markers map[string]bool) ([]int, e
 }
 
 // The scan is bounded so an unhealthy host cannot hang cancellation.
-const scanLimit = 2 * time.Second
+const (
+	scanLimit    = 10 * time.Second
+	firstScanTry = 2 * time.Second
+	pipeGrace    = time.Second
+)
 
-func scanEnvironments(user *syscall.Credential) ([]byte, error) {
-	// A signal to the runner's group can still reach ps before ps has a group of its own.
-	for start := time.Now(); ; time.Sleep(10 * time.Millisecond) {
-		raw, err := scanEnvironmentsOnce(user)
-		if err == nil || !killedBySignal(err) || time.Since(start) > scanLimit {
-			return raw, err
+func scanEnvironments(ctx context.Context, user *syscall.Credential, limit, try time.Duration) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	start := time.Now()
+	for ; ; time.Sleep(10 * time.Millisecond) {
+		raw, err := scanEnvironmentsOnce(ctx, user, try)
+		switch {
+		case err == nil:
+			return raw, nil
+		case ctx.Err() != nil:
+			return nil, fmt.Errorf("ps gave no answer in %s: %w", time.Since(start).Round(100*time.Millisecond), ctx.Err())
+		case errors.Is(err, context.DeadlineExceeded), errors.Is(err, exec.ErrWaitDelay):
+			try *= 2
+		// A signal to the runner's group can still reach ps before ps has a group of its own.
+		case !killedBySignal(err):
+			return nil, err
 		}
 	}
 }
 
-func scanEnvironmentsOnce(user *syscall.Credential) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), scanLimit)
+func scanEnvironmentsOnce(ctx context.Context, user *syscall.Credential, try time.Duration) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, try)
 	defer cancel()
 	scan := exec.CommandContext(ctx, "ps", "axeww", "-o", "pid=,command=")
 	// The scan runs as the step user, whose processes could read its environment.
 	scan.Env = []string{}
 	scan.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Credential: user}
+	// A child of a wrapped ps can keep the pipe open after ps ends.
+	scan.WaitDelay = pipeGrace
 	raw, err := scan.Output()
 	if err != nil && ctx.Err() != nil {
-		return nil, fmt.Errorf("ps took longer than %s: %w", scanLimit, ctx.Err())
+		return nil, ctx.Err()
 	}
 	return raw, err
 }

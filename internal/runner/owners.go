@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -16,6 +17,7 @@ const (
 	ownerRecordFile = "process-owners"
 	stopAttempts    = 50
 	stopPause       = 100 * time.Millisecond
+	stopLimit       = 30 * time.Second
 )
 
 var validOwner = regexp.MustCompile(`^owner_[0-9a-f]{32}$`)
@@ -71,20 +73,31 @@ func (r *OwnerRecord) markers() (map[string]bool, error) {
 }
 
 // A process that dropped its marker is found only through one that kept it: the
-// marker is cleanup ownership, not a sandbox.
-func (r *OwnerRecord) Stop(users []*syscall.Credential) error {
+// marker is cleanup ownership, not a sandbox. An error means that processes can
+// be left, also when the context or the limit ends the search.
+func (r *OwnerRecord) Stop(ctx context.Context, users []*syscall.Credential) error {
+	return r.stop(ctx, users, stopLimit)
+}
+
+func (r *OwnerRecord) stop(ctx context.Context, users []*syscall.Credential, limit time.Duration) error {
 	markers, err := r.markers()
 	if err != nil || len(markers) == 0 {
 		return err
 	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
 	var killErr error
 	for attempt := range stopAttempts {
 		if attempt > 0 {
-			time.Sleep(stopPause)
+			select {
+			case <-ctx.Done():
+				return errors.Join(fmt.Errorf("stop the processes of the run: %w", ctx.Err()), killErr)
+			case <-time.After(stopPause):
+			}
 		}
 		var owned []int
 		for _, user := range users {
-			found, err := ownedProcesses(user, markers)
+			found, err := ownedProcesses(ctx, user, markers)
 			if err != nil {
 				return err
 			}
