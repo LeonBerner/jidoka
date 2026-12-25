@@ -1,5 +1,6 @@
 import type { Agent } from "@/gen/jidoka/v1/agents_pb";
 import type { ListPipelinesResponse, Pipeline, StepDefinition } from "@/gen/jidoka/v1/pipelines_pb";
+import { changedOptions, fileKey, optionNames, readOptions } from "@/shared/agent-options";
 import type { AgentChoice } from "@/shared/agents";
 import { formatCount, formatMillis, formatPercent, formatUSD, type ModelStats, type StatsGroup, type StatsView } from "@/shared/stats";
 
@@ -118,12 +119,12 @@ export function durationShort(millis: number | undefined): string {
 
 export function agentOverridden(stepAgent: AgentChoice | undefined, fileAgent: AgentChoice | undefined): boolean {
   if (!stepAgent || !fileAgent) return false;
-  return (["harness", "model", "effort", "advisor"] as const).some(key => (stepAgent[key] ?? "") !== (fileAgent[key] ?? ""));
+  return changedOptions(readOptions(fileAgent), readOptions(stepAgent)).length > 0;
 }
 
 export function agentFrontMatter(agent: AgentChoice & Pick<Agent, "command"> | undefined): string {
   if (!agent) return "";
-  return (["harness", "model", "effort", "advisor", "command"] as const).filter(key => agent[key]).map(key => `${key}: ${agent[key]}`).join("\n");
+  return ([...optionNames, "command"] as const).filter(key => agent[key]).map(key => `${fileKey(key)}: ${agent[key]}`).join("\n");
 }
 
 export function factoryUpdateLine(updates: unknown[]): string {

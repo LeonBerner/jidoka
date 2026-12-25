@@ -1,6 +1,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { AutomationSpecSchema } from "@/gen/jidoka/v1/automations_pb";
+import { readOptions, type AgentOptions } from "./agent-options";
 import { timestampMillis } from "./timestamp";
 import { readOptionalBudget, type BudgetFields } from "./budget";
 import type { DeclaredInput } from "./new-job";
@@ -10,10 +11,7 @@ export type AutomationForm = {
   repository: string;
   baseBranch: string;
   pipeline: string;
-  harness: string;
-  model: string;
-  effort: string;
-  advisor: string;
+  options: AgentOptions;
   schedule: string;
   timezone: string;
   inputs: Record<string, string>;
@@ -67,10 +65,7 @@ export function automationSpec(form: AutomationForm, { pipelineInputs: declared,
     prompt: form.prompt.trim(),
     schedule,
     timezone: schedule ? form.timezone.trim() || "UTC" : "",
-    harness: form.harness.trim(),
-    model: form.model.trim(),
-    effort: form.effort.trim(),
-    advisor: form.advisor.trim(),
+    ...readOptions(form.options),
     runsOn,
     inputs: normalizeInputs(form.inputs, declared),
     budget: readOptionalBudget(form.budget).budget,

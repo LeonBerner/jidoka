@@ -7,7 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AdvisorInput, EffortSelect } from "@/components/agent-option-fields";
+import { AgentOptionFields } from "@/components/agent-option-fields";
 import { readOptionalBudget, type BudgetFields } from "@/shared/budget";
 import { harnessOptions, useHarnesses } from "@/shared/harnesses";
 import type { DeclaredInput } from "@/shared/new-job";
@@ -92,7 +92,7 @@ type AutomationFieldsProps = {
 };
 
 export function AutomationFields({ mode, creating = false, flow, onlineHarnesses, pending, onShortcut, nameRef, promptRef, edited = false }: AutomationFieldsProps) {
-  const { form, options, loading, set, setInput, choosePipeline, chooseHarness, inputs, reset } = flow;
+  const { form, options, loading, set, setInput, choosePipeline, inputs, reset } = flow;
   const prefix = `automation-${mode}`;
   const editor = mode === "edit";
   const repositories = withCurrent(options?.repositories ?? [], form.repository);
@@ -116,23 +116,7 @@ export function AutomationFields({ mode, creating = false, flow, onlineHarnesses
       <Input id={`${prefix}-base-branch`} value={form.baseBranch} onChange={(event: ChangeEvent<HTMLInputElement>) => set("baseBranch")(event.target.value)} onKeyDown={onShortcut} placeholder="Repository default branch" disabled={pending} />
     </Field>
     <PipelineInputs prefix={prefix} inputs={inputs} values={form.inputs} onChange={setInput} onShortcut={onShortcut} pending={pending} />
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field label="Harness" optional>
-        <Select id={`${prefix}-harness`} value={form.harness} onChange={(event: ChangeEvent<HTMLSelectElement>) => chooseHarness(event.target.value)} disabled={pending}>
-          <option value="">Pipeline default</option>
-          {harnessOptions(harnesses, form.harness, onlineHarnesses).map(item => <option key={item.name} value={item.name}>{item.label}</option>)}
-        </Select>
-      </Field>
-      <Field label="Model" optional>
-        <Input id={`${prefix}-model`} value={form.model} onChange={(event: ChangeEvent<HTMLInputElement>) => set("model")(event.target.value)} placeholder="Harness default" disabled={pending} />
-      </Field>
-      <Field label="Effort" optional>
-        <EffortSelect id={`${prefix}-effort`} harness={form.harness} value={form.effort} onValue={set("effort")} disabled={pending} />
-      </Field>
-      <Field label="Advisor" optional>
-        <AdvisorInput id={`${prefix}-advisor`} harness={form.harness} value={form.advisor} onValue={set("advisor")} onKeyDown={onShortcut} disabled={pending} />
-      </Field>
-    </div>
+    <AgentOptionFields id={prefix} options={form.options} onOptions={set("options")} offered={harnessOptions(harnesses, form.options.harness, onlineHarnesses)} disabled={pending} onKeyDown={onShortcut} />
     {editor && <div className="grid gap-3 sm:grid-cols-2">
       <Field label="Schedule" optional hint={scheduleHint(form.schedule)}>
         <Input id={`${prefix}-schedule`} value={form.schedule} onChange={(event: ChangeEvent<HTMLInputElement>) => set("schedule")(event.target.value)} placeholder="0 9 * * 1-5" disabled={pending} className="font-mono" />

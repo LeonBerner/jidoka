@@ -26,8 +26,8 @@ test("Fork is on a job whose start commit Jidoka knows, for whoever may run jobs
 
 test("an empty field says what the fork keeps", () => {
   const job = first({ effort: "high" });
-  expect(emptyMeans(knownHarnesses, job, "")).toStrictEqual({ harness: "Same (Codex)", model: "Same (gpt-5)", effort: "Same (high)", advisor: undefined });
-  expect(emptyMeans(knownHarnesses, job, "claude"), "another harness keeps no model or effort").toStrictEqual({ harness: "Same (Codex)", model: "Harness default", effort: "Harness default", advisor: undefined });
+  expect(emptyMeans(knownHarnesses, job, "")).toStrictEqual({ harness: "Same (Codex)", model: "Same (gpt-5)", effort: "Same (high)" });
+  expect(emptyMeans(knownHarnesses, job, "claude"), "another harness keeps no model or effort").toStrictEqual({ harness: "Same (Codex)", model: "Harness default", effort: "Harness default" });
   expect(emptyMeans(knownHarnesses, first({ harness: "", model: "" }), "").model).toBe("Pipeline default");
 });
 

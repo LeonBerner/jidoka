@@ -1,10 +1,15 @@
 import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
+import { fileKey, optionNames, type AgentOptions } from "./agent-options";
 import { harnessLabel, type Harnesses } from "./harnesses";
 
-export type AgentChoice = Pick<AgentRef, "harness" | "model"> & Partial<Pick<AgentRef, "effort" | "advisor">>;
+export type AgentChoice = Pick<AgentOptions, "harness" | "model"> & Partial<AgentOptions>;
 
-export function agentOptions({ effort, advisor }: Partial<Pick<AgentRef, "effort" | "advisor">>): string[] {
-  return [effort, advisor && `advisor ${advisor}`].filter(option => !!option) as string[];
+const furtherOptions = optionNames.filter(name => name !== "harness" && name !== "model");
+
+const words = (name: string) => fileKey(name).replaceAll("_", " ");
+
+export function agentOptions(options: Partial<AgentOptions>): string[] {
+  return furtherOptions.flatMap(name => options[name] ? [name === "effort" ? options[name] : `${words(name)} ${options[name]}`] : []);
 }
 
 export function agentSummary(harnesses: Harnesses, agent: AgentChoice, unnamed = `${harnessLabel(harnesses, agent.harness)} default`): string {
@@ -12,9 +17,9 @@ export function agentSummary(harnesses: Harnesses, agent: AgentChoice, unnamed =
 }
 
 export function agentTitle(harnesses: Harnesses, agent: AgentChoice & Pick<AgentRef, "name">): string {
-  return [`Agent ${agent.name}`, `on ${harnessLabel(harnesses, agent.harness)}`, `model ${agent.model || "the harness default"}`, agent.effort && `effort ${agent.effort}`, agent.advisor && `advisor ${agent.advisor}`].filter(Boolean).join(", ");
+  return [`Agent ${agent.name}`, `on ${harnessLabel(harnesses, agent.harness)}`, `model ${agent.model || "the harness default"}`, ...furtherOptions.filter(name => agent[name]).map(name => `${words(name)} ${agent[name]}`)].join(", ");
 }
 
 export function agentKey(agent: AgentChoice & Pick<AgentRef, "name">): string {
-  return [agent.name, agent.harness, agent.model, agent.effort, agent.advisor].join("\u0000");
+  return [agent.name, ...optionNames.map(name => agent[name])].join("\u0000");
 }

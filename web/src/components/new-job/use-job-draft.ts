@@ -2,22 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { JobService } from "@/gen/jidoka/v1/jobs_pb";
 import { onlineHarnessSet } from "@/shared/runners";
 import { canStart, createJobRequest, fieldErrors, formStart, initialInputValues, keyFor, pipelineInputs, type DraftFields } from "@/shared/new-job";
+import { withHarness } from "@/shared/agent-options";
 import { harnessOptions, modelPlaceholder, useHarnesses } from "@/shared/harnesses";
 import { errorText, useWrite } from "@/api/query";
 import { jobHref } from "@/routes";
 import type { RunOptions } from "./use-run-options";
 
-export function useJobDraft(options: RunOptions, fields?: DraftFields) {
+export function useJobDraft(run: RunOptions, fields?: DraftFields) {
   const harnesses = useHarnesses();
-  const [opened] = useState(() => formStart(options, harnesses, fields));
+  const [opened] = useState(() => formStart(run, harnesses, fields));
   const [pipeline, setPipeline] = useState(opened.pipeline);
   const [repo, setRepo] = useState(opened.repo);
   const [baseBranch, setBaseBranch] = useState(opened.baseBranch);
   const [inputs, setInputs] = useState(opened.inputs);
-  const [harness, setHarness] = useState(opened.harness);
-  const [model, setModel] = useState(opened.model);
-  const [effort, setEffort] = useState(opened.effort);
-  const [advisor, setAdvisor] = useState(opened.advisor);
+  const [options, setOptions] = useState(opened.options);
   const [prompt, setPrompt] = useState(opened.prompt);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState("");
@@ -27,22 +25,14 @@ export function useJobDraft(options: RunOptions, fields?: DraftFields) {
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
 
-  const chosen = options.pipelines.find(item => item.name === pipeline);
+  const chosen = run.pipelines.find(item => item.name === pipeline);
   const declaredInputs = pipelineInputs(chosen);
   const errors = fieldErrors({ prompt, inputs, pipelineInputs: declaredInputs });
 
   function changePipeline(next: string) {
     setPipeline(next);
     setChecked(false);
-    setInputs(initialInputValues(options.pipelines.find(item => item.name === next)));
-  }
-
-  function changeHarness(next: string) {
-    setHarness(next);
-    if (next === harness) return;
-    setModel("");
-    setEffort("");
-    setAdvisor("");
+    setInputs(initialInputValues(run.pipelines.find(item => item.name === next)));
   }
 
   function check(): string {
@@ -56,10 +46,10 @@ export function useJobDraft(options: RunOptions, fields?: DraftFields) {
     if (fix || !pipeline || !repo) return fix;
     setPending(true);
     setError("");
-    const fields = { pipeline, repo, prompt, ...(declaredInputs.length > 0 && { inputs }), baseBranch, harness, model, effort, advisor };
+    const fields = { pipeline, repo, prompt, ...(declaredInputs.length > 0 && { inputs }), baseBranch, ...options };
     lastKey.current = keyFor(lastKey.current, fields);
     try {
-      const { job } = await createJob.mutateAsync(createJobRequest({ key: lastKey.current.key, pipeline, repo, baseBranch, prompt, inputs, pipelineInputs: declaredInputs, harness, model, effort, advisor }));
+      const { job } = await createJob.mutateAsync(createJobRequest({ key: lastKey.current.key, pipeline, repo, baseBranch, prompt, inputs, pipelineInputs: declaredInputs, options }));
       if (mounted.current && job) window.location.hash = jobHref(job.id);
     } catch (failure) {
       if (!mounted.current) return "";
@@ -70,18 +60,18 @@ export function useJobDraft(options: RunOptions, fields?: DraftFields) {
   }
 
   return {
-    pipeline, repo, baseBranch, inputs, harness, model, effort, advisor, prompt,
+    pipeline, repo, baseBranch, inputs, options, prompt,
     chosen,
     declaredInputs,
-    harnessOptions: harnessOptions(harnesses, harness, onlineHarnessSet(options.runners)),
-    modelPlaceholder: modelPlaceholder(harnesses, harness),
+    harnessOptions: harnessOptions(harnesses, options.harness, onlineHarnessSet(run.runners)),
+    modelPlaceholder: modelPlaceholder(harnesses, options.harness),
     errors: checked ? errors : {},
     pending,
     error,
-    setRepo, setBaseBranch, setModel, setEffort, setAdvisor, setPrompt,
+    setRepo, setBaseBranch, setOptions, setPrompt,
     setInput: (name: string, value: string) => setInputs(current => ({ ...current, [name]: value })),
     changePipeline,
-    changeHarness,
+    changeHarness: (harness: string) => setOptions(current => withHarness(current, harness)),
     check,
     start,
   };

@@ -1,6 +1,7 @@
 import type { Automation } from "@/gen/jidoka/v1/automations_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
 import type { AutomationForm } from "@/shared/automations";
+import { readOptions } from "@/shared/agent-options";
 import { budgetFields, readOptionalBudget } from "@/shared/budget";
 import { initialInputValues, pipelineInputs, type DeclaredInput } from "@/shared/new-job";
 
@@ -13,10 +14,7 @@ export function formFromAutomation(automation: Automation | null | undefined): A
     repository: spec?.repository ?? "",
     baseBranch: spec?.baseBranch ?? "",
     pipeline: spec?.pipeline ?? "",
-    harness: spec?.harness ?? "",
-    model: spec?.model ?? "",
-    effort: spec?.effort ?? "",
-    advisor: spec?.advisor ?? "",
+    options: readOptions(spec),
     schedule: spec?.schedule ?? "",
     timezone: spec?.timezone || "UTC",
     inputs: { ...spec?.inputs },
@@ -40,10 +38,6 @@ function inputsFor(pipelines: Pipeline[], name: string, saved: Automation | null
 
 export function changePipeline(form: AutomationForm, name: string, pipelines: Pipeline[], saved: Automation | null | undefined): AutomationForm {
   return { ...form, pipeline: name, inputs: inputsFor(pipelines, name, saved) };
-}
-
-export function changeHarness(form: AutomationForm, harness: string): AutomationForm {
-  return harness === form.harness ? form : { ...form, harness, model: "", effort: "", advisor: "" };
 }
 
 export function withOptions(form: AutomationForm, { repositories, pipelines, defaultPipeline }: EditorOptions, saved: Automation | null | undefined): AutomationForm {

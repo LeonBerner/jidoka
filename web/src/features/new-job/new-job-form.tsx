@@ -6,7 +6,7 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Kbd } from "@/components/kbd";
-import { AdvisorInput, EffortSelect } from "@/components/agent-option-fields";
+import { AgentOptionFields } from "@/components/agent-option-fields";
 import { titleOf, type DraftFields } from "@/shared/new-job";
 import { isApplePlatform } from "@/components/shortcuts";
 import { PipelineInputs } from "@/components/new-job/pipeline-inputs";
@@ -24,7 +24,7 @@ function promptHint(prompt: string) {
 
 export function NewJobForm({ options, fields }: { options: RunOptions; fields?: DraftFields }) {
   const draft = useJobDraft(options, fields);
-  const { pipeline, repo, baseBranch, inputs, harness, model, effort, advisor, prompt, chosen, declaredInputs, errors: shown, pending, error } = draft;
+  const { pipeline, repo, baseBranch, inputs, prompt, chosen, declaredInputs, errors: shown, pending, error } = draft;
 
   async function submit(event: FormEvent | KeyboardEvent) {
     event.preventDefault();
@@ -66,23 +66,7 @@ export function NewJobForm({ options, fields }: { options: RunOptions; fields?: 
     <Field label="Prompt" hint={promptHint(prompt)} error={shown.prompt}>
       <Textarea id="new-job-prompt" rows={8} value={prompt} onChange={(event: ChangeEvent<HTMLTextAreaElement>) => draft.setPrompt(event.target.value)} onKeyDown={submitOnShortcut} placeholder="What should the agent do? Paste a spec or describe the change." disabled={pending} />
     </Field>
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-      <Field label="Harness" optional>
-        <Select id="new-job-harness" value={harness} onChange={(event: ChangeEvent<HTMLSelectElement>) => draft.changeHarness(event.target.value)} disabled={pending}>
-          <option value="">Pipeline default</option>
-          {draft.harnessOptions.map(item => <option key={item.name} value={item.name}>{item.label}</option>)}
-        </Select>
-      </Field>
-      <Field label="Model" optional>
-        <Input id="new-job-model" value={model} onChange={(event: ChangeEvent<HTMLInputElement>) => draft.setModel(event.target.value)} onKeyDown={submitOnShortcut} placeholder={draft.modelPlaceholder} autoComplete="off" spellCheck={false} disabled={pending} />
-      </Field>
-      <Field label="Effort" optional>
-        <EffortSelect id="new-job-effort" harness={harness} value={effort} onValue={draft.setEffort} disabled={pending} />
-      </Field>
-      <Field label="Advisor" optional>
-        <AdvisorInput id="new-job-advisor" harness={harness} value={advisor} onValue={draft.setAdvisor} onKeyDown={submitOnShortcut} disabled={pending} />
-      </Field>
-    </div>
+    <AgentOptionFields id="new-job" options={draft.options} onOptions={draft.setOptions} offered={draft.harnessOptions} unset={{ model: draft.modelPlaceholder }} disabled={pending} onKeyDown={submitOnShortcut} />
     {error && <ErrorBanner message={error} />}
     <div data-new-job-actions className="flex flex-wrap items-center gap-3 max-md:sticky max-md:bottom-[calc(var(--size-row-touch)+1px+env(safe-area-inset-bottom))] max-md:z-10 max-md:-mx-4 max-md:border-t max-md:border-border-subtle max-md:bg-background-surface max-md:px-4 max-md:py-2">
       <Button type="submit" variant="primary" size="lg" disabled={pending} aria-busy={pending || undefined}>

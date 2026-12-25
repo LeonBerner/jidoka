@@ -1,13 +1,17 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import { AdvisorInput, EffortSelect } from "./agent-option-fields";
+import { AgentOptionFields } from "./agent-option-fields";
+import { noOptions, optionNames } from "@/shared/agent-options";
 import { HarnessesProvider, type Harnesses } from "@/shared/harnesses";
 import { knownHarnesses } from "@/testing/fixtures";
 
 const fields = (harnesses: Harnesses, harness: string) => renderToStaticMarkup(createElement(HarnessesProvider, { value: harnesses },
-  createElement(EffortSelect, { harness, value: "", onValue: () => {} }),
-  createElement(AdvisorInput, { harness, value: "", onValue: () => {} })));
+  createElement(AgentOptionFields, { id: "job", options: { ...noOptions, harness }, onOptions: () => {}, offered: [], disabled: false })));
+
+test("every option has a field", () => {
+  for (const name of optionNames) expect(fields(knownHarnesses, "")).toContain(`id="job-${name}"`);
+});
 
 test("a harness without an effort or an advisor says so", () => {
   expect(fields(knownHarnesses, "agy")).toContain("Not available");
