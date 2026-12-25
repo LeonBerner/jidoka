@@ -75,6 +75,7 @@ type Server struct {
 	callers              apicall.Callers
 	merge                engine.PersonMerge
 	actions              engine.PersonActions
+	linked               engine.LinkedJobs
 	feed                 *feed
 	lookers              lookers
 	changes              *database.Channel
@@ -265,6 +266,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		callers:              apicall.Callers{People: stores.Identity, Access: checker, Jobs: store, Runs: stores.Runs},
 		merge:                engine.PersonMerge{Access: jobAccess, Jobs: store, Runs: stores.Runs, People: checker, Forges: checker.Forges, Signals: durable, Log: log},
 		actions:              engine.PersonActions{Access: jobAccess, Jobs: store, Factory: func() *factory.Factory { return now.Settings().Factory }, Signals: durable},
+		linked:               engine.LinkedJobs{Jobs: store},
 		linearChanged:        make(chan struct{}, 1),
 		githubIssuesChanged:  make(chan struct{}, 1),
 		forgejoIssuesChanged: make(chan struct{}, 1),
