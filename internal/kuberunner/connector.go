@@ -193,14 +193,14 @@ func (c Connector) newEventTailer(pod, runID, dataDirectory string) *eventTailer
 	if dataDirectory == "" {
 		return nil
 	}
-	spool, err := runner.OpenSpool(filepath.Join(dataDirectory, "runs", runID, "events.jsonl"))
+	spool, err := runner.OpenSpool(dataDirectory, runID)
 	if err != nil {
 		return nil
 	}
 	return &eventTailer{
 		connector: c,
 		pod:       pod,
-		remote:    "/exchange/runtime/runs/" + runID + "/events.jsonl",
+		remote:    runner.EventsPath("/exchange/runtime", runID),
 		spool:     spool,
 		limit:     MaxLog,
 	}

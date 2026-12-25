@@ -19,14 +19,19 @@ type Spool struct {
 	written   int64
 	last      int64
 	partial   []byte
-	// skip drops the bytes up to the next newline: a new stream can start in
-	// the middle of a line.
-	skip   bool
-	behind bool
-	full   bool
+	// skip drops the rest of a line that is too long.
+	skip bool
+	full bool
 }
 
-func OpenSpool(path string) (*Spool, error) {
+// EventsPath is the event log of a run, in the runner's own data directory and
+// in the one a container has.
+func EventsPath(dataDirectory, runID string) string {
+	return filepath.Join(dataDirectory, "runs", runID, "events.jsonl")
+}
+
+func OpenSpool(dataDirectory, runID string) (*Spool, error) {
+	path := EventsPath(dataDirectory, runID)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
@@ -67,24 +72,6 @@ func (s *Spool) Write(p []byte) (int, error) {
 	return taken, nil
 }
 
-func (s *Spool) Restart() {
-	s.partial, s.skip, s.behind = nil, true, true
-}
-
-func (s *Spool) Behind() bool { return s.behind }
-
-func (s *Spool) CatchUp(log []byte) {
-	s.behind = false
-	var batch []byte
-	for line := range bytes.Lines(log) {
-		if line[len(line)-1] != '\n' {
-			break
-		}
-		batch = s.keep(batch, line)
-	}
-	s.append(batch)
-}
-
 func (s *Spool) keep(batch, line []byte) []byte {
 	if s.full {
 		return batch
@@ -92,11 +79,7 @@ func (s *Spool) keep(batch, line []byte) []byte {
 	var event struct {
 		Sequence int64 `json:"sequence"`
 	}
-	if len(line) > s.lineLimit || json.Unmarshal(line, &event) != nil || event.Sequence <= s.last {
-		return batch
-	}
-	if event.Sequence > s.last+1 {
-		s.behind = true
+	if len(line) > s.lineLimit || json.Unmarshal(line, &event) != nil || event.Sequence != s.last+1 {
 		return batch
 	}
 	if s.written+int64(len(batch)+len(line)) > s.fileLimit {
