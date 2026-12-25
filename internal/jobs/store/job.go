@@ -89,6 +89,10 @@ func toJob(row jobRow, err error) (Job, error) {
 	if err != nil {
 		return Job{}, err
 	}
+	options, err := contract.DecodeAgentOptions(row.AgentOptions)
+	if err != nil {
+		return Job{}, err
+	}
 	vars, err := decodeVars(row.Vars)
 	if err != nil {
 		return Job{}, err
@@ -131,7 +135,7 @@ func toJob(row jobRow, err error) (Job, error) {
 		IssueNumber:     int(row.IssueNumber.Int64),
 		Title:           row.Title,
 		Agent:           row.Agent,
-		AgentOptions:    contract.AgentOptions{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
+		AgentOptions:    options,
 		RunsOn:          splitLabels(row.RunsOn),
 		Vars:            vars,
 		CreatedBy:       row.CreatedBy,

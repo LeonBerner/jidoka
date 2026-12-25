@@ -115,6 +115,10 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 	if err != nil {
 		return Job{}, false, fmt.Errorf("runs_on: %w", err)
 	}
+	encodedOptions, err := contract.EncodeAgentOptions(request.AgentOptions)
+	if err != nil {
+		return Job{}, false, err
+	}
 	encodedVars, err := encodeVars(request.Vars)
 	if err != nil {
 		return Job{}, false, err
@@ -177,10 +181,7 @@ func (s *Store) CreateJob(ctx context.Context, request NewJob) (Job, bool, error
 			Title:           request.Title,
 			State:           string(jobs.Working),
 			Agent:           request.Agent,
-			Harness:         request.Harness,
-			Model:           request.Model,
-			Effort:          request.Effort,
-			Advisor:         request.Advisor,
+			AgentOptions:    encodedOptions,
 			RunsOn:          strings.Join(runsOn, ","),
 			Vars:            encodedVars,
 			ParentJobID:     request.ParentJobID,

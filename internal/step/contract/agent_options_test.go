@@ -116,3 +116,32 @@ func TestEachOptionIsInEachList(t *testing.T) {
 		}
 	}
 }
+
+func TestTheColumnOfTheOptions(t *testing.T) {
+	options := AgentOptions{Harness: "claude", Effort: "high"}
+	column, err := EncodeAgentOptions(options)
+	if err != nil || column != `{"harness":"claude","effort":"high"}` {
+		t.Fatalf("column = %q, err = %v", column, err)
+	}
+	if none, err := EncodeAgentOptions(AgentOptions{}); err != nil || none != "" {
+		t.Errorf("no options = %q, err = %v", none, err)
+	}
+	for name, test := range map[string]struct {
+		column string
+		want   AgentOptions
+	}{
+		"no options":                       {"", AgentOptions{}},
+		"what the encoder wrote":           {column, options},
+		"a key that this Jidoka lacks":     {`{"model":"opus","mood":"calm"}`, AgentOptions{Model: "opus"}},
+		"a value that the harness refuses": {`{"harness":"claude","effort":"ultra"}`, AgentOptions{Harness: "claude", Effort: "ultra"}},
+	} {
+		if got, err := DecodeAgentOptions(test.column); err != nil || got != test.want {
+			t.Errorf("%s: options = %+v, err = %v, want %+v", name, got, err, test.want)
+		}
+	}
+	for _, damaged := range []string{`{"harness":"cla`, `claude`, `{"effort":3}`} {
+		if got, err := DecodeAgentOptions(damaged); err == nil || !strings.Contains(err.Error(), "decode the agent options") || got != (AgentOptions{}) {
+			t.Errorf("%s: options = %+v, err = %v", damaged, got, err)
+		}
+	}
+}

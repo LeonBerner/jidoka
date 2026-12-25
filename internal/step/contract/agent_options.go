@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -86,6 +87,26 @@ func listOptions(conjunction string, word func(name string) string) string {
 }
 
 func optionVariable(name string) string { return VariablePrefix + strings.ToUpper(name) }
+
+// EncodeAgentOptions writes the options as a column of a database keeps them. No options are "".
+func EncodeAgentOptions(options AgentOptions) (string, error) {
+	if options == (AgentOptions{}) {
+		return "", nil
+	}
+	encoded, err := json.Marshal(options)
+	return string(encoded), err
+}
+
+func DecodeAgentOptions(column string) (AgentOptions, error) {
+	var options AgentOptions
+	if column == "" {
+		return options, nil
+	}
+	if err := json.Unmarshal([]byte(column), &options); err != nil {
+		return AgentOptions{}, fmt.Errorf("decode the agent options: %w", err)
+	}
+	return options, nil
+}
 
 type Variable struct{ Name, Value string }
 
