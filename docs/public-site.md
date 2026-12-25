@@ -106,7 +106,7 @@ are in `site/src/assets/screenshots/`.
 `README.md` shows the picture of the Jobs page, so it changes too.
 
 CI takes the pictures too, but it does not compare them with the committed files. The
-comparison with the [baselines](development.md#web-gate) already finds a changed screen.
+comparison with the [baselines](dev/web.md#web-gate) already finds a changed screen.
 
 ## Record the video of the site
 

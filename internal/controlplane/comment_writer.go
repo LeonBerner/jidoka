@@ -43,6 +43,7 @@ func (s *Server) commentWriter(ctx context.Context, repo forge.RepoRef, account 
 		request.ActsFor = actsFor
 		err = s.access.Check(ctx, request)
 	}
+	// A check with no answer stays an error, because a zero Writer lets the pull request merge past the comment.
 	if refusal := access.Refused(err); refusal != nil && !refusal.Unanswered() {
 		return ship.Writer{}, nil
 	}

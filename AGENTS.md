@@ -3,42 +3,55 @@ of steps on a runner, and the result is usually a pull request.
 
 You are the owner and long-term maintainer of this repository, and its design is up to you.
 
-Read only what your change needs:
+## Read before you change
 
-- **A module.** Each folder under `internal/`, plus `api/` and `cmd/jidoka`, has an `AGENTS.md`
-  that says what it owns, its invariants and how to test it. Read the one for the folder you
-  change. [ARCHITECTURE.md](ARCHITECTURE.md) lists the modules in one place.
-- **Words.** Use the words in [GLOSSARY.md](GLOSSARY.md).
-- **Writing.** Write all text by [docs/writing.md](docs/writing.md), ASD-STE100 at about 80%:
-  docs, comments, help text, commits and pull requests. Use short sentences with one idea each,
-  simple tenses and the active voice.
+| You change | Read |
+| --- | --- |
+| Anything, for the first time | [Architecture](ARCHITECTURE.md) |
+| A job field, a setting, a harness or a merge rule | [Change paths](docs/dev/change-paths.md) |
+| `internal/jobs`, `runs`, `engine`, `orchestrator`, `sources`, `fleet` or a tracker | [Jobs and runs](docs/dev/jobs-and-runs.md) |
+| `internal/runner`, `agentrunner`, `dockerrunner`, `kuberunner`, `sandbox`, `egress`, `harness`, `ship`, `forgeauth`, `githubapp`, `identity`, `controlplane` or `cli` | [Security in the code](docs/dev/security.md) |
+| `internal/controlplane/web` | [Web app](docs/dev/web.md) and [the design system](docs/design-system.md) |
+| `api`, a query, a migration, a test or CI | [Set up and contribute](docs/dev/setup.md) |
+| `api/runner` | [The runner protocol](docs/runner-protocol.md) |
+| `site` | [site/AGENTS.md](site/AGENTS.md) |
+
+## Commands
+
+| Command | Use |
+| --- | --- |
+| `just test-unit` | Run the unit tests, in seconds |
+| `go test ./internal/<module>/...` | Test one module |
+| `go test ./internal/archtest` | Check the imports, the size of files and the test tiers |
+| `just generate` | Write the generated code again after a change of a `.proto` file, a query or a migration |
+| `just prose` | Warn about text that breaks the writing rules. It never fails. |
+| `just check` | Run most of what CI runs, before a pull request |
+
+## Rules
+
 - **Design.** Domain-driven design and hexagonal architecture are the core principles
   ([ADR 0035](docs/adr/0035-domain-driven-and-hexagonal.md)). Name code in the words of the domain.
   The core has the rules and the ports, and an adapter depends on the core.
-- **Boundaries.** Before you add a package, move code between packages or add an import across
-  them, read the [architecture decisions](docs/adr/README.md).
+- **Boundaries.** Before you add a package, move code between packages or add an import across them,
+  read the [architecture decisions](docs/adr/README.md).
+- **State.** Only `jobs.Decide` changes the state of a job, and only `runs.Decide` that of a run.
+- **Access.** The forge decides who can read and write. Check it before you read any state.
 - **Compatibility.** Jidoka has no users yet, so rename and delete freely, with no aliases,
   deprecations or data migrations ([ADR 0002](docs/adr/0002-no-backward-compatibility.md)).
-- **Generated code.** After you change a `.proto` file, a query or a migration, run `just generate`
-  and commit the output. [docs/development.md](docs/development.md#change-the-api) says how.
-- **Tests.** [docs/development.md](docs/development.md#tests) describes the test tiers.
-  `just test-unit` takes seconds, and `just check` runs most of what CI does. CI adds the
-  race detector, the PostgreSQL and browser checks, and the formal checks with their mutants. It
-  also runs the systemd and Docker deployment tests, `govulncheck` and the step-user tests as root.
-- **The web app.** Frontend work in `internal/controlplane/web` builds against
-  [docs/design-system.md](docs/design-system.md).
-- **The public site.** `site/` is a static site, outside the binary. Read
-  [site/AGENTS.md](site/AGENTS.md) before you change it.
-
-`go test ./internal/archtest` holds the rules that keep this layout cheap to read. They cover the
-dependency rule, a 1,000-line limit on hand-written Go files, a guide in every module and a tier for
-every tested package. `just prose` warns about text that breaks the writing rules, and never fails.
+- **Generated code.** Never edit it by hand. Commit it with the change that causes it.
+- **Size.** A hand-written Go file has at most 1,000 lines.
+- **Words.** Use the words in [GLOSSARY.md](GLOSSARY.md).
+- **Writing.** Write all text by [docs/writing.md](docs/writing.md), ASD-STE100 at about 80%: docs,
+  comments, help text, commits and pull requests. Use short sentences with one idea each, simple
+  tenses and the active voice.
+- **Comments.** Write none by default. If a reader would make a mistake without one, write one sentence
+  beside the code. A rule across modules goes in `docs/dev/`.
 
 ## Pull requests
 
 Title every pull request as a Conventional Commit, such as `feat(ship): add a marker`. The
-`PR title` check fails on anything else. The squash merge makes the title the commit subject,
-and release-please reads that subject. [docs/releasing.md](docs/releasing.md#commit-titles) lists the
+`PR title` check fails on anything else. The squash merge makes the title the commit subject, and
+release-please reads that subject. [docs/releasing.md](docs/releasing.md#commit-titles) lists the
 accepted types.
 
 If a change alters something that a person sees, show it before and after in the pull request, under

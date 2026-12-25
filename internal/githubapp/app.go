@@ -81,6 +81,7 @@ var ReadPermissions = map[string]string{
 	"actions":       "read",
 }
 
+// RerunPermissions are for a token that Jidoka makes for one call, and no run gets them.
 var RerunPermissions = map[string]string{"actions": "write"}
 
 var ReadCode = map[string]string{"contents": "read"}

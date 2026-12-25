@@ -16,7 +16,7 @@ dark. The public site has the same look at a larger scale, and
 2. Take every colour, size, radius, duration and font from a token in `tokens.css`.
 3. Give colour only to a state, as the [three rules](#the-three-rules) say.
 4. Write the copy by the [voice](#voice) rules.
-5. Run the browser gate, as [Development](development.md#check-the-web-apps-screens) says. It runs
+5. Run the browser gate, as [Web app](dev/web.md#check-the-screens) says. It runs
    Hallmark's sloplint too.
 6. Fix every `FAIL` of sloplint.
 7. Fix or waive every `REFLEX`. Put a waiver in the first comment of `styles.css`, in the form

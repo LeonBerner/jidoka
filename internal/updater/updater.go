@@ -136,6 +136,7 @@ func Update(ctx context.Context, options Options) (Result, error) {
 	}
 
 	releaseName := strings.TrimPrefix(version, "v")
+	// scripts/release.sh and the Release workflow write files with these names.
 	archiveName := fmt.Sprintf("jidoka_%s_%s_%s.tar.gz", releaseName, options.GOOS, options.GOARCH)
 	baseURL := strings.TrimRight(options.ReleaseBase, "/") + "/" + version
 	checksums, err := download(ctx, options.Client, baseURL+"/checksums.txt", maxChecksumsSize)

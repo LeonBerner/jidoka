@@ -36,7 +36,7 @@ class BuildTest(unittest.TestCase):
             ["git", "grep", "-lE", r"go build .*(\./cmd/jidoka|\\$)", "--", ":!*_test.go", ":!scripts/test_*.py", ":!CHANGELOG.md"],
             cwd=REPO_ROOT, check=True, capture_output=True, text=True,
         ).stdout.split()
-        not_for_people = {".github/workflows/ci.yml", "docs/development.md"}
+        not_for_people = {".github/workflows/ci.yml", "docs/dev/setup.md"}
         self.assertEqual(set(listed) - not_for_people, set(BUILDS))
 
 

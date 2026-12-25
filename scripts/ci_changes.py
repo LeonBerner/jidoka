@@ -46,12 +46,10 @@ def is_doc(path):
     if path.startswith("docs/design-system/"):
         return False  # the web app's tests read its tokens
     if path.startswith("docs/"):
-        return True
+        return True  # docs/dev/ too, the pages for whoever changes the code
     if path == ".release-please-manifest.json":
         return True  # only release-please reads it, and each release pull request changes it
-    if "/" not in path and path.endswith(".md"):
-        return True  # README.md, VISION.md, GLOSSARY.md and the other root docs
-    return path.endswith("/AGENTS.md")  # a module's guide
+    return "/" not in path and path.endswith(".md")  # README.md, AGENTS.md, GLOSSARY.md and the other root docs
 
 
 # A file of the site that a test of the web app reads: brand-mark.test.ts compares the marks.

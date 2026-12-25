@@ -19,7 +19,8 @@ class ChangesCodeTest(unittest.TestCase):
             ["README.md"],
             ["VISION.md", "docs/configuration.md"],
             ["docs/screenshots/home.png"],
-            ["internal/engine/AGENTS.md", "GLOSSARY.md"],
+            ["AGENTS.md", "GLOSSARY.md"],
+            ["docs/dev/setup.md", "docs/dev/security.md"],
             [".release-please-manifest.json", "CHANGELOG.md", "README.md", "docs/vm-deployment.md"],
         ):
             with self.subTest(paths=paths):
@@ -29,7 +30,7 @@ class ChangesCodeTest(unittest.TestCase):
         for paths in (
             ["site/src/pages/index.astro"],
             ["site/package.json", "site/package-lock.json"],
-            ["site/checks/rules.js", "docs/development.md"],
+            ["site/checks/rules.js", "docs/dev/setup.md"],
         ):
             with self.subTest(paths=paths):
                 self.assertFalse(changes_code(paths))
@@ -71,6 +72,7 @@ class ChangesSiteTest(unittest.TestCase):
             ["docs/configuration.md"],
             ["docs/README.md"],
             ["docs/local-factory/continuous-deployment.md"],
+            ["docs/dev/web.md"],
             ["ARCHITECTURE.md"],
         ):
             with self.subTest(paths=paths):

@@ -231,7 +231,7 @@ just check       # most of what CI runs
 ```
 
 The Go tests run whole jobs end to end, with fake `claude` and `gh` commands and a local Git
-remote. See [Development](docs/development.md).
+remote. See [Set up and contribute](docs/dev/setup.md).
 
 Jidoka does not accept outside contributions yet. Bug reports are welcome. Report a vulnerability
 through [SECURITY.md](SECURITY.md), not a public issue.

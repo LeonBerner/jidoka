@@ -35,8 +35,7 @@ class ProductionTest(unittest.TestCase):
             "api/jidoka/v1/jobs.pb.go",
             "internal/fakegh/fakegh.go",
             "internal/e2e/server.go",
-            "internal/engine/AGENTS.md",
-            "docs/development.md",
+            "docs/dev/setup.md",
             "scripts/release.sh",
             "site/src/scripts/copy.ts",
         ):

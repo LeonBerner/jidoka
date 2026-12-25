@@ -77,7 +77,11 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 
 | Page | Use it to |
 | --- | --- |
-| [Development](development.md) | Build and test Jidoka, and open a pull request |
+| [Set up and contribute](dev/setup.md) | Build, test and generate, and open a pull request |
+| [Change paths](dev/change-paths.md) | Find each file to touch for a job field, a setting, a harness or a merge rule |
+| [Jobs and runs](dev/jobs-and-runs.md) | Keep the lock order, the leases, the outbox and the workflow correct |
+| [Security in the code](dev/security.md) | Keep the rules on access, credentials and what Jidoka does not trust |
+| [Web app](dev/web.md) | Change the web app, and check its screens |
 | [Releasing](releasing.md) | Title commits, release a version, and replace the signing key |
 | [Writing](writing.md) | Write docs, comments and pull requests in short, plain sentences |
 | [Design system](design-system.md) | Build web app screens with the tokens, the components and the mark |

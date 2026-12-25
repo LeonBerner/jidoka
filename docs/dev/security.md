@@ -1,0 +1,131 @@
+# Security in the code
+
+Read this page before you change who can do something, how a step runs, or what Jidoka trusts. [SECURITY.md](../../SECURITY.md) tells a team what Jidoka protects. This page
+gives the rules that keep it true. A change can break most of them without a failed test.
+
+## Who can read and write
+
+The forge decides. Jidoka never lets a person do more to a repository than the forge does
+([ADR 0024](../adr/0024-the-forge-decides-who-may-have-jidoka-write.md),
+[ADR 0027](../adr/0027-the-forge-decides-who-may-read-a-repositorys-jobs.md)).
+
+- **Declare it.** Each method of the API sets `(jidoka.v1.access)` and
+  `(jidoka.v1.forge_permission)`. Add a call to `writeCalls` or `readCalls` in the access tests of
+  `internal/controlplane`.
+- **Check before you look.** Go through `writableJob` or `readableJob` before you read any state. A
+  caller who cannot read a job gets `NOT_FOUND`, so that they do not learn that it exists.
+- **Filter in SQL.** Pass a `jobs.Repos` to each query that lists or counts jobs. Its zero value is no
+  repository. A filter after the query shows wrong pages and totals.
+- **Ask again.** Access can change while a job runs. The engine asks again before it starts a run,
+  renews a token, merges, or runs a check again.
+- **Fail closed.** No answer from the forge starts nothing and merges nothing. It also ends nothing
+  that already started. Only a permanent refusal does.
+- **Use IDs.** A login, an email or a name can move to another person. Store the account's ID, and
+  compare that.
+- **Two people.** Jidoka asks the forge about `ActsFor`. `CreatedBy` is only a name to show.
+- **Two kinds of read.** `Reads` decides what Jidoka shows, and can be hours old. `ReadsAll` decides
+  what leaves Jidoka, and an admin is no exception. Never use `Reads` to give out a token.
+
+A token of a role that Jidoka does not know allows nothing. When a person loses a role or their account,
+Jidoka revokes the tokens that they own in the same transaction.
+
+## Credentials
+
+A step holds placeholders, not credentials. The [egress proxy](../../internal/egress) puts the value in
+a request to a host that the credential is bound to
+([ADR 0022](../adr/0022-credentials-stay-in-the-runners-proxy.md)).
+
+- Never put a credential in an argument, a URL, a Git configuration file, `request.json` or an error.
+  An error of a key command names the program and its exit status only.
+- Never read a secret from `config.yaml` or `runner.yaml`. Its field is `yaml:"-"`.
+- The proxy fills in a header, a Basic pair or a key in a query. It never fills in a body or a path,
+  because a host can publish those.
+- Give a token as little as it needs. If you widen `githubapp.Permissions`, you widen what every run can
+  do. A right that one call needs gets a token of its own, as `RerunPermissions` does.
+- An agent gets the token that only reads. `forgeauth.ForAgent` puts it in place of the one that
+  writes. Without `JIDOKA_FORGE_AGENT_TOKEN`, the agent keeps the token of its step.
+- To remove the tokens of a step, ask `forgeauth.HoldsToken`. It is the only complete list of the
+  variables.
+- Only the host of a repository can get its token. The credential helper resets each broader helper
+  first.
+- `jidoka forge` reads no `config.yaml`, because Git runs it in the folder of any repository.
+
+## What the control plane does not trust
+
+A runner reports what its steps wrote, and an agent can write any of it. The control plane decides from
+its own data:
+
+| Input | What the control plane does |
+| --- | --- |
+| The hand-off to merge | Takes it only from a merge gate run, at the head that it gave that run. It reads the merge policy from the factory and asks `ship.Blocker` again. |
+| A review, a diagnosis or held-out tests | Shows them or gives them to the next agent. They never merge anything. It keeps held-out tests only from the merge gate run of an eval. |
+| The file of linked jobs | Checks each entry against the job's projects, the step's pipelines and `max`. One bad entry starts none. |
+| The commit of a home repository, the warm setup, the checks | Reads them at a commit that it picks or on the base branch, never on the job's branch. |
+| A runner's first hello | Takes it as the most that this token can claim. A later hello cannot add a label. |
+| The steps, tools and times of a run | Bounds them, and reports a tool name that is not a name as `other`. |
+| `X-Forwarded-For` | Reads it from the right, and only from `server.trusted_proxies`. |
+| The header of the sign-in proxy | Removes it from every request, and counts it only with the proxy's secret. |
+| Text on an issue, a comment or a label | Counts it only when its author can write to the repository. Agents get it as data. |
+
+An agent never writes to a tracker, because it reads issue text that anyone can write.
+
+## What the runner does not trust
+
+An earlier step can write anything in the workspace, in `.git` and in the control directory:
+
+- Run Git only through `workspaceGit`, or with `HardenedGitEnvironment` in a step. The `.git` of a
+  repository can name programs to run.
+- Read a control file through `readControlBytes`, and any other file that a step can write through
+  `ReadRegular`. Both refuse a link and a FIFO, and limit the size.
+- Write and remove control files through `writeControlFile` and `removeControlFile`. Remove a run's
+  directory with `runner.RemoveAll`.
+- Take events only through `Spool`, and a container's result only with the signature of the run's
+  `ResultKey`. In a container the steps run as the runner's user.
+- Take the key before a step starts, after `HideFromSteps`. The runner must be the first process of the
+  container, so that no step can stop it.
+- Start the merge step without a shell, and with no folder that a step can write on its `PATH`. Only this
+  step gets the pipe of the hand-off.
+- Load only the runner's own settings of a harness. A workspace's settings can start hooks and MCP
+  servers.
+
+An approval of a push covers the push of one step. The push guard reads every commit that the push sends,
+not only the net change. Its protected paths and those of the tripwire are two lists on purpose. The
+push guard decides what can leave the workspace, and the tripwire decides who merges.
+
+## Text that leaves a run
+
+- Mask first, then cut. A cut can leave a part of a secret that no mask finds.
+- `forge.CheckOutput` is raw, and the change's own code can write to it. Only `ship.QuoteCheckOutput`
+  puts it in a prompt.
+- A span, a metric label and a notification hold no text that a person or a model wrote. Before you add
+  an attribute or a label, say where its values come from.
+- The raw stream of a harness never leaves the runner, because it holds the input and output of tools.
+- The API answers a failure on its own side with `internal error`, and logs the cause.
+
+## Limits of the sandbox
+
+[Runner security](../runner-security.md) says what each kind of runner protects. These limits matter
+when you change `internal/sandbox`, `internal/egress` or a connector:
+
+- A sandboxed step can reach any host over IP.
+- Under bubblewrap, a step also reaches each abstract socket of the host, and each socket at a path that
+  it can see. Seatbelt lets it reach none outside its run, except the DNS responder.
+- Seatbelt takes the last rule that matches, so the deny rules come last. bubblewrap mounts in order, so
+  the denied paths come last there too.
+- A path goes to the launcher as one argument or parameter, never as a part of a rule.
+- Call a launcher by its absolute path. Refuse to start when it cannot sandbox a trivial command. Never
+  run the step without it.
+- `bwrap` runs without `--die-with-parent`, which would kill a step before its time to clean up ends.
+- A step must never reach the socket of a container engine, because it could start a container outside
+  the sandbox.
+- A container on Docker's default bridge reaches what the host reaches, a cloud metadata address
+  included.
+- The proxy hides values in answers on a best effort. It cannot see past a WebSocket upgrade, or a value
+  that the host encodes.
+- The role of a Kubernetes runner can read the Secret that it names. Its code asks only for the name.
+
+## Files that instruct agents
+
+An agent follows `AGENTS.md` and the pages in `docs/dev/`. So the
+[merge policy](../../.jidoka/merge-policy.md) sends a change of them to a person. The default push guard
+and the tripwire protect `AGENTS.md` by name in every folder. They do not know a page in `docs/`.

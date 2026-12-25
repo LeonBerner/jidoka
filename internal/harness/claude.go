@@ -23,6 +23,8 @@ var claudeEnv = []string{"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0"}
 // finished agent with one pending hits the step's idle_timeout.
 var claudeDisallowed = []string{"ScheduleWakeup", "CronCreate"}
 
+// Only the runner's own settings load, because the .claude/ and .mcp.json of a workspace can start
+// hooks and MCP servers.
 func (Claude) Command(request Request) ([]string, string) {
 	args := []string{"claude", "--print", "--verbose", "--output-format", "stream-json", "--dangerously-skip-permissions", "--setting-sources", "user", "--disallowedTools", strings.Join(claudeDisallowed, ","), "--append-system-prompt", request.System}
 	if request.Model != "" {

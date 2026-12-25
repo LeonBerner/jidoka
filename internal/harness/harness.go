@@ -67,6 +67,7 @@ type Harness interface {
 }
 
 type Spec struct {
+	// Name is also the name of the harness's program, because runners find and probe a harness by it.
 	Name            string
 	Title           string
 	CommandRequired bool

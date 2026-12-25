@@ -765,7 +765,8 @@ func (c *Client) TokenScopes(ctx context.Context) ([]string, error) {
 	return scopes, nil
 }
 
-// The caller checks the login.
+// The caller checks the login, and the process's own gh login asks, because the lookup names no
+// repository to get an installation token for.
 func (c *Client) User(ctx context.Context, login string) (forge.Account, error) {
 	return c.account(ctx, "", "users/"+url.PathEscape(login))
 }
