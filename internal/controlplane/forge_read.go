@@ -114,7 +114,7 @@ func (s *Server) forgeReader(r *http.Request) (Principal, int, error) {
 	} else if !hasBearerHeader(r) {
 		token = ""
 	}
-	auth, status, err := s.authenticateToken(r.Context(), token)
+	auth, status, err := s.auth.authenticateToken(r.Context(), token)
 	if err != nil {
 		return Principal{}, status, err
 	}

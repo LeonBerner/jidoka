@@ -54,6 +54,13 @@ func isHTTPS(cfg config.Config, r *http.Request) bool {
 		(r != nil && r.TLS != nil)
 }
 
+type authenticator struct {
+	current  *current
+	identity *identity.Store
+	origins  *origins
+	auditLog *apicall.AuditLog
+}
+
 // cookieName gives a cookie the __Host- prefix on HTTPS, which browsers refuse
 // on plain HTTP.
 func cookieName(name string, cfg config.Config, r *http.Request) string {
@@ -72,8 +79,8 @@ func readCookie(name string, cfg config.Config, r *http.Request) (string, bool) 
 }
 
 // A negative maxAge clears the cookie.
-func (s *Server) cookie(name string, r *http.Request, value string, maxAge time.Duration) *http.Cookie {
-	cfg := s.state().config
+func (a authenticator) cookie(name string, r *http.Request, value string, maxAge time.Duration) *http.Cookie {
+	cfg := a.current.state.Load().config
 	return &http.Cookie{
 		Name:     cookieName(name, cfg, r),
 		Value:    value,
@@ -105,18 +112,18 @@ var (
 
 // authenticateToken returns the token also with errLegacyToken, so the audit
 // log can name it.
-func (s *Server) authenticateToken(ctx context.Context, token string) (identity.TokenAuth, int, error) {
+func (a authenticator) authenticateToken(ctx context.Context, token string) (identity.TokenAuth, int, error) {
 	if token == "" {
 		return identity.TokenAuth{}, http.StatusUnauthorized, errors.New("a token is required")
 	}
-	auth, err := s.identity.Authenticate(ctx, token)
+	auth, err := a.identity.Authenticate(ctx, token)
 	if errors.Is(err, identity.ErrNotFound) {
 		return identity.TokenAuth{}, http.StatusUnauthorized, errInvalidToken
 	}
 	if err != nil {
 		return identity.TokenAuth{}, http.StatusInternalServerError, err
 	}
-	if auth.Role == identity.RoleAll && publicAuthActive(s.state().config) {
+	if auth.Role == identity.RoleAll && publicAuthActive(a.current.state.Load().config) {
 		return auth, http.StatusForbidden, errLegacyToken
 	}
 	return auth, 0, nil
@@ -129,10 +136,10 @@ func requireTokenRole(name, role, want string) (int, error) {
 	return 0, nil
 }
 
-func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
-	cfg := s.state().config
+func (a authenticator) authenticateRequest(r *http.Request) (Principal, int, error) {
+	cfg := a.current.state.Load().config
 	if hasBearerHeader(r) {
-		auth, status, err := s.authenticateToken(r.Context(), bearerToken(r))
+		auth, status, err := a.authenticateToken(r.Context(), bearerToken(r))
 		if err != nil {
 			return Principal{}, status, err
 		}
@@ -148,14 +155,14 @@ func (s *Server) authenticateRequest(r *http.Request) (Principal, int, error) {
 	}
 
 	if claim, ok := proxyClaimIn(r); ok {
-		return s.proxyMember(r, claim)
+		return a.proxyMember(r, claim)
 	}
 
 	cookieVal, ok := readCookie(sessionCookie, cfg, r)
 	if !ok {
 		return Principal{}, http.StatusUnauthorized, errors.New("a token is required")
 	}
-	sess, err := s.identity.AuthenticateSession(r.Context(), cookieVal)
+	sess, err := a.identity.AuthenticateSession(r.Context(), cookieVal)
 	if errors.Is(err, identity.ErrNotFound) {
 		return Principal{}, http.StatusUnauthorized, errInvalidToken
 	}

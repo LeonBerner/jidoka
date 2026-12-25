@@ -14,7 +14,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
-type tokenAPI struct{ server *Server }
+type tokenAPI struct {
+	identity *identity.Store
+	auditLog *apicall.AuditLog
+	auth     authenticator
+}
 
 func tokenMessage(token identity.TokenInfo, current, owner string) *jidokav1.Token {
 	message := &jidokav1.Token{
@@ -34,12 +38,12 @@ func tokenMessage(token identity.TokenInfo, current, owner string) *jidokav1.Tok
 	return message
 }
 
-func (s *Server) tokenMessages(ctx context.Context, name string) (all []*jidokav1.Token, named *jidokav1.Token, err error) {
-	tokens, err := s.identity.ListTokens(ctx)
+func (a tokenAPI) tokenMessages(ctx context.Context, name string) (all []*jidokav1.Token, named *jidokav1.Token, err error) {
+	tokens, err := a.identity.ListTokens(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	users, err := s.identity.ListUsers(ctx)
+	users, err := a.identity.ListUsers(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -62,7 +66,7 @@ func (s *Server) tokenMessages(ctx context.Context, name string) (all []*jidokav
 }
 
 func (a tokenAPI) ListTokens(ctx context.Context, _ *connect.Request[jidokav1.ListTokensRequest]) (*connect.Response[jidokav1.ListTokensResponse], error) {
-	tokens, _, err := a.server.tokenMessages(ctx, "")
+	tokens, _, err := a.tokenMessages(ctx, "")
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -70,7 +74,7 @@ func (a tokenAPI) ListTokens(ctx context.Context, _ *connect.Request[jidokav1.Li
 }
 
 func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jidokav1.CreateTokenRequest]) (*connect.Response[jidokav1.CreateTokenResponse], error) {
-	s, msg := a.server, request.Msg
+	msg := request.Msg
 	invalid := func(message string) error { return connect.NewError(connect.CodeInvalidArgument, errors.New(message)) }
 	name := strings.TrimSpace(msg.Name)
 	if name == "" {
@@ -96,15 +100,15 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 		return nil, invalid("token scope must be read, run or full")
 	}
 	caller, _ := principalFromContext(ctx)
-	secret, err := s.identity.CreateScopedToken(ctx, name, role, scope, caller.Maker())
+	secret, err := a.identity.CreateScopedToken(ctx, name, role, scope, caller.Maker())
 	if errors.Is(err, identity.ErrTokenExists) || errors.Is(err, identity.ErrTokenNameUsed) {
 		return nil, connect.NewError(connect.CodeAlreadyExists, err)
 	}
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	s.auditLog.Succeeded(ctx, request, "token.created", name)
-	tokens, created, err := s.tokenMessages(ctx, name)
+	a.auditLog.Succeeded(ctx, request, "token.created", name)
+	tokens, created, err := a.tokenMessages(ctx, name)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -113,10 +117,9 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 }
 
 func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[jidokav1.RegenerateTokenRequest]) (*connect.Response[jidokav1.RegenerateTokenResponse], error) {
-	s := a.server
 	name := request.Msg.Name
 	caller, _ := principalFromContext(ctx)
-	secret, newTokenID, err := s.identity.RegenerateTokenWithID(ctx, name, caller.Maker())
+	secret, newTokenID, err := a.identity.RegenerateTokenWithID(ctx, name, caller.Maker())
 	if errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no active token is named %q", name))
 	}
@@ -126,17 +129,17 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	s.auditLog.Succeeded(ctx, request, "token.regenerated", name)
+	a.auditLog.Succeeded(ctx, request, "token.regenerated", name)
 	var cookie string
 	if caller.Kind == "token" && caller.ViaCookie && caller.Name == name {
 		r := apicall.HTTPRequest(ctx, request)
-		session, _, err := s.identity.CreateTokenSession(ctx, newTokenID, r.UserAgent(), s.clientIP(r))
+		session, _, err := a.identity.CreateTokenSession(ctx, newTokenID, r.UserAgent(), a.auth.clientIP(r))
 		if err != nil {
 			return nil, apicall.Error(err)
 		}
-		cookie = s.cookie(sessionCookie, r, session, sessionMaxAge).String()
+		cookie = a.auth.cookie(sessionCookie, r, session, sessionMaxAge).String()
 	}
-	tokens, regenerated, err := s.tokenMessages(ctx, name)
+	tokens, regenerated, err := a.tokenMessages(ctx, name)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -148,9 +151,8 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 }
 
 func (a tokenAPI) RevokeToken(ctx context.Context, request *connect.Request[jidokav1.RevokeTokenRequest]) (*connect.Response[jidokav1.RevokeTokenResponse], error) {
-	s := a.server
 	name := request.Msg.Name
-	err := s.identity.RevokeToken(ctx, name)
+	err := a.identity.RevokeToken(ctx, name)
 	if errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no active token is named %q", name))
 	}
@@ -158,14 +160,14 @@ func (a tokenAPI) RevokeToken(ctx context.Context, request *connect.Request[jido
 		return nil, apicall.Error(err)
 	}
 	caller, _ := principalFromContext(ctx)
-	s.auditLog.Succeeded(ctx, request, "token.revoked", name)
-	tokens, _, err := s.tokenMessages(ctx, name)
+	a.auditLog.Succeeded(ctx, request, "token.revoked", name)
+	tokens, _, err := a.tokenMessages(ctx, name)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
 	reply := connect.NewResponse(&jidokav1.RevokeTokenResponse{Tokens: tokens})
 	if caller.Kind == "token" && caller.Name == name {
-		reply.Header().Add("Set-Cookie", s.cookie(sessionCookie, apicall.HTTPRequest(ctx, request), "", -time.Second).String())
+		reply.Header().Add("Set-Cookie", a.auth.cookie(sessionCookie, apicall.HTTPRequest(ctx, request), "", -time.Second).String())
 	}
 	return reply, nil
 }

@@ -34,9 +34,9 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount(jidokav1connect.NewAutomationServiceHandler(automationAPI{s}, limit))
 	mount(jidokav1connect.NewPipelineServiceHandler(pipelineAPI{server: s, role: role}, limit))
 	mount(jidokav1connect.NewAgentServiceHandler(agentAPI{s}, limit))
-	mount(jidokav1connect.NewIdentityServiceHandler(identityAPI{s}, limit))
-	mount(jidokav1connect.NewTeamServiceHandler(teamAPI{s}, limit))
-	mount(jidokav1connect.NewTokenServiceHandler(tokenAPI{s}, limit))
+	mount(jidokav1connect.NewIdentityServiceHandler(identityAPI{current: s.current, identity: s.identity, auditLog: s.auditLog, auth: s.auth, version: s.version}, limit))
+	mount(jidokav1connect.NewTeamServiceHandler(teamAPI{current: s.current, identity: s.identity, auditLog: s.auditLog, github: s.oauthHTTPClient, githubAPI: s.githubAPIBase}, limit))
+	mount(jidokav1connect.NewTokenServiceHandler(tokenAPI{identity: s.identity, auditLog: s.auditLog, auth: s.auth}, limit))
 	mount(jidokav1connect.NewSetupServiceHandler(setupAPI{s}, limit))
 	mount(jidokav1connect.NewForgeServiceHandler(forgeAPI{reads: s.forgeReads(), auditLog: s.auditLog}, limit))
 	mount(jidokav1connect.NewInsightsServiceHandler(insightsAPI{callers: s.callers, insights: s.insights}, limit))
@@ -98,7 +98,7 @@ func (s *Server) authorized(method protoreflect.MethodDescriptor, next http.Hand
 			return
 		}
 		check := func() (Principal, int, error) {
-			p, status, err := s.authenticateRequest(r)
+			p, status, err := s.auth.authenticateRequest(r)
 			switch {
 			case err != nil:
 			case needed == jidokav1.Access_ACCESS_FORGE:

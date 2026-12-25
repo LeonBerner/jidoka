@@ -69,7 +69,7 @@ func (s *Server) requireRunner(next http.Handler) http.Handler {
 }
 
 func (s *Server) authenticateRunner(ctx context.Context, token string) (string, int, error) {
-	auth, status, err := s.authenticateToken(ctx, token)
+	auth, status, err := s.auth.authenticateToken(ctx, token)
 	if err == nil {
 		status, err = requireTokenRole(auth.Name, auth.Role, identity.RoleRunner)
 	}

@@ -81,7 +81,7 @@ type mcpCallKey struct{}
 
 func (s *Server) mcpHandler(api http.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		auth, status, err := s.authenticateToken(r.Context(), bearerToken(r))
+		auth, status, err := s.auth.authenticateToken(r.Context(), bearerToken(r))
 		if status == http.StatusUnauthorized {
 			w.Header().Set("WWW-Authenticate", "Bearer")
 		}
