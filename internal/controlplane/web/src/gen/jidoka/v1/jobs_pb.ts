@@ -1184,7 +1184,8 @@ export type Delivery = Message<"jidoka.v1.Delivery"> & {
 
   /**
    * last_error is why the newest attempt failed, as the target said it. It is
-   * empty before an attempt failed.
+   * empty before an attempt failed. For a linked job in a repository that Jidoka
+   * cannot show the caller, it says only that the job did not start.
    *
    * @generated from field: string last_error = 3;
    */
@@ -1206,7 +1207,7 @@ export type Delivery = Message<"jidoka.v1.Delivery"> & {
 
   /**
    * given_up is true when the target refused the message for good, so Jidoka
-   * does not try again. last_error says why.
+   * does not try again.
    *
    * @generated from field: bool given_up = 6;
    */

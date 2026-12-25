@@ -212,6 +212,9 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
+	if deliveries, err = engine.HideTriggerErrors(ctx, deliveries, a.callers.Readable); err != nil {
+		return nil, apicall.Error(err)
+	}
 	members, err := a.mergers(ctx, record)
 	if err != nil {
 		return nil, apicall.Error(err)

@@ -210,6 +210,42 @@ func TestALaterJobThePersonMayNotReadIsLeftOut(t *testing.T) {
 	sees("after the merge", reader, "Merges", "Secret follow-up", "Open follow-up", "Is cancelled", "later: Secret and cancelled: The job before it was cancelled")
 }
 
+func TestAFailedTriggerNamesNoRepositoryThePersonMayNotRead(t *testing.T) {
+	github := homeOnForge(planetest.Repository)
+	github.SetPermission(planetest.Repository, "2", forge.PermissionWrite)
+	github.SetPermission(planetest.Repository, "3", forge.PermissionRead)
+	github.SetPermission(secretRepo, "3", forge.PermissionRead)
+	p := planetest.Start(t, planetest.Options{
+		Config:  withHome(planetest.Repository, secretRepo),
+		Forges:  github.Forges(),
+		Factory: planning(),
+	})
+	team := p.NewTeam(t)
+	dev, reader := p.TokenOf(t, team.Member, identity.ScopeRun), p.TokenOf(t, team.Viewer, identity.ScopeRead)
+	runner := p.NewRunner(t, "runner-1")
+	parent := planetest.Must(t, dev.Jobs.CreateJob, planOf("plan", "plan")).Job
+	runner.Complete(t, runner.Next(t).RunID, startsLinked(runnerv1.LinkedJob{Repo: secretRepo, Title: "Secret work", Prompt: "Do it"}))
+
+	errorFor := func(person *planetest.Client) string {
+		t.Helper()
+		for deadline := time.Now().Add(soon); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			for _, delivery := range planetest.Must(t, person.Jobs.GetJob, &jidokav1.GetJobRequest{JobId: parent.Id}).Deliveries {
+				if delivery.Kind == "trigger" && delivery.LastError != "" {
+					return delivery.LastError
+				}
+			}
+		}
+		t.Fatal("no trigger failed")
+		return ""
+	}
+	if got := errorFor(dev); strings.Contains(got, secretRepo) || got != "Jidoka could not start a linked job in a repository that it cannot show you" {
+		t.Errorf("a person who may not read it sees %q", got)
+	}
+	if got := errorFor(reader); !strings.Contains(got, secretRepo) {
+		t.Errorf("a person who may read it sees %q", got)
+	}
+}
+
 func TestAGateShowsTheJobsItWouldStart(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Factory: planning()})
 	runner := p.NewRunner(t, "runner-1")

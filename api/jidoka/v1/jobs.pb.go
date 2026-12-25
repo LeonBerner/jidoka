@@ -2869,14 +2869,15 @@ type Delivery struct {
 	// attempts counts the failed attempts so far.
 	Attempts int32 `protobuf:"varint,2,opt,name=attempts,proto3" json:"attempts,omitempty"`
 	// last_error is why the newest attempt failed, as the target said it. It is
-	// empty before an attempt failed.
+	// empty before an attempt failed. For a linked job in a repository that Jidoka
+	// cannot show the caller, it says only that the job did not start.
 	LastError string `protobuf:"bytes,3,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
 	// next_attempt_at is when Jidoka tries again. It is unset when given_up.
 	NextAttemptAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=next_attempt_at,json=nextAttemptAt,proto3" json:"next_attempt_at,omitempty"`
 	// created_at is when the message was queued.
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// given_up is true when the target refused the message for good, so Jidoka
-	// does not try again. last_error says why.
+	// does not try again.
 	GivenUp       bool `protobuf:"varint,6,opt,name=given_up,json=givenUp,proto3" json:"given_up,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

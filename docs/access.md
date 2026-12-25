@@ -35,6 +35,9 @@ repository. In the same way, whoever may read a home repository sees what its jo
 projects that they read. Whoever may read a project sees what a linked job there quotes from the
 home's other projects.
 
+The page of a job leaves out each linked job in a repository that the person may not read. The output
+of a step and a gate still show every job in a plan's file.
+
 ## Who has Jidoka write
 
 Jidoka writes with its own account, which can do more than the person who asks. Before it acts,
