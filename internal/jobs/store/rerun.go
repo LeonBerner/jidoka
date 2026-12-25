@@ -85,7 +85,7 @@ func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain)
 			return nil, err
 		}
 		if event.FromStep != "" {
-			event.CheckpointRun, err = s.resumableRun(ctx, tx, jobID)
+			event.CheckpointRun, err = resumableRun(ctx, tx, jobID)
 		}
 		return event, err
 	})
@@ -98,7 +98,9 @@ func (s *Store) runAgain(ctx context.Context, jobID string, event jobs.RunAgain)
 	return job, err
 }
 
-func (s *Store) resumableRun(ctx context.Context, tx transaction, jobID string) (string, error) {
-	latest, _, err := s.LatestCheckpointTx(ctx, tx.Tx, jobID)
+// The caller of resumableRun holds the job's row, which every dropCheckpoints
+// holds too, so the checkpoint still exists when the transaction commits.
+func resumableRun(ctx context.Context, tx transaction, jobID string) (string, error) {
+	latest, _, err := latestCheckpoint(ctx, tx, jobID)
 	return latest.RunID, err
 }

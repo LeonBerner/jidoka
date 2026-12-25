@@ -17,7 +17,7 @@ func (s *Store) ApproveGate(ctx context.Context, jobID, by, reason, nextStep, he
 	event := jobs.GateApproved{By: strings.TrimSpace(by), Reason: strings.TrimSpace(reason), NextStep: nextStep, Head: head}
 	return s.applyLocked(ctx, jobID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {
 		var err error
-		event.CheckpointRun, err = s.resumableRun(ctx, tx, jobID)
+		event.CheckpointRun, err = resumableRun(ctx, tx, jobID)
 		return event, err
 	})
 }
@@ -32,7 +32,7 @@ func (s *Store) SendBackGate(ctx context.Context, jobID string, event jobs.GateS
 	read := event.CheckpointRun
 	return s.applyLocked(ctx, jobID, s.now(), func(tx transaction, job Job) (jobs.Event, error) {
 		var err error
-		event.CheckpointRun, err = s.resumableRun(ctx, tx, jobID)
+		event.CheckpointRun, err = resumableRun(ctx, tx, jobID)
 		if err == nil && job.State == jobs.Waiting && read != "" && read != event.CheckpointRun {
 			err = jobs.ErrStale
 		}

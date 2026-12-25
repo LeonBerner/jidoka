@@ -1,4 +1,4 @@
-Breaks: jobstore.ExpireLease applies the lost runner to its job but skips jobstore.Expire, so the run stays running and the next sweep counts the same lost run again: one lost runner fails the job before its retries are used.
+Breaks: jobstore.ExpireLease applies the lost runner to its job but skips expireRun, so the run stays running and the next sweep counts the same lost run again: one lost runner fails the job before its retries are used.
 Expect: Invariant FailsWhenRetriesRunOut is violated
 
 diff --git a/.jidoka/verify/run-leases/RunLeases.tla b/.jidoka/verify/run-leases/RunLeases.tla

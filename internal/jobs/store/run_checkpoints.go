@@ -50,46 +50,38 @@ func (s *Store) Checkpoint(ctx context.Context, runID string) (*runnerv1.Checkpo
 	return checkpointOf(ctx, s.pool, runID)
 }
 
-type Resumable struct {
+type resumable struct {
 	RunID      string
 	Checkpoint *runnerv1.Checkpoint
 }
 
 // The bool is false when no new run can resume from the checkpoint.
-func latestCheckpoint(ctx context.Context, q queries, jobID string) (Resumable, bool, error) {
+func latestCheckpoint(ctx context.Context, q queries, jobID string) (resumable, bool, error) {
 	latest, err := q.GetLatestRun(ctx, jobID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Resumable{}, false, nil
+		return resumable{}, false, nil
 	}
 	if err != nil {
-		return Resumable{}, false, err
+		return resumable{}, false, err
 	}
 	if status := runs.State(latest.Status); status != runs.Failed && status != runs.TimedOut && status != runs.Waiting {
-		return Resumable{}, false, nil
+		return resumable{}, false, nil
 	}
 	cp, err := checkpointOf(ctx, q, latest.ID)
 	if errors.Is(err, ErrNotFound) {
-		return Resumable{}, false, nil
+		return resumable{}, false, nil
 	}
 	if err != nil {
-		return Resumable{}, false, err
+		return resumable{}, false, err
 	}
-	return Resumable{RunID: latest.ID, Checkpoint: cp}, true, nil
+	return resumable{RunID: latest.ID, Checkpoint: cp}, true, nil
 }
 
-// LatestCheckpointTx is latestCheckpoint inside the caller's transaction tx.
-// The caller holds the job's row, which every DropCheckpoints holds too, so
-// the checkpoint it finds still exists when the transaction commits.
-func (s *Store) LatestCheckpointTx(ctx context.Context, tx *sql.Tx, jobID string) (Resumable, bool, error) {
-	return latestCheckpoint(ctx, s.bind(tx), jobID)
-}
-
-// DropCheckpoints keeps the checkpoint of keepRun when it is not empty. The
+// dropCheckpoints keeps the checkpoint of keepRun when it is not empty. The
 // caller holds the job's row.
-func (s *Store) DropCheckpoints(ctx context.Context, tx *sql.Tx, jobID, keepRun string) error {
-	queries := s.bind(tx)
+func dropCheckpoints(ctx context.Context, tx transaction, jobID, keepRun string) error {
 	if keepRun == "" {
-		return queries.DeleteJobCheckpoints(ctx, jobID)
+		return tx.DeleteJobCheckpoints(ctx, jobID)
 	}
-	return queries.DeleteJobCheckpointsExcept(ctx, sqlitedb.DeleteJobCheckpointsExceptParams{JobID: jobID, Keep: keepRun})
+	return tx.DeleteJobCheckpointsExcept(ctx, sqlitedb.DeleteJobCheckpointsExceptParams{JobID: jobID, Keep: keepRun})
 }

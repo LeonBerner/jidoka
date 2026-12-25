@@ -1,7 +1,6 @@
 package jobstore
 
 import (
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -92,8 +91,8 @@ func (f *fixture) events(runID string) []runnerv1.RunEvent {
 
 func (f *fixture) compact(limit int, protected ...string) (took int, changed int64) {
 	f.t.Helper()
-	f.tx(func(tx *sql.Tx) (err error) {
-		took, changed, err = f.store.CompactOutput(f.t.Context(), tx, Aged{Age: 7 * 24 * time.Hour, ProtectedJobs: protected}, limit)
+	f.tx(func(tx transaction) (err error) {
+		took, changed, err = compactOutput(f.t.Context(), tx, f.now, agedRuns{Age: 7 * 24 * time.Hour, ProtectedJobs: protected}, limit)
 		return err
 	})
 	return took, changed

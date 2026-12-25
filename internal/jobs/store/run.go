@@ -40,7 +40,7 @@ func (s *Store) AwaitsRun(ctx context.Context, jobID string) (bool, error) {
 		if err != nil || job.State != jobs.Working {
 			return err
 		}
-		active, err := s.ActiveCount(ctx, tx.Tx, jobID)
+		active, err := countActiveRuns(ctx, tx, jobID)
 		awaits = active == 0
 		return err
 	})
@@ -68,7 +68,7 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot Sn
 			}
 			hash = snapshot.Hash()
 		}
-		run, err = s.Enqueue(ctx, tx.Tx, NewRun{
+		run, err = enqueueRun(ctx, tx, newRun{
 			JobID:           jobID,
 			Harness:         harness,
 			ResumeFromStep:  job.ResumeFromStep,
@@ -229,7 +229,7 @@ func (s *Store) claim(ctx context.Context, candidates []candidate, runner string
 
 func (s *Store) claimOne(ctx context.Context, tx transaction, locked Job, candidate Run, runner string, leaseUntil time.Time) (Claim, error) {
 	now := s.now()
-	if err := s.Claim(ctx, tx.Tx, candidate.ID, runner, leaseUntil, now); err != nil {
+	if err := claimQueuedRun(ctx, tx, candidate.ID, runner, leaseUntil, now); err != nil {
 		return Claim{}, err
 	}
 	tx.changed(candidate.JobID, candidate.ID)
@@ -249,7 +249,7 @@ func (s *Store) claimOne(ctx context.Context, tx transaction, locked Job, candid
 			return Claim{}, err
 		}
 	}
-	run, err := s.GetTx(ctx, tx.Tx, candidate.ID)
+	run, err := getRun(ctx, tx, candidate.ID)
 	if err != nil {
 		return Claim{}, err
 	}
@@ -260,25 +260,38 @@ func (s *Store) claimOne(ctx context.Context, tx transaction, locked Job, candid
 	return Claim{Run: run, Job: job, Entries: entries}, nil
 }
 
+func lockJobOf(ctx context.Context, tx transaction, runID string) (Job, error) {
+	jobID, err := jobOfRun(ctx, tx, runID)
+	if err != nil {
+		return Job{}, err
+	}
+	return loadJobForUpdate(ctx, tx, jobID)
+}
+
+// Global lock order: jobs FOR UPDATE -> runs FOR UPDATE.
+func lockJobAndRun(ctx context.Context, tx transaction, runID string) (Job, runs.Run, error) {
+	job, err := lockJobOf(ctx, tx, runID)
+	if err != nil {
+		return Job{}, runs.Run{}, err
+	}
+	run, err := lockRunning(ctx, tx, runID)
+	return job, run, err
+}
+
 // TimeOutQueue takes the job's row first, as a claim does. So a run claimed a
 // moment before its timeout passed runs on, and TimeOutQueue returns
 // ErrNotQueued.
 func (s *Store) TimeOutQueue(ctx context.Context, runID string, timedOut jobs.QueueTimedOut, now time.Time) (Job, error) {
 	var updated Job
 	err := s.inTx(ctx, func(tx transaction) error {
-		jobID, err := s.JobOf(ctx, tx.Tx, runID)
+		job, err := lockJobOf(ctx, tx, runID)
 		if err != nil {
 			return err
 		}
-		// Global lock order: jobs FOR UPDATE -> runs.
-		job, err := loadJobForUpdate(ctx, tx, jobID)
-		if err != nil {
+		if err = timeOutRun(ctx, tx, runID, now); err != nil {
 			return err
 		}
-		if err = s.TimeOut(ctx, tx.Tx, runID, now); err != nil {
-			return err
-		}
-		tx.changed(jobID, runID)
+		tx.changed(job.ID, runID)
 		timedOut.Run = runID
 		updated, err = s.decide(ctx, tx, job, timedOut, linked{run: runID}, now)
 		return err
@@ -289,21 +302,12 @@ func (s *Store) TimeOutQueue(ctx context.Context, runID string, timedOut jobs.Qu
 func (s *Store) RenewLease(ctx context.Context, runID string, leaseUntil time.Time) (bool, error) {
 	cancel := false
 	err := s.inTx(ctx, func(tx transaction) error {
-		jobID, err := s.JobOf(ctx, tx.Tx, runID)
-		if err != nil {
-			return err
-		}
-		// Global lock order: jobs FOR UPDATE -> runs FOR UPDATE.
-		job, err := loadJobForUpdate(ctx, tx, jobID)
-		if err != nil {
-			return err
-		}
-		run, err := s.LockRunning(ctx, tx.Tx, runID)
+		job, run, err := lockJobAndRun(ctx, tx, runID)
 		if err != nil {
 			return err
 		}
 		cancel = run.ShouldStop(job.State == jobs.Working)
-		return s.Renew(ctx, tx.Tx, runID, leaseUntil)
+		return renewRun(ctx, tx, runID, leaseUntil)
 	})
 	return cancel, err
 }
@@ -312,16 +316,7 @@ func (s *Store) CompleteRun(ctx context.Context, completion Completion, ended jo
 	var updated Job
 	var transitioned bool
 	err := s.inTx(ctx, func(tx transaction) error {
-		jobID, err := s.JobOf(ctx, tx.Tx, completion.RunID)
-		if err != nil {
-			return err
-		}
-		// Global lock order: jobs FOR UPDATE -> runs FOR UPDATE.
-		job, err := loadJobForUpdate(ctx, tx, jobID)
-		if err != nil {
-			return err
-		}
-		run, err := s.LockRunning(ctx, tx.Tx, completion.RunID)
+		job, run, err := lockJobAndRun(ctx, tx, completion.RunID)
 		if err != nil {
 			return err
 		}
@@ -354,13 +349,13 @@ func (s *Store) CompleteRun(ctx context.Context, completion Completion, ended jo
 
 		finished := completion
 		finished.Status, finished.FailedStep, finished.Checkpoint = status, failedStep, checkpoint
-		if err = s.Finish(ctx, tx.Tx, finished, now); err != nil {
+		if err = finishRun(ctx, tx, finished, now); err != nil {
 			return err
 		}
 		if err = s.runEnded(ctx, tx, job, completion.RunID, completion.Stages); err != nil {
 			return err
 		}
-		tx.changed(jobID, completion.RunID)
+		tx.changed(job.ID, completion.RunID)
 		if !isTurn {
 			return s.record(ctx, tx, job, job.Job, jobs.OutOfTurn(job.Job, completion.RunID), linked{run: completion.RunID}, now)
 		}
@@ -383,16 +378,7 @@ func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnd
 	var updated Job
 	var moved bool
 	err := s.inTx(ctx, func(tx transaction) error {
-		jobID, err := s.JobOf(ctx, tx.Tx, runID)
-		if err != nil {
-			return err
-		}
-		// Global lock order: jobs FOR UPDATE -> runs FOR UPDATE.
-		job, err := loadJobForUpdate(ctx, tx, jobID)
-		if err != nil {
-			return err
-		}
-		run, err := s.LockRunning(ctx, tx.Tx, runID)
+		job, run, err := lockJobAndRun(ctx, tx, runID)
 		if err != nil {
 			return err
 		}
@@ -401,13 +387,13 @@ func (s *Store) ExpireLease(ctx context.Context, runID string, ended jobs.RunEnd
 			return err
 		}
 		now := s.now()
-		if err = s.Expire(ctx, tx.Tx, runID, lost.State, now); err != nil {
+		if err = expireRun(ctx, tx, runID, lost.State, now); err != nil {
 			return err
 		}
 		if err = s.runEnded(ctx, tx, job, runID, nil); err != nil {
 			return err
 		}
-		tx.changed(jobID, runID)
+		tx.changed(job.ID, runID)
 		// A cancelled run never moves its job, which may already run again.
 		if job.State != jobs.Working || run.CancelRequested {
 			return s.record(ctx, tx, job, job.Job, jobs.OutOfTurn(job.Job, runID), linked{run: runID}, now)

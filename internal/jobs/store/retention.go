@@ -63,7 +63,7 @@ func protectedJobs(ctx context.Context, q queries) ([]string, error) {
 // freeCheckpoints locks the jobs in the order of their IDs, so two prunes never
 // wait on each other. RerunFromStep and ApproveGate also lock a job before they
 // touch its runs. So this function sees a job that just chose a checkpoint.
-func freeCheckpoints(ctx context.Context, q queries, expired []ExpiredCheckpoint) ([]string, error) {
+func freeCheckpoints(ctx context.Context, tx transaction, expired []expiredCheckpoint) ([]string, error) {
 	if len(expired) == 0 {
 		return nil, nil
 	}
@@ -73,7 +73,7 @@ func freeCheckpoints(ctx context.Context, q queries, expired []ExpiredCheckpoint
 	}
 	slices.Sort(owners)
 	owners = slices.Compact(owners)
-	locked, err := q.LockJobsForPrune(ctx, sqlitedb.LockJobsForPruneParams{
+	locked, err := tx.LockJobsForPrune(ctx, sqlitedb.LockJobsForPruneParams{
 		Working: string(jobs.Working), Waiting: string(jobs.Waiting), PrReady: string(jobs.PRReady), Ids: names(owners),
 	})
 	if err != nil {
@@ -107,12 +107,12 @@ func (s *Store) ApplyRetention(ctx context.Context, keep Retention) (Expired, er
 		if err != nil {
 			return err
 		}
-		pruned, err := s.PruneBlobs(ctx, tx.Tx, Aged{Age: keep.Blobs, ProtectedJobs: protected})
+		pruned, err := pruneBlobs(ctx, tx, s.now(), agedRuns{Age: keep.Blobs, ProtectedJobs: protected})
 		if err != nil {
 			return err
 		}
 		expired.ActivityEvents, expired.Patches, expired.Progress = pruned.ActivityEvents, pruned.Patches, pruned.Progress
-		checkpoints, err := s.ExpiredCheckpoints(ctx, tx.Tx, keep.Checkpoints)
+		checkpoints, err := expiredCheckpoints(ctx, tx, s.now(), keep.Checkpoints)
 		if err != nil {
 			return err
 		}
@@ -120,7 +120,7 @@ func (s *Store) ApplyRetention(ctx context.Context, keep Retention) (Expired, er
 		if err != nil {
 			return err
 		}
-		expired.Checkpoints, err = s.DeleteCheckpoints(ctx, tx.Tx, free)
+		expired.Checkpoints, err = deleteCheckpoints(ctx, tx, free)
 		return err
 	})
 	if err != nil {
@@ -134,7 +134,7 @@ func (s *Store) ApplyRetention(ctx context.Context, keep Retention) (Expired, er
 			if err != nil {
 				return err
 			}
-			took, changed, err = s.CompactOutput(ctx, tx.Tx, Aged{Age: keep.Output, ProtectedJobs: protected}, runsPerCompaction)
+			took, changed, err = compactOutput(ctx, tx, s.now(), agedRuns{Age: keep.Output, ProtectedJobs: protected}, runsPerCompaction)
 			return err
 		})
 		if err != nil {

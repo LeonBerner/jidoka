@@ -2,7 +2,6 @@ package jobstore
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 
@@ -22,19 +21,18 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 	var cursor int64
 	var jobID string
 	stored := false
-	err := s.db.InTx(ctx, func(tx *sql.Tx) error {
-		if _, err := s.LockRunning(ctx, tx, runID); err != nil {
+	err := s.inTx(ctx, func(tx transaction) error {
+		if _, err := lockRunning(ctx, tx, runID); err != nil {
 			return err
 		}
-		queries := s.bind(tx)
 		var err error
-		if jobID, err = s.JobOf(ctx, tx, runID); err != nil {
+		if jobID, err = jobOfRun(ctx, tx, runID); err != nil {
 			return err
 		}
-		if cursor, err = queries.GetLastEventSequence(ctx, runID); err != nil {
+		if cursor, err = tx.GetLastEventSequence(ctx, runID); err != nil {
 			return err
 		}
-		now, err := loadProgress(ctx, queries, runID)
+		now, err := loadProgress(ctx, tx, runID)
 		if err != nil {
 			return err
 		}
@@ -44,7 +42,7 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 				return fmt.Errorf("%w: an event is malformed", ErrInvalidEvents)
 			}
 			if event.Sequence <= cursor {
-				previous, err := queries.GetEventBody(ctx, sqlitedb.GetEventBodyParams{Run: runID, Sequence: event.Sequence})
+				previous, err := tx.GetEventBody(ctx, sqlitedb.GetEventBodyParams{Run: runID, Sequence: event.Sequence})
 				if err != nil {
 					return err
 				}
@@ -61,14 +59,14 @@ func (s *Store) IngestEvents(ctx context.Context, runID string, events []json.Ra
 			if event.Sequence != cursor+1 {
 				return fmt.Errorf("%w: a gap after event %d", ErrInvalidEvents, cursor)
 			}
-			if err = queries.InsertEvent(ctx, sqlitedb.InsertEventParams{Run: runID, Sequence: event.Sequence, Body: string(raw)}); err != nil {
+			if err = tx.InsertEvent(ctx, sqlitedb.InsertEventParams{Run: runID, Sequence: event.Sequence, Body: string(raw)}); err != nil {
 				return err
 			}
 			cursor = event.Sequence
 			stored = true
 			now.note(event)
 		}
-		return saveProgress(ctx, queries, runID, now)
+		return saveProgress(ctx, tx, runID, now)
 	})
 	if err == nil && stored && s.onOutput != nil {
 		s.onOutput(jobID, runID)
