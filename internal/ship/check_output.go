@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 )
 
 const (
@@ -47,11 +47,11 @@ func QuoteCheckOutput(output forge.CheckOutput) string {
 			room -= len(part) + len("\n\n")
 		}
 	}
-	add(runnerv1.Quote(masked(output.Summary), maxCheckSummary))
+	add(mask.Quote(masked(output.Summary), maxCheckSummary))
 	add(quoteAnnotations(output.Annotations))
 	if log := strings.Trim(masked(logTimestamp.ReplaceAllString(output.Log, "")), "\n"); strings.TrimSpace(log) != "" {
 		of := "the job's log"
-		if step := runnerv1.Quote(strings.Join(strings.Fields(masked(output.Step)), " "), maxStepName); step != "" {
+		if step := mask.Quote(strings.Join(strings.Fields(masked(output.Step)), " "), maxStepName); step != "" {
 			of = fmt.Sprintf("the log of the step %q", step)
 		}
 		// The longer of the two titles.
@@ -73,7 +73,7 @@ func quoteAnnotations(annotations []forge.Annotation) string {
 	room := maxAnnotations
 	for _, level := range []forge.AnnotationLevel{forge.AnnotationFailure, forge.AnnotationWarning} {
 		for _, each := range annotations {
-			message := runnerv1.Quote(masked(each.Message), maxAnnotationQuote)
+			message := mask.Quote(masked(each.Message), maxAnnotationQuote)
 			if each.Level != level || message == "" {
 				continue
 			}
@@ -81,7 +81,7 @@ func quoteAnnotations(annotations []forge.Annotation) string {
 			if level == forge.AnnotationWarning {
 				line = "warning: " + line
 			}
-			if path := runnerv1.Quote(masked(each.Path), maxAnnotationQuote); path != "" {
+			if path := mask.Quote(masked(each.Path), maxAnnotationQuote); path != "" {
 				if each.Line > 0 {
 					path = fmt.Sprintf("%s:%d", path, each.Line)
 				}
@@ -114,8 +114,8 @@ func plain(text string) string {
 // masked also masks a private key whose end is missing, and keeps what follows
 // a mere mention of one.
 func masked(text string) string {
-	text = runnerv1.MaskSecrets(longBackticks.ReplaceAllString(plain(text), strings.Repeat("`", maxBackticks)))
-	return openPrivateKey.ReplaceAllString(text, runnerv1.SecretMask)
+	text = mask.MaskSecrets(longBackticks.ReplaceAllString(plain(text), strings.Repeat("`", maxBackticks)))
+	return openPrivateKey.ReplaceAllString(text, mask.SecretMask)
 }
 
 // cutLog cuts a log to at most limit bytes and keeps its end. The first errors

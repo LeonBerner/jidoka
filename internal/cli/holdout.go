@@ -14,6 +14,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/spf13/cobra"
@@ -120,7 +121,7 @@ func holdoutCommand(directory string, args []string, timeout time.Duration, opti
 				secrets = append(secrets, value)
 			}
 		}
-		return code, runnerv1.MaskSecrets(output.String(), secrets...)
+		return code, mask.MaskSecrets(output.String(), secrets...)
 	}
 }
 

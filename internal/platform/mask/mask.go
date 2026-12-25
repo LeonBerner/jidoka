@@ -1,4 +1,5 @@
-package runnerv1
+// Package mask hides secrets in text, or finds them.
+package mask
 
 import (
 	"bytes"

@@ -110,6 +110,7 @@ cli cmd/jidoka/*
 forge internal/forge/*
 forge internal/githubapp/*
 
+platform internal/platform/*
 platform internal/database/*
 platform internal/strictyaml/*
 platform internal/metrics/*

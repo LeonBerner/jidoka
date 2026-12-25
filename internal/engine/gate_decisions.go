@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -197,7 +197,7 @@ func quoteLine(change contract.Change, about jobs.LineComment) (jobs.LineComment
 			continue
 		}
 		if line, ok := file.Line(about.Line, about.Old); ok {
-			about.Code = runnerv1.Quote(strings.ToValidUTF8(line, "\uFFFD"), maxQuotedLine)
+			about.Code = mask.Quote(strings.ToValidUTF8(line, "\uFFFD"), maxQuotedLine)
 			return about, nil
 		}
 	}

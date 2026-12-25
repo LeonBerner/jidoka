@@ -6,10 +6,10 @@ import (
 	"net/url"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/tracker"
 )
 
@@ -64,7 +64,7 @@ func (e *Engine) trackerFor(message jobstore.TrackerMessage) (tracker.Tracker, e
 func clip(text, fallback string) string {
 	// The runner masks what it knows. A token of a known shape that reached
 	// the text some other way is masked here, since the issue may be public.
-	text = strings.TrimSpace(runnerv1.MaskSecrets(text))
+	text = strings.TrimSpace(mask.MaskSecrets(text))
 	if text == "" {
 		return fallback
 	}

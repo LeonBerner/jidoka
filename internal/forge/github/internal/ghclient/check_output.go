@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 )
 
 const maxLogBytes = 4 << 20
@@ -61,7 +61,7 @@ func (c *Client) RerunJob(ctx context.Context, repository, link string) error {
 // maskTokens masks GitHub tokens of any length, which runnerv1's masker, made
 // for every kind of text, does not.
 func maskTokens(text string) string {
-	return secretPattern.ReplaceAllString(text, runnerv1.SecretMask)
+	return secretPattern.ReplaceAllString(text, mask.SecretMask)
 }
 
 type checkRun struct {

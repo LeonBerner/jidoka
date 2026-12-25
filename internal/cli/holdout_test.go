@@ -12,6 +12,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -80,7 +81,7 @@ func TestHoldoutRunsTheTestsFromTheRootWithoutTheTokenAndNeverFailsTheStep(t *te
 	if err != nil || holdout.Passed || holdout.ExitCode != 3 || !slices.Equal(holdout.Files, []string{"sub/calc_test.go"}) || !slices.Equal(holdout.Command, []string{"sh", "-c", command}) {
 		t.Fatalf("holdout.json = %+v, err = %v", holdout, err)
 	}
-	if strings.Contains(holdout.Output, "fixture-forge-token") || !strings.Contains(holdout.Output, runnerv1.SecretMask) {
+	if strings.Contains(holdout.Output, "fixture-forge-token") || !strings.Contains(holdout.Output, mask.SecretMask) {
 		t.Fatalf("the output kept = %q, want the token masked", holdout.Output)
 	}
 }

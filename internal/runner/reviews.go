@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -71,7 +72,7 @@ func (l *reviewLog) look(step string, stepEnded bool) {
 // cut.
 func (l *reviewLog) report(secrets []string) []runnerv1.Review {
 	quote := func(text string) string {
-		return runnerv1.Quote(runnerv1.MaskSecrets(text, secrets...), maxReviewText)
+		return mask.Quote(mask.MaskSecrets(text, secrets...), maxReviewText)
 	}
 	var reviews []runnerv1.Review
 	for _, logged := range l.reviews {
