@@ -188,6 +188,22 @@ func TestRecoveryKeepsARunWithAMalformedOwnerRecord(t *testing.T) {
 	}
 }
 
+func TestAStoppedRunnerKeepsItsLostRunsForTheNextStart(t *testing.T) {
+	local, data := newLocal(t, Settings{})
+	loseRun(t, data, localRun, marker(1)+"\n")
+	loseRun(t, data, otherRun, "")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	reported, log := &reports{}, &strings.Builder{}
+	local.RecoverLost(ctx, reported.report, log)
+	if len(reported.got) != 0 || !strings.Contains(log.String(), "kept 2 lost runs") {
+		t.Fatalf("reported %+v, log = %q, want no report", reported.got, log)
+	}
+	if found := left(t, data); len(found) != 4 {
+		t.Fatalf("recovery left %v, want the files of both runs", found)
+	}
+}
+
 func TestARunThatCouldNotBeReportedIsReportedOnTheNextStart(t *testing.T) {
 	local, data := newLocal(t, Settings{})
 	loseRun(t, data, localRun, marker(1)+"\n")

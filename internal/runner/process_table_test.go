@@ -4,6 +4,8 @@ package runner
 
 import (
 	"bufio"
+	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -96,18 +98,108 @@ func TestCleanupSurvivesSIGTERMToTheRunnersGroup(t *testing.T) {
 }
 
 func TestTheOwnerScanRunsAgainWhenSignalsStopIt(t *testing.T) {
-	bin := t.TempDir()
-	tries := filepath.Join(bin, "tries")
-	script := "#!/bin/sh\necho try >> '" + tries + "'\nn=0\nwhile read -r _; do n=$((n+1)); done < '" + tries + "'\n" +
+	tries := filepath.Join(t.TempDir(), "tries")
+	script := "echo try >> '" + tries + "'\nn=0\nwhile read -r _; do n=$((n+1)); done < '" + tries + "'\n" +
 		"[ $n -gt 7 ] || kill -TERM $$\necho '4242 tool " + contract.ProcessOwnerEnv + "=marker'\n"
-	if err := os.WriteFile(filepath.Join(bin, "ps"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin)
-	owned, err := ownedProcesses(nil, map[string]bool{"marker": true})
+	fakePS(t, script)
+	owned, err := ownedProcesses(t.Context(), nil, map[string]bool{"marker": true})
 	if err != nil || len(owned) != 1 || owned[0] != 4242 {
 		t.Fatalf("owned = %v, %v, want process 4242", owned, err)
 	}
+}
+
+func fakePS(t *testing.T, script string) {
+	t.Helper()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "ps"), []byte("#!/bin/sh\n"+script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+}
+
+func TestTheOwnerScanRunsAgainWhenPSHangs(t *testing.T) {
+	hung := filepath.Join(t.TempDir(), "hung")
+	fakePS(t, "[ -e '"+hung+"' ] || { : > '"+hung+"'; exec /bin/sleep 60; }\necho '4242 tool'\n")
+	raw, err := scanEnvironments(t.Context(), nil, time.Minute, 500*time.Millisecond)
+	if err != nil || string(raw) != "4242 tool\n" {
+		t.Fatalf("scan = %q, %v, want the answer of the second ps", raw, err)
+	}
+	if _, err := os.Stat(hung); err != nil {
+		t.Fatalf("no ps hung: %v", err)
+	}
+}
+
+func TestAnOwnerScanThatNeverAnswersFailsAtItsLimit(t *testing.T) {
+	// It prints one process before it hangs, and half a list must not pass for a whole one.
+	fakePS(t, "echo '4242 tool'\nexec /bin/sleep 60\n")
+	start := time.Now()
+	raw, err := scanEnvironments(t.Context(), nil, 500*time.Millisecond, 100*time.Millisecond)
+	if err == nil || len(raw) != 0 {
+		t.Fatalf("scan = %q, %v, want an error and no list", raw, err)
+	}
+	if took := time.Since(start); took > 20*time.Second {
+		t.Fatalf("the scan took %s, past its limit", took)
+	}
+}
+
+func TestAChildOfPSThatKeepsThePipeIsNotAnAnswer(t *testing.T) {
+	fakePS(t, "/bin/sleep 5 &\necho '4242 tool'\n")
+	raw, err := scanEnvironments(t.Context(), nil, 500*time.Millisecond, 100*time.Millisecond)
+	if err == nil || len(raw) != 0 {
+		t.Fatalf("scan = %q, %v, want an error and no list", raw, err)
+	}
+}
+
+func TestTheStopOfALostRunEndsWithAnError(t *testing.T) {
+	const marker = "owner_0123456789abcdef0123456789abcdef"
+	// No process has this number, so no kill ends the search.
+	stillThere := "echo '2147483647 tool " + contract.ProcessOwnerEnv + "=" + marker + "'\n"
+	for name, test := range map[string]struct {
+		ps            string
+		limit, cancel time.Duration
+		want          error
+	}{
+		"at the limit, with a process left": {stillThere, 300 * time.Millisecond, time.Minute, context.DeadlineExceeded},
+		"at the limit, while ps hangs":      {"exec /bin/sleep 60\n", 300 * time.Millisecond, time.Minute, context.DeadlineExceeded},
+		"when the runner stops":             {stillThere, time.Minute, 300 * time.Millisecond, context.Canceled},
+		"when the runner stops during ps":   {"exec /bin/sleep 60\n", time.Minute, 300 * time.Millisecond, context.Canceled},
+	} {
+		t.Run(name, func(t *testing.T) {
+			record, err := NewOwnerRecord(t.TempDir(), "run_0123456789abcdef01234567")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := record.add(marker); err != nil {
+				t.Fatal(err)
+			}
+			fakePS(t, test.ps)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			time.AfterFunc(test.cancel, cancel)
+			if err := record.stop(ctx, []*syscall.Credential{nil}, test.limit); !errors.Is(err, test.want) {
+				t.Fatalf("stop = %v, want %v", err, test.want)
+			}
+		})
+	}
+}
+
+func TestAStepIsKilledBeforeTheOwnerScan(t *testing.T) {
+	step := exec.Command("/bin/sleep", "60")
+	configureProcess(step, nil)
+	if err := step.Start(); err != nil {
+		t.Fatal(err)
+	}
+	reaped := make(chan struct{})
+	go func() {
+		_ = step.Wait()
+		close(reaped)
+	}()
+	fakePS(t, "while kill -0 "+strconv.Itoa(step.Process.Pid)+" 2>/dev/null; do /bin/sleep 0.05; done\n")
+	if err := terminateProcessTree(step.Process, processOwner{marker: "marker"}); err != nil {
+		_ = step.Process.Kill()
+		t.Fatalf("the scan waited for a step that still ran: %v", err)
+	}
+	<-reaped
 }
 
 // The helper plays three roles: the runner, a step, and a tool PTY of the step.

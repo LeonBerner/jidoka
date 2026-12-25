@@ -57,8 +57,12 @@ func (l *Local) RecoverLost(ctx context.Context, report func(context.Context, ru
 	// The processes of every lost run stop before any is reported, so a slow
 	// report cannot let one run's leftovers overlap its replacement.
 	var stopped []string
-	for _, runID := range lost {
-		if err := runner.OwnerRecordIn(l.runDirectory(runID)).Stop(l.users); err != nil {
+	for i, runID := range lost {
+		if ctx.Err() != nil {
+			lines.printf("jidoka: warning: kept %d lost runs for the next start: %v\n", len(lost)-i, ctx.Err())
+			break
+		}
+		if err := runner.OwnerRecordIn(l.runDirectory(runID)).Stop(ctx, l.users); err != nil {
 			lines.printf("jidoka: warning: kept lost run %s: could not stop its processes: %v\n", runID, err)
 			continue
 		}
