@@ -1,7 +1,6 @@
 package controlplane
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,7 +8,6 @@ import (
 	"reflect"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -47,52 +45,37 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		return ReloadResult{}, invalidReload(errors.New("github.handle is required"))
 	}
 
-	restartNeeded := restartSettingsDiff(prev.config, nextConfig)
-	effectiveConfig := nextConfig
-	effectiveConfig.Server.Listen = prev.config.Server.Listen
-	effectiveConfig.Server.PublicURL = prev.config.Server.PublicURL
-	effectiveConfig.Server.TrustedProxies = prev.config.Server.TrustedProxies
-	effectiveConfig.Server.Database = prev.config.Server.Database
-	effectiveConfig.Server.TLSCert = prev.config.Server.TLSCert
-	effectiveConfig.Server.TLSKey = prev.config.Server.TLSKey
-	effectiveConfig.Auth = prev.config.Auth
-	effectiveConfig.Notify = prev.config.Notify
-	effectiveConfig.Telemetry = prev.config.Telemetry
-
-	nextFactory, err := factory.LoadFor(effectiveConfig.Server.Factory, effectiveConfig)
+	restartNeeded := keepUntilRestart(prev.config, &nextConfig)
+	nextFactory, err := factory.LoadFor(nextConfig.Server.Factory, nextConfig)
 	if err != nil {
 		return ReloadResult{}, invalidReload(fmt.Errorf("load factory: %w", err))
 	}
 
-	next, err := s.states.make(ctx, effectiveConfig, nextFactory)
+	next, err := s.states.make(ctx, nextConfig, nextFactory)
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}
-	changed := diffReload(prev.config, prev.appKeyHash, prev.live.Factory, next.config, next.appKeyHash, next.live.Factory)
-	linearChanged := linearPollerChanged(prev.config, prev.linear != nil, next.config, next.linear != nil)
-	githubIssuesChanged := githubIssuesPollerChanged(prev.config, prev.appKeyHash, prev.githubIssues != nil, next.config, next.appKeyHash, next.githubIssues != nil)
-	forgejoIssuesChanged := forgejoIssuesPollersChanged(prev.config, next.config)
+	changed, restarts := compare(prev, next)
 	// A poller that nothing changed runs on.
-	if !linearChanged {
+	if restarts&restartLinear == 0 {
 		next.linear = prev.linear
 	}
-	if !githubIssuesChanged {
+	if restarts&restartGitHubIssues == 0 {
 		next.githubIssues = prev.githubIssues
 	}
-	if !forgejoIssuesChanged {
+	if restarts&restartForgejoIssues == 0 {
 		next.forgejoIssues = prev.forgejoIssues
 	}
 	s.current.set(next)
 	s.githubCache.clear()
-
-	if linearChanged {
-		notify(s.linearChanged)
-	}
-	if githubIssuesChanged {
-		notify(s.githubIssuesChanged)
-	}
-	if forgejoIssuesChanged {
-		notify(s.forgejoIssuesChanged)
+	for restarted, changed := range map[pollers]chan struct{}{
+		restartLinear:        s.linearChanged,
+		restartGitHubIssues:  s.githubIssuesChanged,
+		restartForgejoIssues: s.forgejoIssuesChanged,
+	} {
+		if restarts&restarted != 0 {
+			notify(changed)
+		}
 	}
 
 	warning := factory.WarningLine(nextFactory.Updates)
@@ -105,376 +88,6 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		RestartNeeded:  restartNeeded,
 		FactoryWarning: warning,
 	}, nil
-}
-
-func restartSettingsDiff(prev, next config.Config) []string {
-	var needed []string
-	if next.Server.Listen != prev.Server.Listen {
-		needed = append(needed, "server.listen")
-	}
-	if next.Server.PublicURL != prev.Server.PublicURL {
-		needed = append(needed, "server.public_url")
-	}
-	if !slices.Equal(next.Server.TrustedProxies, prev.Server.TrustedProxies) {
-		needed = append(needed, "server.trusted_proxies")
-	}
-	if next.Server.Database != prev.Server.Database {
-		needed = append(needed, "server.database")
-	}
-	if next.Server.TLSCert != prev.Server.TLSCert {
-		needed = append(needed, "server.tls_cert")
-	}
-	if next.Server.TLSKey != prev.Server.TLSKey {
-		needed = append(needed, "server.tls_key")
-	}
-	if authRestartDiff(prev.Auth, next.Auth) {
-		needed = append(needed, "auth")
-	}
-	if next.Notify.Webhook != prev.Notify.Webhook {
-		needed = append(needed, "notify.webhook")
-	}
-	if next.Telemetry.OTLPEndpoint != prev.Telemetry.OTLPEndpoint {
-		needed = append(needed, "telemetry.otlp_endpoint")
-	}
-	if next.Telemetry.MetricsListen != prev.Telemetry.MetricsListen {
-		needed = append(needed, "telemetry.metrics_listen")
-	}
-	return needed
-}
-
-func authRestartDiff(prev, next config.Auth) bool {
-	if prev.TokenSigninEnabled() != next.TokenSigninEnabled() {
-		return true
-	}
-	if prev.AllowTokenOnlyPublic != next.AllowTokenOnlyPublic {
-		return true
-	}
-	if prev.BootstrapAdmin != next.BootstrapAdmin {
-		return true
-	}
-	if prev.GitHub.Enabled != next.GitHub.Enabled {
-		return true
-	}
-	if prev.Proxy != next.Proxy {
-		return true
-	}
-	if (prev.DisableTokenSignin == nil) != (next.DisableTokenSignin == nil) {
-		return true
-	}
-	if prev.DisableTokenSignin != nil && *prev.DisableTokenSignin != *next.DisableTokenSignin {
-		return true
-	}
-	return false
-}
-
-func diffReload(prevCfg config.Config, prevKeyHash [32]byte, prevFac *factory.Factory, nextCfg config.Config, nextKeyHash [32]byte, nextFac *factory.Factory) []string {
-	changed := []string{}
-	if nextCfg.Server.Factory != prevCfg.Server.Factory {
-		changed = append(changed, "server.factory")
-	}
-	if nextCfg.Server.EffectiveDefaultPipeline() != prevCfg.Server.EffectiveDefaultPipeline() {
-		changed = append(changed, fmt.Sprintf("server.default_pipeline: %s -> %s", prevCfg.Server.EffectiveDefaultPipeline(), nextCfg.Server.EffectiveDefaultPipeline()))
-	}
-	if nextCfg.Server.RunDeadline() != prevCfg.Server.RunDeadline() {
-		changed = append(changed, fmt.Sprintf("server.run_timeout: %s -> %s", prevCfg.Server.RunDeadline(), nextCfg.Server.RunDeadline()))
-	}
-	if nextCfg.Server.QueueDeadline() != prevCfg.Server.QueueDeadline() {
-		changed = append(changed, fmt.Sprintf("server.queue_timeout: %s -> %s", queueDeadline(prevCfg.Server), queueDeadline(nextCfg.Server)))
-	}
-	if nextCfg.Server.EffectiveRetentionDays() != prevCfg.Server.EffectiveRetentionDays() {
-		changed = append(changed, fmt.Sprintf("server.retention_days: %d -> %d", prevCfg.Server.EffectiveRetentionDays(), nextCfg.Server.EffectiveRetentionDays()))
-	}
-	if nextCfg.Server.EffectiveOutputRetentionDays() != prevCfg.Server.EffectiveOutputRetentionDays() {
-		changed = append(changed, fmt.Sprintf("server.output_retention_days: %d -> %d", prevCfg.Server.EffectiveOutputRetentionDays(), nextCfg.Server.EffectiveOutputRetentionDays()))
-	}
-	if nextCfg.Server.EffectiveCheckpointRetentionDays() != prevCfg.Server.EffectiveCheckpointRetentionDays() {
-		changed = append(changed, fmt.Sprintf("server.checkpoint_retention_days: %d -> %d", prevCfg.Server.EffectiveCheckpointRetentionDays(), nextCfg.Server.EffectiveCheckpointRetentionDays()))
-	}
-	if nextCfg.GitHub.Handle != prevCfg.GitHub.Handle {
-		changed = append(changed, fmt.Sprintf("github.handle: %s -> %s", prevCfg.GitHub.Handle, nextCfg.GitHub.Handle))
-	}
-	if nextCfg.GitHub.StewardRetryLimit() != prevCfg.GitHub.StewardRetryLimit() {
-		changed = append(changed, fmt.Sprintf("github.steward_retries: %d -> %d", prevCfg.GitHub.StewardRetryLimit(), nextCfg.GitHub.StewardRetryLimit()))
-	}
-	if !slices.Equal(nextCfg.GitHub.ReviewBots, prevCfg.GitHub.ReviewBots) {
-		changed = append(changed, fmt.Sprintf("github.review_bots: %s -> %s", listed(prevCfg.GitHub.ReviewBots), listed(nextCfg.GitHub.ReviewBots)))
-	}
-	if repoDiff := diffRepositories("github.repositories", prevCfg.GitHub.Repositories, nextCfg.GitHub.Repositories); repoDiff != "" {
-		changed = append(changed, repoDiff)
-	}
-	changed = append(changed, diffForges(prevCfg.Forges, nextCfg.Forges)...)
-	changed = append(changed, diffProjects(prevCfg.Projects, nextCfg.Projects)...)
-	if appDiff := diffGitHubApp(prevCfg.GitHub.App, prevKeyHash, nextCfg.GitHub.App, nextKeyHash); appDiff != "" {
-		changed = append(changed, appDiff)
-	}
-	if linearDiff := diffLinear(prevCfg, nextCfg); linearDiff != "" {
-		changed = append(changed, linearDiff)
-	}
-	if ghIssuesDiff := diffGitHubIssues(prevCfg, nextCfg); ghIssuesDiff != "" {
-		changed = append(changed, ghIssuesDiff)
-	}
-	changed = append(changed, diffFactory(prevFac, nextFac)...)
-	return changed
-}
-
-func listed(names []string) string {
-	if len(names) == 0 {
-		return "none"
-	}
-	return strings.Join(names, ", ")
-}
-
-// diffForges names the settings that changed but never a token.
-func diffForges(prev, next []config.Forge) []string {
-	byHost := func(forges []config.Forge) map[string]config.Forge {
-		hosts := make(map[string]config.Forge, len(forges))
-		for _, entry := range forges {
-			hosts[entry.Host] = entry
-		}
-		return hosts
-	}
-	before, after := byHost(prev), byHost(next)
-	hosts := func(forges map[string]config.Forge) []string { return slices.Collect(maps.Keys(forges)) }
-	var changed []string
-	if diff := diffRepositories("forges", hosts(before), hosts(after)); diff != "" {
-		changed = append(changed, diff)
-	}
-	for _, host := range slices.Sorted(maps.Keys(after)) {
-		old, ok := before[host]
-		if !ok {
-			continue
-		}
-		current := after[host]
-		var settings []string
-		for _, setting := range []struct {
-			name    string
-			differs bool
-		}{
-			{"kind", old.Kind != current.Kind},
-			{"handle", old.Handle != current.Handle},
-			{"api_url", old.APIURL != current.APIURL},
-			{"token_env", old.TokenEnv != current.TokenEnv},
-			{"token", old.Token != current.Token},
-			{"review_bots", !slices.Equal(old.ReviewBots, current.ReviewBots)},
-			{"issues", !reflect.DeepEqual(old.Issues, current.Issues)},
-		} {
-			if setting.differs {
-				settings = append(settings, setting.name)
-			}
-		}
-		if len(settings) > 0 {
-			changed = append(changed, fmt.Sprintf("forges: changed %s (%s)", host, strings.Join(settings, ", ")))
-		}
-	}
-	repositories := func(forges []config.Forge) []string {
-		var all []string
-		for _, entry := range forges {
-			all = append(all, entry.Repositories...)
-		}
-		return all
-	}
-	if diff := diffRepositories("forges.repositories", repositories(prev), repositories(next)); diff != "" {
-		changed = append(changed, diff)
-	}
-	return changed
-}
-
-func diffRepositories(label string, prev, next []string) string {
-	prevSet := make(map[string]bool, len(prev))
-	for _, repo := range prev {
-		prevSet[repo] = true
-	}
-	nextSet := make(map[string]bool, len(next))
-	for _, repo := range next {
-		nextSet[repo] = true
-	}
-	var added, removed []string
-	for repo := range nextSet {
-		if !prevSet[repo] {
-			added = append(added, repo)
-		}
-	}
-	for repo := range prevSet {
-		if !nextSet[repo] {
-			removed = append(removed, repo)
-		}
-	}
-	sort.Strings(added)
-	sort.Strings(removed)
-	var parts []string
-	if len(added) > 0 {
-		parts = append(parts, "added "+strings.Join(added, ", "))
-	}
-	if len(removed) > 0 {
-		parts = append(parts, "removed "+strings.Join(removed, ", "))
-	}
-	if len(parts) == 0 {
-		return ""
-	}
-	return label + ": " + strings.Join(parts, "; ")
-}
-
-func diffGitHubApp(prev *config.GitHubApp, prevHash [32]byte, next *config.GitHubApp, nextHash [32]byte) string {
-	switch {
-	case prev == nil && next == nil:
-		return ""
-	case prev == nil && next != nil:
-		return "github.app: enabled"
-	case prev != nil && next == nil:
-		return "github.app: disabled"
-	case prev.ID != next.ID || prev.PrivateKeyFile != next.PrivateKeyFile || !slices.Equal(prev.PrivateKeyCommand, next.PrivateKeyCommand) || prevHash != nextHash:
-		return "github.app: updated"
-	default:
-		return ""
-	}
-}
-
-func effectiveLinearPipeline(cfg config.Config) string {
-	if p := cfg.Linear.EffectivePipeline(); p != "" {
-		return p
-	}
-	return cfg.Server.EffectiveDefaultPipeline()
-}
-
-func linearPollerChanged(prevCfg config.Config, prevActive bool, nextCfg config.Config, nextActive bool) bool {
-	if prevActive != nextActive {
-		return true
-	}
-	if !nextActive {
-		return false
-	}
-	return effectiveLinearPipeline(prevCfg) != effectiveLinearPipeline(nextCfg) || diffLinear(prevCfg, nextCfg) != ""
-}
-
-func diffLinear(prevCfg, nextCfg config.Config) string {
-	prevOn, nextOn := prevCfg.Linear.Enabled(), nextCfg.Linear.Enabled()
-	switch {
-	case !prevOn && !nextOn:
-		return ""
-	case !prevOn && nextOn:
-		return "linear: enabled"
-	case prevOn && !nextOn:
-		return "linear: disabled"
-	}
-	prev, next := prevCfg.Linear, nextCfg.Linear
-	var fields []string
-	if prev.AppUserID != next.AppUserID {
-		fields = append(fields, "app_user_id")
-	}
-	if !slices.Equal(prev.AllowedUsers, next.AllowedUsers) {
-		fields = append(fields, "allowed_users")
-	}
-	if prev.EffectivePipeline() != next.EffectivePipeline() {
-		fields = append(fields, "pipeline")
-	}
-	if !maps.Equal(prev.Projects, next.Projects) {
-		fields = append(fields, "projects")
-	}
-	if !maps.Equal(prev.Teams, next.Teams) {
-		fields = append(fields, "teams")
-	}
-	if prev.MaxJobsPerHour != next.MaxJobsPerHour {
-		fields = append(fields, "max_jobs_per_hour")
-	}
-	if prev.Poll != next.Poll {
-		fields = append(fields, "poll_interval")
-	}
-	if prev.ClientID != next.ClientID || prev.ClientSecret != next.ClientSecret || prev.Token != next.Token {
-		fields = append(fields, "credentials")
-	}
-	if len(fields) == 0 {
-		return ""
-	}
-	return "linear: updated (" + strings.Join(fields, ", ") + ")"
-}
-
-func forgejoIssuesPollersChanged(prevCfg, nextCfg config.Config) bool {
-	type poller struct {
-		forge    config.Forge
-		pipeline string
-	}
-	pollers := func(cfg config.Config) []poller {
-		var all []poller
-		for _, entry := range cfg.Forges {
-			if entry.Issues != nil {
-				all = append(all, poller{entry, forgeIssuesPipeline(cfg, *entry.Issues)})
-			}
-		}
-		return all
-	}
-	return !reflect.DeepEqual(pollers(prevCfg), pollers(nextCfg))
-}
-
-func effectiveGitHubIssuesPipeline(cfg config.Config) string {
-	if p := cfg.GitHubIssues.EffectivePipeline(); p != "" {
-		return p
-	}
-	return cfg.Server.EffectiveDefaultPipeline()
-}
-
-func effectiveGitHubIssuesRepositories(cfg config.Config) []string {
-	if len(cfg.GitHubIssues.Repositories) > 0 {
-		return cfg.GitHubIssues.Repositories
-	}
-	return cfg.GitHub.Repositories
-}
-
-func githubIssuesPollerChanged(prevCfg config.Config, prevAppHash [32]byte, prevActive bool, nextCfg config.Config, nextAppHash [32]byte, nextActive bool) bool {
-	if prevActive != nextActive {
-		return true
-	}
-	if !nextActive {
-		return false
-	}
-	if diffGitHubApp(prevCfg.GitHub.App, prevAppHash, nextCfg.GitHub.App, nextAppHash) != "" {
-		return true
-	}
-	return effectiveGitHubIssuesPipeline(prevCfg) != effectiveGitHubIssuesPipeline(nextCfg) ||
-		!slices.Equal(effectiveGitHubIssuesRepositories(prevCfg), effectiveGitHubIssuesRepositories(nextCfg)) ||
-		prevCfg.GitHub.Handle != nextCfg.GitHub.Handle ||
-		diffGitHubIssues(prevCfg, nextCfg) != ""
-}
-
-func diffGitHubIssues(prevCfg, nextCfg config.Config) string {
-	prevOn, nextOn := prevCfg.GitHubIssues.Enabled(), nextCfg.GitHubIssues.Enabled()
-	switch {
-	case !prevOn && !nextOn:
-		return ""
-	case !prevOn && nextOn:
-		return "github_issues: enabled"
-	case prevOn && !nextOn:
-		return "github_issues: disabled"
-	}
-	prev, next := prevCfg.GitHubIssues, nextCfg.GitHubIssues
-	var fields []string
-	if prev.EffectiveLabel() != next.EffectiveLabel() {
-		fields = append(fields, "label")
-	}
-	if prev.InProgressLabel != next.InProgressLabel {
-		fields = append(fields, "in_progress_label")
-	}
-	if !slices.Equal(prev.AllowedApps, next.AllowedApps) {
-		fields = append(fields, "allowed_apps")
-	}
-	if !slices.Equal(prev.Repositories, next.Repositories) {
-		fields = append(fields, "repositories")
-	}
-	if prev.EffectivePipeline() != next.EffectivePipeline() {
-		fields = append(fields, "pipeline")
-	}
-	if prev.PollInterval() != next.PollInterval() {
-		fields = append(fields, "poll_seconds")
-	}
-	if prev.EffectiveMaxJobsPerHour() != next.EffectiveMaxJobsPerHour() {
-		fields = append(fields, "max_jobs_per_hour")
-	}
-	if prev.Token != next.Token {
-		fields = append(fields, "token")
-	}
-	if len(fields) == 0 {
-		return ""
-	}
-	return "github_issues: updated (" + strings.Join(fields, ", ") + ")"
 }
 
 func diffFactory(prev, next *factory.Factory) []string {
@@ -606,41 +219,4 @@ func sortedUnionKeys[V any](a, b map[string]V) []string {
 	}
 	sort.Strings(keys)
 	return keys
-}
-
-func diffProjects(prev, next map[string]config.Project) []string {
-	capOf := func(projects map[string]config.Project, repository string) string {
-		if limit := projects[repository].MaxRunningJobs; limit != nil {
-			return strconv.Itoa(*limit)
-		}
-		return "none"
-	}
-	homeOf := func(projects map[string]config.Project, repository string) string {
-		return cmp.Or(projects[repository].Home, "none")
-	}
-	repositories := slices.AppendSeq(slices.Collect(maps.Keys(prev)), maps.Keys(next))
-	slices.Sort(repositories)
-	var changed []string
-	for _, repository := range slices.Compact(repositories) {
-		if before, after := capOf(prev, repository), capOf(next, repository); before != after {
-			changed = append(changed, fmt.Sprintf("projects.%s.max_running_jobs: %s -> %s", repository, before, after))
-		}
-		if before, after := homeOf(prev, repository), homeOf(next, repository); before != after {
-			changed = append(changed, fmt.Sprintf("projects.%s.home: %s -> %s", repository, before, after))
-		}
-		if before, after := prev[repository].AutoMerge, next[repository].AutoMerge; before != after {
-			changed = append(changed, fmt.Sprintf("projects.%s.auto_merge: %t -> %t", repository, before, after))
-		}
-		if before, after := prev[repository].DailyBudget.String(), next[repository].DailyBudget.String(); before != after {
-			changed = append(changed, fmt.Sprintf("projects.%s.daily_budget: %s -> %s", repository, before, after))
-		}
-	}
-	return changed
-}
-
-func queueDeadline(server config.Server) string {
-	if server.QueueDeadline() == 0 {
-		return "none"
-	}
-	return server.QueueDeadline().String()
 }
