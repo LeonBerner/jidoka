@@ -625,6 +625,17 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
+		conformanceCase{"out of time before the run could start", func(t *testing.T, executor Executor, _, _, _ string) {
+			ctx, cancel := context.WithDeadline(t.Context(), time.Now())
+			defer cancel()
+			request := conformanceRequest(runnerv1.Step{Name: "work", Run: "true"})
+			request.Vars = map[string]string{"Not-A-Var": "x"}
+			result := executor.Execute(ctx, request)
+			if result.State != runner.StateTimedOut || result.Error == "" || len(result.Stages) != 0 {
+				t.Fatalf("result = %+v", result)
+			}
+		}},
+
 		conformanceCase{"two runs with a new warm key build it once", func(t *testing.T, executor Executor, _, _, output string) {
 			if !keepsWarmWorkspaces(executor) {
 				t.Skip("this runner keeps no warm workspaces")

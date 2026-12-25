@@ -409,37 +409,34 @@ func runTimeout(request runnerv1.RunRequest) time.Duration {
 }
 
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
-	failure := func(err error) runner.RunResult {
-		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
-	}
 	if !runnerv1.ValidRunID(request.RunID) {
-		return failure(fmt.Errorf("invalid run ID %q", request.RunID))
+		return runner.Ended(ctx, fmt.Errorf("invalid run ID %q", request.RunID))
 	}
 	cfg := c.Config.WithDefaults()
 	if err := cfg.Validate(); err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	timeout := runTimeout(request)
 	if err := runner.CheckTokenLasts(request, timeout, "a Docker run"); err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	tokens, err := runner.RunTokens(request, c.getEnv)
 	if err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	if ctx.Err() != nil {
-		return failure(ctx.Err())
+		return runner.Ended(ctx, ctx.Err())
 	}
 
 	credentials, err := c.Credentials.Open(request, tokens)
 	if err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	defer credentials.Close()
 	root := filepath.Join(dataDirectory, "work", request.RunID)
 	dirs, user, err := c.prepareRunDirs(root)
 	if err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	defer runner.RemoveAll(root)
 	warm := c.startWarm(ctx, request, credentials, root)
@@ -463,7 +460,7 @@ func (c Connector) startWarm(ctx context.Context, request runnerv1.RunRequest, c
 func (c Connector) runSetup(ctx context.Context, root string, setup runnerv1.RunRequest) runner.RunResult {
 	dirs, user, err := c.prepareRunDirs(root)
 	if err != nil {
-		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
+		return runner.Ended(ctx, err)
 	}
 	bare := c
 	bare.Env = nil
@@ -481,27 +478,24 @@ func (c Connector) owner() *syscall.Credential {
 }
 
 func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs RunDirs, user string, credentials *runner.RunCredentials, warm, dataDirectory string) runner.RunResult {
-	failure := func(err error) runner.RunResult {
-		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
-	}
 	timeout := runTimeout(request)
 	exchangeRoot, err := os.OpenRoot(dirs.Exchange)
 	if err != nil {
-		return failure(fmt.Errorf("open exchange root: %w", err))
+		return runner.Ended(ctx, fmt.Errorf("open exchange root: %w", err))
 	}
 	defer exchangeRoot.Close()
 
 	// Strip the tokens before writing request.json so tokens never touch disk.
 	requestBody, err := json.Marshal(request.WithoutTokens())
 	if err != nil {
-		return failure(fmt.Errorf("encode run request: %w", err))
+		return runner.Ended(ctx, fmt.Errorf("encode run request: %w", err))
 	}
 	if err := os.WriteFile(filepath.Join(dirs.Exchange, "request.json"), requestBody, 0o600); err != nil {
-		return failure(fmt.Errorf("write run request: %w", err))
+		return runner.Ended(ctx, fmt.Errorf("write run request: %w", err))
 	}
 	key := runner.NewResultKey()
 	if err := runner.WriteResultKey(filepath.Join(dirs.Exchange, resultKeyFile), key); err != nil {
-		return failure(fmt.Errorf("write the run's key: %w", err))
+		return runner.Ended(ctx, fmt.Errorf("write the run's key: %w", err))
 	}
 	if os.Getuid() == 0 {
 		_, uid, gid := c.containerUser()
@@ -540,7 +534,7 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 	proc, err := c.startRun(cmdEnv, args...)
 	if err != nil {
 		stopTail()
-		return failure(fmt.Errorf("start docker container: %w", err))
+		return runner.Ended(ctx, fmt.Errorf("start docker container: %w", err))
 	}
 
 	waitDone := make(chan error, 1)
@@ -578,7 +572,7 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 		if rmErr != nil {
 			errText = strings.TrimSpace(errText + " " + rmErr.Error())
 		}
-		return runner.RunResult{State: runner.EndedState(runCtx), Error: errText}
+		return runner.Ended(runCtx, errors.New(errText))
 	}
 
 	stopTail()
@@ -600,7 +594,7 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 	if rmErr != nil {
 		parts = append(parts, rmErr.Error())
 	}
-	return runner.RunResult{State: runner.EndedState(runCtx), Error: strings.Join(parts, ": ")}
+	return runner.Ended(runCtx, errors.New(strings.Join(parts, ": ")))
 }
 
 func (c Connector) prepareRunDirs(root string) (RunDirs, string, error) {

@@ -98,13 +98,6 @@ const WarmEnv = "JIDOKA_WARM"
 const ReadTokensEnv = "JIDOKA_READ_TOKENS"
 
 func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, runtime string) RunResult {
-	failure := func(err error) RunResult {
-		state := StateFailed
-		if ctx.Err() != nil {
-			state = StateCancelled
-		}
-		return RunResult{State: state, Error: err.Error()}
-	}
 	var tokens Tokens
 	if request.Repository != "" {
 		// The runner outside resolved the agents' token, its own
@@ -115,7 +108,7 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 		if passed := os.Getenv(ReadTokensEnv); passed != "" {
 			tokens := strings.Split(passed, "\n")
 			if len(tokens) != len(request.Read) {
-				return failure(fmt.Errorf("%s holds %d tokens for the %d repositories the run may read", ReadTokensEnv, len(tokens), len(request.Read)))
+				return Ended(ctx, fmt.Errorf("%s holds %d tokens for the %d repositories the run may read", ReadTokensEnv, len(tokens), len(request.Read)))
 			}
 			request.Read = slices.Clone(request.Read)
 			for index := range request.Read {
@@ -124,12 +117,12 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 		}
 		var err error
 		if tokens, err = RunTokens(request, insideToken); err != nil {
-			return failure(err)
+			return Ended(ctx, err)
 		}
 	}
 	access, err := insideAccess()
 	if err != nil {
-		return failure(err)
+		return Ended(ctx, err)
 	}
 	workspace, err := PrepareWorkspace(WorkspaceOptions{
 		Access:      access,
@@ -142,7 +135,7 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 		Home:        home,
 	})
 	if err != nil {
-		return failure(err)
+		return Ended(ctx, err)
 	}
 	workspace.Warm = os.Getenv(WarmEnv)
 	if os.Getpid() == 1 {
