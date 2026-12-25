@@ -33,10 +33,12 @@ type LaterJob struct {
 	WillNotStart string
 }
 
-// Below gives the linked jobs under a job that readable lets through, each parent
-// before its children.
+// Below gives the linked jobs under a job, each parent before its children. It
+// leaves out each job, started or not, whose repository readable does not let
+// through.
 func (l LinkedJobs) Below(ctx context.Context, parentID string, readable func(ctx context.Context, repos []string) (jobs.Repos, error)) ([]LinkedJob, error) {
-	children, err := l.tree(ctx, parentID, readable)
+	may := readableRepos{ask: readable, answers: map[string]bool{}}
+	children, err := l.tree(ctx, parentID, may)
 	if err != nil {
 		return nil, err
 	}
@@ -50,15 +52,51 @@ func (l LinkedJobs) Below(ctx context.Context, parentID string, readable func(ct
 		startedKeys[key] = true
 		linked[index] = LinkedJob{Job: child, Trigger: triggerOf(child, key)}
 	}
+	var laterRepos []string
 	for index, child := range children {
 		if linked[index].LaterJobs, err = l.later(ctx, child, startedKeys); err != nil {
 			return nil, err
 		}
+		for _, later := range linked[index].LaterJobs {
+			laterRepos = append(laterRepos, later.Repo)
+		}
+	}
+	if err := may.learn(ctx, laterRepos); err != nil {
+		return nil, err
+	}
+	for index := range linked {
+		linked[index].LaterJobs = slices.DeleteFunc(linked[index].LaterJobs, func(later LaterJob) bool { return !may.answers[later.Repo] })
 	}
 	return linked, nil
 }
 
-func (l LinkedJobs) tree(ctx context.Context, parentID string, readable func(ctx context.Context, repos []string) (jobs.Repos, error)) ([]jobstore.Job, error) {
+type readableRepos struct {
+	ask     func(ctx context.Context, repos []string) (jobs.Repos, error)
+	answers map[string]bool
+}
+
+// Each repository is asked about once, because each question goes to the forge.
+func (r readableRepos) learn(ctx context.Context, repos []string) error {
+	var unknown []string
+	for _, repo := range repos {
+		if _, known := r.answers[repo]; !known && !slices.Contains(unknown, repo) {
+			unknown = append(unknown, repo)
+		}
+	}
+	if len(unknown) == 0 {
+		return nil
+	}
+	may, err := r.ask(ctx, unknown)
+	if err != nil {
+		return err
+	}
+	for _, repo := range unknown {
+		r.answers[repo] = may.Has(repo)
+	}
+	return nil
+}
+
+func (l LinkedJobs) tree(ctx context.Context, parentID string, may readableRepos) ([]jobstore.Job, error) {
 	var found []jobstore.Job
 	parents := []string{parentID}
 	for len(parents) > 0 && len(found) < maxLinkedJobs {
@@ -72,17 +110,14 @@ func (l LinkedJobs) tree(ctx context.Context, parentID string, readable func(ctx
 		}
 		repos := make([]string, 0, len(level))
 		for _, child := range level {
-			if !slices.Contains(repos, child.Repo) {
-				repos = append(repos, child.Repo)
-			}
+			repos = append(repos, child.Repo)
 		}
-		may, err := readable(ctx, repos)
-		if err != nil {
+		if err := may.learn(ctx, repos); err != nil {
 			return nil, err
 		}
 		parents = parents[:0]
 		for _, child := range level {
-			if may.Has(child.Repo) && len(found) < maxLinkedJobs {
+			if may.answers[child.Repo] && len(found) < maxLinkedJobs {
 				found = append(found, child)
 				parents = append(parents, child.ID)
 			}
