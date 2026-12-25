@@ -40,7 +40,7 @@ playbook, and also the rules of the playbook for the gradient and for "Meet Tsun
 
 The page shows two things that the product does not have yet:
 
-- The terminal panel shows `tsune watch`, and says that Rex shows which job needs a person. Both need
+- The terminal panel shows `tsune watch`. That needs
   [#919](https://github.com/LeonBerner/tsune/issues/919).
 - One panel shows that a person holds **Merge**. That needs
   [#785](https://github.com/LeonBerner/tsune/issues/785).
