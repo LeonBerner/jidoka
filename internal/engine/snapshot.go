@@ -12,6 +12,8 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
@@ -198,6 +200,15 @@ func (e *Engine) configForRun(ctx context.Context, run runstore.Run) *runConfig 
 func (e *Engine) FactoryForRun(ctx context.Context, run runstore.Run) *factory.Factory {
 	cfg, _ := e.resolveConfig(ctx, run)
 	return cfg.factory
+}
+
+func (e *Engine) FactoryForJob(ctx context.Context, job jobstore.Job, history []runstore.Run) *factory.Factory {
+	if job.State == jobs.Working && len(history) > 0 {
+		if last := history[len(history)-1]; last.Status == runs.Queued || last.Status == runs.Running {
+			return e.FactoryForRun(ctx, last)
+		}
+	}
+	return e.Live.Settings().Factory
 }
 
 func (e *Engine) PruneSnapshots(ctx context.Context) (int64, error) {

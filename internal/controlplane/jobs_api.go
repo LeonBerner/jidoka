@@ -216,13 +216,13 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	loaded := s.factoryForJob(ctx, record, history)
+	loaded := s.engine.FactoryForJob(ctx, record, history)
 	response := &jidokav1.GetJobResponse{
 		Job:         s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(loaded, record), members),
 		Figures:     figuresMessage(figures),
 		Steps:       pipelineSteps(pipelineStepsFrom(loaded, record.Agent, record.Override)),
 		Children:    children,
-		Hold:        holdOf(record, entries),
+		Hold:        engine.HoldOf(record, entries),
 		Compared:    compared,
 		StartCommit: startCommit,
 	}
@@ -394,7 +394,7 @@ func (s *Server) jobFor(ctx context.Context, record jobstore.Job) (*jidokav1.Job
 	if err != nil {
 		return nil, err
 	}
-	return s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(s.factoryForJob(ctx, record, history), record), members), nil
+	return s.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(s.engine.FactoryForJob(ctx, record, history), record), members), nil
 }
 
 func anyRunning(history []runstore.Run) bool {
