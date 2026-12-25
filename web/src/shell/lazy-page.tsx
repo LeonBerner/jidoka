@@ -33,12 +33,14 @@ const idle = () => new Promise<void>(resolve => {
 
 const savesData = () => Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
 
-export async function loadPagesEarly(client: QueryClient): Promise<void> {
+export async function loadPagesEarly(client: QueryClient, closed?: AbortSignal): Promise<void> {
   if (savesData()) return;
   for (const load of pageLoads) {
     do {
       await readsDone(client);
+      if (closed?.aborted) return;
       await idle();
+      if (closed?.aborted) return;
     } while (client.isFetching());
     await load().catch(() => {});
   }
@@ -47,7 +49,11 @@ export async function loadPagesEarly(client: QueryClient): Promise<void> {
 // A deploy removes the files of the old version, so an open tab loads every page early.
 export function EarlyPages() {
   const client = useQueryClient();
-  useEffect(() => { void loadPagesEarly(client); }, [client]);
+  useEffect(() => {
+    const closed = new AbortController();
+    void loadPagesEarly(client, closed.signal);
+    return () => closed.abort();
+  }, [client]);
   return null;
 }
 

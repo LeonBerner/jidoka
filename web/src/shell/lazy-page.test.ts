@@ -1,7 +1,7 @@
 import { expect, onTestFinished, test, vi } from "vitest";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement, Suspense, type ComponentType } from "react";
-import { buttonNamed, click, deferred, eventually, navigate, openApp, query, render } from "@/testing/dom";
+import { buttonNamed, click, deferred, eventually, navigate, openApp, query, render, unmount } from "@/testing/dom";
 import { fromFixtures } from "@/testing/factory-scenario";
 import { lazyPage, PageBoundary } from "./lazy-page";
 
@@ -32,7 +32,7 @@ test("an error that a page throws is not called a page that did not load", async
 
 async function noPages() {
   vi.resetModules();
-  const { lazyPage: page, loadPagesEarly } = await import("./lazy-page");
+  const { lazyPage: page, loadPagesEarly, EarlyPages } = await import("./lazy-page");
   const client = new QueryClient();
   const loads: string[] = [];
   const add = (name: string, load: () => Promise<unknown> = async () => {}) => page(async () => {
@@ -40,7 +40,7 @@ async function noPages() {
     await load();
     return () => null;
   });
-  return { add, loads, client, loadEarly: () => loadPagesEarly(client) };
+  return { add, loads, client, EarlyPages, loadEarly: () => loadPagesEarly(client) };
 }
 
 test("the early load waits for the reads that run and an idle browser, and takes one page after the other", async () => {
@@ -85,6 +85,41 @@ test("a browser that saves data loads no page early", async () => {
   add("home");
   await loadEarly();
   expect(loads).toStrictEqual([]);
+});
+
+test("the early load stops when the app closes", async () => {
+  const idles: (() => void)[] = [];
+  vi.stubGlobal("requestIdleCallback", (run: () => void) => idles.push(run));
+  const { add, loads, client, EarlyPages } = await noPages();
+  add("home");
+  add("jobs");
+  const page = createElement(QueryClientProvider, { client, children: createElement(EarlyPages) });
+  await render(page);
+  await vi.waitFor(() => expect(idles).toHaveLength(1));
+  idles[0]();
+  await vi.waitFor(() => expect(idles).toHaveLength(2));
+  await unmount();
+  idles[1]();
+  await new Promise(resolve => setTimeout(resolve));
+  expect(loads).toStrictEqual(["home"]);
+  expect(idles).toHaveLength(2);
+});
+
+test("the early load asks for no idle time when the app closed while a page loaded", async () => {
+  const idles: (() => void)[] = [];
+  vi.stubGlobal("requestIdleCallback", (run: () => void) => idles.push(run));
+  const { add, loads, client, EarlyPages } = await noPages();
+  const file = deferred<void>();
+  add("home", () => file.promise);
+  add("jobs");
+  await render(createElement(QueryClientProvider, { client, children: createElement(EarlyPages) }));
+  await vi.waitFor(() => expect(idles).toHaveLength(1));
+  idles[0]();
+  await vi.waitFor(() => expect(loads).toStrictEqual(["home"]));
+  await unmount();
+  file.resolve();
+  await new Promise(resolve => setTimeout(resolve));
+  expect(idles).toHaveLength(1);
 });
 
 test("the app loads every page early, and then each opens with no wait", async () => {
