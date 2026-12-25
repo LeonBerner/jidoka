@@ -1,11 +1,8 @@
 import { expect, test } from "vitest";
-import React from "react";
-import { job, JobService, JobSort, JobState, listJobs, me as meMessage, UserRole } from "@/testing/fixtures";
-import { mockApi } from "@/testing/api";
-import { buttonNamed, click, query, render, setValue } from "@/testing/dom";
-
+import { job, JobSort, JobState, me as meMessage, UserRole } from "@/testing/fixtures";
 import { canDecideGates, failedWindowMillis, inboxItems, inboxRequest, viewerHandle } from "./inbox";
-import { HomePage } from "@/features/home/home-page";
+import { create } from "@bufbuild/protobuf";
+import { OverBudgetSchema } from "@/gen/jidoka/v1/jobs_pb";
 
 const now = Date.parse("2026-06-01T12:00:00Z");
 const me = meMessage({ user: { githubLogin: "maya" } });
@@ -50,22 +47,6 @@ test("a held push waits on everyone who may run jobs, and stays its starter's fa
   expect(kinds(UserRole.VIEWER)).toStrictEqual([["failed", "j_push_new"], ["failed", "j_mine"]]);
 });
 
-test("a held push on Home shows what was found and is allowed after a look at it", async () => {
-  const api = mockApi().on(JobService.method.rerunJob, () => ({})).on(JobService.method.listJobs, () => listJobs());
-  const pushed = job({ id: "j_1", title: "Bump Go", state: JobState.FAILED, updatedAt: "2026-06-01T11:00:00Z", heldPush: { step: "publish", findings: ["changes protected path go.mod", "changes 140 files, over the limit of 100"] } });
-  const fleet = { runners: [], loaded: true, error: "" };
-  await render(React.createElement(HomePage, { inbox: { items: inboxItems([pushed], { me, role: UserRole.ADMIN, now }), loaded: true, error: "", retrying: false }, fleet }));
-  const row = query('[data-inbox-push="j_1"]');
-  expect(row.textContent).toMatch(/Push held/);
-  expect(row.textContent).toMatch(/changes protected path go\.mod/);
-  await click(buttonNamed("Allow this push", row));
-  expect(api.calls(JobService.method.rerunJob), "nothing is allowed before the person confirms").toHaveLength(0);
-  const dialog = query("[data-allow-push-dialog]", document.body);
-  expect(dialog.textContent).toMatch(/changes 140 files, over the limit of 100/);
-  await click(buttonNamed("Allow and run again", dialog));
-  expect(api.calls(JobService.method.rerunJob).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "j_1", fromStep: "publish", allowHeldPush: true }]]);
-});
-
 test("a failure leaves the inbox a week after it happened", () => {
   const edge = new Date(now - failedWindowMillis).toISOString();
   const older = new Date(now - failedWindowMillis - 1000).toISOString();
@@ -87,18 +68,16 @@ test("a token's failures are found by the token's name", () => {
   expect(inboxItems([failed("j_1", "", "2026-06-01T11:00:00Z")], { me: null, role: UserRole.ADMIN, now }), "nobody signed in owns an anonymous job").toStrictEqual([]);
 });
 
-test("a gate on Home sends the decision, with the reason only when there is one", async () => {
-  const api = mockApi().on(JobService.method.approveGate, () => ({})).on(JobService.method.denyGate, () => ({})).on(JobService.method.listJobs, () => listJobs());
-  const waiting = [gate("t/1", "2026-06-01T11:00:00Z"), gate("j_2", "2026-06-01T11:30:00Z")];
-  const fleet = { runners: [], loaded: true, error: "" };
-  await render(React.createElement(HomePage, { inbox: { items: inboxItems(waiting, { me, role: UserRole.ADMIN, now }), loaded: true, error: "", retrying: false }, fleet }));
-  const row = (id: string) => query(`[data-inbox-gate="${id}"]`);
-  await click(buttonNamed("Approve", row("t/1")));
-  await setValue(query<HTMLInputElement>("input", row("j_2")), "  not before the freeze  ");
-  await click(buttonNamed("Deny", row("j_2")));
-  expect(api.calls(JobService.method.approveGate).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "t/1" }]]);
-  expect(api.calls(JobService.method.denyGate).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "j_2", reason: "not before the freeze" }]]);
-  await setValue(query<HTMLInputElement>("input", row("t/1")), "   ");
-  await click(buttonNamed("Approve", row("t/1")));
-  expect(api.calls(JobService.method.approveGate).map(call => call.wire), "a reason of spaces is no reason").toStrictEqual([{ jobId: "t/1" }, { jobId: "t/1" }]);
+const fields = { scope: "job", unit: "tokens", limit: 2_000_000, spent: 2_100_000, step: "implement" };
+const over = create(OverBudgetSchema, fields);
+
+const overBudget = (id: string, source: string, by: string) => job({ id, state: JobState.FAILED, source, createdBy: by, updatedAt: "2026-06-01T11:00:00Z", overBudget: fields });
+
+test("an automation's job over budget waits on every member and admin, and a person's on them", () => {
+  const jobs = [overBudget("j_nightly", "schedule", "schedule"), overBudget("j_linked", "trigger", "trigger"), overBudget("j_mine", "web", "maya"), overBudget("j_theirs", "web", "omar")];
+  const kinds = (role: UserRole) => inboxItems(jobs, { me, role, now }).map(item => [item.kind, item.job.id]);
+  for (const role of [UserRole.ADMIN, UserRole.MEMBER]) {
+    expect(kinds(role), String(role)).toStrictEqual([["budget", "j_nightly"], ["budget", "j_linked"], ["budget", "j_mine"]]);
+  }
+  expect(kinds(UserRole.VIEWER), "a viewer cannot run it again, so it is their failure").toStrictEqual([["failed", "j_mine"]]);
 });

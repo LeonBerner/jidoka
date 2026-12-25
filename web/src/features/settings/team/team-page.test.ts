@@ -1,13 +1,13 @@
-import { expect, test } from "vitest";
+import { expect, test, onTestFinished } from "vitest";
 import React from "react";
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { AccountPage } from "@/features/settings/account/account-page";
-import { accountLine, deviceName, displayRole, inviteTarget, teamLine } from "@/features/settings/people";
+import { AccountPage } from "../account/account-page";
+import { accountLine, deviceName, displayRole, inviteTarget, teamLine } from "../people";
 import { TeamPage } from "./team-page";
+import * as c from "@/testing/fixtures";
 import { AuthMethod, browserSession, create, GetMeResponseSchema, IdentityService, ProfileSchema, TeamService, teamInvite, teamMember, UserRole } from "@/testing/fixtures";
 import { connectFailure, mockApi } from "@/testing/api";
-import { active, buttonNamed, click, eventually, press, query, queryAll, render, setValue, signedOut } from "@/testing/dom";
-
+import { active, buttonNamed, click, eventually, press, query, queryAll, render, setValue, signedOut, deferred, found, visit } from "@/testing/dom";
 
 const signedInAs = ({ role = UserRole.ADMIN, user, tokenName }: { role?: UserRole; user?: MessageInitShape<typeof ProfileSchema>; tokenName?: string }) => create(GetMeResponseSchema, { role, identity: user ? { case: "user", value: user } : { case: "tokenName", value: tokenName ?? "" } });
 
@@ -342,4 +342,124 @@ test("sessions that fail to load say why with Retry, and the profile still shows
   expect(document.querySelector("[data-account-profile]")).toBeTruthy();
   expect(document.querySelector("[data-settings-skeleton]")).toBe(null);
   expect(document.querySelector('table[aria-label="Sessions"]')).toBe(null);
+});
+
+test("TeamPage locks sibling controls while a change runs, scopes the spinner to it, and shows the one-time link with a clipboard fallback", async () => {
+  const createInvite = deferred<c.CreateInviteResponse>();
+  const updateMember = deferred<c.UpdateMemberResponse>();
+  const revokeInvite = deferred<c.RevokeInviteResponse>();
+  const members = [
+    c.teamMember({ id: "usr_1", role: c.UserRole.ADMIN, githubLogin: "boss", name: "Boss", email: "boss@team.example", lastSeenAt: "2026-11-26T12:00:00Z" }),
+    c.teamMember({ id: "usr_2", role: c.UserRole.MEMBER, githubLogin: "dev", name: "Dev", email: "dev@team.example", lastSeenAt: "2026-11-26T11:00:00Z" }),
+    c.teamMember({ id: "usr_3", role: c.UserRole.VIEWER, githubLogin: "ops", name: "Ops", email: "ops@team.example", lastSeenAt: "2026-11-26T10:00:00Z" }),
+  ];
+  let invites: c.Invite[] = [];
+  let teamLoadCalls = 0;
+
+  mockApi()
+    .on(c.TeamService.method.listMembers, () => {
+      teamLoadCalls += 1;
+      if (teamLoadCalls === 1) return connectFailure("internal", "team db offline");
+      return { members };
+    })
+    .on(c.TeamService.method.listInvites, () => ({ invites }))
+    .on(c.TeamService.method.createInvite, () => createInvite.promise)
+    .on(c.TeamService.method.updateMember, () => updateMember.promise)
+    .on(c.TeamService.method.revokeInvite, () => revokeInvite.promise);
+
+  // Without navigator.clipboard, the copy falls back to execCommand.
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  let execCopied = 0;
+  document.execCommand = command => {
+    if (command === "copy") { execCopied += 1; return true; }
+    return false;
+  };
+  onTestFinished(() => {
+    Reflect.deleteProperty(navigator, "clipboard");
+    Reflect.deleteProperty(document, "execCommand");
+  });
+
+  visit("#/settings/team");
+  await render(React.createElement(TeamPage));
+
+  await eventually(() => {
+    const banner = document.querySelector('[data-slot="error-banner"][role="alert"]');
+    expect(banner, "expected an error banner on Team load failure").toBeTruthy();
+    expect(banner?.textContent).toMatch(/team db offline/);
+  });
+  await click(query('[data-slot="error-banner"] button'));
+  await eventually(() => expect(document.querySelector('tr[data-member="dev"]')).toBeTruthy());
+  expect(document.querySelector('[data-slot="error-banner"]')).toBe(null);
+
+  expect(document.querySelector('[data-slot="table"] table[aria-label="Members"]')).toBeTruthy();
+  expect(document.querySelectorAll('[data-slot="select"] select').length, "invite selects and member role selects use <Select>").toBe(5);
+
+  await setValue(query<HTMLInputElement>("#invite-target-value"), "newdev");
+  const inviteBtn = query<HTMLButtonElement>('[data-invite-form] button[type="submit"]');
+  await click(inviteBtn);
+  expect(query<HTMLSelectElement>("#invite-target-type").disabled).toBe(true);
+  expect(query<HTMLInputElement>("#invite-target-value").disabled).toBe(true);
+  expect(query<HTMLSelectElement>("#invite-role").disabled).toBe(true);
+  expect(inviteBtn.textContent).toMatch(/Creating/);
+  expect(inviteBtn.getAttribute("aria-busy")).toBe("true");
+
+  const createdInvite = c.teamInvite({ id: "inv_1", role: c.UserRole.MEMBER, githubLogin: "newdev", expiresAt: "2026-12-03T00:00:00Z" });
+  const secondInvite = c.teamInvite({ id: "inv_2", role: c.UserRole.VIEWER, email: "second@team.example", expiresAt: "2026-12-04T00:00:00Z" });
+  invites = [createdInvite, secondInvite];
+  createInvite.resolve(c.create(c.CreateInviteResponseSchema, { invite: createdInvite, inviteUrl: "https://jidoka.example/#/invite#tok_1" }));
+  await eventually(() => expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy());
+  expect(document.querySelector('[data-slot="table"] table[aria-label="Pending invites"]')).toBeTruthy();
+  expect(query<HTMLInputElement>("#invite-target-value").value, "the form clears once the invite is made").toBe("");
+
+  const link = query("[data-invite-link]");
+  expect(query("h3", link).textContent).toMatch(/Invite link for @newdev/);
+  expect(query<HTMLInputElement>('input[aria-label="Invite link"]', link).value).toBe("https://jidoka.example/#/invite#tok_1");
+  expect(query<HTMLInputElement>('input[aria-label="Invite link"]', link).readOnly).toBe(true);
+  await click(query('button[aria-label="Copy invite link"]', link));
+  expect(execCopied, "clipboard fallback should use document.execCommand('copy')").toBe(1);
+  expect(query('[data-slot="copy-status"]', link).textContent).toBe("Copied");
+
+  document.execCommand = () => false;
+  await eventually(() => expect(link.querySelector('button[aria-label="Copy invite link"]')).toBeTruthy(), 120);
+  await click(query('button[aria-label="Copy invite link"]', link));
+  expect(query('[data-slot="copy-status"]', link).textContent).toBe("Couldn’t copy");
+
+  const devRow = query('tr[data-member="dev"]');
+  const opsRow = query('tr[data-member="ops"]');
+  const invRow = query('tr[data-invite="inv_1"]');
+  const invRow2 = query('tr[data-invite="inv_2"]');
+  await click(query('button[aria-label="Disable dev"]', devRow));
+  const confirmRow = devRow.nextElementSibling;
+  expect(confirmRow?.matches("[data-confirm-row]")).toBeTruthy();
+  expect(confirmRow?.textContent).toMatch(/Dev can no longer sign in/);
+  const disableBtn = buttonNamed("Disable member", found(confirmRow));
+  await click(disableBtn);
+  expect(query<HTMLSelectElement>("select", devRow).disabled).toBe(true);
+  expect(disableBtn.textContent).toMatch(/Disabling/);
+  expect(disableBtn.getAttribute("aria-busy")).toBe("true");
+  expect(query<HTMLSelectElement>("select", opsRow).disabled, "sibling member role select disabled during row action").toBe(true);
+  expect(query<HTMLButtonElement>("button", opsRow).disabled, "sibling member action button disabled during row action").toBe(true);
+  expect(opsRow.querySelector("[aria-busy]"), "sibling member row must not show spinner").toBe(null);
+  for (const btn of queryAll<HTMLButtonElement>("button", invRow)) expect(btn.disabled, "invite row controls disabled during member row action").toBe(true);
+  expect(invRow.querySelector("[aria-busy]"), "invite row must not show spinner during member action").toBe(null);
+  updateMember.resolve(c.create(c.UpdateMemberResponseSchema, { member: members[1] }));
+  await eventually(() => expect(query<HTMLSelectElement>("select", devRow).disabled).toBe(false));
+  expect(document.querySelector("[data-confirm-row]"), "the question closes once answered").toBe(null);
+  expect(query<HTMLSelectElement>("select", opsRow).disabled).toBe(false);
+  expect(query<HTMLButtonElement>("button", opsRow).disabled).toBe(false);
+
+  await click(query('button[aria-label="Revoke the invite for @newdev"]', invRow));
+  const revokeBtn = buttonNamed("Revoke invite", found(invRow.nextElementSibling));
+  await click(revokeBtn);
+  expect(revokeBtn.textContent).toMatch(/Revoking/);
+  expect(revokeBtn.getAttribute("aria-busy")).toBe("true");
+  for (const btn of queryAll<HTMLButtonElement>("button", invRow)) expect(btn.disabled).toBe(true);
+  for (const btn of queryAll<HTMLButtonElement>("button", invRow2)) expect(btn.disabled, "sibling invite row controls disabled during invite revoke").toBe(true);
+  expect(invRow2.querySelector("[aria-busy]"), "sibling invite row must not show spinner").toBe(null);
+  expect(query<HTMLSelectElement>("select", opsRow).disabled, "member role select disabled during invite revoke").toBe(true);
+  invites = [secondInvite];
+  revokeInvite.resolve(c.create(c.RevokeInviteResponseSchema, {}));
+  await eventually(() => expect(document.querySelector('tr[data-invite="inv_1"]')).toBe(null));
+  expect(query<HTMLSelectElement>("select", opsRow).disabled).toBe(false);
+  for (const btn of queryAll<HTMLButtonElement>("button", query('tr[data-invite="inv_2"]'))) expect(btn.disabled).toBe(false);
 });

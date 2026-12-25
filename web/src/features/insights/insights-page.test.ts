@@ -2,8 +2,8 @@ import { expect, test } from "vitest";
 import React, { act } from "react";
 import { InsightsPage } from "./insights-page";
 import * as c from "@/testing/fixtures";
-import { mockApi } from "@/testing/api";
-import { buttonNamed, click, eventually, found, press, query, queryAll, render, setValue } from "@/testing/dom";
+import { mockApi, connectFailure } from "@/testing/api";
+import { buttonNamed, click, eventually, found, press, query, queryAll, render, setValue, active } from "@/testing/dom";
 
 const { InsightsService, SetupService, UserRole } = c;
 type StatsInit = NonNullable<Parameters<typeof c.stats>[0]>;
@@ -242,7 +242,6 @@ test("a project and range that matched nothing lead back to every project over 9
   await showInsights();
   await setValue(query<HTMLSelectElement>('select[aria-label="Project"]'), "acme/api");
   await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
-
   const empty = query("[data-slot=empty-state]");
   expect(query("h2", empty).textContent).toBe("No jobs match these filters");
   expect(empty.textContent).toMatch(/No jobs ran for acme\/api in the last 30 days\./);
@@ -250,4 +249,77 @@ test("a project and range that matched nothing lead back to every project over 9
   await eventually(() => expect(query("[data-range]").textContent).toBe("Last 90 days, all projects, with no earlier period to compare"));
   expect(found(asked(api).at(-1))).toStrictEqual([90, ""]);
   expect(query<HTMLSelectElement>('select[aria-label="Project"]').value).toBe("");
+});
+
+test("Insights says why its figures did not load, and Retry loads them", async () => {
+  let calls = 0;
+  mockApi()
+    .on(c.InsightsService.method.getStats, () => {
+      calls += 1;
+      if (calls === 1) return connectFailure("internal", "stats fetch failed");
+      return c.stats();
+    })
+    .on(c.SetupService.method.listRepositories, () => c.listRepositories());
+
+  await render(React.createElement(InsightsPage));
+  await eventually(() => expect(document.querySelector('[data-slot=error-banner][role="alert"]')?.textContent || "").toMatch(/stats fetch failed/));
+  await click(query("[data-slot=error-banner] button"));
+  await eventually(() => expect(document.querySelector("[data-slot=error-banner]")).toBe(null));
+});
+
+test("Insights holds its layout on a cold load, and keeps its numbers while a new range or project loads", async () => {
+  const pending: { days: number; repository: string; resolve: () => void }[] = [];
+  // Jobs finished, by range: the 7 and 30 days, and the 14 and 60 the page reads beside them.
+  const finished: Record<number, [done: number, failed: number]> = { 7: [3, 0], 14: [5, 1], 30: [8, 1], 60: [14, 2] };
+  const makeStats = (days: number, repository: string) => c.stats({
+    days,
+    repository,
+    repositories: ["owner/app", "owner/api"],
+    jobs: { total: finished[days][0] + finished[days][1], done: finished[days][0], failed: finished[days][1] },
+    runs: { total: 4, succeeded: 3, failed: 1 },
+    daily: [{ day: "2026-11-28", jobs: 1, succeeded: 3, failed: 1 }],
+  });
+  mockApi().on(InsightsService.method.getStats, ({ days, repository }) => new Promise(resolve => {
+    pending.push({ days, repository, resolve: () => resolve(makeStats(days, repository)) });
+  }));
+  const answer = async () => {
+    const asked = pending.splice(0);
+    await act(async () => asked.forEach(request => request.resolve()));
+    return asked.map(({ days, repository }) => [days, repository]);
+  };
+  const jobsFinished = () => query("[data-slot=stat] dt + dd").textContent;
+
+  await render(React.createElement(InsightsPage));
+
+  const busy = () => document.querySelector('[data-insights][aria-busy="true"]');
+  expect(query('[role="status"]', found(busy())).textContent).toBe("Loading Insights");
+  expect(document.querySelector("header [data-project-skeleton]"), "the project filter keeps its place").toBeTruthy();
+  expect(document.querySelector("[data-refresh]"), "no updating mark on a cold load").toBe(null);
+  expect(queryAll("[data-slot=stat] dt", found(busy())).map(label => label.textContent)).toStrictEqual(["Jobs finished", "Success rate", "Merged without a person", "Spend"]);
+  expect(queryAll("[data-slot=panel][aria-busy=true] h2", found(busy())).map(title => title.textContent)).toStrictEqual(["Runs per day", "Merge gate", "Harness and model"]);
+
+  await eventually(() => expect(pending.length).toBe(2));
+  expect(await answer(), "the range, and twice the range to compare with").toStrictEqual([[30, ""], [60, ""]]);
+  await eventually(() => expect(busy()).toBe(null));
+  expect(document.querySelector("[data-project-skeleton]")).toBe(null);
+  expect(document.querySelector('select[aria-label="Project"]')).toBeTruthy();
+  expect(jobsFinished()).toBe("9");
+
+  await click(buttonNamed("7 days", query('[aria-label="Range"]')));
+  await eventually(() => expect(pending.length).toBe(2));
+  expect(busy(), "a new range does not fall back to skeletons").toBe(null);
+  expect(jobsFinished(), "the last numbers stay").toBe("9");
+  expect(query("[data-insights]").getAttribute("data-refreshing")).toBe("true");
+  expect(document.querySelector('[data-refresh][aria-label="Updating Insights"]')).toBeTruthy();
+  expect(await answer()).toStrictEqual([[7, ""], [14, ""]]);
+  await eventually(() => expect(jobsFinished()).toBe("3"));
+  expect(document.querySelector("[data-refresh]")).toBe(null);
+  expect(query("[data-insights]").getAttribute("data-refreshing")).toBe(null);
+
+  await setValue(query<HTMLSelectElement>('select[aria-label="Project"]'), "owner/app");
+  await eventually(() => expect(pending.length).toBe(2));
+  expect(jobsFinished()).toBe("3");
+  expect(document.querySelector('[data-refresh][aria-label="Updating Insights"]')).toBeTruthy();
+  expect(await answer()).toStrictEqual([[7, "owner/app"], [14, "owner/app"]]);
+  await eventually(() => expect(document.querySelector("[data-refresh]")).toBe(null));
 });

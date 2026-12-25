@@ -1,9 +1,10 @@
 import { expect, onTestFinished, test } from "vitest";
 import React from "react";
 import { RunnersPage } from "./runners-page";
+import * as c from "@/testing/fixtures";
 import { authStatus, getSetup, IdentityService, JobService, me, runner, RunnerService, runQueue, SetupService, UserRole } from "@/testing/fixtures";
-import { mockApi } from "@/testing/api";
-import { buttonNamed, click, eventually, openApp, query, render } from "@/testing/dom";
+import { mockApi, connectFailure } from "@/testing/api";
+import { buttonNamed, click, eventually, openApp, query, render, active, deferred, visit } from "@/testing/dom";
 
 test("Runners: removing an offline runner asks first, then drops it from the fleet", async () => {
   let runners = [
@@ -71,4 +72,50 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
     expect(nonAdminPanel.querySelector('a[href="#/settings/tokens"]'), `${UserRole[role]} must not see admin-only Tokens link`).toBe(null);
     expect(nonAdminPanel.textContent).toMatch(/Ask an admin/);
   }
+});
+
+test("RunnersPage keeps remove confirmation visible on error, shows spinner while removing, and retries page errors", async () => {
+  const removeRunner = deferred();
+  let retried = 0;
+  mockApi().on(c.RunnerService.method.removeRunner, () => removeRunner.promise);
+
+  visit("#/runners");
+  await render(React.createElement(RunnersPage, {
+    runners: [c.runner({ name: "old-box", kind: "local", lastContact: "2026-01-01T00:00:00Z" })],
+    queue: c.runQueue({ waiting: 0 }),
+    loaded: true,
+    error: "runner poll failed",
+    role: c.UserRole.ADMIN,
+    onRetry: async () => { retried += 1; },
+  }));
+
+  const banner = document.querySelector('[data-page="runners"] [data-slot="error-banner"][role="alert"]');
+  expect(banner, "expected an error banner on RunnersPage").toBeTruthy();
+  expect(banner?.textContent).toMatch(/runner poll failed/);
+  await click(query('[data-page="runners"] [data-slot="error-banner"][role="alert"] button'));
+  expect(retried).toBe(1);
+
+  await click(query('[aria-label="Remove old-box"]'));
+  const confirmGroup = query('[aria-label="Remove old-box?"]');
+  const keepBtn = buttonNamed("Keep", confirmGroup);
+  const removeBtn = buttonNamed("Remove", confirmGroup);
+  await click(removeBtn);
+
+  expect(keepBtn.disabled).toBe(true);
+  expect(removeBtn.disabled).toBe(true);
+  expect(removeBtn.textContent).toMatch(/Removing/);
+  expect(removeBtn.querySelector("svg[class*=animate-spin-running]"), "expected spinner on Remove runner confirm button").toBeTruthy();
+
+  removeRunner.resolve(connectFailure("failed_precondition", "runner has active lease"));
+  await eventually(() => expect(removeBtn.disabled).toBe(false));
+  expect(document.querySelector('[aria-label="Remove old-box?"]'), "confirm controls must stay visible after remove error").toBeTruthy();
+  expect(query('[data-runner-actions] [role="alert"]').textContent).toMatch(/Runner has active lease\./);
+});
+
+test("Runners holds the place of its subtitle and its cards on a cold load", async () => {
+  await render(React.createElement(RunnersPage, { runners: [], queue: undefined, loaded: false, error: "" }));
+  expect(document.querySelector("[data-runners-sub] [data-slot=skeleton]"), "Runners reserves subtitle geometry during cold load").toBeTruthy();
+  expect(document.querySelector("[data-runners-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-runners-skeleton] [data-skeleton-card]").length).toBe(3);
+  expect(document.querySelector("p.page-note[role='status']")).toBe(null);
 });

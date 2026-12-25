@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
-import React from "react";
+import React, { act } from "react";
 import { TokensPage } from "./tokens-page";
+import * as c from "@/testing/fixtures";
 import { at, apiToken, create, TokenRole, TokenSchema, TokenScope, TokenService } from "@/testing/fixtures";
 import { connectFailure, mockApi } from "@/testing/api";
-import { buttonNamed, click, eventually, query, queryAll, render } from "@/testing/dom";
-
+import { buttonNamed, click, eventually, query, queryAll, render, active, deferred, setValue, signedOut, unmount, visit } from "@/testing/dom";
 
 const mount = () => render(React.createElement(TokensPage));
 const rows = () => queryAll('table[aria-label="Tokens"] tbody tr[data-token]');
@@ -98,4 +98,113 @@ test("a failed regenerate keeps the question open and says why; revoking a token
   await eventually(() => expect(rows().length).toBe(1));
   expect(document.querySelector("[data-token-secret]"), "a revoked token's secret is no use, so it goes").toBe(null);
   expect(api.writes()).toStrictEqual([["TokenService/RegenerateToken", { name: "build-02" }], ["TokenService/RegenerateToken", { name: "build-02" }], ["TokenService/RevokeToken", { name: "build-02" }]]);
+});
+
+test("TokensPage disables sibling inputs and shows spinners during create, regenerate, and revoke", async () => {
+  const createToken = deferred<c.CreateTokenResponse>();
+  const regenerateToken = deferred<c.RegenerateTokenResponse>();
+  const revokeToken = deferred<c.RevokeTokenResponse>();
+  const baseToken = c.apiToken({ name: "bot", role: c.TokenRole.OPERATOR, prefix: "mch_abc", createdAt: "2026-11-20T00:00:00Z" });
+  let tokens = [baseToken];
+  mockApi()
+    .on(c.TokenService.method.listTokens, () => ({ tokens }))
+    .on(c.TokenService.method.createToken, () => createToken.promise)
+    .on(c.TokenService.method.regenerateToken, () => regenerateToken.promise)
+    .on(c.TokenService.method.revokeToken, () => revokeToken.promise);
+
+  visit("#/settings/tokens");
+  await render(React.createElement(TokensPage));
+  await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(1));
+
+  await click(buttonNamed("New token"));
+  await setValue(query<HTMLInputElement>("#token-name"), "ci-bot");
+  const createBtn = query<HTMLButtonElement>('[data-token-form] button[type="submit"]');
+  await click(createBtn);
+  expect(query<HTMLInputElement>("#token-name").disabled, "token name input disabled while creating").toBe(true);
+  expect(query<HTMLSelectElement>("#token-role").disabled, "token role select disabled while creating").toBe(true);
+  expect(buttonNamed("Cancel", query("[data-token-form]")).disabled).toBe(true);
+  expect(query<HTMLButtonElement>('[aria-label="Regenerate bot"]').disabled, "row actions wait while a token is made").toBe(true);
+  expect(createBtn.textContent).toMatch(/Creating/);
+  expect(createBtn.getAttribute("aria-busy")).toBe("true");
+  expect(createBtn.querySelector(".lucide-loader-circle"), "expected spinner on Create token button").toBeTruthy();
+
+  const nextToken = c.apiToken({ name: "ci-bot", role: c.TokenRole.OPERATOR, prefix: "mch_def", createdAt: "2026-11-28T00:00:00Z" });
+  tokens = [baseToken, nextToken];
+  createToken.resolve(c.create(c.CreateTokenResponseSchema, { secret: "mch_def_secret", token: nextToken, tokens }));
+  await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(2));
+
+  await click(query('[aria-label="Regenerate bot"]'));
+  const regenGroup = query('[aria-label="Regenerate bot?"]');
+  const regenConfirmBtn = buttonNamed("Regenerate token", regenGroup);
+  const regenCancelBtn = buttonNamed("Keep", regenGroup);
+  await click(regenConfirmBtn);
+  expect(regenCancelBtn.disabled).toBe(true);
+  expect(regenConfirmBtn.textContent).toMatch(/Regenerating/);
+  expect(regenConfirmBtn.querySelector(".lucide-loader-circle"), "expected spinner on Regenerate confirm button").toBeTruthy();
+  regenerateToken.resolve(c.create(c.RegenerateTokenResponseSchema, { secret: "mch_abc2_secret", token: baseToken, tokens }));
+  await eventually(() => expect(document.querySelector('[aria-label="Regenerate bot?"]')).toBe(null));
+
+  await click(query('[aria-label="Revoke bot"]'));
+  const revokeGroup = query('[aria-label="Revoke bot?"]');
+  const revokeConfirmBtn = buttonNamed("Revoke token", revokeGroup);
+  const revokeKeepBtn = buttonNamed("Keep", revokeGroup);
+  await click(revokeConfirmBtn);
+  expect(revokeKeepBtn.disabled).toBe(true);
+  expect(revokeConfirmBtn.textContent).toMatch(/Revoking/);
+  expect(revokeConfirmBtn.querySelector(".lucide-loader-circle"), "expected spinner on Revoke confirm button").toBeTruthy();
+  tokens = [nextToken];
+  revokeToken.resolve(c.create(c.RevokeTokenResponseSchema, { tokens }));
+  await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(1));
+});
+
+async function tokensWithAFailedRefresh(retry: ReturnType<typeof deferred<c.ListTokensResponse | Response>>) {
+  const baseToken = c.apiToken({ name: "bot", role: c.TokenRole.OPERATOR, prefix: "mch_abc", createdAt: "2026-11-20T00:00:00Z" });
+  let tokenGetCalls = 0;
+  mockApi()
+    .on(c.TokenService.method.listTokens, () => {
+      tokenGetCalls += 1;
+      if (tokenGetCalls === 1) return { tokens: [baseToken] };
+      if (tokenGetCalls === 2) return connectFailure("internal", "tokens refresh failed");
+      return retry.promise;
+    })
+    .on(c.TokenService.method.regenerateToken, () => ({ secret: "mch_new_secret", token: baseToken, tokens: [baseToken] }));
+
+  visit("#/settings/tokens");
+  await render(React.createElement(TokensPage));
+  await eventually(() => expect(document.querySelectorAll("tr[data-token]").length).toBe(1));
+  await unmount();
+
+  await render(React.createElement(TokensPage));
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/Tokens refresh failed\./));
+  return query<HTMLButtonElement>('[data-slot="error-banner"] button');
+}
+
+test("a write that answers with the list settles a Retry in flight, and the stale error goes with it", async () => {
+  const retry = deferred<c.ListTokensResponse | Response>();
+  const retryBtn = await tokensWithAFailedRefresh(retry);
+  await click(retryBtn);
+  expect(retryBtn.disabled).toBe(true);
+  expect(retryBtn.textContent).toMatch(/Retrying/);
+
+  await click(query('[aria-label="Regenerate bot"]'));
+  const regenGroup = query('[aria-label="Regenerate bot?"]');
+  await click(buttonNamed("Regenerate token", regenGroup));
+  await eventually(() => expect(document.querySelector("[data-token-secret]")).toBeTruthy());
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"]'), "the list is fresh, so there is nothing left to retry").toBe(null));
+
+  retry.resolve(c.create(c.ListTokensResponseSchema, { tokens: [] }));
+  await act(async () => { await Promise.resolve(); });
+  expect(document.querySelectorAll("tr[data-token]").length, "the late answer does not replace the list the write returned").toBe(1);
+  expect(document.querySelector(".lucide-loader-circle"), "nothing is left spinning").toBe(null);
+});
+
+test("a Retry in flight when the person is signed out settles, and shows no error for it", async () => {
+  const retry = deferred<c.ListTokensResponse | Response>();
+  const retryBtn = await tokensWithAFailedRefresh(retry);
+  await click(retryBtn);
+  expect(retryBtn.disabled).toBe(true);
+
+  retry.resolve(connectFailure("unauthenticated", "a token is required"));
+  await eventually(() => expect(signedOut).toHaveBeenCalledTimes(1));
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"]'), "a sign-out is for the sign-in screen to say").toBe(null));
 });

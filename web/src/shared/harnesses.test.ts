@@ -1,5 +1,9 @@
+import { clone } from "@bufbuild/protobuf";
+import { createElement, useEffect } from "react";
 import { expect, test } from "vitest";
-import { effortLevels, harnessLabel, harnessList, harnessOptions, modelPlaceholder, takesAdvisor } from "./harnesses";
+import { HarnessSchema } from "@/gen/jidoka/v1/runners_pb";
+import { effortLevels, harnessLabel, harnessList, harnessOptions, modelPlaceholder, takesAdvisor, useLoadedHarnesses, type Harnesses } from "./harnesses";
+import { render } from "@/testing/dom";
 import { knownHarnesses } from "@/testing/fixtures";
 
 test("a harness goes by its title, an acp agent by its program, and an unknown one by its name", () => {
@@ -34,4 +38,19 @@ test("each harness offers the efforts it takes, and only Claude Code an advisor"
   expect(effortLevels(knownHarnesses, "pi")).toContain("off");
   expect(effortLevels(knownHarnesses, "agy")).toStrictEqual([]);
   expect(["", "agy", "claude", "codex", "pi"].filter(name => takesAdvisor(knownHarnesses, name))).toStrictEqual(["", "claude"]);
+});
+
+test("a poll with the same harnesses keeps the array that readers have", async () => {
+  const seen = new Set<Harnesses>();
+  function Reader({ loaded }: { loaded: Harnesses }) {
+    const harnesses = useLoadedHarnesses(loaded);
+    useEffect(() => { seen.add(harnesses); }, [harnesses]);
+    return null;
+  }
+  const poll = () => knownHarnesses.map(harness => clone(HarnessSchema, harness));
+  await render(createElement(Reader, { loaded: poll() }));
+  await render(createElement(Reader, { loaded: poll() }));
+  expect(seen.size).toBe(1);
+  await render(createElement(Reader, { loaded: poll().slice(1) }));
+  expect(seen.size).toBe(2);
 });

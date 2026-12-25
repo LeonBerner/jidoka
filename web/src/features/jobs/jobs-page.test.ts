@@ -3,7 +3,7 @@ import React, { act } from "react";
 import { JobsPage } from "./jobs-page";
 import * as c from "@/testing/fixtures";
 import { connectFailure, listJobsFrom, mockApi } from "@/testing/api";
-import { buttonNamed, click, drawFigures, eventually, found, press, query, queryAll, render, setValue, unmount } from "@/testing/dom";
+import { buttonNamed, click, drawFigures, eventually, found, press, query, queryAll, render, setValue, unmount, visit, staticHtml } from "@/testing/dom";
 
 const { JobService, SetupService, JobState, JobListView, PullRequestState, MergeRisk, StepState, RunState, UserRole } = c;
 const now = Date.now();
@@ -337,4 +337,68 @@ test("before the first job, the list draws its conveyor, says where jobs come fr
     expect(query('[data-slot="empty-state"]').textContent.includes("your own forge account may read"), `${role} may have jobs hidden`).toBe(role !== UserRole.ADMIN);
     await unmount();
   }
+});
+
+test("Jobs says why its list did not load, and Retry loads it", async () => {
+  let calls = 0;
+  mockApi()
+    .on(c.JobService.method.listJobs, () => {
+      calls += 1;
+      if (calls === 1) return connectFailure("internal", "jobs fetch failed");
+      return c.listJobs({ doneTotal: 0 });
+    })
+    .on(c.SetupService.method.listRepositories, () => c.listRepositories());
+  visit("#/jobs");
+
+  await render(React.createElement(JobsPage, { runners: [] }));
+  await eventually(() => expect(document.querySelector('[data-page="jobs"] [data-slot="error-banner"][role="alert"]')?.textContent || "").toMatch(/jobs fetch failed/));
+  await click(query('[data-slot="error-banner"] button'));
+  await eventually(() => expect(document.querySelector('[data-slot="error-banner"]')).toBe(null));
+});
+
+test("Jobs holds the list's shape on a cold load, and keeps its rows while it asks for older jobs", async () => {
+  const now = new Date().toISOString();
+  const makeJob = (id: string, state = c.JobState.DONE) => c.job({ id, title: `Job ${id}`, repository: "owner/repo", pipeline: "default", state, source: "linear", createdAt: now, updatedAt: now });
+  const { QUEUED, DONE } = c.JobState;
+  const pending: { asked: c.ListJobsRequest; resolve: (reply: c.ListJobsResponse) => void }[] = [];
+  mockApi()
+    .on(JobService.method.listJobs, asked => new Promise(resolve => { pending.push({ asked, resolve }); }))
+    .on(JobService.method.getJob, ({ jobId }) => c.getJob({ job: makeJob(jobId, QUEUED) }));
+
+  await render(React.createElement(JobsPage, { runners: [] }));
+
+  expect(document.querySelector("[data-jobs-skeleton][role='status'][aria-busy='true']")).toBeTruthy();
+  expect(document.querySelectorAll("[data-jobs-skeleton] [data-skeleton-row]").length).toBe(6);
+
+  await eventually(() => expect(pending).toHaveLength(1));
+  await act(async () => found(pending.pop()).resolve(c.listJobs({ jobs: [makeJob("j_1", QUEUED), makeJob("j_2")], total: 4, hasMore: true, doneTotal: 3, doneLimit: 1 })));
+  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(2));
+  expect(document.querySelector("[data-jobs-skeleton]")).toBe(null);
+
+  await click(buttonNamed("Show older jobs"));
+  await eventually(() => expect(pending.map(({ asked }) => asked.doneLimit)).toStrictEqual([100]));
+  expect(document.querySelectorAll("[data-job-row]").length, "the rows stay while older jobs load").toBe(2);
+  expect(buttonNamed("Show older jobs").disabled).toBe(true);
+  await act(async () => found(pending.pop()).resolve(c.listJobs({ jobs: [makeJob("j_1", QUEUED), makeJob("j_2"), makeJob("j_3"), makeJob("j_4")], total: 4, doneTotal: 3, doneLimit: 100 })));
+  await eventually(() => expect(document.querySelectorAll("[data-job-row]").length).toBe(4));
+});
+
+test("a running job shows the step it is on, how long it has run and what its agent is doing", () => {
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60000).toISOString();
+  const running = c.job({ id: "j_1", title: "Center the toasts", repository: "owner/repo", pipeline: "default", state: JobState.RUNNING, createdAt: minutesAgo(9), updatedAt: minutesAgo(1) });
+  const detail = c.getJob({ job: running, steps: ["checkout", "work", "publish"].map(name => c.pipelineStep({ name })), runs: [c.run({ id: "run_1", state: RunState.RUNNING, runner: "runner-1" })] });
+  const progress = c.runnerJob({ runId: "run_1", jobId: "j_1", startedAt: minutesAgo(9), step: "work", stepStartedAt: minutesAgo(7), action: "Run go test ./..." });
+  const jobs = (on: typeof progress) => staticHtml(React.createElement(JobsPage, { runners: [c.runner({ name: "runner-1", jobs: [on] })] }), answered => {
+    answered(JobService.method.listJobs, { jobs: [running], total: 1 }, { view: JobListView.BOARD, doneLimit: 50 });
+    answered(JobService.method.getJob, detail, { jobId: "j_1" });
+  });
+
+  const live = jobs(progress);
+  expect(live).toMatch(/<li data-step="work" data-state="running"[^>]*>.*?<span[^>]*>7m \ds<\/span><\/li>/);
+  expect(live).toMatch(/data-preview-now="true"[^>]*><code[^>]*>work<\/code><span[^>]*title="Run go test \.\/\.\.\.">Run go test \.\/\.\.\.<\/span>/);
+  expect(live, "its row lights its steps").toMatch(/data-job-lamps="true" role="img" aria-label="Steps: checkout passed, work running, publish pending"/);
+  expect(live, "its state icon is the one thing that moves").toMatch(/<li data-job-row="j_1" data-state="running"[^>]*><svg[^>]*animate-spin-running/);
+
+  const quiet = jobs({ ...progress, step: "", action: "" });
+  expect(quiet, "a job with no progress yet shows none").not.toMatch(/data-preview-now/);
 });
