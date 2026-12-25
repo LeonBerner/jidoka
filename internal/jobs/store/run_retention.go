@@ -2,8 +2,10 @@ package jobstore
 
 import (
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -14,33 +16,32 @@ import (
 	"github.com/LeonBerner/jidoka/internal/runs"
 )
 
-type agedRuns struct {
-	Age           time.Duration
-	ProtectedJobs []string
-}
-
 type prunedBlobs struct {
 	ActivityEvents int64
 	Patches        int64
 	Progress       int64
 }
 
-// No run resumes from the blobs that pruneBlobs deletes, so the caller need not
-// hold the jobs' rows.
-func pruneBlobs(ctx context.Context, tx transaction, now time.Time, aged agedRuns) (prunedBlobs, error) {
-	protected := names(aged.ProtectedJobs)
-	queued, running := string(runs.Queued), string(runs.Running)
-	before := stamp(now.Add(-aged.Age))
+func jobsToPrune(ctx context.Context, tx transaction, before time.Time, protected []string, after string, limit int) ([]string, error) {
+	return tx.ListJobsToPrune(ctx, sqlitedb.ListJobsToPruneParams{
+		After: after, Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(before), ProtectedJobs: names(protected), Page: int64(limit),
+	})
+}
+
+// The caller of pruneBlobs holds the row of each job it names, because a delete
+// of the job touches the same rows in another order.
+func pruneBlobs(ctx context.Context, tx transaction, before time.Time, jobIDs []string) (prunedBlobs, error) {
+	list, queued, running, end := names(jobIDs), string(runs.Queued), string(runs.Running), stamp(before)
 
 	var pruned prunedBlobs
 	var err error
-	if pruned.ActivityEvents, err = tx.PruneEvents(ctx, sqlitedb.PruneEventsParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected}); err != nil {
+	if pruned.ActivityEvents, err = tx.PruneEvents(ctx, sqlitedb.PruneEventsParams{Queued: queued, Running: running, Before: end, Jobs: list}); err != nil {
 		return pruned, err
 	}
-	if pruned.Patches, err = tx.PrunePatches(ctx, sqlitedb.PrunePatchesParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected}); err != nil {
+	if pruned.Patches, err = tx.PrunePatches(ctx, sqlitedb.PrunePatchesParams{Queued: queued, Running: running, Before: end, Jobs: list}); err != nil {
 		return pruned, err
 	}
-	pruned.Progress, err = tx.PruneProgress(ctx, sqlitedb.PruneProgressParams{Queued: queued, Running: running, Before: before, ProtectedJobs: protected})
+	pruned.Progress, err = tx.PruneProgress(ctx, sqlitedb.PruneProgressParams{Queued: queued, Running: running, Before: end, Jobs: list})
 	return pruned, err
 }
 
@@ -50,31 +51,28 @@ const CompactedOutputBytes = 16 << 10
 // how much output was dropped, which is never longer.
 const markerRoom = 128
 
+// nextRunToCompact is only where to look, as expiredCheckpoints is. It returns
+// false when there is no run after the one given.
+func nextRunToCompact(ctx context.Context, tx transaction, before time.Time, protected []string, after endedRun) (endedRun, bool, error) {
+	row, err := tx.NextRunToCompact(ctx, sqlitedb.NextRunToCompactParams{
+		AfterEnded: some(after.endedAt), After: after.RunID,
+		Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(before), ProtectedJobs: names(protected),
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return endedRun{}, false, nil
+	}
+	return endedRun{jobRun{RunID: row.ID, JobID: row.JobID}, row.EndedAt.String}, err == nil, err
+}
+
 // compactOutput keeps the end of each step's output, since that is where the
 // step says how it ended. Compacting a run again changes nothing. The caller
-// calls again while took equals limit.
-func compactOutput(ctx context.Context, tx transaction, now time.Time, aged agedRuns, limit int) (took int, changed int64, err error) {
-	protected := names(aged.ProtectedJobs)
-	ids, err := tx.ListRunsToCompact(ctx, sqlitedb.ListRunsToCompactParams{
-		Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(now.Add(-aged.Age)),
-		ProtectedJobs: protected, PageLimit: int64(limit),
-	})
+// holds the row of the run's job, as for pruneBlobs.
+func compactOutput(ctx context.Context, tx transaction, runID string, age time.Duration) (bool, error) {
+	compacted, err := compactRun(ctx, tx, runID, age)
 	if err != nil {
-		return 0, 0, err
+		return false, fmt.Errorf("compact the output of run %s: %w", runID, err)
 	}
-	for _, id := range ids {
-		compacted, err := compactRun(ctx, tx, id, aged.Age)
-		if err != nil {
-			return 0, 0, fmt.Errorf("compact the output of run %s: %w", id, err)
-		}
-		if compacted {
-			changed++
-		}
-		if err := tx.MarkOutputCompacted(ctx, id); err != nil {
-			return 0, 0, err
-		}
-	}
-	return len(ids), changed, nil
+	return compacted, tx.MarkOutputCompacted(ctx, runID)
 }
 
 // Output printed before the first step starts counts as a step.
@@ -190,22 +188,29 @@ func daysText(age time.Duration) string {
 	return strconv.FormatInt(days, 10) + " days"
 }
 
-type expiredCheckpoint struct {
+type jobRun struct {
 	RunID string
 	JobID string
+}
+
+type endedRun struct {
+	jobRun
+	endedAt string
 }
 
 // expiredCheckpoints is only where to look: the list is stale as soon as it is
 // read. The job's owner checks each job under its row lock and passes the runs
 // that are still free to deleteCheckpoints.
-func expiredCheckpoints(ctx context.Context, tx transaction, now time.Time, age time.Duration) ([]expiredCheckpoint, error) {
-	rows, err := tx.ListExpiredCheckpoints(ctx, sqlitedb.ListExpiredCheckpointsParams{Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(now.Add(-age))})
+func expiredCheckpoints(ctx context.Context, tx transaction, before time.Time, protected []string, after string, limit int) ([]jobRun, error) {
+	rows, err := tx.ListExpiredCheckpoints(ctx, sqlitedb.ListExpiredCheckpointsParams{
+		After: after, Queued: string(runs.Queued), Running: string(runs.Running), Before: stamp(before), ProtectedJobs: names(protected), Page: int64(limit),
+	})
 	if err != nil {
 		return nil, err
 	}
-	expired := make([]expiredCheckpoint, len(rows))
+	expired := make([]jobRun, len(rows))
 	for i, row := range rows {
-		expired[i] = expiredCheckpoint{RunID: row.ID, JobID: row.JobID}
+		expired[i] = jobRun{RunID: row.ID, JobID: row.JobID}
 	}
 	return expired, nil
 }

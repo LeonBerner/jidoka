@@ -819,51 +819,6 @@ func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]ListE
 	return items, nil
 }
 
-const listExpiredCheckpoints = `-- name: ListExpiredCheckpoints :many
-SELECT r.id, r.job_id FROM runs r
-JOIN run_checkpoints c ON c.run = r.id
-WHERE r.status NOT IN (?1, ?2)
-  AND r.ended_at IS NOT NULL
-  AND r.ended_at < ?3
-  AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (?1, ?2))
-`
-
-type ListExpiredCheckpointsParams struct {
-	Queued  string
-	Running string
-	Before  sql.NullString
-}
-
-type ListExpiredCheckpointsRow struct {
-	ID    string
-	JobID string
-}
-
-// The checkpoints of the runs that ended before a time, whose job has no active
-// run, with their jobs. A job's owner says which of them are still free.
-func (q *Queries) ListExpiredCheckpoints(ctx context.Context, arg ListExpiredCheckpointsParams) ([]ListExpiredCheckpointsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listExpiredCheckpoints, arg.Queued, arg.Running, arg.Before)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListExpiredCheckpointsRow
-	for rows.Next() {
-		var i ListExpiredCheckpointsRow
-		if err := rows.Scan(&i.ID, &i.JobID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listExpiredRuns = `-- name: ListExpiredRuns :many
 SELECT id, job_id, kind, reviewer, harness, runner, status, tokens, cost, report, started_at, ended_at,
   CAST(CASE WHEN EXISTS(SELECT 1 FROM run_patches WHERE run_patches.run = runs.id) THEN 1 ELSE 0 END AS BIGINT) AS has_patch,

@@ -13,16 +13,43 @@ FROM runs
 WHERE status = sqlc.arg(status) AND kind = 'agent' AND harness IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(harnesses) AS TEXT) AS JSONB)))
 ORDER BY seq ASC, id ASC LIMIT CAST(sqlc.arg(page_limit) AS BIGINT) OFFSET CAST(sqlc.arg(page_offset) AS BIGINT);
 
+-- name: ListJobsToPrune :many
+-- The jobs after an ID that have a run that ended before a time and still holds events, a patch
+-- or progress. A job with an active run, or in a JSON array of protected jobs, is left out.
+SELECT DISTINCT r.job_id FROM runs r
+WHERE r.job_id > sqlc.arg(after)
+  AND r.status NOT IN (sqlc.arg(queued), sqlc.arg(running))
+  AND r.ended_at IS NOT NULL
+  AND r.ended_at < sqlc.arg(before)
+  AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(protected_jobs) AS TEXT) AS JSONB)))
+  AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running)))
+  AND (EXISTS (SELECT 1 FROM run_activity_events e WHERE e.run = r.id)
+    OR EXISTS (SELECT 1 FROM run_patches p WHERE p.run = r.id)
+    OR EXISTS (SELECT 1 FROM run_progress g WHERE g.run = r.id))
+ORDER BY r.job_id LIMIT CAST(sqlc.arg(page) AS BIGINT);
+
+-- name: ListExpiredCheckpoints :many
+-- The checkpoints after a run's ID whose run ended before a time, with their jobs. It leaves out
+-- the same jobs as ListJobsToPrune.
+SELECT r.id, r.job_id FROM runs r
+JOIN run_checkpoints c ON c.run = r.id
+WHERE r.id > sqlc.arg(after)
+  AND r.status NOT IN (sqlc.arg(queued), sqlc.arg(running))
+  AND r.ended_at IS NOT NULL
+  AND r.ended_at < sqlc.arg(before)
+  AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(protected_jobs) AS TEXT) AS JSONB)))
+  AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running)))
+ORDER BY r.id LIMIT CAST(sqlc.arg(page) AS BIGINT);
+
 -- name: PruneEvents :execrows
--- Deletes the activity events of the runs that ended before a time, unless the
--- run is of a protected job or of a job that has an active run. The protected
--- jobs are a JSON array of IDs. The next three statements prune the same way.
+-- Deletes the activity events of the runs of a JSON array of jobs that ended before a time,
+-- unless the job has an active run. The next two statements prune the same way.
 DELETE FROM run_activity_events WHERE run IN (
   SELECT r.id FROM runs r
   WHERE r.status NOT IN (sqlc.arg(queued), sqlc.arg(running))
     AND r.ended_at IS NOT NULL
     AND r.ended_at < sqlc.arg(before)
-    AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(protected_jobs) AS TEXT) AS JSONB)))
+    AND r.job_id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(jobs) AS TEXT) AS JSONB)))
     AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running))));
 
 -- name: PrunePatches :execrows
@@ -31,7 +58,7 @@ DELETE FROM run_patches WHERE run IN (
   WHERE r.status NOT IN (sqlc.arg(queued), sqlc.arg(running))
     AND r.ended_at IS NOT NULL
     AND r.ended_at < sqlc.arg(before)
-    AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(protected_jobs) AS TEXT) AS JSONB)))
+    AND r.job_id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(jobs) AS TEXT) AS JSONB)))
     AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running))));
 
 -- name: PruneProgress :execrows
@@ -40,21 +67,24 @@ DELETE FROM run_progress WHERE run IN (
   WHERE r.status NOT IN (sqlc.arg(queued), sqlc.arg(running))
     AND r.ended_at IS NOT NULL
     AND r.ended_at < sqlc.arg(before)
-    AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(protected_jobs) AS TEXT) AS JSONB)))
+    AND r.job_id IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(jobs) AS TEXT) AS JSONB)))
     AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running))));
 
--- name: ListRunsToCompact :many
--- The runs PruneEvents would prune the events of, if it pruned those that ended before a
--- time, whose output is not compacted yet: oldest first, up to a limit.
-SELECT r.id FROM runs r
+-- name: NextRunToCompact :one
+-- The oldest run that ended before a time and whose output is not compacted yet, unless its job
+-- is one of a JSON array of protected jobs or has an active run. The search goes on after the run
+-- that it found before.
+SELECT r.id, r.job_id, r.ended_at FROM runs r
 WHERE r.output_compacted = 0
+  AND r.ended_at >= sqlc.arg(after_ended)
+  AND (r.ended_at > sqlc.arg(after_ended) OR r.id > sqlc.arg(after))
   AND r.status NOT IN (sqlc.arg(queued), sqlc.arg(running))
   AND r.ended_at IS NOT NULL
   AND r.ended_at < sqlc.arg(before)
   AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST(sqlc.arg(protected_jobs) AS TEXT) AS JSONB)))
   AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running)))
 ORDER BY r.ended_at, r.id
-LIMIT CAST(sqlc.arg(page_limit) AS BIGINT);
+LIMIT 1;
 
 -- name: DeleteEvents :exec
 -- The sequences are a JSON array.

@@ -104,8 +104,8 @@ type Querier interface {
 	// An eval is the eval jobs that keep one snapshot, and it is as new as the first of them.
 	ListEvals(ctx context.Context, page int64) ([]string, error)
 	ListEvents(ctx context.Context, arg ListEventsParams) ([]ListEventsRow, error)
-	// The checkpoints of the runs that ended before a time, whose job has no active
-	// run, with their jobs. A job's owner says which of them are still free.
+	// The checkpoints after a run's ID whose run ended before a time, with their jobs. It leaves out
+	// the same jobs as ListJobsToPrune.
 	ListExpiredCheckpoints(ctx context.Context, arg ListExpiredCheckpointsParams) ([]ListExpiredCheckpointsRow, error)
 	// Has the columns of GetRun.
 	ListExpiredRuns(ctx context.Context, arg ListExpiredRunsParams) ([]ListExpiredRunsRow, error)
@@ -138,6 +138,9 @@ type Querier interface {
 	// The repos are a JSON array, which counts unless every_repo is 1.
 	ListJobsMovedSince(ctx context.Context, arg ListJobsMovedSinceParams) ([]ListJobsMovedSinceRow, error)
 	ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestCreatedParams) ([]Job, error)
+	// The jobs after an ID that have a run that ended before a time and still holds events, a patch
+	// or progress. A job with an active run, or in a JSON array of protected jobs, is left out.
+	ListJobsToPrune(ctx context.Context, arg ListJobsToPruneParams) ([]string, error)
 	// The factory snapshots that jobs keep for every run, which eval jobs do.
 	ListKeptSnapshots(ctx context.Context) ([]string, error)
 	// The repos are a JSON array, which counts unless every_repo is 1.
@@ -156,9 +159,6 @@ type Querier interface {
 	ListRunStages(ctx context.Context, run string) ([]ListRunStagesRow, error)
 	ListRunning(ctx context.Context, status string) ([]ListRunningRow, error)
 	ListRunningJobs(ctx context.Context, status string) ([]string, error)
-	// The runs PruneEvents would prune the events of, if it pruned those that ended before a
-	// time, whose output is not compacted yet: oldest first, up to a limit.
-	ListRunsToCompact(ctx context.Context, arg ListRunsToCompactParams) ([]string, error)
 	ListSnapshotsInUse(ctx context.Context, arg ListSnapshotsInUseParams) ([]string, error)
 	ListSourceOutbox(ctx context.Context, arg ListSourceOutboxParams) ([]Outbox, error)
 	// What the runs of each job that ended at or after a time spent, for a daily budget.
@@ -188,9 +188,12 @@ type Querier interface {
 	MarkInputRead(ctx context.Context, arg MarkInputReadParams) error
 	MarkOutboxDelivered(ctx context.Context, arg MarkOutboxDeliveredParams) error
 	MarkOutputCompacted(ctx context.Context, id string) error
-	// Deletes the activity events of the runs that ended before a time, unless the
-	// run is of a protected job or of a job that has an active run. The protected
-	// jobs are a JSON array of IDs. The next three statements prune the same way.
+	// The oldest run that ended before a time and whose output is not compacted yet, unless its job
+	// is one of a JSON array of protected jobs or has an active run. The search goes on after the run
+	// that it found before.
+	NextRunToCompact(ctx context.Context, arg NextRunToCompactParams) (NextRunToCompactRow, error)
+	// Deletes the activity events of the runs of a JSON array of jobs that ended before a time,
+	// unless the job has an active run. The next two statements prune the same way.
 	PruneEvents(ctx context.Context, arg PruneEventsParams) (int64, error)
 	PrunePatches(ctx context.Context, arg PrunePatchesParams) (int64, error)
 	PruneProgress(ctx context.Context, arg PruneProgressParams) (int64, error)

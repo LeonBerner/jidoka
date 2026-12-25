@@ -89,13 +89,18 @@ func (f *fixture) events(runID string) []runnerv1.RunEvent {
 	}
 }
 
-func (f *fixture) compact(limit int, protected ...string) (took int, changed int64) {
+func (f *fixture) compact(protected ...string) (found, compacted bool) {
 	f.t.Helper()
-	f.tx(func(tx transaction) (err error) {
-		took, changed, err = compactOutput(f.t.Context(), tx, f.now, agedRuns{Age: 7 * 24 * time.Hour, ProtectedJobs: protected}, limit)
+	const age = 7 * 24 * time.Hour
+	f.tx(func(tx transaction) error {
+		next, ok, err := nextRunToCompact(f.t.Context(), tx, f.now.Add(-age), protected, endedRun{})
+		if found = ok; err != nil || !ok {
+			return err
+		}
+		compacted, err = compactOutput(f.t.Context(), tx, next.RunID, age)
 		return err
 	})
-	return took, changed
+	return found, compacted
 }
 
 func stepOutputs(events []runnerv1.RunEvent) map[string][]runnerv1.RunEvent {
@@ -143,8 +148,8 @@ func TestCompactingARunKeepsTheEndOfEachStepsOutput(t *testing.T) {
 	before := f.events(id)
 
 	f.now = f.now.Add(8 * 24 * time.Hour)
-	if took, changed := f.compact(10); took != 1 || changed != 1 {
-		t.Fatalf("compacted = (%d, %d), want the one old run", took, changed)
+	if found, compacted := f.compact(); !found || !compacted {
+		t.Fatalf("compacted = (%v, %v), want the one old run", found, compacted)
 	}
 
 	after := f.events(id)
@@ -181,14 +186,14 @@ func TestCompactingARunKeepsTheEndOfEachStepsOutput(t *testing.T) {
 		t.Fatalf("lint's output = %+v, want it untouched: %+v", got, want)
 	}
 
-	if took, changed := f.compact(10); took != 0 || changed != 0 {
-		t.Fatalf("second compaction = (%d, %d), want nothing", took, changed)
+	if found, compacted := f.compact(); found || compacted {
+		t.Fatalf("second compaction = (%v, %v), want nothing", found, compacted)
 	}
 	if _, err := databasetest.SQL(f.db).ExecContext(t.Context(), `UPDATE runs SET output_compacted = 0 WHERE id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
-	if took, changed := f.compact(10); took != 1 || changed != 0 || fmt.Sprint(f.events(id)) != fmt.Sprint(after) {
-		t.Fatalf("compacting a compacted run = (%d, %d), want it unchanged", took, changed)
+	if found, compacted := f.compact(); !found || compacted || fmt.Sprint(f.events(id)) != fmt.Sprint(after) {
+		t.Fatalf("compacting a compacted run = (%v, %v), want it unchanged", found, compacted)
 	}
 }
 
@@ -209,9 +214,9 @@ func TestCompactingLeavesProtectedBusyAndRecentRunsAlone(t *testing.T) {
 		kept[id] = f.events(id)
 	}
 
-	for i, want := range []int{1, 1, 0} {
-		if took, _ := f.compact(1, "protected"); took != want {
-			t.Fatalf("batch %d took %d runs, want %d", i, took, want)
+	for i, want := range []bool{true, true, false} {
+		if found, _ := f.compact("protected"); found != want {
+			t.Fatalf("pass %d found a run: %v, want %v", i, found, want)
 		}
 	}
 	for _, id := range []string{first, second} {
