@@ -62,6 +62,8 @@ These rules keep the order cheap:
 - To queue a run, a transaction takes a shared lock on the row of its factory snapshot. A prune locks
   the stale rows first and only then asks which snapshots are in use. It never deletes a snapshot that
   a run needs.
+- Retention locks the jobs of a batch, in the order of their IDs, before it deletes anything of their
+  runs. A delete of a job deletes the same rows in another order.
 - A change of a home repository and the removal of a project both lock every row of `projects`.
 
 ## Leases

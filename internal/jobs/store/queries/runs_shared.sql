@@ -188,16 +188,6 @@ SELECT body FROM run_activity_events
 WHERE run = sqlc.arg(run) AND sequence <= sqlc.arg(up_to) AND body LIKE '%"step.started"%'
 ORDER BY sequence DESC;
 
--- name: ListExpiredCheckpoints :many
--- The checkpoints of the runs that ended before a time, whose job has no active
--- run, with their jobs. A job's owner says which of them are still free.
-SELECT r.id, r.job_id FROM runs r
-JOIN run_checkpoints c ON c.run = r.id
-WHERE r.status NOT IN (sqlc.arg(queued), sqlc.arg(running))
-  AND r.ended_at IS NOT NULL
-  AND r.ended_at < sqlc.arg(before)
-  AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN (sqlc.arg(queued), sqlc.arg(running)));
-
 -- name: ListEndedRuns :many
 -- A run that reported no tokens or cost takes the sum of its stages'.
 SELECT r.id, r.job_id, r.status, r.queued_at, r.started_at, r.ended_at,

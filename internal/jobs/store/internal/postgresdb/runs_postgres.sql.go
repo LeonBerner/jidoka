@@ -37,6 +37,54 @@ func (q *Queries) DeleteEvents(ctx context.Context, arg DeleteEventsParams) erro
 	return err
 }
 
+const listExpiredCheckpoints = `-- name: ListExpiredCheckpoints :many
+SELECT r.id, r.job_id FROM runs r
+JOIN run_checkpoints c ON c.run = r.id
+WHERE r.id > $1
+  AND r.status NOT IN ($2, $3)
+  AND r.ended_at IS NOT NULL
+  AND r.ended_at < $4
+  AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($5 AS TEXT) AS JSONB)))
+  AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN ($2, $3))
+ORDER BY r.id LIMIT CAST($6 AS BIGINT)
+`
+
+type ListExpiredCheckpointsParams = sqlitedb.ListExpiredCheckpointsParams
+
+type ListExpiredCheckpointsRow = sqlitedb.ListExpiredCheckpointsRow
+
+// The checkpoints after a run's ID whose run ended before a time, with their jobs. It leaves out
+// the same jobs as ListJobsToPrune.
+func (q *Queries) ListExpiredCheckpoints(ctx context.Context, arg ListExpiredCheckpointsParams) ([]ListExpiredCheckpointsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listExpiredCheckpoints,
+		arg.After,
+		arg.Queued,
+		arg.Running,
+		arg.Before,
+		arg.ProtectedJobs,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListExpiredCheckpointsRow
+	for rows.Next() {
+		var i ListExpiredCheckpointsRow
+		if err := rows.Scan(&i.ID, &i.JobID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listJobChanges = `-- name: ListJobChanges :many
 SELECT job_id, base_sha, CAST(files_changed AS BIGINT) AS files_changed, CAST(additions AS BIGINT) AS additions, CAST(deletions AS BIGINT) AS deletions
 FROM runs WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND files_changed IS NOT NULL
@@ -102,6 +150,54 @@ func (q *Queries) ListJobTotals(ctx context.Context, jobIds string) ([]ListJobTo
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobsToPrune = `-- name: ListJobsToPrune :many
+SELECT DISTINCT r.job_id FROM runs r
+WHERE r.job_id > $1
+  AND r.status NOT IN ($2, $3)
+  AND r.ended_at IS NOT NULL
+  AND r.ended_at < $4
+  AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($5 AS TEXT) AS JSONB)))
+  AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN ($2, $3))
+  AND (EXISTS (SELECT 1 FROM run_activity_events e WHERE e.run = r.id)
+    OR EXISTS (SELECT 1 FROM run_patches p WHERE p.run = r.id)
+    OR EXISTS (SELECT 1 FROM run_progress g WHERE g.run = r.id))
+ORDER BY r.job_id LIMIT CAST($6 AS BIGINT)
+`
+
+type ListJobsToPruneParams = sqlitedb.ListJobsToPruneParams
+
+// The jobs after an ID that have a run that ended before a time and still holds events, a patch
+// or progress. A job with an active run, or in a JSON array of protected jobs, is left out.
+func (q *Queries) ListJobsToPrune(ctx context.Context, arg ListJobsToPruneParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listJobsToPrune,
+		arg.After,
+		arg.Queued,
+		arg.Running,
+		arg.Before,
+		arg.ProtectedJobs,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var job_id string
+		if err := rows.Scan(&job_id); err != nil {
+			return nil, err
+		}
+		items = append(items, job_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -181,51 +277,6 @@ func (q *Queries) ListQueuedRuns(ctx context.Context, arg ListQueuedRunsParams) 
 	return items, nil
 }
 
-const listRunsToCompact = `-- name: ListRunsToCompact :many
-SELECT r.id FROM runs r
-WHERE r.output_compacted = 0
-  AND r.status NOT IN ($1, $2)
-  AND r.ended_at IS NOT NULL
-  AND r.ended_at < $3
-  AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB)))
-  AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN ($1, $2))
-ORDER BY r.ended_at, r.id
-LIMIT CAST($5 AS BIGINT)
-`
-
-type ListRunsToCompactParams = sqlitedb.ListRunsToCompactParams
-
-// The runs PruneEvents would prune the events of, if it pruned those that ended before a
-// time, whose output is not compacted yet: oldest first, up to a limit.
-func (q *Queries) ListRunsToCompact(ctx context.Context, arg ListRunsToCompactParams) ([]string, error) {
-	rows, err := q.db.QueryContext(ctx, listRunsToCompact,
-		arg.Queued,
-		arg.Running,
-		arg.Before,
-		arg.ProtectedJobs,
-		arg.PageLimit,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listStartedRuns = `-- name: ListStartedRuns :many
 SELECT id, job_id, started_at, ended_at, tokens, cost, holdout
 FROM runs WHERE job_id IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND started_at IS NOT NULL
@@ -281,27 +332,61 @@ func (q *Queries) LockRun(ctx context.Context, id string) (LockRunRow, error) {
 	return i, err
 }
 
+const nextRunToCompact = `-- name: NextRunToCompact :one
+SELECT r.id, r.job_id, r.ended_at FROM runs r
+WHERE r.output_compacted = 0
+  AND r.ended_at >= $1
+  AND (r.ended_at > $1 OR r.id > $2)
+  AND r.status NOT IN ($3, $4)
+  AND r.ended_at IS NOT NULL
+  AND r.ended_at < $5
+  AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($6 AS TEXT) AS JSONB)))
+  AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN ($3, $4))
+ORDER BY r.ended_at, r.id
+LIMIT 1
+`
+
+type NextRunToCompactParams = sqlitedb.NextRunToCompactParams
+
+type NextRunToCompactRow = sqlitedb.NextRunToCompactRow
+
+// The oldest run that ended before a time and whose output is not compacted yet, unless its job
+// is one of a JSON array of protected jobs or has an active run. The search goes on after the run
+// that it found before.
+func (q *Queries) NextRunToCompact(ctx context.Context, arg NextRunToCompactParams) (NextRunToCompactRow, error) {
+	row := q.db.QueryRowContext(ctx, nextRunToCompact,
+		arg.AfterEnded,
+		arg.After,
+		arg.Queued,
+		arg.Running,
+		arg.Before,
+		arg.ProtectedJobs,
+	)
+	var i NextRunToCompactRow
+	err := row.Scan(&i.ID, &i.JobID, &i.EndedAt)
+	return i, err
+}
+
 const pruneEvents = `-- name: PruneEvents :execrows
 DELETE FROM run_activity_events WHERE run IN (
   SELECT r.id FROM runs r
   WHERE r.status NOT IN ($1, $2)
     AND r.ended_at IS NOT NULL
     AND r.ended_at < $3
-    AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB)))
+    AND r.job_id IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB)))
     AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN ($1, $2)))
 `
 
 type PruneEventsParams = sqlitedb.PruneEventsParams
 
-// Deletes the activity events of the runs that ended before a time, unless the
-// run is of a protected job or of a job that has an active run. The protected
-// jobs are a JSON array of IDs. The next three statements prune the same way.
+// Deletes the activity events of the runs of a JSON array of jobs that ended before a time,
+// unless the job has an active run. The next two statements prune the same way.
 func (q *Queries) PruneEvents(ctx context.Context, arg PruneEventsParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, pruneEvents,
 		arg.Queued,
 		arg.Running,
 		arg.Before,
-		arg.ProtectedJobs,
+		arg.Jobs,
 	)
 	if err != nil {
 		return 0, err
@@ -315,7 +400,7 @@ DELETE FROM run_patches WHERE run IN (
   WHERE r.status NOT IN ($1, $2)
     AND r.ended_at IS NOT NULL
     AND r.ended_at < $3
-    AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB)))
+    AND r.job_id IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB)))
     AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN ($1, $2)))
 `
 
@@ -326,7 +411,7 @@ func (q *Queries) PrunePatches(ctx context.Context, arg PrunePatchesParams) (int
 		arg.Queued,
 		arg.Running,
 		arg.Before,
-		arg.ProtectedJobs,
+		arg.Jobs,
 	)
 	if err != nil {
 		return 0, err
@@ -340,7 +425,7 @@ DELETE FROM run_progress WHERE run IN (
   WHERE r.status NOT IN ($1, $2)
     AND r.ended_at IS NOT NULL
     AND r.ended_at < $3
-    AND r.job_id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB)))
+    AND r.job_id IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB)))
     AND NOT EXISTS (SELECT 1 FROM runs ar WHERE ar.job_id = r.job_id AND ar.status IN ($1, $2)))
 `
 
@@ -351,7 +436,7 @@ func (q *Queries) PruneProgress(ctx context.Context, arg PruneProgressParams) (i
 		arg.Queued,
 		arg.Running,
 		arg.Before,
-		arg.ProtectedJobs,
+		arg.Jobs,
 	)
 	if err != nil {
 		return 0, err

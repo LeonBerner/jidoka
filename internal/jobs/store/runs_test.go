@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -630,17 +631,31 @@ func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 	var pruned prunedBlobs
 	var checkpoints int64
 	f.tx(func(tx transaction) (err error) {
-		pruned, err = pruneBlobs(ctx, tx, f.now, agedRuns{Age: age, ProtectedJobs: []string{"protected"}})
+		before := f.now.Add(-age)
+		kept := []string{"protected"}
+		found, err := jobsToPrune(ctx, tx, before, kept, "", 10)
 		if err != nil {
 			return err
 		}
-		expired, err := expiredCheckpoints(ctx, tx, f.now, age)
+		if !slices.Equal(found, []string{"free", "resuming"}) {
+			t.Errorf("jobsToPrune = %v, want the free jobs with an old run and no active one", found)
+		}
+		if next, err := jobsToPrune(ctx, tx, before, kept, "free", 1); err != nil || !slices.Equal(next, []string{"resuming"}) {
+			t.Errorf("jobsToPrune after free = (%v, %v), want resuming", next, err)
+		}
+		if pruned, err = pruneBlobs(ctx, tx, before, []string{"free", "resuming", "busy", "recent"}); err != nil {
+			return err
+		}
+		if left, err := jobsToPrune(ctx, tx, before, kept, "", 10); err != nil || len(left) != 0 {
+			t.Errorf("jobsToPrune after the prune = (%v, %v), want none", left, err)
+		}
+		expired, err := expiredCheckpoints(ctx, tx, before, kept, "", 10)
 		if err != nil {
 			return err
 		}
 		var free []string
 		for _, c := range expired {
-			if c.JobID != "protected" && c.RunID != resuming {
+			if c.RunID != resuming {
 				free = append(free, c.RunID)
 			}
 		}

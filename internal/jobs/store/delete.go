@@ -22,21 +22,28 @@ func (s *Store) DeleteJob(ctx context.Context, jobID string) error {
 		if active > 0 {
 			return jobs.ErrStillWorking
 		}
-		if err = deleteRuns(ctx, tx, jobID); err != nil {
+		if err = deleteLockedJob(ctx, tx, jobID); err != nil {
 			return err
-		}
-		for _, remove := range []func(context.Context, string) error{
-			tx.DeleteJobEntries,
-			tx.DeleteJobEvents,
-			tx.DeleteTouches,
-			tx.DeleteJobOutbox,
-			tx.DeleteJob,
-		} {
-			if err = remove(ctx, jobID); err != nil {
-				return err
-			}
 		}
 		tx.changed(jobID, "")
 		return nil
 	})
+}
+
+func deleteLockedJob(ctx context.Context, tx transaction, jobID string) error {
+	if err := deleteRuns(ctx, tx, jobID); err != nil {
+		return err
+	}
+	for _, remove := range []func(context.Context, string) error{
+		tx.DeleteJobEntries,
+		tx.DeleteJobEvents,
+		tx.DeleteTouches,
+		tx.DeleteJobOutbox,
+		tx.DeleteJob,
+	} {
+		if err := remove(ctx, jobID); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -2,6 +2,7 @@ package jobstore
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -49,10 +50,9 @@ func (e Expired) Total() int64 {
 	return e.CompactedRuns + e.ActivityEvents + e.Patches + e.Progress + e.Checkpoints
 }
 
-// runsPerCompaction is how many runs one transaction compacts. A run holds up
-// to 32 MiB of output, so a backlog never holds the database for longer than
-// one run takes.
-const runsPerCompaction = 1
+// retentionPage is the most jobs that one transaction locks, so a backlog never
+// holds every old job at once.
+const retentionPage = 100
 
 func protectedJobs(ctx context.Context, q queries) ([]string, error) {
 	return q.ListProtectedJobs(ctx, sqlitedb.ListProtectedJobsParams{
@@ -60,37 +60,43 @@ func protectedJobs(ctx context.Context, q queries) ([]string, error) {
 	})
 }
 
-// freeCheckpoints locks the jobs in the order of their IDs, so two prunes never
-// wait on each other. RerunFromStep and ApproveGate also lock a job before they
-// touch its runs. So this function sees a job that just chose a checkpoint.
-func freeCheckpoints(ctx context.Context, tx transaction, expired []expiredCheckpoint) ([]string, error) {
-	if len(expired) == 0 {
+// lockUnprotected returns the run that each job will resume from, and leaves out
+// a job that is gone or that keeps its data. It locks the jobs in the order of
+// their IDs, so two prunes never wait on each other.
+func lockUnprotected(ctx context.Context, tx transaction, jobIDs []string) (map[string]string, error) {
+	if len(jobIDs) == 0 {
 		return nil, nil
 	}
+	locked, err := tx.LockJobsForPrune(ctx, sqlitedb.LockJobsForPruneParams{
+		Working: string(jobs.Working), Waiting: string(jobs.Waiting), PrReady: string(jobs.PRReady), Ids: names(jobIDs),
+	})
+	if err != nil {
+		return nil, err
+	}
+	resumes := make(map[string]string, len(locked))
+	for _, row := range locked {
+		if row.Protected == 0 {
+			resumes[row.ID] = row.ResumeCheckpointRun
+		}
+	}
+	return resumes, nil
+}
+
+// RerunFromStep and ApproveGate also lock a job before they touch its runs. So
+// freeCheckpoints sees a job that just chose a checkpoint.
+func freeCheckpoints(ctx context.Context, tx transaction, expired []jobRun) ([]string, error) {
 	owners := make([]string, 0, len(expired))
 	for _, checkpoint := range expired {
 		owners = append(owners, checkpoint.JobID)
 	}
 	slices.Sort(owners)
-	owners = slices.Compact(owners)
-	locked, err := tx.LockJobsForPrune(ctx, sqlitedb.LockJobsForPruneParams{
-		Working: string(jobs.Working), Waiting: string(jobs.Waiting), PrReady: string(jobs.PRReady), Ids: names(owners),
-	})
+	resumes, err := lockUnprotected(ctx, tx, slices.Compact(owners))
 	if err != nil {
 		return nil, err
 	}
-	type hold struct {
-		protected bool
-		resume    string
-	}
-	holds := make(map[string]hold, len(owners))
-	for _, row := range locked {
-		holds[row.ID] = hold{protected: row.Protected != 0, resume: row.ResumeCheckpointRun}
-	}
 	var free []string
 	for _, checkpoint := range expired {
-		// A job that is gone is not in holds. Deleting a job deletes its checkpoints.
-		if h, ok := holds[checkpoint.JobID]; ok && !h.protected && h.resume != checkpoint.RunID {
+		if resume, ok := resumes[checkpoint.JobID]; ok && resume != checkpoint.RunID {
 			free = append(free, checkpoint.RunID)
 		}
 	}
@@ -102,47 +108,108 @@ func freeCheckpoints(ctx context.Context, tx transaction, expired []expiredCheck
 func (s *Store) ApplyRetention(ctx context.Context, keep Retention) (Expired, error) {
 	keep = keep.withDefaults()
 	var expired Expired
-	err := s.inTx(ctx, func(tx transaction) error {
-		protected, err := protectedJobs(ctx, tx)
-		if err != nil {
-			return err
+	for _, step := range []func(context.Context, Retention, *Expired) error{s.pruneOldBlobs, s.dropOldCheckpoints, s.compactOldOutput} {
+		if err := step(ctx, keep, &expired); err != nil {
+			return expired, err
 		}
-		pruned, err := pruneBlobs(ctx, tx, s.now(), agedRuns{Age: keep.Blobs, ProtectedJobs: protected})
-		if err != nil {
-			return err
-		}
-		expired.ActivityEvents, expired.Patches, expired.Progress = pruned.ActivityEvents, pruned.Patches, pruned.Progress
-		checkpoints, err := expiredCheckpoints(ctx, tx, s.now(), keep.Checkpoints)
-		if err != nil {
-			return err
-		}
-		free, err := freeCheckpoints(ctx, tx, checkpoints)
-		if err != nil {
-			return err
-		}
-		expired.Checkpoints, err = deleteCheckpoints(ctx, tx, free)
-		return err
-	})
-	if err != nil {
-		return Expired{}, err
 	}
-	for {
-		var took int
-		var changed int64
+	return expired, nil
+}
+
+func (s *Store) pruneOldBlobs(ctx context.Context, keep Retention, expired *Expired) error {
+	before := s.now().Add(-keep.Blobs)
+	for after := ""; ; {
+		var page []string
+		var pruned prunedBlobs
 		err := s.inTx(ctx, func(tx transaction) error {
 			protected, err := protectedJobs(ctx, tx)
 			if err != nil {
 				return err
 			}
-			took, changed, err = compactOutput(ctx, tx, s.now(), agedRuns{Age: keep.Output, ProtectedJobs: protected}, runsPerCompaction)
+			if page, err = jobsToPrune(ctx, tx, before, protected, after, retentionPage); err != nil {
+				return err
+			}
+			free, err := lockUnprotected(ctx, tx, page)
+			if err != nil {
+				return err
+			}
+			pruned, err = pruneBlobs(ctx, tx, before, slices.Collect(maps.Keys(free)))
 			return err
 		})
 		if err != nil {
-			return expired, err
+			return err
 		}
-		expired.CompactedRuns += changed
-		if took < runsPerCompaction {
-			return expired, nil
+		expired.ActivityEvents += pruned.ActivityEvents
+		expired.Patches += pruned.Patches
+		expired.Progress += pruned.Progress
+		if len(page) < retentionPage {
+			return nil
 		}
+		after = page[len(page)-1]
+	}
+}
+
+func (s *Store) dropOldCheckpoints(ctx context.Context, keep Retention, expired *Expired) error {
+	before := s.now().Add(-keep.Checkpoints)
+	for after := ""; ; {
+		var page []jobRun
+		var dropped int64
+		err := s.inTx(ctx, func(tx transaction) error {
+			protected, err := protectedJobs(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if page, err = expiredCheckpoints(ctx, tx, before, protected, after, retentionPage); err != nil {
+				return err
+			}
+			free, err := freeCheckpoints(ctx, tx, page)
+			if err != nil {
+				return err
+			}
+			dropped, err = deleteCheckpoints(ctx, tx, free)
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		expired.Checkpoints += dropped
+		if len(page) < retentionPage {
+			return nil
+		}
+		after = page[len(page)-1].RunID
+	}
+}
+
+// One transaction compacts one run, because a run holds up to 32 MiB of output.
+func (s *Store) compactOldOutput(ctx context.Context, keep Retention, expired *Expired) error {
+	before := s.now().Add(-keep.Output)
+	var last endedRun
+	for {
+		var next endedRun
+		found, compacted := false, false
+		err := s.inTx(ctx, func(tx transaction) error {
+			protected, err := protectedJobs(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if next, found, err = nextRunToCompact(ctx, tx, before, protected, last); err != nil || !found {
+				return err
+			}
+			free, err := lockUnprotected(ctx, tx, []string{next.JobID})
+			if err != nil {
+				return err
+			}
+			if _, ok := free[next.JobID]; ok {
+				compacted, err = compactOutput(ctx, tx, next.RunID, keep.Output)
+			}
+			return err
+		})
+		if err != nil || !found {
+			return err
+		}
+		if compacted {
+			expired.CompactedRuns++
+		}
+		last = next
 	}
 }
