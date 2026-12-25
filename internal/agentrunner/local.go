@@ -246,35 +246,28 @@ func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string, crede
 }
 
 func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
-	failure := func(err error) runner.RunResult {
-		state := runner.StateFailed
-		if ctx.Err() != nil {
-			state = runner.StateCancelled
-		}
-		return runner.RunResult{State: state, Error: err.Error()}
-	}
 	if !runnerv1.ValidRunID(request.RunID) {
-		return failure(fmt.Errorf("invalid run ID %q", request.RunID))
+		return runner.Ended(ctx, fmt.Errorf("invalid run ID %q", request.RunID))
 	}
 	held, err := l.take(ctx)
 	if err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	defer l.giveBack(held)
 	// A crashed runner can leave a process of this user behind, or the
 	// last run one that outlived its clear.
 	if err := held.clear(); err != nil {
-		return failure(fmt.Errorf("step_users: %w", err))
+		return runner.Ended(ctx, fmt.Errorf("step_users: %w", err))
 	}
 	// The run's directory in runs/ comes first, so a runner that dies from
 	// here on finds the run when it starts again (RecoverLost).
 	owners, err := runner.NewOwnerRecord(l.config.DataDirectory, request.RunID)
 	if err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	root := l.workDirectory(request.RunID)
 	if err := os.MkdirAll(root, 0o700); err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	defer func() {
 		// Killed first, a process the run left behind cannot write into the
@@ -285,12 +278,12 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 	}()
 	credentials, err := l.openCredentials(request)
 	if err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	defer credentials.Close()
 	options, err := l.workspaceOptions(request, root, credentials)
 	if err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	warm := l.warm.Start(ctx, request, root, runner.WarmBuild{
 		Token:   credentials.Token,
@@ -303,13 +296,13 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 	})
 	workspace, err := runner.PrepareWorkspace(options)
 	if err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	if err := confine(held, root, &workspace); err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	if err := runner.Chown(root, held.user); err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	// The control plane knows nothing of the run of a check, and a test may have
 	// no control plane.
@@ -332,9 +325,6 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 // The setup gets none of the run's secrets, nothing of env and no login.
 func (l *Local) setup(ctx context.Context, held seat, owners *runner.OwnerRecord, root string, setup runnerv1.RunRequest) runner.RunResult {
 	defer func() { _ = held.clear() }()
-	failure := func(err error) runner.RunResult {
-		return runner.RunResult{State: runner.StateFailed, Error: err.Error()}
-	}
 	credentials := l.credentials.OpenWithout()
 	defer credentials.Close()
 	workspace, err := runner.PrepareWorkspace(runner.WorkspaceOptions{
@@ -346,19 +336,19 @@ func (l *Local) setup(ctx context.Context, held seat, owners *runner.OwnerRecord
 		Jidoka:      l.Jidoka,
 	})
 	if err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	if err := confine(held, root, &workspace); err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	// The setup's user owns what root holds, never root itself.
 	entries, err := os.ReadDir(root)
 	if err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	for _, entry := range entries {
 		if err := runner.Chown(filepath.Join(root, entry.Name()), held.user); err != nil {
-			return failure(err)
+			return runner.Ended(ctx, err)
 		}
 	}
 	workspace.Owners = owners

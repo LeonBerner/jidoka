@@ -68,7 +68,12 @@ func CheckTokenLasts(request runnerv1.RunRequest, timeout time.Duration, run str
 	return nil
 }
 
-func EndedState(ctx context.Context) State {
+// Ended is a run that stopped at err, before its steps could say how it ended.
+func Ended(ctx context.Context, err error) RunResult {
+	return RunResult{State: endedState(ctx), Error: err.Error()}
+}
+
+func endedState(ctx context.Context) State {
 	switch {
 	case errors.Is(ctx.Err(), context.Canceled):
 		return StateCancelled

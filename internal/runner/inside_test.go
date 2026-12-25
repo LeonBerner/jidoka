@@ -2,11 +2,13 @@ package runner
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 )
@@ -66,6 +68,16 @@ func TestRunInsideWithoutAnyGitHubTokenFails(t *testing.T) {
 	t.Setenv("GH_TOKEN", "")
 	result := RunInside(t.Context(), runnerv1.RunRequest{Repository: "owner/repo"}, t.TempDir(), t.TempDir(), t.TempDir())
 	if result.State != StateFailed || !strings.Contains(result.Error, "GH_TOKEN") {
+		t.Fatalf("result = %+v", result)
+	}
+}
+
+func TestRunInsideThatRunsOutOfTimeBeforeItsStepsTimesOut(t *testing.T) {
+	t.Setenv("GH_TOKEN", "")
+	ctx, cancel := context.WithDeadline(t.Context(), time.Now())
+	defer cancel()
+	result := RunInside(ctx, runnerv1.RunRequest{Repository: "owner/repo"}, t.TempDir(), t.TempDir(), t.TempDir())
+	if result.State != StateTimedOut || result.Error == "" {
 		t.Fatalf("result = %+v", result)
 	}
 }

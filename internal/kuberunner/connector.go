@@ -85,28 +85,25 @@ func objectName(prefix, value string) string {
 }
 
 func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
-	failure := func(err error) runner.RunResult {
-		return runner.RunResult{State: runner.EndedState(ctx), Error: err.Error()}
-	}
 	if !runnerv1.ValidRunID(request.RunID) {
-		return failure(fmt.Errorf("invalid run ID %q", request.RunID))
+		return runner.Ended(ctx, fmt.Errorf("invalid run ID %q", request.RunID))
 	}
 	if err := c.Config.Validate(); err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	if err := c.ready(ctx); err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	timeout := time.Duration(request.TimeoutMillis) * time.Millisecond
 	if err := runner.CheckTokenLasts(request, timeout, "a Kubernetes run"); err != nil {
-		return failure(err)
+		return runner.Ended(ctx, err)
 	}
 	registered, err := c.newRun(request, timeout)
 	if err == nil {
 		err = c.register(ctx, &registered)
 	}
 	if err != nil {
-		return failure(fmt.Errorf("register the run with the egress proxy: %w", err))
+		return runner.Ended(ctx, fmt.Errorf("register the run with the egress proxy: %w", err))
 	}
 	runContext, cancel := context.WithTimeout(ctx, timeout+setupAllowance)
 	defer cancel()
@@ -115,7 +112,7 @@ func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dat
 	pod.ResultKey = runner.NewResultKey()
 	result, err := c.runJob(runContext, name, pod, timeout, dataDirectory)
 	if err != nil {
-		result = runner.RunResult{State: runner.EndedState(runContext), Error: err.Error()}
+		result = runner.Ended(runContext, err)
 	}
 	var ended []string
 	if err := c.deleteJob(name); err != nil {
