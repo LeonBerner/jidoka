@@ -299,7 +299,7 @@ func TestATraceRowForARunThatIsGoneIsDropped(t *testing.T) {
 	store := jobstore.New(db)
 	exporter := &recordingExporter{}
 	e := engine.New(engine.Options{
-		Store: store, Runs: store, Snapshots: factory.NewStore(db, store), Traces: exporter,
+		Store: store, Snapshots: factory.NewStore(db, store), Traces: exporter,
 		Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
 	})
 	e.Store.SetTracing(true)

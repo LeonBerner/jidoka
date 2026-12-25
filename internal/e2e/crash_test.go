@@ -67,7 +67,7 @@ func (found outside) startPlaneProcess(t *testing.T, chosen options) *crashable 
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.system = &system{db: db, database: path, store: store, runs: store, remote: found.remote, output: found.output, github: found.github, log: &lockedBuffer{}, runnerLog: &lockedBuffer{}, address: address, token: token}
+	c.system = &system{db: db, database: path, store: store, remote: found.remote, output: found.output, github: found.github, log: &lockedBuffer{}, runnerLog: &lockedBuffer{}, address: address, token: token}
 	c.start(t)
 	t.Cleanup(func() {
 		c.stop()
@@ -190,7 +190,7 @@ func TestKillingTheControlPlaneLeavesItsWaitingJobsUnchanged(t *testing.T) {
 		if steps := c.read(t, "steps"); steps != "before\nafter\n" {
 			t.Fatalf("steps = %q", steps)
 		}
-		history, err := c.runs.ForJob(t.Context(), gated.ID)
+		history, err := c.store.RunsOf(t.Context(), gated.ID)
 		if err != nil || len(history) != 2 || history[0].Status != runs.Waiting || history[1].Status != runs.Succeeded {
 			t.Fatalf("runs = %+v, err = %v", history, err)
 		}
@@ -219,7 +219,7 @@ func TestKillingTheControlPlaneLeavesItsWaitingJobsUnchanged(t *testing.T) {
 		if mergedMessages != 1 {
 			t.Fatalf("the job says it merged %d times: %+v", mergedMessages, entries)
 		}
-		if history, err := c.runs.ForJob(t.Context(), checked.ID); err != nil || len(history) != 2 || history[1].Head == "" {
+		if history, err := c.store.RunsOf(t.Context(), checked.ID); err != nil || len(history) != 2 || history[1].Head == "" {
 			t.Fatalf("runs = %+v, err = %v; want the run that opened the pull request and its merge gate run", history, err)
 		}
 	})

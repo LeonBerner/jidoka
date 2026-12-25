@@ -81,7 +81,7 @@ func TestARunKeepsTheSnapshotItWasQueuedWith(t *testing.T) {
 	if err != nil || claim == nil || seen.FactorySnapshot != "hash-1" || claim.Run.FactorySnapshot != "hash-1" {
 		t.Fatalf("claim = %+v, seen = %+v, err = %v", claim, seen, err)
 	}
-	if run, err := store.Get(t.Context(), queued.ID); err != nil || run.FactorySnapshot != "hash-1" {
+	if run, err := store.Run(t.Context(), queued.ID); err != nil || run.FactorySnapshot != "hash-1" {
 		t.Fatalf("run = %+v, %v", run, err)
 	}
 }

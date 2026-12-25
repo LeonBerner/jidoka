@@ -33,7 +33,7 @@ func (i *Intake) StartCommit(ctx context.Context, job jobstore.Job) (string, err
 	if job.BaseSHA != "" {
 		return job.BaseSHA, nil
 	}
-	changes, err := i.Runs.ChangesByJob(ctx, []string{job.ID})
+	changes, err := i.Store.ChangesByJob(ctx, []string{job.ID})
 	return changes[job.ID].FirstBaseSHA, err
 }
 

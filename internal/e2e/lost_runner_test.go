@@ -82,7 +82,7 @@ func TestAKilledRunnerRecoversItsRunWhenItStartsAgain(t *testing.T) {
 	if took := time.Since(restarted); took > 2*time.Minute {
 		t.Errorf("the job ended %v after the runner started again, so it waited out the lease", took)
 	}
-	history, err := c.runs.ForJob(t.Context(), job.ID)
+	history, err := c.store.RunsOf(t.Context(), job.ID)
 	if err != nil || len(history) != 2 || history[0].Status != runs.Interrupted || history[1].Status != runs.Succeeded {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}

@@ -135,11 +135,11 @@ func (in *Insights) evalJobs(ctx context.Context, ids []string) (map[string]Eval
 	if err != nil {
 		return nil, err
 	}
-	ran, err := in.runs.RanByJob(ctx, ids, in.now())
+	ran, err := in.jobs.RanByJob(ctx, ids, in.now())
 	if err != nil {
 		return nil, err
 	}
-	changes, err := in.runs.ChangesByJob(ctx, ids)
+	changes, err := in.jobs.ChangesByJob(ctx, ids)
 	if err != nil {
 		return nil, err
 	}

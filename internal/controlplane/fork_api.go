@@ -65,7 +65,7 @@ func (v jobViews) comparedJobs(ctx context.Context, record jobstore.Job) ([]*jid
 	for index, each := range records {
 		ids[index] = each.ID
 	}
-	changes, err := v.runs.ChangesByJob(ctx, ids)
+	changes, err := v.store.ChangesByJob(ctx, ids)
 	if err != nil {
 		return nil, err
 	}

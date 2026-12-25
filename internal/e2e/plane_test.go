@@ -62,7 +62,6 @@ type process struct {
 	address  string
 	db       *database.DB
 	jobs     *jobstore.Store
-	runs     *jobstore.Store
 	people   *identity.Store
 	stop     context.CancelFunc
 	done     chan error
@@ -97,7 +96,7 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 		select {
 		case address := <-listening:
 			p.address = address.String()
-			p.db, p.jobs, p.runs, p.people, p.stop, p.done = db, stores.Jobs, stores.Runs, stores.Identity, stop, done
+			p.db, p.jobs, p.people, p.stop, p.done = db, stores.Jobs, stores.Identity, stop, done
 			return
 		case err := <-done:
 			stop()

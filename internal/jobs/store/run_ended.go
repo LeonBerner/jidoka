@@ -34,7 +34,7 @@ type AgentStage struct {
 	Agents         []runnerv1.Agent
 }
 
-func (s *Store) Ended(ctx context.Context, since time.Time) ([]EndedRun, error) {
+func (s *Store) EndedRuns(ctx context.Context, since time.Time) ([]EndedRun, error) {
 	rows, err := s.pool.ListEndedRuns(ctx, stamp(since))
 	if err != nil {
 		return nil, err

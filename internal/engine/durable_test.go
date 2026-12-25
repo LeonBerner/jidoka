@@ -33,7 +33,6 @@ func (d durableDatabase) engine(t *testing.T) *engine.Engine {
 	store := jobstore.New(db)
 	return engine.New(engine.Options{
 		Store:      store,
-		Runs:       store,
 		Snapshots:  factory.NewStore(db, store),
 		Fleet:      fleet.New(db, store),
 		PRInterval: 50 * time.Millisecond,
@@ -216,7 +215,7 @@ func TestADurableQueueTimesOutOnceAcrossARestart(t *testing.T) {
 	job := startDurableJob(t, d, "queued-briefly")
 	var run jobstore.Run
 	within(t, "the job's run to be queued", func() bool {
-		found, queued, err := e.Runs.QueuedFor(t.Context(), job.ID)
+		found, queued, err := e.Store.QueuedRunOf(t.Context(), job.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -232,7 +231,7 @@ func TestADurableQueueTimesOutOnceAcrossARestart(t *testing.T) {
 	time.Sleep(time.Until(deadline.Add(-2 * time.Second)))
 	lead(t, d)
 	reaches(t, e, job.ID, jobs.Failed)
-	ended, err := e.Runs.Get(t.Context(), run.ID)
+	ended, err := e.Store.Run(t.Context(), run.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -362,7 +361,7 @@ func TestADurableJobRetriesAFailedRunAfterItsBackoff(t *testing.T) {
 	failRun(t, e, retry)
 	reaches(t, e, job.ID, jobs.Failed)
 	ends(t, d, job.ID)
-	if history, err := e.Runs.ForJob(t.Context(), job.ID); err != nil || len(history) != 2 {
+	if history, err := e.Store.RunsOf(t.Context(), job.ID); err != nil || len(history) != 2 {
 		t.Fatalf("runs = %+v, err = %v; want the run and its one retry", history, err)
 	}
 }

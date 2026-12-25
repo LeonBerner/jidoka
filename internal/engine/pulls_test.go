@@ -117,7 +117,7 @@ func TestAMergedPRRecordsWhenItOpenedAndWhoReviewedIt(t *testing.T) {
 	if len(asked) != 1 || asked[0] != "owner/repo#42" {
 		t.Fatalf("reviews read for %v", asked)
 	}
-	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestAMergedPRCountsPeoplesReviewsBeforeTheMerge(t *testing.T) {
 	)
 	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: opened}
 	checkPRs(t, e)
-	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestAPRMergedByTheRunRecordsItsReviews(t *testing.T) {
 	newJob(t, e, jobstore.NewJob{})
 	request := assignRun(t, e)
 	complete(t, e, request.RunID, succeed("no_change", "Merged"))
-	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 	if reviewCalls != 1 {
 		t.Fatalf("reviewCalls = %d, want 1", reviewCalls)
 	}
-	stats, err := insights.New(e.Store, e.Runs).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -483,7 +483,7 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 				t.Fatalf("messages = %q, want one new summary message after %q", afterMsgs, beforeMsgs)
 			}
 
-			runList, err := e.Runs.ForJob(t.Context(), job.ID)
+			runList, err := e.Store.RunsOf(t.Context(), job.ID)
 			if err != nil || len(runList) != 2 || runList[1].Report == nil || runList[1].Report.Outcome != runnerv1.OutcomeNoChange {
 				t.Fatalf("runs = %+v, err = %v", runList, err)
 			}

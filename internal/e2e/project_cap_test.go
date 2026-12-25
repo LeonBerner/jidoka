@@ -41,7 +41,7 @@ func TestAProjectAtItsCapLeavesItsNextJobQueuedWhileAnotherProjectsJobRuns(t *te
 		if started(second)() {
 			t.Fatal("the second job started while its project's first job ran")
 		}
-		_, queued, err := s.runs.QueuedFor(t.Context(), second.Id)
+		_, queued, err := s.store.QueuedRunOf(t.Context(), second.Id)
 		if err != nil {
 			t.Fatal(err)
 		}

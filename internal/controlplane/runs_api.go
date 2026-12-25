@@ -24,7 +24,7 @@ const (
 
 type runAPI struct {
 	callers apicall.Callers
-	runs    *jobstore.Store
+	store   *jobstore.Store
 }
 
 func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jidokav1.ListRunEventsRequest]) (*connect.Response[jidokav1.ListRunEventsResponse], error) {
@@ -35,7 +35,7 @@ func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jido
 	if _, err := a.callers.ReadableRun(ctx, id); err != nil {
 		return nil, err
 	}
-	page, err := a.runs.RunEvents(ctx, id, after)
+	page, err := a.store.RunEvents(ctx, id, after)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -67,13 +67,13 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[jidok
 	if err != nil {
 		return nil, err
 	}
-	step, err := a.runs.StepAt(ctx, run.ID, after)
+	step, err := a.store.StepAt(ctx, run.ID, after)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
 	reader := outputReader{filter: strings.TrimSpace(msg.GetStep()), step: step, budget: budget, cursor: after}
 	for page := range maxOutputPages {
-		events, err := a.runs.RunEvents(ctx, run.ID, reader.cursor)
+		events, err := a.store.RunEvents(ctx, run.ID, reader.cursor)
 		if err != nil {
 			return nil, apicall.Error(err)
 		}
@@ -173,7 +173,7 @@ func (a runAPI) GetRunPatch(ctx context.Context, request *connect.Request[jidoka
 	if err != nil {
 		return nil, err
 	}
-	patch, err := a.runs.Patch(ctx, run.ID)
+	patch, err := a.store.RunPatch(ctx, run.ID)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}

@@ -157,7 +157,7 @@ func (e *Engine) runRequest(ctx context.Context, claim jobstore.Claim, claimed r
 	withTraceParents(claim.Job, claim.Run.ID, steps)
 	var checkpoint *runnerv1.Checkpoint
 	if claim.Run.ResumeFromStep != "" {
-		checkpoint, err = e.Runs.Checkpoint(ctx, claim.Run.CheckpointRunID)
+		checkpoint, err = e.Store.RunCheckpoint(ctx, claim.Run.CheckpointRunID)
 		if err != nil {
 			message := "Jidoka could not load the saved checkpoint for this run."
 			return nil, e.refuse(ctx, claim.Run.ID, message)

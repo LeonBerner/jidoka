@@ -60,7 +60,7 @@ func TestAProjectAtItsCapHoldsBackItsNextJobButNoOtherProjects(t *testing.T) {
 		t.Fatalf("the job that holds the place waits for %+v (err %v)", wait, err)
 	}
 
-	history, err := store.ForJob(t.Context(), first.ID)
+	history, err := store.RunsOf(t.Context(), first.ID)
 	if err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
@@ -80,7 +80,7 @@ func TestTheLaterRunsOfAJobThatHoldsAPlaceAreClaimedAtTheCap(t *testing.T) {
 		t.Fatalf("claimed %q, want %s", got, holder.ID)
 	}
 	waiting := queuedJob(t, store, "api:2", "owner/repo")
-	history, err := store.ForJob(t.Context(), holder.ID)
+	history, err := store.RunsOf(t.Context(), holder.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

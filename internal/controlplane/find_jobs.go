@@ -114,7 +114,7 @@ func (a jobAPI) mergedPRs(ctx context.Context, repo forge.RepoRef, commits []str
 }
 
 func (v jobViews) foundJob(ctx context.Context, record jobstore.Job) (*jidokav1.FoundJob, error) {
-	history, err := v.runs.ForJob(ctx, record.ID)
+	history, err := v.store.RunsOf(ctx, record.ID)
 	if err != nil {
 		return nil, err
 	}

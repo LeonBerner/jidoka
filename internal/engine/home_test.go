@@ -32,7 +32,7 @@ func withHome(e *engine.Engine) *forgetest.Forge {
 
 func homeOfRun(t *testing.T, e *engine.Engine, runID string) jobstore.Home {
 	t.Helper()
-	run, err := e.Runs.Get(t.Context(), runID)
+	run, err := e.Store.Run(t.Context(), runID)
 	if err != nil {
 		t.Fatal(err)
 	}

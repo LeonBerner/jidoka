@@ -12,7 +12,7 @@ import (
 // A merge gate run gets the review history too: its own review still gives the
 // only verdict the merge reads (ADR 0025).
 func (e *Engine) withReviewHistory(ctx context.Context, files map[string]string, jobID string) (map[string]string, error) {
-	byRun, err := e.Runs.Reviews(ctx, jobID)
+	byRun, err := e.Store.RunReviews(ctx, jobID)
 	if err != nil {
 		return nil, err
 	}

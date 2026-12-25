@@ -64,7 +64,7 @@ func TestAnApprovedGateRunsTheRestOfThePipeline(t *testing.T) {
 	if steps := s.read(t, "steps"); steps != "before\nafter\n" {
 		t.Fatalf("steps = %q", steps)
 	}
-	history, err := s.runs.ForJob(t.Context(), job.ID)
+	history, err := s.store.RunsOf(t.Context(), job.ID)
 	if err != nil || len(history) != 2 || history[0].Status != runs.Waiting || history[1].Status != runs.Succeeded || history[1].ResumeFromStep != "after" {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
@@ -79,7 +79,7 @@ func TestADeniedGateCancelsTheJob(t *testing.T) {
 	if denied.Gate == nil || denied.Gate.Decision != jobs.Denied {
 		t.Fatalf("gate = %+v", denied.Gate)
 	}
-	if history, err := s.runs.ForJob(t.Context(), job.ID); err != nil || len(history) != 1 {
+	if history, err := s.store.RunsOf(t.Context(), job.ID); err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
 }
@@ -143,7 +143,7 @@ steps:
 		t.Fatalf("SendBackGate = %v, %v", sent, err)
 	}
 	eventually(t, "the job to reach its gate again", func() bool {
-		history, err := s.runs.ForJob(t.Context(), job.ID)
+		history, err := s.store.RunsOf(t.Context(), job.ID)
 		return err == nil && len(history) == 2 && history[1].Status == runs.Waiting
 	})
 	s.waitForState(t, job.ID, jobs.Waiting)
@@ -207,7 +207,7 @@ steps:
 	// The step ends before the runner's next heartbeat would stop it.
 	writeFile(t, filepath.Join(output, "release"), "", 0o600)
 	eventually(t, "the run to end cancelled", func() bool {
-		history, err := s.runs.ForJob(t.Context(), job.ID)
+		history, err := s.store.RunsOf(t.Context(), job.ID)
 		return err == nil && len(history) == 1 && history[0].Status == runs.Cancelled
 	})
 }
@@ -226,7 +226,7 @@ steps:
 	}})
 	job := s.startJob(t, "api:flaky", "flaky")
 	s.waitForState(t, job.ID, jobs.Done)
-	history, err := s.runs.ForJob(t.Context(), job.ID)
+	history, err := s.store.RunsOf(t.Context(), job.ID)
 	if err != nil || len(history) != 2 || history[0].Status != runs.Failed || history[1].Status != runs.Succeeded {
 		t.Fatalf("runs = %+v, err = %v; want a failed run and its retry", history, err)
 	}

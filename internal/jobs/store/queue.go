@@ -28,7 +28,7 @@ type RunnerJob struct {
 }
 
 func (s *Store) RunningJobs(ctx context.Context) ([]RunnerJob, error) {
-	running, err := s.Running(ctx)
+	running, err := s.RunningRuns(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ type QueuedRun struct {
 func (s *Store) Queue(ctx context.Context, harnesses []string) ([]QueuedRun, error) {
 	var queue []QueuedRun
 	for offset := 0; ; offset += claimPage {
-		page, err := s.Queued(ctx, harnesses, claimPage, offset)
+		page, err := s.queuedRuns(ctx, harnesses, claimPage, offset)
 		if err != nil {
 			return nil, err
 		}

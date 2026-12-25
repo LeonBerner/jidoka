@@ -13,7 +13,7 @@ import (
 )
 
 // ErrNotFound means the run saved no patch.
-func (s *Store) Patch(ctx context.Context, runID string) ([]byte, error) {
+func (s *Store) RunPatch(ctx context.Context, runID string) ([]byte, error) {
 	body, err := s.pool.GetPatch(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -46,7 +46,7 @@ func checkpointOf(ctx context.Context, q queries, runID string) (*runnerv1.Check
 }
 
 // ErrNotFound means the run saved no checkpoint.
-func (s *Store) Checkpoint(ctx context.Context, runID string) (*runnerv1.Checkpoint, error) {
+func (s *Store) RunCheckpoint(ctx context.Context, runID string) (*runnerv1.Checkpoint, error) {
 	return checkpointOf(ctx, s.pool, runID)
 }
 

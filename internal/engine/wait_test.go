@@ -44,7 +44,7 @@ func waitingJob(t *testing.T, e *engine.Engine) string {
 
 func askFree(t *testing.T, e *engine.Engine, jobID string) bool {
 	t.Helper()
-	_, queued, err := e.Runs.QueuedFor(t.Context(), jobID)
+	_, queued, err := e.Store.QueuedRunOf(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func askFree(t *testing.T, e *engine.Engine, jobID string) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	running, err := e.Runs.Running(t.Context())
+	running, err := e.Store.RunningRuns(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func askFree(t *testing.T, e *engine.Engine, jobID string) bool {
 			t.Fatal(err)
 		}
 	}
-	_, still, err := e.Runs.QueuedFor(t.Context(), jobID)
+	_, still, err := e.Store.QueuedRunOf(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +195,7 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 			if got, want := fmt.Sprintf("%#v", wait.Reasons), fmt.Sprintf("%#v", test.want); got != want {
 				t.Fatalf("reasons = %s\nwant %s", got, want)
 			}
-			_, queued, err := e.Runs.QueuedFor(t.Context(), jobID)
+			_, queued, err := e.Store.QueuedRunOf(t.Context(), jobID)
 			if err != nil {
 				t.Fatal(err)
 			}

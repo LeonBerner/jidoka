@@ -28,10 +28,10 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	}
 	hide := connect.WithHandlerOptions(s.hideInternalErrors(), callCodes())
 	limit := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), hide)
-	mount(jidokav1connect.NewRunnerServiceHandler(runnerAPI{current: s.current, callers: s.callers, fleet: s.fleet, store: s.store, runs: s.runs, engine: s.engine, now: s.now, log: s.log}, limit))
+	mount(jidokav1connect.NewRunnerServiceHandler(runnerAPI{current: s.current, callers: s.callers, fleet: s.fleet, store: s.store, engine: s.engine, now: s.now, log: s.log}, limit))
 	mount(jidokav1connect.NewJobServiceHandler(s.jobAPI(), limit))
-	mount(jidokav1connect.NewRunServiceHandler(runAPI{callers: s.callers, runs: s.runs}, limit))
-	mount(jidokav1connect.NewAutomationServiceHandler(automationAPI{current: s.current, callers: s.callers, views: s.jobViews(), runs: s.runs, identity: s.identity, access: s.access, factoryStore: s.factoryStore, schedule: s.schedule, intake: s.intake, auditLog: s.auditLog}, limit))
+	mount(jidokav1connect.NewRunServiceHandler(runAPI{callers: s.callers, store: s.store}, limit))
+	mount(jidokav1connect.NewAutomationServiceHandler(automationAPI{current: s.current, callers: s.callers, views: s.jobViews(), store: s.store, identity: s.identity, access: s.access, factoryStore: s.factoryStore, schedule: s.schedule, intake: s.intake, auditLog: s.auditLog}, limit))
 	mount(jidokav1connect.NewPipelineServiceHandler(pipelineAPI{role: role, current: s.current, engine: s.engine, projects: s.projects, reload: s.Reload, log: s.log}, limit))
 	mount(jidokav1connect.NewAgentServiceHandler(agentAPI{current: s.current}, limit))
 	mount(jidokav1connect.NewIdentityServiceHandler(identityAPI{current: s.current, identity: s.identity, auditLog: s.auditLog, auth: s.auth, version: s.version}, limit))
@@ -40,11 +40,11 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount(jidokav1connect.NewSetupServiceHandler(setupAPI{connectedProjects: s.projects, reloadMu: &s.reloadMu, callers: s.callers, fleet: s.fleet, intake: s.intake, now: s.now}, limit))
 	mount(jidokav1connect.NewForgeServiceHandler(forgeAPI{reads: s.forgeReads(), auditLog: s.auditLog}, limit))
 	mount(jidokav1connect.NewInsightsServiceHandler(insightsAPI{callers: s.callers, insights: s.insights}, limit))
-	mount(jidokav1connect.NewEvalServiceHandler(evalAPI{role: role, current: s.current, callers: s.callers, runs: s.runs, insights: s.insights, engine: s.engine, intake: s.intake, auditLog: s.auditLog}, connect.WithReadMaxBytes(maxEvalRequestBytes), hide))
+	mount(jidokav1connect.NewEvalServiceHandler(evalAPI{role: role, current: s.current, callers: s.callers, store: s.store, insights: s.insights, engine: s.engine, intake: s.intake, auditLog: s.auditLog}, connect.WithReadMaxBytes(maxEvalRequestBytes), hide))
 }
 
 func (s *Server) jobViews() jobViews {
-	return jobViews{current: s.current, callers: s.callers, store: s.store, runs: s.runs, insights: s.insights, identity: s.identity, engine: s.engine}
+	return jobViews{current: s.current, callers: s.callers, store: s.store, insights: s.insights, identity: s.identity, engine: s.engine}
 }
 
 func (s *Server) jobAPI() jobAPI {
@@ -54,7 +54,7 @@ func (s *Server) jobAPI() jobAPI {
 	return jobAPI{
 		jobViews:     s.jobViews(),
 		actions:      engine.PersonActions{Access: access, Jobs: s.store, Factory: loaded, Signals: s.orchestrator},
-		merge:        engine.PersonMerge{Access: access, Jobs: s.store, Runs: s.runs, People: s.access, Forges: forges, Signals: s.orchestrator, Log: s.log},
+		merge:        engine.PersonMerge{Access: access, Jobs: s.store, Runs: s.store, People: s.access, Forges: forges, Signals: s.orchestrator, Log: s.log},
 		intake:       s.intake,
 		orchestrator: s.orchestrator,
 		feed:         s.feed,

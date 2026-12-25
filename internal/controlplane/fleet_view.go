@@ -47,7 +47,7 @@ func (a runnerAPI) fleetView(ctx context.Context) (fleetView, error) {
 		job.Agents = a.currentAgents(job.Pipeline, job.Step, job.Override)
 		jobs[job.Runner] = append(jobs[job.Runner], job)
 	}
-	queue, err := a.runs.QueueStats(ctx)
+	queue, err := a.store.QueueStats(ctx)
 	if err != nil {
 		return fleetView{}, err
 	}

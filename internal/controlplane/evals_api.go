@@ -31,7 +31,7 @@ type evalAPI struct {
 	role     Role
 	current  *current
 	callers  apicall.Callers
-	runs     *jobstore.Store
+	store    *jobstore.Store
 	insights *insights.Insights
 	engine   *engine.Engine
 	intake   *sources.Intake
@@ -118,7 +118,7 @@ func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.
 	if len(report.Rows) == 0 {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("there is no eval %q", name))
 	}
-	running, err := a.runs.RunningJobIDs(ctx)
+	running, err := a.store.RunningJobIDs(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}

@@ -222,7 +222,7 @@ func TestOnlyAnEvalJobsMergeGateRunKeepsItsHeldOutTests(t *testing.T) {
 	judged.Holdout = held
 	complete(t, e, gate.RunID, judged)
 
-	ran, err := e.Runs.RanByJob(t.Context(), []string{job.ID}, time.Now())
+	ran, err := e.Store.RanByJob(t.Context(), []string{job.ID}, time.Now())
 	if err != nil || len(ran[job.ID]) != 2 {
 		t.Fatalf("runs = %+v, err = %v", ran, err)
 	}
@@ -269,7 +269,7 @@ func TestAnEvalRunWithoutItsCandidateIsRefusedNotRunWithTheCurrentFactory(t *tes
 func TestAnEvalRunWaitsWhileItsCandidateCannotBeReadForAMoment(t *testing.T) {
 	db := databasetest.OpenSQLite(t)
 	store := jobstore.New(db)
-	e := engine.New(engine.Options{Store: store, Runs: store, Snapshots: factory.NewStore(db, store), Live: livetest.New(live.Settings{Factory: loadSources(t, sourcesWith(quickPipeline, "rules")), RunTimeout: time.Hour, Handle: "bot-one"})})
+	e := engine.New(engine.Options{Store: store, Snapshots: factory.NewStore(db, store), Live: livetest.New(live.Settings{Factory: loadSources(t, sourcesWith(quickPipeline, "rules")), RunTimeout: time.Hour, Handle: "bot-one"})})
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "candidate rules"))
 	if err != nil {
 		t.Fatal(err)

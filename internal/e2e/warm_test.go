@@ -24,7 +24,7 @@ func TestARunStartsFromTheWarmWorkspaceItsProjectsSetupLeft(t *testing.T) {
 
 	job := s.createJobRecord(t)
 	s.waitForState(t, job.ID, jobs.Done)
-	history, err := s.runs.ForJob(t.Context(), job.ID)
+	history, err := s.store.RunsOf(t.Context(), job.ID)
 	if err != nil || len(history) != 2 {
 		t.Fatalf("runs = %+v, err = %v; want the run that opened the pull request and its merge gate run", history, err)
 	}

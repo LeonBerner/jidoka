@@ -22,7 +22,7 @@ type Callers struct {
 		Repos(ctx context.Context) ([]string, error)
 	}
 	Runs interface {
-		Get(ctx context.Context, id string) (jobstore.Run, error)
+		Run(ctx context.Context, id string) (jobstore.Run, error)
 	}
 }
 
@@ -105,7 +105,7 @@ func (c Callers) CheckExisting(ctx context.Context, request access.Request) erro
 }
 
 func (c Callers) ReadableRun(ctx context.Context, id string) (jobstore.Run, error) {
-	run, err := c.Runs.Get(ctx, id)
+	run, err := c.Runs.Run(ctx, id)
 	if err != nil {
 		return jobstore.Run{}, LookupError("run", id, err)
 	}

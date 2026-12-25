@@ -42,7 +42,7 @@ func TestEveryAPIProcessStreamsEveryEventOfAJob(t *testing.T) {
 		streams[i] = stream
 	}
 	eventually(t, "the runner to start the held step", func() bool {
-		history, err := s.runs.ForJob(t.Context(), created.Id)
+		history, err := s.store.RunsOf(t.Context(), created.Id)
 		return err == nil && len(history) == 1 && history[0].StartedAt != nil
 	})
 	if err := os.WriteFile(release, nil, 0o600); err != nil {

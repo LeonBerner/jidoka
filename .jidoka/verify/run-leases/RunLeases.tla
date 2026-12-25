@@ -26,7 +26,7 @@ VARIABLES
     runner,      \* runs.runner: the runner the run was handed to
     leaseOut,    \* runs.lease_expires_at <= now
     cancelAsked, \* runs.cancel_requested_at is set
-    listed,      \* the runs a sweep listed (jobstore.Expired) and has not handled
+    listed,      \* the runs a sweep listed (ExpiredRuns) and has not handled
     job,         \* the job's state and Retried[RunnerLost]
     handedTo,    \* ghost: every runner each run was handed to
     turnStart,   \* ghost: the first run of the job's current turn
@@ -198,7 +198,7 @@ LeaseRunsOut(r) ==
                    handedTo, turnStart, swept, strayHeard>>
 
 (* The leader's sweep (Engine.ExpireLeases) lists the running runs whose   *)
-(* lease ran out (jobstore.Expired) outside any transaction, then handles  *)
+(* lease ran out (ExpiredRuns) outside any transaction, then handles       *)
 (* each one in a transaction of its own before it lists again.             *)
 SweepLists ==
     /\ listed = {}

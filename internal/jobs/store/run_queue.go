@@ -56,7 +56,7 @@ func enqueueRun(ctx context.Context, tx transaction, run newRun, now time.Time) 
 	return getRun(ctx, tx, id)
 }
 
-func (s *Store) Queued(ctx context.Context, harnesses []string, limit, offset int) ([]Run, error) {
+func (s *Store) queuedRuns(ctx context.Context, harnesses []string, limit, offset int) ([]Run, error) {
 	wanted := names(harnesses)
 	rows, err := s.pool.ListQueuedRuns(ctx, sqlitedb.ListQueuedRunsParams{
 		Status:     string(runs.Queued),
@@ -99,7 +99,7 @@ func claimQueuedRun(ctx context.Context, tx transaction, runID, runner string, l
 	return nil
 }
 
-func (s *Store) QueuedFor(ctx context.Context, jobID string) (Run, bool, error) {
+func (s *Store) QueuedRunOf(ctx context.Context, jobID string) (Run, bool, error) {
 	row, err := s.pool.GetQueuedRun(ctx, sqlitedb.GetQueuedRunParams{JobID: jobID, Status: string(runs.Queued)})
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, false, nil
@@ -137,7 +137,7 @@ func renewRun(ctx context.Context, tx transaction, runID string, leaseUntil time
 	return tx.RenewLease(ctx, sqlitedb.RenewLeaseParams{LeaseExpiresAt: stamp(leaseUntil), ID: runID})
 }
 
-func (s *Store) Expired(ctx context.Context) ([]Run, error) {
+func (s *Store) ExpiredRuns(ctx context.Context) ([]Run, error) {
 	rows, err := s.pool.ListExpiredRuns(ctx, sqlitedb.ListExpiredRunsParams{Status: string(runs.Running), Now: stamp(s.now())})
 	if err != nil {
 		return nil, err
@@ -225,7 +225,7 @@ type RunningRun struct {
 	Action        string
 }
 
-func (s *Store) Running(ctx context.Context) ([]RunningRun, error) {
+func (s *Store) RunningRuns(ctx context.Context) ([]RunningRun, error) {
 	rows, err := s.pool.ListRunning(ctx, string(runs.Running))
 	if err != nil {
 		return nil, err
@@ -259,7 +259,7 @@ func activeSnapshots(ctx context.Context, q queries) ([]string, error) {
 	return q.ListSnapshotsInUse(ctx, sqlitedb.ListSnapshotsInUseParams{Queued: string(runs.Queued), Running: string(runs.Running)})
 }
 
-func (s *Store) SetHome(ctx context.Context, runID string, home Home) error {
+func (s *Store) SetRunHome(ctx context.Context, runID string, home Home) error {
 	return s.pool.SetRunHome(ctx, sqlitedb.SetRunHomeParams{HomeRepo: home.Repo, HomeSha: home.SHA, ID: runID})
 }
 

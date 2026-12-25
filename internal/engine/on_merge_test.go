@@ -134,7 +134,6 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	env.forge.SetPull("owner/repo", env.pull)
 	env.eng = engine.New(engine.Options{
 		Store:     store,
-		Runs:      store,
 		PublicURL: "https://jidoka.example.com",
 		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
 			return intake.Trigger(ctx, req)
@@ -606,7 +605,6 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 
 		restarted := engine.New(engine.Options{
 			Store:     env.store,
-			Runs:      env.eng.Runs,
 			PublicURL: "https://jidoka.example.com",
 			Trigger:   baseTrigger,
 			Live:      livetest.New(live.Settings{Factory: factoryOf(env.eng), RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
@@ -720,7 +718,6 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 	const sha = "def1111111111111111111111111111111111111"
 	eng := engine.New(engine.Options{
 		Store: store,
-		Runs:  store,
 		Trigger: func(ctx context.Context, req jobstore.Trigger) (jobstore.Job, bool, error) {
 			tk, created, err := intake.Trigger(ctx, req)
 			if errors.Is(err, sources.ErrInvalidRequest) {

@@ -64,14 +64,14 @@ func (e *Engine) jobSpans(ctx context.Context, trace traces.TraceID, jobID strin
 }
 
 func (e *Engine) runSpans(ctx context.Context, trace traces.TraceID, runID string) ([]traces.Span, error) {
-	run, err := e.Runs.Get(ctx, runID)
+	run, err := e.Store.Run(ctx, runID)
 	if errors.Is(err, jobstore.ErrNotFound) {
 		return nil, fmt.Errorf("%w: %w", traces.ErrPermanent, err)
 	}
 	if err != nil {
 		return nil, err
 	}
-	stages, err := e.Runs.Stages(ctx, runID)
+	stages, err := e.Store.RunStages(ctx, runID)
 	if err != nil {
 		return nil, err
 	}

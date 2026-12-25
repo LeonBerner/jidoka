@@ -23,7 +23,7 @@ type automationAPI struct {
 	current      *current
 	callers      apicall.Callers
 	views        jobViews
-	runs         *jobstore.Store
+	store        *jobstore.Store
 	identity     *identity.Store
 	access       *access.Checker
 	factoryStore *factory.Store
@@ -272,7 +272,7 @@ func (a automationAPI) automationMessages(ctx context.Context) ([]*jidokav1.Auto
 	if err != nil {
 		return nil, err
 	}
-	running, err := a.runs.RunningJobIDs(ctx)
+	running, err := a.store.RunningJobIDs(ctx)
 	if err != nil {
 		return nil, err
 	}

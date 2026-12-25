@@ -37,7 +37,7 @@ func TestTheMergeGateRunsInAFreshRunAtThePullRequestsHead(t *testing.T) {
 		t.Fatalf("job = %v, want its pull request merged on the merge gate's approval", view)
 	}
 
-	history, err := s.runs.ForJob(t.Context(), created.Id)
+	history, err := s.store.RunsOf(t.Context(), created.Id)
 	if err != nil || len(history) != 2 {
 		t.Fatalf("runs = %+v, err = %v; want the run that opened the pull request and its merge gate run", history, err)
 	}

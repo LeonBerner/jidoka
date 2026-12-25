@@ -25,7 +25,7 @@ func TestLostLeaseInterruptsRunAndQueuesANewOne(t *testing.T) {
 	e.Clock = time.Now
 
 	expireLeases(t, e)
-	run, err := e.Runs.Get(t.Context(), lost.RunID)
+	run, err := e.Store.Run(t.Context(), lost.RunID)
 	if err != nil || run.Status != runs.Interrupted {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
@@ -55,7 +55,7 @@ func TestHeartbeatKeepsLease(t *testing.T) {
 		t.Fatal(err)
 	}
 	expireLeases(t, e)
-	run, _ := e.Runs.Get(t.Context(), request.RunID)
+	run, _ := e.Store.Run(t.Context(), request.RunID)
 	if run.Status != runs.Running {
 		t.Fatalf("status = %s", run.Status)
 	}
@@ -69,7 +69,7 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	}
 	store := jobstore.New(db)
 	pipelines := map[string]factory.Pipeline{"default": testPipeline()}
-	options := engine.Options{Store: store, Runs: store, Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: pipelines}, RunTimeout: time.Hour, Handle: "bot"})}
+	options := engine.Options{Store: store, Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: pipelines}, RunTimeout: time.Hour, Handle: "bot"})}
 	first := engine.New(options)
 	if _, _, err = store.CreateJob(t.Context(), jobstore.NewJob{Source: "api", Repo: "o/r", Title: "T", Body: "B", Agent: "default", CreatedBy: "a", SourceKey: "k"}); err != nil {
 		t.Fatal(err)
@@ -89,7 +89,7 @@ func TestLeasesSurviveControlPlaneRestart(t *testing.T) {
 	}
 	reopened := jobstore.New(reopenedDB)
 	defer reopenedDB.Close()
-	options.Store, options.Runs = reopened, reopened
+	options.Store = reopened
 	second := engine.New(options)
 	expireLeases(t, second)
 	if _, err = second.Heartbeat(t.Context(), request.RunID); err != nil {

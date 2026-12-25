@@ -61,7 +61,7 @@ func (g queueGauges) clear() {
 
 func (s *Server) runQueueGauges(ctx context.Context) {
 	defer s.gauges.clear()
-	if s.runs == nil || s.fleet == nil || s.store == nil {
+	if s.store == nil || s.fleet == nil {
 		return
 	}
 	interval := s.outside.intervals.Gauges
@@ -83,11 +83,11 @@ func (s *Server) runQueueGauges(ctx context.Context) {
 }
 
 func (s *Server) readQueueGauges(ctx context.Context) error {
-	queue, err := s.runs.QueueStats(ctx)
+	queue, err := s.store.QueueStats(ctx)
 	if err != nil {
 		return err
 	}
-	running, err := s.runs.Running(ctx)
+	running, err := s.store.RunningRuns(ctx)
 	if err != nil {
 		return err
 	}

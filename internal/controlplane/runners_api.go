@@ -24,7 +24,6 @@ type runnerAPI struct {
 	callers apicall.Callers
 	fleet   *fleet.Store
 	store   *jobstore.Store
-	runs    *jobstore.Store
 	engine  *engine.Engine
 	now     func() time.Time
 	log     io.Writer

@@ -73,11 +73,11 @@ echo '{"type":"result","subtype":"success","num_turns":1,"duration_ms":1,"total_
 	if !strings.Contains(string(environment), "MODEL_KEY=jidoka-placeholder-") {
 		t.Fatalf("the agent holds no placeholder:\n%s", environment)
 	}
-	history, err := s.runs.ForJob(t.Context(), job.ID)
+	history, err := s.store.RunsOf(t.Context(), job.ID)
 	if err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
-	page, err := s.runs.RunEvents(t.Context(), history[0].ID, 0)
+	page, err := s.store.RunEvents(t.Context(), history[0].ID, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

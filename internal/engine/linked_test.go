@@ -95,7 +95,6 @@ func newLinkedSetup(t *testing.T) *linkedSetup {
 	setup.restart = func() {
 		setup.eng = engine.New(engine.Options{
 			Store:     store,
-			Runs:      store,
 			Snapshots: setup.intake.FactoryStore,
 			Log:       testLog{t},
 			Clock:     func() time.Time { return *setup.clock },
@@ -294,7 +293,7 @@ func TestALinkedJobThatIsRefusedStartsNone(t *testing.T) {
 			if got.RetryAt != nil {
 				t.Fatalf("the job retries at %v", got.RetryAt)
 			}
-			runList, err := s.eng.Runs.ForJob(t.Context(), parent.ID)
+			runList, err := s.eng.Store.RunsOf(t.Context(), parent.ID)
 			if err != nil {
 				t.Fatal(err)
 			}

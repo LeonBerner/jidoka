@@ -37,7 +37,7 @@ func TestARunNoRunnerTookInTimeFailsItsJobAndTellsItsTracker(t *testing.T) {
 	if failed.State != jobs.Failed {
 		t.Fatalf("job = %s, want failed", failed.State)
 	}
-	if ended, err := store.Get(t.Context(), run.ID); err != nil || ended.Status != runs.Cancelled || ended.EndedAt == nil || !ended.EndedAt.Equal(now) {
+	if ended, err := store.Run(t.Context(), run.ID); err != nil || ended.Status != runs.Cancelled || ended.EndedAt == nil || !ended.EndedAt.Equal(now) {
 		t.Fatalf("run = %+v, err = %v", ended, err)
 	}
 	reason := "No runner took the run within its 30m queue timeout, because no online runner has label gpu."

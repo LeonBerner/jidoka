@@ -104,7 +104,7 @@ type Progress struct {
 	Action        string
 }
 
-func (s *Store) Progress(ctx context.Context, runID string) (Progress, error) {
+func (s *Store) RunProgress(ctx context.Context, runID string) (Progress, error) {
 	row, err := s.pool.GetProgress(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Progress{}, nil

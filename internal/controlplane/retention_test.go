@@ -55,7 +55,7 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 		if err != nil && planetest.CodeOf(err) != connect.CodeNotFound {
 			t.Fatal(err)
 		}
-		progress, progressErr := p.Stores.Runs.Progress(t.Context(), runID)
+		progress, progressErr := p.Stores.Jobs.RunProgress(t.Context(), runID)
 		if progressErr != nil {
 			t.Fatal(progressErr)
 		}

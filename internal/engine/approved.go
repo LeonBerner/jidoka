@@ -62,7 +62,7 @@ func (e *Engine) changedSinceGate(ctx context.Context, fac *factory.Factory, par
 	if !ok {
 		return nil, nil
 	}
-	checkpoint, err := e.Runs.Checkpoint(ctx, run.CheckpointRunID)
+	checkpoint, err := e.Store.RunCheckpoint(ctx, run.CheckpointRunID)
 	if errors.Is(err, jobstore.ErrNotFound) {
 		return &refusedTrigger{step: reported.Step, reason: "Jidoka no longer has the checkpoint this run resumed from, so it cannot tell whether a gate approved these jobs"}, nil
 	}

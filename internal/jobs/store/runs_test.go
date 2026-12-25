@@ -95,7 +95,7 @@ func TestAClaimTakesAQueuedRunOnce(t *testing.T) {
 	}
 
 	f.claim(run.ID, "runner-1")
-	claimed, err := f.store.Get(t.Context(), run.ID)
+	claimed, err := f.store.Run(t.Context(), run.ID)
 	if err != nil || claimed.Status != runs.Running || claimed.Runner != "runner-1" || claimed.StartedAt == nil || !claimed.StartedAt.Equal(f.now) {
 		t.Fatalf("claimed run = %+v, err = %v", claimed, err)
 	}
@@ -106,7 +106,7 @@ func TestAClaimTakesAQueuedRunOnce(t *testing.T) {
 	if !errors.Is(err, ErrContended) {
 		t.Fatalf("second claim = %v, want ErrContended", err)
 	}
-	if _, err := f.store.Get(t.Context(), "run_missing"); !errors.Is(err, ErrNotFound) {
+	if _, err := f.store.Run(t.Context(), "run_missing"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing run = %v, want ErrNotFound", err)
 	}
 }
@@ -118,11 +118,11 @@ func TestQueuedPagesTheOldestRunsForTheHarnessesAndNoOthers(t *testing.T) {
 	third := f.enqueue("job-3", "claude")
 	f.enqueue("job-4", "pi")
 
-	page, err := f.store.Queued(t.Context(), []string{"claude", "pi"}, 2, 0)
+	page, err := f.store.queuedRuns(t.Context(), []string{"claude", "pi"}, 2, 0)
 	if err != nil || len(page) != 2 || page[0].ID != first.ID || page[1].ID != third.ID {
 		t.Fatalf("first page = %+v, err = %v", page, err)
 	}
-	page, err = f.store.Queued(t.Context(), []string{"claude", "pi"}, 2, 2)
+	page, err = f.store.queuedRuns(t.Context(), []string{"claude", "pi"}, 2, 2)
 	if err != nil || len(page) != 1 || page[0].JobID != "job-4" {
 		t.Fatalf("second page = %+v, err = %v", page, err)
 	}
@@ -151,26 +151,26 @@ func TestFinishRecordsTheResultAndWhatTheRunSaved(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := f.store.Get(t.Context(), runID)
+	got, err := f.store.Run(t.Context(), runID)
 	if err != nil || got.Status != runs.Failed || got.FailedStep != "test" || got.EndedAt == nil || !got.Patch || !got.Checkpoint ||
 		got.Tokens == nil || *got.Tokens != 120 || got.Report == nil || got.Report.Summary != "Broke" {
 		t.Fatalf("run = %+v, err = %v", got, err)
 	}
-	if patch, err := f.store.Patch(t.Context(), runID); err != nil || string(patch) != "diff" {
+	if patch, err := f.store.RunPatch(t.Context(), runID); err != nil || string(patch) != "diff" {
 		t.Fatalf("patch = %q, err = %v", patch, err)
 	}
-	checkpoint, err := f.store.Checkpoint(t.Context(), runID)
+	checkpoint, err := f.store.RunCheckpoint(t.Context(), runID)
 	if err != nil || checkpoint.HeadSHA != "abc" || checkpoint.ControlFiles["a"] != "b" {
 		t.Fatalf("checkpoint = %+v, err = %v", checkpoint, err)
 	}
-	reviews, err := f.store.Reviews(t.Context(), "job-1")
+	reviews, err := f.store.RunReviews(t.Context(), "job-1")
 	if err != nil || len(reviews) != 1 || len(reviews[0]) != 1 || reviews[0][0].Summary != "Fine \x00." {
 		t.Fatalf("reviews = %+v, err = %v", reviews, err)
 	}
-	if reviews, err := f.store.Reviews(t.Context(), "job-2"); err != nil || len(reviews) != 0 {
+	if reviews, err := f.store.RunReviews(t.Context(), "job-2"); err != nil || len(reviews) != 0 {
 		t.Fatalf("another job's reviews = %+v, err = %v", reviews, err)
 	}
-	history, err := f.store.ForJob(t.Context(), "job-1")
+	history, err := f.store.RunsOf(t.Context(), "job-1")
 	if err != nil || len(history) != 1 || len(history[0].Stages) != 2 || history[0].Stages[0].Name != "checkout" || history[0].Stages[1].Name != "test" ||
 		!history[0].Stages[1].CostUnknown || len(history[0].Stages[1].Agents) != 1 {
 		t.Fatalf("history = %+v, err = %v", history, err)
@@ -197,7 +197,7 @@ func TestAStepKeepsWhenItStartedAndWhatItsAgentsDid(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	stages, err := f.store.Stages(t.Context(), runID)
+	stages, err := f.store.RunStages(t.Context(), runID)
 	if err != nil || len(stages) != 2 {
 		t.Fatalf("stages = %+v, err = %v", stages, err)
 	}
@@ -213,9 +213,9 @@ func TestAStepKeepsWhenItStartedAndWhatItsAgentsDid(t *testing.T) {
 		len(got[0].Tools) != 1 || got[0].Tools[0].Name != "Bash" || !got[0].Tools[0].Failed || got[0].ToolsDropped != 4 {
 		t.Errorf("agents = %+v, want what the runner reported", got)
 	}
-	history, err := f.store.ForJob(t.Context(), "job-trace")
+	history, err := f.store.RunsOf(t.Context(), "job-trace")
 	if err != nil || len(history) != 1 || !history[0].Stages[1].StartedAt.Equal(started) {
-		t.Errorf("ForJob stages = %+v, err = %v", history, err)
+		t.Errorf("RunsOf stages = %+v, err = %v", history, err)
 	}
 }
 
@@ -225,13 +225,13 @@ func TestARunThatSavedNothingHasNoPatchOrCheckpoint(t *testing.T) {
 	if err := f.finish(Completion{RunID: runID, Status: runs.Succeeded}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.store.Patch(t.Context(), runID); !errors.Is(err, ErrNotFound) {
+	if _, err := f.store.RunPatch(t.Context(), runID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("patch = %v, want ErrNotFound", err)
 	}
-	if _, err := f.store.Checkpoint(t.Context(), runID); !errors.Is(err, ErrNotFound) {
+	if _, err := f.store.RunCheckpoint(t.Context(), runID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("checkpoint = %v, want ErrNotFound", err)
 	}
-	if run, err := f.store.Get(t.Context(), runID); err != nil || run.Patch || run.Checkpoint {
+	if run, err := f.store.Run(t.Context(), runID); err != nil || run.Patch || run.Checkpoint {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
 }
@@ -322,17 +322,17 @@ func TestProgressFollowsTheStepAndTheActionItsAgentNamed(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	progress, err := f.store.Progress(ctx, runID)
+	progress, err := f.store.RunProgress(ctx, runID)
 	if err != nil || progress.Step != "work" || progress.Action != "Read go.mod" || progress.StepStartedAt == nil {
 		t.Fatalf("progress = %+v, err = %v", progress, err)
 	}
 	if _, err = f.store.IngestEvents(ctx, runID, []json.RawMessage{output(3, "st ./...\n")}); err != nil {
 		t.Fatal(err)
 	}
-	if progress, err = f.store.Progress(ctx, runID); err != nil || progress.Action != "Run go test ./..." {
+	if progress, err = f.store.RunProgress(ctx, runID); err != nil || progress.Action != "Run go test ./..." {
 		t.Fatalf("progress = %+v, err = %v", progress, err)
 	}
-	if none, err := f.store.Progress(ctx, "run_missing"); err != nil || none != (Progress{}) {
+	if none, err := f.store.RunProgress(ctx, "run_missing"); err != nil || none != (Progress{}) {
 		t.Fatalf("progress of a run that has none = %+v, err = %v", none, err)
 	}
 }
@@ -362,7 +362,7 @@ func TestEveryBatchOfOutputIsStoredWhateverItsBytes(t *testing.T) {
 					t.Fatalf("batch %d: cursor = %d, err = %v", i+1, cursor, err)
 				}
 			}
-			if progress, err := f.store.Progress(t.Context(), runID); err != nil || progress.Action != test.action {
+			if progress, err := f.store.RunProgress(t.Context(), runID); err != nil || progress.Action != test.action {
 				t.Fatalf("action = %q, err = %v, want %q", progress.Action, err, test.action)
 			}
 		})
@@ -375,7 +375,7 @@ func TestAStepNamedWithANULIsStoredWithoutIt(t *testing.T) {
 	if cursor, err := f.store.IngestEvents(t.Context(), runID, []json.RawMessage{event(1, "step.started", "name=wo\x00rk")}); err != nil || cursor != 1 {
 		t.Fatalf("cursor = %d, err = %v", cursor, err)
 	}
-	if progress, err := f.store.Progress(t.Context(), runID); err != nil || progress.Step != "work" {
+	if progress, err := f.store.RunProgress(t.Context(), runID); err != nil || progress.Step != "work" {
 		t.Fatalf("progress = %+v, err = %v", progress, err)
 	}
 }
@@ -411,7 +411,7 @@ func TestLeasesRenewAndExpire(t *testing.T) {
 		return renewRun(t.Context(), tx, runID, f.now.Add(30*time.Minute))
 	})
 	f.now = f.now.Add(20 * time.Minute)
-	if expired, err := f.store.Expired(t.Context()); err != nil || len(expired) != 0 {
+	if expired, err := f.store.ExpiredRuns(t.Context()); err != nil || len(expired) != 0 {
 		t.Fatalf("before the lease passes: expired = %v, err = %v", expired, err)
 	}
 	expire := func() error {
@@ -423,16 +423,16 @@ func TestLeasesRenewAndExpire(t *testing.T) {
 		t.Fatalf("expiring a run its runner renewed = %v, want %v", err, ErrNotActive)
 	}
 	f.now = f.now.Add(15 * time.Minute)
-	if expired, err := f.store.Expired(t.Context()); err != nil || len(expired) != 1 || expired[0].ID != runID || expired[0].JobID != "job-1" {
+	if expired, err := f.store.ExpiredRuns(t.Context()); err != nil || len(expired) != 1 || expired[0].ID != runID || expired[0].JobID != "job-1" {
 		t.Fatalf("after the lease passes: expired = %v, err = %v", expired, err)
 	}
 	if err := expire(); err != nil {
 		t.Fatal(err)
 	}
-	if run, err := f.store.Get(t.Context(), runID); err != nil || run.Status != runs.Interrupted || run.EndedAt == nil {
+	if run, err := f.store.Run(t.Context(), runID); err != nil || run.Status != runs.Interrupted || run.EndedAt == nil {
 		t.Fatalf("run = %+v, err = %v", run, err)
 	}
-	if expired, err := f.store.Expired(t.Context()); err != nil || len(expired) != 0 {
+	if expired, err := f.store.ExpiredRuns(t.Context()); err != nil || len(expired) != 0 {
 		t.Fatalf("after the run ended: expired = %v, err = %v", expired, err)
 	}
 }
@@ -444,15 +444,15 @@ func TestStoppingAJobCancelsQueuedRunsAndAsksARunningOneToStop(t *testing.T) {
 	// A second active agent run for one job is refused, so the queued run
 	// belongs to another job.
 	f.tx(func(tx transaction) error { return stopRuns(t.Context(), tx, "job-1", f.now) })
-	if run, _ := f.store.Get(t.Context(), running); run.Status != runs.Running || !run.CancelRequested {
+	if run, _ := f.store.Run(t.Context(), running); run.Status != runs.Running || !run.CancelRequested {
 		t.Fatalf("running run = %+v, want running and cancel requested", run)
 	}
-	if run, _ := f.store.Get(t.Context(), other.ID); run.Status != runs.Queued || run.CancelRequested {
+	if run, _ := f.store.Run(t.Context(), other.ID); run.Status != runs.Queued || run.CancelRequested {
 		t.Fatalf("run of another job = %+v, want untouched", run)
 	}
 
 	f.tx(func(tx transaction) error { return stopRuns(t.Context(), tx, "job-2", f.now) })
-	if run, _ := f.store.Get(t.Context(), other.ID); run.Status != runs.Cancelled || run.EndedAt == nil {
+	if run, _ := f.store.Run(t.Context(), other.ID); run.Status != runs.Cancelled || run.EndedAt == nil {
 		t.Fatalf("queued run = %+v, want cancelled", run)
 	}
 }
@@ -556,7 +556,7 @@ func TestDropCheckpointsKeepsTheOneNamed(t *testing.T) {
 		t.Fatal(err)
 	}
 	has := func(id string) bool {
-		_, err := f.store.Checkpoint(t.Context(), id)
+		_, err := f.store.RunCheckpoint(t.Context(), id)
 		return err == nil
 	}
 	f.tx(func(tx transaction) error { return dropCheckpoints(t.Context(), tx, "job-1", ids[2]) })
@@ -590,7 +590,7 @@ func TestDeleteForJobRemovesItsRunsAndWhatTheySaved(t *testing.T) {
 			t.Fatalf("%s still has %d rows of the deleted job, err = %v", table, n, err)
 		}
 	}
-	if history, err := f.store.ForJob(t.Context(), "job-2"); err != nil || len(history) != 1 {
+	if history, err := f.store.RunsOf(t.Context(), "job-2"); err != nil || len(history) != 1 {
 		t.Fatalf("another job's runs = %+v, err = %v", history, err)
 	}
 }
@@ -679,7 +679,7 @@ func TestPruningKeepsProtectedJobsRunningJobsAndNamedCheckpoints(t *testing.T) {
 			t.Errorf("%s: checkpoints = %d, want %d", check.name, got, check.cp)
 		}
 	}
-	if history, err := f.store.ForJob(ctx, "free"); err != nil || len(history) != 1 {
+	if history, err := f.store.RunsOf(ctx, "free"); err != nil || len(history) != 1 {
 		t.Fatalf("the run of a pruned job stays: %+v, err = %v", history, err)
 	}
 }
@@ -699,7 +699,7 @@ func TestTheQueueAndTheRunsARunnerHolds(t *testing.T) {
 	if err != nil || queue.Waiting != 2 || queue.Oldest == nil || !queue.Oldest.Equal(later) {
 		t.Fatalf("queue = %+v, err = %v", queue, err)
 	}
-	running, err := f.store.Running(ctx)
+	running, err := f.store.RunningRuns(ctx)
 	if err != nil || len(running) != 1 || running[0].Runner != "runner-1" || running[0].JobID != "job-1" || running[0].Kind != KindAgent || running[0].StartedAt.IsZero() {
 		t.Fatalf("running = %+v, err = %v", running, err)
 	}
@@ -772,11 +772,11 @@ func TestFirstHomeIsTheOldestRunsThatHadOne(t *testing.T) {
 	for _, commit := range []string{"", "first", "second"} {
 		id := f.running("job-1", "runner-1")
 		if commit != "" {
-			if err := f.store.SetHome(t.Context(), id, Home{Repo: "owner/home", SHA: commit}); err != nil {
+			if err := f.store.SetRunHome(t.Context(), id, Home{Repo: "owner/home", SHA: commit}); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if run, err := f.store.Get(t.Context(), id); err != nil || run.Home.SHA != commit {
+		if run, err := f.store.Run(t.Context(), id); err != nil || run.Home.SHA != commit {
 			t.Fatalf("run = %+v, err = %v", run, err)
 		}
 		if err := f.finish(Completion{RunID: id, Status: runs.Failed}); err != nil {

@@ -48,7 +48,7 @@ func (e *Engine) homeForRun(ctx context.Context, job jobstore.Job, run jobstore.
 	commit := ""
 	if job.Eval {
 		// A later commit could describe the change the eval job is to make.
-		original, err := e.Runs.FirstHome(ctx, job.ReplayOf)
+		original, err := e.Store.FirstHome(ctx, job.ReplayOf)
 		if err != nil {
 			return nil, "Jidoka could not read which commit of the home repository the original job had."
 		}
@@ -68,7 +68,7 @@ func (e *Engine) homeForRun(ctx context.Context, job jobstore.Job, run jobstore.
 		return nil, jobs.Sentence(fmt.Sprintf("Jidoka could not read %s, the home repository of %s: %v", home, job.Repo, err))
 	}
 	read.Home = true
-	if err := e.Runs.SetHome(ctx, run.ID, jobstore.Home{Repo: home, SHA: read.Commit}); err != nil {
+	if err := e.Store.SetRunHome(ctx, run.ID, jobstore.Home{Repo: home, SHA: read.Commit}); err != nil {
 		return nil, "Jidoka could not record which commit of the home repository the run gets."
 	}
 	return &read, ""

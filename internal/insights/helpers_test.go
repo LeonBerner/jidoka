@@ -20,7 +20,7 @@ func openStore(t *testing.T) fixture {
 	t.Helper()
 	db := databasetest.Open(t)
 	store := jobstore.New(db)
-	return fixture{Store: store, insights: New(store, store), db: db}
+	return fixture{Store: store, insights: New(store), db: db}
 }
 
 func (f fixture) SetClock(now func() time.Time) {

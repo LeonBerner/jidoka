@@ -39,7 +39,7 @@ func TestStepsRunInOrderInOneWorkspace(t *testing.T) {
 	s, job := startSteps(t, "test -f built.txt && echo tested > tested.txt")
 	s.waitForState(t, job.ID, jobs.Done)
 
-	history, err := s.runs.ForJob(t.Context(), job.ID)
+	history, err := s.store.RunsOf(t.Context(), job.ID)
 	if err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}
@@ -68,7 +68,7 @@ func TestAFailedStepEndsTheRun(t *testing.T) {
 	s, job := startSteps(t, "echo the tests failed >&2; exit 3")
 	s.waitForState(t, job.ID, jobs.Failed)
 
-	history, err := s.runs.ForJob(t.Context(), job.ID)
+	history, err := s.store.RunsOf(t.Context(), job.ID)
 	if err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v", history, err)
 	}

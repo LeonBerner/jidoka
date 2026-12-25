@@ -144,7 +144,7 @@ func (e *Engine) stopIfRefused(ctx context.Context, runID string) (bool, error) 
 	if e.Access == nil {
 		return false, nil
 	}
-	run, err := e.Runs.Get(ctx, runID)
+	run, err := e.Store.Run(ctx, runID)
 	if err != nil {
 		return false, err
 	}
