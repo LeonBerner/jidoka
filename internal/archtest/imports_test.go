@@ -45,6 +45,7 @@ var controlPlane = []string{
 	"internal/runs",
 	"internal/runs/store/...",
 	"internal/controlplane/...",
+	"internal/apicall",
 	"internal/engine/...",
 	"internal/database/...",
 	"internal/identity/...",
@@ -194,13 +195,18 @@ var rules = []rule{
 		why:     "traces turn facts into spans and know no module: the control plane reads the stores and hands the facts to it",
 	},
 	{
+		from:    []string{"internal/apicall"},
+		mayOnly: []string{"internal/engine", "internal/factory", "internal/fleet", "internal/identity", "internal/jobs", "internal/jobs/access", "internal/jobs/store", "internal/runs/store", "internal/sources"},
+		why:     "a handler of a feature uses it and may not import the server, so it knows the errors and the access rules of the core, and no handler",
+	},
+	{
 		from:    controlPlane,
 		mustNot: append([]string{runnerSDK + "/..."}, runnerSide...),
 		why:     "the control plane shares only the shared kernel with runners",
 	},
 	{
 		from:    []string{"internal/engine/...", "internal/sources/...", "internal/factory/...", "internal/triggers/..."},
-		mustNot: []string{"internal/controlplane/..."},
+		mustNot: []string{"internal/controlplane/...", "internal/apicall"},
 		why:     "the domain does not depend on its transport",
 	},
 	{

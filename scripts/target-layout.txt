@@ -93,6 +93,8 @@ step internal/cli/home.go
 step internal/cli/ship.go
 step internal/cli/environment.go
 
+apicall internal/apicall/*
+
 server internal/controlplane/*
 server internal/identity/*
 server internal/fleet/*

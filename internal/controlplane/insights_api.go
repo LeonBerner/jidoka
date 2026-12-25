@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/insights"
 )
 
@@ -27,13 +28,13 @@ func (a insightsAPI) GetStats(ctx context.Context, request *connect.Request[jido
 	if days < 1 || days > maxStatsDays {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("days must be a whole number from 1 to 90"))
 	}
-	readable, err := a.server.readableJobRepos(ctx, "")
+	readable, err := a.server.callers.ReadableJobRepos(ctx, "")
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	stats, err := a.server.insights.Stats(ctx, days, strings.TrimSpace(request.Msg.Repository), readable)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(statsMessage(stats)), nil
 }
@@ -43,13 +44,13 @@ func (a insightsAPI) GetLedger(ctx context.Context, request *connect.Request[jid
 	if request.Msg.Since != nil {
 		since = request.Msg.Since.AsTime()
 	}
-	readable, err := a.server.readableJobRepos(ctx, request.Msg.Repository)
+	readable, err := a.server.callers.ReadableJobRepos(ctx, request.Msg.Repository)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	ledger, err := a.server.insights.Ledger(ctx, readable.In(request.Msg.Repository), since)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(&jidokav1.GetLedgerResponse{
 		MergedPullRequests:              int32(ledger.MergedPRs),

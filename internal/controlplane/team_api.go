@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -12,19 +13,12 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
 )
 
 type teamAPI struct{ server *Server }
-
-func actor(ctx context.Context) (id, name string) {
-	caller, _ := principalFromContext(ctx)
-	if caller.UserID != "" {
-		return caller.UserID, caller.Name
-	}
-	return caller.TokenID, caller.Name
-}
 
 func (s *Server) inviteURL(secret string) string {
 	path := "/#/invite#" + secret
@@ -86,7 +80,7 @@ func inviteMessage(invite identity.Invite) *jidokav1.Invite {
 func (a teamAPI) ListMembers(ctx context.Context, _ *connect.Request[jidokav1.ListMembersRequest]) (*connect.Response[jidokav1.ListMembersResponse], error) {
 	users, err := a.server.identity.ListUsers(ctx)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	response := &jidokav1.ListMembersResponse{LinkableHosts: linkableHosts(a.server.state().live.Forges)}
 	for _, user := range users {
@@ -114,17 +108,17 @@ func (a teamAPI) UpdateMember(ctx context.Context, request *connect.Request[jido
 	case errors.Is(err, identity.ErrNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("member not found"))
 	case err != nil:
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	if role != nil {
-		a.server.auditAPI(ctx, request, "member.role_changed", updated.ID, slog.String("role", updated.Role))
+		a.server.auditLog.Succeeded(ctx, request, "member.role_changed", updated.ID, slog.String("role", updated.Role))
 	}
 	if msg.Disabled != nil {
 		action := "member.enabled"
 		if *msg.Disabled {
 			action = "member.disabled"
 		}
-		a.server.auditAPI(ctx, request, action, updated.ID)
+		a.server.auditLog.Succeeded(ctx, request, action, updated.ID)
 	}
 	return connect.NewResponse(&jidokav1.UpdateMemberResponse{Member: memberMessage(updated)}), nil
 }
@@ -132,7 +126,7 @@ func (a teamAPI) UpdateMember(ctx context.Context, request *connect.Request[jido
 func (a teamAPI) ListInvites(ctx context.Context, _ *connect.Request[jidokav1.ListInvitesRequest]) (*connect.Response[jidokav1.ListInvitesResponse], error) {
 	invites, err := a.server.identity.ListPendingInvites(ctx)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	response := &jidokav1.ListInvitesResponse{}
 	for _, invite := range invites {
@@ -148,10 +142,8 @@ func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[jido
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("role must be admin, member, or viewer"))
 	}
-	createdBy, name := actor(ctx)
-	if createdBy == "" {
-		createdBy = name
-	}
+	caller, _ := apicall.CallerFrom(ctx)
+	createdBy := cmp.Or(caller.ID(), caller.Name)
 	// An invite is for the account that has the login now, by its ID.
 	var account identity.GitHubAccount
 	if strings.TrimSpace(msg.GithubLogin) != "" {
@@ -175,7 +167,7 @@ func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[jido
 	if invite.GitHubLogin == "" {
 		target = invite.Email
 	}
-	s.auditAPI(ctx, request, "invite.created", invite.ID, slog.String("role", invite.Role), slog.String("invite_target", target))
+	s.auditLog.Succeeded(ctx, request, "invite.created", invite.ID, slog.String("role", invite.Role), slog.String("invite_target", target))
 	reply := connect.NewResponse(&jidokav1.CreateInviteResponse{Invite: inviteMessage(invite), InviteUrl: s.inviteURL(secret)})
 	return reply, nil
 }
@@ -187,9 +179,9 @@ func (a teamAPI) RegenerateInvite(ctx context.Context, request *connect.Request[
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("invite not found"))
 	}
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
-	s.auditAPI(ctx, request, "invite.regenerated", invite.ID)
+	s.auditLog.Succeeded(ctx, request, "invite.regenerated", invite.ID)
 	reply := connect.NewResponse(&jidokav1.RegenerateInviteResponse{Invite: inviteMessage(invite), InviteUrl: s.inviteURL(secret)})
 	return reply, nil
 }
@@ -200,9 +192,9 @@ func (a teamAPI) RevokeInvite(ctx context.Context, request *connect.Request[jido
 	if err := s.identity.RevokeInvite(ctx, id); errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("invite not found"))
 	} else if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
-	s.auditAPI(ctx, request, "invite.revoked", id)
+	s.auditLog.Succeeded(ctx, request, "invite.revoked", id)
 	return connect.NewResponse(&jidokav1.RevokeInviteResponse{}), nil
 }
 
@@ -230,9 +222,9 @@ func (a teamAPI) LinkForgeAccount(ctx context.Context, request *connect.Request[
 	case errors.Is(err, identity.ErrAccountTaken):
 		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("another member is linked to %s on %s", found.Login, msg.Host))
 	case err != nil:
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
-	s.auditAPI(ctx, request, "member.account_linked", linked.ID, slog.String("host", msg.Host), slog.String("account_id", found.ID), slog.String("login", found.Login))
+	s.auditLog.Succeeded(ctx, request, "member.account_linked", linked.ID, slog.String("host", msg.Host), slog.String("account_id", found.ID), slog.String("login", found.Login))
 	return connect.NewResponse(&jidokav1.LinkForgeAccountResponse{Member: memberMessage(linked)}), nil
 }
 
@@ -245,8 +237,8 @@ func (a teamAPI) UnlinkForgeAccount(ctx context.Context, request *connect.Reques
 	case errors.Is(err, identity.ErrNotFound):
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("the member has no account on %q", msg.Host))
 	case err != nil:
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
-	s.auditAPI(ctx, request, "member.account_unlinked", unlinked.ID, slog.String("host", msg.Host))
+	s.auditLog.Succeeded(ctx, request, "member.account_unlinked", unlinked.ID, slog.String("host", msg.Host))
 	return connect.NewResponse(&jidokav1.UnlinkForgeAccountResponse{Member: memberMessage(unlinked)}), nil
 }

@@ -3,7 +3,6 @@ package controlplane
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -16,15 +15,8 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fleet"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
 func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
@@ -52,7 +44,7 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 // method, never open one.
 func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r = r.WithContext(context.WithValue(r.Context(), viaTLSKey{}, r.TLS != nil))
+		r = r.WithContext(apicall.WithTLS(r.Context(), r.TLS != nil))
 		method, ok := contractMethod(r.URL.Path)
 		if !ok || !role.serves(method) {
 			http.NotFound(w, r)
@@ -99,7 +91,7 @@ func (s *Server) authorized(method protoreflect.MethodDescriptor, next http.Hand
 			writeConnectError(w, status, err)
 			return
 		}
-		ctx := context.WithValue(withPrincipal(r.Context(), p), requestKey{}, r)
+		ctx := apicall.WithRequest(withPrincipal(r.Context(), p), r)
 		if method.IsStreamingServer() {
 			// A stream outlives the check that opened it, so it checks again before each
 			// message.
@@ -174,34 +166,3 @@ func writeConnectError(w http.ResponseWriter, status int, err error) {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{"code": code.String(), "message": err.Error()})
 }
-
-func apiError(err error) error {
-	var coded *connect.Error
-	switch {
-	case errors.As(err, &coded):
-		return err
-	case access.Permanent(err):
-		return connect.NewError(connect.CodePermissionDenied, err)
-	case access.Refused(err) != nil, errors.As(err, new(*engine.BranchUnreadError)):
-		return connect.NewError(connect.CodeUnavailable, err)
-	case errors.Is(err, jobstore.ErrNotFound), errors.Is(err, runstore.ErrNotFound), errors.Is(err, identity.ErrNotFound), errors.Is(err, fleet.ErrNotFound), errors.Is(err, factory.ErrNotFound):
-		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, identity.ErrLastAdmin):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, sources.ErrInvalidRequest), errors.Is(err, jobs.ErrNoCheckpoint), errors.Is(err, jobs.ErrNoHeldPush), errors.Is(err, jobstore.ErrInvalidResumeStep), errors.Is(err, jobstore.ErrInvalidBudget):
-		return connect.NewError(connect.CodeInvalidArgument, err)
-	case errors.Is(err, runstore.ErrNotActive), errors.Is(err, fleet.ErrRunnerBusy), errors.Is(err, fleet.ErrRunnerOnline),
-		errors.Is(err, jobs.ErrEnded), errors.Is(err, jobs.ErrStillWorking), errors.Is(err, jobs.ErrIssueTaken), errors.Is(err, jobs.ErrNotWaiting), errors.Is(err, jobs.ErrNotItsPR), errors.Is(err, errGateUnresumable), errors.Is(err, sources.ErrCannotFork):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	return connect.NewError(connect.CodeInternal, err)
-}
-
-func lookupError(kind, id string, err error) error {
-	if errors.Is(err, jobstore.ErrNotFound) || errors.Is(err, runstore.ErrNotFound) {
-		return connect.NewError(connect.CodeNotFound, fmt.Errorf("%s %q not found", kind, id))
-	}
-	return apiError(err)
-}
-
-type viaTLSKey struct{}

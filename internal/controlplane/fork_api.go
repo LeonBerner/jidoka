@@ -7,20 +7,21 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
 func (a jobAPI) ForkJob(ctx context.Context, request *connect.Request[jidokav1.ForkJobRequest]) (*connect.Response[jidokav1.ForkJobResponse], error) {
 	s, msg := a.server, request.Msg
-	caller, _ := principalFromContext(ctx)
-	actsFor, err := s.actsFor(ctx)
+	caller, _ := apicall.CallerFrom(ctx)
+	actsFor, err := s.callers.ActsFor(ctx)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
-	original, err := s.writableJob(ctx, msg.GetJobId(), actsFor, "fork a job")
+	original, err := s.callers.WritableJob(ctx, msg.GetJobId(), actsFor, "fork a job")
 	if err != nil {
-		return nil, lookupError("job", msg.GetJobId(), err)
+		return nil, apicall.LookupError("job", msg.GetJobId(), err)
 	}
 	record, created, err := s.intake.Fork(ctx, sources.ForkRequest{
 		Key:      msg.GetKey(),
@@ -31,14 +32,14 @@ func (a jobAPI) ForkJob(ctx context.Context, request *connect.Request[jidokav1.F
 		ActsFor:  actsFor,
 	}, caller.Name)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	if created {
-		s.auditAPI(ctx, request, "job.forked", record.ID)
+		s.auditLog.Succeeded(ctx, request, "job.forked", record.ID)
 	}
 	job, err := s.jobFor(ctx, record)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(&jidokav1.ForkJobResponse{Job: job, Created: created}), nil
 }

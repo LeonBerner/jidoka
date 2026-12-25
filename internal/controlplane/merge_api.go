@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
@@ -18,20 +19,20 @@ import (
 
 func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[jidokav1.MergePullRequestRequest]) (*connect.Response[jidokav1.MergePullRequestResponse], error) {
 	s := a.server
-	caller, _ := principalFromContext(ctx)
+	caller, _ := apicall.CallerFrom(ctx)
 	id := request.Msg.GetJobId()
-	actsFor, err := s.actsFor(ctx)
+	actsFor, err := s.callers.ActsFor(ctx)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	record, err := s.mergePullRequest(ctx, id, caller.Name, actsFor)
 	if err != nil {
-		return nil, lookupError("job", id, err)
+		return nil, apicall.LookupError("job", id, err)
 	}
-	s.auditAPI(ctx, request, "job.merged", record.ID, slog.Int("pull_request", record.PRNumber))
+	s.auditLog.Succeeded(ctx, request, "job.merged", record.ID, slog.Int("pull_request", record.PRNumber))
 	job, err := s.jobFor(ctx, record)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(&jidokav1.MergePullRequestResponse{Job: job}), nil
 }
@@ -43,7 +44,7 @@ func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[j
 // The job's workflow sees the merge and ends the job. It keeps nothing between
 // calls, so any api replica answers it (ADR 0018).
 func (s *Server) mergePullRequest(ctx context.Context, id, by string, actsFor jobs.ActsFor) (jobstore.Job, error) {
-	job, err := s.writableJob(ctx, id, actsFor, "merge a pull request")
+	job, err := s.callers.WritableJob(ctx, id, actsFor, "merge a pull request")
 	if err != nil {
 		return jobstore.Job{}, err
 	}

@@ -2,7 +2,6 @@ package controlplane
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +17,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/insights"
@@ -33,13 +33,13 @@ type jobAPI struct{ server *Server }
 
 func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1.CreateJobRequest]) (*connect.Response[jidokav1.CreateJobResponse], error) {
 	s, msg := a.server, request.Msg
-	caller, _ := principalFromContext(ctx)
+	caller, _ := apicall.CallerFrom(ctx)
 	if _, reserved := msg.Inputs["repo"]; reserved {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf(`%w: inputs must not include "repo"; use repository`, sources.ErrInvalidRequest))
 	}
-	actsFor, err := s.actsFor(ctx)
+	actsFor, err := s.callers.ActsFor(ctx)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	var record jobstore.Job
 	var created bool
@@ -79,17 +79,17 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%w: send either prompt or issue_number", sources.ErrInvalidRequest))
 	}
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	if created {
-		s.auditAPI(ctx, request, "job.started", record.ID)
-	} else if _, err := s.readableJob(ctx, record.ID); err != nil {
+		s.auditLog.Succeeded(ctx, request, "job.started", record.ID)
+	} else if _, err := s.callers.ReadableJob(ctx, record.ID); err != nil {
 		// The key is another job's, which may be in another repository.
 		return nil, err
 	}
 	job, err := s.jobFor(ctx, record)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(&jidokav1.CreateJobResponse{Job: job, Created: created}), nil
 }
@@ -125,9 +125,9 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 	if msg.Offset < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("offset must not be negative"))
 	}
-	readable, err := s.readableJobRepos(ctx, msg.Repository)
+	readable, err := s.callers.ReadableJobRepos(ctx, msg.Repository)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	var page jobstore.JobPage
 	if msg.View == jidokav1.JobListView_JOB_LIST_VIEW_BOARD {
@@ -141,11 +141,11 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 		page, err = s.store.ListJobsPage(ctx, filter, readable)
 	}
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	running, err := s.runs.RunningJobIDs(ctx)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	loaded := s.state().live.Factory
 	response := &jidokav1.ListJobsResponse{
@@ -172,7 +172,7 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 	}
 	members, err := s.mergers(ctx, page.Jobs...)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	for _, record := range page.Jobs {
 		response.Jobs = append(response.Jobs, s.jobMessage(record, jobStateOf(record.State, running[record.ID]), effectiveRunsOnFrom(loaded, record), members))
@@ -183,41 +183,41 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.GetJobRequest]) (*connect.Response[jidokav1.GetJobResponse], error) {
 	s := a.server
 	id := request.Msg.GetJobId()
-	record, err := s.readableJob(ctx, id)
+	record, err := s.callers.ReadableJob(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	entries, err := s.store.Entries(ctx, id)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	history, err := s.runs.ForJob(ctx, id)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	figures, err := s.insights.JobFigures(ctx, id)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	children, err := s.childJobs(ctx, id)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	deliveries, err := s.store.Deliveries(ctx, id)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	members, err := s.mergers(ctx, record)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	compared, err := s.comparedJobs(ctx, record)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	startCommit, err := s.intake.StartCommit(ctx, record)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	loaded := s.factoryForJob(ctx, record, history)
 	response := &jidokav1.GetJobResponse{
@@ -232,7 +232,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if gate := response.Job.Gate; gate != nil {
 		gate.SendBackTo = s.sendBackStep(record)
 		if gate.Triggers, err = s.gateTriggers(ctx, record); err != nil {
-			return nil, apiError(err)
+			return nil, apicall.Error(err)
 		}
 	}
 	for _, entry := range entries {
@@ -256,7 +256,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	if response.Job.State == jidokav1.JobState_JOB_STATE_QUEUED {
 		wait, err := s.engine.Wait(ctx, record)
 		if err != nil {
-			return nil, apiError(err)
+			return nil, apicall.Error(err)
 		}
 		response.Wait = queueWait(wait)
 	}
@@ -290,22 +290,22 @@ func queueWait(wait engine.Wait) *jidokav1.QueueWait {
 
 func (s *Server) finishJobAction(ctx context.Context, request connect.AnyRequest, action, id string, record jobstore.Job, err error) (*jidokav1.Job, error) {
 	if err != nil {
-		return nil, lookupError("job", id, err)
+		return nil, apicall.LookupError("job", id, err)
 	}
-	s.auditAPI(ctx, request, action, record.ID)
+	s.auditLog.Succeeded(ctx, request, action, record.ID)
 	job, err := s.jobFor(ctx, record)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return job, nil
 }
 
 func (a jobAPI) jobAction(ctx context.Context, request connect.AnyRequest, action, id string, act func(by string, actsFor jobs.ActsFor) (jobstore.Job, error)) (*jidokav1.Job, error) {
 	s := a.server
-	caller, _ := principalFromContext(ctx)
-	actsFor, err := s.actsFor(ctx)
+	caller, _ := apicall.CallerFrom(ctx)
+	actsFor, err := s.callers.ActsFor(ctx)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	record, err := act(caller.Name, actsFor)
 	return s.finishJobAction(ctx, request, action, id, record, err)
@@ -313,8 +313,8 @@ func (a jobAPI) jobAction(ctx context.Context, request connect.AnyRequest, actio
 
 func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1.CancelJobRequest]) (*connect.Response[jidokav1.CancelJobResponse], error) {
 	s, id := a.server, request.Msg.GetJobId()
-	caller, _ := principalFromContext(ctx)
-	if _, err := s.readableJob(ctx, id); err != nil {
+	caller, _ := apicall.CallerFrom(ctx)
+	if _, err := s.callers.ReadableJob(ctx, id); err != nil {
 		return nil, err
 	}
 	record, err := s.orchestrator.Cancel(ctx, id, caller.Name)
@@ -338,7 +338,7 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 		return record, err
 	})
 	if rerun != "" && msg.GetAllowHeldPush() {
-		s.auditAPI(ctx, request, "job.push_allowed", rerun, slog.String("step", fromStep))
+		s.auditLog.Succeeded(ctx, request, "job.push_allowed", rerun, slog.String("step", fromStep))
 	}
 	if err != nil {
 		return nil, err
@@ -380,34 +380,17 @@ func (a jobAPI) DeleteJob(ctx context.Context, request *connect.Request[jidokav1
 	s := a.server
 	id := request.Msg.GetJobId()
 	if err := s.store.DeleteJob(ctx, id); err != nil {
-		return nil, lookupError("job", id, err)
+		return nil, apicall.LookupError("job", id, err)
 	}
-	s.auditAPI(ctx, request, "job.deleted", id)
+	s.auditLog.Succeeded(ctx, request, "job.deleted", id)
 	return connect.NewResponse(&jidokav1.DeleteJobResponse{}), nil
-}
-
-func (s *Server) auditAPI(ctx context.Context, request connect.AnyRequest, action, target string, extra ...slog.Attr) {
-	caller, _ := principalFromContext(ctx)
-	id := caller.TokenID
-	if caller.UserID != "" {
-		id = caller.UserID
-	}
-	s.audit(callRequest(ctx, request), action, id, caller.Name, target, "succeeded", append([]slog.Attr{slog.Bool("api", true), slog.String("method", caller.AuthMethod)}, extra...)...)
-}
-
-func callRequest(ctx context.Context, request connect.AnyRequest) *http.Request {
-	r := (&http.Request{Method: request.HTTPMethod(), RemoteAddr: request.Peer().Addr, Header: request.Header()}).WithContext(ctx)
-	if viaTLS, _ := ctx.Value(viaTLSKey{}).(bool); viaTLS {
-		r.TLS = &tls.ConnectionState{}
-	}
-	return r
 }
 
 func (s *Server) rerunJob(ctx context.Context, id, by string, actsFor jobs.ActsFor, fromStep string, allowHeldPush bool, budget *runnerv1.Budget) (jobstore.Job, error) {
 	if fromStep == "" && allowHeldPush {
 		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, errors.New("allow_held_push needs from_step, the step that held the push"))
 	}
-	existing, err := s.writableJob(ctx, id, actsFor, "run a job again")
+	existing, err := s.callers.WritableJob(ctx, id, actsFor, "run a job again")
 	if err != nil {
 		return jobstore.Job{}, err
 	}
@@ -451,7 +434,7 @@ func (s *Server) replyJob(ctx context.Context, id, by string, actsFor jobs.ActsF
 	case len(message) > maxReplyBytes:
 		return jobstore.Job{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("a reply is at most %d bytes, and this one is %d", maxReplyBytes, len(message)))
 	}
-	existing, err := s.writableJob(ctx, id, actsFor, "take a reply to a job")
+	existing, err := s.callers.WritableJob(ctx, id, actsFor, "take a reply to a job")
 	if err != nil {
 		return jobstore.Job{}, err
 	}

@@ -12,6 +12,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
 )
 
@@ -29,12 +30,12 @@ func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jido
 	if after < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("after_cursor must not be negative"))
 	}
-	if _, err := s.readableRun(ctx, id); err != nil {
+	if _, err := s.callers.ReadableRun(ctx, id); err != nil {
 		return nil, err
 	}
 	page, err := s.runs.Events(ctx, id, after)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	response := &jidokav1.ListRunEventsResponse{NextCursor: page.Cursor}
 	for _, raw := range page.Events {
@@ -60,19 +61,19 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[jidok
 	if budget < 1 || budget > maxOutputBytes {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("max_bytes must be from 1 to %d, or 0 for the default", maxOutputBytes))
 	}
-	run, err := s.readableRun(ctx, msg.GetRunId())
+	run, err := s.callers.ReadableRun(ctx, msg.GetRunId())
 	if err != nil {
 		return nil, err
 	}
 	step, err := s.runs.StepAt(ctx, run.ID, after)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	reader := outputReader{filter: strings.TrimSpace(msg.GetStep()), step: step, budget: budget, cursor: after}
 	for page := range maxOutputPages {
 		events, err := s.runs.Events(ctx, run.ID, reader.cursor)
 		if err != nil {
-			return nil, apiError(err)
+			return nil, apicall.Error(err)
 		}
 		if reader.read(events.Events) {
 			break
@@ -167,13 +168,13 @@ func outputText(event runnerv1.RunEvent) string {
 
 func (a runAPI) GetRunPatch(ctx context.Context, request *connect.Request[jidokav1.GetRunPatchRequest]) (*connect.Response[jidokav1.GetRunPatchResponse], error) {
 	s := a.server
-	run, err := s.readableRun(ctx, request.Msg.GetRunId())
+	run, err := s.callers.ReadableRun(ctx, request.Msg.GetRunId())
 	if err != nil {
 		return nil, err
 	}
 	patch, err := s.runs.Patch(ctx, run.ID)
 	if err != nil {
-		return nil, apiError(err)
+		return nil, apicall.Error(err)
 	}
 	return connect.NewResponse(&jidokav1.GetRunPatchResponse{Patch: patch, FileName: patchName(run.JobID)}), nil
 }

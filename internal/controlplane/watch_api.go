@@ -12,6 +12,7 @@ import (
 
 	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	"github.com/LeonBerner/jidoka/internal/apicall"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 )
 
@@ -139,7 +140,7 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 			// A job that is gone is named too, since nothing of it is left to hide.
 			job, err := s.store.Job(ctx, c.job)
 			if err == nil {
-				may, err := s.mayRead(ctx, job.Repo)
+				may, err := s.callers.MayRead(ctx, job.Repo)
 				if code := connect.CodeOf(err); err == nil && !may || code == connect.CodeNotFound || code == connect.CodeUnavailable {
 					continue
 				}
@@ -148,7 +149,7 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 				}
 			}
 			if err != nil && !errors.Is(err, jobstore.ErrNotFound) {
-				return apiError(err)
+				return apicall.Error(err)
 			}
 			if err := out.send(&jidokav1.WatchJobsResponse{JobId: c.job}); err != nil {
 				return err
@@ -164,12 +165,12 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 	// point is read below or wakes the loop.
 	w, cancel := s.feed.watch(jobID)
 	defer cancel()
-	if _, err := s.readableJob(ctx, jobID); err != nil {
+	if _, err := s.callers.ReadableJob(ctx, jobID); err != nil {
 		return err
 	}
 	last, err := s.store.LastEventSeq(ctx, jobID)
 	if err != nil {
-		return apiError(err)
+		return apicall.Error(err)
 	}
 	sent := last
 	if request.Msg.SinceSeq != nil {
@@ -187,7 +188,7 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 		for {
 			records, err := s.store.EventsAfter(ctx, jobID, sent, watchEventPage)
 			if err != nil {
-				return apiError(err)
+				return apicall.Error(err)
 			}
 			for _, record := range records {
 				if err := out.send(&jidokav1.WatchJobResponse{Seq: record.Seq, Event: jobEvent(record)}); err != nil {
@@ -204,7 +205,7 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 		return err
 	}
 	return out.follow(w, func(batch []change) error {
-		if _, err := s.readableJob(ctx, jobID); err != nil {
+		if _, err := s.callers.ReadableJob(ctx, jobID); err != nil {
 			return err
 		}
 		if err := catchUp(); err != nil {
