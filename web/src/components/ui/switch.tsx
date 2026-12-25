@@ -1,19 +1,6 @@
 import type { ComponentProps } from "react";
 import { cn, focusRing } from "@/lib/utils";
 
-export function Checkbox({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
-  return <input
-    data-slot="checkbox"
-    type="checkbox"
-    className={cn(
-      "size-(--size-icon-md) shrink-0 accent-(--color-accent) disabled:cursor-not-allowed",
-      focusRing,
-      className,
-    )}
-    {...props}
-  />;
-}
-
 export function Switch({ className, ...props }: Omit<ComponentProps<"input">, "type" | "role">) {
   return <input
     data-slot="switch"

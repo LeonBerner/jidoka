@@ -7,7 +7,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Switch } from "@/components/ui/checkbox";
 import { Code, CodeBlock } from "@/components/ui/code";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -22,10 +21,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Meter } from "@/components/ui/meter";
 import { Notice } from "@/components/ui/notice";
-import { PipelineNode, PipelineStrip } from "@/components/ui/pipeline-strip";
 import { Problem } from "@/components/ui/problem";
 import { Panel, PanelSection } from "@/components/ui/panel";
-import { Progress } from "@/components/ui/progress";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,13 +30,12 @@ import { Stat, StatGrid } from "@/components/ui/stat";
 import { andonStates, type AndonState } from "@/components/ui/status";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { StepLamp, UnlitLamp } from "@/components/ui/step-lamp";
+import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TextLink } from "@/components/ui/text-link";
-import { Toolbar } from "@/components/ui/toolbar";
 import { Tooltip } from "@/components/ui/tooltip";
-import { AgentBadge, AgentBadges } from "./agent-badge";
-import { HarnessBadge } from "./harness-mark";
+import { AgentBadge } from "./agent-badge";
 import { HarnessesProvider } from "./harnesses";
 import { PRChip } from "./pr-chip";
 import { RiskBadge } from "./risk-badge";
@@ -123,10 +119,7 @@ function Forms() {
         <Input defaultValue="Read only" disabled />
       </Field>
     </div>
-    <Row label="Checkbox and switch">
-      <label className="inline-flex items-center gap-2"><Checkbox defaultChecked />Run the merge gate</label>
-      <label className="inline-flex items-center gap-2"><Checkbox />Skip review</label>
-      <label className="inline-flex items-center gap-2"><Checkbox disabled />Disabled</label>
+    <Row label="Switch">
       <label className="inline-flex items-center gap-2"><Switch checked={notify} onChange={event => setNotify(event.target.checked)} />Notify on failure</label>
       <label className="inline-flex items-center gap-2"><Switch disabled />Disabled</label>
     </Row>
@@ -167,8 +160,6 @@ function Badges() {
     <Row label="Agent, harness and source">
       <AgentBadge agent={{ name: "implement", harness: "claude", model: "claude-opus-5-5" }} />
       <AgentBadge agent={{ name: "review", harness: "codex", model: "" }} />
-      <HarnessBadge harness="claude" />
-      <HarnessBadge harness="pi" />
       <Source source="github" />
       <Source source="linear" href="https://linear.app" />
       <Source source="schedule" compact />
@@ -265,23 +256,19 @@ const quickFilters = [
   { value: "needs_person", label: "Needs a person", count: 1 },
 ];
 
-function Toolbars() {
+function SegmentedControls() {
   const [view, setView] = useState("board");
   const [quick, setQuick] = useState("");
-  return <Section title="Segmented control and toolbar">
+  return <Section title="Segmented control">
     <Row label="Segmented control">
       <SegmentedControl label="Show jobs as" value={view} onChange={setView} options={[
         { value: "board", label: "Board", icon: Columns3 },
         { value: "list", label: "List", icon: List },
       ]} />
     </Row>
-    <Toolbar label="Filter jobs">
+    <Row label="With counts">
       <SegmentedControl label="Show jobs that are" value={quick} onChange={next => setQuick(next === quick ? "" : next)} options={quickFilters} />
-      <Select className="sm:w-48" aria-label="Source" defaultValue="">
-        <option value="">All sources</option>
-        <option value="linear">Linear</option>
-      </Select>
-    </Toolbar>
+    </Row>
   </Section>;
 }
 
@@ -327,12 +314,6 @@ function Figures() {
 
 function States() {
   return <Section title="Loading, empty, warning and error">
-    <Row label="Progress">
-      <div className="flex w-full max-w-(--size-prose) flex-col gap-3">
-        <Progress value={1} max={3} label="Required setup steps" valueText="1 of 3 required steps are done" />
-        <Progress value={3} max={3} label="Required setup steps" valueText="Jidoka is ready to take jobs" />
-      </div>
-    </Row>
     <Row label="Skeleton">
       <div className="flex w-full max-w-(--size-prose) flex-col gap-2" aria-hidden="true">
         <Skeleton shape="title" />
@@ -393,27 +374,6 @@ function Lamps() {
   </Section>;
 }
 
-function Pipelines() {
-  return <Section title="Pipeline strip">
-    <Row label="A run: each node says how far its step got">
-      <PipelineStrip label="Pipeline of j_8f2c41" className="w-full">
-        <PipelineNode glyph={<StepLamp state="done" />} name="checkout" nameClassName="font-medium text-text-primary" meta="4s" metaClassName="text-text-secondary" label="checkout: Done" />
-        <PipelineNode glyph={<StepLamp state="stopped" />} name="implement" nameClassName="font-medium text-text-primary" meta="Failed after 6m 12s" metaClassName="text-(--status-stopped-fg)" edge="stopped" label="implement: Failed"
-          footer={<AgentBadges agents={[{ name: "implement", harness: "claude", model: "claude-opus-5-5" }]} step="implement" compact className="mt-1 w-full flex-col items-start" />} />
-        <PipelineNode glyph={<StepLamp state="queued" />} name="review" nameClassName="text-text-secondary" meta="Pending" metaClassName="text-text-secondary" dashed disabled label="review: Pending" />
-      </PipelineStrip>
-    </Row>
-    <Row label="A configured pipeline: numbered steps that open their details, one selected">
-      <PipelineStrip label="Pipeline for ship" className="w-full">
-        <PipelineNode glyph={<span className="size-(--size-icon-md) text-center text-xs text-text-tertiary tabular-nums">1</span>} name="checkout" meta="Shell" metaClassName="text-text-secondary" popup="dialog" label="Inspect step 1, checkout"
-          footer={<Code className="max-w-full truncate">git clone repo</Code>} />
-        <PipelineNode glyph={<span className="size-(--size-icon-md) text-center text-xs text-text-tertiary tabular-nums">2</span>} name="implement" meta="Agent" metaClassName="text-text-secondary" popup="dialog" selected label="Inspect step 2, implement"
-          footer={<AgentBadges agents={[{ name: "implement", harness: "codex", model: "gpt-5" }]} step="implement" compact />} />
-      </PipelineStrip>
-    </Row>
-  </Section>;
-}
-
 function Mono() {
   return <Section title="Code and disclosure">
     <p className="text-base">Job <Code>j_8f2c41</Code> ran at <Code>9c1e4b7</Code> on step <Code>implement</Code>.</p>
@@ -442,10 +402,9 @@ export default function Gallery() {
       <Badges />
       <Containers />
       <Lamps />
-      <Pipelines />
       <Overlays />
       <Navigation />
-      <Toolbars />
+      <SegmentedControls />
       <Figures />
       <States />
       <Drawings />

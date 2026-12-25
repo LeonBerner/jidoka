@@ -8,7 +8,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Switch } from "@/components/ui/checkbox";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Description, DescriptionList } from "@/components/ui/description-list";
@@ -20,7 +19,6 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Meter } from "@/components/ui/meter";
 import { Notice } from "@/components/ui/notice";
-import { PipelineNode, PipelineStrip } from "@/components/ui/pipeline-strip";
 import { Problem } from "@/components/ui/problem";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
@@ -28,9 +26,9 @@ import { Stat, StatGrid } from "@/components/ui/stat";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { andon, andonStates } from "@/components/ui/status";
 import { StepLamp, UnlitLamp } from "@/components/ui/step-lamp";
+import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableRow, TableRowHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Toolbar } from "@/components/ui/toolbar";
 import { focusRing } from "@/lib/utils";
 import { active, click, drawFigures, eventually, found, markup, openApp, press, query, queryAll, render, unmount } from "./test-dom";
 import { scanned } from "./test-files";
@@ -50,7 +48,6 @@ test("every control a keyboard reaches shows the focus ring", () => {
     input: h(Input),
     textarea: h(Textarea),
     select: h(Select, null, h("option", null, "ship")),
-    checkbox: h(Checkbox),
     switch: h(Switch),
     "badge link": h(Badge, { href: "https://example.com" }, "main"),
     "status badge link": h(StatusBadge, { state: "done", href: "https://example.com" }),
@@ -91,10 +88,7 @@ test("a status badge is an icon and a word for each andon state, never colour al
 test("a segmented control presses one option, counts each, and hands back the one chosen", async () => {
   const chosen: (string | number)[] = [];
   const options = [{ value: "", label: "All" }, { value: "failed", label: "Failed", count: 2 }, { value: "running", label: "Running", count: 0 }];
-  const toolbar = markup(React.createElement(Toolbar, { label: "Filter jobs" }, React.createElement(SegmentedControl, { label: "Show jobs that are", options, value: "failed", onChange: value => chosen.push(value) })));
-  expect(query('[data-slot="toolbar"]', toolbar).getAttribute("role")).toBe("group");
-  expect(query('[data-slot="toolbar"]', toolbar).getAttribute("aria-label")).toBe("Filter jobs");
-  const group = query('[data-slot="segmented-control"]', toolbar);
+  const group = query('[data-slot="segmented-control"]', markup(React.createElement(SegmentedControl, { label: "Show jobs that are", options, value: "failed", onChange: value => chosen.push(value) })));
   expect(group.getAttribute("role")).toBe("group");
   expect(group.getAttribute("aria-label")).toBe("Show jobs that are");
   const buttons = queryAll<HTMLButtonElement>("button", group);
@@ -416,30 +410,4 @@ test("an avatar is the person's picture, or their initials on the neutral ground
   expect(avatar({ name: "@jchen" }).textContent).toBe("J");
   expect(avatar({ name: "Ada King Lovelace" }).textContent).toBe("AK");
   expect(avatar({ name: "Ada", size: "md" }).className).toMatch(/size-10/);
-});
-
-test("a pipeline strip is a labelled region of steps in order; a node is a button only when it opens something", () => {
-  const h = React.createElement;
-  const done = { "data-state": "done" };
-  const pipeline = markup(h(PipelineStrip, { label: "Pipeline for ship" },
-    h(PipelineNode, { key: "a", ...done, glyph: h("i", null, "1"), name: "checkout", meta: "Shell", label: "Inspect step 1, checkout", popup: "dialog", footer: h("code", null, "git clone") }),
-    h(PipelineNode, { key: "b", glyph: h("i", null, "2"), name: "review", meta: "Agent", label: "Inspect step 2, review", popup: "dialog", selected: true }),
-    h(PipelineNode, { key: "c", glyph: null, name: "ship", meta: "Pending", dashed: true, disabled: true, edge: "stopped", label: "ship: Pending" })));
-  const strip = query("[data-pipeline]", pipeline);
-  expect(strip.getAttribute("aria-label")).toBe("Pipeline for ship");
-  expect(strip.className, "a wide pipeline scrolls inside itself").toMatch(/overflow-x-auto/);
-  const items = queryAll("ol > li", strip);
-  expect(items.length).toBe(3);
-  expect(items[0].dataset.state, "props beyond the node's own go to its list item").toBe("done");
-  const [first, second, third] = items.map(item => query<HTMLButtonElement>("[data-pipeline-node]", item));
-  expect([first, second, third].map(node => query("[data-pipeline-name]", node).textContent)).toStrictEqual(["checkout", "review", "ship"]);
-  expect([first, second, third].map(node => query("[data-pipeline-meta]", node).textContent)).toStrictEqual(["Shell", "Agent", "Pending"]);
-  expect(first.querySelector("code"), "the footer slot holds what the step runs").toBeTruthy();
-  expect([first, second].map(node => [node.getAttribute("aria-haspopup"), node.getAttribute("aria-expanded")]), "a node that opens a dialog says so, and whether it is open").toStrictEqual([["dialog", "false"], ["dialog", "true"]]);
-  expect(second.className, "the selected node takes the ink edge").toMatch(/border-accent/);
-  expect(second.dataset.selected).toBe("true");
-  expect(third.disabled).toBe(true);
-  expect(third.className).toMatch(/border-dashed/);
-  expect(third.className).toMatch(/border-\(--status-stopped\)/);
-  expect(third.hasAttribute("aria-haspopup")).toBe(false);
 });
