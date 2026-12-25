@@ -31,7 +31,7 @@ func withQueueTimeout(pipeline factory.Pipeline, timeout time.Duration) factory.
 
 func clockAt(e *engine.Engine, now *time.Time) {
 	clock := func() time.Time { return *now }
-	e.Store.SetClock(clock)
+	storeOf(e).SetClock(clock)
 	e.Fleet.SetClock(clock)
 }
 
@@ -46,7 +46,7 @@ func queuedRun(t *testing.T, e *engine.Engine, jobID string) record.Run {
 
 func onlyRun(t *testing.T, e *engine.Engine, jobID string) record.Run {
 	t.Helper()
-	history, err := e.Store.RunsOf(t.Context(), jobID)
+	history, err := storeOf(e).RunsOf(t.Context(), jobID)
 	if err != nil || len(history) != 1 {
 		t.Fatalf("runs = %+v, err = %v; want one", history, err)
 	}
@@ -208,7 +208,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 		{"a rerun", func(t *testing.T, e *engine.Engine, _ *time.Time) string {
 			job := newJob(t, e, record.NewJob{})
 			complete(t, e, assignRun(t, e).RunID, succeed(runnerv1.OutcomeNoChange, "Done."))
-			if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
+			if _, err := storeOf(e).Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 				t.Fatal(err)
 			}
 			advance(t, e, job.ID)
@@ -218,7 +218,7 @@ func TestEveryKindOfRunHasAQueueTimeout(t *testing.T) {
 			job := newJob(t, e, record.NewJob{})
 			failed := runnerv1.Completion{State: string(runs.Failed), Error: "exit 1", FailedStep: "work", Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "abc123", BaseRef: "origin/main"}}
 			complete(t, e, assignRun(t, e).RunID, failed)
-			if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "", "work"); err != nil {
+			if _, err := storeOf(e).RerunFromStep(t.Context(), job.ID, "alice", "", "work"); err != nil {
 				t.Fatal(err)
 			}
 			advance(t, e, job.ID)

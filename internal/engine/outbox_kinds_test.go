@@ -28,7 +28,7 @@ func (c *stuckCollector) Export(ctx context.Context, _ []traces.Span) error {
 func TestAStuckCollectorDoesNotDelayAMessage(t *testing.T) {
 	db := newDurableDatabase(t)
 	e := db.engine(t)
-	e.Store.SetTracing(true)
+	storeOf(e).SetTracing(true)
 	collector := &stuckCollector{entered: make(chan struct{})}
 	e.Traces = collector
 	posted := make(chan int, 1)
@@ -68,7 +68,7 @@ func (c *failingCollector) Export(context.Context, []traces.Span) error {
 
 func TestAKindStopsClaimingAfterATransientFailure(t *testing.T) {
 	e := newEngine(t)
-	e.Store.SetTracing(true)
+	storeOf(e).SetTracing(true)
 	collector := &failingCollector{}
 	e.Traces = collector
 	const page = 50

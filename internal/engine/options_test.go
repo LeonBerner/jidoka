@@ -26,9 +26,11 @@ func (*noExporter) Export(context.Context, []traces.Span) error { panic("a nil e
 func TestAnEngineNeedsAStoreAndAccess(t *testing.T) {
 	store := jobstore.New(databasetest.OpenSQLite(t))
 	var nobody *fakeAccess
+	var nowhere *jobstore.Store
 	for name, options := range map[string]engine.Options{
 		"nothing":                 {},
 		"no store":                {Access: enginetest.Anyone{}},
+		"a nil pointer as store":  {Store: nowhere, Access: enginetest.Anyone{}},
 		"no access":               {Store: store},
 		"a nil pointer as access": {Store: store, Access: nobody},
 	} {
@@ -79,7 +81,7 @@ func TestWithNoWriterJidokaDoesNotMergePastAStop(t *testing.T) {
 		ID: "conversation-1", Account: forge.Account{ID: "1", Login: "ana"}, Kind: forge.CommentConversation, Body: "/jidoka stop", PostedAt: time.Now(), At: time.Now(),
 	})
 
-	e.Store.SetClock(func() time.Time { return time.Now().Add(time.Hour) })
+	storeOf(e).SetClock(func() time.Time { return time.Now().Add(time.Hour) })
 	e.Writer = nil
 	advance(t, e, job.ID)
 	if len(pull.Merged) != 0 {

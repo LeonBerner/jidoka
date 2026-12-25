@@ -50,7 +50,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 		},
 	})
 
-	if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "", "review"); err != nil {
+	if _, err := storeOf(e).RerunFromStep(t.Context(), job.ID, "alice", "", "review"); err != nil {
 		t.Fatal(err)
 	}
 	req2 := assignRun(t, e)
@@ -73,7 +73,7 @@ func TestEngineCheckpointAssignAndFullRerun(t *testing.T) {
 	}
 
 	complete(t, e, req3.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "boom"})
-	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
+	if _, err := storeOf(e).Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	queueRuns(t, e)

@@ -55,6 +55,14 @@ Only the module that owns a table reads or writes it. A job and its runs change 
 `internal/jobs/record` has the types of a job and its runs, and knows no store. The store turns a row
 into one of these types in one place, such as `toJob` for a job.
 
+`engine.Store` is the port of the engine: the interface has each step that the engine needs from the
+jobs store. `internal/jobs/store` fills it, and the engine does not import that package. When the
+engine needs a new step, name it in the words of the domain and give it one transaction. Add no
+general `Save` or `Find`.
+
+[`internal/engine/example`](../../internal/engine/example/example_test.go) is a small program that runs
+a job on the core, with no control plane. Start there to build another program.
+
 ## Lock order
 
 Take locks in this order, or two transactions can wait for each other:

@@ -16,7 +16,7 @@ import (
 
 func later(e *engine.Engine, d time.Duration) {
 	at := e.Store.Now().Add(d)
-	e.Store.SetClock(func() time.Time { return at })
+	storeOf(e).SetClock(func() time.Time { return at })
 }
 
 func retryingPipeline(name string, retry factory.Retry) factory.Pipeline {

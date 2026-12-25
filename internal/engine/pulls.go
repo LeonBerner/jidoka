@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -23,7 +22,7 @@ var errShippingStopped = errors.New("job is no longer shipping")
 // guardedPull checks the job again right before each write to the forge.
 type guardedPull struct {
 	inner   forge.Pull
-	store   *jobstore.Store
+	store   shippingCheck
 	job     record.Job
 	stopped bool
 	mayShip func(context.Context, record.Job) error

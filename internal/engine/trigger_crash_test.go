@@ -15,7 +15,7 @@ func TestACrashAfterStartingTheChildStillGivesOneChild(t *testing.T) {
 	store, intake, eng := newTriggerTestSetup(t)
 	ctx := t.Context()
 	now := time.Now().Add(time.Minute)
-	eng.Store.SetClock(func() time.Time { return now })
+	storeOf(eng).SetClock(func() time.Time { return now })
 
 	parent, _, err := intake.Run(ctx, sources.RunRequest{
 		Key:      "parent-crash",

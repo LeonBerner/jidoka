@@ -131,7 +131,7 @@ func reaches(t *testing.T, e *engine.Engine, jobID string, want jobs.State) reco
 
 func eventsOf(t *testing.T, e *engine.Engine, jobID string) map[eventsv1.Type]int {
 	t.Helper()
-	records, err := e.Store.Events(t.Context(), jobID)
+	records, err := storeOf(e).Events(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,7 +363,7 @@ func TestADurableJobRetriesAFailedRunAfterItsBackoff(t *testing.T) {
 	failRun(t, e, retry)
 	reaches(t, e, job.ID, jobs.Failed)
 	ends(t, d, job.ID)
-	if history, err := e.Store.RunsOf(t.Context(), job.ID); err != nil || len(history) != 2 {
+	if history, err := storeOf(e).RunsOf(t.Context(), job.ID); err != nil || len(history) != 2 {
 		t.Fatalf("runs = %+v, err = %v; want the run and its one retry", history, err)
 	}
 }

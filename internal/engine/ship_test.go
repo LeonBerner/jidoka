@@ -91,7 +91,7 @@ func checkPRs(t *testing.T, e *engine.Engine) {
 
 func TestAHandedOverPullRequestMergesOnceItsChecksPass(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted})
-	runList, err := e.Store.RunsOf(t.Context(), job.ID)
+	runList, err := storeOf(e).RunsOf(t.Context(), job.ID)
 	if err != nil || len(runList) != 2 || runList[1].Status != runs.Succeeded || runList[1].Head != "sha1" {
 		t.Fatalf("runs = %+v, err = %v, want the run that opened the pull request and its merge gate run of sha1", runList, err)
 	}
@@ -119,7 +119,7 @@ func TestAControlPlaneAutoMergeRecordsHumanReviews(t *testing.T) {
 	fakeForge(e).SetReviews("owner/repo", 42, reviewsAt(reviewed)...)
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 	checkPRs(t, e)
-	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(storeOf(e)).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestAPullRequestNotHandedOverIsOnlyWatched(t *testing.T) {
 
 func TestRunningAJobAgainEndsTheWaitForItsChecks(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted})
-	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
+	if _, err := storeOf(e).Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
@@ -257,7 +257,7 @@ func TestAJobStoppedWhileItsPullRequestIsFoundIsNotMerged(t *testing.T) {
 			return err
 		},
 		"run again": func(e *engine.Engine, id string) error {
-			_, err := e.Store.Rerun(context.Background(), id, "alice", "")
+			_, err := storeOf(e).Rerun(context.Background(), id, "alice", "")
 			return err
 		},
 	} {
@@ -313,7 +313,7 @@ func TestAJobStoppedWhileChecksAreFetchedIsNotMergedOrUpdated(t *testing.T) {
 			name:      "rerun before merge",
 			mergeStat: forge.MergeReady,
 			stop: func(e *engine.Engine, id string) error {
-				_, err := e.Store.Rerun(context.Background(), id, "alice", "")
+				_, err := storeOf(e).Rerun(context.Background(), id, "alice", "")
 				return err
 			},
 			wantState: jobs.Working,
@@ -522,7 +522,7 @@ func TestPRStewardRequeuesFailedCheckAndMergesWithoutCountingHumanReruns(t *test
 	if final.State != jobs.Done || final.PRState != jobs.PRMerged || len(pull.Merged) != 1 || pull.Merged[0] != "sha2" {
 		t.Fatalf("final = %+v, merged = %v", final, pull.Merged)
 	}
-	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(storeOf(e)).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -776,8 +776,8 @@ func TestPRStewardIgnoresStaleGenerationDuringLookOnce(t *testing.T) {
 			return
 		}
 		raced = true
-		e.Store.SetClock(func() time.Time { return newer })
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
+		storeOf(e).SetClock(func() time.Time { return newer })
+		if _, err := storeOf(e).Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		run := assignRun(t, e)

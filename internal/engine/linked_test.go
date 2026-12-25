@@ -295,7 +295,7 @@ func TestALinkedJobThatIsRefusedStartsNone(t *testing.T) {
 			if got.RetryAt != nil {
 				t.Fatalf("the job retries at %v", got.RetryAt)
 			}
-			runList, err := s.eng.Store.RunsOf(t.Context(), parent.ID)
+			runList, err := storeOf(s.eng).RunsOf(t.Context(), parent.ID)
 			if err != nil {
 				t.Fatal(err)
 			}

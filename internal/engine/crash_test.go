@@ -19,7 +19,7 @@ func TestACrashAfterPostingPostsTheMessageTwiceNeverThrice(t *testing.T) {
 	e := newEngine(t)
 	job := newIssueJob(t, e)
 	now := time.Now().Add(time.Minute)
-	e.Store.SetClock(func() time.Time { return now })
+	storeOf(e).SetClock(func() time.Time { return now })
 
 	crashed, die := context.WithCancel(t.Context())
 	defer die()
@@ -90,7 +90,7 @@ func TestACrashAfterPostingTheWebhookPostsItTwiceWithOneKey(t *testing.T) {
 	e := newEngine(t)
 	e.NotifyWebhook = spy.server.URL
 	now := time.Now().Add(time.Minute)
-	e.Store.SetClock(func() time.Time { return now })
+	storeOf(e).SetClock(func() time.Time { return now })
 	job := newPrivateJob(t, e, "Crash")
 	run := assignRun(t, e)
 	complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})

@@ -56,7 +56,7 @@ func TestDeliverPostsOnceOnTheIssue(t *testing.T) {
 
 func messageRows(t *testing.T, e *engine.Engine, jobID string) []record.Delivery {
 	t.Helper()
-	rows, err := e.Store.Deliveries(t.Context(), jobID)
+	rows, err := storeOf(e).Deliveries(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestARowIsSentOnlyWhileItsClaimOutlastsTheSend(t *testing.T) {
 	claimed := time.Now().Add(time.Minute)
 	var now atomic.Pointer[time.Time]
 	now.Store(&claimed)
-	e.Store.SetClock(func() time.Time { return *now.Load() })
+	storeOf(e).SetClock(func() time.Time { return *now.Load() })
 	var posted []int
 	fakeForge(e).CommentFunc = func(_ context.Context, _ forge.RepoRef, number int, _ string) error {
 		posted = append(posted, number)
@@ -173,7 +173,7 @@ func TestADeliveryThatFailsTwiceIsDeliveredOnTheThirdAttempt(t *testing.T) {
 	var attempts []time.Time
 	failures := []error{errors.New("down"), errors.New("still down"), nil}
 	now := time.Now().Add(time.Minute)
-	e.Store.SetClock(func() time.Time { return now })
+	storeOf(e).SetClock(func() time.Time { return now })
 	fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
 		attempts = append(attempts, now)
 		failure := failures[len(attempts)-1]
@@ -277,7 +277,7 @@ func TestDeliverStillRetriesTransientAndRateLimitErrors(t *testing.T) {
 			job := newIssueJob(t, e)
 			attempts := 0
 			now := time.Now()
-			e.Store.SetClock(func() time.Time { return now })
+			storeOf(e).SetClock(func() time.Time { return now })
 			fakeForge(e).CommentFunc = func(context.Context, forge.RepoRef, int, string) error {
 				attempts++
 				return postErr

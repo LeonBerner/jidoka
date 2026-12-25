@@ -33,6 +33,7 @@ contract internal/database
 contract internal/dockerrunner
 contract internal/egress
 contract internal/engine
+contract internal/engine/example
 contract internal/factory
 contract internal/fleet
 contract internal/forge/forgejo

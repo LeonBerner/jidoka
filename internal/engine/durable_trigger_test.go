@@ -37,7 +37,7 @@ func (d durableDatabase) linkingEngine(t *testing.T) *engine.Engine {
 func startLinkedJobs(t *testing.T, e *engine.Engine, d *engine.Durable) {
 	t.Helper()
 	intake := func(starts orchestrator.Orchestrator) *sources.Intake {
-		return &sources.Intake{Orchestrator: starts, Store: e.Store, FactoryStore: e.Snapshots, Live: &live.Settings{Factory: factoryOf(e), Projects: factory.ListedProjects([]string{"owner/repo"}, nil)}}
+		return &sources.Intake{Orchestrator: starts, Store: storeOf(e), FactoryStore: e.Snapshots, Live: &live.Settings{Factory: factoryOf(e), Projects: factory.ListedProjects([]string{"owner/repo"}, nil)}}
 	}
 	durable, unwoken := intake(d), intake(e)
 	var failed atomic.Bool

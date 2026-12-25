@@ -88,7 +88,7 @@ func TestAClosedPRIsRecordedWithoutAMerge(t *testing.T) {
 
 func TestARerunJobIsNotMovedByAnOldPRCheck(t *testing.T) {
 	e, github, job := jobWithOpenPR(t)
-	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
+	if _, err := storeOf(e).Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	github.pr = forge.PR{Number: 42, Merged: true}
@@ -117,7 +117,7 @@ func TestAMergedPRRecordsWhenItOpenedAndWhoReviewedIt(t *testing.T) {
 	if len(asked) != 1 || asked[0] != "owner/repo#42" {
 		t.Fatalf("reviews read for %v", asked)
 	}
-	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(storeOf(e)).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestAMergedPRCountsPeoplesReviewsBeforeTheMerge(t *testing.T) {
 	)
 	github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: merged, OpenedAt: opened}
 	checkPRs(t, e)
-	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(storeOf(e)).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestAPRMergedByTheRunRecordsItsReviews(t *testing.T) {
 	newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	complete(t, e, request.RunID, succeed("no_change", "Merged"))
-	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(storeOf(e)).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 	if reviewCalls != 1 {
 		t.Fatalf("reviewCalls = %d, want 1", reviewCalls)
 	}
-	stats, err := insights.New(e.Store).Stats(t.Context(), 7, "", jobs.EveryRepo())
+	stats, err := insights.New(storeOf(e)).Stats(t.Context(), 7, "", jobs.EveryRepo())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 	if github.calls != calls {
 		t.Fatalf("merged PR on formerly failed job was checked again: %d -> %d", calls, github.calls)
 	}
-	open, err := e.Store.JobsWithOpenPRs(t.Context())
+	open, err := storeOf(e).JobsWithOpenPRs(t.Context())
 	if err != nil || len(open) != 0 {
 		t.Fatalf("JobsWithOpenPRs() = %+v, err = %v", open, err)
 	}
@@ -257,7 +257,7 @@ func TestFailedJobWithOpenPRClosedByHumanStaysFailed(t *testing.T) {
 	if github.calls != calls {
 		t.Fatalf("closed PR on failed job was checked again: %d -> %d", calls, github.calls)
 	}
-	open, err := e.Store.JobsWithOpenPRs(t.Context())
+	open, err := storeOf(e).JobsWithOpenPRs(t.Context())
 	if err != nil || len(open) != 0 {
 		t.Fatalf("JobsWithOpenPRs() = %+v, err = %v", open, err)
 	}
@@ -400,7 +400,7 @@ func TestFailedRerunAfterMergedPRDoesNotReattachHistoricalPR(t *testing.T) {
 		t.Fatalf("after merge: %+v", got)
 	}
 
-	if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
+	if _, err := storeOf(e).Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	var reviewCalls int
@@ -483,7 +483,7 @@ func TestNoChangeReplyAfterClosedOrMergedPRDoesNotReattachHistoricalPR(t *testin
 				t.Fatalf("messages = %q, want one new summary message after %q", afterMsgs, beforeMsgs)
 			}
 
-			runList, err := e.Store.RunsOf(t.Context(), job.ID)
+			runList, err := storeOf(e).RunsOf(t.Context(), job.ID)
 			if err != nil || len(runList) != 2 || runList[1].Report == nil || runList[1].Report.Outcome != runnerv1.OutcomeNoChange {
 				t.Fatalf("runs = %+v, err = %v", runList, err)
 			}
@@ -509,7 +509,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 		checkPRs(t, e)
 
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
+		if _, err := storeOf(e).Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		github.pr = forge.PR{Number: 43}
@@ -531,7 +531,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: firstMerged}
 		checkPRs(t, e)
 
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
+		if _, err := storeOf(e).Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		secondMerged := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
@@ -557,7 +557,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 		checkPRs(t, e)
 
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
+		if _, err := storeOf(e).Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		github.pr = forge.PR{Number: 43}
@@ -581,7 +581,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		github.pr = forge.PR{Number: 42, Merged: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 		checkPRs(t, e)
 
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
+		if _, err := storeOf(e).Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		req := assignRun(t, e)
@@ -590,7 +590,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 			t.Fatalf("after first rerun: %+v", got)
 		}
 
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
+		if _, err := storeOf(e).Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		req = assignRun(t, e)
@@ -606,7 +606,7 @@ func TestRerunAfterEndedPRHandlesNewPRAndMultipleReruns(t *testing.T) {
 		github.pr = forge.PR{Number: 42, Closed: true, ChangedAt: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
 		checkPRs(t, e)
 
-		if _, err := e.Store.Rerun(t.Context(), job.ID, "alice", ""); err != nil {
+		if _, err := storeOf(e).Rerun(t.Context(), job.ID, "alice", ""); err != nil {
 			t.Fatal(err)
 		}
 		github.pr = forge.PR{Number: 42}

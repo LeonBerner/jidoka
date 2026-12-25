@@ -70,8 +70,10 @@ These rules add to the five of ADR 0032.
 **Rule 1. One word, one meaning.** The pull request that adds a module also adds its name to [the
 glossary](../../GLOSSARY.md). It also changes each entry that uses the word in another way.
 
-**Rule 2. The rules have types of their own.** `job/decide` imports nothing from `api/`. The code
-that reads a request or a row converts it once.
+**Rule 2. The rules have types of their own.** In the end, `job/decide` imports nothing from `api/`.
+The code that reads a request or a row converts it once. The rules do not follow this yet.
+`jobs.Decide` returns the event bodies of `api/events/v1`, and it uses the report, the budget and the
+outcomes of `api/runner/v1`.
 
 **Rule 3. A job and its runs change together.** They are one aggregate. A change goes through
 `job/decide`, in one transaction of the job store that locks the job. Other modules hold the ID of a
@@ -172,11 +174,12 @@ uses them.
 
 ## Consequences
 
-- `job/decide` gets types for the budget and the cost of a run, and the store converts the events.
-  Each is one conversion, not a copy in every layer.
-- The parts of the epic that move code also apply these rules. #744 applies rules 2, 3 and 4, #745
-  applies rule 5, and #750 moves the table of the automations. #746 adds the two ports of rule 7,
-  and #750 moves the traces.
+- To follow rule 2, `job/decide` needs types for the budget, the report and the cost of a run, and the
+  store must convert the events. Each is one conversion, not a copy in every layer. No part of the
+  epic does this now.
+- The parts of the epic that move code also apply these rules. #744 applies rules 3 and 4, and rule
+  8 for the engine. #745 applies rule 5, and #750 moves the table of the automations. #746 adds the two
+  ports of rule 7, and #750 moves the traces.
 - Metrics stay in `platform`, behind the port of [ADR
   0029](0029-metrics-are-scraped-from-a-listener-of-their-own.md). They use Prometheus, and not
   OpenTelemetry.
@@ -184,6 +187,9 @@ uses them.
   behind its ports.
 - `internal/archtest` holds rule 9 now for `egress`, `sandbox`, `triggers` and `updater`. They stand
   alone today. Each other building block gets the rule when it moves.
+- The engine names what it needs of the jobs store in one port, `engine.Store`. A split of the
+  engine also splits the port. `sources`, `insights` and the control plane still use the store itself,
+  and the engine still uses the stores of `factory` and `fleet`.
 - `source_cursors` and `tracker_label_names` leave the job store when `sources` becomes `intake`.
 - Until then, the code of today breaks rules 2, 5, 7, 8, 9 and 10. `internal/archtest` checks a rule
   from the pull request that makes it true.

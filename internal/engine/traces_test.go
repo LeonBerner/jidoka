@@ -56,7 +56,7 @@ func (r *recordingExporter) spans() []traces.Span {
 func tracingEngine(t *testing.T) (*engine.Engine, *recordingExporter) {
 	t.Helper()
 	e := newEngine(t)
-	e.Store.SetTracing(true)
+	storeOf(e).SetTracing(true)
 	exporter := &recordingExporter{}
 	e.Traces = exporter
 	return e, exporter
@@ -64,7 +64,7 @@ func tracingEngine(t *testing.T) (*engine.Engine, *recordingExporter) {
 
 func traceRows(t *testing.T, e *engine.Engine, jobID string) []record.Delivery {
 	t.Helper()
-	rows, err := e.Store.Deliveries(t.Context(), jobID)
+	rows, err := storeOf(e).Deliveries(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestDeliverExportsTheRunAndThenTheJobAsOneTrace(t *testing.T) {
 	job := newJob(t, e, record.NewJob{})
 	started := time.Now().Add(-time.Minute).UTC().Truncate(time.Millisecond)
 	clock := started
-	e.Store.SetClock(func() time.Time { return clock })
+	storeOf(e).SetClock(func() time.Time { return clock })
 	request := assignRun(t, e)
 	clock = started.Add(10 * time.Second)
 	tokens := int64(77)
@@ -177,7 +177,7 @@ func TestARunCancelledWhileItRunsIsExportedWithItsSteps(t *testing.T) {
 	job := newJob(t, e, record.NewJob{})
 	started := time.Now().Add(-time.Minute).UTC().Truncate(time.Millisecond)
 	clock := started
-	e.Store.SetClock(func() time.Time { return clock })
+	storeOf(e).SetClock(func() time.Time { return clock })
 	request := assignRun(t, e)
 	if _, err := e.Store.Cancel(t.Context(), job.ID, "ana"); err != nil {
 		t.Fatal(err)
@@ -222,7 +222,7 @@ func TestAFailedExportIsRetriedWithTheSameSpans(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().Add(time.Minute)
-	e.Store.SetClock(func() time.Time { return now })
+	storeOf(e).SetClock(func() time.Time { return now })
 
 	deliver(t, e)
 	rows := traceRows(t, e, job.ID)
@@ -256,7 +256,7 @@ func TestASpanExportThatIsPermanentEndsTheRow(t *testing.T) {
 	if len(rows) != 1 || rows[0].DeliveredAt == nil || !strings.Contains(rows[0].LastError, "400 Bad Request") || exporter.calls != 1 {
 		t.Fatalf("rows = %+v after %d exports, want one dropped with its error", rows, exporter.calls)
 	}
-	e.Store.SetClock(func() time.Time { return time.Now().Add(24 * time.Hour) })
+	storeOf(e).SetClock(func() time.Time { return time.Now().Add(24 * time.Hour) })
 	deliver(t, e)
 	if exporter.calls != 1 {
 		t.Errorf("a dropped row was exported again: %d exports", exporter.calls)
@@ -304,7 +304,7 @@ func TestATraceRowForARunThatIsGoneIsDropped(t *testing.T) {
 		Store: store, Snapshots: factory.NewStore(db, store), Traces: exporter,
 		Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
 	})
-	e.Store.SetTracing(true)
+	storeOf(e).SetTracing(true)
 	job := newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
 	complete(t, e, request.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "x"})

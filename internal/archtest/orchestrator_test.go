@@ -18,7 +18,10 @@ import (
 	"testing"
 )
 
-const jobStore = module + "internal/jobs/store"
+const (
+	jobStore      = module + "internal/jobs/store"
+	enginePackage = module + "internal/engine"
+)
 
 var commands = []string{
 	"CreateJob", "ApproveGate", "DenyGate", "SendBackGate", "RunAgain", "Rerun", "RerunFromStep", "AllowHeldPush",
@@ -27,19 +30,20 @@ var commands = []string{
 
 const orchestratorFile = "internal/engine/orchestrator.go"
 
-var adapter = []string{module + "internal/engine", jobStore}
+// The engine has a port with the methods of the jobs store, and either one can start a job.
+var stores = []string{enginePackage, jobStore}
 
 func TestOnlyTheOrchestratorStartsSignalsAndCancelsJobs(t *testing.T) {
 	packages := listWithExports(t)
 	checked := 0
 	for _, listed := range packages {
-		if listed.DepOnly || slices.Contains(adapter, listed.ImportPath) || !slices.Contains(listed.Imports, jobStore) {
+		if listed.DepOnly || slices.Contains(stores, listed.ImportPath) || !slices.ContainsFunc(listed.Imports, isStore) {
 			continue
 		}
 		checked++
 		for _, call := range storeCalls(t, packages, listed) {
 			if slices.Contains(commands, call.method) {
-				t.Errorf("%s:%d calls jobstore.Store.%s; start, signal and cancel jobs through orchestrator.Orchestrator", call.file, call.line, call.method)
+				t.Errorf("%s:%d calls Store.%s; start, signal and cancel jobs through orchestrator.Orchestrator", call.file, call.line, call.method)
 			}
 		}
 	}
@@ -50,7 +54,7 @@ func TestOnlyTheOrchestratorStartsSignalsAndCancelsJobs(t *testing.T) {
 
 func TestEveryStoreCallOfTheOrchestratorIsACommand(t *testing.T) {
 	packages := listWithExports(t)
-	engine := slices.IndexFunc(packages, func(listed listedPackage) bool { return listed.ImportPath == module+"internal/engine" })
+	engine := slices.IndexFunc(packages, func(listed listedPackage) bool { return listed.ImportPath == enginePackage })
 	if engine < 0 {
 		t.Fatal("go list does not name internal/engine")
 	}
@@ -61,7 +65,7 @@ func TestEveryStoreCallOfTheOrchestratorIsACommand(t *testing.T) {
 		}
 		checked++
 		if !slices.Contains(commands, call.method) {
-			t.Errorf("%s:%d calls jobstore.Store.%s, which commands does not list, so any module can call it", call.file, call.line, call.method)
+			t.Errorf("%s:%d calls Store.%s, which commands does not list, so any module can call it", call.file, call.line, call.method)
 		}
 	}
 	if checked == 0 {
@@ -142,11 +146,11 @@ func storeCalls(t *testing.T, packages []listedPackage, listed listedPackage) []
 	}
 	var calls []storeCall
 	for selector, selection := range info.Selections {
-		method := selection.Obj()
-		if selection.Kind() != types.MethodVal || method.Pkg() == nil || method.Pkg().Path() != jobStore {
+		method, ok := selection.Obj().(*types.Func)
+		if !ok || method.Pkg() == nil || !isStore(method.Pkg().Path()) {
 			continue
 		}
-		if named, ok := types.Unalias(derefed(selection.Recv())).(*types.Named); ok && named.Obj().Name() == "Store" {
+		if named, ok := types.Unalias(derefed(method.Signature().Recv().Type())).(*types.Named); ok && named.Obj().Name() == "Store" {
 			position := fileSet.Position(selector.Pos())
 			name, err := filepath.Rel(root, position.Filename)
 			if err != nil {
@@ -157,6 +161,8 @@ func storeCalls(t *testing.T, packages []listedPackage, listed listedPackage) []
 	}
 	return calls
 }
+
+func isStore(path string) bool { return slices.Contains(stores, path) }
 
 func derefed(recv types.Type) types.Type {
 	if pointer, ok := recv.(*types.Pointer); ok {

@@ -96,7 +96,7 @@ func deliverOn(t *testing.T, e *engine.Engine, ctx context.Context) {
 
 func notices(t *testing.T, e *engine.Engine, jobID string) []record.Notice {
 	t.Helper()
-	rows, err := e.Store.Deliveries(t.Context(), jobID)
+	rows, err := storeOf(e).Deliveries(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -461,7 +461,7 @@ func TestAFailingWebhookIsLoggedAndRetriedAndNeverFailsTheJob(t *testing.T) {
 		e := newEngine(t)
 		e.NotifyWebhook, e.PublicURL, e.Log = spy.server.URL+"/services/T000/SECRET_TOKEN", "https://jidoka.example.com", &log
 		clock := time.Now().Add(time.Minute)
-		e.Store.SetClock(func() time.Time { return clock })
+		storeOf(e).SetClock(func() time.Time { return clock })
 		job := newPrivateJob(t, e, "Failing webhook")
 		run := assignRun(t, e)
 		complete(t, e, run.RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1"})
@@ -570,7 +570,7 @@ func TestAFailingWebhookIsLoggedAndRetriedAndNeverFailsTheJob(t *testing.T) {
 
 func webhookRow(t *testing.T, e *engine.Engine, jobID string) record.Delivery {
 	t.Helper()
-	rows, err := e.Store.Deliveries(t.Context(), jobID)
+	rows, err := storeOf(e).Deliveries(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
