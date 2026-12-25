@@ -90,6 +90,29 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	}
 }
 
+func TestAPipelineWithNoCheckoutCannotResumeFromItsFirstStep(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{Factory: planetest.Steps(
+		runnerv1.Step{Name: "implement", Run: "true"},
+		runnerv1.Step{Name: "review", Run: "true"},
+	)})
+	job := p.StartJob(t, planetest.NewJob("no-checkout"))
+	runner := p.NewRunner(t, "runner-1")
+	runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{
+		State: string(runs.Failed), Error: "step review: exit 1", FailedStep: "review",
+		Checkpoint: &runnerv1.Checkpoint{FailedStep: "review", HeadSHA: "1111111", Patch: []byte("p")},
+	})
+	rerun := func(step string) error {
+		_, err := planetest.Call(t, p.Operator.Jobs.RerunJob, &jidokav1.RerunJobRequest{JobId: job.Id, FromStep: step})
+		return err
+	}
+	if err := rerun("implement"); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "use a full rerun instead") {
+		t.Fatalf("resume from the first step: err = %v, want INVALID_ARGUMENT that names a full rerun", err)
+	}
+	if err := rerun("review"); err != nil {
+		t.Fatalf("resume from the failed step: %v", err)
+	}
+}
+
 func TestRerunWhileWaitingReturnsConflict(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Factory: planetest.Steps(
 		runnerv1.Step{Name: "implement", Run: "true"},

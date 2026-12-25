@@ -14,10 +14,10 @@ import (
 
 var ErrCannotFork = errors.New("the job cannot be forked")
 
-// An empty Prompt, and each empty field of Override, keeps what Job has.
+// An empty Prompt, and each empty field of Override, keeps what the job has.
 type ForkRequest struct {
 	Key    string
-	Job    jobstore.Job
+	JobID  string
 	Prompt string
 	harness.Override
 	Origin  string
@@ -37,14 +37,17 @@ func (i *Intake) StartCommit(ctx context.Context, job jobstore.Job) (string, err
 	return changes[job.ID].FirstBaseSHA, err
 }
 
-// Fork starts a job that tries the work of request.Job another way, on its own
+// Fork starts a job that tries the work of another job another way, on its own
 // branch from the same commit, with the live factory. The fork gets no issue,
 // no parent and no later linked jobs, since those belong to the first job.
 func (i *Intake) Fork(ctx context.Context, request ForkRequest, by string) (jobstore.Job, bool, error) {
+	original, err := i.Access.Writable(ctx, request.JobID, request.ActsFor, "fork a job")
+	if err != nil {
+		return jobstore.Job{}, false, err
+	}
 	if request.Key == "" || len(request.Key) > maxRequestIDBytes {
 		return jobstore.Job{}, false, invalid("key is required and at most %d bytes", maxRequestIDBytes)
 	}
-	original := request.Job
 	if original.Eval {
 		return jobstore.Job{}, false, fmt.Errorf("%w: an eval job replays another job, so fork that one", ErrCannotFork)
 	}

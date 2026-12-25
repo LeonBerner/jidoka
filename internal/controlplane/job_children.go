@@ -325,15 +325,6 @@ func pipelineStepsFrom(loaded *factory.Factory, name string, override harness.Ov
 	return stepViews(loaded, pipeline.WithOverride(override))
 }
 
-func pipelineStepIndex(pipeline factory.Pipeline, name string) int {
-	for index, step := range pipeline.Steps {
-		if step.Name == name {
-			return index
-		}
-	}
-	return -1
-}
-
 func truncateUTF8(value string, limit int) string {
 	if len(value) <= limit {
 		return value

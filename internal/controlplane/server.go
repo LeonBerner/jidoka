@@ -73,7 +73,6 @@ type Server struct {
 	schedule             *sources.Schedule
 	access               *access.Checker
 	callers              apicall.Callers
-	jobAccess            engine.JobAccess
 	merge                engine.PersonMerge
 	actions              engine.PersonActions
 	feed                 *feed
@@ -209,7 +208,8 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	audit := apicall.NewAuditLog(log, from.text)
 	checker := newAccess(stores.Identity, now, audit, log)
 	checker.Now = outside.now
-	intake := &sources.Intake{Live: now, Store: store, Runs: stores.Runs, FactoryStore: stores.Factory}
+	jobAccess := engine.JobAccess{Jobs: store, Access: checker}
+	intake := &sources.Intake{Live: now, Store: store, Runs: stores.Runs, FactoryStore: stores.Factory, Access: jobAccess}
 	states := stateMaker{outside: outside, calls: measured, access: checker, intake: intake, store: store, saved: stores.Factory, log: log}
 	first, err := states.make(context.Background(), jidokaConfig, loaded)
 	if err != nil {
@@ -259,12 +259,10 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	if interval := outside.intervals.Sources; interval > 0 {
 		schedule.Interval = interval
 	}
-	jobAccess := engine.JobAccess{Jobs: store, Access: checker}
 	server := &Server{
 		outside:              outside,
 		access:               checker,
 		callers:              apicall.Callers{People: stores.Identity, Access: checker, Jobs: store, Runs: stores.Runs},
-		jobAccess:            jobAccess,
 		merge:                engine.PersonMerge{Access: jobAccess, Jobs: store, Runs: stores.Runs, People: checker, Forges: checker.Forges, Signals: durable, Log: log},
 		actions:              engine.PersonActions{Access: jobAccess, Jobs: store, Factory: func() *factory.Factory { return now.Settings().Factory }, Signals: durable},
 		linearChanged:        make(chan struct{}, 1),
