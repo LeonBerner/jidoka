@@ -13,7 +13,7 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type JobCounts struct {
@@ -602,11 +602,11 @@ func (b *builder) countMergeGate() {
 		mg := &b.stats.MergeGate
 		mg.Evaluated++
 		switch job.MergeGate.Risk {
-		case ship.RiskLow:
+		case contract.RiskLow:
 			mg.LowRisk++
-		case ship.RiskMedium:
+		case contract.RiskMedium:
 			mg.MediumRisk++
-		case ship.RiskHigh:
+		case contract.RiskHigh:
 			mg.HighRisk++
 		}
 		if runnerv1.MergeGateAllows(job.MergeGate.Decision, job.MergeGate.Risk) {

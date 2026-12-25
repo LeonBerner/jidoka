@@ -16,7 +16,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 type githubPRs struct {
@@ -182,7 +181,7 @@ func TestAMergedPRWaitsWhenItsReviewsCannotBeRead(t *testing.T) {
 }
 
 func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
-	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
+	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted})
 	github := &githubPRs{pr: forge.PR{Number: 42}}
 	fakeForge(e).FindPRFunc = github.find
 
@@ -233,7 +232,7 @@ func TestFailedJobWithOpenPRMergedByHumanTransitionsToDone(t *testing.T) {
 }
 
 func TestFailedJobWithOpenPRClosedByHumanStaysFailed(t *testing.T) {
-	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
+	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted})
 	github := &githubPRs{pr: forge.PR{Number: 42}}
 	fakeForge(e).FindPRFunc = github.find
 
@@ -282,7 +281,7 @@ func TestCancelledJobWithOpenPRReconcilesMergedAndClosedWithoutAutoMerge(t *test
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
+			e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted})
 			github := &githubPRs{pr: forge.PR{Number: 42}}
 			fakeForge(e).FindPRFunc = github.find
 			pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
@@ -348,7 +347,7 @@ func TestFailedAndCancelledJobsWithOpenPRNeverRunShipOrSteward(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
+			e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted})
 			github := &githubPRs{pr: forge.PR{Number: 42}}
 			fakeForge(e).FindPRFunc = github.find
 

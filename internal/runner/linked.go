@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func linkedJobs(control string, step runnerv1.Step) (runnerv1.TriggerRequest, error) {
@@ -19,7 +20,7 @@ func linkedJobs(control string, step runnerv1.Step) (runnerv1.TriggerRequest, er
 	if body == nil {
 		return runnerv1.TriggerRequest{}, fmt.Errorf("no step wrote %s, the jobs this step starts; write [] to start none", from)
 	}
-	jobs, err := runnerv1.ParseLinkedJobs(body, step.Trigger.Max)
+	jobs, err := contract.ParseLinkedJobs(body, step.Trigger.Max)
 	if err != nil {
 		return runnerv1.TriggerRequest{}, fmt.Errorf("%s: %w", from, err)
 	}
@@ -30,7 +31,7 @@ func linkedIntent(from string, jobs []runnerv1.LinkedJob) string {
 	if len(jobs) == 0 {
 		return fmt.Sprintf("%s lists no jobs, so this step starts none", from)
 	}
-	lines := []string{fmt.Sprintf("Start %d linked jobs from %s:", runnerv1.CountLinkedJobs(jobs), from)}
+	lines := []string{fmt.Sprintf("Start %d linked jobs from %s:", contract.CountLinkedJobs(jobs), from)}
 	return strings.Join(linkedLines(lines, jobs, ""), "\n")
 }
 

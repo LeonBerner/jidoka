@@ -18,7 +18,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 type fakeAccess struct {
@@ -175,7 +174,7 @@ func TestJidokaMergesOnlyForWhoMayStillWrite(t *testing.T) {
 			opened(t, e, assignRun(t, e))
 			gate := assignRun(t, e)
 			completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass.")
-			completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
+			completion.Ship = &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"}
 			complete(t, e, gate.RunID, completion)
 			may.answer = test.answer
 			if _, err := e.Advance(t.Context(), job.ID); !errors.Is(err, test.advance) {

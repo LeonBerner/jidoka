@@ -1,4 +1,4 @@
-package ship
+package contract
 
 import (
 	"mime"
@@ -70,6 +70,9 @@ var (
 	patchCount = regexp.MustCompile(`^\[PATCH[^\]]*\] `)
 )
 
+// StartsCommit reports whether a line of git format-patch starts a commit.
+func StartsCommit(line string) bool { return patchStart.MatchString(line) }
+
 // ReadChange reads the output of git format-patch and of git diff.
 func ReadChange(patch, uncommitted string) Change {
 	var change Change
@@ -118,10 +121,10 @@ func readCommitChange(commit *CommitChange, section string) {
 
 func fileChanges(diff string) []FileChange {
 	var files []FileChange
-	for kind, raw := range diffLines(diff) {
+	for kind, raw := range DiffLines(diff) {
 		line := strings.TrimRight(raw, "\r\n")
 		if strings.HasPrefix(line, "diff --git ") {
-			oldPath, newPath := gitHeaderPaths(strings.TrimPrefix(line, "diff --git "))
+			oldPath, newPath := GitHeaderPaths(strings.TrimPrefix(line, "diff --git "))
 			files = append(files, FileChange{Path: newPath, OldPath: oldPath})
 			continue
 		}
@@ -129,7 +132,7 @@ func fileChanges(diff string) []FileChange {
 			continue
 		}
 		file := &files[len(files)-1]
-		if kind != headerLine {
+		if kind != HeaderLine {
 			if at := len(file.Hunks) - 1; at >= 0 {
 				if line == "" {
 					line = " "
@@ -151,16 +154,16 @@ func fileChanges(diff string) []FileChange {
 func readFileHeader(file *FileChange, line string) {
 	switch {
 	case strings.HasPrefix(line, "@@ "):
-		old, added := hunkStarts(line)
+		old, added := HunkStarts(line)
 		file.Hunks = append(file.Hunks, Hunk{OldStart: old, NewStart: added})
 	case strings.HasPrefix(line, "new file mode "):
 		file.Kind = FileAdded
 	case strings.HasPrefix(line, "deleted file mode "):
 		file.Kind = FileDeleted
 	case strings.HasPrefix(line, "rename from "):
-		file.Kind, file.OldPath = FileRenamed, diffPath(strings.TrimPrefix(line, "rename from "))
+		file.Kind, file.OldPath = FileRenamed, DiffPath(strings.TrimPrefix(line, "rename from "))
 	case strings.HasPrefix(line, "rename to "):
-		file.Path = diffPath(strings.TrimPrefix(line, "rename to "))
+		file.Path = DiffPath(strings.TrimPrefix(line, "rename to "))
 	case line == "GIT binary patch", strings.HasPrefix(line, "Binary files "):
 		file.Binary = true
 	}

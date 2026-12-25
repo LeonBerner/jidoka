@@ -12,7 +12,6 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -160,7 +159,7 @@ func runRoute(control string) *runnerv1.Route {
 	if body == nil {
 		return nil
 	}
-	route := ship.ReportRoute(body)
+	route := contract.ReportRoute(body)
 	return &route
 }
 
@@ -169,7 +168,7 @@ func runHoldout(control string) *runnerv1.Holdout {
 	if err != nil || body == nil {
 		return nil
 	}
-	holdout, err := ship.ParseHoldout(body)
+	holdout, err := contract.ParseHoldout(body)
 	if err != nil {
 		return nil
 	}
@@ -181,7 +180,7 @@ func heldPush(control string) *runnerv1.PushHeld {
 	if err != nil || body == nil {
 		return nil
 	}
-	held, err := ship.ParsePushHeld(body)
+	held, err := contract.ParsePushHeld(body)
 	if err != nil {
 		return nil
 	}
@@ -257,7 +256,7 @@ func (r *causeReader) after(control string, log *eventLog) *runnerv1.CheckCause 
 	}
 	var cause runnerv1.CheckCause
 	if err == nil {
-		cause, err = ship.ParseCheckCause(body)
+		cause, err = contract.ParseCheckCause(body)
 	}
 	if err != nil {
 		if !r.noted {

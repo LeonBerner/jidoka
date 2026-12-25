@@ -12,7 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 // orderSetup is an API job with its pull request open, and a storefront job
@@ -58,7 +57,7 @@ func newOrderSetup(t *testing.T, startedOn string) *orderSetup {
 		Title: "Show the currency", ParentJobID: s.parent.ID, SourceKey: startedOn + ":" + s.parent.ID + ":later:0",
 	})
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass.")
-	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
+	completion.Ship = &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"}
 	handOver(t, e, assignRun(t, e), completion)
 	s.pull.Looks = 0
 	return s

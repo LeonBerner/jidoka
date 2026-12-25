@@ -15,7 +15,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/controlplane"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func statsOf(t *testing.T, p *planetest.Plane, request *jidokav1.GetStatsRequest) *jidokav1.GetStatsResponse {
@@ -124,10 +124,10 @@ func TestGetStatsFiltersByRepositoryAndReportsModelsAndSpend(t *testing.T) {
 	unpriced := ran("review", "review", "agy", "gemini-4-neon-high", 20, 25_000)
 	unpriced.CostUnknown = true
 
-	approved := ends("owner/app", 7, runnerv1.Ship{Verdict: ship.Accepted, MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow, MergeGateReason: "Small test-backed fix."},
+	approved := ends("owner/app", 7, runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskLow, MergeGateReason: "Small test-backed fix."},
 		costs(ran("implement", "coder", "claude", "claude-opus-5-5", 40, 10_000), 1.25), unpriced)
 	merges(t, p, approved, 7)
-	ends("owner/api", 8, runnerv1.Ship{Verdict: ship.Accepted, MergeGateDecision: "human_review", MergeGateRisk: "high", MergeGateReason: "Tripwire: touches auth middleware."},
+	ends("owner/api", 8, runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, MergeGateDecision: "human_review", MergeGateRisk: "high", MergeGateReason: "Tripwire: touches auth middleware."},
 		costs(ran("implement", "coder", "claude", "claude-opus-5-5", 15, 5_000), 0.50))
 
 	spend := func(stats *jidokav1.GetStatsResponse) float64 { return stats.MonthSpend.CostUsd }

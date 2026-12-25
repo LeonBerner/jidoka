@@ -15,6 +15,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // StartGrace is how long checks have to appear, on a new pull request or on
@@ -460,20 +461,20 @@ func editsOf(diff string) string {
 	// edited is set once the file has a removed or added line. gap is set once
 	// an unchanged line or a hunk header follows the last one.
 	edited, gap, index := false, false, ""
-	for kind, raw := range diffLines(diff) {
+	for kind, raw := range contract.DiffLines(diff) {
 		line := strings.TrimRight(raw, "\r\n")
 		switch {
-		case kind == addedLine, kind == removedLine:
+		case kind == contract.AddedLine, kind == contract.RemovedLine:
 			if gap {
 				write("")
 			}
 			write(raw)
 			edited, gap = true, false
-		case kind == noNewlineLine:
+		case kind == contract.NoNewlineLine:
 			if edited && !gap {
 				write(raw)
 			}
-		case kind == unchangedLine, strings.HasPrefix(line, "@@ "):
+		case kind == contract.UnchangedLine, strings.HasPrefix(line, "@@ "):
 			gap = edited
 		case strings.HasPrefix(line, "index "):
 			index = raw

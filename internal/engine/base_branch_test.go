@@ -12,7 +12,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
@@ -66,7 +65,7 @@ func TestPRStewardTargetsCustomBaseBranch(t *testing.T) {
 				t.Fatalf("firstRun.BaseBranch = %q, want release/1.2", firstRun.BaseBranch)
 			}
 			completion := succeed(runnerv1.OutcomeNoChange, "Opened PR")
-			completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
+			completion.Ship = &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"}
 			gate := handOver(t, e, firstRun, completion)
 			if gate.BaseBranch != "release/1.2" {
 				t.Fatalf("the merge gate run's BaseBranch = %q, want release/1.2", gate.BaseBranch)

@@ -110,7 +110,7 @@ func Merge(ctx context.Context, options MergeOptions) error {
 
 // When the pipeline ran jidoka verify, every formal check must pass at the
 // workspace's head.
-func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
+func shipRequest(options MergeOptions) (runnerv1.Ship, contract.Gate, bool) {
 	request := runnerv1.Ship{WithoutReview: options.WithoutReview}
 	switch {
 	case options.Fork:
@@ -118,9 +118,9 @@ func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
 	case !options.AutoMerge:
 		request.Hold = "auto-merge is off"
 	}
-	review, err := ReadReview(options.Control)
+	review, err := contract.ReadReview(options.Control)
 	switch {
-	case errors.Is(err, ErrNoReview) && options.WithoutReview:
+	case errors.Is(err, contract.ErrNoReview) && options.WithoutReview:
 	case err != nil:
 		if request.Hold == "" {
 			request.Hold = err.Error()
@@ -143,15 +143,15 @@ func shipRequest(options MergeOptions) (runnerv1.Ship, Gate, bool) {
 			request.Hold = verifyBlocker(verification, options.Head)
 		}
 	}
-	gate, gateErr := ReadGate(options.Control)
+	gate, gateErr := contract.ReadGate(options.Control)
 	switch {
-	case errors.Is(gateErr, ErrNoGate) && !options.RequireGate:
-		return request, Gate{}, false
+	case errors.Is(gateErr, contract.ErrNoGate) && !options.RequireGate:
+		return request, contract.Gate{}, false
 	case gateErr != nil:
 		if request.Hold == "" {
 			request.Hold = gateErr.Error()
 		}
-		return request, Gate{}, false
+		return request, contract.Gate{}, false
 	default:
 		request.MergeGateDecision = gate.Decision
 		request.MergeGateRisk = gate.Risk
@@ -174,7 +174,7 @@ func Blocker(autoMerge bool, request runnerv1.Ship) string {
 		return "auto-merge is off"
 	}
 	if request.MergeGateDecision != "" || request.MergeGateRisk != "" {
-		if blocker := gateBlocker(Gate{
+		if blocker := gateBlocker(contract.Gate{
 			Decision: request.MergeGateDecision,
 			Risk:     request.MergeGateRisk,
 			Reason:   request.MergeGateReason,
@@ -183,14 +183,14 @@ func Blocker(autoMerge bool, request runnerv1.Ship) string {
 		}
 	}
 	switch {
-	case request.Verdict == Accepted:
+	case request.Verdict == runnerv1.ReviewAccepted:
 		return ""
 	case request.Verdict == "" && request.WithoutReview:
 		return ""
 	case request.Verdict == "":
-		return ErrNoReview.Error()
+		return contract.ErrNoReview.Error()
 	default:
-		return mergeBlocker(Review{Verdict: request.Verdict})
+		return mergeBlocker(contract.Review{Verdict: request.Verdict})
 	}
 }
 
@@ -200,7 +200,7 @@ func writeResult(control, text string) error {
 
 // applyGateLabel is best effort. It removes stale merge-gate labels from
 // earlier runs.
-func applyGateLabel(ctx context.Context, options MergeOptions, pr *forge.BranchPR, gate Gate, willAutoMerge bool) {
+func applyGateLabel(ctx context.Context, options MergeOptions, pr *forge.BranchPR, gate contract.Gate, willAutoMerge bool) {
 	name, color, description := GateLabel(gate, willAutoMerge, options.AutoMerge)
 	if !slices.Contains(pr.Labels, name) {
 		if err := options.Forge.EnsureLabel(ctx, options.Repo, forge.Label{Name: name, Color: color, Description: description}); err != nil {

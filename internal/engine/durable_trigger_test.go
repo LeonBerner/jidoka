@@ -16,7 +16,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/orchestrator"
-	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/sources"
 )
 
@@ -96,7 +95,7 @@ func TestAMergeStartsOneLinkedJobUnderTheNextLeader(t *testing.T) {
 	stop := lead(t, firstLeader)
 	parent := startDurableJob(t, firstLeader, "merging")
 	completion := succeed(runnerv1.OutcomeNoChange, "Merges once its checks pass.")
-	completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
+	completion.Ship = &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"}
 	handsOver(t, first, completion)
 	reaches(t, first, parent.ID, jobs.Done)
 	stop()

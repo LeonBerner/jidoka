@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 type childStepSummary struct {
@@ -179,7 +178,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	runner.Complete(t, gateReq.RunID, runnerv1.Completion{
 		State:  string(runs.Succeeded),
 		Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merges once its checks pass."},
-		Ship:   &runnerv1.Ship{Verdict: ship.Accepted, Head: gateReq.HeadSHA},
+		Ship:   &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: gateReq.HeadSHA},
 	})
 
 	children := p.WaitForChildren(t, parentJob.Id, 1)

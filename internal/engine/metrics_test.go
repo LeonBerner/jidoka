@@ -18,7 +18,6 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/metrics"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 type recorded struct {
@@ -182,7 +181,7 @@ func TestAWaitAtAGateIsObservedWhenItEnds(t *testing.T) {
 }
 
 func TestAFixRunOfPRStewardIsCountedByWhyItWasSent(t *testing.T) {
-	e, pull, _ := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"})
+	e, pull, _ := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"})
 	e, meter := measuredAs(e)
 	setStewardRetries(e, 2)
 	pull.Checks = []forge.Check{{Name: "Linux checks", State: forge.CheckFail, Link: "https://ci.example.test/99"}}

@@ -97,7 +97,7 @@ func TestMergeHandsAnAcceptedChangeToTheControlPlaneAndEnds(t *testing.T) {
 	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	if request := handedOver(t, directory); request == nil || *request != (runnerv1.Ship{Verdict: Accepted, Head: "sha1"}) {
+	if request := handedOver(t, directory); request == nil || *request != (runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"}) {
 		t.Fatalf("handed over %+v", request)
 	}
 	if result := readFile(t, directory, "result.md"); result != "Merges once its checks pass: https://github.com/o/r/pull/7" {
@@ -115,10 +115,10 @@ func TestMergeSaysWhyAPullRequestStaysOpenAndStillHandsItOver(t *testing.T) {
 		want         runnerv1.Ship
 		result       string
 	}{
-		{"auto-merge off", accepted, false, runnerv1.Ship{Verdict: Accepted, Hold: "auto-merge is off"}, "Left open: auto-merge is off."},
-		{"revision needed", `{"verdict":"revision_needed","summary":"x"}`, true, runnerv1.Ship{Verdict: RevisionNeeded, Hold: "the review still asks for changes"}, "Left open: the review still asks for changes."},
-		{"needs a person", `{"verdict":"human_decision_needed","summary":"Pick a database"}`, true, runnerv1.Ship{Verdict: HumanDecisionNeeded, Hold: "the review needs a person's decision: Pick a database"}, "Left open: the review needs a person's decision: Pick a database."},
-		{"no review", "", true, runnerv1.Ship{Hold: ErrNoReview.Error()}, "Left open: the review step wrote no review.json."},
+		{"auto-merge off", accepted, false, runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Hold: "auto-merge is off"}, "Left open: auto-merge is off."},
+		{"revision needed", `{"verdict":"revision_needed","summary":"x"}`, true, runnerv1.Ship{Verdict: runnerv1.ReviewRevisionNeeded, Hold: "the review still asks for changes"}, "Left open: the review still asks for changes."},
+		{"needs a person", `{"verdict":"human_decision_needed","summary":"Pick a database"}`, true, runnerv1.Ship{Verdict: runnerv1.ReviewHumanDecisionNeeded, Hold: "the review needs a person's decision: Pick a database"}, "Left open: the review needs a person's decision: Pick a database."},
+		{"no review", "", true, runnerv1.Ship{Hold: contract.ErrNoReview.Error()}, "Left open: the review step wrote no review.json."},
 		{"invalid review", `{"verdict":"maybe"}`, true, runnerv1.Ship{Hold: `review.json has an unknown verdict "maybe"`}, `Left open: review.json has an unknown verdict "maybe".`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -154,7 +154,7 @@ func TestMergeLeavesAForkedJobsPullRequestForAPerson(t *testing.T) {
 
 func TestMergeReadsNoEarlierReview(t *testing.T) {
 	for review, want := range map[string]string{
-		"": ErrNoReview.Error(),
+		"": contract.ErrNoReview.Error(),
 		`{"verdict":"revision_needed","summary":"Not fixed."}`: "the review still asks for changes",
 	} {
 		directory := control(t, review)
@@ -237,13 +237,13 @@ func TestBlockerNeedsAutoMergeAndAnAcceptedReview(t *testing.T) {
 		request   runnerv1.Ship
 		want      string
 	}{
-		{true, runnerv1.Ship{Verdict: Accepted}, ""},
-		{false, runnerv1.Ship{Verdict: Accepted}, "auto-merge is off"},
-		{true, runnerv1.Ship{Verdict: Accepted, Hold: "held"}, "held"},
+		{true, runnerv1.Ship{Verdict: runnerv1.ReviewAccepted}, ""},
+		{false, runnerv1.Ship{Verdict: runnerv1.ReviewAccepted}, "auto-merge is off"},
+		{true, runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Hold: "held"}, "held"},
 		{true, runnerv1.Ship{WithoutReview: true}, ""},
-		{true, runnerv1.Ship{}, ErrNoReview.Error()},
-		{true, runnerv1.Ship{Verdict: RevisionNeeded}, "the review still asks for changes"},
-		{true, runnerv1.Ship{Verdict: HumanDecisionNeeded}, "the review needs a person's decision"},
+		{true, runnerv1.Ship{}, contract.ErrNoReview.Error()},
+		{true, runnerv1.Ship{Verdict: runnerv1.ReviewRevisionNeeded}, "the review still asks for changes"},
+		{true, runnerv1.Ship{Verdict: runnerv1.ReviewHumanDecisionNeeded}, "the review needs a person's decision"},
 		{true, runnerv1.Ship{Verdict: "maybe"}, "the review needs a person's decision"},
 	} {
 		if got := Blocker(test.autoMerge, test.request); got != test.want {

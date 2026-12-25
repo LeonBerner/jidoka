@@ -22,7 +22,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 type recordedPost struct {
@@ -328,7 +327,7 @@ func TestWebhookDoesNotNotifyForNonWaitingStates(t *testing.T) {
 func TestWebhookForHandedOverPullRequest(t *testing.T) {
 	t.Run("auto-merged PR never notifies", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
-		e, pull, _ := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
+		e, pull, _ := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted})
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com"
 
 		checkPRs(t, e)
@@ -359,7 +358,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 		job := newPrivateJob(t, e, "Review me")
 		run := assignRun(t, e)
 		completion := succeed(runnerv1.OutcomeNoChange, "Waiting on checks")
-		completion.Ship = &runnerv1.Ship{Verdict: ship.Accepted, Head: "sha1"}
+		completion.Ship = &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"}
 		handOver(t, e, run, completion)
 		deliver(t, e)
 		if posts := spy.snapshot(); len(posts) != 0 {
@@ -383,7 +382,7 @@ func TestWebhookForHandedOverPullRequest(t *testing.T) {
 
 	t.Run("failed check notifies once as failed", func(t *testing.T) {
 		spy := newWebhookSpy(t, http.StatusOK)
-		e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: ship.Accepted})
+		e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted})
 		e.NotifyWebhook, e.PublicURL = spy.server.URL, "https://jidoka.example.com"
 
 		pull.Checks = []forge.Check{{Name: "test", State: forge.CheckFail, Link: "https://ci.example.test/secret"}}

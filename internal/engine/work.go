@@ -11,7 +11,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const maxLinkedDepth = 32
@@ -211,7 +211,7 @@ func (e *Engine) workDone(ctx context.Context, repo string, work []jobstore.Job)
 		if url := forges.PRURL(job.Repo, job.PRNumber); url != "" {
 			reference = "[" + reference + "](" + url + ")"
 		}
-		lines = append(lines, "- "+reference+": "+ship.OneLine(job.Title))
+		lines = append(lines, "- "+reference+": "+contract.OneLine(job.Title))
 	}
 	if unnamed > 0 {
 		lines = append(lines, fmt.Sprintf("- %d in repositories that are not public", unnamed))

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 func TestAReviewHistoryPutsAResumedRunsMarksOnTheReviewTheyAreAbout(t *testing.T) {
@@ -14,8 +13,8 @@ func TestAReviewHistoryPutsAResumedRunsMarksOnTheReviewTheyAreAbout(t *testing.T
 	reviewAt := func(head, verdict, text string) runnerv1.Review {
 		return runnerv1.Review{Step: "review", Head: head, Verdict: verdict, Summary: "S", Findings: []runnerv1.ReviewFinding{{File: "a.go", Line: 1, Unambiguous: true, Text: text}}}
 	}
-	first, other := reviewAt(firstHead, ship.RevisionNeeded, "Broken."), reviewAt(secondHead, ship.Accepted, "Fine.")
-	marked := reviewAt("", ship.RevisionNeeded, "Broken.")
+	first, other := reviewAt(firstHead, runnerv1.ReviewRevisionNeeded, "Broken."), reviewAt(secondHead, runnerv1.ReviewAccepted, "Fine.")
+	marked := reviewAt("", runnerv1.ReviewRevisionNeeded, "Broken.")
 	marked.Findings[0].Reason = "The caller checks it."
 	want := first
 	want.Findings = marked.Findings
@@ -23,7 +22,7 @@ func TestAReviewHistoryPutsAResumedRunsMarksOnTheReviewTheyAreAbout(t *testing.T
 		t.Fatalf("history = %+v", got)
 	}
 	large := strings.Repeat("x", 30<<10)
-	old, recent := reviewAt(firstHead, ship.Accepted, large), reviewAt(secondHead, ship.Accepted, large)
+	old, recent := reviewAt(firstHead, runnerv1.ReviewAccepted, large), reviewAt(secondHead, runnerv1.ReviewAccepted, large)
 	recent.Summary = "recent"
 	history := reviewHistory([][]runnerv1.Review{{old}, {old}, {recent}})
 	if err := runnerv1.ValidateReviews(history); err != nil || len(history) != 2 || history[1].Summary != "recent" {

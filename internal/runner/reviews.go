@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -36,14 +35,14 @@ func (l *reviewLog) look(step string, stepEnded bool) {
 		if err != nil || body == nil {
 			continue
 		}
-		parsed, err := ship.ParseReview(body)
+		parsed, err := contract.ParseReview(body)
 		if err != nil {
 			continue
 		}
 		found := runnerv1.Review{Step: step, Verdict: parsed.Verdict, Summary: parsed.Summary, Findings: parsed.Findings}
 		known := -1
 		for index, logged := range l.reviews {
-			if !slices.Contains(seen, index) && logged.Same(found) {
+			if !slices.Contains(seen, index) && contract.SameReview(logged.Review, found) {
 				known = index
 				break
 			}
@@ -88,7 +87,7 @@ func (l *reviewLog) report(secrets []string) []runnerv1.Review {
 		}
 		reviews = append(reviews, review)
 	}
-	return runnerv1.FitReviews(reviews)
+	return contract.FitReviews(reviews)
 }
 
 func workspaceHead(workspace Workspace) string {

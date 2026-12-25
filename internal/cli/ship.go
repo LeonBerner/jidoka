@@ -198,7 +198,7 @@ func newVerdictCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			review, err := ship.ReadReview(control)
+			review, err := contract.ReadReview(control)
 			if err != nil {
 				return err
 			}
@@ -220,7 +220,7 @@ func newGateCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			gate, err := ship.ReadGate(control)
+			gate, err := contract.ReadGate(control)
 			if err != nil {
 				return err
 			}

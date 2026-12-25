@@ -7,11 +7,11 @@ covers:
   - api/runner/v1/merge.go#MergeGateAllows
   - internal/ship/watch.go
   - internal/ship/merge.go#Blocker
-  - internal/ship/gate.go#Gate.Allows
+  - internal/step/contract/gate.go#Gate.Allows
   - internal/ship/gate.go#gateBlocker
   - internal/ship/review.go#mergeBlocker
   - internal/ship/tripwire.go#TripwireFindings
-  - internal/ship/tripwire.go#diffLines
+  - internal/step/contract/diff.go#DiffLines
   - internal/ship/push.go#Push
   - internal/engine/merge_gate.go
   - internal/engine/engine.go#Engine.Complete
@@ -19,7 +19,7 @@ covers:
   - internal/engine/pulls.go
   - internal/factory/merge.go
   - internal/jobs/decide.go#outcome
-sync_commit: 3bf2d5b5c0362c52cf53ea32fa5a4f78799c0858
+sync_commit: 2f2020406a6dc4ef4b33c8d30a4f3dec4a8cdf06
 ---
 
 # Merge rule

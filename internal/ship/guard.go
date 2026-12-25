@@ -262,40 +262,25 @@ func addedHunks(patch string) []addedHunk {
 			text.Reset()
 		}
 	}
-	for kind, raw := range diffLines(patch) {
+	for kind, raw := range contract.DiffLines(patch) {
 		line := strings.TrimRight(raw, "\r\n")
 		switch {
-		case kind == addedLine:
+		case kind == contract.AddedLine:
 			text.WriteString(line[1:] + "\n")
-		case kind != headerLine:
+		case kind != contract.HeaderLine:
 		case strings.HasPrefix(line, commitLine):
 			end()
 			current.commit = strings.TrimPrefix(line, commitLine)
 		case strings.HasPrefix(line, "+++ "):
 			end()
-			current.path = strings.TrimPrefix(diffPath(line[4:]), "b/")
+			current.path = strings.TrimPrefix(contract.DiffPath(line[4:]), "b/")
 		case strings.HasPrefix(line, "@@ "):
 			end()
-			_, current.line = hunkStarts(line)
+			_, current.line = contract.HunkStarts(line)
 		}
 	}
 	end()
 	return hunks
-}
-
-func hunkStarts(header string) (old, added int) {
-	start := func(field string) int {
-		first, _, _ := strings.Cut(strings.TrimLeft(field, "+-"), ",")
-		line, err := strconv.Atoi(first)
-		if err != nil {
-			return 0
-		}
-		return line
-	}
-	if fields := strings.Fields(header); len(fields) > 2 {
-		return start(fields[1]), start(fields[2])
-	}
-	return 0, 0
 }
 
 // maxShownPath keeps a finding below runnerv1.MaxPushFindingBytes.
@@ -336,22 +321,4 @@ func writePushHeld(path string, findings []string) error {
 		return err
 	}
 	return os.WriteFile(path, append(body, '\n'), 0o600)
-}
-
-// ParsePushHeld strictly checks the body of a push-held.json, which any step
-// can write.
-func ParsePushHeld(body []byte) (runnerv1.PushHeld, error) {
-	var held runnerv1.PushHeld
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&held); err != nil {
-		return runnerv1.PushHeld{}, fmt.Errorf("%s is not valid JSON: %w", contract.PushHeldFile, err)
-	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
-		return runnerv1.PushHeld{}, fmt.Errorf("%s must hold one JSON object", contract.PushHeldFile)
-	}
-	if err := held.Validate(); err != nil {
-		return runnerv1.PushHeld{}, fmt.Errorf("%s: %w", contract.PushHeldFile, err)
-	}
-	return held, nil
 }

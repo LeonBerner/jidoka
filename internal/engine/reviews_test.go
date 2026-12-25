@@ -45,7 +45,7 @@ func TestLaterRunsGetTheReviewsOfTheRunsBefore(t *testing.T) {
 	if _, ok := first.Files[contract.ReviewHistoryFile]; ok {
 		t.Fatal("a job's first run gets a review history")
 	}
-	found, again := reviewAt(firstHead, ship.RevisionNeeded, "Broken."), reviewAt(secondHead, ship.Accepted, "Fine.")
+	found, again := reviewAt(firstHead, runnerv1.ReviewRevisionNeeded, "Broken."), reviewAt(secondHead, runnerv1.ReviewAccepted, "Fine.")
 	found.Findings[0].Addressed = true
 	opening := succeed(runnerv1.OutcomeNoChange, "Opened a pull request.")
 	opening.Reviews = []runnerv1.Review{found, again}
@@ -55,7 +55,7 @@ func TestLaterRunsGetTheReviewsOfTheRunsBefore(t *testing.T) {
 	if got := historyOf(t, gate); gate.HeadSHA != "sha1" || !reflect.DeepEqual(got, opening.Reviews) {
 		t.Fatalf("the merge gate run at %q gets %+v, want %+v", gate.HeadSHA, got, opening.Reviews)
 	}
-	final := reviewAt(secondHead, ship.HumanDecisionNeeded, "Pick one.")
+	final := reviewAt(secondHead, runnerv1.ReviewHumanDecisionNeeded, "Pick one.")
 	judged := succeed(runnerv1.OutcomeNoChange, "Left open.")
 	judged.Reviews = []runnerv1.Review{final}
 	complete(t, e, gate.RunID, judged)
@@ -81,9 +81,9 @@ func TestAReportedReviewCannotChangeTheVerdictTheMergeReads(t *testing.T) {
 		name, reported, handed string
 		blocked                bool
 	}{
-		{"a reported approval does not stand in for the verdict", ship.Accepted, ship.RevisionNeeded, true},
-		{"nor for a missing review", ship.Accepted, "", true},
-		{"a reported objection does not hold an accepted change", ship.RevisionNeeded, ship.Accepted, false},
+		{"a reported approval does not stand in for the verdict", runnerv1.ReviewAccepted, runnerv1.ReviewRevisionNeeded, true},
+		{"nor for a missing review", runnerv1.ReviewAccepted, "", true},
+		{"a reported objection does not hold an accepted change", runnerv1.ReviewRevisionNeeded, runnerv1.ReviewAccepted, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			e := newMergingEngine(t)
@@ -115,7 +115,7 @@ func TestACompletionWithReviewsNoRunnerCouldReportIsRefused(t *testing.T) {
 	run := assignRun(t, e)
 	for _, reviews := range [][]runnerv1.Review{
 		{reviewAt(firstHead, "approve", "x")},
-		{reviewAt(firstHead, ship.Accepted, strings.Repeat("x", runnerv1.MaxControlFileBytes))},
+		{reviewAt(firstHead, runnerv1.ReviewAccepted, strings.Repeat("x", runnerv1.MaxControlFileBytes))},
 	} {
 		completion := succeed(runnerv1.OutcomeNoChange, "Done.")
 		completion.Reviews = reviews

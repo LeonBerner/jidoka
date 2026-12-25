@@ -14,6 +14,7 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // A refusedTrigger starts none of the run's linked jobs: half a change across
@@ -29,7 +30,7 @@ func (e *Engine) linkedTriggers(ctx context.Context, fac *factory.Factory, paren
 	if reported.Pipeline != "" || len(reported.Vars) > 0 {
 		return nil, &refusedTrigger{step: reported.Step, reason: fmt.Sprintf("step %s reads its jobs from %s, and reported pipeline %q instead", reported.Step, declared.From, reported.Pipeline)}, nil
 	}
-	if count := runnerv1.CountLinkedJobs(reported.Jobs); count > declared.Max {
+	if count := contract.CountLinkedJobs(reported.Jobs); count > declared.Max {
 		return nil, &refusedTrigger{step: reported.Step, reason: fmt.Sprintf("%s asks for %d linked jobs, and step %s allows at most %d", declared.From, count, reported.Step, declared.Max)}, nil
 	}
 	if refused, err := e.changedSinceGate(ctx, fac, parent, run, reported); refused != nil || err != nil {

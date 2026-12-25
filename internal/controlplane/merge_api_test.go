@@ -16,12 +16,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fakegh"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const heldReport = "Left open: merge gate requires human review (high risk): Drops a column. https://github.com/owner/repo/pull/7"
 
-var highRisk = runnerv1.Ship{Verdict: ship.Accepted, MergeGateDecision: "human_review", MergeGateRisk: "high", MergeGateReason: "Drops a column."}
+var highRisk = runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, MergeGateDecision: "human_review", MergeGateRisk: "high", MergeGateReason: "Drops a column."}
 
 func judging(options planetest.Options) planetest.Options {
 	options.Factory = planetest.Pipelines(factory.Pipeline{Name: "default", MergeGateRun: "merge", Steps: []runnerv1.Step{{Name: "checkout", Run: "true"}, {Name: "build", Run: "true"}, {Name: "merge", Run: "jidoka merge"}}})
@@ -42,7 +42,7 @@ func handOver(t *testing.T, p *planetest.Plane, by *planetest.Client, handed run
 	}
 	handed.Head = judged.HeadSHA
 	completion := planetest.Succeeded("Merges once its checks pass: https://github.com/owner/repo/pull/7")
-	if handed.MergeGateDecision != ship.GateApprove {
+	if handed.MergeGateDecision != contract.GateApprove {
 		completion = planetest.Succeeded(heldReport)
 	}
 	completion.Ship = &handed
@@ -202,9 +202,9 @@ func TestOnlyAPullRequestTheMergeGateHeldMergesFromJidoka(t *testing.T) {
 		handed  runnerv1.Ship
 		message string
 	}{
-		{"one that waits for its checks", runnerv1.Ship{Verdict: ship.Accepted, MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow},
+		{"one that waits for its checks", runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskLow},
 			"pull request #7 waits for its checks, and Jidoka merges it once they pass"},
-		{"one no merge gate judged", runnerv1.Ship{Verdict: ship.Accepted, Hold: "the merge gate made no decision"},
+		{"one no merge gate judged", runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Hold: "the merge gate made no decision"},
 			"the merge gate did not judge pull request #7, so merge it on the forge"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

@@ -9,11 +9,11 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestAMergeOnTheForgeSettlesTheMergeGatesVerdict(t *testing.T) {
-	accepted := runnerv1.Ship{Verdict: ship.Accepted, MergeGateDecision: ship.GateApprove, MergeGateRisk: ship.RiskLow}
+	accepted := runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskLow}
 	by := func(login string, after time.Duration) func(time.Time) forge.Commit {
 		return func(verdict time.Time) forge.Commit {
 			return forge.Commit{SHA: login, Login: login, At: verdict.Add(after)}

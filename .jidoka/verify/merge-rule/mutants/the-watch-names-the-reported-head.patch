@@ -7,7 +7,7 @@ index a6188bc..48a2238 100644
 +++ b/internal/engine/merge_gate.go
 @@ -81,7 +81,6 @@ func handedOverShip(fac *factory.Factory, pipelineName string, reported *runnerv
  	case policy.RequireGate && handed.MergeGateDecision == "":
- 		handed.Hold = ship.ErrNoGate.Error()
+ 		handed.Hold = contract.ErrNoGate.Error()
  	}
 -	handed.Head = head
  	return &handed

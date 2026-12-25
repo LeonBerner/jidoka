@@ -33,7 +33,7 @@ import (
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type system struct {
@@ -462,7 +462,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if args := s.read(t, "args"); !strings.Contains(args, "You run headless") || !strings.Contains(args, "Your step is the whole change") || !strings.Contains(args, "skills/core/SKILL.md in the control directory") || !strings.Contains(args, "Never push") || !strings.Contains(args, "--output-format stream-json") {
 		t.Fatalf("system prompt:\n%s", args)
 	}
-	route, err := ship.ReadRoute(s.output)
+	route, err := contract.ReadRoute(s.output)
 	if err != nil || route.Playbook != "feature" {
 		t.Fatalf("route = %+v, err = %v", route, err)
 	}

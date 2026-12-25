@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
 	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
 )
 
 const (
@@ -109,7 +108,7 @@ func (at *place) heldByItsMergeGate(t *testing.T) *jidokav1.Job {
 		t.Fatalf("run = %+v, want the merge gate's", judged)
 	}
 	at.runner.Complete(t, judged.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: report("Held for a person."), Ship: &runnerv1.Ship{
-		Verdict: ship.Accepted, MergeGateDecision: "human_review", MergeGateRisk: "high", MergeGateReason: "Drops a column.", Head: judged.HeadSHA,
+		Verdict: runnerv1.ReviewAccepted, MergeGateDecision: "human_review", MergeGateRisk: "high", MergeGateReason: "Drops a column.", Head: judged.HeadSHA,
 	}})
 	return at.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_PR_READY).Job
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestCheckTripwireCleanChangePasses(t *testing.T) {
@@ -135,15 +136,15 @@ func TestCheckTripwireCatchesProtectedPathsAndSkippedTests(t *testing.T) {
 
 func TestApplyTripwireOverridesApprovedGateAndPersists(t *testing.T) {
 	dir := t.TempDir()
-	original := Gate{Decision: GateApprove, Risk: RiskLow, Reason: "Looks tiny."}
+	original := contract.Gate{Decision: contract.GateApprove, Risk: contract.RiskLow, Reason: "Looks tiny."}
 	updated, err := ApplyTripwire(dir, original, []string{"modifies workflow file .github/workflows/ship.yml"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if updated.Decision != GateHumanReview || updated.Risk != RiskHigh || !updated.Tripwire {
+	if updated.Decision != contract.GateHumanReview || updated.Risk != contract.RiskHigh || !updated.Tripwire {
 		t.Fatalf("unexpected overridden gate: %+v", updated)
 	}
-	reloaded, err := ReadGate(dir)
+	reloaded, err := contract.ReadGate(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,15 +156,15 @@ func TestApplyTripwireOverridesApprovedGateAndPersists(t *testing.T) {
 func TestGateLabelAndAutoCreateFallback(t *testing.T) {
 	cases := []struct {
 		name      string
-		gate      Gate
+		gate      contract.Gate
 		willMerge bool
 		autoMerge bool
 		wantLabel string
 	}{
-		{"tripwire", Gate{Decision: GateHumanReview, Risk: RiskHigh, Tripwire: true}, false, true, "merge-gate:tripwire"},
-		{"auto-merge", Gate{Decision: GateApprove, Risk: RiskLow}, true, true, "merge-gate:auto-merge"},
-		{"observe", Gate{Decision: GateApprove, Risk: RiskLow}, false, false, "merge-gate:observe"},
-		{"human-review", Gate{Decision: GateHumanReview, Risk: RiskMedium}, false, true, "merge-gate:human-review"},
+		{"tripwire", contract.Gate{Decision: contract.GateHumanReview, Risk: contract.RiskHigh, Tripwire: true}, false, true, "merge-gate:tripwire"},
+		{"auto-merge", contract.Gate{Decision: contract.GateApprove, Risk: contract.RiskLow}, true, true, "merge-gate:auto-merge"},
+		{"observe", contract.Gate{Decision: contract.GateApprove, Risk: contract.RiskLow}, false, false, "merge-gate:observe"},
+		{"human-review", contract.Gate{Decision: contract.GateHumanReview, Risk: contract.RiskMedium}, false, true, "merge-gate:human-review"},
 	}
 	for _, tc := range cases {
 		label, color, desc := GateLabel(tc.gate, tc.willMerge, tc.autoMerge)
