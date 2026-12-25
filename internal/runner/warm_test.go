@@ -62,10 +62,10 @@ func warmRequest(commit, setup string) runnerv1.RunRequest {
 	return request
 }
 
-func inPlace(ctx context.Context, root string, setup runnerv1.RunRequest) RunResult {
+func inPlace(ctx context.Context, root string, setup runnerv1.RunRequest) runnerv1.Completion {
 	workspace, err := PrepareWorkspace(WorkspaceOptions{Request: setup, Root: root, Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home")})
 	if err != nil {
-		return RunResult{State: StateFailed, Error: err.Error()}
+		return runnerv1.Completion{State: StateFailed, Error: err.Error()}
 	}
 	return RunSteps(ctx, setup, workspace, root)
 }

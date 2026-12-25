@@ -19,6 +19,7 @@ import (
 
 	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
 	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
@@ -42,9 +43,9 @@ type executed struct {
 
 type recordingExecutor chan executed
 
-func (e recordingExecutor) Execute(_ context.Context, request runnerv1.RunRequest) runner.RunResult {
+func (e recordingExecutor) Execute(_ context.Context, request runnerv1.RunRequest) runnerv1.Completion {
 	e <- executed{run: request, at: time.Now()}
-	return runner.RunResult{State: runner.StateSucceeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to do."}}
+	return runnerv1.Completion{State: runner.StateSucceeded, Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to do."}}
 }
 
 // BenchmarkAssignLatency measures from the run's queued_at to the moment the runner calls
@@ -169,7 +170,7 @@ func (s latencySummary) String() string {
 	return fmt.Sprintf("count=%d min=%s p50=%s p90=%s p95=%s p99=%s max=%s mean=%s", s.count, ms(s.min), ms(s.p50), ms(s.p90), ms(s.p95), ms(s.p99), ms(s.max), ms(s.sum/time.Duration(s.count)))
 }
 
-func startLatencySystem(b *testing.B, executor agentrunner.Executor) (string, string, *sql.DB) {
+func startLatencySystem(b *testing.B, executor sdk.Executor) (string, string, *sql.DB) {
 	b.Helper()
 	root := b.TempDir()
 	fakegh.Install(b, "jidoka-bot")

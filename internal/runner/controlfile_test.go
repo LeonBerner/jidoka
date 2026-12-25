@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -68,5 +69,17 @@ func TestControlFilesReadRegularFilesUpToTheirLimit(t *testing.T) {
 	}
 	if patch := savedPatch(control); string(patch) != "patch" {
 		t.Fatalf("savedPatch = %q", patch)
+	}
+}
+
+func TestTotalsAddUpWhatTheStagesReported(t *testing.T) {
+	if tokens, cost := totals([]runnerv1.StageResult{{Name: "build"}}); tokens != nil || cost != nil {
+		t.Fatalf("totals of nothing = %v, %v", tokens, cost)
+	}
+	tokens, cost := totals([]runnerv1.StageResult{
+		{Name: "plan", Tokens: new(int64(100)), Cost: new(0.25)}, {Name: "build"}, {Name: "review", Tokens: new(int64(40)), Cost: new(0.05)},
+	})
+	if tokens == nil || *tokens != 140 || cost == nil || *cost != 0.3 {
+		t.Fatalf("totals = %v, %v", tokens, cost)
 	}
 }

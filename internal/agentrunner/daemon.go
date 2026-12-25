@@ -1,3 +1,4 @@
+// Package agentrunner takes runs from the control plane and executes them.
 package agentrunner
 
 import (
@@ -11,14 +12,13 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type Daemon struct {
 	config            config.Runner
 	token             string
-	executor          Executor
+	executor          sdk.Executor
 	log               io.Writer
 	installed         []string
 	heartbeatInterval time.Duration
@@ -42,12 +42,12 @@ type warmKeeper interface {
 	KeepsWarmWorkspaces() bool
 }
 
-func keepsWarmWorkspaces(executor Executor) bool {
+func keepsWarmWorkspaces(executor sdk.Executor) bool {
 	keeper, ok := executor.(warmKeeper)
 	return ok && keeper.KeepsWarmWorkspaces()
 }
 
-func NewDaemon(runnerConfig config.Runner, executor Executor, log io.Writer) (*Daemon, error) {
+func NewDaemon(runnerConfig config.Runner, executor sdk.Executor, log io.Writer) (*Daemon, error) {
 	token, err := runnerConfig.Token()
 	if err != nil {
 		return nil, err
@@ -119,7 +119,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 		HeartbeatInterval: d.heartbeatInterval,
 		EventInterval:     d.eventInterval,
 		Recover:           recoverLost,
-	}, reporter{d.executor})
+	}, d.executor)
 }
 
 func (d *Daemon) hello() runnerv1.Hello {
@@ -132,59 +132,4 @@ func (d *Daemon) hello() runnerv1.Hello {
 		Slots:          d.config.Slots,
 		WarmWorkspaces: keepsWarmWorkspaces(d.executor),
 	}
-}
-
-type reporter struct{ executor Executor }
-
-func (r reporter) Execute(ctx context.Context, request runnerv1.RunRequest) runnerv1.Completion {
-	return completion(r.executor.Execute(ctx, request))
-}
-
-func completion(result runner.RunResult) runnerv1.Completion {
-	completion := runnerv1.Completion{
-		State:       string(result.State),
-		Report:      result.Report,
-		Error:       result.Error,
-		Stages:      result.Stages,
-		Patch:       result.Patch,
-		Ship:        result.Ship,
-		FailedStep:  result.FailedStep,
-		GateStep:    result.GateStep,
-		GateDetails: result.GateDetails,
-		Checkpoint:  result.Checkpoint,
-		Triggers:    result.Triggers,
-		Change:      result.Change,
-		Route:       result.Route,
-		CheckCause:  result.CheckCause,
-		Reviews:     result.Reviews,
-		Holdout:     result.Holdout,
-		PushHeld:    result.PushHeld,
-		UsageLimit:  result.UsageLimit,
-		Warm:        result.Warm,
-		OverBudget:  result.OverBudget,
-	}
-	completion.Tokens, completion.Cost = totals(result.Stages)
-	return completion
-}
-
-// totals adds up the tokens and cost the stages reported. It returns nil for
-// each that no stage reported.
-func totals(stages []runnerv1.StageResult) (*int64, *float64) {
-	var tokens *int64
-	var cost *float64
-	for _, stage := range stages {
-		if stage.Tokens != nil {
-			if tokens == nil {
-				tokens = new(int64)
-			}
-			*tokens += *stage.Tokens
-		}
-		if stage.Cost != nil {
-			if cost == nil {
-				cost = new(float64)
-			}
-			*cost += *stage.Cost
-		}
-	}
-	return tokens, cost
 }

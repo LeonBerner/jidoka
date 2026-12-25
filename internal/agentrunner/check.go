@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 
 	"github.com/LeonBerner/jidoka/internal/config"
@@ -26,7 +27,7 @@ func checkStep(repo forge.RepoRef) string {
 
 const checkJob = "check"
 
-func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, repository string, output io.Writer) error {
+func Check(ctx context.Context, executor sdk.Executor, runnerConfig config.Runner, repository string, output io.Writer) error {
 	repo, err := forge.ParseRepo(repository)
 	if err != nil {
 		return err
@@ -77,7 +78,7 @@ func Check(ctx context.Context, executor Executor, runnerConfig config.Runner, r
 	return nil
 }
 
-func warmStore(executor Executor) *runner.WarmStore {
+func warmStore(executor sdk.Executor) *runner.WarmStore {
 	if keeper, ok := executor.(interface{ WarmStore() *runner.WarmStore }); ok {
 		return keeper.WarmStore()
 	}

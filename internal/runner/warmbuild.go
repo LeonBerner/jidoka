@@ -101,7 +101,7 @@ func warmSetup(request runnerv1.RunRequest) (runnerv1.RunRequest, error) {
 	}, nil
 }
 
-func setupFailure(result RunResult) string {
+func setupFailure(result runnerv1.Completion) string {
 	if result.State == StateSucceeded {
 		return ""
 	}

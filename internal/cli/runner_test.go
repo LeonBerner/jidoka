@@ -232,7 +232,7 @@ func TestFakeContainerHelper(t *testing.T) {
 	}
 	key, err := runner.TakeResultKey(filepath.Join(exchange, "result-key"))
 	if err == nil {
-		err = runner.WriteResult(filepath.Join(exchange, "result.json"), key, runner.RunResult{State: runner.StateSucceeded})
+		err = runner.WriteResult(filepath.Join(exchange, "result.json"), key, runnerv1.Completion{State: runner.StateSucceeded})
 	}
 	if err != nil {
 		t.Fatal(err)

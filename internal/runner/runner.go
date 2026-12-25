@@ -28,14 +28,12 @@ const (
 	stopGrace        = 5 * time.Second
 )
 
-type State string
-
 const (
-	StateSucceeded State = "succeeded"
-	StateFailed    State = "failed"
-	StateCancelled State = "cancelled"
-	StateTimedOut  State = "timed_out"
-	StateWaiting   State = "waiting"
+	StateSucceeded = "succeeded"
+	StateFailed    = "failed"
+	StateCancelled = "cancelled"
+	StateTimedOut  = "timed_out"
+	StateWaiting   = "waiting"
 )
 
 type Command struct {
@@ -78,7 +76,7 @@ type Result struct {
 	ID             string    `json:"id"`
 	Command        string    `json:"command"`
 	Directory      string    `json:"directory"`
-	State          State     `json:"state"`
+	State          string    `json:"state"`
 	ExitCode       int       `json:"exit_code"`
 	StartedAt      time.Time `json:"started_at"`
 	CompletedAt    time.Time `json:"completed_at"`
@@ -89,7 +87,7 @@ type Result struct {
 }
 
 type OutcomeError struct {
-	State    State
+	State    string
 	ExitCode int
 	Cause    error
 }
@@ -98,7 +96,7 @@ func (err *OutcomeError) Error() string {
 	if err.Cause != nil {
 		return err.Cause.Error()
 	}
-	return string(err.State)
+	return err.State
 }
 
 func (err *OutcomeError) Unwrap() error { return err.Cause }
@@ -174,7 +172,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 		return result, &RuntimeError{Cause: err}
 	}
 
-	explainDenials := func(State) {}
+	explainDenials := func(string) {}
 	// Find the program as a plain start would: with the runner's own PATH, and
 	// from the run directory for a relative path. A launcher in front of it sees neither.
 	program := options.Command.Args[0]
@@ -234,7 +232,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 				stopWatch(false)
 			}
 		}()
-		explainDenials = func(state State) {
+		explainDenials = func(state string) {
 			explain := state == StateFailed || state == StateTimedOut
 			if denied := stopWatch(explain); denied != "" {
 				_ = log.appendOutput("stderr", []byte(denied))
@@ -299,7 +297,7 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 	return result, nil
 }
 
-func supervise(ctx context.Context, process *os.Process, owner processOwner, timeout, idleTimeout time.Duration, lastOutput *atomic.Int64, processResult <-chan processWait, inputResult <-chan error, streamErrors <-chan error, streamsDone <-chan struct{}, closeInput, closeStreams func(), outputWriters ...io.Writer) (State, int, error) {
+func supervise(ctx context.Context, process *os.Process, owner processOwner, timeout, idleTimeout time.Duration, lastOutput *atomic.Int64, processResult <-chan processWait, inputResult <-chan error, streamErrors <-chan error, streamsDone <-chan struct{}, closeInput, closeStreams func(), outputWriters ...io.Writer) (string, int, error) {
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	timeoutAt := time.Now().Add(timeout)
@@ -460,7 +458,7 @@ func earlierDeadline(first, second time.Time) time.Time {
 	return second
 }
 
-func operationFailure(waited processWait, failure error) (State, int, error) {
+func operationFailure(waited processWait, failure error) (string, int, error) {
 	state, exitCode, processErr := processOutcome(waited)
 	if processErr != nil && exitCode != terminatedExitCode() {
 		return state, exitCode, errors.Join(processErr, failure)
@@ -540,7 +538,7 @@ func writePrompt(destination io.WriteCloser, prompt string, result chan<- error)
 	result <- errors.Join(writeErr, closeErr)
 }
 
-func processOutcome(waited processWait) (State, int, error) {
+func processOutcome(waited processWait) (string, int, error) {
 	if waited.err != nil {
 		return StateFailed, 1, fmt.Errorf("wait for command: %w", waited.err)
 	}
@@ -555,14 +553,14 @@ func completeFailure(result *Result, log *eventLog, runDirectory string, outcome
 	return completeOutcome(result, log, runDirectory, StateFailed, 1, outcome)
 }
 
-func completeOutcome(result *Result, log *eventLog, runDirectory string, state State, exitCode int, outcome error) (Result, error) {
+func completeOutcome(result *Result, log *eventLog, runDirectory string, state string, exitCode int, outcome error) (Result, error) {
 	if err := finish(result, log, runDirectory, state, exitCode, outcome); err != nil {
 		outcome = errors.Join(outcome, err)
 	}
 	return *result, &OutcomeError{State: state, ExitCode: exitCode, Cause: outcome}
 }
 
-func finish(result *Result, log *eventLog, runDirectory string, state State, exitCode int, outcome error) error {
+func finish(result *Result, log *eventLog, runDirectory string, state string, exitCode int, outcome error) error {
 	message := ""
 	if outcome != nil {
 		message = outcome.Error()

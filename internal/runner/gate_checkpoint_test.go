@@ -63,8 +63,8 @@ printf '# Feature Spec\n\nBuild the widget.\n' > "$JIDOKA_DIR/spec.md"
 		t.Fatalf("spec.md = %q", res1.Checkpoint.ControlFiles["spec.md"])
 	}
 	if len(res1.Stages) != 4 ||
-		res1.Stages[0].State != string(StateSucceeded) ||
-		res1.Stages[1].State != string(StateSucceeded) ||
+		res1.Stages[0].State != StateSucceeded ||
+		res1.Stages[1].State != StateSucceeded ||
 		res1.Stages[2].Kind != "gate" || res1.Stages[2].State != runnerv1.StageWaiting ||
 		res1.Stages[3].State != runnerv1.StageSkipped {
 		t.Fatalf("stages = %+v", res1.Stages)
@@ -96,10 +96,10 @@ printf 'Implemented after approval.\n' > "$JIDOKA_DIR/result.md"
 	if res2.Report == nil || res2.Report.Summary != "Implemented after approval." {
 		t.Fatalf("res2.Report = %+v", res2.Report)
 	}
-	if res2.Stages[0].State != string(StateSucceeded) ||
+	if res2.Stages[0].State != StateSucceeded ||
 		res2.Stages[1].State != runnerv1.StageSkipped || res2.Stages[1].Outcome != runnerv1.StageOutcomeResumed ||
 		res2.Stages[2].State != runnerv1.StageSkipped || res2.Stages[2].Outcome != runnerv1.StageOutcomeResumed ||
-		res2.Stages[3].State != string(StateSucceeded) {
+		res2.Stages[3].State != StateSucceeded {
 		t.Fatalf("res2.Stages = %+v", res2.Stages)
 	}
 }
@@ -361,7 +361,7 @@ func TestGateFailsClosedWhenCheckpointExceedsMaxPatchBytes(t *testing.T) {
 	if res.Checkpoint != nil {
 		t.Fatalf("expected nil checkpoint on oversize failure, got %+v", res.Checkpoint)
 	}
-	if res.Stages[2].State != string(StateFailed) || res.Stages[3].State != runnerv1.StageSkipped {
+	if res.Stages[2].State != StateFailed || res.Stages[3].State != runnerv1.StageSkipped {
 		t.Fatalf("stages = %+v", res.Stages)
 	}
 }

@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/dockerrunner"
@@ -94,12 +95,12 @@ var fakeBin string
 
 type runnerType struct {
 	name  string
-	build func(t *testing.T, data string) (Executor, config.Runner)
+	build func(t *testing.T, data string) (sdk.Executor, config.Runner)
 }
 
 const secretValues = "GH_TOKEN=fixture-github\nANTHROPIC_API_KEY=fixture-anthropic\n"
 
-func buildLocal(t *testing.T, data string) (Executor, config.Runner) {
+func buildLocal(t *testing.T, data string) (sdk.Executor, config.Runner) {
 	t.Helper()
 	runnerConfig := config.Runner{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, WarmWorkspaces: true}
 	local, err := NewLocal(runnerConfig, io.Discard)
@@ -110,7 +111,7 @@ func buildLocal(t *testing.T, data string) (Executor, config.Runner) {
 	return local, runnerConfig
 }
 
-func buildKubernetes(t *testing.T, data string) (Executor, config.Runner) {
+func buildKubernetes(t *testing.T, data string) (sdk.Executor, config.Runner) {
 	t.Helper()
 	state := t.TempDir()
 	if err := os.WriteFile(filepath.Join(state, "secret-jidoka-agent"), []byte(secretValues), 0o600); err != nil {
@@ -379,7 +380,7 @@ func writeFakeDocker(bin, state, runtimes, harnesses string) error {
 	return os.WriteFile(filepath.Join(bin, "docker"), []byte(script), 0o700)
 }
 
-func buildDocker(t *testing.T, data string) (Executor, config.Runner) {
+func buildDocker(t *testing.T, data string) (sdk.Executor, config.Runner) {
 	t.Helper()
 	runnerConfig := config.Runner{
 		DataDirectory:  data,
@@ -414,7 +415,7 @@ func cloneStep(remote string) runnerv1.Step {
 
 type conformanceCase struct {
 	name string
-	test func(t *testing.T, executor Executor, remote, data, output string)
+	test func(t *testing.T, executor sdk.Executor, remote, data, output string)
 }
 
 // The cases of one runner kind run in order, since they share a run ID.
@@ -436,7 +437,7 @@ func eachRunner(t *testing.T, cases ...conformanceCase) {
 
 var placeholder = regexp.MustCompile(`^jidoka-placeholder-[0-9a-f]{32}$`)
 
-func keepsTheToken(executor Executor) bool {
+func keepsTheToken(executor sdk.Executor) bool {
 	switch executor.(type) {
 	case *Local, *Docker, *Kubernetes:
 		return true
@@ -466,7 +467,7 @@ func remoteLog(t *testing.T, remote, branch, format string) string {
 
 func TestConformance(t *testing.T) {
 	eachRunner(t,
-		conformanceCase{"steps clone, push and report", func(t *testing.T, executor Executor, remote, data, output string) {
+		conformanceCase{"steps clone, push and report", func(t *testing.T, executor sdk.Executor, remote, data, output string) {
 			request := conformanceRequest(
 				cloneStep(remote),
 				runnerv1.Step{Name: "work", Run: "env > " + output + "/env; cat > " + output + "/prompt; git commit --quiet --allow-empty -m 'conformance run' && git push --quiet origin HEAD"},
@@ -476,7 +477,7 @@ func TestConformance(t *testing.T) {
 			if result.State != runner.StateSucceeded || result.Report == nil || result.Report.Outcome != runnerv1.OutcomeNoChange || result.Report.Summary != "Finished" {
 				t.Fatalf("result = %+v", result)
 			}
-			if len(result.Stages) != 3 || result.Stages[2].State != string(runner.StateSucceeded) {
+			if len(result.Stages) != 3 || result.Stages[2].State != runner.StateSucceeded {
 				t.Fatalf("stages = %+v", result.Stages)
 			}
 			if subject := remoteLog(t, remote, request.Branch, "%s %ae"); subject != "conformance run bot@example.test" {
@@ -505,7 +506,7 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		conformanceCase{"a run's own token reaches its steps and no file", func(t *testing.T, executor Executor, _, data, output string) {
+		conformanceCase{"a run's own token reaches its steps and no file", func(t *testing.T, executor sdk.Executor, _, data, output string) {
 			const token = "run-token-6b1d0c9e"
 			holds := func(got string) bool { return got == token }
 			if keepsTheToken(executor) {
@@ -514,7 +515,7 @@ func TestConformance(t *testing.T) {
 			started, release := filepath.Join(output, "started"), filepath.Join(output, "release")
 			request := conformanceRequest(runnerv1.Step{Name: "use", Run: fmt.Sprintf(`printf %%s "$GH_TOKEN" > %q && while [ ! -f %q ]; do sleep 0.05; done`, started, release)})
 			request.ForgeToken = token
-			finished := make(chan runner.RunResult, 1)
+			finished := make(chan runnerv1.Completion, 1)
 			go func() { finished <- executor.Execute(t.Context(), request) }()
 			for deadline := time.Now().Add(30 * time.Second); !holds(readFileOrEmpty(started)); time.Sleep(20 * time.Millisecond) {
 				select {
@@ -548,7 +549,7 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		conformanceCase{"a gate pauses the run and its result comes back whole", func(t *testing.T, executor Executor, remote, _, _ string) {
+		conformanceCase{"a gate pauses the run and its result comes back whole", func(t *testing.T, executor sdk.Executor, remote, _, _ string) {
 			request := conformanceRequest(
 				cloneStep(remote),
 				runnerv1.Step{Name: "staging", Run: `test "$JIDOKA_PARENT_JOB_ID" = j_parent && printf 'all smoke tests passed\n' > "$JIDOKA_DIR/smoke.md"`},
@@ -572,7 +573,7 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		conformanceCase{"failing step", func(t *testing.T, executor Executor, _, _, _ string) {
+		conformanceCase{"failing step", func(t *testing.T, executor sdk.Executor, _, _, _ string) {
 			result := executor.Execute(t.Context(), conformanceRequest(
 				runnerv1.Step{Name: "work", Run: "echo broken >&2; exit 3"},
 				runnerv1.Step{Name: "after", Run: "true"},
@@ -582,10 +583,10 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		conformanceCase{"cancel", func(t *testing.T, executor Executor, _, _, output string) {
+		conformanceCase{"cancel", func(t *testing.T, executor sdk.Executor, _, _, output string) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			finished := make(chan runner.RunResult, 1)
+			finished := make(chan runnerv1.Completion, 1)
 			go func() {
 				finished <- executor.Execute(ctx, conformanceRequest(runnerv1.Step{Name: "wait", Run: "echo $$ > " + output + "/pid; exec sleep 120"}))
 			}()
@@ -599,7 +600,7 @@ func TestConformance(t *testing.T) {
 				}
 			}
 			cancel()
-			var result runner.RunResult
+			var result runnerv1.Completion
 			select {
 			case result = <-finished:
 			case <-time.After(30 * time.Second):
@@ -616,7 +617,7 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		conformanceCase{"timeout", func(t *testing.T, executor Executor, _, _, _ string) {
+		conformanceCase{"timeout", func(t *testing.T, executor sdk.Executor, _, _, _ string) {
 			request := conformanceRequest(runnerv1.Step{Name: "wait", Run: "sleep 120"})
 			request.TimeoutMillis = (3 * time.Second).Milliseconds()
 			result := executor.Execute(t.Context(), request)
@@ -625,7 +626,7 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		conformanceCase{"out of time before the run could start", func(t *testing.T, executor Executor, _, _, _ string) {
+		conformanceCase{"out of time before the run could start", func(t *testing.T, executor sdk.Executor, _, _, _ string) {
 			ctx, cancel := context.WithDeadline(t.Context(), time.Now())
 			defer cancel()
 			request := conformanceRequest(runnerv1.Step{Name: "work", Run: "true"})
@@ -636,11 +637,11 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		conformanceCase{"two runs with a new warm key build it once", func(t *testing.T, executor Executor, _, _, output string) {
+		conformanceCase{"two runs with a new warm key build it once", func(t *testing.T, executor sdk.Executor, _, _, output string) {
 			if !keepsWarmWorkspaces(executor) {
 				t.Skip("this runner keeps no warm workspaces")
 			}
-			results := make(chan runner.RunResult, 2)
+			results := make(chan runnerv1.Completion, 2)
 			for index := range 2 {
 				request := conformanceRequest(runnerv1.Step{Name: "use", Run: "test -f ready"})
 				request.RunID = fmt.Sprintf("run_%024x", index+1)
@@ -664,13 +665,13 @@ func TestConformance(t *testing.T) {
 			}
 		}},
 
-		conformanceCase{"live progress", func(t *testing.T, executor Executor, _, data, output string) {
+		conformanceCase{"live progress", func(t *testing.T, executor sdk.Executor, _, data, output string) {
 			request := conformanceRequest(
 				runnerv1.Step{Name: "build", Run: fmt.Sprintf("printf '→ building workspace\\n'; : > %q; while [ ! -f %q ]; do sleep 0.05; done; printf '→ build done\\n'", filepath.Join(output, "started"), filepath.Join(output, "release"))},
 				runnerv1.Step{Name: "verify", Run: "printf '→ running checks\\n'"},
 			)
 			spool := filepath.Join(data, "runs", request.RunID, "events.jsonl")
-			finished := make(chan runner.RunResult, 1)
+			finished := make(chan runnerv1.Completion, 1)
 			go func() { finished <- executor.Execute(t.Context(), request) }()
 			release := func() {
 				if err := os.WriteFile(filepath.Join(output, "release"), nil, 0o600); err != nil {
@@ -699,7 +700,7 @@ func TestConformance(t *testing.T) {
 			}
 
 			release()
-			var result runner.RunResult
+			var result runnerv1.Completion
 			select {
 			case result = <-finished:
 			case <-time.After(30 * time.Second):

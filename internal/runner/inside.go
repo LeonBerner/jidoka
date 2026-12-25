@@ -67,7 +67,7 @@ func ReadRequest(path string) (runnerv1.RunRequest, error) {
 }
 
 // WriteResult writes the result whole or not at all, signed with the key of the run.
-func WriteResult(path string, key ResultKey, result RunResult) error {
+func WriteResult(path string, key ResultKey, result runnerv1.Completion) error {
 	body, err := key.Seal(result)
 	if err != nil {
 		return err
@@ -114,7 +114,7 @@ func ContainerEnvironment(home string) []string {
 	}
 }
 
-func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, runtime string) RunResult {
+func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, runtime string) runnerv1.Completion {
 	var tokens Tokens
 	if request.Repository != "" {
 		// The runner outside resolved the agents' token, its own

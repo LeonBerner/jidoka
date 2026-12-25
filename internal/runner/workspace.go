@@ -452,26 +452,26 @@ func (w *Workspace) protectClones(read []runnerv1.ReadRepository, siblings []run
 	}
 }
 
-func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Workspace, dataDirectory string) RunResult {
+func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Workspace, dataDirectory string) runnerv1.Completion {
 	if !runnerv1.ValidRunID(request.RunID) {
-		return RunResult{State: StateFailed, Error: fmt.Sprintf("invalid run ID %q", request.RunID)}
+		return runnerv1.Completion{State: StateFailed, Error: fmt.Sprintf("invalid run ID %q", request.RunID)}
 	}
 	if len(request.Steps) == 0 {
-		return RunResult{State: StateFailed, Error: "the pipeline has no steps"}
+		return runnerv1.Completion{State: StateFailed, Error: "the pipeline has no steps"}
 	}
 	runDirectory := filepath.Join(dataDirectory, "runs", request.RunID)
 	if err := createDurableDirectory(runDirectory); err != nil {
-		return RunResult{State: StateFailed, Error: fmt.Sprintf("create run directory: %v", err)}
+		return runnerv1.Completion{State: StateFailed, Error: fmt.Sprintf("create run directory: %v", err)}
 	}
 	// Every step appends to one event log, so the sequence numbers stay
 	// continuous for the whole run.
 	log, err := newEventLogForSteps(EventsPath(dataDirectory, request.RunID), len(request.Steps))
 	if err != nil {
-		return RunResult{State: StateFailed, Error: err.Error()}
+		return runnerv1.Completion{State: StateFailed, Error: err.Error()}
 	}
 	log.opening = workspace.Warm
 
-	output := RunResult{State: StateSucceeded}
+	output := runnerv1.Completion{State: StateSucceeded}
 	secrets := workspace.secretValues()
 	results := make([]runnerv1.StageResult, len(request.Steps))
 	for index, step := range request.Steps {
@@ -490,7 +490,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		resumeIdx = stepIndex(request.Steps, request.ResumeFromStep)
 		if resumeIdx < 0 {
 			_ = log.close()
-			return RunResult{State: StateFailed, Error: fmt.Sprintf("resume step %q is not in the pipeline", request.ResumeFromStep), Stages: results}
+			return runnerv1.Completion{State: StateFailed, Error: fmt.Sprintf("resume step %q is not in the pipeline", request.ResumeFromStep), Stages: results}
 		}
 		checkoutIdx = stepIndex(request.Steps, "checkout")
 	}
@@ -518,7 +518,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		if step.Gate != nil {
 			entry := &results[index]
 			if errors.Is(ctx.Err(), context.Canceled) {
-				entry.State = string(StateCancelled)
+				entry.State = StateCancelled
 				entry.Error = "run cancelled"
 				output.State = StateCancelled
 				output.FailedStep = step.Name
@@ -530,7 +530,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			var extraFiles []string
 			if step.Gate.Details != "" {
 				if !runnerv1.ValidControlFileName(step.Gate.Details) {
-					entry.State = string(StateFailed)
+					entry.State = StateFailed
 					entry.Error = fmt.Sprintf("invalid gate details filename %q", step.Gate.Details)
 					output.State = StateFailed
 					output.FailedStep = step.Name
@@ -540,7 +540,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				var readErr error
 				details, readErr = readControlFile(workspace.Control, step.Gate.Details)
 				if readErr != nil {
-					entry.State = string(StateFailed)
+					entry.State = StateFailed
 					entry.Error = fmt.Sprintf("read gate details %s: %v", step.Gate.Details, readErr)
 					output.State = StateFailed
 					output.FailedStep = step.Name
@@ -555,7 +555,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				cp, cpErr = withoutSecrets(cp, slices.Concat(secrets, workspace.secretValues()), request.PushAllowedBy != "")
 			}
 			if cpErr != nil {
-				entry.State = string(StateFailed)
+				entry.State = StateFailed
 				if errors.Is(cpErr, errCheckpointTooLarge) {
 					entry.Error = fmt.Sprintf("cannot pause at gate %s: workspace checkpoint exceeds the %d MiB limit (%v)", step.Name, runnerv1.MaxPatchBytes>>20, cpErr)
 				} else {
@@ -576,7 +576,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		if step.Trigger != nil {
 			entry := &results[index]
 			if errors.Is(ctx.Err(), context.Canceled) {
-				entry.State = string(StateCancelled)
+				entry.State = StateCancelled
 				entry.Error = "run cancelled"
 				output.State = StateCancelled
 				output.FailedStep = step.Name
@@ -588,7 +588,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			if step.Trigger.From != "" {
 				asked, err := linkedJobs(workspace.Control, step)
 				if err != nil {
-					entry.State = string(StateFailed)
+					entry.State = StateFailed
 					entry.Error = err.Error()
 					output.State = StateFailed
 					output.FailedStep = step.Name
@@ -599,7 +599,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				_ = log.appendOutput("stdout", []byte(intent+"\n"))
 				_ = log.append("step.trigger", "", intent)
 				output.Triggers = append(output.Triggers, asked)
-				entry.State = string(StateSucceeded)
+				entry.State = StateSucceeded
 				continue
 			}
 			intent := fmt.Sprintf("Trigger pipeline %s", step.Trigger.Pipeline)
@@ -621,7 +621,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 				Pipeline: step.Trigger.Pipeline,
 				Vars:     vars,
 			})
-			entry.State = string(StateSucceeded)
+			entry.State = StateSucceeded
 			continue
 		}
 		beforeResult, _ := readControlFile(workspace.Control, contract.ResultFile)
@@ -647,13 +647,13 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		}
 		workspace.protectClones(request.Read, request.Siblings)
 		entry := &results[index]
-		entry.State = string(result.State)
+		entry.State = result.State
 		entry.StartedAt = startedAt
 		entry.DurationMillis = result.DurationMillis
 		limit := stepUsage(workspace.Control, entry)
 		reviews.stepEnded(step.Name)
 		if over := spend.add(step, entry); over != nil && (result.State == StateSucceeded || result.State == StateFailed) {
-			result.State, entry.State = StateFailed, string(StateFailed)
+			result.State, entry.State = StateFailed, StateFailed
 			err = errors.New(overBudgetError(*over))
 			output.OverBudget = over
 		}
@@ -720,6 +720,7 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 		output.Error = err.Error()
 	}
 	output.Stages = results
+	output.Tokens, output.Cost = totals(results)
 	output.Patch = savedPatch(workspace.Control)
 	output.Change = captureChange(workspace, request.BaseBranch, request.BaseSHA)
 	output.Route = runRoute(workspace.Control)
@@ -747,7 +748,7 @@ func (w Workspace) secretValues() []string {
 	return values
 }
 
-func maskResult(result *RunResult, secrets []string) {
+func maskResult(result *runnerv1.Completion, secrets []string) {
 	result.Error = mask.MaskSecrets(result.Error, secrets...)
 	result.GateDetails = mask.MaskSecrets(result.GateDetails, secrets...)
 	if route := result.Route; route != nil {

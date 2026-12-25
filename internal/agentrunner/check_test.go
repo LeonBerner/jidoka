@@ -16,9 +16,9 @@ import (
 
 func TestCheckRunsOneStepThatReachesTheRepository(t *testing.T) {
 	var requests []runnerv1.RunRequest
-	executor := executorFunc(func(_ context.Context, request runnerv1.RunRequest) runner.RunResult {
+	executor := executorFunc(func(_ context.Context, request runnerv1.RunRequest) runnerv1.Completion {
 		requests = append(requests, request)
-		return runner.RunResult{State: runner.StateSucceeded}
+		return runnerv1.Completion{State: runner.StateSucceeded}
 	})
 	var output bytes.Buffer
 	cfg := config.Runner{DataDirectory: t.TempDir(), Env: []string{"ANTHROPIC_API_KEY"}}
@@ -42,9 +42,9 @@ func TestCheckRunsOneStepThatReachesTheRepository(t *testing.T) {
 
 func TestCheckReachesTheRepositorysOwnHost(t *testing.T) {
 	var requests []runnerv1.RunRequest
-	executor := executorFunc(func(_ context.Context, request runnerv1.RunRequest) runner.RunResult {
+	executor := executorFunc(func(_ context.Context, request runnerv1.RunRequest) runnerv1.Completion {
 		requests = append(requests, request)
-		return runner.RunResult{State: runner.StateSucceeded}
+		return runnerv1.Completion{State: runner.StateSucceeded}
 	})
 	cfg := config.Runner{DataDirectory: t.TempDir()}
 	if err := Check(t.Context(), executor, cfg, "https://codeberg.org/team/app.git", io.Discard); err != nil {
@@ -71,8 +71,8 @@ func TestCheckReportsTheSizeOfTheWarmWorkspaces(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(store.Directory(), "kept"), bytes.Repeat([]byte("x"), 3<<20), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	executor := warmExecutor{executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
-		return runner.RunResult{State: runner.StateSucceeded}
+	executor := warmExecutor{executorFunc(func(context.Context, runnerv1.RunRequest) runnerv1.Completion {
+		return runnerv1.Completion{State: runner.StateSucceeded}
 	}), store}
 	var output bytes.Buffer
 	if err := Check(t.Context(), executor, config.Runner{DataDirectory: t.TempDir()}, "owner/repo", &output); err != nil {
@@ -84,9 +84,9 @@ func TestCheckReportsTheSizeOfTheWarmWorkspaces(t *testing.T) {
 }
 
 func TestCheckRefusesARepositoryItCannotParse(t *testing.T) {
-	executor := executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
+	executor := executorFunc(func(context.Context, runnerv1.RunRequest) runnerv1.Completion {
 		t.Fatal("a step ran")
-		return runner.RunResult{}
+		return runnerv1.Completion{}
 	})
 	if err := Check(t.Context(), executor, config.Runner{DataDirectory: t.TempDir()}, "owner/repo'; id", io.Discard); err == nil {
 		t.Fatal("an invalid repository was checked")
@@ -94,8 +94,8 @@ func TestCheckRefusesARepositoryItCannotParse(t *testing.T) {
 }
 
 func TestCheckPrintsErrorAndFails(t *testing.T) {
-	executor := executorFunc(func(context.Context, runnerv1.RunRequest) runner.RunResult {
-		return runner.RunResult{State: runner.StateFailed, Error: "step reach-repository: command exited with status 128"}
+	executor := executorFunc(func(context.Context, runnerv1.RunRequest) runnerv1.Completion {
+		return runnerv1.Completion{State: runner.StateFailed, Error: "step reach-repository: command exited with status 128"}
 	})
 	var output bytes.Buffer
 	cfg := config.Runner{DataDirectory: t.TempDir()}

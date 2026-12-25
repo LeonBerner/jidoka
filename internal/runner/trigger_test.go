@@ -62,10 +62,10 @@ func TestRunStepsTriggerStepAndParentEnv(t *testing.T) {
 		if len(res.Stages) != 3 {
 			t.Fatalf("Stages = %+v, want 3 stages", res.Stages)
 		}
-		if res.Stages[1].Name != "start-tests" || res.Stages[1].Kind != "trigger" || res.Stages[1].State != string(StateSucceeded) {
+		if res.Stages[1].Name != "start-tests" || res.Stages[1].Kind != "trigger" || res.Stages[1].State != StateSucceeded {
 			t.Fatalf("trigger stage = %+v", res.Stages[1])
 		}
-		if res.Stages[2].State != string(StateSucceeded) {
+		if res.Stages[2].State != StateSucceeded {
 			t.Fatalf("finish stage = %+v", res.Stages[2])
 		}
 

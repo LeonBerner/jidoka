@@ -85,7 +85,7 @@ type WarmBuild struct {
 	Secrets []string
 	User    *syscall.Credential
 	// Setup runs with none of the run's secrets, and root itself stays the runner's.
-	Setup func(ctx context.Context, root string, setup runnerv1.RunRequest) RunResult
+	Setup func(ctx context.Context, root string, setup runnerv1.RunRequest) runnerv1.Completion
 }
 
 type WarmStart struct {

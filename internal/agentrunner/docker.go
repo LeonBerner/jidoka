@@ -75,7 +75,7 @@ func NewDocker(ctx context.Context, runnerConfig config.Runner, log io.Writer) (
 // No run may be open when Close is called.
 func (d *Docker) Close() { d.connector.Credentials.Close() }
 
-func (d *Docker) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
+func (d *Docker) Execute(ctx context.Context, request runnerv1.RunRequest) runnerv1.Completion {
 	return d.connector.Execute(ctx, request, d.dataDirectory)
 }
 

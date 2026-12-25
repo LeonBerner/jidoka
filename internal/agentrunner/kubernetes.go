@@ -7,7 +7,6 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/kuberunner"
-	"github.com/LeonBerner/jidoka/internal/runner"
 )
 
 // Credentials live in one Secret that the cluster's egress proxy and the Jobs
@@ -28,6 +27,6 @@ func NewKubernetes(runnerConfig config.Runner) (*Kubernetes, error) {
 	return &Kubernetes{connector: connector, dataDirectory: runnerConfig.DataDirectory}, nil
 }
 
-func (k *Kubernetes) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
+func (k *Kubernetes) Execute(ctx context.Context, request runnerv1.RunRequest) runnerv1.Completion {
 	return k.connector.Execute(ctx, request, k.dataDirectory)
 }

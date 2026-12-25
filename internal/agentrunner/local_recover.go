@@ -70,7 +70,7 @@ func (l *Local) RecoverLost(ctx context.Context, report func(context.Context, ru
 		slots <- struct{}{}
 		reports.Go(func() {
 			defer func() { <-slots }()
-			if err := report(ctx, runnerv1.Completion{RunID: runID, State: string(runner.StateCancelled), Error: lostRunError}); err != nil {
+			if err := report(ctx, runnerv1.Completion{RunID: runID, State: runner.StateCancelled, Error: lostRunError}); err != nil {
 				lines.printf("jidoka: warning: kept lost run %s: could not report it: %v\n", runID, err)
 				return
 			}

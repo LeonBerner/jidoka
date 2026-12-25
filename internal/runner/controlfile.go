@@ -228,6 +228,28 @@ func stepUsage(control string, entry *runnerv1.StageResult) *runnerv1.UsageLimit
 	return usage.UsageLimit
 }
 
+// totals adds up the tokens and cost the stages reported. It returns nil for
+// each that no stage reported.
+func totals(stages []runnerv1.StageResult) (*int64, *float64) {
+	var tokens *int64
+	var cost *float64
+	for _, stage := range stages {
+		if stage.Tokens != nil {
+			if tokens == nil {
+				tokens = new(int64)
+			}
+			*tokens += *stage.Tokens
+		}
+		if stage.Cost != nil {
+			if cost == nil {
+				cost = new(float64)
+			}
+			*cost += *stage.Cost
+		}
+	}
+	return tokens, cost
+}
+
 func finalReport(directory string) (*runnerv1.Report, error) {
 	summary, err := readControlFile(directory, contract.ResultFile)
 	if err != nil {

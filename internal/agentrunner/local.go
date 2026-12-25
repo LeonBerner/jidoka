@@ -245,7 +245,7 @@ func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string, crede
 	return options, nil
 }
 
-func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner.RunResult {
+func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runnerv1.Completion {
 	if !runnerv1.ValidRunID(request.RunID) {
 		return runner.Ended(ctx, fmt.Errorf("invalid run ID %q", request.RunID))
 	}
@@ -290,7 +290,7 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 		Access:  &credentials.Access,
 		Secrets: append(values(l.environment(l.config.Env)), credentials.Secrets()...),
 		User:    held.user,
-		Setup: func(ctx context.Context, root string, setup runnerv1.RunRequest) runner.RunResult {
+		Setup: func(ctx context.Context, root string, setup runnerv1.RunRequest) runnerv1.Completion {
 			return l.setup(ctx, held, owners, root, setup)
 		},
 	})
@@ -323,7 +323,7 @@ func (l *Local) Execute(ctx context.Context, request runnerv1.RunRequest) runner
 }
 
 // The setup gets none of the run's secrets, nothing of env and no login.
-func (l *Local) setup(ctx context.Context, held seat, owners *runner.OwnerRecord, root string, setup runnerv1.RunRequest) runner.RunResult {
+func (l *Local) setup(ctx context.Context, held seat, owners *runner.OwnerRecord, root string, setup runnerv1.RunRequest) runnerv1.Completion {
 	defer func() { _ = held.clear() }()
 	credentials := l.credentials.OpenWithout()
 	defer credentials.Close()

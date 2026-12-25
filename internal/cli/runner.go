@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	"github.com/LeonBerner/jidoka/internal/agentrunner"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/controlplane"
@@ -149,12 +150,12 @@ func newRunnerCommand(options *commandOptions) *cobra.Command {
 	return root
 }
 
-func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, agentrunner.Executor, error) {
+func loadRunner(ctx context.Context, options *commandOptions) (config.Runner, sdk.Executor, error) {
 	runnerConfig, err := config.LoadRunner(options.configPath)
 	if err != nil {
 		return config.Runner{}, nil, err
 	}
-	var executor agentrunner.Executor
+	var executor sdk.Executor
 	switch {
 	case runnerConfig.Kubernetes != nil:
 		executor, err = agentrunner.NewKubernetes(runnerConfig)

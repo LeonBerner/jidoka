@@ -52,7 +52,7 @@ func forgeRequest(repository string, steps ...runnerv1.Step) runnerv1.RunRequest
 	return request
 }
 
-func runWithForgeToken(t *testing.T, request runnerv1.RunRequest, token, caFile string) (RunResult, string) {
+func runWithForgeToken(t *testing.T, request runnerv1.RunRequest, token, caFile string) (runnerv1.Completion, string) {
 	t.Helper()
 	root := t.TempDir()
 	workspace, err := PrepareWorkspace(WorkspaceOptions{

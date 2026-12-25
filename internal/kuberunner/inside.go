@@ -121,7 +121,7 @@ func Inside(ctx context.Context, exchange, root, home string) error {
 			return err
 		}
 	}
-	result := runner.RunResult{State: runner.StateFailed}
+	result := runnerv1.Completion{State: runner.StateFailed}
 	if err := useProxy(request.Access); err != nil {
 		result.Error = err.Error()
 	} else {

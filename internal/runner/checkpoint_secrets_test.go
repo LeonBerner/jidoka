@@ -14,7 +14,7 @@ const (
 	runSecret   = "not-a-known-shape-0123456789"
 )
 
-func runWithSecret(t *testing.T, request runnerv1.RunRequest) RunResult {
+func runWithSecret(t *testing.T, request runnerv1.RunRequest) runnerv1.Completion {
 	t.Helper()
 	root := t.TempDir()
 	workspace, err := PrepareWorkspace(WorkspaceOptions{
@@ -82,7 +82,7 @@ func TestAPersonCanStillAllowAPushThatWasHeldForASecret(t *testing.T) {
 	bare := initBareRemote(t)
 	const commit = `echo ` + leakedToken + ` > fixture.txt; git add fixture.txt; git commit -qm fixture`
 	const hold = `echo '{"findings":["adds what looks like a GitHub token at fixture.txt:1"]}' > "$JIDOKA_DIR/push-held.json"; exit 1`
-	held := func(implement string) RunResult {
+	held := func(implement string) runnerv1.Completion {
 		return runWithSecret(t, stepsRequest(
 			runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 			runnerv1.Step{Name: "implement", Run: implement},

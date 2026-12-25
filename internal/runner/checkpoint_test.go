@@ -121,10 +121,10 @@ printf 'Published after resume.\n' > "$JIDOKA_DIR/result.md"
 	if len(res2.Stages) != 4 {
 		t.Fatalf("stages = %+v", res2.Stages)
 	}
-	if res2.Stages[0].State != string(StateSucceeded) ||
+	if res2.Stages[0].State != StateSucceeded ||
 		res2.Stages[1].State != runnerv1.StageSkipped || res2.Stages[1].Outcome != runnerv1.StageOutcomeResumed ||
-		res2.Stages[2].State != string(StateSucceeded) ||
-		res2.Stages[3].State != string(StateSucceeded) {
+		res2.Stages[2].State != StateSucceeded ||
+		res2.Stages[3].State != StateSucceeded {
 		t.Fatalf("unexpected stages = %+v", res2.Stages)
 	}
 }

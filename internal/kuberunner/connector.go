@@ -84,7 +84,7 @@ func objectName(prefix, value string) string {
 	return prefix + hex.EncodeToString(sum[:12])
 }
 
-func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runner.RunResult {
+func (c Connector) Execute(ctx context.Context, request runnerv1.RunRequest, dataDirectory string) runnerv1.Completion {
 	if !runnerv1.ValidRunID(request.RunID) {
 		return runner.Ended(ctx, fmt.Errorf("invalid run ID %q", request.RunID))
 	}
@@ -149,10 +149,10 @@ func (c Connector) startJob(ctx context.Context, name string, manifest map[strin
 	return pod, err
 }
 
-func (c Connector) readResult(ctx context.Context, pod string, key runner.ResultKey) (runner.RunResult, error) {
+func (c Connector) readResult(ctx context.Context, pod string, key runner.ResultKey) (runnerv1.Completion, error) {
 	body, err := c.command(ctx, nil, runner.MaxResultBytes, "exec", pod, "-c", "agent", "--", "cat", "/exchange/result.json")
 	if err != nil {
-		return runner.RunResult{}, err
+		return runnerv1.Completion{}, err
 	}
 	result, err := runner.OpenResult(body, key)
 	if err != nil {
@@ -161,8 +161,8 @@ func (c Connector) readResult(ctx context.Context, pod string, key runner.Result
 	return result, nil
 }
 
-func (c Connector) runJob(ctx context.Context, name string, request podRequest, timeout time.Duration, dataDirectory string) (runner.RunResult, error) {
-	var result runner.RunResult
+func (c Connector) runJob(ctx context.Context, name string, request podRequest, timeout time.Duration, dataDirectory string) (runnerv1.Completion, error) {
+	var result runnerv1.Completion
 	pod, err := c.startJob(ctx, name, c.manifest(name, deadline(timeout)), request)
 	if err != nil {
 		return result, err

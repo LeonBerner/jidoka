@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/api/runner/conformance"
+	"github.com/LeonBerner/jidoka/api/runner/sdk"
 	"github.com/LeonBerner/jidoka/internal/config"
 )
 
@@ -28,7 +29,7 @@ func TestProtocolConformance(t *testing.T) {
 
 func TestProtocolConformanceOnRealDocker(t *testing.T) {
 	image := useRealDocker(t)
-	protocolConformance(t, func(t *testing.T, data string) (Executor, config.Runner) {
+	protocolConformance(t, func(t *testing.T, data string) (sdk.Executor, config.Runner) {
 		runnerConfig := config.Runner{DataDirectory: data, Slots: 1, WarmWorkspaces: true, Docker: &config.Docker{Image: image, Env: []string{"ANTHROPIC_API_KEY"}}}
 		executor, err := NewDocker(t.Context(), runnerConfig, io.Discard)
 		if err != nil {
@@ -49,7 +50,7 @@ func useRealDocker(t *testing.T) string {
 	return image
 }
 
-func protocolConformance(t *testing.T, build func(t *testing.T, data string) (Executor, config.Runner)) {
+func protocolConformance(t *testing.T, build func(t *testing.T, data string) (sdk.Executor, config.Runner)) {
 	const heartbeat = 300 * time.Millisecond
 	conformance.Run(t, conformance.Options{HeartbeatInterval: heartbeat, SecretVariable: "ANTHROPIC_API_KEY", TriggerSteps: true}, func(t *testing.T, target conformance.Target) {
 		executor, runnerConfig := build(t, t.TempDir())
