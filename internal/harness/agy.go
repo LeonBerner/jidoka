@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // agy has no system prompt flag, so the instructions come first in the prompt,
@@ -84,7 +86,7 @@ func formatAgy(r io.Reader, w io.Writer, cwd string, meter Meter, now func() tim
 		switch e.Event {
 		case "init":
 			model = e.Init.Model
-			return []string{startLine(title("agy"), e.Init.Model)}, true
+			return []string{startLine(contract.HarnessTitle("agy"), e.Init.Model)}, true
 		case "step_update":
 			step := e.Step
 			switch step.Type {
@@ -112,7 +114,7 @@ func formatAgy(r io.Reader, w io.Writer, cwd string, meter Meter, now func() tim
 					}
 				}
 				if step.State == "ACTIVE" {
-					return []string{ActionPrefix + agyAction(step.ToolName, step.ToolInfo.Parameters, cwd)}, true
+					return []string{contract.ActionPrefix + agyAction(step.ToolName, step.ToolInfo.Parameters, cwd)}, true
 				}
 				if match := agyExit.FindStringSubmatch(step.ToolInfo.Output); match != nil && match[1] != "0" {
 					return []string{"  failed with status " + match[1]}, true

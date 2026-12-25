@@ -11,9 +11,9 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type Job struct {
@@ -27,7 +27,7 @@ type Job struct {
 	IssueNumber int    `json:"issue_number,omitempty"`
 	Title       string `json:"title"`
 	Agent       string `json:"agent"`
-	harness.Override
+	contract.Override
 	RunsOn []string          `json:"runs_on,omitempty"`
 	Vars   map[string]string `json:"vars,omitempty"`
 	// The store never keeps PRURL. The API sets it.
@@ -130,7 +130,7 @@ func toJob(row jobRow, err error) (Job, error) {
 		IssueNumber:     int(row.IssueNumber.Int64),
 		Title:           row.Title,
 		Agent:           row.Agent,
-		Override:        harness.Override{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
+		Override:        contract.Override{Harness: row.Harness, Model: row.Model, Effort: row.Effort, Advisor: row.Advisor},
 		RunsOn:          splitLabels(row.RunsOn),
 		Vars:            vars,
 		CreatedBy:       row.CreatedBy,

@@ -10,13 +10,13 @@ import (
 	"github.com/LeonBerner/jidoka/internal/apicall"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type jobViews struct {
@@ -119,7 +119,7 @@ func (v jobViews) pipelineStepNames(ctx context.Context, job jobstore.Job, histo
 	return names
 }
 
-func pipelineStepsFrom(loaded *factory.Factory, name string, override harness.Override) []stepView {
+func pipelineStepsFrom(loaded *factory.Factory, name string, override contract.Override) []stepView {
 	if loaded == nil {
 		return []stepView{}
 	}

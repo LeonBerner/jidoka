@@ -13,7 +13,7 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func onDefault(prompt string) *jidokav1.AutomationSpec {
@@ -264,7 +264,7 @@ func TestListPipelinesDescribesEachPipeline(t *testing.T) {
 				Description: "Default pipeline on Antigravity (Gemini 4 Neon).",
 				Extends:     "default",
 				Timeout:     60 * time.Minute,
-				Override:    harness.Override{Harness: "agy", Model: "gemini-4-neon-high"},
+				Override:    contract.Override{Harness: "agy", Model: "gemini-4-neon-high"},
 				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds(), Harness: "agy", Model: "gemini-4-neon-high"},
 					{Name: "implement", Run: "jidoka agent implement", Harness: "agy", Model: "gemini-4-neon-high"},
@@ -283,7 +283,7 @@ func TestListPipelinesDescribesEachPipeline(t *testing.T) {
 				Steps: []runnerv1.Step{{Name: "deploy", Run: "true"}},
 			},
 		},
-		Agents: map[string]harness.Agent{
+		Agents: map[string]contract.Agent{
 			"implement": {Name: "implement", Harness: "claude"},
 			"review":    {Name: "review", Harness: "claude", Model: "sonnet"},
 			"audit":     {Name: "audit", Harness: "agy", Model: "gemini-4-neon-high"},

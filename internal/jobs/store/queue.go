@@ -3,7 +3,7 @@ package jobstore
 import (
 	"context"
 	"errors"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
@@ -24,7 +24,7 @@ type RunnerJob struct {
 	Action        string     `json:"action,omitempty"`
 	// The control plane fills in Agents from the factory.
 	Pipeline string `json:"pipeline"`
-	harness.Override
+	contract.Override
 	Agents []runnerv1.Agent `json:"agents,omitempty"`
 }
 

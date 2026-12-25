@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -45,7 +45,7 @@ func (o RunOverrides) of(a factory.Automation) factory.Automation {
 	}
 	if name := trimmed(o.Harness); name != nil && *name != a.Harness {
 		// The rest named the last harness's model, effort and advisor.
-		a.Override = harness.Override{Harness: *name}
+		a.Override = contract.Override{Harness: *name}
 	}
 	replace(&a.Model, o.Model)
 	replace(&a.Effort, o.Effort)

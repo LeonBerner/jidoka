@@ -8,22 +8,22 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/LeonBerner/jidoka/internal/strictyaml"
 	"github.com/LeonBerner/jidoka/internal/triggers"
 )
 
 type Automation struct {
-	Name             string `yaml:"-"`
-	Repo             string `yaml:"repo"`
-	BaseBranch       string `yaml:"base_branch"`
-	Pipeline         string `yaml:"pipeline"`
-	harness.Override `yaml:",inline"`
-	RunsOn           []string          `yaml:"runs_on"`
-	Vars             map[string]string `yaml:"vars"`
-	Prompt           string            `yaml:"-"`
-	Schedule         string            `yaml:"schedule"`
-	Timezone         string            `yaml:"timezone"`
+	Name              string `yaml:"-"`
+	Repo              string `yaml:"repo"`
+	BaseBranch        string `yaml:"base_branch"`
+	Pipeline          string `yaml:"pipeline"`
+	contract.Override `yaml:",inline"`
+	RunsOn            []string          `yaml:"runs_on"`
+	Vars              map[string]string `yaml:"vars"`
+	Prompt            string            `yaml:"-"`
+	Schedule          string            `yaml:"schedule"`
+	Timezone          string            `yaml:"timezone"`
 	// Budget replaces the pipeline's budget unit by unit. DailyBudget caps all
 	// the automation's runs in a UTC day.
 	Budget      *runnerv1.Budget `yaml:"budget"`
@@ -47,8 +47,8 @@ func (a Automation) Check() (Automation, error) {
 	if err := runnerv1.ValidateBaseBranch(a.BaseBranch); err != nil {
 		return Automation{}, err
 	}
-	a.Override = harness.TrimOverride(a.Override)
-	if err := harness.ValidateOverride(a.Override); err != nil {
+	a.Override = contract.TrimOverride(a.Override)
+	if err := contract.ValidateOverride(a.Override); err != nil {
 		return Automation{}, err
 	}
 	var err error

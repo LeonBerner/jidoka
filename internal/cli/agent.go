@@ -95,17 +95,18 @@ func agentTurn(control, name string, warn io.Writer) (system, task string, agent
 	if err != nil {
 		return "", "", harness.Agent{}, fmt.Errorf("agent %s is not in the factory's agents/: %w", name, err)
 	}
-	agent, err = harness.ParseAgent(name, string(body))
+	settings, err := contract.ParseAgent(name, string(body))
 	if err != nil {
 		return "", "", harness.Agent{}, fmt.Errorf("agents/%s.md: %w", name, err)
 	}
-	agent, err = agent.Override(harness.TrimOverride(harness.Override{
+	settings, err = settings.Override(contract.TrimOverride(contract.Override{
 		Harness: os.Getenv(contract.HarnessEnv), Model: os.Getenv(contract.ModelEnv),
 		Effort: os.Getenv(contract.EffortEnv), Advisor: os.Getenv(contract.AdvisorEnv),
 	}))
 	if err != nil {
 		return "", "", harness.Agent{}, fmt.Errorf("agents/%s.md with JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR applied: %w", name, err)
 	}
+	agent.Agent = settings
 	if agent.Prices, err = contract.ParsePrices(os.Getenv(contract.PricesEnv)); err != nil {
 		return "", "", harness.Agent{}, err
 	}

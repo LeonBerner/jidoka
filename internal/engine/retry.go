@@ -5,9 +5,9 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 // PR Steward's retries after a failed check come from github.steward_retries,
@@ -52,7 +52,7 @@ func retryPolicies(fac *factory.Factory, pipeline string, stewardRetries int) jo
 func limitOf(reported runnerv1.UsageLimit) *jobs.Limit {
 	limit := &jobs.Limit{ResetsAt: reported.ResetsAt.UTC()}
 	if reported.Harness != "" {
-		limit.Harness = harness.Title(reported.Harness)
+		limit.Harness = contract.HarnessTitle(reported.Harness)
 	}
 	return limit
 }

@@ -12,11 +12,11 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func waitsForAGPU(timeout time.Duration) factory.Pipeline {
@@ -83,7 +83,7 @@ func TestAJobFailsWhenNoRunnerTakesItsRunInTime(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			e := newEngine(t)
 			factoryOf(e).Pipelines["default"] = test.pipeline
-			factoryOf(e).Agents = map[string]harness.Agent{"implement": {Name: "implement", Harness: "codex"}}
+			factoryOf(e).Agents = map[string]contract.Agent{"implement": {Name: "implement", Harness: "codex"}}
 			now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 			clockAt(e, &now)
 			if test.busy {

@@ -18,12 +18,12 @@ import (
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/insights"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func fakeForge(e *engine.Engine) *forgetest.Forge {
@@ -681,7 +681,7 @@ func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 	e := newEngine(t)
 	setFactory(e, &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
-		Agents: map[string]harness.Agent{
+		Agents: map[string]contract.Agent{
 			"implement": {Name: "implement", Harness: "claude"},
 			"review":    {Name: "review", Harness: "agy"},
 		},
@@ -706,14 +706,14 @@ func TestJobHarnessAndModelOverrideRoutesAndAppliesToSteps(t *testing.T) {
 	e := newEngine(t)
 	setFactory(e, &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}}}},
-		Agents:    map[string]harness.Agent{"implement": {Name: "implement", Harness: "claude", Model: "sonnet"}},
+		Agents:    map[string]contract.Agent{"implement": {Name: "implement", Harness: "claude", Model: "sonnet"}},
 	})
 	newJob(t, e, jobstore.NewJob{
 		Source:    "schedule:audit",
 		Origin:    jobstore.OriginSchedule,
 		Title:     "audit",
 		Body:      "Audit the repo.",
-		Override:  harness.Override{Harness: "codex", Model: "gpt-5-codex"},
+		Override:  contract.Override{Harness: "codex", Model: "gpt-5-codex"},
 		SourceKey: "schedule:audit:manual:1",
 	})
 	queueRuns(t, e)

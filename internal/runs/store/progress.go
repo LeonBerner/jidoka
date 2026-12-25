@@ -12,8 +12,8 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runs/store/internal/sqlitedb"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -63,7 +63,7 @@ func storableText(text string) string {
 func lastAction(text string) string {
 	found := ""
 	for _, line := range strings.Split(text, "\n") {
-		if text, ok := strings.CutPrefix(strings.TrimRight(line, "\r"), harness.ActionPrefix); ok && storableText(text) == text {
+		if text, ok := strings.CutPrefix(strings.TrimRight(line, "\r"), contract.ActionPrefix); ok && storableText(text) == text {
 			found = strings.TrimSpace(text)
 		}
 	}

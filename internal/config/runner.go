@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -193,7 +193,7 @@ func applyRunnerDefaults(runner Runner) (Runner, error) {
 		return Runner{}, errors.New("configure only one of docker and kubernetes")
 	}
 	for _, program := range runner.ACP {
-		if err := harness.ValidateRunnerHarness(harness.ACPHarness(program)); err != nil {
+		if err := contract.ValidateRunnerHarness(contract.ACPHarness(program)); err != nil {
 			return Runner{}, fmt.Errorf("acp: %w", err)
 		}
 	}

@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/harness"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const maxFactoryFiles = 4 << 20
@@ -212,13 +212,13 @@ func parse(sources map[string]string) (*Factory, error) {
 	}
 	factory := &Factory{
 		Pipelines: map[string]Pipeline{},
-		Agents:    map[string]harness.Agent{},
+		Agents:    map[string]contract.Agent{},
 		Files:     map[string]string{},
 		Overlays:  map[string]map[string]string{},
 		Sources:   maps.Clone(sources),
 	}
 	agentsProblem := eachSource(sources, agentsKind, func(name, body string) error {
-		agent, err := harness.ParseAgent(name, body)
+		agent, err := contract.ParseAgent(name, body)
 		if err != nil {
 			return err
 		}

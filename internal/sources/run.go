@@ -8,9 +8,9 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -25,7 +25,7 @@ type RunRequest struct {
 	Vars       map[string]string `json:"vars"`
 	Prompt     string            `json:"prompt"`
 	Title      string            `json:"title,omitempty"`
-	harness.Override
+	contract.Override
 	RunsOn []string `json:"runs_on,omitempty"`
 	// The caller sets Origin, not the body.
 	Origin string `json:"-"`
@@ -43,8 +43,8 @@ func (i *Intake) Run(ctx context.Context, request RunRequest, by string) (jobsto
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	pipeline := strings.TrimSpace(request.Pipeline)
-	override := harness.TrimOverride(request.Override)
-	if err := harness.ValidateOverride(override); err != nil {
+	override := contract.TrimOverride(request.Override)
+	if err := contract.ValidateOverride(override); err != nil {
 		return jobstore.Job{}, false, invalid("%v", err)
 	}
 	runsOn, err := runnerv1.NormalizeLabels(request.RunsOn)
@@ -105,7 +105,7 @@ func (i *Intake) Trigger(ctx context.Context, trigger jobstore.Trigger) (jobstor
 type start struct {
 	source, origin, link, key, pipeline, repo, baseBranch, prompt, title, by string
 	parentJobID, mergeSHA                                                    string
-	override                                                                 harness.Override
+	override                                                                 contract.Override
 	vars                                                                     map[string]string
 	runsOn                                                                   []string
 	actsFor                                                                  jobs.ActsFor

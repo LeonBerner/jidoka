@@ -16,10 +16,10 @@ import (
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/fleet"
 	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/identity"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"github.com/spf13/cobra"
 )
 
@@ -225,7 +225,7 @@ func logRunnerStartup(stderr io.Writer, runnerConfig config.Runner, daemon *agen
 	}
 	fmt.Fprintf(stderr, "jidoka: runner harnesses: %s; labels: %s\n", harnessSummary, labelSummary)
 	if probed && len(harnesses) == 0 {
-		checked := strings.Join(append(harness.Names(), runnerConfig.ACP...), ", ")
+		checked := strings.Join(append(contract.HarnessNames(), runnerConfig.ACP...), ", ")
 		if runnerConfig.Local() {
 			fmt.Fprintf(stderr, "jidoka: warning: no agent harnesses found on PATH (checked: %s); install a supported agent CLI and ensure it is on PATH\n", checked)
 		} else {

@@ -14,11 +14,11 @@ import (
 	"github.com/LeonBerner/jidoka/internal/engine"
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	runstore "github.com/LeonBerner/jidoka/internal/runs/store"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 var (
@@ -48,7 +48,7 @@ func finishedJobOf(t *testing.T, intake *Intake, key, pipeline, base string) job
 	t.Helper()
 	job, _, err := intake.Store.CreateJob(t.Context(), jobstore.NewJob{
 		Source: "api", Repo: "owner/repo", BaseBranch: "develop", Title: "Fix it", Body: "Fix the bug in parse.go", Agent: pipeline,
-		Override: harness.Override{Harness: "codex", Model: "gpt-5"}, Vars: map[string]string{"area": "parser"}, MergeSHA: mergeSHA, CreatedBy: "alice", SourceKey: key,
+		Override: contract.Override{Harness: "codex", Model: "gpt-5"}, Vars: map[string]string{"area": "parser"}, MergeSHA: mergeSHA, CreatedBy: "alice", SourceKey: key,
 	})
 	if err != nil {
 		t.Fatal(err)

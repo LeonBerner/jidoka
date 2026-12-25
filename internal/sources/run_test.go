@@ -10,8 +10,8 @@ import (
 
 	"github.com/LeonBerner/jidoka/internal/factory"
 	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 func TestTitleIsTheFirstLineCutToFit(t *testing.T) {
@@ -33,7 +33,7 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 		Pipeline: "default",
 		Vars:     map[string]string{"repo": "owner/repo"},
 		Prompt:   "Use codex for this task",
-		Override: harness.Override{Harness: "  codex ", Model: "  gpt-5-codex  "},
+		Override: contract.Override{Harness: "  codex ", Model: "  gpt-5-codex  "},
 	}, "alice")
 	if err != nil || !created {
 		t.Fatalf("created = %v, err = %v", created, err)
@@ -60,7 +60,7 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 		Pipeline: "default",
 		Vars:     map[string]string{"repo": "owner/repo"},
 		Prompt:   "Override model only",
-		Override: harness.Override{Model: " opus "},
+		Override: contract.Override{Model: " opus "},
 	}, "alice")
 	if err != nil || !created || modelOnly.Harness != "" || modelOnly.Model != "opus" {
 		t.Fatalf("modelOnly = %+v, created = %v, err = %v", modelOnly, created, err)
@@ -72,7 +72,7 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 			Pipeline: "default",
 			Vars:     map[string]string{"repo": "owner/repo"},
 			Prompt:   "Try a bad model",
-			Override: harness.Override{Model: model},
+			Override: contract.Override{Model: model},
 		}, "alice")
 		if !errors.Is(err, ErrInvalidRequest) || !strings.Contains(err.Error(), "model") {
 			t.Fatalf("model %q: err = %v, want ErrInvalidRequest", model, err)
@@ -84,7 +84,7 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 			Pipeline: "default",
 			Vars:     map[string]string{"repo": "owner/repo"},
 			Prompt:   "Try a good model " + string(rune('a'+index)),
-			Override: harness.Override{Model: model},
+			Override: contract.Override{Model: model},
 		}, "alice"); err != nil {
 			t.Fatalf("model %q: err = %v", model, err)
 		}
@@ -95,7 +95,7 @@ func TestRunValidatesAndStoresHarnessAndModel(t *testing.T) {
 		Pipeline: "default",
 		Vars:     map[string]string{"repo": "owner/repo"},
 		Prompt:   "Try unknown harness",
-		Override: harness.Override{Harness: "cursor"},
+		Override: contract.Override{Harness: "cursor"},
 	}, "alice")
 	if !errors.Is(err, ErrInvalidRequest) || !strings.Contains(err.Error(), "harness must be one of") {
 		t.Fatalf("invalid harness err = %v, want ErrInvalidRequest", err)

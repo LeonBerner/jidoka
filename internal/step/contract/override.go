@@ -1,4 +1,4 @@
-package harness
+package contract
 
 import (
 	"fmt"
@@ -45,12 +45,12 @@ func TrimOverride(over Override) Override {
 // An override cannot switch to acp, as it has no command to give.
 func ValidateOverride(over Override) error {
 	if over.Harness != "" {
-		spec, known := specOf(over.Harness)
-		if known && spec.CommandRequired {
+		known, ok := harnessOf(over.Harness)
+		if ok && known.CommandRequired {
 			return fmt.Errorf("an override cannot switch to %s, as it has no command to give", over.Harness)
 		}
-		if !known {
-			return fmt.Errorf("harness must be one of %s, not %q", strings.Join(Names(), ", "), over.Harness)
+		if !ok {
+			return fmt.Errorf("harness must be one of %s, not %q", strings.Join(HarnessNames(), ", "), over.Harness)
 		}
 		return validateOptions(over)
 	}
@@ -61,15 +61,15 @@ func validateOptions(choice Override) error {
 	if err := validateForm(choice); err != nil {
 		return err
 	}
-	spec, _ := specOf(choice.Harness)
+	known, _ := harnessOf(choice.Harness)
 	switch {
-	case choice.Effort == "" || spec.effortFromAgent:
-	case len(spec.Efforts) == 0:
+	case choice.Effort == "" || known.effortFromAgent:
+	case len(known.Efforts) == 0:
 		return fmt.Errorf("harness %s has no effort setting", choice.Harness)
-	case !slices.Contains(spec.Efforts, choice.Effort):
-		return fmt.Errorf("effort on harness %s must be one of %s, not %q", choice.Harness, strings.Join(spec.Efforts, ", "), choice.Effort)
+	case !slices.Contains(known.Efforts, choice.Effort):
+		return fmt.Errorf("effort on harness %s must be one of %s, not %q", choice.Harness, strings.Join(known.Efforts, ", "), choice.Effort)
 	}
-	if choice.Advisor != "" && !spec.Advisor {
+	if choice.Advisor != "" && !known.Advisor {
 		return fmt.Errorf("harness %s has no advisor setting", choice.Harness)
 	}
 	return nil

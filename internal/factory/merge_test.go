@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -115,7 +114,7 @@ func TestAJobsOverridesStopAtTheMergeGateRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	pipeline, _ := loaded.Pipeline("base")
-	overridden := pipeline.WithOverride(harness.Override{Harness: "codex", Model: "gpt-5-codex"})
+	overridden := pipeline.WithOverride(contract.Override{Harness: "codex", Model: "gpt-5-codex"})
 	for _, step := range overridden.BeforeMergeGate().Steps {
 		if step.Harness != "codex" || step.Model != "gpt-5-codex" {
 			t.Fatalf("step %s runs %q %q, want the job's codex gpt-5-codex", step.Name, step.Harness, step.Model)

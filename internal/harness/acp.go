@@ -49,7 +49,7 @@ type acpAdapter struct {
 // of JetBrains' AIR extension asks.
 var acpAdapters = map[string]acpAdapter{
 	"claude": {
-		program: "claude-agent-acp", title: title("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
+		program: "claude-agent-acp", title: contract.HarnessTitle("claude"), signIn: "claude", appendsSystem: true, modelMeta: "_claude/model", executableEnv: "CLAUDE_CODE_EXECUTABLE",
 		// These settings also leave out the workspace's CLAUDE.md, so the rules of the factory tell each
 		// agent to follow it.
 		claudeOptions:    map[string]any{"settingSources": []string{"user"}, "disallowedTools": claudeDisallowed},
@@ -570,7 +570,7 @@ func (l *acpLog) toolCall(u acpUpdate) error {
 	var lines []string
 	if !call.shown && (hasInput(u.RawInput) && u.Status != "pending" || ended) {
 		call.shown = true
-		lines = append(lines, ActionPrefix+l.action(call))
+		lines = append(lines, contract.ActionPrefix+l.action(call))
 	}
 	if ended {
 		delete(l.open, u.ToolCallID)

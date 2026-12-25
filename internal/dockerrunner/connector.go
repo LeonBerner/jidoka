@@ -24,8 +24,8 @@ import (
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/config"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
-	"github.com/LeonBerner/jidoka/internal/harness"
 	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 const (
@@ -217,11 +217,11 @@ func (c Connector) ProbeHarnesses(ctx context.Context) ([]string, error) {
 	probeCtx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	user, _, _ := c.containerUser()
-	names := harness.Names()
+	names := contract.HarnessNames()
 	programs := slices.Clone(names)
 	for _, program := range c.ACP {
 		// A program goes into the probe's script, so only a plain name does.
-		if harness.ValidateRunnerHarness(harness.ACPHarness(program)) == nil && !slices.Contains(programs, program) {
+		if contract.ValidateRunnerHarness(contract.ACPHarness(program)) == nil && !slices.Contains(programs, program) {
 			programs = append(programs, program)
 		}
 	}
@@ -252,7 +252,7 @@ func (c Connector) ProbeHarnesses(ctx context.Context) ([]string, error) {
 			found = append(found, program)
 		}
 		if slices.Contains(c.ACP, program) && slices.Contains(programs, program) {
-			found = append(found, harness.ACPHarness(program))
+			found = append(found, contract.ACPHarness(program))
 		}
 	}
 	slices.Sort(found)

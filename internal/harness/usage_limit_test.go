@@ -131,7 +131,7 @@ func TestRunExitsWithTempfailWhenALimitStoppedTheAgent(t *testing.T) {
 }
 
 func TestAgentReportsAUsageLimitThroughACP(t *testing.T) {
-	result, err := acpRun(t, Agent{Name: "implement", Harness: "claude"}, "usage_limit")
+	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "implement", Harness: "claude"}}, "usage_limit")
 	if err != nil || result.code != contract.ExitUsageLimit {
 		t.Fatalf("code = %d, err = %v", result.code, err)
 	}
