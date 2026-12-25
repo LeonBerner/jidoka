@@ -2,7 +2,6 @@ package controlplane
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -549,25 +548,6 @@ func memberNames(users []identity.User) map[string]string {
 		names[user.ID] = name
 	}
 	return names
-}
-
-// A JSON-encoded ship.Watch with an empty or absent hold means Jidoka will
-// merge once checks pass, rather than hold the pull request for a person.
-func isWaitingForCI(job jobstore.Job) bool {
-	if job.State != jobs.PRReady {
-		return false
-	}
-	raw := strings.TrimSpace(job.Shipping)
-	if raw == "" || raw[0] != '{' {
-		return false
-	}
-	var watch struct {
-		Hold string `json:"hold"`
-	}
-	if err := json.Unmarshal([]byte(raw), &watch); err != nil {
-		return false
-	}
-	return watch.Hold == ""
 }
 
 func runMessage(run runstore.Run) *jidokav1.Run {
