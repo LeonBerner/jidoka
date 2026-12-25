@@ -13,6 +13,7 @@ unit internal/jobs
 unit internal/jobs/access
 unit internal/metrics
 unit internal/metrics/prometheus
+unit internal/platform/mask
 unit internal/runs
 unit internal/strictyaml
 unit internal/tools/prose

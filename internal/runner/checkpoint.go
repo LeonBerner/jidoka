@@ -14,6 +14,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
@@ -101,7 +102,7 @@ func captureCheckpoint(workspace Workspace, branch, baseBranch, failedStep strin
 // keeps the commits that the push guard already reported.
 func withoutSecrets(checkpoint *runnerv1.Checkpoint, secrets []string, commitsJudged bool) (*runnerv1.Checkpoint, error) {
 	for name, body := range checkpoint.ControlFiles {
-		checkpoint.ControlFiles[name] = runnerv1.MaskSecrets(body, secrets...)
+		checkpoint.ControlFiles[name] = mask.MaskSecrets(body, secrets...)
 	}
 	named := make([]ship.Secret, len(secrets))
 	for index, value := range secrets {

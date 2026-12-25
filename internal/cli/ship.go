@@ -18,6 +18,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/runner"
 	"github.com/LeonBerner/jidoka/internal/ship"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
@@ -156,7 +157,7 @@ func pushGuard(base string, options *commandOptions) (*ship.Guard, error) {
 		shell.Stdin, shell.Stdout, shell.Stderr = patch, &output, &output
 		err := shell.Run()
 		// Masked whole before it is cut, so no secret is cut into an unknown one.
-		said := runnerv1.MaskSecrets(output.String(), values...)
+		said := mask.MaskSecrets(output.String(), values...)
 		if extra := len(said) - maxScannerOutput; extra > 0 {
 			said = "…" + strings.ToValidUTF8(said[extra:], "")
 		}

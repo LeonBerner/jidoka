@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 )
 
 const (
@@ -171,7 +171,7 @@ func (b Batch) Quote() Quoted {
 	room := maxBatchQuote
 	for i := len(b.Comments) - 1; i >= 0; i-- {
 		each := b.Comments[i]
-		text := runnerv1.Quote(each.Body, maxCommentQuote)
+		text := mask.Quote(each.Body, maxCommentQuote)
 		if each.Writer.Bot {
 			text = fenced(text)
 		}

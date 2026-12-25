@@ -14,6 +14,7 @@ import (
 	"unicode"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -211,7 +212,7 @@ func findSecrets(text string, secrets []Secret) []foundSecret {
 		values[index] = secret.Value
 	}
 	var found []foundSecret
-	for _, finding := range runnerv1.FindSecrets(text, values...) {
+	for _, finding := range mask.FindSecrets(text, values...) {
 		what := finding.Name
 		if what == "" {
 			what = "the value of " + secrets[finding.Value].Name

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 	"go.yaml.in/yaml/v3"
 )
@@ -197,7 +198,7 @@ func runCheck(ctx context.Context, options ChecksOptions, check RepositoryCheck)
 		ctx, cancel = context.WithTimeout(ctx, check.Timeout)
 		defer cancel()
 	}
-	tail := &maskedTail{masker: runnerv1.NewMasker(options.Secrets...)}
+	tail := &maskedTail{masker: mask.NewMasker(options.Secrets...)}
 	output := io.MultiWriter(options.Log, tail)
 	code, err := options.Run(ctx, check.Command, output)
 	switch {
@@ -250,7 +251,7 @@ func endOf(text string, limit int) string {
 
 // maskedTail masks before it cuts, so no secret is cut into an unknown one.
 type maskedTail struct {
-	masker *runnerv1.Masker
+	masker *mask.Masker
 	kept   []byte
 	cut    bool
 }

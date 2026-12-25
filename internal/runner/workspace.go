@@ -22,6 +22,7 @@ import (
 	"github.com/LeonBerner/jidoka/internal/egress"
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/forgeauth"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -747,41 +748,41 @@ func (w Workspace) secretValues() []string {
 }
 
 func maskResult(result *RunResult, secrets []string) {
-	result.Error = runnerv1.MaskSecrets(result.Error, secrets...)
-	result.GateDetails = runnerv1.MaskSecrets(result.GateDetails, secrets...)
+	result.Error = mask.MaskSecrets(result.Error, secrets...)
+	result.GateDetails = mask.MaskSecrets(result.GateDetails, secrets...)
 	if route := result.Route; route != nil {
-		route.Reason = runnerv1.MaskSecrets(route.Reason, secrets...)
-		route.Invalid = runnerv1.MaskSecrets(route.Invalid, secrets...)
+		route.Reason = mask.MaskSecrets(route.Reason, secrets...)
+		route.Invalid = mask.MaskSecrets(route.Invalid, secrets...)
 		for index := range route.Checks {
-			route.Checks[index] = runnerv1.MaskSecrets(route.Checks[index], secrets...)
+			route.Checks[index] = mask.MaskSecrets(route.Checks[index], secrets...)
 		}
 	}
 	if holdout := result.Holdout; holdout != nil {
-		holdout.Output = runnerv1.MaskSecrets(holdout.Output, secrets...)
+		holdout.Output = mask.MaskSecrets(holdout.Output, secrets...)
 		for index := range holdout.Command {
-			holdout.Command[index] = runnerv1.MaskSecrets(holdout.Command[index], secrets...)
+			holdout.Command[index] = mask.MaskSecrets(holdout.Command[index], secrets...)
 		}
 	}
 	if held := result.PushHeld; held != nil {
 		for index := range held.Findings {
-			held.Findings[index] = runnerv1.MaskSecrets(held.Findings[index], secrets...)
+			held.Findings[index] = mask.MaskSecrets(held.Findings[index], secrets...)
 		}
 	}
 	if result.Report != nil {
-		result.Report.Summary = runnerv1.MaskSecrets(result.Report.Summary, secrets...)
+		result.Report.Summary = mask.MaskSecrets(result.Report.Summary, secrets...)
 	}
 	if cause := result.CheckCause; cause != nil {
-		cause.Evidence = runnerv1.MaskSecrets(cause.Evidence, secrets...)
+		cause.Evidence = mask.MaskSecrets(cause.Evidence, secrets...)
 		// A mask is no path, so a path that names a secret is dropped.
-		cause.Paths = slices.DeleteFunc(cause.Paths, func(file string) bool { return runnerv1.MaskSecrets(file, secrets...) != file })
+		cause.Paths = slices.DeleteFunc(cause.Paths, func(file string) bool { return mask.MaskSecrets(file, secrets...) != file })
 	}
-	if limit := result.UsageLimit; limit != nil && (runnerv1.MaskSecrets(limit.Harness, secrets...) != limit.Harness || runnerv1.MaskSecrets(limit.Kind, secrets...) != limit.Kind) {
+	if limit := result.UsageLimit; limit != nil && (mask.MaskSecrets(limit.Harness, secrets...) != limit.Harness || mask.MaskSecrets(limit.Kind, secrets...) != limit.Kind) {
 		// A mask is no word a usage limit may hold, so a limit that names a
 		// secret is dropped.
 		result.UsageLimit = nil
 	}
 	for index := range result.Stages {
-		result.Stages[index].Error = runnerv1.MaskSecrets(result.Stages[index].Error, secrets...)
+		result.Stages[index].Error = mask.MaskSecrets(result.Stages[index].Error, secrets...)
 	}
 }
 

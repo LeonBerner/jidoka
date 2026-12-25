@@ -247,6 +247,11 @@ rest of the leader's work. The `fanout` role serves the streams that watch jobs.
 fan-out of a pipeline into linked jobs.
 _Avoid_: tier, service, mode
 
+**Building block**:
+A package in `internal/platform` that knows nothing about Jidoka, such as the one that masks secrets in
+text. Another Go project could use it as it is.
+_Avoid_: utility, helper, common package
+
 **Workflow**:
 The DBOS workflow that the durable orchestrator runs for one job. It holds no job state: it waits
 for a wake or a deadline, then takes one step on its job. A workflow is never a pipeline.

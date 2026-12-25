@@ -18,6 +18,7 @@ import (
 	"time"
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
@@ -266,8 +267,8 @@ func Execute(ctx context.Context, options Options) (result Result, returnErr err
 	streams.Add(2)
 	var lastOutput atomic.Int64
 	lastOutput.Store(time.Now().UnixNano())
-	go pumpStream(&streams, stdoutReader, options.Stdout, "stdout", log, runnerv1.NewMasker(options.Secrets...), streamErrors, &lastOutput)
-	go pumpStream(&streams, stderrReader, options.Stderr, "stderr", log, runnerv1.NewMasker(options.Secrets...), streamErrors, &lastOutput)
+	go pumpStream(&streams, stdoutReader, options.Stdout, "stdout", log, mask.NewMasker(options.Secrets...), streamErrors, &lastOutput)
+	go pumpStream(&streams, stderrReader, options.Stderr, "stderr", log, mask.NewMasker(options.Secrets...), streamErrors, &lastOutput)
 	streamsDone := make(chan struct{})
 	go func() {
 		streams.Wait()
@@ -485,7 +486,7 @@ func resolveDirectory(value string) (string, error) {
 	return filepath.EvalSymlinks(absPath)
 }
 
-func pumpStream(group *sync.WaitGroup, source *os.File, destination io.Writer, stream string, log *eventLog, masker *runnerv1.Masker, errorsChannel chan<- error, lastOutput *atomic.Int64) {
+func pumpStream(group *sync.WaitGroup, source *os.File, destination io.Writer, stream string, log *eventLog, masker *mask.Masker, errorsChannel chan<- error, lastOutput *atomic.Int64) {
 	defer group.Done()
 	defer source.Close()
 	emit := func(chunk []byte) bool {

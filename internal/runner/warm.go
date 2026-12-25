@@ -19,6 +19,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
 	"github.com/LeonBerner/jidoka/internal/egress"
+	"github.com/LeonBerner/jidoka/internal/platform/mask"
 )
 
 const (
@@ -96,7 +97,7 @@ type WarmStart struct {
 }
 
 func (w WarmStart) Cold(reason string, secrets ...string) WarmStart {
-	return WarmStart{Key: w.Key, Outcome: runnerv1.WarmCold, Reason: runnerv1.MaskSecrets(reason, secrets...)}
+	return WarmStart{Key: w.Key, Outcome: runnerv1.WarmCold, Reason: mask.MaskSecrets(reason, secrets...)}
 }
 
 func (w WarmStart) Line() string {

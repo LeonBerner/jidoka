@@ -18,6 +18,7 @@ var shared = []string{
 	"internal/githubapp",
 	"internal/ship",
 	"internal/database/dsn",
+	"internal/platform/mask",
 	"internal/step/contract",
 	"internal/strictyaml",
 }
@@ -89,7 +90,7 @@ var rules = []rule{
 		why:  "a port depends on nothing else in Jidoka",
 	},
 	{
-		from: []string{"internal/database/dsn", "internal/egress/...", "internal/sandbox/...", "internal/strictyaml", "internal/triggers/...", "internal/updater/..."},
+		from: []string{"internal/database/dsn", "internal/egress/...", "internal/platform/...", "internal/sandbox/...", "internal/strictyaml", "internal/triggers/...", "internal/updater/..."},
 		why:  "a building block stands alone, so another project could use it as it is (docs/adr/0035)",
 	},
 	{
