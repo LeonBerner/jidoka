@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -74,7 +75,10 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 			Steps: []runnerv1.Step{
 				{Name: "checkout", Run: "checkout.sh"},
 				{Name: "spec", Run: "spec.sh"},
+				{Name: "approve-spec", Gate: &runnerv1.Gate{Message: "Build?"}},
 				{Name: "implement", Run: "implement.sh"},
+				{Name: "approve-prod", Gate: &runnerv1.Gate{Message: "Deploy?"}},
+				{Name: "deploy", Run: "deploy.sh"},
 			},
 		},
 	}})
@@ -111,7 +115,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 	}
 
 	now = now.Add(5 * time.Hour)
-	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "looks good", "implement", ""); err != nil {
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, jobs.GateApproved{By: "alice", Reason: "looks good", NextStep: "implement"}); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
 
@@ -128,7 +132,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 		State:      string(runs.Waiting),
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-prod", HeadSHA: "def456", BaseRef: "origin/main"},
 	})
-	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship", "implement", ""); err != nil {
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, jobs.GateApproved{By: "alice", Reason: "ship", NextStep: "deploy"}); err != nil {
 		t.Fatalf("second ApproveGate: %v", err)
 	}
 	req3 := assignRun(t, e)
@@ -172,7 +176,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123", BaseRef: "origin/main"},
 		})
 
-		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "ship it", "implement", ""); err != nil {
+		if _, err := e.Store.ApproveGate(t.Context(), job.ID, jobs.GateApproved{By: "alice", Reason: "ship it", NextStep: "implement"}); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		req2 := assignRun(t, e)
@@ -256,7 +260,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			GateStep:   "approve-spec",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
 		})
-		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "implement", ""); err != nil {
+		if _, err := e.Store.ApproveGate(t.Context(), job.ID, jobs.GateApproved{By: "alice", NextStep: "implement"}); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		req2 := assignRun(t, e)
@@ -302,7 +306,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			GateStep:   "approve-spec",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "abc123"},
 		})
-		if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "implement", ""); err != nil {
+		if _, err := e.Store.ApproveGate(t.Context(), job.ID, jobs.GateApproved{By: "alice", NextStep: "implement"}); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 
@@ -331,6 +335,9 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 
 func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 	e := newEngine(t)
+	pipeline := factoryOf(e).Pipelines["default"]
+	pipeline.Steps = append(slices.Clone(pipeline.Steps), runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Build?"}}, runnerv1.Step{Name: "deploy", Run: "true"})
+	factoryOf(e).Pipelines["default"] = pipeline
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
 	e.Store.SetClock(func() time.Time { return now })
 
@@ -350,7 +357,7 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 		t.Fatalf("RemainingTimeoutMillis = %v, want 0", paused.RemainingTimeoutMillis)
 	}
 
-	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "alice", "", "work", ""); err != nil {
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, jobs.GateApproved{By: "alice", NextStep: "work"}); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
 	queueRuns(t, e)
@@ -677,7 +684,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 		t.Fatalf("reloaded job = %+v", reloaded)
 	}
 
-	if _, err := store2.ApproveGate(t.Context(), tk.ID, "alice", "looks great", "implement", ""); err != nil {
+	if _, err := store2.ApproveGate(t.Context(), tk.ID, jobs.GateApproved{By: "alice", Reason: "looks great", NextStep: "implement"}); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
 	queueRuns(t, e2)

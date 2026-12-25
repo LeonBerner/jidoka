@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -23,11 +24,19 @@ func (e *Engine) Signal(ctx context.Context, jobID string, signal orchestrator.S
 		if err := may(s.ActsFor, "approve a gate"); err != nil {
 			return jobstore.Job{}, err
 		}
+		judged, err := e.judge(ctx, jobID)
+		if err != nil {
+			return jobstore.Job{}, err
+		}
+		next, err := judged.stepAfterGate()
+		if err != nil {
+			return jobstore.Job{}, err
+		}
 		head, err := e.headOnForge(ctx, jobID)
 		if err != nil {
 			return jobstore.Job{}, err
 		}
-		return e.Store.ApproveGate(ctx, jobID, s.By, s.Reason, s.NextStep, head)
+		return e.Store.ApproveGate(ctx, jobID, jobs.GateApproved{By: s.By, Reason: s.Reason, NextStep: next, CheckpointRun: judged.run, Head: head})
 	case orchestrator.DenyGate:
 		if err := may(s.ActsFor, "deny a gate"); err != nil {
 			return jobstore.Job{}, err
@@ -37,12 +46,31 @@ func (e *Engine) Signal(ctx context.Context, jobID string, signal orchestrator.S
 		if err := may(s.ActsFor, "send a job back from a gate"); err != nil {
 			return jobstore.Job{}, err
 		}
-		return e.Store.SendBackGate(ctx, jobID, jobs.GateSentBack{By: s.By, Message: s.Message, Comments: s.Comments, ToStep: s.ToStep, CheckpointRun: s.CheckpointRun})
+		judged, err := e.judge(ctx, jobID)
+		if err != nil {
+			return jobstore.Job{}, err
+		}
+		to, err := judged.stepToSendBack()
+		if err != nil {
+			return jobstore.Job{}, err
+		}
+		return e.Store.SendBackGate(ctx, jobID, jobs.GateSentBack{By: s.By, Message: s.Message, Comments: s.Comments, ToStep: to, CheckpointRun: cmp.Or(s.CheckpointRun, judged.run)})
 	case orchestrator.Rerun:
 		if err := may(s.ActsFor, "run a job again"); err != nil {
 			return jobstore.Job{}, err
 		}
-		return e.Store.RunAgain(ctx, jobID, s.By, s.ActsFor, jobstore.Again{FromStep: s.FromStep, AllowHeldPush: s.AllowHeldPush, Budget: s.Budget})
+		again := jobstore.Again{FromStep: s.FromStep, AllowHeldPush: s.AllowHeldPush, Budget: s.Budget}
+		if s.FromStep != "" {
+			judged, err := e.judge(ctx, jobID)
+			if err != nil {
+				return jobstore.Job{}, err
+			}
+			if err := judged.mayResume(s.FromStep); err != nil {
+				return jobstore.Job{}, err
+			}
+			again.CheckpointRun = judged.run
+		}
+		return e.Store.RunAgain(ctx, jobID, s.By, s.ActsFor, again)
 	case orchestrator.Reply:
 		if err := may(s.ActsFor, "take a reply to a job"); err != nil {
 			return jobstore.Job{}, err

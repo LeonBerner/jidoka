@@ -347,6 +347,9 @@ func (p *plane) checkCompletion(completion runnerv1.Completion) {
 	if !slices.Contains(states, completion.State) {
 		p.problem("run %s completed in state %q, which is not one of %q", completion.RunID, completion.State, states)
 	}
+	if completion.State == "waiting" && completion.Checkpoint == nil {
+		p.problem("run %s completed in state \"waiting\" with no checkpoint, so no run can go on after its gate", completion.RunID)
+	}
 	if had := p.warm[completion.RunID]; (had && !slices.Contains(warmOutcomes, completion.Warm)) || (!had && completion.Warm != "") {
 		p.problem("run %s completed with warm %q, given with warm %v: \"It is `hit`, `built` or `cold` for a run whose request had `warm`, and empty for one without.\"", completion.RunID, completion.Warm, had)
 	}

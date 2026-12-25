@@ -69,7 +69,7 @@ func TestASignalIsRefusedForWhoMayNotWrite(t *testing.T) {
 	for _, signal := range []orchestrator.Signal{
 		orchestrator.ApproveGate{By: "bob", ActsFor: bob},
 		orchestrator.DenyGate{By: "bob", ActsFor: bob},
-		orchestrator.SendBackGate{By: "bob", ActsFor: bob, ToStep: "work"},
+		orchestrator.SendBackGate{By: "bob", ActsFor: bob},
 		orchestrator.Rerun{By: "bob", ActsFor: bob},
 		orchestrator.Rerun{By: "bob", ActsFor: bob, FromStep: "work"},
 		orchestrator.Rerun{By: "bob", ActsFor: bob, FromStep: "work", AllowHeldPush: true},
@@ -224,7 +224,7 @@ func TestAnApprovalCoversOnlyTheHeadItWasGivenFor(t *testing.T) {
 			fake := fakeForge(e)
 			fake.SetCommit("owner/repo", branch, nil)
 			fake.SetBranch("owner/repo", job.Branch(), branch)
-			if _, err := e.Signal(t.Context(), job.ID, orchestrator.ApproveGate{By: "bob", ActsFor: jobs.ActsForUser("u-bob"), NextStep: "implement"}); err != nil {
+			if _, err := e.Signal(t.Context(), job.ID, orchestrator.ApproveGate{By: "bob", ActsFor: jobs.ActsForUser("u-bob")}); err != nil {
 				t.Fatal(err)
 			}
 			queueRuns(t, e)
@@ -248,7 +248,7 @@ func TestAGateIsNotApprovedForAHeadNobodyCanRead(t *testing.T) {
 	fakeForge(e).BlobsFunc = func(context.Context, forge.RepoRef, string, []string) (string, map[string]string, error) {
 		return "", nil, forge.Classify(forge.Transient, errors.New("HTTP 502"))
 	}
-	_, err := e.Signal(t.Context(), job.ID, orchestrator.ApproveGate{By: "bob", NextStep: "implement"})
+	_, err := e.Signal(t.Context(), job.ID, orchestrator.ApproveGate{By: "bob"})
 	var unread *engine.BranchUnreadError
 	if !errors.As(err, &unread) || state(t, e, job.ID) != jobs.Waiting {
 		t.Fatalf("err = %v, job %s, want it still waiting", err, state(t, e, job.ID))

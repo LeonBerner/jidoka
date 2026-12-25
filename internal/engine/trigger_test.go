@@ -206,7 +206,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 		t.Fatalf("childReq.ParentJobID = %q, want %q", childReq.ParentJobID, parent.ID)
 	}
 
-	if _, err := store.ApproveGate(ctx, parent.ID, "alice", "lgtm", "finish", ""); err != nil {
+	if _, err := store.ApproveGate(ctx, parent.ID, jobs.GateApproved{By: "alice", Reason: "lgtm", NextStep: "finish"}); err != nil {
 		t.Fatalf("ApproveGate: %v", err)
 	}
 	advance(t, eng, parent.ID)
@@ -523,7 +523,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 			t.Fatalf("child environment = %q, want staging", children[0].Vars["environment"])
 		}
 
-		if _, err := store.ApproveGate(ctx, parent.ID, "alice", "approved", "post-trigger", ""); err != nil {
+		if _, err := store.ApproveGate(ctx, parent.ID, jobs.GateApproved{By: "alice", Reason: "approved", NextStep: "post-trigger"}); err != nil {
 			t.Fatalf("ApproveGate: %v", err)
 		}
 		advance(t, eng, parent.ID)

@@ -92,7 +92,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	gated := start("walk:gates")
 	pauseAtGate(t, store, gated, jobs.Gate{Step: "approve-spec", Message: "Build this?"}, nil, true)
 	track(gated)
-	if _, err := store.ApproveGate(ctx, gated.ID, "alice", "looks right", "implement", ""); err != nil {
+	if _, err := store.ApproveGate(ctx, gated.ID, jobs.GateApproved{By: "alice", Reason: "looks right", NextStep: "implement"}); err != nil {
 		t.Fatal(err)
 	}
 	track(gated)

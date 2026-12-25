@@ -105,6 +105,7 @@ field.
 | Field | Meaning |
 | --- | --- |
 | `state` | `succeeded`, `failed`, `cancelled`, `timed_out` or `waiting` |
+| `gate_step`, `checkpoint` | A `waiting` run sends the gate that paused it and the checkpoint that the job goes on from. With no checkpoint, or at a step that is not a gate of the pipeline, the run fails |
 | `stages` | `stages` holds one `StageResult` for each step of the run, in order and named after the step. A step that never ran is `skipped` |
 | `failed_step` | `failed_step` names the step that failed or timed out |
 | `route` | See [Route](#route) |

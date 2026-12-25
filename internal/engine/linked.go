@@ -234,23 +234,42 @@ func linkedRepo(parent string, projects []string, named string) (string, bool) {
 	return "", false
 }
 
-// refuseTriggers keeps no checkpoint, since one would resume past the step.
-func refuseTriggers(refused refusedTrigger, completion *runnerv1.Completion) {
+// failAt keeps no checkpoint, since one would resume past the step.
+func failAt(step, reason string, completion *runnerv1.Completion) {
 	completion.State = string(runs.Failed)
-	completion.FailedStep = refused.step
-	completion.Error = fmt.Sprintf("step %s: %s", refused.step, refused.reason)
+	completion.FailedStep = step
+	completion.Error = reason
+	if step != "" {
+		completion.Error = fmt.Sprintf("step %s: %s", step, reason)
+	}
 	completion.Report = nil
 	completion.GateStep, completion.GateDetails = "", ""
 	completion.Checkpoint = nil
 	completion.Triggers = nil
 	for index := range completion.Stages {
 		stage := &completion.Stages[index]
-		if stage.Name == refused.step {
-			stage.State, stage.Error = string(runs.Failed), refused.reason
+		if stage.Name == step {
+			stage.State, stage.Error = string(runs.Failed), reason
 		} else if stage.State == runnerv1.StageWaiting {
 			stage.State = runnerv1.StageSkipped
 		}
 	}
+}
+
+// Nobody could approve such a pause, so its job would wait until someone
+// cancels it.
+func unapprovable(run jobstore.Run, step string, gate *runnerv1.Gate, checkpoint *runnerv1.Checkpoint) (reason string) {
+	switch {
+	case step == "":
+		return "the runner paused the run and named no gate step"
+	case run.Head != "":
+		return "a merge gate run cannot pause at a gate"
+	case gate == nil:
+		return "the runner paused at this step, which is not a gate of the pipeline"
+	case checkpoint == nil:
+		return "the runner paused at the gate and sent no checkpoint, so no run could go on after it"
+	}
+	return ""
 }
 
 func waitingGateStep(completion runnerv1.Completion) string {

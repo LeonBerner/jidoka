@@ -120,7 +120,7 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 	job := trackerJob(t, e, "linear", "issue-1")
 
 	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Waiting, Ending: jobs.Ending{Gate: &jobs.Pause{Step: "approve", Message: "Ship it?", Details: "SECRET", Timeout: time.Hour}}})
-	if _, err := e.Store.ApproveGate(t.Context(), job.ID, "ana", "", "implement", ""); err != nil {
+	if _, err := e.Store.ApproveGate(t.Context(), job.ID, jobs.GateApproved{By: "ana", NextStep: "implement"}); err != nil {
 		t.Fatal(err)
 	}
 	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened"}, PR: &jobs.PR{Number: 42, OpenedAt: time.Now()}}})

@@ -23,7 +23,7 @@ type Orchestrator interface {
 type Signal interface{ signal() }
 
 type ApproveGate struct {
-	By, Reason, NextStep string
+	By, Reason string
 	// ActsFor is who By is, whom the forge must let write to the repository.
 	ActsFor jobs.ActsFor
 }
@@ -33,13 +33,13 @@ type DenyGate struct {
 	ActsFor    jobs.ActsFor
 }
 
-// SendBackGate resumes a job at ToStep, a step before its gate, with the
-// change that the gate showed. CheckpointRun is the run whose change the
-// comments are about, or empty when there are none.
+// SendBackGate resumes a job at the step that its gate names, with the change
+// that the gate showed. CheckpointRun is the run whose change the comments are
+// about, or empty when there are none.
 type SendBackGate struct {
-	By, Message, ToStep, CheckpointRun string
-	Comments                           []jobs.LineComment
-	ActsFor                            jobs.ActsFor
+	By, Message, CheckpointRun string
+	Comments                   []jobs.LineComment
+	ActsFor                    jobs.ActsFor
 }
 
 // Rerun runs a job again on its branch: from the first step, or from FromStep
