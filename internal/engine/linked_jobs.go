@@ -75,7 +75,7 @@ type readableRepos struct {
 	answers map[string]bool
 }
 
-// Each repository is asked about once, because each question goes to the forge.
+// Each repository is asked about once, because a question can go to the forge.
 func (r readableRepos) learn(ctx context.Context, repos []string) error {
 	var unknown []string
 	for _, repo := range repos {

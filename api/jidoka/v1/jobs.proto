@@ -813,14 +813,15 @@ message Delivery {
   // attempts counts the failed attempts so far.
   int32 attempts = 2;
   // last_error is why the newest attempt failed, as the target said it. It is
-  // empty before an attempt failed.
+  // empty before an attempt failed. For a linked job in a repository that Jidoka
+  // cannot show the caller, it says only that the job did not start.
   string last_error = 3;
   // next_attempt_at is when Jidoka tries again. It is unset when given_up.
   google.protobuf.Timestamp next_attempt_at = 4;
   // created_at is when the message was queued.
   google.protobuf.Timestamp created_at = 5;
   // given_up is true when the target refused the message for good, so Jidoka
-  // does not try again. last_error says why.
+  // does not try again.
   bool given_up = 6;
 }
 

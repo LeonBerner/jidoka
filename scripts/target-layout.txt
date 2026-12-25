@@ -18,6 +18,7 @@ job internal/runs/*
 job internal/orchestrator/*
 job internal/engine/linked.go
 job internal/engine/linked_jobs.go
+job internal/engine/hidden_deliveries.go
 job internal/engine/approved.go
 job internal/engine/merge_order.go
 job internal/engine/access.go
