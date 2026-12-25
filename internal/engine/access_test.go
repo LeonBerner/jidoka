@@ -85,7 +85,7 @@ func TestASignalIsRefusedForWhoMayNotWrite(t *testing.T) {
 			if len(may.asked) != 1 || may.asked[0].ActsFor != bob || may.asked[0].Repo != "owner/repo" || may.asked[0].Target != job.ID {
 				t.Errorf("%T asked %+v, want about bob", signal, may.asked)
 			}
-			if events, err := e.Store.Events(t.Context(), job.ID); err != nil || len(events) != 1 {
+			if events, err := storeOf(e).Events(t.Context(), job.ID); err != nil || len(events) != 1 {
 				t.Errorf("%T: events = %+v, %v; want only the job's start", signal, events, err)
 			}
 		}
@@ -191,7 +191,7 @@ func TestJidokaMergesOnlyForWhoMayStillWrite(t *testing.T) {
 					t.Fatalf("job = %+v, want it still waiting to merge", got)
 				}
 				may.answer = nil
-				e.Store.SetClock(func() time.Time { return time.Now().Add(time.Hour) })
+				storeOf(e).SetClock(func() time.Time { return time.Now().Add(time.Hour) })
 				advance(t, e, job.ID)
 				if len(pull.Merged) != 1 {
 					t.Fatal("the pull request did not merge once the forge answered")
@@ -293,7 +293,7 @@ func TestAChildJobStartsAsItsParentsStarter(t *testing.T) {
 				{Name: "work", Run: "true"}, {Name: "next", Trigger: &runnerv1.Trigger{Pipeline: "default"}},
 			}}
 			now := time.Now()
-			e.Store.SetClock(func() time.Time { return now })
+			storeOf(e).SetClock(func() time.Time { return now })
 			may, job := guarded(t, e)
 			attempts := 0
 			e.Trigger = func(ctx context.Context, request record.Trigger) (record.Job, bool, error) {

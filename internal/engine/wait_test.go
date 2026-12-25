@@ -176,7 +176,7 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 			if err := unreachable.Close(); err != nil {
 				t.Fatal(err)
 			}
-			e.Snapshots = factory.NewStore(unreachable, e.Store)
+			e.Snapshots = factory.NewStore(unreachable, storeOf(e))
 			sayHello(t, e, "runner-1", stepsRunner())
 			return job.ID
 		}, []engine.WaitReason{engine.CandidateUnread{}}},

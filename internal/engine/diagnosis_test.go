@@ -124,7 +124,7 @@ func TestACheckThatFailsOnTheBaseBranchIsLeftForAPerson(t *testing.T) {
 			if got.State != jobs.PRReady || got.Shipping != "" || got.MergeGateHead != "" || len(pull.Merged) != 0 {
 				t.Fatalf("job = %+v", got)
 			}
-			entries, err := e.Store.Entries(t.Context(), job.ID)
+			entries, err := storeOf(e).Entries(t.Context(), job.ID)
 			if err != nil {
 				t.Fatal(err)
 			}

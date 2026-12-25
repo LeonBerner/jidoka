@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -247,6 +248,64 @@ var sqlLibraries = libraryRule{
 	from:      []string{"internal/jobs", "internal/jobs/record", "internal/orchestrator", "internal/runs"},
 	libraries: []string{"database/sql", "github.com/jackc/pgx/", "modernc.org/sqlite"},
 	why:       "the rules, the types of a job and the port that starts jobs know no SQL, so only a store does",
+}
+
+func TestTheCoreReachesNothingOutsideIt(t *testing.T) {
+	for _, test := range []struct {
+		list    []string
+		reaches string
+		mustNot []string
+		why     string
+	}{
+		{
+			list:    []string{"internal/engine/..."},
+			reaches: "internal/jobs/record",
+			mustNot: []string{"internal/jobs/store/..."},
+			why:     "the engine names what it needs of a store in a port, engine.Store, and the jobs store fills it (docs/adr/0035)",
+		},
+		{
+			list:    []string{"-test", "internal/engine/example"},
+			reaches: "internal/jobs/store",
+			mustNot: []string{"internal/apicall", "internal/cli/...", "internal/controlplane/...", "internal/identity/...", "internal/insights/...", "internal/sources/..."},
+			why:     "another program can use the core without the control plane",
+		},
+	} {
+		reached := dependencies(t, test.list...)
+		if !slices.Contains(reached, test.reaches) {
+			t.Errorf("%s does not reach %s, which means the listing is wrong", test.list, test.reaches)
+		}
+		for _, path := range reached {
+			if matchesAny(test.mustNot, path) {
+				t.Errorf("%s reaches %s, which the dependency rule forbids: %s", test.list, path, test.why)
+			}
+		}
+	}
+}
+
+func dependencies(t *testing.T, list ...string) []string {
+	t.Helper()
+	arguments := []string{"list", "-deps"}
+	for _, argument := range list {
+		if !strings.HasPrefix(argument, "-") {
+			argument = module + argument
+		}
+		arguments = append(arguments, argument)
+	}
+	command := exec.Command("go", arguments...)
+	command.Dir = "../.."
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go list: %v\n%s", err, output)
+	}
+	var paths []string
+	for line := range strings.Lines(string(output)) {
+		// With -test, go list writes "path [path.test]" for a package that it builds again.
+		path, _, _ := strings.Cut(strings.TrimSpace(line), " ")
+		if local, ok := strings.CutPrefix(path, module); ok {
+			paths = append(paths, local)
+		}
+	}
+	return paths
 }
 
 var metricsLibraries = libraryRule{

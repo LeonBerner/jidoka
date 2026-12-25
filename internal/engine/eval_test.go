@@ -224,7 +224,7 @@ func TestOnlyAnEvalJobsMergeGateRunKeepsItsHeldOutTests(t *testing.T) {
 	judged.Holdout = held
 	complete(t, e, gate.RunID, judged)
 
-	ran, err := e.Store.RanByJob(t.Context(), []string{job.ID}, time.Now())
+	ran, err := storeOf(e).RanByJob(t.Context(), []string{job.ID}, time.Now())
 	if err != nil || len(ran[job.ID]) != 2 {
 		t.Fatalf("runs = %+v, err = %v", ran, err)
 	}

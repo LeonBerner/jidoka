@@ -144,7 +144,7 @@ func TestAPersonDoesNotActOnAJobThatMovedOn(t *testing.T) {
 			pauseAt(t, e, "approve-prod")
 			return "", nil, nil
 		}
-		actions := engine.PersonActions{Access: anyJobWritable{e.Store}, Signals: e}
+		actions := engine.PersonActions{Access: anyJobWritable{storeOf(e)}, Signals: e}
 		_, err := actions.Approve(t.Context(), job.ID, "bob", "", "")
 		movedOn(t, e, job, jobs.Waiting, err)
 	})
@@ -152,15 +152,15 @@ func TestAPersonDoesNotActOnAJobThatMovedOn(t *testing.T) {
 		e, job := twoGates(t)
 		failAtSpec(t, e)
 		// The store reads its clock after the engine judged the rerun.
-		e.Store.SetClock(func() time.Time {
-			e.Store.SetClock(time.Now)
+		storeOf(e).SetClock(func() time.Time {
+			storeOf(e).SetClock(time.Now)
 			if _, err := e.Signal(t.Context(), job.ID, orchestrator.Rerun{By: "alice"}); err != nil {
 				t.Error(err)
 			}
 			failAtSpec(t, e)
 			return time.Now()
 		})
-		actions := engine.PersonActions{Access: anyJobWritable{e.Store}, Signals: e}
+		actions := engine.PersonActions{Access: anyJobWritable{storeOf(e)}, Signals: e}
 		_, err := actions.Rerun(t.Context(), job.ID, "bob", "", record.Again{FromStep: "spec"})
 		movedOn(t, e, job, jobs.Failed, err)
 	})

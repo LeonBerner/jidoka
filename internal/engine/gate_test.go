@@ -30,7 +30,7 @@ import (
 func TestAGateTimesOutOnlyPastItsDeadline(t *testing.T) {
 	e := newEngine(t)
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-	e.Store.SetClock(func() time.Time { return now })
+	storeOf(e).SetClock(func() time.Time { return now })
 
 	expired := newJob(t, e, record.NewJob{Source: "api-expired"})
 	future := newJob(t, e, record.NewJob{Source: "api-future"})
@@ -85,7 +85,7 @@ func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
 		},
 	}})
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-	e.Store.SetClock(func() time.Time { return now })
+	storeOf(e).SetClock(func() time.Time { return now })
 
 	job := newJob(t, e, record.NewJob{})
 	req1 := assignRun(t, e)
@@ -163,7 +163,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			return &forge.PR{Number: 7}, nil
 		}
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-		e.Store.SetClock(func() time.Time { return now })
+		storeOf(e).SetClock(func() time.Time { return now })
 
 		job := newJob(t, e, record.NewJob{})
 
@@ -252,7 +252,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			return &forge.PR{Number: 9}, nil
 		}
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-		e.Store.SetClock(func() time.Time { return now })
+		storeOf(e).SetClock(func() time.Time { return now })
 
 		job := newJob(t, e, record.NewJob{})
 		req1 := assignRun(t, e)
@@ -298,7 +298,7 @@ func TestPostGateRunSucceededWithAReplyWaitingGetsFullTimeout(t *testing.T) {
 			},
 		}})
 		now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-		e.Store.SetClock(func() time.Time { return now })
+		storeOf(e).SetClock(func() time.Time { return now })
 
 		job := newJob(t, e, record.NewJob{})
 		req1 := assignRun(t, e)
@@ -341,7 +341,7 @@ func TestAssignFailsRunWhenRemainingTimeoutBudgetExhausted(t *testing.T) {
 	pipeline.Steps = append(slices.Clone(pipeline.Steps), runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Build?"}}, runnerv1.Step{Name: "deploy", Run: "true"})
 	factoryOf(e).Pipelines["default"] = pipeline
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-	e.Store.SetClock(func() time.Time { return now })
+	storeOf(e).SetClock(func() time.Time { return now })
 
 	job := newJob(t, e, record.NewJob{})
 	req1 := assignRun(t, e)
@@ -397,7 +397,7 @@ func TestCompleteGatePopulatesMetadataAndFreesRunner(t *testing.T) {
 		},
 	}})
 	now := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
-	e.Store.SetClock(func() time.Time { return now })
+	storeOf(e).SetClock(func() time.Time { return now })
 
 	job := newJob(t, e, record.NewJob{})
 	req := assignRun(t, e)
@@ -467,7 +467,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 				},
 			},
 		}})
-		e.Store.SetClock(func() time.Time { return now })
+		storeOf(e).SetClock(func() time.Time { return now })
 
 		tk := newJob(t, e, record.NewJob{
 			Source:    "schedule:nightly-deploy",
@@ -495,7 +495,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 		if msg := lastMessage(t, e, tk.ID); msg != wantMsg {
 			t.Fatalf("message = %q, want %q", msg, wantMsg)
 		}
-		runList, err := e.Store.RunsOf(t.Context(), tk.ID)
+		runList, err := storeOf(e).RunsOf(t.Context(), tk.ID)
 		if err != nil || len(runList) != 1 || runList[0].Status != runs.Failed || runList[0].FailedStep != "approve-prod" {
 			t.Fatalf("runs = %+v, err = %v", runList, err)
 		}
@@ -522,7 +522,7 @@ func TestAutomationGateRequiresTimeout(t *testing.T) {
 				},
 			},
 		}})
-		e.Store.SetClock(func() time.Time { return now })
+		storeOf(e).SetClock(func() time.Time { return now })
 
 		tk := newJob(t, e, record.NewJob{
 			Source:    "schedule:nightly-deploy",
@@ -626,7 +626,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
 	store1.SetClock(func() time.Time { return now })
 	e1 := enginetest.New(t, engine.Options{Store: store1, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
-	e1.Store.SetClock(func() time.Time { return now })
+	storeOf(e1).SetClock(func() time.Time { return now })
 
 	tk := newJob(t, e1, record.NewJob{
 		Title:     "Add feature",
@@ -676,7 +676,7 @@ printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
 	now = now.Add(2 * time.Hour)
 	store2.SetClock(func() time.Time { return now })
 	e2 := enginetest.New(t, engine.Options{Store: store2, Live: livetest.New(live.Settings{Factory: fac, RunTimeout: time.Hour, Handle: "bot"})})
-	e2.Store.SetClock(func() time.Time { return now })
+	storeOf(e2).SetClock(func() time.Time { return now })
 
 	reloaded, err := store2.Job(t.Context(), tk.ID)
 	if err != nil {

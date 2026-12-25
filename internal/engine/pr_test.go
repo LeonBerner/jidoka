@@ -34,7 +34,7 @@ func prReady(t *testing.T, e *engine.Engine, job record.Job) {
 
 func messages(t *testing.T, e *engine.Engine, id string) []string {
 	t.Helper()
-	entries, err := e.Store.Entries(t.Context(), id)
+	entries, err := storeOf(e).Entries(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}

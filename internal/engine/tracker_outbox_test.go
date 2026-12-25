@@ -99,7 +99,7 @@ func seePR(t *testing.T, e *engine.Engine, job record.Job, number int, state job
 
 func trackerRows(t *testing.T, e *engine.Engine, jobID string) []record.Delivery {
 	t.Helper()
-	rows, err := e.Store.Deliveries(t.Context(), jobID)
+	rows, err := storeOf(e).Deliveries(t.Context(), jobID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,11 +119,11 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 	withTrackers(e, linear)
 	job := trackerJob(t, e, "linear", "issue-1")
 
-	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Waiting, Ending: jobs.Ending{Gate: &jobs.Pause{Step: "approve", Message: "Ship it?", Details: "SECRET", Timeout: time.Hour}}})
+	storetest.EndRun(t, storeOf(e), job.ID, jobs.RunEnded{Status: runs.Waiting, Ending: jobs.Ending{Gate: &jobs.Pause{Step: "approve", Message: "Ship it?", Details: "SECRET", Timeout: time.Hour}}})
 	if _, err := e.Store.ApproveGate(t.Context(), job.ID, jobs.GateApproved{By: "ana", NextStep: "implement"}); err != nil {
 		t.Fatal(err)
 	}
-	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened"}, PR: &jobs.PR{Number: 42, OpenedAt: time.Now()}}})
+	storetest.EndRun(t, storeOf(e), job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened"}, PR: &jobs.PR{Number: 42, OpenedAt: time.Now()}}})
 	deliver(t, e)
 
 	calls := linear.made()
@@ -144,10 +144,10 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 	}
 
 	seePR(t, e, job, 42, jobs.PRMerged)
-	if _, err := e.Store.Rerun(t.Context(), job.ID, "ana", ""); err != nil {
+	if _, err := storeOf(e).Rerun(t.Context(), job.ID, "ana", ""); err != nil {
 		t.Fatal(err)
 	}
-	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1"}})
+	storetest.EndRun(t, storeOf(e), job.ID, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1"}})
 	deliver(t, e)
 	more := linear.made()[3:]
 	if got, want := summary(more), []string{"finish issue-1", "start issue-1", "fail issue-1"}; fmt.Sprint(got) != fmt.Sprint(want) {
@@ -161,7 +161,7 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 		t.Fatal(err)
 	}
 	const leaked = "ghp_0123456789abcdefABCDEF0123456789abcd"
-	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to change. Used " + leaked}}})
+	storetest.EndRun(t, storeOf(e), job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Nothing to change. Used " + leaked}}})
 	deliver(t, e)
 	last := linear.made()[6:]
 	if got, want := summary(last), []string{"start issue-1", "return issue-1"}; fmt.Sprint(got) != fmt.Sprint(want) {
@@ -187,7 +187,7 @@ func TestAClosedPullRequestIsToldWithItsLink(t *testing.T) {
 	linear := &recordingTracker{name: "linear"}
 	withTrackers(e, linear)
 	job := trackerJob(t, e, "linear", "issue-2")
-	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened"}, PR: &jobs.PR{Number: 9, OpenedAt: time.Now()}}})
+	storetest.EndRun(t, storeOf(e), job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened"}, PR: &jobs.PR{Number: 9, OpenedAt: time.Now()}}})
 	seePR(t, e, job, 9, jobs.PRClosed)
 	deliver(t, e)
 	calls := linear.made()
@@ -227,7 +227,7 @@ func TestTrackerRowsWaitWhileNoTrackerIsConfigured(t *testing.T) {
 func TestARowForATrackerThatIsNotConfiguredWaitsWithItsReason(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now().Add(time.Minute)
-	e.Store.SetClock(func() time.Time { return now })
+	storeOf(e).SetClock(func() time.Time { return now })
 	forgejo := &recordingTracker{name: "forgejo", scope: "git.one"}
 	withTrackers(e, forgejo)
 	job := trackerJob(t, e, "linear", "issue-4")
@@ -248,12 +248,12 @@ func TestARowForATrackerThatIsNotConfiguredWaitsWithItsReason(t *testing.T) {
 func TestAJobsMilestonesAreToldInOrderEvenWhenOneFails(t *testing.T) {
 	e := newEngine(t)
 	now := time.Now().Add(time.Minute)
-	e.Store.SetClock(func() time.Time { return now })
+	storeOf(e).SetClock(func() time.Time { return now })
 	linear := &recordingTracker{name: "linear", fail: []error{errors.New("linear is down")}}
 	withTrackers(e, linear)
 	fakeForge(e)
 	job := trackerJob(t, e, "linear", "issue-5")
-	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merged it."}, PR: &jobs.PR{Number: 7, Merged: true, OpenedAt: now, ChangedAt: now}}})
+	storetest.EndRun(t, storeOf(e), job.ID, jobs.RunEnded{Status: runs.Succeeded, Ending: jobs.Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Merged it."}, PR: &jobs.PR{Number: 7, Merged: true, OpenedAt: now, ChangedAt: now}}})
 
 	deliver(t, e)
 	if got := linear.made(); len(got) != 0 {
@@ -276,7 +276,7 @@ func TestAJobThatDidNotComeFromATrackerIsNeverToldToOne(t *testing.T) {
 	linear := &recordingTracker{name: "linear"}
 	withTrackers(e, linear)
 	job := newJob(t, e, record.NewJob{})
-	storetest.EndRun(t, e.Store, job.ID, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1"}})
+	storetest.EndRun(t, storeOf(e), job.ID, jobs.RunEnded{Status: runs.Failed, Ending: jobs.Ending{Reason: "exit 1"}})
 	deliver(t, e)
 	if got := linear.made(); len(got) != 0 {
 		t.Fatalf("calls = %+v", got)

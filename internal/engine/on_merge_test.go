@@ -565,7 +565,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			t.Fatalf("children after partial failure = %d (err=%v), want 2", len(children), err)
 		}
 
-		env.eng.Store.SetClock(func() time.Time { return time.Now().Add(time.Minute) })
+		storeOf(env.eng).SetClock(func() time.Time { return time.Now().Add(time.Minute) })
 		deliverOutbox(t, env.eng)
 		deliverOutbox(t, env.eng)
 		children, err = env.store.ChildJobs(ctx, parent.ID)
@@ -611,7 +611,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 			Trigger:   baseTrigger,
 			Live:      livetest.New(live.Settings{Factory: factoryOf(env.eng), RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
 		})
-		restarted.Store.SetClock(func() time.Time { return time.Now().Add(time.Minute) })
+		storeOf(restarted).SetClock(func() time.Time { return time.Now().Add(time.Minute) })
 		deliverOutbox(t, restarted)
 		deliverOutbox(t, env.eng)
 		children, err := env.store.ChildJobs(ctx, parent.ID)
@@ -643,7 +643,7 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 		}
 
 		env.eng.Trigger = baseTrigger
-		env.eng.Store.SetClock(func() time.Time { return time.Now().Add(time.Minute) })
+		storeOf(env.eng).SetClock(func() time.Time { return time.Now().Add(time.Minute) })
 		deliverOutbox(t, env.eng)
 		deliverOutbox(t, env.eng)
 		children, err := env.store.ChildJobs(ctx, parent.ID)

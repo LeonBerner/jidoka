@@ -79,7 +79,7 @@ func TestAFailedMergeGateRunKeepsNoCheckpoint(t *testing.T) {
 	if got := jobOf(t, e, job.ID); got.State != jobs.Failed || got.MergeGateHead != "" {
 		t.Fatalf("job = %+v, want failed", got)
 	}
-	if _, err := e.Store.RerunFromStep(t.Context(), job.ID, "alice", "", "merge"); !errors.Is(err, jobs.ErrNoCheckpoint) {
+	if _, err := storeOf(e).RerunFromStep(t.Context(), job.ID, "alice", "", "merge"); !errors.Is(err, jobs.ErrNoCheckpoint) {
 		t.Fatalf("RerunFromStep = %v, want %v", err, jobs.ErrNoCheckpoint)
 	}
 }

@@ -23,7 +23,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/forge"
 	"github.com/LeonBerner/jidoka/internal/jobs"
 	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/metrics"
 	"github.com/LeonBerner/jidoka/internal/runs"
 	"github.com/LeonBerner/jidoka/internal/ship"
@@ -43,7 +42,7 @@ type TriggerStarter func(ctx context.Context, trigger record.Trigger) (record.Jo
 
 // New needs Store and Access, and a nil pointer in any interface here counts as absent.
 type Options struct {
-	Store *jobstore.Store
+	Store Store
 	// Without Snapshots, a run uses the factory of the moment that it is claimed,
 	// and no eval job can run.
 	Snapshots *factory.Store
@@ -87,6 +86,7 @@ type Engine struct {
 }
 
 func New(options Options) (*Engine, error) {
+	options.Store = present(options.Store)
 	options.Live = present(options.Live)
 	options.Saved = present(options.Saved)
 	options.Traces = present(options.Traces)
