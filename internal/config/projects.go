@@ -44,13 +44,8 @@ func checkProjects(projects map[string]Project, listed []string) (map[string]Pro
 		if limit := project.MaxRunningJobs; limit != nil && *limit < 1 {
 			return nil, fmt.Errorf("projects: %s.max_running_jobs must be at least 1. Leave it out for no cap", name)
 		}
-		if budget := project.DailyBudget; budget != nil {
-			if budget.IsZero() {
-				return nil, fmt.Errorf("projects: %s.daily_budget: give tokens, usd or both. Leave it out for no cap", name)
-			}
-			if err := budget.Validate(); err != nil {
-				return nil, fmt.Errorf("projects: %s.daily_budget: %w", name, err)
-			}
+		if err := CheckBudget("projects: "+name+".daily_budget", project.DailyBudget); err != nil {
+			return nil, err
 		}
 		if project.Home = strings.TrimSpace(project.Home); project.Home != "" {
 			home, err := forge.ParseRepo(project.Home)
