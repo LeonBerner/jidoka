@@ -5,6 +5,7 @@ package jidoka.v1;
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "jidoka/v1/access.proto";
+import "jidoka/v1/agent_options.proto";
 import "jidoka/v1/mcp.proto";
 import "jidoka/v1/runners.proto";
 
@@ -427,6 +428,8 @@ enum JobListView {
 // CreateJobRequest says what work to do, where, and how. A job either works on
 // an issue of the repository or on a prompt.
 message CreateJobRequest {
+  reserved 6, 7, 12, 13;
+  reserved "harness", "model", "effort", "advisor";
   // key identifies this request. A retry can have the same key and the same
   // kind of work (a prompt, or an issue_number). Such a retry gets the same job
   // instead of starting a second one. It is required, and at most 200 bytes.
@@ -440,19 +443,8 @@ message CreateJobRequest {
   string base_branch = 4;
   // inputs are the values of the pipeline's inputs, by name.
   map<string, string> inputs = 5;
-  // harness is the agent harness to run in place of the pipeline's. It is empty
-  // when the pipeline's agents choose.
-  string harness = 6;
-  // model is the model to run in place of the pipeline's. It is empty when the
-  // pipeline's agents choose.
-  string model = 7;
-  // effort is how hard the model thinks, in place of the pipeline's, such as
-  // "high". The harness says which levels it takes. It is empty when the
-  // pipeline's agents choose.
-  string effort = 12;
-  // advisor is the model an agent may consult, in place of the pipeline's. Only
-  // the claude harness takes one. It is empty when the pipeline's agents choose.
-  string advisor = 13;
+  // options replace those of the pipeline.
+  AgentOptions options = 14;
   // runs_on names host labels a runner needs to take the job's runs, on top
   // of the pipeline's. It is empty when the pipeline's labels are enough.
   repeated string runs_on = 8;
@@ -480,6 +472,8 @@ message CreateJobResponse {
 // ForkJobRequest names a job to fork, and what the new job does differently. A
 // field that is empty keeps the first job's value.
 message ForkJobRequest {
+  reserved 4, 5, 6, 7;
+  reserved "harness", "model", "effort", "advisor";
   // key identifies this request, as in CreateJobRequest. A retry with the same
   // job and key gets the same new job. It is required, and at most 200 bytes.
   string key = 1;
@@ -487,17 +481,10 @@ message ForkJobRequest {
   string job_id = 2;
   // prompt tells the agents what to do, in place of the first job's request.
   string prompt = 3;
-  // harness is the agent harness to run. A harness other than the first job's
-  // also clears the first job's model, effort and advisor, because they belong
-  // to its harness.
-  string harness = 4;
-  // model is the model to run.
-  string model = 5;
-  // effort is how hard the model thinks, such as "high".
-  string effort = 6;
-  // advisor is the model an agent may consult. Only the claude harness takes
-  // one.
-  string advisor = 7;
+  // options replace those of the first job. An option that is not set, or is an
+  // empty string, keeps what the first job has. Another harness clears the
+  // options that the request does not set.
+  AgentOptions options = 8;
 }
 
 // ForkJobResponse is the job a fork started or found.
@@ -827,8 +814,8 @@ message Delivery {
 
 // Job is one job, as a list and the job page show it.
 message Job {
-  reserved 20;
-  reserved "waiting_for_project_cap";
+  reserved 7, 8, 20, 22, 23;
+  reserved "waiting_for_project_cap", "harness", "model", "effort", "advisor";
 
   string id = 1;
   // title is a short name for the work.
@@ -840,18 +827,8 @@ message Job {
   // repository's default branch.
   string base_branch = 5;
   string pipeline = 6;
-  // harness is the harness the job asked for in place of its pipeline's. It is
-  // empty when the pipeline's agents choose.
-  string harness = 7;
-  // model is the model the job asked for in place of its pipeline's. It is
-  // empty when the pipeline's agents choose.
-  string model = 8;
-  // effort is the effort the job asked for in place of its pipeline's. It is
-  // empty when the pipeline's agents choose.
-  string effort = 22;
-  // advisor is the advisor the job asked for in place of its pipeline's. It is
-  // empty when the pipeline's agents choose.
-  string advisor = 23;
+  // options are what the job asked for in place of its pipeline's.
+  AgentOptions options = 27;
   // inputs are the values the pipeline's inputs have for this job, by name.
   map<string, string> inputs = 9;
   // runs_on names the host labels a runner needs to take the job's runs.

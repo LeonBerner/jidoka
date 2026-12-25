@@ -22,10 +22,10 @@ async function showJob() {
   mockApi().on(RunService.method.listRunEvents, () => runEvents({ events }));
   const detail = getJob({
     job: job({ id: "j_1", title: "Fix the toasts", repository: "owner/repo", state: JobState.FAILED, createdAt: now, updatedAt: now }),
-    steps: [pipelineStep({ name: "checkout" }), pipelineStep({ name: "implement", agents: [{ name: "implement", harness: "claude" }] })],
+    steps: [pipelineStep({ name: "checkout" }), pipelineStep({ name: "implement", agents: [{ name: "implement", options: { harness: "claude" } }] })],
     runs: [run({ id: "run_1", state: RunState.FAILED, failedStep: "implement", startedAt: now, endedAt: now, steps: [
       step({ name: "checkout", state: StepState.SUCCEEDED, duration: 4000 }),
-      step({ name: "implement", state: StepState.FAILED, duration: 62000, agents: [{ name: "implement", harness: "claude" }] }),
+      step({ name: "implement", state: StepState.FAILED, duration: 62000, agents: [{ name: "implement", options: { harness: "claude" } }] }),
     ] })],
   });
   await render(React.createElement(JobView, { detail }));
@@ -71,7 +71,7 @@ test("while an agent step runs, a call it keeps repeating shows above its transc
   mockApi().on(RunService.method.listRunEvents, () => runEvents({ events: [stepStarted("implement", now), processOutput(log)] }));
   const detail = getJob({
     job: job({ id: "j_1", title: "Fix the toasts", repository: "owner/repo", state: JobState.RUNNING, createdAt: now, updatedAt: now }),
-    steps: [pipelineStep({ name: "implement", agents: [{ name: "implement", harness: "claude" }] })],
+    steps: [pipelineStep({ name: "implement", agents: [{ name: "implement", options: { harness: "claude" } }] })],
     runs: [run({ id: "run_1", state: RunState.RUNNING, startedAt: now })],
   });
   await render(React.createElement(JobView, { detail }));

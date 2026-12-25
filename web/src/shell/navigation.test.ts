@@ -49,8 +49,8 @@ test("sign in, find a job, then read what its steps printed", async () => {
   whenSignedIn(PipelineService.method.listPipelines, () => ({
     defaultPipeline: "coding",
     pipelines: [
-      { name: "coding", description: "Implement the prompt and open a pull request.", steps: [{ name: "checkout" }, { name: "implement", agents: [{ name: "implement", harness: "claude" }] }, { name: "publish", agents: [{ name: "publish", harness: "claude" }] }] },
-      { name: "spec", description: "Write a spec.", steps: [{ name: "checkout" }, { name: "write", agents: [{ name: "writer", harness: "agy", model: "gemini-4-neon-high" }] }] },
+      { name: "coding", description: "Implement the prompt and open a pull request.", steps: [{ name: "checkout" }, { name: "implement", agents: [{ name: "implement", options: { harness: "claude" } }] }, { name: "publish", agents: [{ name: "publish", options: { harness: "claude" } }] }] },
+      { name: "spec", description: "Write a spec.", steps: [{ name: "checkout" }, { name: "write", agents: [{ name: "writer", options: { harness: "agy", model: "gemini-4-neon-high" } }] }] },
     ],
   }));
   whenSignedIn(AgentService.method.listAgents, () => ({ agents: [] }));
@@ -69,7 +69,7 @@ test("sign in, find a job, then read what its steps printed", async () => {
       job: done,
       history: [c.historyEntry({ id: 1n, kind: HistoryKind.REQUEST, author: "alice", body: "Center the toasts\n\nThey sit off to the right.", createdAt: now })],
       runs: [run],
-      steps: [c.pipelineStep({ name: "checkout" }), c.pipelineStep({ name: "test" }), c.pipelineStep({ name: "publish", agents: [{ name: "publish", harness: "codex", model: "gpt-5-codex" }] })],
+      steps: [c.pipelineStep({ name: "checkout" }), c.pipelineStep({ name: "test" }), c.pipelineStep({ name: "publish", agents: [{ name: "publish", options: { harness: "codex", model: "gpt-5-codex" } }] })],
     });
   });
   whenSignedIn(RunService.method.listRunEvents, () => c.runEvents({ events }));

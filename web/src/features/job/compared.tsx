@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRow
 import { TextLink } from "@/components/ui/text-link";
 import { PullRequestState, type ComparedJob, type Job, type PullRequest } from "@/gen/jidoka/v1/jobs_pb";
 import { durationMillis } from "@/shared/timestamp";
+import type { AgentChoice } from "@/shared/agents";
 import { harnessLabel, useHarnesses, type Harnesses } from "@/shared/harnesses";
 import { formatDuration, jobState, mergeGateRisk } from "@/shared/jobs";
 import { PRChip } from "@/components/pr-chip";
@@ -18,8 +19,8 @@ import { checksLine } from "./work";
 
 const none = "None";
 
-export function runsWith(harnesses: Harnesses, job: Pick<Job, "harness" | "model" | "effort">): string {
-  return [job.harness && harnessLabel(harnesses, job.harness), job.model, job.effort].filter(Boolean).join(", ") || "Pipeline default";
+export function runsWith(harnesses: Harnesses, { options }: AgentChoice): string {
+  return [options?.harness && harnessLabel(harnesses, options.harness), options?.model, options?.effort].filter(Boolean).join(", ") || "Pipeline default";
 }
 
 const measures: { label: string; of: (row: ComparedJob, job: Job, harnesses: Harnesses) => ReactNode }[] = [

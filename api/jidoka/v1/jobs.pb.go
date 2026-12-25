@@ -867,19 +867,8 @@ type CreateJobRequest struct {
 	BaseBranch string `protobuf:"bytes,4,opt,name=base_branch,json=baseBranch,proto3" json:"base_branch,omitempty"`
 	// inputs are the values of the pipeline's inputs, by name.
 	Inputs map[string]string `protobuf:"bytes,5,rep,name=inputs,proto3" json:"inputs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// harness is the agent harness to run in place of the pipeline's. It is empty
-	// when the pipeline's agents choose.
-	Harness string `protobuf:"bytes,6,opt,name=harness,proto3" json:"harness,omitempty"`
-	// model is the model to run in place of the pipeline's. It is empty when the
-	// pipeline's agents choose.
-	Model string `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
-	// effort is how hard the model thinks, in place of the pipeline's, such as
-	// "high". The harness says which levels it takes. It is empty when the
-	// pipeline's agents choose.
-	Effort string `protobuf:"bytes,12,opt,name=effort,proto3" json:"effort,omitempty"`
-	// advisor is the model an agent may consult, in place of the pipeline's. Only
-	// the claude harness takes one. It is empty when the pipeline's agents choose.
-	Advisor string `protobuf:"bytes,13,opt,name=advisor,proto3" json:"advisor,omitempty"`
+	// options replace those of the pipeline.
+	Options *AgentOptions `protobuf:"bytes,14,opt,name=options,proto3" json:"options,omitempty"`
 	// runs_on names host labels a runner needs to take the job's runs, on top
 	// of the pipeline's. It is empty when the pipeline's labels are enough.
 	RunsOn []string `protobuf:"bytes,8,rep,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
@@ -962,32 +951,11 @@ func (x *CreateJobRequest) GetInputs() map[string]string {
 	return nil
 }
 
-func (x *CreateJobRequest) GetHarness() string {
+func (x *CreateJobRequest) GetOptions() *AgentOptions {
 	if x != nil {
-		return x.Harness
+		return x.Options
 	}
-	return ""
-}
-
-func (x *CreateJobRequest) GetModel() string {
-	if x != nil {
-		return x.Model
-	}
-	return ""
-}
-
-func (x *CreateJobRequest) GetEffort() string {
-	if x != nil {
-		return x.Effort
-	}
-	return ""
-}
-
-func (x *CreateJobRequest) GetAdvisor() string {
-	if x != nil {
-		return x.Advisor
-	}
-	return ""
+	return nil
 }
 
 func (x *CreateJobRequest) GetRunsOn() []string {
@@ -1114,17 +1082,10 @@ type ForkJobRequest struct {
 	JobId string `protobuf:"bytes,2,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	// prompt tells the agents what to do, in place of the first job's request.
 	Prompt string `protobuf:"bytes,3,opt,name=prompt,proto3" json:"prompt,omitempty"`
-	// harness is the agent harness to run. A harness other than the first job's
-	// also clears the first job's model, effort and advisor, because they belong
-	// to its harness.
-	Harness string `protobuf:"bytes,4,opt,name=harness,proto3" json:"harness,omitempty"`
-	// model is the model to run.
-	Model string `protobuf:"bytes,5,opt,name=model,proto3" json:"model,omitempty"`
-	// effort is how hard the model thinks, such as "high".
-	Effort string `protobuf:"bytes,6,opt,name=effort,proto3" json:"effort,omitempty"`
-	// advisor is the model an agent may consult. Only the claude harness takes
-	// one.
-	Advisor       string `protobuf:"bytes,7,opt,name=advisor,proto3" json:"advisor,omitempty"`
+	// options replace those of the first job. An option that is not set, or is an
+	// empty string, keeps what the first job has. Another harness clears the
+	// options that the request does not set.
+	Options       *AgentOptions `protobuf:"bytes,8,opt,name=options,proto3" json:"options,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1180,32 +1141,11 @@ func (x *ForkJobRequest) GetPrompt() string {
 	return ""
 }
 
-func (x *ForkJobRequest) GetHarness() string {
+func (x *ForkJobRequest) GetOptions() *AgentOptions {
 	if x != nil {
-		return x.Harness
+		return x.Options
 	}
-	return ""
-}
-
-func (x *ForkJobRequest) GetModel() string {
-	if x != nil {
-		return x.Model
-	}
-	return ""
-}
-
-func (x *ForkJobRequest) GetEffort() string {
-	if x != nil {
-		return x.Effort
-	}
-	return ""
-}
-
-func (x *ForkJobRequest) GetAdvisor() string {
-	if x != nil {
-		return x.Advisor
-	}
-	return ""
+	return nil
 }
 
 // ForkJobResponse is the job a fork started or found.
@@ -2968,18 +2908,8 @@ type Job struct {
 	// repository's default branch.
 	BaseBranch string `protobuf:"bytes,5,opt,name=base_branch,json=baseBranch,proto3" json:"base_branch,omitempty"`
 	Pipeline   string `protobuf:"bytes,6,opt,name=pipeline,proto3" json:"pipeline,omitempty"`
-	// harness is the harness the job asked for in place of its pipeline's. It is
-	// empty when the pipeline's agents choose.
-	Harness string `protobuf:"bytes,7,opt,name=harness,proto3" json:"harness,omitempty"`
-	// model is the model the job asked for in place of its pipeline's. It is
-	// empty when the pipeline's agents choose.
-	Model string `protobuf:"bytes,8,opt,name=model,proto3" json:"model,omitempty"`
-	// effort is the effort the job asked for in place of its pipeline's. It is
-	// empty when the pipeline's agents choose.
-	Effort string `protobuf:"bytes,22,opt,name=effort,proto3" json:"effort,omitempty"`
-	// advisor is the advisor the job asked for in place of its pipeline's. It is
-	// empty when the pipeline's agents choose.
-	Advisor string `protobuf:"bytes,23,opt,name=advisor,proto3" json:"advisor,omitempty"`
+	// options are what the job asked for in place of its pipeline's.
+	Options *AgentOptions `protobuf:"bytes,27,opt,name=options,proto3" json:"options,omitempty"`
 	// inputs are the values the pipeline's inputs have for this job, by name.
 	Inputs map[string]string `protobuf:"bytes,9,rep,name=inputs,proto3" json:"inputs,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// runs_on names the host labels a runner needs to take the job's runs.
@@ -3095,32 +3025,11 @@ func (x *Job) GetPipeline() string {
 	return ""
 }
 
-func (x *Job) GetHarness() string {
+func (x *Job) GetOptions() *AgentOptions {
 	if x != nil {
-		return x.Harness
+		return x.Options
 	}
-	return ""
-}
-
-func (x *Job) GetModel() string {
-	if x != nil {
-		return x.Model
-	}
-	return ""
-}
-
-func (x *Job) GetEffort() string {
-	if x != nil {
-		return x.Effort
-	}
-	return ""
-}
-
-func (x *Job) GetAdvisor() string {
-	if x != nil {
-		return x.Advisor
-	}
-	return ""
+	return nil
 }
 
 func (x *Job) GetInputs() map[string]string {
@@ -6734,7 +6643,7 @@ var File_jidoka_v1_jobs_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\n" +
-	"\x14jidoka/v1/jobs.proto\x12\tjidoka.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x13jidoka/v1/mcp.proto\x1a\x17jidoka/v1/runners.proto\"\xd5\x03\n" +
+	"\x14jidoka/v1/jobs.proto\x12\tjidoka.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x1djidoka/v1/agent_options.proto\x1a\x13jidoka/v1/mcp.proto\x1a\x17jidoka/v1/runners.proto\"\xdf\x03\n" +
 	"\x10CreateJobRequest\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1e\n" +
 	"\n" +
@@ -6743,11 +6652,8 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\bpipeline\x18\x03 \x01(\tR\bpipeline\x12\x1f\n" +
 	"\vbase_branch\x18\x04 \x01(\tR\n" +
 	"baseBranch\x12?\n" +
-	"\x06inputs\x18\x05 \x03(\v2'.jidoka.v1.CreateJobRequest.InputsEntryR\x06inputs\x12\x18\n" +
-	"\aharness\x18\x06 \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\a \x01(\tR\x05model\x12\x16\n" +
-	"\x06effort\x18\f \x01(\tR\x06effort\x12\x18\n" +
-	"\aadvisor\x18\r \x01(\tR\aadvisor\x12\x17\n" +
+	"\x06inputs\x18\x05 \x03(\v2'.jidoka.v1.CreateJobRequest.InputsEntryR\x06inputs\x121\n" +
+	"\aoptions\x18\x0e \x01(\v2\x17.jidoka.v1.AgentOptionsR\aoptions\x12\x17\n" +
 	"\aruns_on\x18\b \x03(\tR\x06runsOn\x12\x14\n" +
 	"\x05title\x18\t \x01(\tR\x05title\x12\x18\n" +
 	"\x06prompt\x18\n" +
@@ -6756,18 +6662,15 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\vInputsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x06\n" +
-	"\x04work\"O\n" +
+	"\x04workJ\x04\b\x06\x10\aJ\x04\b\a\x10\bJ\x04\b\f\x10\rJ\x04\b\r\x10\x0eR\aharnessR\x05modelR\x06effortR\aadvisor\"O\n" +
 	"\x11CreateJobResponse\x12 \n" +
 	"\x03job\x18\x01 \x01(\v2\x0e.jidoka.v1.JobR\x03job\x12\x18\n" +
-	"\acreated\x18\x02 \x01(\bR\acreated\"\xb3\x01\n" +
+	"\acreated\x18\x02 \x01(\bR\acreated\"\xbd\x01\n" +
 	"\x0eForkJobRequest\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x15\n" +
 	"\x06job_id\x18\x02 \x01(\tR\x05jobId\x12\x16\n" +
-	"\x06prompt\x18\x03 \x01(\tR\x06prompt\x12\x18\n" +
-	"\aharness\x18\x04 \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\x05 \x01(\tR\x05model\x12\x16\n" +
-	"\x06effort\x18\x06 \x01(\tR\x06effort\x12\x18\n" +
-	"\aadvisor\x18\a \x01(\tR\aadvisor\"M\n" +
+	"\x06prompt\x18\x03 \x01(\tR\x06prompt\x121\n" +
+	"\aoptions\x18\b \x01(\v2\x17.jidoka.v1.AgentOptionsR\aoptionsJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bR\aharnessR\x05modelR\x06effortR\aadvisor\"M\n" +
 	"\x0fForkJobResponse\x12 \n" +
 	"\x03job\x18\x01 \x01(\v2\x0e.jidoka.v1.JobR\x03job\x12\x18\n" +
 	"\acreated\x18\x02 \x01(\bR\acreated\"\x97\x02\n" +
@@ -6900,7 +6803,7 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"\x0fnext_attempt_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\rnextAttemptAt\x129\n" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x19\n" +
-	"\bgiven_up\x18\x06 \x01(\bR\agivenUp\"\xf0\a\n" +
+	"\bgiven_up\x18\x06 \x01(\bR\agivenUp\"\xfa\a\n" +
 	"\x03Job\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12)\n" +
@@ -6910,11 +6813,8 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"repository\x12\x1f\n" +
 	"\vbase_branch\x18\x05 \x01(\tR\n" +
 	"baseBranch\x12\x1a\n" +
-	"\bpipeline\x18\x06 \x01(\tR\bpipeline\x12\x18\n" +
-	"\aharness\x18\a \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\b \x01(\tR\x05model\x12\x16\n" +
-	"\x06effort\x18\x16 \x01(\tR\x06effort\x12\x18\n" +
-	"\aadvisor\x18\x17 \x01(\tR\aadvisor\x122\n" +
+	"\bpipeline\x18\x06 \x01(\tR\bpipeline\x121\n" +
+	"\aoptions\x18\x1b \x01(\v2\x17.jidoka.v1.AgentOptionsR\aoptions\x122\n" +
 	"\x06inputs\x18\t \x03(\v2\x1a.jidoka.v1.Job.InputsEntryR\x06inputs\x12\x17\n" +
 	"\aruns_on\x18\n" +
 	" \x03(\tR\x06runsOn\x12\x16\n" +
@@ -6940,7 +6840,7 @@ const file_jidoka_v1_jobs_proto_rawDesc = "" +
 	"forkedFrom\x1a9\n" +
 	"\vInputsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x14\x10\x15R\x17waiting_for_project_cap\"O\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\x14\x10\x15J\x04\b\x16\x10\x17J\x04\b\x17\x10\x18R\x17waiting_for_project_capR\aharnessR\x05modelR\x06effortR\aadvisor\"O\n" +
 	"\x06Budget\x12\x1b\n" +
 	"\x06tokens\x18\x01 \x01(\x03H\x00R\x06tokens\x88\x01\x01\x12\x15\n" +
 	"\x03usd\x18\x02 \x01(\x01H\x01R\x03usd\x88\x01\x01B\t\n" +
@@ -7417,153 +7317,157 @@ var file_jidoka_v1_jobs_proto_goTypes = []any{
 	nil,                              // 88: jidoka.v1.CreateJobRequest.InputsEntry
 	nil,                              // 89: jidoka.v1.Job.InputsEntry
 	nil,                              // 90: jidoka.v1.PlannedJob.VarsEntry
-	(*AgentRef)(nil),                 // 91: jidoka.v1.AgentRef
-	(*timestamppb.Timestamp)(nil),    // 92: google.protobuf.Timestamp
-	(Isolation)(0),                   // 93: jidoka.v1.Isolation
-	(*durationpb.Duration)(nil),      // 94: google.protobuf.Duration
+	(*AgentOptions)(nil),             // 91: jidoka.v1.AgentOptions
+	(*AgentRef)(nil),                 // 92: jidoka.v1.AgentRef
+	(*timestamppb.Timestamp)(nil),    // 93: google.protobuf.Timestamp
+	(Isolation)(0),                   // 94: jidoka.v1.Isolation
+	(*durationpb.Duration)(nil),      // 95: google.protobuf.Duration
 }
 var file_jidoka_v1_jobs_proto_depIdxs = []int32{
 	88,  // 0: jidoka.v1.CreateJobRequest.inputs:type_name -> jidoka.v1.CreateJobRequest.InputsEntry
-	39,  // 1: jidoka.v1.CreateJobResponse.job:type_name -> jidoka.v1.Job
-	39,  // 2: jidoka.v1.ForkJobResponse.job:type_name -> jidoka.v1.Job
-	0,   // 3: jidoka.v1.ListJobsRequest.states:type_name -> jidoka.v1.JobState
-	11,  // 4: jidoka.v1.ListJobsRequest.sort:type_name -> jidoka.v1.JobSort
-	12,  // 5: jidoka.v1.ListJobsRequest.view:type_name -> jidoka.v1.JobListView
-	39,  // 6: jidoka.v1.ListJobsResponse.jobs:type_name -> jidoka.v1.Job
-	19,  // 7: jidoka.v1.ListJobsResponse.counts:type_name -> jidoka.v1.JobCounts
-	39,  // 8: jidoka.v1.GetJobResponse.job:type_name -> jidoka.v1.Job
-	46,  // 9: jidoka.v1.GetJobResponse.history:type_name -> jidoka.v1.HistoryEntry
-	47,  // 10: jidoka.v1.GetJobResponse.runs:type_name -> jidoka.v1.Run
-	54,  // 11: jidoka.v1.GetJobResponse.figures:type_name -> jidoka.v1.JobFigures
-	53,  // 12: jidoka.v1.GetJobResponse.steps:type_name -> jidoka.v1.PipelineStep
-	55,  // 13: jidoka.v1.GetJobResponse.children:type_name -> jidoka.v1.ChildJob
-	38,  // 14: jidoka.v1.GetJobResponse.deliveries:type_name -> jidoka.v1.Delivery
-	29,  // 15: jidoka.v1.GetJobResponse.wait:type_name -> jidoka.v1.QueueWait
-	22,  // 16: jidoka.v1.GetJobResponse.compared:type_name -> jidoka.v1.ComparedJob
-	39,  // 17: jidoka.v1.ComparedJob.job:type_name -> jidoka.v1.Job
-	54,  // 18: jidoka.v1.ComparedJob.figures:type_name -> jidoka.v1.JobFigures
-	23,  // 19: jidoka.v1.ComparedJob.change:type_name -> jidoka.v1.ChangeSize
-	56,  // 20: jidoka.v1.ComparedJob.checks:type_name -> jidoka.v1.ChecksSummary
-	26,  // 21: jidoka.v1.FindJobsByCommitResponse.commits:type_name -> jidoka.v1.CommitJobs
-	28,  // 22: jidoka.v1.FindJobsByCommitResponse.jobs:type_name -> jidoka.v1.FoundJob
-	27,  // 23: jidoka.v1.CommitJobs.pull_requests:type_name -> jidoka.v1.JobPullRequest
-	39,  // 24: jidoka.v1.FoundJob.job:type_name -> jidoka.v1.Job
-	91,  // 25: jidoka.v1.FoundJob.agents:type_name -> jidoka.v1.AgentRef
-	48,  // 26: jidoka.v1.FoundJob.route:type_name -> jidoka.v1.RunRoute
-	30,  // 27: jidoka.v1.QueueWait.reasons:type_name -> jidoka.v1.WaitReason
-	92,  // 28: jidoka.v1.QueueWait.fails_at:type_name -> google.protobuf.Timestamp
-	31,  // 29: jidoka.v1.WaitReason.no_runner_online:type_name -> jidoka.v1.NoRunnerOnline
-	32,  // 30: jidoka.v1.WaitReason.runner_lacks:type_name -> jidoka.v1.RunnerLacks
-	33,  // 31: jidoka.v1.WaitReason.project_cap:type_name -> jidoka.v1.ProjectCap
-	34,  // 32: jidoka.v1.WaitReason.runners_busy:type_name -> jidoka.v1.RunnersBusy
-	35,  // 33: jidoka.v1.WaitReason.retry_backoff:type_name -> jidoka.v1.RetryBackoff
-	36,  // 34: jidoka.v1.WaitReason.candidate_unread:type_name -> jidoka.v1.CandidateUnread
-	37,  // 35: jidoka.v1.WaitReason.usage_limit:type_name -> jidoka.v1.UsageLimit
-	93,  // 36: jidoka.v1.RunnerLacks.isolation:type_name -> jidoka.v1.Isolation
-	92,  // 37: jidoka.v1.RetryBackoff.retry_at:type_name -> google.protobuf.Timestamp
-	92,  // 38: jidoka.v1.UsageLimit.retry_at:type_name -> google.protobuf.Timestamp
-	92,  // 39: jidoka.v1.Delivery.next_attempt_at:type_name -> google.protobuf.Timestamp
-	92,  // 40: jidoka.v1.Delivery.created_at:type_name -> google.protobuf.Timestamp
-	0,   // 41: jidoka.v1.Job.state:type_name -> jidoka.v1.JobState
-	89,  // 42: jidoka.v1.Job.inputs:type_name -> jidoka.v1.Job.InputsEntry
-	92,  // 43: jidoka.v1.Job.created_at:type_name -> google.protobuf.Timestamp
-	92,  // 44: jidoka.v1.Job.updated_at:type_name -> google.protobuf.Timestamp
-	43,  // 45: jidoka.v1.Job.gate:type_name -> jidoka.v1.Gate
-	44,  // 46: jidoka.v1.Job.pull_request:type_name -> jidoka.v1.PullRequest
-	45,  // 47: jidoka.v1.Job.merge_gate:type_name -> jidoka.v1.MergeGate
-	42,  // 48: jidoka.v1.Job.held_push:type_name -> jidoka.v1.HeldPush
-	41,  // 49: jidoka.v1.Job.over_budget:type_name -> jidoka.v1.OverBudget
-	40,  // 50: jidoka.v1.Job.budget:type_name -> jidoka.v1.Budget
-	92,  // 51: jidoka.v1.Gate.waiting_since:type_name -> google.protobuf.Timestamp
-	92,  // 52: jidoka.v1.Gate.timeout_at:type_name -> google.protobuf.Timestamp
-	92,  // 53: jidoka.v1.Gate.decided_at:type_name -> google.protobuf.Timestamp
-	4,   // 54: jidoka.v1.Gate.decision:type_name -> jidoka.v1.GateDecision
-	58,  // 55: jidoka.v1.Gate.triggers:type_name -> jidoka.v1.GateTrigger
-	7,   // 56: jidoka.v1.PullRequest.state:type_name -> jidoka.v1.PullRequestState
-	92,  // 57: jidoka.v1.PullRequest.state_changed_at:type_name -> google.protobuf.Timestamp
-	8,   // 58: jidoka.v1.MergeGate.decision:type_name -> jidoka.v1.MergeDecision
-	9,   // 59: jidoka.v1.MergeGate.risk:type_name -> jidoka.v1.MergeRisk
-	10,  // 60: jidoka.v1.HistoryEntry.kind:type_name -> jidoka.v1.HistoryKind
-	92,  // 61: jidoka.v1.HistoryEntry.created_at:type_name -> google.protobuf.Timestamp
-	1,   // 62: jidoka.v1.Run.state:type_name -> jidoka.v1.RunState
-	50,  // 63: jidoka.v1.Run.report:type_name -> jidoka.v1.RunReport
-	51,  // 64: jidoka.v1.Run.steps:type_name -> jidoka.v1.StepResult
-	92,  // 65: jidoka.v1.Run.started_at:type_name -> google.protobuf.Timestamp
-	92,  // 66: jidoka.v1.Run.ended_at:type_name -> google.protobuf.Timestamp
-	48,  // 67: jidoka.v1.Run.route:type_name -> jidoka.v1.RunRoute
-	49,  // 68: jidoka.v1.RunRoute.principles:type_name -> jidoka.v1.RoutePrinciple
-	3,   // 69: jidoka.v1.StepResult.kind:type_name -> jidoka.v1.StepKind
-	2,   // 70: jidoka.v1.StepResult.state:type_name -> jidoka.v1.StepState
-	94,  // 71: jidoka.v1.StepResult.duration:type_name -> google.protobuf.Duration
-	91,  // 72: jidoka.v1.StepResult.agents:type_name -> jidoka.v1.AgentRef
-	52,  // 73: jidoka.v1.StepResult.repeats:type_name -> jidoka.v1.ToolRepeat
-	91,  // 74: jidoka.v1.PipelineStep.agents:type_name -> jidoka.v1.AgentRef
-	94,  // 75: jidoka.v1.JobFigures.elapsed:type_name -> google.protobuf.Duration
-	0,   // 76: jidoka.v1.ChildJob.state:type_name -> jidoka.v1.JobState
-	60,  // 77: jidoka.v1.ChildJob.steps:type_name -> jidoka.v1.ChildStep
-	44,  // 78: jidoka.v1.ChildJob.pull_request:type_name -> jidoka.v1.PullRequest
-	56,  // 79: jidoka.v1.ChildJob.checks:type_name -> jidoka.v1.ChecksSummary
-	57,  // 80: jidoka.v1.ChildJob.later:type_name -> jidoka.v1.LaterJob
-	59,  // 81: jidoka.v1.GateTrigger.jobs:type_name -> jidoka.v1.PlannedJob
-	90,  // 82: jidoka.v1.PlannedJob.vars:type_name -> jidoka.v1.PlannedJob.VarsEntry
-	59,  // 83: jidoka.v1.PlannedJob.on_pr:type_name -> jidoka.v1.PlannedJob
-	59,  // 84: jidoka.v1.PlannedJob.on_merge:type_name -> jidoka.v1.PlannedJob
-	2,   // 85: jidoka.v1.ChildStep.state:type_name -> jidoka.v1.StepState
-	94,  // 86: jidoka.v1.ChildStep.duration:type_name -> google.protobuf.Duration
-	39,  // 87: jidoka.v1.CancelJobResponse.job:type_name -> jidoka.v1.Job
-	40,  // 88: jidoka.v1.RerunJobRequest.budget:type_name -> jidoka.v1.Budget
-	39,  // 89: jidoka.v1.RerunJobResponse.job:type_name -> jidoka.v1.Job
-	39,  // 90: jidoka.v1.ReplyJobResponse.job:type_name -> jidoka.v1.Job
-	39,  // 91: jidoka.v1.ApproveGateResponse.job:type_name -> jidoka.v1.Job
-	39,  // 92: jidoka.v1.DenyGateResponse.job:type_name -> jidoka.v1.Job
-	73,  // 93: jidoka.v1.GetGateChangeResponse.commits:type_name -> jidoka.v1.CommitChange
-	74,  // 94: jidoka.v1.GetGateChangeResponse.uncommitted:type_name -> jidoka.v1.FileChange
-	74,  // 95: jidoka.v1.CommitChange.files:type_name -> jidoka.v1.FileChange
-	5,   // 96: jidoka.v1.FileChange.kind:type_name -> jidoka.v1.FileChangeKind
-	75,  // 97: jidoka.v1.FileChange.hunks:type_name -> jidoka.v1.DiffHunk
-	6,   // 98: jidoka.v1.LineComment.side:type_name -> jidoka.v1.DiffSide
-	76,  // 99: jidoka.v1.SendBackGateRequest.comments:type_name -> jidoka.v1.LineComment
-	39,  // 100: jidoka.v1.SendBackGateResponse.job:type_name -> jidoka.v1.Job
-	39,  // 101: jidoka.v1.MergePullRequestResponse.job:type_name -> jidoka.v1.Job
-	87,  // 102: jidoka.v1.WatchJobResponse.event:type_name -> jidoka.v1.JobEvent
-	92,  // 103: jidoka.v1.JobEvent.at:type_name -> google.protobuf.Timestamp
-	13,  // 104: jidoka.v1.JobService.CreateJob:input_type -> jidoka.v1.CreateJobRequest
-	17,  // 105: jidoka.v1.JobService.ListJobs:input_type -> jidoka.v1.ListJobsRequest
-	20,  // 106: jidoka.v1.JobService.GetJob:input_type -> jidoka.v1.GetJobRequest
-	24,  // 107: jidoka.v1.JobService.FindJobsByCommit:input_type -> jidoka.v1.FindJobsByCommitRequest
-	61,  // 108: jidoka.v1.JobService.CancelJob:input_type -> jidoka.v1.CancelJobRequest
-	63,  // 109: jidoka.v1.JobService.RerunJob:input_type -> jidoka.v1.RerunJobRequest
-	15,  // 110: jidoka.v1.JobService.ForkJob:input_type -> jidoka.v1.ForkJobRequest
-	65,  // 111: jidoka.v1.JobService.ReplyJob:input_type -> jidoka.v1.ReplyJobRequest
-	67,  // 112: jidoka.v1.JobService.ApproveGate:input_type -> jidoka.v1.ApproveGateRequest
-	69,  // 113: jidoka.v1.JobService.DenyGate:input_type -> jidoka.v1.DenyGateRequest
-	71,  // 114: jidoka.v1.JobService.GetGateChange:input_type -> jidoka.v1.GetGateChangeRequest
-	77,  // 115: jidoka.v1.JobService.SendBackGate:input_type -> jidoka.v1.SendBackGateRequest
-	79,  // 116: jidoka.v1.JobService.MergePullRequest:input_type -> jidoka.v1.MergePullRequestRequest
-	81,  // 117: jidoka.v1.JobService.DeleteJob:input_type -> jidoka.v1.DeleteJobRequest
-	83,  // 118: jidoka.v1.JobService.WatchJobs:input_type -> jidoka.v1.WatchJobsRequest
-	85,  // 119: jidoka.v1.JobService.WatchJob:input_type -> jidoka.v1.WatchJobRequest
-	14,  // 120: jidoka.v1.JobService.CreateJob:output_type -> jidoka.v1.CreateJobResponse
-	18,  // 121: jidoka.v1.JobService.ListJobs:output_type -> jidoka.v1.ListJobsResponse
-	21,  // 122: jidoka.v1.JobService.GetJob:output_type -> jidoka.v1.GetJobResponse
-	25,  // 123: jidoka.v1.JobService.FindJobsByCommit:output_type -> jidoka.v1.FindJobsByCommitResponse
-	62,  // 124: jidoka.v1.JobService.CancelJob:output_type -> jidoka.v1.CancelJobResponse
-	64,  // 125: jidoka.v1.JobService.RerunJob:output_type -> jidoka.v1.RerunJobResponse
-	16,  // 126: jidoka.v1.JobService.ForkJob:output_type -> jidoka.v1.ForkJobResponse
-	66,  // 127: jidoka.v1.JobService.ReplyJob:output_type -> jidoka.v1.ReplyJobResponse
-	68,  // 128: jidoka.v1.JobService.ApproveGate:output_type -> jidoka.v1.ApproveGateResponse
-	70,  // 129: jidoka.v1.JobService.DenyGate:output_type -> jidoka.v1.DenyGateResponse
-	72,  // 130: jidoka.v1.JobService.GetGateChange:output_type -> jidoka.v1.GetGateChangeResponse
-	78,  // 131: jidoka.v1.JobService.SendBackGate:output_type -> jidoka.v1.SendBackGateResponse
-	80,  // 132: jidoka.v1.JobService.MergePullRequest:output_type -> jidoka.v1.MergePullRequestResponse
-	82,  // 133: jidoka.v1.JobService.DeleteJob:output_type -> jidoka.v1.DeleteJobResponse
-	84,  // 134: jidoka.v1.JobService.WatchJobs:output_type -> jidoka.v1.WatchJobsResponse
-	86,  // 135: jidoka.v1.JobService.WatchJob:output_type -> jidoka.v1.WatchJobResponse
-	120, // [120:136] is the sub-list for method output_type
-	104, // [104:120] is the sub-list for method input_type
-	104, // [104:104] is the sub-list for extension type_name
-	104, // [104:104] is the sub-list for extension extendee
-	0,   // [0:104] is the sub-list for field type_name
+	91,  // 1: jidoka.v1.CreateJobRequest.options:type_name -> jidoka.v1.AgentOptions
+	39,  // 2: jidoka.v1.CreateJobResponse.job:type_name -> jidoka.v1.Job
+	91,  // 3: jidoka.v1.ForkJobRequest.options:type_name -> jidoka.v1.AgentOptions
+	39,  // 4: jidoka.v1.ForkJobResponse.job:type_name -> jidoka.v1.Job
+	0,   // 5: jidoka.v1.ListJobsRequest.states:type_name -> jidoka.v1.JobState
+	11,  // 6: jidoka.v1.ListJobsRequest.sort:type_name -> jidoka.v1.JobSort
+	12,  // 7: jidoka.v1.ListJobsRequest.view:type_name -> jidoka.v1.JobListView
+	39,  // 8: jidoka.v1.ListJobsResponse.jobs:type_name -> jidoka.v1.Job
+	19,  // 9: jidoka.v1.ListJobsResponse.counts:type_name -> jidoka.v1.JobCounts
+	39,  // 10: jidoka.v1.GetJobResponse.job:type_name -> jidoka.v1.Job
+	46,  // 11: jidoka.v1.GetJobResponse.history:type_name -> jidoka.v1.HistoryEntry
+	47,  // 12: jidoka.v1.GetJobResponse.runs:type_name -> jidoka.v1.Run
+	54,  // 13: jidoka.v1.GetJobResponse.figures:type_name -> jidoka.v1.JobFigures
+	53,  // 14: jidoka.v1.GetJobResponse.steps:type_name -> jidoka.v1.PipelineStep
+	55,  // 15: jidoka.v1.GetJobResponse.children:type_name -> jidoka.v1.ChildJob
+	38,  // 16: jidoka.v1.GetJobResponse.deliveries:type_name -> jidoka.v1.Delivery
+	29,  // 17: jidoka.v1.GetJobResponse.wait:type_name -> jidoka.v1.QueueWait
+	22,  // 18: jidoka.v1.GetJobResponse.compared:type_name -> jidoka.v1.ComparedJob
+	39,  // 19: jidoka.v1.ComparedJob.job:type_name -> jidoka.v1.Job
+	54,  // 20: jidoka.v1.ComparedJob.figures:type_name -> jidoka.v1.JobFigures
+	23,  // 21: jidoka.v1.ComparedJob.change:type_name -> jidoka.v1.ChangeSize
+	56,  // 22: jidoka.v1.ComparedJob.checks:type_name -> jidoka.v1.ChecksSummary
+	26,  // 23: jidoka.v1.FindJobsByCommitResponse.commits:type_name -> jidoka.v1.CommitJobs
+	28,  // 24: jidoka.v1.FindJobsByCommitResponse.jobs:type_name -> jidoka.v1.FoundJob
+	27,  // 25: jidoka.v1.CommitJobs.pull_requests:type_name -> jidoka.v1.JobPullRequest
+	39,  // 26: jidoka.v1.FoundJob.job:type_name -> jidoka.v1.Job
+	92,  // 27: jidoka.v1.FoundJob.agents:type_name -> jidoka.v1.AgentRef
+	48,  // 28: jidoka.v1.FoundJob.route:type_name -> jidoka.v1.RunRoute
+	30,  // 29: jidoka.v1.QueueWait.reasons:type_name -> jidoka.v1.WaitReason
+	93,  // 30: jidoka.v1.QueueWait.fails_at:type_name -> google.protobuf.Timestamp
+	31,  // 31: jidoka.v1.WaitReason.no_runner_online:type_name -> jidoka.v1.NoRunnerOnline
+	32,  // 32: jidoka.v1.WaitReason.runner_lacks:type_name -> jidoka.v1.RunnerLacks
+	33,  // 33: jidoka.v1.WaitReason.project_cap:type_name -> jidoka.v1.ProjectCap
+	34,  // 34: jidoka.v1.WaitReason.runners_busy:type_name -> jidoka.v1.RunnersBusy
+	35,  // 35: jidoka.v1.WaitReason.retry_backoff:type_name -> jidoka.v1.RetryBackoff
+	36,  // 36: jidoka.v1.WaitReason.candidate_unread:type_name -> jidoka.v1.CandidateUnread
+	37,  // 37: jidoka.v1.WaitReason.usage_limit:type_name -> jidoka.v1.UsageLimit
+	94,  // 38: jidoka.v1.RunnerLacks.isolation:type_name -> jidoka.v1.Isolation
+	93,  // 39: jidoka.v1.RetryBackoff.retry_at:type_name -> google.protobuf.Timestamp
+	93,  // 40: jidoka.v1.UsageLimit.retry_at:type_name -> google.protobuf.Timestamp
+	93,  // 41: jidoka.v1.Delivery.next_attempt_at:type_name -> google.protobuf.Timestamp
+	93,  // 42: jidoka.v1.Delivery.created_at:type_name -> google.protobuf.Timestamp
+	0,   // 43: jidoka.v1.Job.state:type_name -> jidoka.v1.JobState
+	91,  // 44: jidoka.v1.Job.options:type_name -> jidoka.v1.AgentOptions
+	89,  // 45: jidoka.v1.Job.inputs:type_name -> jidoka.v1.Job.InputsEntry
+	93,  // 46: jidoka.v1.Job.created_at:type_name -> google.protobuf.Timestamp
+	93,  // 47: jidoka.v1.Job.updated_at:type_name -> google.protobuf.Timestamp
+	43,  // 48: jidoka.v1.Job.gate:type_name -> jidoka.v1.Gate
+	44,  // 49: jidoka.v1.Job.pull_request:type_name -> jidoka.v1.PullRequest
+	45,  // 50: jidoka.v1.Job.merge_gate:type_name -> jidoka.v1.MergeGate
+	42,  // 51: jidoka.v1.Job.held_push:type_name -> jidoka.v1.HeldPush
+	41,  // 52: jidoka.v1.Job.over_budget:type_name -> jidoka.v1.OverBudget
+	40,  // 53: jidoka.v1.Job.budget:type_name -> jidoka.v1.Budget
+	93,  // 54: jidoka.v1.Gate.waiting_since:type_name -> google.protobuf.Timestamp
+	93,  // 55: jidoka.v1.Gate.timeout_at:type_name -> google.protobuf.Timestamp
+	93,  // 56: jidoka.v1.Gate.decided_at:type_name -> google.protobuf.Timestamp
+	4,   // 57: jidoka.v1.Gate.decision:type_name -> jidoka.v1.GateDecision
+	58,  // 58: jidoka.v1.Gate.triggers:type_name -> jidoka.v1.GateTrigger
+	7,   // 59: jidoka.v1.PullRequest.state:type_name -> jidoka.v1.PullRequestState
+	93,  // 60: jidoka.v1.PullRequest.state_changed_at:type_name -> google.protobuf.Timestamp
+	8,   // 61: jidoka.v1.MergeGate.decision:type_name -> jidoka.v1.MergeDecision
+	9,   // 62: jidoka.v1.MergeGate.risk:type_name -> jidoka.v1.MergeRisk
+	10,  // 63: jidoka.v1.HistoryEntry.kind:type_name -> jidoka.v1.HistoryKind
+	93,  // 64: jidoka.v1.HistoryEntry.created_at:type_name -> google.protobuf.Timestamp
+	1,   // 65: jidoka.v1.Run.state:type_name -> jidoka.v1.RunState
+	50,  // 66: jidoka.v1.Run.report:type_name -> jidoka.v1.RunReport
+	51,  // 67: jidoka.v1.Run.steps:type_name -> jidoka.v1.StepResult
+	93,  // 68: jidoka.v1.Run.started_at:type_name -> google.protobuf.Timestamp
+	93,  // 69: jidoka.v1.Run.ended_at:type_name -> google.protobuf.Timestamp
+	48,  // 70: jidoka.v1.Run.route:type_name -> jidoka.v1.RunRoute
+	49,  // 71: jidoka.v1.RunRoute.principles:type_name -> jidoka.v1.RoutePrinciple
+	3,   // 72: jidoka.v1.StepResult.kind:type_name -> jidoka.v1.StepKind
+	2,   // 73: jidoka.v1.StepResult.state:type_name -> jidoka.v1.StepState
+	95,  // 74: jidoka.v1.StepResult.duration:type_name -> google.protobuf.Duration
+	92,  // 75: jidoka.v1.StepResult.agents:type_name -> jidoka.v1.AgentRef
+	52,  // 76: jidoka.v1.StepResult.repeats:type_name -> jidoka.v1.ToolRepeat
+	92,  // 77: jidoka.v1.PipelineStep.agents:type_name -> jidoka.v1.AgentRef
+	95,  // 78: jidoka.v1.JobFigures.elapsed:type_name -> google.protobuf.Duration
+	0,   // 79: jidoka.v1.ChildJob.state:type_name -> jidoka.v1.JobState
+	60,  // 80: jidoka.v1.ChildJob.steps:type_name -> jidoka.v1.ChildStep
+	44,  // 81: jidoka.v1.ChildJob.pull_request:type_name -> jidoka.v1.PullRequest
+	56,  // 82: jidoka.v1.ChildJob.checks:type_name -> jidoka.v1.ChecksSummary
+	57,  // 83: jidoka.v1.ChildJob.later:type_name -> jidoka.v1.LaterJob
+	59,  // 84: jidoka.v1.GateTrigger.jobs:type_name -> jidoka.v1.PlannedJob
+	90,  // 85: jidoka.v1.PlannedJob.vars:type_name -> jidoka.v1.PlannedJob.VarsEntry
+	59,  // 86: jidoka.v1.PlannedJob.on_pr:type_name -> jidoka.v1.PlannedJob
+	59,  // 87: jidoka.v1.PlannedJob.on_merge:type_name -> jidoka.v1.PlannedJob
+	2,   // 88: jidoka.v1.ChildStep.state:type_name -> jidoka.v1.StepState
+	95,  // 89: jidoka.v1.ChildStep.duration:type_name -> google.protobuf.Duration
+	39,  // 90: jidoka.v1.CancelJobResponse.job:type_name -> jidoka.v1.Job
+	40,  // 91: jidoka.v1.RerunJobRequest.budget:type_name -> jidoka.v1.Budget
+	39,  // 92: jidoka.v1.RerunJobResponse.job:type_name -> jidoka.v1.Job
+	39,  // 93: jidoka.v1.ReplyJobResponse.job:type_name -> jidoka.v1.Job
+	39,  // 94: jidoka.v1.ApproveGateResponse.job:type_name -> jidoka.v1.Job
+	39,  // 95: jidoka.v1.DenyGateResponse.job:type_name -> jidoka.v1.Job
+	73,  // 96: jidoka.v1.GetGateChangeResponse.commits:type_name -> jidoka.v1.CommitChange
+	74,  // 97: jidoka.v1.GetGateChangeResponse.uncommitted:type_name -> jidoka.v1.FileChange
+	74,  // 98: jidoka.v1.CommitChange.files:type_name -> jidoka.v1.FileChange
+	5,   // 99: jidoka.v1.FileChange.kind:type_name -> jidoka.v1.FileChangeKind
+	75,  // 100: jidoka.v1.FileChange.hunks:type_name -> jidoka.v1.DiffHunk
+	6,   // 101: jidoka.v1.LineComment.side:type_name -> jidoka.v1.DiffSide
+	76,  // 102: jidoka.v1.SendBackGateRequest.comments:type_name -> jidoka.v1.LineComment
+	39,  // 103: jidoka.v1.SendBackGateResponse.job:type_name -> jidoka.v1.Job
+	39,  // 104: jidoka.v1.MergePullRequestResponse.job:type_name -> jidoka.v1.Job
+	87,  // 105: jidoka.v1.WatchJobResponse.event:type_name -> jidoka.v1.JobEvent
+	93,  // 106: jidoka.v1.JobEvent.at:type_name -> google.protobuf.Timestamp
+	13,  // 107: jidoka.v1.JobService.CreateJob:input_type -> jidoka.v1.CreateJobRequest
+	17,  // 108: jidoka.v1.JobService.ListJobs:input_type -> jidoka.v1.ListJobsRequest
+	20,  // 109: jidoka.v1.JobService.GetJob:input_type -> jidoka.v1.GetJobRequest
+	24,  // 110: jidoka.v1.JobService.FindJobsByCommit:input_type -> jidoka.v1.FindJobsByCommitRequest
+	61,  // 111: jidoka.v1.JobService.CancelJob:input_type -> jidoka.v1.CancelJobRequest
+	63,  // 112: jidoka.v1.JobService.RerunJob:input_type -> jidoka.v1.RerunJobRequest
+	15,  // 113: jidoka.v1.JobService.ForkJob:input_type -> jidoka.v1.ForkJobRequest
+	65,  // 114: jidoka.v1.JobService.ReplyJob:input_type -> jidoka.v1.ReplyJobRequest
+	67,  // 115: jidoka.v1.JobService.ApproveGate:input_type -> jidoka.v1.ApproveGateRequest
+	69,  // 116: jidoka.v1.JobService.DenyGate:input_type -> jidoka.v1.DenyGateRequest
+	71,  // 117: jidoka.v1.JobService.GetGateChange:input_type -> jidoka.v1.GetGateChangeRequest
+	77,  // 118: jidoka.v1.JobService.SendBackGate:input_type -> jidoka.v1.SendBackGateRequest
+	79,  // 119: jidoka.v1.JobService.MergePullRequest:input_type -> jidoka.v1.MergePullRequestRequest
+	81,  // 120: jidoka.v1.JobService.DeleteJob:input_type -> jidoka.v1.DeleteJobRequest
+	83,  // 121: jidoka.v1.JobService.WatchJobs:input_type -> jidoka.v1.WatchJobsRequest
+	85,  // 122: jidoka.v1.JobService.WatchJob:input_type -> jidoka.v1.WatchJobRequest
+	14,  // 123: jidoka.v1.JobService.CreateJob:output_type -> jidoka.v1.CreateJobResponse
+	18,  // 124: jidoka.v1.JobService.ListJobs:output_type -> jidoka.v1.ListJobsResponse
+	21,  // 125: jidoka.v1.JobService.GetJob:output_type -> jidoka.v1.GetJobResponse
+	25,  // 126: jidoka.v1.JobService.FindJobsByCommit:output_type -> jidoka.v1.FindJobsByCommitResponse
+	62,  // 127: jidoka.v1.JobService.CancelJob:output_type -> jidoka.v1.CancelJobResponse
+	64,  // 128: jidoka.v1.JobService.RerunJob:output_type -> jidoka.v1.RerunJobResponse
+	16,  // 129: jidoka.v1.JobService.ForkJob:output_type -> jidoka.v1.ForkJobResponse
+	66,  // 130: jidoka.v1.JobService.ReplyJob:output_type -> jidoka.v1.ReplyJobResponse
+	68,  // 131: jidoka.v1.JobService.ApproveGate:output_type -> jidoka.v1.ApproveGateResponse
+	70,  // 132: jidoka.v1.JobService.DenyGate:output_type -> jidoka.v1.DenyGateResponse
+	72,  // 133: jidoka.v1.JobService.GetGateChange:output_type -> jidoka.v1.GetGateChangeResponse
+	78,  // 134: jidoka.v1.JobService.SendBackGate:output_type -> jidoka.v1.SendBackGateResponse
+	80,  // 135: jidoka.v1.JobService.MergePullRequest:output_type -> jidoka.v1.MergePullRequestResponse
+	82,  // 136: jidoka.v1.JobService.DeleteJob:output_type -> jidoka.v1.DeleteJobResponse
+	84,  // 137: jidoka.v1.JobService.WatchJobs:output_type -> jidoka.v1.WatchJobsResponse
+	86,  // 138: jidoka.v1.JobService.WatchJob:output_type -> jidoka.v1.WatchJobResponse
+	123, // [123:139] is the sub-list for method output_type
+	107, // [107:123] is the sub-list for method input_type
+	107, // [107:107] is the sub-list for extension type_name
+	107, // [107:107] is the sub-list for extension extendee
+	0,   // [0:107] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_jobs_proto_init() }
@@ -7572,6 +7476,7 @@ func file_jidoka_v1_jobs_proto_init() {
 		return
 	}
 	file_jidoka_v1_access_proto_init()
+	file_jidoka_v1_agent_options_proto_init()
 	file_jidoka_v1_mcp_proto_init()
 	file_jidoka_v1_runners_proto_init()
 	file_jidoka_v1_jobs_proto_msgTypes[0].OneofWrappers = []any{

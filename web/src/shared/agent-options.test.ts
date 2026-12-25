@@ -6,11 +6,12 @@ const options = { harness: "claude", model: "opus", effort: "high", advisor: "fa
 test("the options hold every name, without the spaces around a value", () => {
   expect(readOptions({ model: " opus " })).toStrictEqual({ ...noOptions, model: "opus" });
   expect(readOptions({ ...options, name: "implement" } as typeof options)).toStrictEqual(options);
+  expect(noOptions).toStrictEqual({ harness: "", model: "", effort: "", advisor: "" });
   expect(changedOptions(noOptions, options)).toStrictEqual([...optionNames]);
 });
 
 test("another harness clears the other options, and the same one keeps them", () => {
-  expect(withHarness(options, "codex")).toStrictEqual({ harness: "codex", model: "", effort: "", advisor: "" });
+  expect(withHarness(options, "codex")).toStrictEqual({ ...noOptions, harness: "codex" });
   expect(withHarness(options, "claude")).toBe(options);
 });
 

@@ -23,7 +23,7 @@ func (a jobAPI) ForkJob(ctx context.Context, request *connect.Request[jidokav1.F
 		Key:          msg.GetKey(),
 		JobID:        msg.GetJobId(),
 		Prompt:       msg.GetPrompt(),
-		AgentOptions: overrideOf(msg),
+		AgentOptions: optionsOf(msg.GetOptions()),
 		Origin:       requestOrigin(ctx, request.Header()),
 		ActsFor:      actsFor,
 	}, caller.Name)

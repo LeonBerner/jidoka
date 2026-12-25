@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package jidoka.v1;
+
+option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
+
+// AgentOptions are what a person can choose about how an agent runs. An option
+// that is not set leaves the choice to the next layer below. A job leaves it to
+// its pipeline, a pipeline to its agents, and an agent to its harness.
+message AgentOptions {
+  // harness is the agent harness that runs the agent, such as "claude". The
+  // other options belong to it, so another harness clears them.
+  optional string harness = 1;
+  // model is the model that the agent runs.
+  optional string model = 2;
+  // effort is how hard the model thinks, such as "high". The harness says which
+  // levels it takes.
+  optional string effort = 3;
+  // advisor is the model that the agent may consult. Only the claude harness
+  // takes one.
+  optional string advisor = 4;
+}

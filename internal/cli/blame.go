@@ -299,7 +299,7 @@ func printBlamedJob(out io.Writer, found *jidokav1.FoundJob, pull *jidokav1.JobP
 	field("Pipeline", oneLine(job.GetPipeline()))
 	var agents []string
 	for _, agent := range found.Agents {
-		if ran := oneLine(strings.TrimSpace(agent.Harness + " " + agent.Model)); !slices.Contains(agents, ran) {
+		if ran := oneLine(strings.TrimSpace(agent.Options.GetHarness() + " " + agent.Options.GetModel())); !slices.Contains(agents, ran) {
 			agents = append(agents, ran)
 		}
 	}

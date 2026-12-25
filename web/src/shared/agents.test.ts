@@ -3,7 +3,7 @@ import { agentSummary, agentTitle } from "./agents";
 import { runnerNeeds } from "./runner-needs";
 import { AgentRefSchema, create, knownHarnesses } from "@/testing/fixtures";
 
-const agentRef = (name: string, harness: string, model = "") => create(AgentRefSchema, { name, harness, model });
+const agentRef = (name: string, harness: string, model = "") => create(AgentRefSchema, { name, options: { harness, model } });
 
 test("an agent is summed up by its model, or its harness's default", () => {
   expect(agentSummary(knownHarnesses, agentRef("review", "agy", "gemini-4-neon-high"))).toBe("gemini-4-neon-high");
@@ -12,11 +12,11 @@ test("an agent is summed up by its model, or its harness's default", () => {
 });
 
 test("an agent's effort and advisor follow its model", () => {
-  const agent = create(AgentRefSchema, { name: "implement", harness: "claude", model: "claude-opus-5-5", effort: "high", advisor: "opus" });
+  const agent = create(AgentRefSchema, { name: "implement", options: { harness: "claude", model: "claude-opus-5-5", effort: "high", advisor: "opus" } });
   expect(agentSummary(knownHarnesses, agent)).toBe("claude-opus-5-5 · high · advisor opus");
   expect(agentTitle(knownHarnesses, agent)).toBe("Agent implement, on Claude Code, model claude-opus-5-5, effort high, advisor opus");
-  expect(agentSummary(knownHarnesses, { harness: "codex", model: "", effort: "low" })).toBe("Codex default · low");
-  expect(agentSummary(knownHarnesses, { harness: "codex", model: "", effort: "low" }, "default")).toBe("default · low");
+  expect(agentSummary(knownHarnesses, { options: { harness: "codex", model: "", effort: "low" } })).toBe("Codex default · low");
+  expect(agentSummary(knownHarnesses, { options: { harness: "codex", model: "", effort: "low" } }, "default")).toBe("default · low");
 });
 
 test("an acp agent is named by its program", () => {

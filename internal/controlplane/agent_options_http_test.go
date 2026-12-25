@@ -15,33 +15,41 @@ type sentOptions struct{ harness, model, effort, advisor *string }
 
 type gotOptions struct{ harness, model, effort, advisor string }
 
+func (o sentOptions) message() *jidokav1.AgentOptions {
+	return &jidokav1.AgentOptions{Harness: o.harness, Model: o.model, Effort: o.effort, Advisor: o.advisor}
+}
+
+func (o gotOptions) message() *jidokav1.AgentOptions {
+	return sentOptions{&o.harness, &o.model, &o.effort, &o.advisor}.message()
+}
+
+func got(options *jidokav1.AgentOptions) gotOptions {
+	return gotOptions{options.GetHarness(), options.GetModel(), options.GetEffort(), options.GetAdvisor()}
+}
+
 func savedWith(options gotOptions) *jidokav1.AutomationSpec {
 	spec := onDefault("Audit.")
-	spec.Harness, spec.Model, spec.Effort, spec.Advisor = options.harness, options.model, options.effort, options.advisor
+	spec.Options = options.message()
 	return spec
 }
 
 func runWith(name string, options sentOptions) *jidokav1.RunAutomationRequest {
-	return &jidokav1.RunAutomationRequest{Name: name, Harness: options.harness, Model: options.model, Effort: options.effort, Advisor: options.advisor}
+	return &jidokav1.RunAutomationRequest{Name: name, Options: options.message()}
 }
 
 func forkWith(key, job string, options gotOptions) *jidokav1.ForkJobRequest {
-	return &jidokav1.ForkJobRequest{Key: key, JobId: job, Harness: options.harness, Model: options.model, Effort: options.effort, Advisor: options.advisor}
+	return &jidokav1.ForkJobRequest{Key: key, JobId: job, Options: options.message()}
 }
 
 func jobWith(key string, options gotOptions) *jidokav1.CreateJobRequest {
 	request := planetest.NewJob(key)
-	request.Harness, request.Model, request.Effort, request.Advisor = options.harness, options.model, options.effort, options.advisor
+	request.Options = options.message()
 	return request
 }
 
-func optionsOf(job *jidokav1.Job) gotOptions {
-	return gotOptions{job.GetHarness(), job.GetModel(), job.GetEffort(), job.GetAdvisor()}
-}
+func optionsOf(job *jidokav1.Job) gotOptions { return got(job.GetOptions()) }
 
-func savedOptions(spec *jidokav1.AutomationSpec) gotOptions {
-	return gotOptions{spec.GetHarness(), spec.GetModel(), spec.GetEffort(), spec.GetAdvisor()}
-}
+func savedOptions(spec *jidokav1.AutomationSpec) gotOptions { return got(spec.GetOptions()) }
 
 func TestARunOfAnAutomationChangesOnlyTheOptionsThatItSends(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})

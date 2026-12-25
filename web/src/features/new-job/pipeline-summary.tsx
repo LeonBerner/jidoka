@@ -16,7 +16,7 @@ export function PipelineSummary({ id, pipeline, className }: { id: string; pipel
           {pipeline.steps.map((step, index) => <li key={`${index}-${step.name}`} className="flex items-center gap-1">
             <span className="inline-flex items-center gap-1 rounded-inner bg-background-hover px-1 font-mono text-xs text-text-primary">
               {step.name}
-              {step.agents.map((agent, agentIndex) => <HarnessMark key={agentIndex} harness={agent.harness} className="size-(--size-icon-sm) text-text-secondary" />)}
+              {step.agents.map((agent, agentIndex) => <HarnessMark key={agentIndex} harness={agent.options?.harness} className="size-(--size-icon-sm) text-text-secondary" />)}
             </span>
             {index < pipeline.steps.length - 1 && <ChevronRight className="size-(--size-icon-sm) text-text-tertiary" aria-hidden="true" />}
           </li>)}

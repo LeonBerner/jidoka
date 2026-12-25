@@ -16,7 +16,6 @@ import (
 	"github.com/LeonBerner/jidoka/internal/jobs/access"
 	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
 	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
 )
 
 type automationAPI struct {
@@ -199,7 +198,7 @@ func automationFromAPI(name string, spec *jidokav1.AutomationSpec) factory.Autom
 		Prompt:       spec.GetPrompt(),
 		Schedule:     spec.GetSchedule(),
 		Timezone:     spec.GetTimezone(),
-		AgentOptions: overrideOf(spec),
+		AgentOptions: optionsOf(spec.GetOptions()),
 		RunsOn:       spec.GetRunsOn(),
 		Vars:         spec.GetInputs(),
 		Budget:       budgetOf(spec.GetBudget()),
@@ -215,31 +214,12 @@ func automationToAPI(automation factory.Automation) *jidokav1.AutomationSpec {
 		Prompt:      automation.Prompt,
 		Schedule:    automation.Schedule,
 		Timezone:    automation.Timezone,
-		Harness:     automation.Harness,
-		Model:       automation.Model,
-		Effort:      automation.Effort,
-		Advisor:     automation.Advisor,
+		Options:     optionsToAPI(automation.AgentOptions),
 		RunsOn:      automation.RunsOn,
 		Inputs:      automation.Vars,
 		Budget:      budgetToAPI(automation.Budget),
 		DailyBudget: budgetToAPI(automation.DailyBudget),
 	}
-}
-
-func overrideOf(message interface {
-	GetHarness() string
-	GetModel() string
-	GetEffort() string
-	GetAdvisor() string
-}) contract.AgentOptions {
-	return contract.TrimAgentOptions(contract.AgentOptions{Harness: message.GetHarness(), Model: message.GetModel(), Effort: message.GetEffort(), Advisor: message.GetAdvisor()})
-}
-
-func trimmed(value *string) *string {
-	if value == nil {
-		return nil
-	}
-	return new(strings.TrimSpace(*value))
 }
 
 func runOverrides(msg *jidokav1.RunAutomationRequest) sources.RunOverrides {
@@ -248,9 +228,7 @@ func runOverrides(msg *jidokav1.RunAutomationRequest) sources.RunOverrides {
 		Repo:       msg.Repository,
 		BaseBranch: msg.BaseBranch,
 		Pipeline:   msg.Pipeline,
-		Options: contract.AgentOptionChanges{
-			Harness: trimmed(msg.Harness), Model: trimmed(msg.Model), Effort: trimmed(msg.Effort), Advisor: trimmed(msg.Advisor),
-		},
+		Options:    optionChangesOf(msg.Options),
 	}
 	if msg.RunsOn != nil {
 		overrides.RunsOn = &msg.RunsOn.Labels

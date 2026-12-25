@@ -19,7 +19,7 @@ const same = (a: string | undefined, b: string | undefined) => (a ?? "").trim() 
 
 export function isRunEdited(current: RunForm, saved: AutomationSpec | undefined, declared: DeclaredInput[] = []): boolean {
   const changed = !same(current.prompt, saved?.prompt) || !same(current.repository, saved?.repository) || !same(current.baseBranch, saved?.baseBranch)
-    || !same(current.pipeline, saved?.pipeline) || changedOptions(readOptions(saved), readOptions(current.options)).length > 0;
+    || !same(current.pipeline, saved?.pipeline) || changedOptions(readOptions(saved?.options), readOptions(current.options)).length > 0;
   if (changed) return true;
   if (declared.length > 0) return !inputsEqual(normalizeInputs(current.inputs, declared), normalizeInputs(saved?.inputs, declared));
   return current.inputs !== undefined && !inputsEqual(normalizeInputs(current.inputs), normalizeInputs(saved?.inputs));
@@ -47,7 +47,8 @@ export function runAutomationRequest(name: string, current: RunForm, saved: Auto
   if (baseBranch !== (saved?.baseBranch ?? "").trim()) request.baseBranch = baseBranch;
   const pipeline = current.pipeline.trim();
   if (pipeline && pipeline !== (saved?.pipeline ?? "").trim()) request.pipeline = pipeline;
-  Object.assign(request, sentOptions(readOptions(saved), readOptions(current.options)));
+  const options = sentOptions(readOptions(saved?.options), readOptions(current.options));
+  if (Object.keys(options).length > 0) request.options = options;
   if (declared.length > 0) {
     const next = normalizeInputs(current.inputs, declared);
     if (request.pipeline !== undefined || !inputsEqual(next, normalizeInputs(saved?.inputs, declared))) request.inputs = { values: next };

@@ -1,7 +1,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { CreateJobRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
 import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
-import { noOptions, optionNames, readOptions, type AgentOptions } from "./agent-options";
+import { noOptions, optionNames, optionsMessage, type AgentOptions } from "./agent-options";
 import type { Harnesses } from "./harnesses";
 
 export type DeclaredInput = { name: string; description: string; default: string | undefined; required: boolean };
@@ -80,7 +80,7 @@ export function createJobRequest({ key, pipeline, repo, baseBranch = "", prompt,
     pipeline,
     baseBranch: baseBranch.trim(),
     inputs: values,
-    ...readOptions(options),
+    options: optionsMessage(options),
     work: { case: "prompt", value: prompt.trim() },
   };
 }

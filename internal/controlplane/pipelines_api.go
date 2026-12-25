@@ -82,10 +82,7 @@ func pipelineMessages(loaded *factory.Factory) []*jidokav1.Pipeline {
 			Name:        name,
 			Description: definition.Description,
 			Extends:     definition.Extends,
-			Harness:     definition.Harness,
-			Model:       definition.Model,
-			Effort:      definition.Effort,
-			Advisor:     definition.Advisor,
+			Options:     optionsToAPI(definition.AgentOptions),
 			RunsOn:      slices.Clone(definition.RunsOn),
 			Timeout:     millis(definition.Timeout.Milliseconds()),
 		}

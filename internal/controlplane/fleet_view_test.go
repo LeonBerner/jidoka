@@ -48,7 +48,7 @@ func waitsFor(t *testing.T, p *planetest.Plane, id string) *jidokav1.RunnerLacks
 func queuedOn(t *testing.T, p *planetest.Plane, key, pipeline, harness string) string {
 	t.Helper()
 	request := planetest.NewJob(key)
-	request.Pipeline, request.Harness = pipeline, harness
+	request.Pipeline, request.Options = pipeline, &jidokav1.AgentOptions{Harness: &harness}
 	id := p.StartJob(t, request).Id
 	p.Queued(t, id)
 	return id

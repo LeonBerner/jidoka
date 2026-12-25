@@ -81,7 +81,7 @@ export const facets = [
   { id: "project", label: "Project", any: "Any project", valueOf: job => job.repository },
   { id: "pipeline", label: "Pipeline", any: "Any pipeline", valueOf: job => job.pipeline },
   { id: "source", label: "Source", any: "Any source", valueOf: job => job.source, name: sourceLabel, order: orderSources },
-  { id: "harness", label: "Harness", any: "Any harness", valueOf: job => job.harness },
+  { id: "harness", label: "Harness", any: "Any harness", valueOf: job => job.options?.harness ?? "" },
   { id: "startedBy", label: "Started by", any: "Anyone", valueOf: job => job.createdBy },
   { id: "state", label: "State", any: "Any state", valueOf: job => jobState(job), name: value => stateLabels[value as JobStateName] ?? value, order: values => stateOrder.filter(state => values.includes(state)) },
 ] as const satisfies readonly Facet[];

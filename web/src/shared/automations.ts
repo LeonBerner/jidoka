@@ -1,7 +1,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import type { AutomationSpecSchema } from "@/gen/jidoka/v1/automations_pb";
-import { readOptions, type AgentOptions } from "./agent-options";
+import { optionsMessage, type AgentOptions } from "./agent-options";
 import { timestampMillis } from "./timestamp";
 import { readOptionalBudget, type BudgetFields } from "./budget";
 import type { DeclaredInput } from "./new-job";
@@ -65,7 +65,7 @@ export function automationSpec(form: AutomationForm, { pipelineInputs: declared,
     prompt: form.prompt.trim(),
     schedule,
     timezone: schedule ? form.timezone.trim() || "UTC" : "",
-    ...readOptions(form.options),
+    options: optionsMessage(form.options),
     runsOn,
     inputs: normalizeInputs(form.inputs, declared),
     budget: readOptionalBudget(form.budget).budget,

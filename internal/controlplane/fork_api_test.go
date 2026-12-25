@@ -33,8 +33,8 @@ func TestAForkAndTheJobItWasForkedFromCompareWithEachOther(t *testing.T) {
 	if alone := at.Job(t, first); alone.StartCommit != forkBase || len(alone.Compared) != 0 {
 		t.Fatalf("start commit = %q, compared = %v; want %s and nothing to compare", alone.StartCommit, alone.Compared, forkBase)
 	}
-	forked, err := fork(t, at.Plane, &jidokav1.ForkJobRequest{Key: "one", JobId: first, Harness: "codex", Prompt: "Do it another way"})
-	if err != nil || !forked.Created || forked.Job.ForkedFrom != first || forked.Job.ParentId != "" || forked.Job.Harness != "codex" {
+	forked, err := fork(t, at.Plane, &jidokav1.ForkJobRequest{Key: "one", JobId: first, Options: &jidokav1.AgentOptions{Harness: new("codex")}, Prompt: "Do it another way"})
+	if err != nil || !forked.Created || forked.Job.ForkedFrom != first || forked.Job.ParentId != "" || forked.Job.Options.GetHarness() != "codex" {
 		t.Fatalf("forked = %v, err = %v", forked, err)
 	}
 	at.GitHub.SetBranchPR("jidoka/"+forked.Job.Id, 7, "OPEN", false)

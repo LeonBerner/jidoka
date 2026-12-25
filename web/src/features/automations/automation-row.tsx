@@ -27,8 +27,8 @@ function Repository({ automation }: { automation: Automation }) {
 
 function Pipeline({ automation }: { automation: Automation }) {
   const harnesses = useHarnesses();
-  const { harness, model } = automation.spec ?? {};
-  const choices = [model, ...agentOptions(automation.spec ?? {})].filter(Boolean).join(" · ");
+  const { harness, model } = automation.spec?.options ?? {};
+  const choices = [model, ...agentOptions(automation.spec?.options)].filter(Boolean).join(" · ");
   return <div className="flex flex-col items-start gap-1">
     <span>{automation.spec?.pipeline}</span>
     {(harness || choices) && <Badge data-override>

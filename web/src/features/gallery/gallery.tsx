@@ -158,8 +158,8 @@ function Badges() {
       <PRChip job={pullRequest(PullRequestState.CLOSED)} />
     </Row>
     <Row label="Agent, harness and source">
-      <AgentBadge agent={{ name: "implement", harness: "claude", model: "claude-opus-5-5" }} />
-      <AgentBadge agent={{ name: "review", harness: "codex", model: "" }} />
+      <AgentBadge agent={{ name: "implement", options: { harness: "claude", model: "claude-opus-5-5" } }} />
+      <AgentBadge agent={{ name: "review", options: { harness: "codex" } }} />
       <Source source="github" />
       <Source source="linear" href="https://linear.app" />
       <Source source="schedule" compact />

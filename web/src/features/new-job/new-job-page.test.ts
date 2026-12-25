@@ -9,7 +9,7 @@ import { click, eventually, query, queryAll, render, setValue, visit, deferred, 
 test("Start one like this opens the form filled from the job, and starts a job of its own", async () => {
   visit("#/new?from=j_old");
   const source = getJob({
-    job: job({ id: "j_old", title: "Deploy the release", repository: "owner/api", baseBranch: "release/2", pipeline: "deploy", harness: "codex", model: "gpt-5-codex", inputs: { environment: "staging", region: "eu-west-1" }, state: JobState.DONE }),
+    job: job({ id: "j_old", title: "Deploy the release", repository: "owner/api", baseBranch: "release/2", pipeline: "deploy", options: { harness: "codex", model: "gpt-5-codex" }, inputs: { environment: "staging", region: "eu-west-1" }, state: JobState.DONE }),
     history: [historyEntry({ id: 1n, kind: HistoryKind.REQUEST, author: "alice", body: "Deploy the release\n\nRoll it out to staging first." })],
   });
   let fails = false;
@@ -38,7 +38,7 @@ test("Start one like this opens the form filled from the job, and starts a job o
   await click(query('form button[type="submit"]'));
   await eventually(() => expect(api.calls(JobService.method.createJob)).toHaveLength(1));
   const sent = api.calls(JobService.method.createJob)[0].request;
-  expect([sent.repository, sent.baseBranch, sent.pipeline, sent.inputs, sent.harness, sent.model, sent.work.value]).toStrictEqual(["owner/api", "release/2", "deploy", { environment: "staging", region: "eu-west-1" }, "codex", "gpt-5-codex", "Deploy the release\n\nRoll it out to staging first."]);
+  expect([sent.repository, sent.baseBranch, sent.pipeline, sent.inputs, sent.options?.harness, sent.options?.model, sent.work.value]).toStrictEqual(["owner/api", "release/2", "deploy", { environment: "staging", region: "eu-west-1" }, "codex", "gpt-5-codex", "Deploy the release\n\nRoll it out to staging first."]);
   expect(sent.key, "a request of its own, not the old job's").toMatch(/^ui-/);
 
   fails = true;
@@ -151,7 +151,7 @@ test("NewJobPage lets you pick an optional harness and model and clears model wh
 
   await click(query('form button[type="submit"]'));
   await eventually(() => expect(submitted().length).toBe(1));
-  expect({ ...submitted()[0], key: undefined }).toStrictEqual({ key: undefined, repository: "owner/repo", pipeline: "coding", prompt: "Add tests for harness selection", harness: "codex", model: "gpt-5-codex" });
+  expect({ ...submitted()[0], key: undefined }).toStrictEqual({ key: undefined, repository: "owner/repo", pipeline: "coding", prompt: "Add tests for harness selection", options: { harness: "codex", model: "gpt-5-codex" } });
 });
 
 test("NewJobPage still loads when listing the runners fails", async () => {

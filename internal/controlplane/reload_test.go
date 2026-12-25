@@ -187,7 +187,7 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 	if pipelines := pipelinesOf(t, r.Plane); pipelines.DefaultPipeline != "fast" || r.pipeline(t, "fast") == nil {
 		t.Fatalf("pipelines = %v", pipelines)
 	}
-	if agents := planetest.Must(t, r.Operator.Agents.ListAgents, &jidokav1.ListAgentsRequest{}).Agents; len(agents) != 2 || agents[0].Name != "implement" || agents[0].Harness != "codex" || agents[1].Name != "review" {
+	if agents := planetest.Must(t, r.Operator.Agents.ListAgents, &jidokav1.ListAgentsRequest{}).Agents; len(agents) != 2 || agents[0].Name != "implement" || agents[0].Options.GetHarness() != "codex" || agents[1].Name != "review" {
 		t.Fatalf("agents = %v", agents)
 	}
 	automationNamed(t, r.Plane, "nightly")

@@ -147,19 +147,8 @@ type AutomationSpec struct {
 	// timezone is the IANA zone the schedule is in, such as "UTC". A schedule
 	// needs one, and it is empty when there is no schedule.
 	Timezone string `protobuf:"bytes,6,opt,name=timezone,proto3" json:"timezone,omitempty"`
-	// harness is the agent harness to run in place of the pipeline's. It is empty
-	// when the pipeline's agents choose.
-	Harness string `protobuf:"bytes,7,opt,name=harness,proto3" json:"harness,omitempty"`
-	// model is the model to run in place of the pipeline's. It is empty when the
-	// pipeline's agents choose.
-	Model string `protobuf:"bytes,8,opt,name=model,proto3" json:"model,omitempty"`
-	// effort is how hard the model thinks, in place of the pipeline's, such as
-	// "high". The harness says which levels it takes. It is empty when the
-	// pipeline's agents choose.
-	Effort string `protobuf:"bytes,11,opt,name=effort,proto3" json:"effort,omitempty"`
-	// advisor is the model an agent may consult, in place of the pipeline's. Only
-	// the claude harness takes one. It is empty when the pipeline's agents choose.
-	Advisor string `protobuf:"bytes,12,opt,name=advisor,proto3" json:"advisor,omitempty"`
+	// options replace those of the pipeline.
+	Options *AgentOptions `protobuf:"bytes,15,opt,name=options,proto3" json:"options,omitempty"`
 	// runs_on names host labels a runner needs to take the job's runs, on top
 	// of the pipeline's. It is empty when the pipeline's labels are enough.
 	RunsOn []string `protobuf:"bytes,9,rep,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
@@ -249,32 +238,11 @@ func (x *AutomationSpec) GetTimezone() string {
 	return ""
 }
 
-func (x *AutomationSpec) GetHarness() string {
+func (x *AutomationSpec) GetOptions() *AgentOptions {
 	if x != nil {
-		return x.Harness
+		return x.Options
 	}
-	return ""
-}
-
-func (x *AutomationSpec) GetModel() string {
-	if x != nil {
-		return x.Model
-	}
-	return ""
-}
-
-func (x *AutomationSpec) GetEffort() string {
-	if x != nil {
-		return x.Effort
-	}
-	return ""
-}
-
-func (x *AutomationSpec) GetAdvisor() string {
-	if x != nil {
-		return x.Advisor
-	}
-	return ""
+	return nil
 }
 
 func (x *AutomationSpec) GetRunsOn() []string {
@@ -833,18 +801,10 @@ type RunAutomationRequest struct {
 	BaseBranch *string `protobuf:"bytes,4,opt,name=base_branch,json=baseBranch,proto3,oneof" json:"base_branch,omitempty"`
 	// pipeline replaces the automation's pipeline. It must exist.
 	Pipeline *string `protobuf:"bytes,5,opt,name=pipeline,proto3,oneof" json:"pipeline,omitempty"`
-	// harness replaces the automation's harness. An empty string lets the
-	// pipeline's agents choose.
-	Harness *string `protobuf:"bytes,6,opt,name=harness,proto3,oneof" json:"harness,omitempty"`
-	// model replaces the automation's model. An empty string lets the
-	// pipeline's agents choose.
-	Model *string `protobuf:"bytes,7,opt,name=model,proto3,oneof" json:"model,omitempty"`
-	// effort replaces the automation's effort. An empty string lets the
-	// pipeline's agents choose.
-	Effort *string `protobuf:"bytes,10,opt,name=effort,proto3,oneof" json:"effort,omitempty"`
-	// advisor replaces the automation's advisor. An empty string lets the
-	// pipeline's agents choose.
-	Advisor *string `protobuf:"bytes,11,opt,name=advisor,proto3,oneof" json:"advisor,omitempty"`
+	// options replace those of the automation. An option that is not set keeps what
+	// the automation says, and an empty string clears it. Another harness clears
+	// the options that the request does not set.
+	Options *AgentOptions `protobuf:"bytes,12,opt,name=options,proto3" json:"options,omitempty"`
 	// runs_on replaces the automation's own host labels, which add to the
 	// pipeline's. An empty list leaves only the pipeline's.
 	RunsOn *HostLabels `protobuf:"bytes,8,opt,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
@@ -919,32 +879,11 @@ func (x *RunAutomationRequest) GetPipeline() string {
 	return ""
 }
 
-func (x *RunAutomationRequest) GetHarness() string {
-	if x != nil && x.Harness != nil {
-		return *x.Harness
+func (x *RunAutomationRequest) GetOptions() *AgentOptions {
+	if x != nil {
+		return x.Options
 	}
-	return ""
-}
-
-func (x *RunAutomationRequest) GetModel() string {
-	if x != nil && x.Model != nil {
-		return *x.Model
-	}
-	return ""
-}
-
-func (x *RunAutomationRequest) GetEffort() string {
-	if x != nil && x.Effort != nil {
-		return *x.Effort
-	}
-	return ""
-}
-
-func (x *RunAutomationRequest) GetAdvisor() string {
-	if x != nil && x.Advisor != nil {
-		return *x.Advisor
-	}
-	return ""
+	return nil
 }
 
 func (x *RunAutomationRequest) GetRunsOn() *HostLabels {
@@ -1020,7 +959,7 @@ var File_jidoka_v1_automations_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\n" +
-	"\x1bjidoka/v1/automations.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x14jidoka/v1/jobs.proto\x1a\x13jidoka/v1/mcp.proto\"\x88\x02\n" +
+	"\x1bjidoka/v1/automations.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x1djidoka/v1/agent_options.proto\x1a\x14jidoka/v1/jobs.proto\x1a\x13jidoka/v1/mcp.proto\"\x88\x02\n" +
 	"\n" +
 	"Automation\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12-\n" +
@@ -1030,7 +969,7 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\blast_job\x18\x05 \x01(\v2\x12.jidoka.v1.LastJobR\alastJob\x12\x1d\n" +
 	"\n" +
 	"created_by\x18\x06 \x01(\tR\tcreatedBy\x12\x16\n" +
-	"\x06paused\x18\a \x01(\bR\x06paused\"\x93\x04\n" +
+	"\x06paused\x18\a \x01(\bR\x06paused\"\x9d\x04\n" +
 	"\x0eAutomationSpec\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -1040,11 +979,8 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\bpipeline\x18\x03 \x01(\tR\bpipeline\x12\x16\n" +
 	"\x06prompt\x18\x04 \x01(\tR\x06prompt\x12\x1a\n" +
 	"\bschedule\x18\x05 \x01(\tR\bschedule\x12\x1a\n" +
-	"\btimezone\x18\x06 \x01(\tR\btimezone\x12\x18\n" +
-	"\aharness\x18\a \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\b \x01(\tR\x05model\x12\x16\n" +
-	"\x06effort\x18\v \x01(\tR\x06effort\x12\x18\n" +
-	"\aadvisor\x18\f \x01(\tR\aadvisor\x12\x17\n" +
+	"\btimezone\x18\x06 \x01(\tR\btimezone\x121\n" +
+	"\aoptions\x18\x0f \x01(\v2\x17.jidoka.v1.AgentOptionsR\aoptions\x12\x17\n" +
 	"\aruns_on\x18\t \x03(\tR\x06runsOn\x12=\n" +
 	"\x06inputs\x18\n" +
 	" \x03(\v2%.jidoka.v1.AutomationSpec.InputsEntryR\x06inputs\x12)\n" +
@@ -1052,7 +988,7 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\fdaily_budget\x18\x0e \x01(\v2\x11.jidoka.v1.BudgetR\vdailyBudget\x1a9\n" +
 	"\vInputsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"E\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\v\x10\fJ\x04\b\f\x10\rR\aharnessR\x05modelR\x06effortR\aadvisor\"E\n" +
 	"\aLastJob\x12 \n" +
 	"\x03job\x18\x01 \x01(\v2\x0e.jidoka.v1.JobR\x03job\x12\x18\n" +
 	"\aoutcome\x18\x02 \x01(\tR\aoutcome\"\x18\n" +
@@ -1083,7 +1019,7 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\x06values\x18\x01 \x03(\v2*.jidoka.v1.PipelineInputValues.ValuesEntryR\x06values\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf5\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xbe\x03\n" +
 	"\x14RunAutomationRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\x06prompt\x18\x02 \x01(\tH\x00R\x06prompt\x88\x01\x01\x12#\n" +
@@ -1092,24 +1028,15 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"repository\x88\x01\x01\x12$\n" +
 	"\vbase_branch\x18\x04 \x01(\tH\x02R\n" +
 	"baseBranch\x88\x01\x01\x12\x1f\n" +
-	"\bpipeline\x18\x05 \x01(\tH\x03R\bpipeline\x88\x01\x01\x12\x1d\n" +
-	"\aharness\x18\x06 \x01(\tH\x04R\aharness\x88\x01\x01\x12\x19\n" +
-	"\x05model\x18\a \x01(\tH\x05R\x05model\x88\x01\x01\x12\x1b\n" +
-	"\x06effort\x18\n" +
-	" \x01(\tH\x06R\x06effort\x88\x01\x01\x12\x1d\n" +
-	"\aadvisor\x18\v \x01(\tH\aR\aadvisor\x88\x01\x01\x12.\n" +
+	"\bpipeline\x18\x05 \x01(\tH\x03R\bpipeline\x88\x01\x01\x121\n" +
+	"\aoptions\x18\f \x01(\v2\x17.jidoka.v1.AgentOptionsR\aoptions\x12.\n" +
 	"\aruns_on\x18\b \x01(\v2\x15.jidoka.v1.HostLabelsR\x06runsOn\x126\n" +
 	"\x06inputs\x18\t \x01(\v2\x1e.jidoka.v1.PipelineInputValuesR\x06inputsB\t\n" +
 	"\a_promptB\r\n" +
 	"\v_repositoryB\x0e\n" +
 	"\f_base_branchB\v\n" +
-	"\t_pipelineB\n" +
-	"\n" +
-	"\b_harnessB\b\n" +
-	"\x06_modelB\t\n" +
-	"\a_effortB\n" +
-	"\n" +
-	"\b_advisor\"S\n" +
+	"\t_pipelineJ\x04\b\x06\x10\aJ\x04\b\a\x10\bJ\x04\b\n" +
+	"\x10\vJ\x04\b\v\x10\fR\aharnessR\x05modelR\x06effortR\aadvisor\"S\n" +
 	"\x15RunAutomationResponse\x12 \n" +
 	"\x03job\x18\x01 \x01(\v2\x0e.jidoka.v1.JobR\x03job\x12\x18\n" +
 	"\acreated\x18\x02 \x01(\bR\acreated2\x95\x04\n" +
@@ -1152,41 +1079,44 @@ var file_jidoka_v1_automations_proto_goTypes = []any{
 	nil,                              // 15: jidoka.v1.AutomationSpec.InputsEntry
 	nil,                              // 16: jidoka.v1.PipelineInputValues.ValuesEntry
 	(*timestamppb.Timestamp)(nil),    // 17: google.protobuf.Timestamp
-	(*Budget)(nil),                   // 18: jidoka.v1.Budget
-	(*Job)(nil),                      // 19: jidoka.v1.Job
+	(*AgentOptions)(nil),             // 18: jidoka.v1.AgentOptions
+	(*Budget)(nil),                   // 19: jidoka.v1.Budget
+	(*Job)(nil),                      // 20: jidoka.v1.Job
 }
 var file_jidoka_v1_automations_proto_depIdxs = []int32{
 	1,  // 0: jidoka.v1.Automation.spec:type_name -> jidoka.v1.AutomationSpec
 	17, // 1: jidoka.v1.Automation.next_due:type_name -> google.protobuf.Timestamp
 	2,  // 2: jidoka.v1.Automation.last_job:type_name -> jidoka.v1.LastJob
-	15, // 3: jidoka.v1.AutomationSpec.inputs:type_name -> jidoka.v1.AutomationSpec.InputsEntry
-	18, // 4: jidoka.v1.AutomationSpec.budget:type_name -> jidoka.v1.Budget
-	18, // 5: jidoka.v1.AutomationSpec.daily_budget:type_name -> jidoka.v1.Budget
-	19, // 6: jidoka.v1.LastJob.job:type_name -> jidoka.v1.Job
-	0,  // 7: jidoka.v1.ListAutomationsResponse.automations:type_name -> jidoka.v1.Automation
-	1,  // 8: jidoka.v1.CreateAutomationRequest.spec:type_name -> jidoka.v1.AutomationSpec
-	0,  // 9: jidoka.v1.CreateAutomationResponse.automation:type_name -> jidoka.v1.Automation
-	1,  // 10: jidoka.v1.UpdateAutomationRequest.spec:type_name -> jidoka.v1.AutomationSpec
-	0,  // 11: jidoka.v1.UpdateAutomationResponse.automation:type_name -> jidoka.v1.Automation
-	16, // 12: jidoka.v1.PipelineInputValues.values:type_name -> jidoka.v1.PipelineInputValues.ValuesEntry
-	11, // 13: jidoka.v1.RunAutomationRequest.runs_on:type_name -> jidoka.v1.HostLabels
-	12, // 14: jidoka.v1.RunAutomationRequest.inputs:type_name -> jidoka.v1.PipelineInputValues
-	19, // 15: jidoka.v1.RunAutomationResponse.job:type_name -> jidoka.v1.Job
-	3,  // 16: jidoka.v1.AutomationService.ListAutomations:input_type -> jidoka.v1.ListAutomationsRequest
-	5,  // 17: jidoka.v1.AutomationService.CreateAutomation:input_type -> jidoka.v1.CreateAutomationRequest
-	7,  // 18: jidoka.v1.AutomationService.UpdateAutomation:input_type -> jidoka.v1.UpdateAutomationRequest
-	9,  // 19: jidoka.v1.AutomationService.DeleteAutomation:input_type -> jidoka.v1.DeleteAutomationRequest
-	13, // 20: jidoka.v1.AutomationService.RunAutomation:input_type -> jidoka.v1.RunAutomationRequest
-	4,  // 21: jidoka.v1.AutomationService.ListAutomations:output_type -> jidoka.v1.ListAutomationsResponse
-	6,  // 22: jidoka.v1.AutomationService.CreateAutomation:output_type -> jidoka.v1.CreateAutomationResponse
-	8,  // 23: jidoka.v1.AutomationService.UpdateAutomation:output_type -> jidoka.v1.UpdateAutomationResponse
-	10, // 24: jidoka.v1.AutomationService.DeleteAutomation:output_type -> jidoka.v1.DeleteAutomationResponse
-	14, // 25: jidoka.v1.AutomationService.RunAutomation:output_type -> jidoka.v1.RunAutomationResponse
-	21, // [21:26] is the sub-list for method output_type
-	16, // [16:21] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	18, // 3: jidoka.v1.AutomationSpec.options:type_name -> jidoka.v1.AgentOptions
+	15, // 4: jidoka.v1.AutomationSpec.inputs:type_name -> jidoka.v1.AutomationSpec.InputsEntry
+	19, // 5: jidoka.v1.AutomationSpec.budget:type_name -> jidoka.v1.Budget
+	19, // 6: jidoka.v1.AutomationSpec.daily_budget:type_name -> jidoka.v1.Budget
+	20, // 7: jidoka.v1.LastJob.job:type_name -> jidoka.v1.Job
+	0,  // 8: jidoka.v1.ListAutomationsResponse.automations:type_name -> jidoka.v1.Automation
+	1,  // 9: jidoka.v1.CreateAutomationRequest.spec:type_name -> jidoka.v1.AutomationSpec
+	0,  // 10: jidoka.v1.CreateAutomationResponse.automation:type_name -> jidoka.v1.Automation
+	1,  // 11: jidoka.v1.UpdateAutomationRequest.spec:type_name -> jidoka.v1.AutomationSpec
+	0,  // 12: jidoka.v1.UpdateAutomationResponse.automation:type_name -> jidoka.v1.Automation
+	16, // 13: jidoka.v1.PipelineInputValues.values:type_name -> jidoka.v1.PipelineInputValues.ValuesEntry
+	18, // 14: jidoka.v1.RunAutomationRequest.options:type_name -> jidoka.v1.AgentOptions
+	11, // 15: jidoka.v1.RunAutomationRequest.runs_on:type_name -> jidoka.v1.HostLabels
+	12, // 16: jidoka.v1.RunAutomationRequest.inputs:type_name -> jidoka.v1.PipelineInputValues
+	20, // 17: jidoka.v1.RunAutomationResponse.job:type_name -> jidoka.v1.Job
+	3,  // 18: jidoka.v1.AutomationService.ListAutomations:input_type -> jidoka.v1.ListAutomationsRequest
+	5,  // 19: jidoka.v1.AutomationService.CreateAutomation:input_type -> jidoka.v1.CreateAutomationRequest
+	7,  // 20: jidoka.v1.AutomationService.UpdateAutomation:input_type -> jidoka.v1.UpdateAutomationRequest
+	9,  // 21: jidoka.v1.AutomationService.DeleteAutomation:input_type -> jidoka.v1.DeleteAutomationRequest
+	13, // 22: jidoka.v1.AutomationService.RunAutomation:input_type -> jidoka.v1.RunAutomationRequest
+	4,  // 23: jidoka.v1.AutomationService.ListAutomations:output_type -> jidoka.v1.ListAutomationsResponse
+	6,  // 24: jidoka.v1.AutomationService.CreateAutomation:output_type -> jidoka.v1.CreateAutomationResponse
+	8,  // 25: jidoka.v1.AutomationService.UpdateAutomation:output_type -> jidoka.v1.UpdateAutomationResponse
+	10, // 26: jidoka.v1.AutomationService.DeleteAutomation:output_type -> jidoka.v1.DeleteAutomationResponse
+	14, // 27: jidoka.v1.AutomationService.RunAutomation:output_type -> jidoka.v1.RunAutomationResponse
+	23, // [23:28] is the sub-list for method output_type
+	18, // [18:23] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_automations_proto_init() }
@@ -1195,6 +1125,7 @@ func file_jidoka_v1_automations_proto_init() {
 		return
 	}
 	file_jidoka_v1_access_proto_init()
+	file_jidoka_v1_agent_options_proto_init()
 	file_jidoka_v1_jobs_proto_init()
 	file_jidoka_v1_mcp_proto_init()
 	file_jidoka_v1_automations_proto_msgTypes[13].OneofWrappers = []any{}

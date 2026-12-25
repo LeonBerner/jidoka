@@ -5,13 +5,15 @@
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_jidoka_v1_access } from "./access_pb";
+import type { AgentOptions } from "./agent_options_pb";
+import { file_jidoka_v1_agent_options } from "./agent_options_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file jidoka/v1/agents.proto.
  */
 export const file_jidoka_v1_agents: GenFile = /*@__PURE__*/
-  fileDesc("ChZqaWRva2EvdjEvYWdlbnRzLnByb3RvEglqaWRva2EudjEiEwoRTGlzdEFnZW50c1JlcXVlc3QiNgoSTGlzdEFnZW50c1Jlc3BvbnNlEiAKBmFnZW50cxgBIAMoCzIQLmppZG9rYS52MS5BZ2VudCKaAQoFQWdlbnQSDAoEbmFtZRgBIAEoCRIPCgdoYXJuZXNzGAIgASgJEg0KBW1vZGVsGAMgASgJEg4KBmVmZm9ydBgHIAEoCRIPCgdhZHZpc29yGAggASgJEg8KB2NvbW1hbmQYBCABKAkSDgoGcHJvbXB0GAUgASgJEiEKBHVzZXMYBiADKAsyEy5qaWRva2EudjEuQWdlbnRVc2UiawoIQWdlbnRVc2USEAoIcGlwZWxpbmUYASABKAkSDAoEc3RlcBgCIAEoCRIPCgdoYXJuZXNzGAMgASgJEg0KBW1vZGVsGAQgASgJEg4KBmVmZm9ydBgFIAEoCRIPCgdhZHZpc29yGAYgASgJMmYKDEFnZW50U2VydmljZRJWCgpMaXN0QWdlbnRzEhwuamlkb2thLnYxLkxpc3RBZ2VudHNSZXF1ZXN0Gh0uamlkb2thLnYxLkxpc3RBZ2VudHNSZXNwb25zZSILkAIBiLUYApi1GAFCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_jidoka_v1_access]);
+  fileDesc("ChZqaWRva2EvdjEvYWdlbnRzLnByb3RvEglqaWRva2EudjEiEwoRTGlzdEFnZW50c1JlcXVlc3QiNgoSTGlzdEFnZW50c1Jlc3BvbnNlEiAKBmFnZW50cxgBIAMoCzIQLmppZG9rYS52MS5BZ2VudCK8AQoFQWdlbnQSDAoEbmFtZRgBIAEoCRIoCgdvcHRpb25zGAkgASgLMhcuamlkb2thLnYxLkFnZW50T3B0aW9ucxIPCgdjb21tYW5kGAQgASgJEg4KBnByb21wdBgFIAEoCRIhCgR1c2VzGAYgAygLMhMuamlkb2thLnYxLkFnZW50VXNlSgQIAhADSgQIAxAESgQIBxAISgQICBAJUgdoYXJuZXNzUgVtb2RlbFIGZWZmb3J0UgdhZHZpc29yIo0BCghBZ2VudFVzZRIQCghwaXBlbGluZRgBIAEoCRIMCgRzdGVwGAIgASgJEigKB29wdGlvbnMYByABKAsyFy5qaWRva2EudjEuQWdlbnRPcHRpb25zSgQIAxAESgQIBBAFSgQIBRAGSgQIBhAHUgdoYXJuZXNzUgVtb2RlbFIGZWZmb3J0UgdhZHZpc29yMmYKDEFnZW50U2VydmljZRJWCgpMaXN0QWdlbnRzEhwuamlkb2thLnYxLkxpc3RBZ2VudHNSZXF1ZXN0Gh0uamlkb2thLnYxLkxpc3RBZ2VudHNSZXNwb25zZSILkAIBiLUYApi1GAFCNVozZ2l0aHViLmNvbS9MZW9uQmVybmVyL2ppZG9rYS9hcGkvamlkb2thL3YxO2ppZG9rYXYxYgZwcm90bzM", [file_jidoka_v1_access, file_jidoka_v1_agent_options]);
 
 /**
  * @generated from message jidoka.v1.ListAgentsRequest
@@ -61,34 +63,11 @@ export type Agent = Message<"jidoka.v1.Agent"> & {
   name: string;
 
   /**
-   * harness is the agent harness that runs it, such as "claude".
+   * options are what the front matter sets for the agent.
    *
-   * @generated from field: string harness = 2;
+   * @generated from field: jidoka.v1.AgentOptions options = 9;
    */
-  harness: string;
-
-  /**
-   * model is the model it runs. It is empty when the agent uses its harness's
-   * default.
-   *
-   * @generated from field: string model = 3;
-   */
-  model: string;
-
-  /**
-   * effort is how hard its model thinks, such as "high". It is empty when the
-   * agent leaves it to its harness.
-   *
-   * @generated from field: string effort = 7;
-   */
-  effort: string;
-
-  /**
-   * advisor is the model the agent may consult. It is empty when it has none.
-   *
-   * @generated from field: string advisor = 8;
-   */
-  advisor: string;
+  options?: AgentOptions | undefined;
 
   /**
    * command is the program the harness runs in place of its own. It is empty
@@ -141,35 +120,11 @@ export type AgentUse = Message<"jidoka.v1.AgentUse"> & {
   step: string;
 
   /**
-   * harness is the harness the step runs the agent on.
+   * options are what the step runs the agent with.
    *
-   * @generated from field: string harness = 3;
+   * @generated from field: jidoka.v1.AgentOptions options = 7;
    */
-  harness: string;
-
-  /**
-   * model is the model the step runs. It is empty when the harness's default
-   * runs.
-   *
-   * @generated from field: string model = 4;
-   */
-  model: string;
-
-  /**
-   * effort is how hard the step's model thinks, such as "high". It is empty when
-   * the harness chooses.
-   *
-   * @generated from field: string effort = 5;
-   */
-  effort: string;
-
-  /**
-   * advisor is the model the agent may consult in the step. It is empty when it
-   * has none.
-   *
-   * @generated from field: string advisor = 6;
-   */
-  advisor: string;
+  options?: AgentOptions | undefined;
 };
 
 /**

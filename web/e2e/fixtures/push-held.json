@@ -138,8 +138,10 @@
             "agents": [
               {
                 "name": "implement",
-                "harness": "claude",
-                "model": "opus"
+                "options": {
+                  "harness": "claude",
+                  "model": "opus"
+                }
               }
             ]
           },
@@ -148,8 +150,10 @@
             "agents": [
               {
                 "name": "fix-checks",
-                "harness": "claude",
-                "model": "opus"
+                "options": {
+                  "harness": "claude",
+                  "model": "opus"
+                }
               }
             ]
           },
@@ -158,8 +162,10 @@
             "agents": [
               {
                 "name": "publish",
-                "harness": "claude",
-                "model": "sonnet"
+                "options": {
+                  "harness": "claude",
+                  "model": "sonnet"
+                }
               }
             ]
           },
@@ -168,8 +174,10 @@
             "agents": [
               {
                 "name": "merge-gate",
-                "harness": "claude",
-                "model": "haiku"
+                "options": {
+                  "harness": "claude",
+                  "model": "haiku"
+                }
               }
             ]
           },

@@ -44,8 +44,8 @@ const step = (name: string) => query<HTMLButtonElement>(`[data-step="${name}"] b
 
 test("every kind of step is named and drawn from one table, and none takes a hue", () => {
   const steps: Record<StepKind, StepDefinition> = {
-    agent: create(StepDefinitionSchema, { name: "implement", run: "jidoka agent implement", scripts: [], agents: [{ name: "implement", harness: "claude" }] }),
-    script_agent: create(StepDefinitionSchema, { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "" }], agents: [{ name: "review", harness: "claude" }] }),
+    agent: create(StepDefinitionSchema, { name: "implement", run: "jidoka agent implement", scripts: [], agents: [{ name: "implement", options: { harness: "claude" } }] }),
+    script_agent: create(StepDefinitionSchema, { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "" }], agents: [{ name: "review", options: { harness: "claude" } }] }),
     shell: create(StepDefinitionSchema, { name: "checkout", run: "checkout.sh", scripts: [], agents: [] }),
     gate: create(StepDefinitionSchema, { name: "approve", run: "", gate: { message: "Ship it?" }, scripts: [], agents: [] }),
     trigger: create(StepDefinitionSchema, { name: "notify", run: "", trigger: { pipeline: "web" }, scripts: [], agents: [] }),

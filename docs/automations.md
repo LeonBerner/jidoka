@@ -64,7 +64,7 @@ Each field replaces the value of the automation for that run only.
 | `repository` | The repository. It must be connected |
 | `baseBranch` | The base branch. An empty string is the default branch of the repository |
 | `pipeline` | The pipeline. It must exist |
-| `harness`, `model`, `effort`, `advisor` | The overrides of the automation. An empty string lets the agents of the pipeline choose |
+| `options` | The `harness`, `model`, `effort` and `advisor` of the automation. An option that you leave out keeps its value, and an empty string lets the agents of the pipeline choose. A different `harness` clears the options that you leave out |
 | `runsOn` | The host labels of the automation, which add to those of the pipeline. An empty list leaves only those of the pipeline |
 | `inputs` | The input values |
 

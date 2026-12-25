@@ -100,9 +100,7 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 			Pipeline:   "deploy",
 			BaseBranch: "release/1.2",
 			Inputs:     map[string]string{"environment": "staging"},
-			Harness:    " codex ",
-			Model:      " gpt-5-codex ",
-			Effort:     " ultra ",
+			Options:    &jidokav1.AgentOptions{Harness: new(" codex "), Model: new(" gpt-5-codex "), Effort: new(" ultra ")},
 			RunsOn:     []string{" GPU ", "linux", "gpu"},
 		}
 		work(request)
@@ -111,7 +109,7 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		job := created.Job
-		if job.Title != "Deploy to staging" || job.Pipeline != "deploy" || job.BaseBranch != "release/1.2" || job.Harness != "codex" || job.Model != "gpt-5-codex" || job.Effort != "ultra" ||
+		if job.Title != "Deploy to staging" || job.Pipeline != "deploy" || job.BaseBranch != "release/1.2" || job.Options.GetHarness() != "codex" || job.Options.GetModel() != "gpt-5-codex" || job.Options.GetEffort() != "ultra" ||
 			!slices.Equal(job.RunsOn, []string{"gpu", "linux"}) || job.Inputs["environment"] != "staging" || job.Inputs["notes"] != "" {
 			t.Fatalf("%s job = %v", name, job)
 		}
@@ -321,7 +319,7 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	if !proto.Equal(got.Route, wantRoute) {
 		t.Fatalf("route = %v, want %v", got.Route, wantRoute)
 	}
-	if work := got.Steps[1]; work.GetTokens() != 900 || work.GetCostUsd() != 0.25 || len(work.Agents) != 1 || work.Agents[0].Name != "coder" || work.Agents[0].Harness != "codex" || work.Agents[0].Model != "gpt-5-codex" {
+	if work := got.Steps[1]; work.GetTokens() != 900 || work.GetCostUsd() != 0.25 || len(work.Agents) != 1 || work.Agents[0].Name != "coder" || work.Agents[0].Options.GetHarness() != "codex" || work.Agents[0].Options.GetModel() != "gpt-5-codex" {
 		t.Fatalf("work step = %v", work)
 	}
 	if want := []*jidokav1.ToolRepeat{{Tool: "command_execution", Count: 4, Failed: true}}; len(got.Steps[1].Repeats) != 1 || !proto.Equal(got.Steps[1].Repeats[0], want[0]) {

@@ -8,7 +8,7 @@ export function draftFrom({ job, history }: Pick<GetJobResponse, "job" | "histor
     baseBranch: job?.baseBranch ?? "",
     pipeline: job?.pipeline ?? "",
     inputs: { ...job?.inputs },
-    options: readOptions(job),
+    options: readOptions(job?.options),
     prompt: history.find(entry => entry.kind === HistoryKind.REQUEST)?.body ?? "",
   };
 }

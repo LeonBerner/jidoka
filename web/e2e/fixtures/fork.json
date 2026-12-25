@@ -20,8 +20,10 @@
           "createdBy": "mlindqvist",
           "createdAt": "2026-06-01T10:02:11Z",
           "updatedAt": "2026-06-01T10:14:02Z",
-          "harness": "codex",
-          "model": "gpt-5",
+          "options": {
+            "harness": "codex",
+            "model": "gpt-5"
+          },
           "forkedFrom": "j_first",
           "pullRequest": {
             "number": 415,
@@ -73,8 +75,10 @@
                 "agents": [
                   {
                     "name": "implement",
-                    "harness": "codex",
-                    "model": "gpt-5"
+                    "options": {
+                      "harness": "codex",
+                      "model": "gpt-5"
+                    }
                   }
                 ]
               }
@@ -97,8 +101,10 @@
             "agents": [
               {
                 "name": "implement",
-                "harness": "codex",
-                "model": "gpt-5"
+                "options": {
+                  "harness": "codex",
+                  "model": "gpt-5"
+                }
               }
             ]
           }
@@ -115,9 +121,11 @@
               "createdBy": "mlindqvist",
               "createdAt": "2026-06-01T09:10:01Z",
               "updatedAt": "2026-06-01T09:32:41Z",
-              "harness": "claude",
-              "model": "opus",
-              "effort": "high",
+              "options": {
+                "harness": "claude",
+                "model": "opus",
+                "effort": "high"
+              },
               "pullRequest": {
                 "number": 412,
                 "state": "PULL_REQUEST_STATE_OPEN",
@@ -156,8 +164,10 @@
               "createdBy": "mlindqvist",
               "createdAt": "2026-06-01T10:02:11Z",
               "updatedAt": "2026-06-01T10:14:02Z",
-              "harness": "codex",
-              "model": "gpt-5",
+              "options": {
+                "harness": "codex",
+                "model": "gpt-5"
+              },
               "forkedFrom": "j_first",
               "pullRequest": {
                 "number": 415,
@@ -201,9 +211,11 @@
           "createdBy": "mlindqvist",
           "createdAt": "2026-06-01T09:10:01Z",
           "updatedAt": "2026-06-01T09:32:41Z",
-          "harness": "claude",
-          "model": "opus",
-          "effort": "high",
+          "options": {
+            "harness": "claude",
+            "model": "opus",
+            "effort": "high"
+          },
           "pullRequest": {
             "number": 412,
             "state": "PULL_REQUEST_STATE_OPEN",
@@ -254,8 +266,10 @@
                 "agents": [
                   {
                     "name": "implement",
-                    "harness": "claude",
-                    "model": "opus"
+                    "options": {
+                      "harness": "claude",
+                      "model": "opus"
+                    }
                   }
                 ]
               }
@@ -278,8 +292,10 @@
             "agents": [
               {
                 "name": "implement",
-                "harness": "claude",
-                "model": "opus"
+                "options": {
+                  "harness": "claude",
+                  "model": "opus"
+                }
               }
             ]
           }
@@ -296,9 +312,11 @@
               "createdBy": "mlindqvist",
               "createdAt": "2026-06-01T09:10:01Z",
               "updatedAt": "2026-06-01T09:32:41Z",
-              "harness": "claude",
-              "model": "opus",
-              "effort": "high",
+              "options": {
+                "harness": "claude",
+                "model": "opus",
+                "effort": "high"
+              },
               "pullRequest": {
                 "number": 412,
                 "state": "PULL_REQUEST_STATE_OPEN",
@@ -337,8 +355,10 @@
               "createdBy": "mlindqvist",
               "createdAt": "2026-06-01T10:02:11Z",
               "updatedAt": "2026-06-01T10:14:02Z",
-              "harness": "codex",
-              "model": "gpt-5",
+              "options": {
+                "harness": "codex",
+                "model": "gpt-5"
+              },
               "forkedFrom": "j_first",
               "pullRequest": {
                 "number": 415,

@@ -27,14 +27,14 @@ test("a pipeline's row is its file, whether it is the default, and how its jobs 
 });
 
 test("an agent's row names the steps that run it, and adds up how they went on the harness and model each runs it with", () => {
-  const implement = agent({ name: "implement", harness: "claude", model: "opus", uses: [
-    { pipeline: "default", step: "implement", harness: "claude", model: "opus" },
-    { pipeline: "web", step: "implement", harness: "claude", model: "opus" },
-    { pipeline: "neon", step: "implement", harness: "agy", model: "gemini-4-neon-high" },
-    { pipeline: "reviewed", step: "revise", harness: "claude", model: "opus" },
+  const implement = agent({ name: "implement", options: { harness: "claude", model: "opus" }, uses: [
+    { pipeline: "default", step: "implement", options: { harness: "claude", model: "opus" } },
+    { pipeline: "web", step: "implement", options: { harness: "claude", model: "opus" } },
+    { pipeline: "neon", step: "implement", options: { harness: "agy", model: "gemini-4-neon-high" } },
+    { pipeline: "reviewed", step: "revise", options: { harness: "claude", model: "opus" } },
   ] });
-  const review = agent({ name: "review", harness: "codex", model: "gpt-5-codex", uses: [{ pipeline: "reviewed", step: "review", harness: "codex", model: "gpt-5-codex" }] });
-  const scratch = agent({ name: "scratch", harness: "pi" });
+  const review = agent({ name: "review", options: { harness: "codex", model: "gpt-5-codex" }, uses: [{ pipeline: "reviewed", step: "review", options: { harness: "codex", model: "gpt-5-codex" } }] });
+  const scratch = agent({ name: "scratch", options: { harness: "pi" } });
   const figures = statsView(stats({
     modelSteps: [
       { step: "implement", harness: "claude", model: "opus", steps: 100, passed: 80, failed: 10, costUsd: 250, hasCost: true },
@@ -61,8 +61,8 @@ test("factory updates read as a sentence", () => {
 test("pipeline steps distinguish gate, trigger, direct agent, script+agent, and shell steps", () => {
   const step = (fields: MessageInitShape<typeof StepDefinitionSchema>) => create(StepDefinitionSchema, fields);
   const shell = step({ name: "checkout", run: "checkout.sh\n# comment" });
-  const direct = step({ name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", harness: "claude" }] });
-  const scriptAgent = step({ name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "jidoka agent review" }], agents: [{ name: "review", harness: "claude" }] });
+  const direct = step({ name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", options: { harness: "claude" } }] });
+  const scriptAgent = step({ name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "jidoka agent review" }], agents: [{ name: "review", options: { harness: "claude" } }] });
   const gate = step({ name: "approve-prod", gate: { message: "Promote to production?\nSecond line", details: "smoke.md" } });
   const trigger = step({ name: "deploy-staging", trigger: { pipeline: "deploy", inputs: { env: "staging", region: "us" } } });
   const linked = step({ name: "start-work", trigger: { from: "jobs.json", pipelines: ["default", "careful"], max: 10 } });
@@ -86,13 +86,13 @@ test("durations, front matter, and override detection format cleanly", () => {
   expect(durationShort(5 * 60 * 1000)).toBe("5m");
   expect(durationShort(90 * 60 * 1000)).toBe("1h 30m");
   expect(durationShort(60 * 60 * 1000)).toBe("1h");
-  expect(agentFrontMatter({ harness: "codex", model: "gpt-5", command: "/opt/codex" })).toBe("harness: codex\nmodel: gpt-5\ncommand: /opt/codex");
-  expect(agentFrontMatter({ harness: "claude", model: "", command: "" })).toBe("harness: claude");
-  expect(agentOverridden({ harness: "claude", model: "" }, { harness: "claude", model: "" })).toBe(false);
-  expect(agentFrontMatter({ harness: "claude", model: "opus", effort: "high", advisor: "fable", command: "" })).toBe("harness: claude\nmodel: opus\neffort: high\nadvisor: fable");
-  expect(agentOverridden({ harness: "claude", model: "", effort: "low" }, { harness: "claude", model: "", effort: "high" })).toBe(true);
-  expect(agentOverridden({ harness: "agy", model: "gemini-4-neon-high" }, { harness: "claude", model: "" })).toBe(true);
-  expect(agentOverridden({ harness: "claude", model: "opus" }, { harness: "claude", model: "sonnet" })).toBe(true);
+  expect(agentFrontMatter({ options: { harness: "codex", model: "gpt-5" }, command: "/opt/codex" })).toBe("harness: codex\nmodel: gpt-5\ncommand: /opt/codex");
+  expect(agentFrontMatter({ options: { harness: "claude", model: "" }, command: "" })).toBe("harness: claude");
+  expect(agentOverridden({ options: { harness: "claude", model: "" } }, { options: { harness: "claude", model: "" } })).toBe(false);
+  expect(agentFrontMatter({ options: { harness: "claude", model: "opus", effort: "high", advisor: "fable" }, command: "" })).toBe("harness: claude\nmodel: opus\neffort: high\nadvisor: fable");
+  expect(agentOverridden({ options: { harness: "claude", model: "", effort: "low" } }, { options: { harness: "claude", model: "", effort: "high" } })).toBe(true);
+  expect(agentOverridden({ options: { harness: "agy", model: "gemini-4-neon-high" } }, { options: { harness: "claude", model: "" } })).toBe(true);
+  expect(agentOverridden({ options: { harness: "claude", model: "opus" } }, { options: { harness: "claude", model: "sonnet" } })).toBe(true);
 });
 
 test("done rate leaves out jobs still running or waiting at a gate", () => {

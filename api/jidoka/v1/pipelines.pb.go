@@ -262,18 +262,8 @@ type Pipeline struct {
 	// extends names the pipeline this one inherits steps from. It is empty when it
 	// inherits none.
 	Extends string `protobuf:"bytes,3,opt,name=extends,proto3" json:"extends,omitempty"`
-	// harness is the agent harness every agent step runs on in place of its
-	// agent's own. It is empty when the agents choose.
-	Harness string `protobuf:"bytes,4,opt,name=harness,proto3" json:"harness,omitempty"`
-	// model is the model every agent step runs in place of its agent's own. It is
-	// empty when the agents choose.
-	Model string `protobuf:"bytes,5,opt,name=model,proto3" json:"model,omitempty"`
-	// effort is how hard every agent step's model thinks in place of its agent's
-	// own. It is empty when the agents choose.
-	Effort string `protobuf:"bytes,11,opt,name=effort,proto3" json:"effort,omitempty"`
-	// advisor is the model every agent step may consult in place of its agent's
-	// own. It is empty when the agents choose.
-	Advisor string `protobuf:"bytes,12,opt,name=advisor,proto3" json:"advisor,omitempty"`
+	// options replace those of each agent that the pipeline runs.
+	Options *AgentOptions `protobuf:"bytes,13,opt,name=options,proto3" json:"options,omitempty"`
 	// runs_on names the host labels a runner needs to take the pipeline's runs.
 	RunsOn []string `protobuf:"bytes,6,rep,name=runs_on,json=runsOn,proto3" json:"runs_on,omitempty"`
 	// timeout is how long a run of the pipeline may take. It is unset when the
@@ -342,32 +332,11 @@ func (x *Pipeline) GetExtends() string {
 	return ""
 }
 
-func (x *Pipeline) GetHarness() string {
+func (x *Pipeline) GetOptions() *AgentOptions {
 	if x != nil {
-		return x.Harness
+		return x.Options
 	}
-	return ""
-}
-
-func (x *Pipeline) GetModel() string {
-	if x != nil {
-		return x.Model
-	}
-	return ""
-}
-
-func (x *Pipeline) GetEffort() string {
-	if x != nil {
-		return x.Effort
-	}
-	return ""
-}
-
-func (x *Pipeline) GetAdvisor() string {
-	if x != nil {
-		return x.Advisor
-	}
-	return ""
+	return nil
 }
 
 func (x *Pipeline) GetRunsOn() []string {
@@ -1189,26 +1158,23 @@ var File_jidoka_v1_pipelines_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_pipelines_proto_rawDesc = "" +
 	"\n" +
-	"\x19jidoka/v1/pipelines.proto\x12\tjidoka.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x16jidoka/v1/access.proto\x1a\x17jidoka/v1/runners.proto\"\x16\n" +
+	"\x19jidoka/v1/pipelines.proto\x12\tjidoka.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x16jidoka/v1/access.proto\x1a\x1djidoka/v1/agent_options.proto\x1a\x17jidoka/v1/runners.proto\"\x16\n" +
 	"\x14ListPipelinesRequest\"\xb8\x01\n" +
 	"\x15ListPipelinesResponse\x121\n" +
 	"\tpipelines\x18\x01 \x03(\v2\x13.jidoka.v1.PipelineR\tpipelines\x12)\n" +
 	"\x10default_pipeline\x18\x02 \x01(\tR\x0fdefaultPipeline\x12A\n" +
-	"\x0ffactory_updates\x18\x03 \x03(\v2\x18.jidoka.v1.FactoryUpdateR\x0efactoryUpdates\"\xa4\x03\n" +
+	"\x0ffactory_updates\x18\x03 \x03(\v2\x18.jidoka.v1.FactoryUpdateR\x0efactoryUpdates\"\xae\x03\n" +
 	"\bPipeline\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x18\n" +
-	"\aextends\x18\x03 \x01(\tR\aextends\x12\x18\n" +
-	"\aharness\x18\x04 \x01(\tR\aharness\x12\x14\n" +
-	"\x05model\x18\x05 \x01(\tR\x05model\x12\x16\n" +
-	"\x06effort\x18\v \x01(\tR\x06effort\x12\x18\n" +
-	"\aadvisor\x18\f \x01(\tR\aadvisor\x12\x17\n" +
+	"\aextends\x18\x03 \x01(\tR\aextends\x121\n" +
+	"\aoptions\x18\r \x01(\v2\x17.jidoka.v1.AgentOptionsR\aoptions\x12\x17\n" +
 	"\aruns_on\x18\x06 \x03(\tR\x06runsOn\x123\n" +
 	"\atimeout\x18\a \x01(\v2\x19.google.protobuf.DurationR\atimeout\x120\n" +
 	"\x06inputs\x18\b \x03(\v2\x18.jidoka.v1.PipelineInputR\x06inputs\x125\n" +
 	"\bon_merge\x18\t \x03(\v2\x1a.jidoka.v1.PipelineTriggerR\aonMerge\x12/\n" +
 	"\x05steps\x18\n" +
-	" \x03(\v2\x19.jidoka.v1.StepDefinitionR\x05steps\"\x81\x01\n" +
+	" \x03(\v2\x19.jidoka.v1.StepDefinitionR\x05stepsJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\v\x10\fJ\x04\b\f\x10\rR\aharnessR\x05modelR\x06effortR\aadvisor\"\x81\x01\n" +
 	"\rPipelineInput\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12(\n" +
@@ -1314,38 +1280,40 @@ var file_jidoka_v1_pipelines_proto_goTypes = []any{
 	(*GetFactoryChangesResponse)(nil), // 14: jidoka.v1.GetFactoryChangesResponse
 	(*FactoryFileChange)(nil),         // 15: jidoka.v1.FactoryFileChange
 	nil,                               // 16: jidoka.v1.PipelineTrigger.InputsEntry
-	(*durationpb.Duration)(nil),       // 17: google.protobuf.Duration
-	(*AgentRef)(nil),                  // 18: jidoka.v1.AgentRef
+	(*AgentOptions)(nil),              // 17: jidoka.v1.AgentOptions
+	(*durationpb.Duration)(nil),       // 18: google.protobuf.Duration
+	(*AgentRef)(nil),                  // 19: jidoka.v1.AgentRef
 }
 var file_jidoka_v1_pipelines_proto_depIdxs = []int32{
 	4,  // 0: jidoka.v1.ListPipelinesResponse.pipelines:type_name -> jidoka.v1.Pipeline
 	10, // 1: jidoka.v1.ListPipelinesResponse.factory_updates:type_name -> jidoka.v1.FactoryUpdate
-	17, // 2: jidoka.v1.Pipeline.timeout:type_name -> google.protobuf.Duration
-	5,  // 3: jidoka.v1.Pipeline.inputs:type_name -> jidoka.v1.PipelineInput
-	6,  // 4: jidoka.v1.Pipeline.on_merge:type_name -> jidoka.v1.PipelineTrigger
-	7,  // 5: jidoka.v1.Pipeline.steps:type_name -> jidoka.v1.StepDefinition
-	16, // 6: jidoka.v1.PipelineTrigger.inputs:type_name -> jidoka.v1.PipelineTrigger.InputsEntry
-	8,  // 7: jidoka.v1.StepDefinition.gate:type_name -> jidoka.v1.StepGate
-	6,  // 8: jidoka.v1.StepDefinition.trigger:type_name -> jidoka.v1.PipelineTrigger
-	9,  // 9: jidoka.v1.StepDefinition.scripts:type_name -> jidoka.v1.StepScript
-	17, // 10: jidoka.v1.StepDefinition.timeout:type_name -> google.protobuf.Duration
-	17, // 11: jidoka.v1.StepDefinition.idle_timeout:type_name -> google.protobuf.Duration
-	18, // 12: jidoka.v1.StepDefinition.agents:type_name -> jidoka.v1.AgentRef
-	17, // 13: jidoka.v1.StepGate.timeout:type_name -> google.protobuf.Duration
-	0,  // 14: jidoka.v1.FactoryUpdate.status:type_name -> jidoka.v1.FactoryFileStatus
-	15, // 15: jidoka.v1.GetFactoryChangesResponse.files:type_name -> jidoka.v1.FactoryFileChange
-	1,  // 16: jidoka.v1.FactoryFileChange.kind:type_name -> jidoka.v1.FactoryFileChangeKind
-	2,  // 17: jidoka.v1.PipelineService.ListPipelines:input_type -> jidoka.v1.ListPipelinesRequest
-	11, // 18: jidoka.v1.PipelineService.Reload:input_type -> jidoka.v1.ReloadRequest
-	13, // 19: jidoka.v1.PipelineService.GetFactoryChanges:input_type -> jidoka.v1.GetFactoryChangesRequest
-	3,  // 20: jidoka.v1.PipelineService.ListPipelines:output_type -> jidoka.v1.ListPipelinesResponse
-	12, // 21: jidoka.v1.PipelineService.Reload:output_type -> jidoka.v1.ReloadResponse
-	14, // 22: jidoka.v1.PipelineService.GetFactoryChanges:output_type -> jidoka.v1.GetFactoryChangesResponse
-	20, // [20:23] is the sub-list for method output_type
-	17, // [17:20] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	17, // 2: jidoka.v1.Pipeline.options:type_name -> jidoka.v1.AgentOptions
+	18, // 3: jidoka.v1.Pipeline.timeout:type_name -> google.protobuf.Duration
+	5,  // 4: jidoka.v1.Pipeline.inputs:type_name -> jidoka.v1.PipelineInput
+	6,  // 5: jidoka.v1.Pipeline.on_merge:type_name -> jidoka.v1.PipelineTrigger
+	7,  // 6: jidoka.v1.Pipeline.steps:type_name -> jidoka.v1.StepDefinition
+	16, // 7: jidoka.v1.PipelineTrigger.inputs:type_name -> jidoka.v1.PipelineTrigger.InputsEntry
+	8,  // 8: jidoka.v1.StepDefinition.gate:type_name -> jidoka.v1.StepGate
+	6,  // 9: jidoka.v1.StepDefinition.trigger:type_name -> jidoka.v1.PipelineTrigger
+	9,  // 10: jidoka.v1.StepDefinition.scripts:type_name -> jidoka.v1.StepScript
+	18, // 11: jidoka.v1.StepDefinition.timeout:type_name -> google.protobuf.Duration
+	18, // 12: jidoka.v1.StepDefinition.idle_timeout:type_name -> google.protobuf.Duration
+	19, // 13: jidoka.v1.StepDefinition.agents:type_name -> jidoka.v1.AgentRef
+	18, // 14: jidoka.v1.StepGate.timeout:type_name -> google.protobuf.Duration
+	0,  // 15: jidoka.v1.FactoryUpdate.status:type_name -> jidoka.v1.FactoryFileStatus
+	15, // 16: jidoka.v1.GetFactoryChangesResponse.files:type_name -> jidoka.v1.FactoryFileChange
+	1,  // 17: jidoka.v1.FactoryFileChange.kind:type_name -> jidoka.v1.FactoryFileChangeKind
+	2,  // 18: jidoka.v1.PipelineService.ListPipelines:input_type -> jidoka.v1.ListPipelinesRequest
+	11, // 19: jidoka.v1.PipelineService.Reload:input_type -> jidoka.v1.ReloadRequest
+	13, // 20: jidoka.v1.PipelineService.GetFactoryChanges:input_type -> jidoka.v1.GetFactoryChangesRequest
+	3,  // 21: jidoka.v1.PipelineService.ListPipelines:output_type -> jidoka.v1.ListPipelinesResponse
+	12, // 22: jidoka.v1.PipelineService.Reload:output_type -> jidoka.v1.ReloadResponse
+	14, // 23: jidoka.v1.PipelineService.GetFactoryChanges:output_type -> jidoka.v1.GetFactoryChangesResponse
+	21, // [21:24] is the sub-list for method output_type
+	18, // [18:21] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_jidoka_v1_pipelines_proto_init() }
@@ -1354,6 +1322,7 @@ func file_jidoka_v1_pipelines_proto_init() {
 		return
 	}
 	file_jidoka_v1_access_proto_init()
+	file_jidoka_v1_agent_options_proto_init()
 	file_jidoka_v1_runners_proto_init()
 	file_jidoka_v1_pipelines_proto_msgTypes[3].OneofWrappers = []any{}
 	file_jidoka_v1_pipelines_proto_msgTypes[4].OneofWrappers = []any{}

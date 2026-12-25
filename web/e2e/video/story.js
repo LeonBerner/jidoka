@@ -5,7 +5,7 @@ export const jobId = "j_7c2e41";
 
 const pullRequest = "https://github.com/acme/api/pull/2063";
 const headSha = "5d0c7e1b94a2f6380c1d7e5a9b3f42806ce1d7f3";
-const agent = (name, model) => [{ name, harness: "claude", model }];
+const agent = (name, model) => [{ name, options: { harness: "claude", model } }];
 const planned = [
   { name: "checkout" },
   { name: "implement", agents: agent("implement", "opus") },

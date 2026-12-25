@@ -29,8 +29,8 @@ func TestCreateJobStartsAQueuedJobAndAKeyRepeatsIt(t *testing.T) {
 	if history := p.Job(t, first.Id).History; len(history) == 0 || !strings.Contains(history[0].Body, "See ENG-142.") {
 		t.Fatalf("history = %v", history)
 	}
-	if first.Harness != "" || first.Model != "" {
-		t.Fatalf("a job asked for no harness or model has %q and %q", first.Harness, first.Model)
+	if first.Options.GetHarness() != "" || first.Options.GetModel() != "" {
+		t.Fatalf("a job asked for no harness or model has %q and %q", first.Options.GetHarness(), first.Options.GetModel())
 	}
 	if again := planetest.Must(t, create, planetest.NewJob("linear:ENG-142")); again.Created || again.Job.Id != first.Id {
 		t.Fatalf("repeat = %v", again)
@@ -64,7 +64,7 @@ func TestCreateJobRejectsBadRequests(t *testing.T) {
 		"negative issue":               {func(r *jidokav1.CreateJobRequest) { r.Work = &jidokav1.CreateJobRequest_IssueNumber{IssueNumber: -3} }, ""},
 		"bad base branch":              {func(r *jidokav1.CreateJobRequest) { r.BaseBranch = "--force" }, ""},
 		"a label with a space":         {func(r *jidokav1.CreateJobRequest) { r.RunsOn = []string{"bad label"} }, ""},
-		"an unknown harness":           {func(r *jidokav1.CreateJobRequest) { r.Harness = "unknown" }, ""},
+		"an unknown harness":           {func(r *jidokav1.CreateJobRequest) { r.Options = &jidokav1.AgentOptions{Harness: new("unknown")} }, ""},
 	} {
 		request := planetest.NewJob("k")
 		test.change(request)

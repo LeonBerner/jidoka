@@ -125,7 +125,7 @@ func TestAJobFromIntakeToMergeIsOneTraceThatCarriesNoText(t *testing.T) {
 		config:  "\ntelemetry:\n  otlp_endpoint: " + receiver.URL + "\n",
 	})
 	created := s.createJob(t, &jidokav1.CreateJobRequest{
-		Key: "api:trace-1", Repository: "owner/repo", Pipeline: "traced", Model: testModel,
+		Key: "api:trace-1", Repository: "owner/repo", Pipeline: "traced", Options: &jidokav1.AgentOptions{Model: new(testModel)},
 		Inputs: map[string]string{"issue": secretInput},
 		Work:   &jidokav1.CreateJobRequest_Prompt{Prompt: "Add a thing\n\n" + secretPrompt},
 	})

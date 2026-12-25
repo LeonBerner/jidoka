@@ -155,18 +155,18 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 		t.Fatalf("timezone without schedule: err = %v", err)
 	}
 	badHarness := onDefault("Go")
-	badHarness.Harness = "unknown"
+	badHarness.Options = &jidokav1.AgentOptions{Harness: new("unknown")}
 	if _, err := createAutomation(t, p, "bad-harness", badHarness); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad harness: err = %v", err)
 	}
 
 	audit := onDefault("Audit the repo.")
-	audit.Harness, audit.Model = "codex", "gpt-5-codex"
+	audit.Options = &jidokav1.AgentOptions{Harness: new("codex"), Model: new("gpt-5-codex")}
 	created, err := createAutomation(t, p, "codex-audit", audit)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if created.Name != "codex-audit" || !created.Editable || created.Spec.Model != "gpt-5-codex" {
+	if created.Name != "codex-audit" || !created.Editable || created.Spec.Options.GetModel() != "gpt-5-codex" {
 		t.Fatalf("created = %v", created)
 	}
 	if _, err := createAutomation(t, p, "codex-audit", audit); planetest.CodeOf(err) != connect.CodeAlreadyExists {
@@ -178,7 +178,7 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 		t.Fatalf("automations = %v", listed)
 	}
 	uiItem, fileItem := listed[0], listed[1]
-	if uiItem.Name != "codex-audit" || !uiItem.Editable || uiItem.NextDue != nil || uiItem.Spec.Harness != "codex" || uiItem.Spec.Model != "gpt-5-codex" {
+	if uiItem.Name != "codex-audit" || !uiItem.Editable || uiItem.NextDue != nil || uiItem.Spec.Options.GetHarness() != "codex" || uiItem.Spec.Options.GetModel() != "gpt-5-codex" {
 		t.Fatalf("uiItem = %v", uiItem)
 	}
 	if fileItem.Name != "from-file" || fileItem.Editable || fileItem.NextDue == nil {
@@ -186,9 +186,10 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	}
 
 	next := onDefault("Updated audit prompt.")
-	next.Repository, next.Harness, next.Model, next.Effort, next.Advisor, next.Schedule, next.Timezone = "owner/other", "claude", "opus", "high", "fable", "0 8 * * 1-5", "UTC"
+	next.Options = &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus"), Effort: new("high"), Advisor: new("fable")}
+	next.Repository, next.Schedule, next.Timezone = "owner/other", "0 8 * * 1-5", "UTC"
 	updated, err := updateAutomation(t, p, "codex-audit", next)
-	if err != nil || updated.Spec.Timezone != "UTC" || updated.Spec.Repository != "owner/other" || updated.Spec.Effort != "high" || updated.Spec.Advisor != "fable" {
+	if err != nil || updated.Spec.Timezone != "UTC" || updated.Spec.Repository != "owner/other" || updated.Spec.Options.GetEffort() != "high" || updated.Spec.Options.GetAdvisor() != "fable" {
 		t.Fatalf("update = %v, err = %v", updated, err)
 	}
 	if _, err := updateAutomation(t, p, "from-file", onDefault("No")); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
@@ -202,11 +203,11 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	}
 
 	repository, harness, model, prompt := "owner/repo", "codex", "gpt-5.3-codex", "One-off Codex run."
-	started, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "codex-audit", Repository: &repository, Harness: &harness, Model: &model, Prompt: &prompt})
+	started, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "codex-audit", Repository: &repository, Options: &jidokav1.AgentOptions{Harness: &harness, Model: &model}, Prompt: &prompt})
 	if err != nil || !started.Created {
 		t.Fatalf("run override: created = %v, err = %v", started.GetCreated(), err)
 	}
-	if got := started.Job; got.Repository != "owner/repo" || got.Harness != "codex" || got.Model != "gpt-5.3-codex" || got.Effort != "" || got.Advisor != "" {
+	if got := started.Job; got.Repository != "owner/repo" || got.Options.GetHarness() != "codex" || got.Options.GetModel() != "gpt-5.3-codex" || got.Options.GetEffort() != "" || got.Options.GetAdvisor() != "" {
 		t.Fatalf("started = %v", got)
 	}
 	if _, err := cancel(t, p, started.Job.Id); err != nil {
@@ -301,22 +302,22 @@ func TestListPipelinesDescribesEachPipeline(t *testing.T) {
 			Name:    "work",
 			Run:     "audit.sh",
 			Scripts: []*jidokav1.StepScript{{Path: "scripts/audit.sh", Content: "#!/bin/sh\njidoka agent audit\njidoka   agent revise\njidoka agent ghost\n"}},
-			Agents:  []*jidokav1.AgentRef{{Name: "audit", Harness: "agy", Model: "gemini-4-neon-high"}, {Name: "revise", Harness: "codex"}},
+			Agents:  []*jidokav1.AgentRef{{Name: "audit", Options: &jidokav1.AgentOptions{Harness: new("agy"), Model: new("gemini-4-neon-high")}}, {Name: "revise", Options: &jidokav1.AgentOptions{Harness: new("codex")}}},
 		}}},
 		{Name: "default", Description: "Default pipeline.", Timeout: hour, Steps: []*jidokav1.StepDefinition{
 			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*jidokav1.AgentRef{}},
-			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Harness: "claude"}}},
-			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Harness: "claude", Model: "sonnet"}}},
+			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Options: &jidokav1.AgentOptions{Harness: new("claude")}}}},
+			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("sonnet")}}}},
 		}},
 		{Name: "deploy", Description: "Deploy service.", Inputs: []*jidokav1.PipelineInput{
 			{Name: "environment", Description: "Target environment", DefaultValue: &staging},
 			{Name: "notes", Description: "Optional notes", DefaultValue: &empty},
 			{Name: "ref", Description: "Git ref to deploy"},
 		}, Steps: []*jidokav1.StepDefinition{{Name: "deploy", Run: "true", Agents: []*jidokav1.AgentRef{}}}},
-		{Name: "neon", Description: "Default pipeline on Antigravity (Gemini 4 Neon).", Extends: "default", Harness: "agy", Model: "gemini-4-neon-high", Timeout: hour, Steps: []*jidokav1.StepDefinition{
+		{Name: "neon", Description: "Default pipeline on Antigravity (Gemini 4 Neon).", Extends: "default", Options: &jidokav1.AgentOptions{Harness: new("agy"), Model: new("gemini-4-neon-high")}, Timeout: hour, Steps: []*jidokav1.StepDefinition{
 			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*jidokav1.AgentRef{}},
-			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Harness: "agy", Model: "gemini-4-neon-high"}}},
-			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Harness: "claude", Model: "opus"}}},
+			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Options: &jidokav1.AgentOptions{Harness: new("agy"), Model: new("gemini-4-neon-high")}}}},
+			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus")}}}},
 		}},
 	}
 	listed := pipelinesOf(t, planetest.Start(t, planetest.Options{Factory: loaded}))

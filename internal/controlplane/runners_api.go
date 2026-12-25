@@ -91,10 +91,7 @@ func (a runnerAPI) runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob,
 			StepStartedAt: timestampPointer(job.StepStartedAt),
 			Action:        job.Action,
 			Pipeline:      job.Pipeline,
-			Harness:       job.Harness,
-			Model:         job.Model,
-			Effort:        job.Effort,
-			Advisor:       job.Advisor,
+			Options:       optionsToAPI(job.AgentOptions),
 			Agents:        agentRefs(job.Agents),
 		})
 	}
@@ -104,7 +101,7 @@ func (a runnerAPI) runnerMessage(runner fleet.Runner, jobs []jobstore.RunnerJob,
 func agentRefs(agents []runnerv1.Agent) []*jidokav1.AgentRef {
 	refs := make([]*jidokav1.AgentRef, 0, len(agents))
 	for _, agent := range agents {
-		refs = append(refs, &jidokav1.AgentRef{Name: agent.Name, Harness: agent.Harness, Model: agent.Model, Effort: agent.Effort, Advisor: agent.Advisor})
+		refs = append(refs, &jidokav1.AgentRef{Name: agent.Name, Options: optionsToAPI(contract.AgentOptions(agent.ReportedOptions))})
 	}
 	return refs
 }

@@ -47,7 +47,7 @@ func (p *blamePlane) FindJobsByCommit(_ context.Context, request *connect.Reques
 			response.Jobs = []*jidokav1.FoundJob{{
 				Job:     &jidokav1.Job{Id: "j_1", Title: "Retry the \x1b[2Jupload", CreatedBy: "ana", Pipeline: "default", CreatedAt: timestamppb.New(time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))},
 				Request: "Retry the upload.\n\x1b]0;title\x07It fails on a slow line.",
-				Agents:  []*jidokav1.AgentRef{{Name: "builder", Harness: "claude", Model: "opus"}, {Name: "fixer", Harness: "claude", Model: "opus"}, {Name: "reviewer", Harness: "codex"}},
+				Agents:  []*jidokav1.AgentRef{{Name: "builder", Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus")}}, {Name: "fixer", Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus")}}, {Name: "reviewer", Options: &jidokav1.AgentOptions{Harness: new("codex")}}},
 				Route:   &jidokav1.RunRoute{Playbook: "bugfix", PlaybookTitle: "Fix a bug", Reason: "The upload fails."},
 				CostUsd: &cost,
 				Url:     "https://jidoka.example.com/#/jobs/j_1",

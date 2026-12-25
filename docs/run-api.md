@@ -174,7 +174,7 @@ curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/GetJob" \
       "report": {"outcome": "pr_ready", "summary": "Deployed 1.8.0 to staging."},
       "steps": [
         {"name": "checkout", "kind": "STEP_KIND_COMMAND", "state": "STEP_STATE_SUCCEEDED", "duration": "3.2s"},
-        {"name": "implement", "kind": "STEP_KIND_COMMAND", "state": "STEP_STATE_SUCCEEDED", "duration": "212s", "agents": [{"name": "implementer", "harness": "claude"}]}
+        {"name": "implement", "kind": "STEP_KIND_COMMAND", "state": "STEP_STATE_SUCCEEDED", "duration": "212s", "agents": [{"name": "implementer", "options": {"harness": "claude"}}]}
       ],
       "startedAt": "2026-11-22T15:00:30Z",
       "endedAt": "2026-11-22T15:08:50Z"
@@ -183,7 +183,7 @@ curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/GetJob" \
   "figures": {"tokens": 18204, "costUsd": 0.42, "elapsed": "500s"},
   "steps": [
     {"name": "checkout"},
-    {"name": "implement", "agents": [{"name": "implementer", "harness": "claude"}]}
+    {"name": "implement", "agents": [{"name": "implementer", "options": {"harness": "claude"}}]}
   ]
 }
 ```
@@ -228,7 +228,7 @@ each line, so the answer says which job a line came from.
         "createdAt": "2026-11-22T15:00:00Z"
       },
       "request": "Retry a failed upload three times before the job fails.",
-      "agents": [{"name": "implementer", "harness": "claude", "model": "opus"}],
+      "agents": [{"name": "implementer", "options": {"harness": "claude", "model": "opus"}}],
       "route": {"playbook": "bug-fix", "playbookTitle": "Bug fix", "reason": "The upload fails on a slow line."},
       "costUsd": 1.92,
       "url": "https://jidoka.example.com/#/jobs/j_cc205867de0efc0e"
@@ -538,9 +538,9 @@ job that ended.
 forked job has its own branch, which starts from the commit that the first job started from. The
 first job keeps its branch and its pull request.
 
-- **What you change.** Send a `prompt`, a `harness`, a `model`, an `effort` or an `advisor`. A field
-  that is empty keeps the value of the first job. A different `harness` also clears the model, the
-  effort and the advisor of the first job.
+- **What you change.** Send a `prompt`, or `options` with a `harness`, a `model`, an `effort` or an
+  `advisor`. A field or an option that is empty keeps the value of the first job. A different
+  `harness` also clears the model, the effort and the advisor of the first job.
 - **What stays the same.** The forked job has the pipeline, the inputs, the labels, the base branch
   and the budget of the first job. It runs with the factory as it is now.
 - **What it does not take.** The forked job has no issue and no parent, and starts none of the
@@ -557,12 +557,12 @@ checkout ends. `GetJob` then gives it as `startCommit`.
 
 <!-- jidoka.v1.JobService/ForkJob request -->
 ```json
-{"key": "fork-codex-1", "jobId": "j_cc205867de0efc0e", "harness": "codex", "model": "gpt-5"}
+{"key": "fork-codex-1", "jobId": "j_cc205867de0efc0e", "options": {"harness": "codex", "model": "gpt-5"}}
 ```
 
 <!-- jidoka.v1.JobService/ForkJob response -->
 ```json
-{"job": {"id": "j_7f31b2ad90c4e855", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy", "harness": "codex", "model": "gpt-5", "forkedFrom": "j_cc205867de0efc0e"}, "created": true}
+{"job": {"id": "j_7f31b2ad90c4e855", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy", "options": {"harness": "codex", "model": "gpt-5"}, "forkedFrom": "j_cc205867de0efc0e"}, "created": true}
 ```
 
 `GetJob` compares a job with its forks in `compared`. The list holds the job that it was forked
@@ -664,8 +664,7 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | `pipeline` | Optional. A pipeline in the factory. Without one, the job uses `default_pipeline`. That pipeline clones the repository, implements the change, opens one pull request, runs `merge-gate`, and merges when the project's `auto_merge` is on |
 | `baseBranch` | Optional. The branch to fork `jidoka/<job-id>` from and to open the pull request against, such as `develop` or `release/1.2`. Without one, the repository's default branch. An invalid git branch name is `invalid_argument` |
 | `inputs` | Optional. String values for the [pipeline's inputs](pipelines.md#pipeline-inputs). A missing required input, an undeclared name, or a value over 1024 bytes is `invalid_argument`. `repo` is not an input: name the repository in `repository` |
-| `harness`, `model` | Optional. Run the job's agents with this harness or model in place of the pipeline's |
-| `effort`, `advisor` | Optional. Run them at this [effort, or with this advisor](agents-and-skills.md#effort-and-advisor), in place of the pipeline's. One that an agent's harness does not take is `invalid_argument` |
+| `options` | Optional. How the job's agents run, in place of the pipeline's options, such as `{"harness": "claude", "effort": "high"}`. The keys are `harness`, `model`, and [`effort` and `advisor`](agents-and-skills.md#effort-and-advisor). An option that an agent's harness does not take is `invalid_argument` |
 | `runsOn` | Optional. Runner labels, such as `["macos", "arm64"]`, that a runner must advertise to take the job's runs. They add to the pipeline's `runs_on` |
 | `title` | Optional. The job's title. Without one, the first line of the prompt, or the issue's title |
 | `prompt` or `issueNumber` | The work: what to do, or the issue of the repository to work on. Send exactly one. A job on an issue opens a pull request that ends with `Closes #<issue>`. The forge then links the issue, and closes it when the pull request merges into the default branch |
