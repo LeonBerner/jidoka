@@ -19,6 +19,7 @@ import (
 
 	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/platform/redirect"
 )
 
 const (
@@ -195,10 +196,10 @@ func githubCallbackURL(cfg config.Config) string {
 }
 
 // githubJSON decodes the answer into out only when its status is 200.
-func (s *Server) githubJSON(request *http.Request, accept string, limit int64, out any) (status int, err error) {
+func githubJSON(client *http.Client, request *http.Request, accept string, limit int64, out any) (status int, err error) {
 	request.Header.Set("Accept", accept)
 	request.Header.Set("User-Agent", "tsune")
-	response, err := s.oauthHTTPClient.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return 0, err
 	}
@@ -223,11 +224,13 @@ func (s *Server) githubAccessToken(ctx context.Context, cfg config.Config, code,
 		return "", err
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	client := *s.oauthHTTPClient
+	client.CheckRedirect = redirect.WithinAddress
 	var answer struct {
 		AccessToken string `json:"access_token"`
 		Error       string `json:"error"`
 	}
-	status, err := s.githubJSON(request, "application/json", 64<<10, &answer)
+	status, err := githubJSON(&client, request, "application/json", 64<<10, &answer)
 	if err != nil {
 		return "", err
 	}
@@ -251,7 +254,7 @@ func (s *Server) fetchGitHubOAuthProfile(ctx context.Context, cfg config.Config,
 			return 0, err
 		}
 		request.Header.Set("Authorization", "Bearer "+accessToken)
-		return s.githubJSON(request, "application/vnd.github+json", limit, out)
+		return githubJSON(s.oauthHTTPClient, request, "application/vnd.github+json", limit, out)
 	}
 
 	// The email in GET /user is unverified, so it is ignored.

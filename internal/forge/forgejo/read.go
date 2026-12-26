@@ -2,7 +2,6 @@ package forgejo
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/platform/redirect"
 )
 
 const readHeaderTimeout = 5 * time.Minute
@@ -85,7 +85,7 @@ func (f *Forge) ReadThrough(ctx context.Context, repo forge.RepoRef, read forge.
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, forge.Classify(forge.Transient, fmt.Errorf("reach Forgejo: %w", errors.Unwrap(err)))
+		return nil, forge.Classify(forge.Transient, fmt.Errorf("reach Forgejo: %w", redirect.Cause(err)))
 	}
 	switch status := response.StatusCode; {
 	case status == http.StatusUnauthorized, status == http.StatusForbidden, status >= 500, status >= 300 && status < 400 && status != http.StatusNotModified:

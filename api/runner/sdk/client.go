@@ -78,7 +78,7 @@ func (t *transport) pick(ctx context.Context) (link, error) {
 		return t.poll, nil
 	}
 	_, err := t.stream.session(ctx)
-	if err == nil || t.stream.worked.Load() || rejectedToken(err) || ctx.Err() != nil {
+	if err == nil || t.stream.worked.Load() || rejectedToken(err) || redirected(err) || ctx.Err() != nil {
 		return t.stream, err
 	}
 	if _, polled := t.poll.exchange(ctx, 0); polled != nil {
@@ -219,10 +219,37 @@ type bearer struct {
 	next  http.RoundTripper
 }
 
+// RoundTrip refuses a redirect itself, because http.Client gives back the 307 of a stream without a call of
+// CheckRedirect.
 func (b bearer) RoundTrip(request *http.Request) (*http.Response, error) {
 	request = request.Clone(request.Context())
 	request.Header.Set("Authorization", "Bearer "+b.token)
-	return b.next.RoundTrip(request)
+	response, err := b.next.RoundTrip(request)
+	if err != nil || response.StatusCode/100 != 3 {
+		return response, err
+	}
+	to, err := response.Location()
+	if errors.Is(err, http.ErrNoLocation) {
+		return response, nil
+	}
+	_ = response.Body.Close()
+	const signIn = "a proxy in front of it possibly needs a sign-in"
+	switch {
+	case err != nil:
+		return nil, &redirectError{"it redirects to an address that is not valid, and a runner follows no redirect"}
+	case to.Scheme == request.URL.Scheme && to.Host == request.URL.Host:
+		return nil, &redirectError{"it redirects to another page on the same host, and a runner follows no redirect. Possibly the address of the control plane has a wrong path, or " + signIn}
+	}
+	return nil, &redirectError{fmt.Sprintf("it redirects to %s://%s, and a runner follows no redirect. If your control plane is at that address, give the runner that address. If not, %s", to.Scheme, to.Host, signIn)}
+}
+
+type redirectError struct{ message string }
+
+func (e *redirectError) Error() string { return e.message }
+
+func redirected(err error) bool {
+	_, ok := errors.AsType[*redirectError](err)
+	return ok
 }
 
 type refusal struct{ ack runnerv1.Ack }

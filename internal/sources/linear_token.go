@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/LeonBerner/tsune/internal/platform/redirect"
 )
 
 const LinearTokenEndpoint = "https://api.linear.app/oauth/token"
@@ -71,13 +73,14 @@ func (c *LinearCredentials) fetch(ctx context.Context) (string, error) {
 		return "", err
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	client := c.Client
-	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
+	client := http.Client{Timeout: 30 * time.Second}
+	if c.Client != nil {
+		client = *c.Client
 	}
+	client.CheckRedirect = redirect.WithinAddress
 	response, err := client.Do(request)
 	if err != nil {
-		return "", fmt.Errorf("linear: get an access token: %w", err)
+		return "", fmt.Errorf("linear: get an access token: %w", redirect.Cause(err))
 	}
 	defer response.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))

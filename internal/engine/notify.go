@@ -14,6 +14,7 @@ import (
 
 	"github.com/LeonBerner/tsune/internal/jobs"
 	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/platform/redirect"
 )
 
 const defaultNotifyTimeout = 10 * time.Second
@@ -109,13 +110,13 @@ func (e *Engine) sendWebhook(ctx context.Context, row record.Delivery) error {
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(payload))
 	if err != nil {
-		return redactURLError(err)
+		return redirect.Cause(err)
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Idempotency-Key", row.Key)
-	response, err := e.webhookClient().Do(request)
+	response, err := webhookClient().Do(request)
 	if err != nil {
-		return redactURLError(err)
+		return redirect.Cause(err)
 	}
 	defer response.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
@@ -125,17 +126,39 @@ func (e *Engine) sendWebhook(ctx context.Context, row record.Delivery) error {
 	return nil
 }
 
-func (e *Engine) webhookClient() *http.Client {
-	if e.WebhookClient != nil {
-		return e.WebhookClient
-	}
-	return &http.Client{Timeout: defaultNotifyTimeout}
+func webhookClient() *http.Client {
+	return &http.Client{Timeout: defaultNotifyTimeout, Transport: onePost{}, CheckRedirect: redirect.WithinAddress}
 }
 
-func redactURLError(err error) error {
-	var urlErr *url.Error
-	if errors.As(err, &urlErr) && urlErr.Err != nil {
-		return fmt.Errorf("%s: %w", urlErr.Op, urlErr.Err)
+// onePost ends a post whose receiver answers 301, 302 or 303. Such a receiver possibly took the message, so
+// it gets no second post, and http.Client would go on with a GET.
+type onePost struct{}
+
+func (onePost) RoundTrip(request *http.Request) (*http.Response, error) {
+	response, err := http.DefaultTransport.RoundTrip(request)
+	if err != nil {
+		return nil, err
 	}
-	return err
+	switch response.StatusCode {
+	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther:
+	default:
+		return response, nil
+	}
+	_ = response.Body.Close()
+	refused := &redirectedPost{status: response.StatusCode, to: "an address that is not valid"}
+	if to, err := response.Location(); err == nil {
+		refused.to = to.Scheme + "://" + to.Host
+	} else if errors.Is(err, http.ErrNoLocation) {
+		refused.to = "no address"
+	}
+	return nil, refused
+}
+
+type redirectedPost struct {
+	status int
+	to     string
+}
+
+func (r *redirectedPost) Error() string {
+	return fmt.Sprintf("the receiver answered %d, a redirect to %s. It possibly took the message, so Tsune does not send it again. Set notify.webhook to the final address", r.status, r.to)
 }

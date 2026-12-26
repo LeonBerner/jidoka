@@ -41,6 +41,8 @@ The control plane and its runners ship together. The protocol has no version neg
   A server or a proxy that speaks only HTTP/1.1 refuses the stream.
 - `Exchange` and `RefreshToken` work over HTTP/1.1 and HTTP/2.
 - Errors are Connect errors. A runner reads the code, not the HTTP status.
+- A runner follows no redirect, because its token is only for the address that it was given. It tries that
+  address again as [Reconnecting](#reconnecting) says.
 - The control plane answers 421 when the URL names
   [a host that it does not answer to](runners.md#the-address-of-the-control-plane). It answers 403 to
   a call with the `Origin` or the `Sec-Fetch-Site` of another origin. A runner sends neither header.
@@ -406,7 +408,8 @@ stops the run, then still sends `events` and `completion`.
 ## The fallback
 
 A runner uses `Exchange` when `Connect` fails and `Exchange` succeeds. That happens behind a proxy
-that speaks only HTTP/1.1. The runner logs one line when it falls back.
+that speaks only HTTP/1.1. The runner logs one line when it falls back. It does not fall back when
+`Connect` gets a redirect.
 
 | `ExchangeRequest` field | Type | Meaning |
 | --- | --- | --- |

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/platform/redirect"
 )
 
 // pageSize is how many items Tsune asks for in one page: Forgejo's default
@@ -32,7 +33,7 @@ type client struct {
 }
 
 func newClient(api, token string) *client {
-	return &client{api: strings.TrimRight(api, "/"), token: token, http: &http.Client{Timeout: requestTimeout}}
+	return &client{api: strings.TrimRight(api, "/"), token: token, http: &http.Client{Timeout: requestTimeout, CheckRedirect: redirect.WithinAddress}}
 }
 
 type apiError struct {
@@ -99,7 +100,11 @@ func (c *client) sendWith(ctx context.Context, method, path string, query url.Va
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, forge.Classify(forge.Transient, fmt.Errorf("reach Forgejo: %w", err))
+		cause := redirect.Cause(err)
+		if errors.Is(cause, redirect.ErrMethodChanges) {
+			return nil, forge.Classify(forge.Permanent, fmt.Errorf("send the %s to Forgejo: %w. The repository possibly has a new name, or a proxy in front of Forgejo needs a sign-in", method, cause))
+		}
+		return nil, forge.Classify(forge.Transient, fmt.Errorf("reach Forgejo: %w", cause))
 	}
 	defer response.Body.Close()
 	answer, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))

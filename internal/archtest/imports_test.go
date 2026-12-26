@@ -19,6 +19,7 @@ var shared = []string{
 	"internal/ship",
 	"internal/database/dsn",
 	"internal/platform/mask",
+	"internal/platform/redirect",
 	"internal/step/contract",
 	"internal/strictyaml",
 }

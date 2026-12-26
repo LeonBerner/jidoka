@@ -555,6 +555,10 @@ needs a person on a pull request, or fails. The post has these fields:
 - `job_id`, `title`, `repo`, `state` and `created_by`.
 - `url`, when `server.public_url` is set.
 
+Tsune follows no redirect to another address. So `notify.webhook` must be the final address, such as the one
+with `https`. If the receiver answers a post with 301, 302 or 303, Tsune sends that post only once, because the
+receiver possibly took it.
+
 A gate alert includes the pipeline's static `gate.message` and the job URL. Tsune never sends
 `gate.details`, prompts or agent output.
 
