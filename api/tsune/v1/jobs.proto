@@ -516,13 +516,16 @@ message ListJobsRequest {
   string source = 2;
   // states keeps the jobs in any of these states.
   repeated JobState states = 3;
+  // sort orders the list view. The other views have an order of their own.
   JobSort sort = 4;
   // view says how to shape the answer.
   JobListView view = 5;
   // limit is the page size of the list view and the inbox view. It is from 1 to
   // 200, and 200 when it is 0.
   int32 limit = 6;
-  // offset is how many matching jobs the list view and the inbox view skip.
+  // offset is how many matching jobs the list view and the inbox view skip. The
+  // jobs can change between two pages. So drop each ID that you already have,
+  // and read again from the start after a change.
   int32 offset = 7;
   // done_limit is how many ended jobs the board view shows. It is from 1 to
   // 200, and 20 when it is 0.

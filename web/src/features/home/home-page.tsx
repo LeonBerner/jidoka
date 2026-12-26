@@ -21,7 +21,7 @@ import { useJobDetails } from "@/api/use-job-details";
 const noProblems: SetupCheck[] = [];
 
 type HomePageProps = {
-  inbox: { items: InboxItem[]; loaded: boolean; error: string; retrying: boolean };
+  inbox: { items: InboxItem[]; loaded: boolean; error: string; retrying: boolean; more?: boolean };
   fleet: { runners: Runner[]; loaded: boolean; error: string };
   setup?: SetupCheck[];
   role?: UserRole;
@@ -44,14 +44,14 @@ export function HomePage({ inbox, fleet, setup = noProblems, role = UserRole.ADM
     <header className="flex flex-col gap-1">
       <p className="text-xs text-text-tertiary">{new Date(now).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
       <h1 className="text-lg font-medium text-balance">
-        {inbox.loaded && lineLoaded ? headline(jobs.needsYou.length, onTheLine.total, jobs.setup.length) : error ? "Home" : <><span className="sr-only">Home</span><Skeleton shape="title" className="w-2/3" /></>}
+        {inbox.loaded && lineLoaded ? headline(jobs.needsYou.length, onTheLine.total, jobs.setup.length, inbox.more) : error ? "Home" : <><span className="sr-only">Home</span><Skeleton shape="title" className="w-2/3" /></>}
       </h1>
     </header>
     {error && <ErrorBanner message={error} onRetry={() => { onRefresh?.(); if (lineError) line.refetch(); }} retrying={inbox.retrying || (line.isError && line.isFetching)} />}
     <div className="grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex min-w-0 flex-col gap-8">
         {role !== UserRole.VIEWER && <Composer isAdmin={role === UserRole.ADMIN} />}
-        {!inbox.error && <NeedsYou rows={needsYou} loaded={inbox.loaded} role={role} now={now} />}
+        {!inbox.error && <NeedsYou rows={needsYou} loaded={inbox.loaded} more={inbox.more} role={role} now={now} />}
         {!lineError && <OnTheLine section={onTheLine} loaded={lineLoaded} now={now} />}
         {!lineError && <ShippedToday section={shippedToday} loaded={lineLoaded} now={now} />}
       </div>

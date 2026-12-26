@@ -1285,13 +1285,16 @@ type ListJobsRequest struct {
 	Source string `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
 	// states keeps the jobs in any of these states.
 	States []JobState `protobuf:"varint,3,rep,packed,name=states,proto3,enum=tsune.v1.JobState" json:"states,omitempty"`
-	Sort   JobSort    `protobuf:"varint,4,opt,name=sort,proto3,enum=tsune.v1.JobSort" json:"sort,omitempty"`
+	// sort orders the list view. The other views have an order of their own.
+	Sort JobSort `protobuf:"varint,4,opt,name=sort,proto3,enum=tsune.v1.JobSort" json:"sort,omitempty"`
 	// view says how to shape the answer.
 	View JobListView `protobuf:"varint,5,opt,name=view,proto3,enum=tsune.v1.JobListView" json:"view,omitempty"`
 	// limit is the page size of the list view and the inbox view. It is from 1 to
 	// 200, and 200 when it is 0.
 	Limit int32 `protobuf:"varint,6,opt,name=limit,proto3" json:"limit,omitempty"`
-	// offset is how many matching jobs the list view and the inbox view skip.
+	// offset is how many matching jobs the list view and the inbox view skip. The
+	// jobs can change between two pages. So drop each ID that you already have,
+	// and read again from the start after a change.
 	Offset int32 `protobuf:"varint,7,opt,name=offset,proto3" json:"offset,omitempty"`
 	// done_limit is how many ended jobs the board view shows. It is from 1 to
 	// 200, and 20 when it is 0.

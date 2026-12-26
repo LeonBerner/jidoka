@@ -251,6 +251,8 @@ export type ListJobsRequest = Message<"tsune.v1.ListJobsRequest"> & {
   states: JobState[];
 
   /**
+   * sort orders the list view. The other views have an order of their own.
+   *
    * @generated from field: tsune.v1.JobSort sort = 4;
    */
   sort: JobSort;
@@ -271,7 +273,9 @@ export type ListJobsRequest = Message<"tsune.v1.ListJobsRequest"> & {
   limit: number;
 
   /**
-   * offset is how many matching jobs the list view and the inbox view skip.
+   * offset is how many matching jobs the list view and the inbox view skip. The
+   * jobs can change between two pages. So drop each ID that you already have,
+   * and read again from the start after a change.
    *
    * @generated from field: int32 offset = 7;
    */

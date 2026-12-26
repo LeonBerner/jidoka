@@ -157,16 +157,16 @@ export function automationName(prompt: string, limit = 40): string {
   return name || (words[0] ?? "").slice(0, limit);
 }
 
-export function headline(needsYou: number, onTheLine: number, setup = 0): string {
+export function headline(needsYou: number, onTheLine: number, setup = 0, more = false): string {
   const jobs = (count: number) => `${count} ${count === 1 ? "job" : "jobs"}`;
   const problems = (count: number) => `${count} setup ${count === 1 ? "problem" : "problems"}`;
-  if (!needsYou && !setup) return `${onTheLine ? jobs(onTheLine) : "No jobs"} on the line, none need you`;
+  if (!needsYou && !setup) return `${onTheLine ? jobs(onTheLine) : "No jobs"} on the line${more ? "" : ", none need you"}`;
   const waiting = [needsYou && jobs(needsYou), setup && problems(setup)].filter(Boolean).join(" and ");
   const are = onTheLine === 1 ? "is" : "are";
   const line = needsYou
     ? (onTheLine ? `${onTheLine} ${are} on the line` : "none are on the line")
     : `${onTheLine ? jobs(onTheLine) : "no jobs"} ${are} on the line`;
-  return `${waiting} ${needsYou + setup === 1 ? "needs" : "need"} you, ${line}`;
+  return `${more && needsYou ? "At least " : ""}${waiting} ${needsYou + setup === 1 ? "needs" : "need"} you, ${line}`;
 }
 
 export type FleetFigures = { busy: number; total: number; notResponding: string[] };

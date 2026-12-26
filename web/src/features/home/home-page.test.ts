@@ -114,6 +114,23 @@ test("with nothing waiting the inbox says what belongs there", async () => {
   expect(homeLink().querySelector("[data-inbox-count]")).toBe(null);
 });
 
+test("Home says that the inbox has more jobs than it shows, and links to Jobs", async () => {
+  serve().on(JobService.method.listJobs, ({ view }) => listJobs({ jobs: [gateJob], hasMore: view === JobListView.INBOX }));
+  await openApp("#/home");
+  await eventually(() => query("[data-inbox-more]"));
+  expect(document.querySelector(gateRow())).not.toBe(null);
+  expect(query("[data-inbox-more]").textContent).toBe("More jobs can need you than Home shows. To find the rest, open Jobs and choose a project.");
+  expect(query("[data-inbox-more] a").getAttribute("href")).toBe("#/jobs");
+  expect(query("h1").textContent).toMatch(/^At least 1 job needs you/);
+});
+
+test("Home does not say that nothing waits on me when the inbox has more jobs than it shows", async () => {
+  serve().on(JobService.method.listJobs, ({ view }) => listJobs({ jobs: [], hasMore: view === JobListView.INBOX }));
+  await openApp("#/home");
+  await eventually(() => query("[data-inbox-more]"));
+  expect(document.body.textContent).not.toMatch(/Nothing waits on you|none need you/);
+});
+
 test("a new install's Home lists each setup problem with the page that fixes it, and the nav counts them", async () => {
   serve("empty");
   await openApp("#/");

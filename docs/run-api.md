@@ -718,9 +718,21 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | `source` | Only jobs from this source, such as `"linear"`, `"api"` or `"schedule"` |
 | `states` | Only jobs in these states |
 | `idPrefix` | Only jobs with an ID that starts with this text: `j_` and at least 4 characters from `0-9` and `a-f`. `counts` and `sources` ignore it. If no job matches and a forge does not answer about a repository for now, the error is `unavailable`. A repository that is gone from the forge does not cause this error |
-| `sort` | `JOB_SORT_UPDATED` puts the job that changed last first |
-| `limit`, `offset` | A page of the list. `limit` is at most 200 |
-| `view` | `JOB_LIST_VIEW_BOARD` answers with every active job, and the most recent ended ones, as the web app's Jobs list does |
+| `sort` | `JOB_SORT_UPDATED` puts the job that changed last first. The board and the inbox ignore it, because they have an order of their own |
+| `limit`, `offset` | A page of the list or of the inbox. `limit` is at most 200 |
+| `view` | `JOB_LIST_VIEW_BOARD` answers with every active job, and the most recent ended ones, as the web app's Jobs list does. `JOB_LIST_VIEW_INBOX` answers with [the inbox](#the-inbox) |
+
+### The inbox
+
+The view `JOB_LIST_VIEW_INBOX` has each job in `JOB_GROUP_NEEDS_PERSON`, and each job that failed in the last
+7 days. The 7 days start at the last change of the job. The jobs that need a person come first, and the
+one that waits longest is on top. After them come the failed jobs, the newest failure first.
+
+- The answer has the failures of everybody in the repositories that you can read. The web app shows a failure only to the person that it waits on.
+- `total` is the size of the inbox, and `hasMore` says that more jobs follow the page.
+- The inbox can change between two pages, so a job can come twice or be missing. Drop each ID that you
+  already have, and read again from the start after a change.
+- The other filters keep fewer jobs in the inbox. `counts` and `sources` are the same as without a view.
 
 ## Job states
 

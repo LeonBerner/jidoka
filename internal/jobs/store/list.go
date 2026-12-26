@@ -1,11 +1,13 @@
 package jobstore
 
 import (
+	"cmp"
 	"context"
-	"errors"
 	"maps"
 	"slices"
+	"strings"
 
+	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/LeonBerner/tsune/internal/jobs"
 	"github.com/LeonBerner/tsune/internal/jobs/record"
 	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
@@ -87,20 +89,17 @@ func jobSummary(ctx context.Context, q queries, m match) (record.FilterCounts, [
 	return counts, sources, nil
 }
 
-// ListJobsPage lists and counts only jobs in the readable repositories.
-func (s *Store) ListJobsPage(ctx context.Context, filter record.JobFilter, readable jobs.Repos) (record.JobPage, error) {
-	limit := filter.Limit
+func pageBounds(filter record.JobFilter) (limit, offset int) {
+	limit = filter.Limit
 	if limit <= 0 {
 		limit = record.DefaultJobLimit
 	}
-	if limit > record.MaxJobLimit {
-		limit = record.MaxJobLimit
-	}
-	offset := filter.Offset
-	if offset < 0 {
-		offset = 0
-	}
+	return min(limit, record.MaxJobLimit), max(filter.Offset, 0)
+}
 
+// ListJobsPage lists and counts only jobs in the readable repositories.
+func (s *Store) ListJobsPage(ctx context.Context, filter record.JobFilter, readable jobs.Repos) (record.JobPage, error) {
+	limit, offset := pageBounds(filter)
 	var page record.JobPage
 	err := s.inTxReadOnly(ctx, func(tx transaction) error {
 		// The runs are read in the same snapshot as the jobs, so the
@@ -212,10 +211,50 @@ func (s *Store) ListBoardJobs(ctx context.Context, filter record.JobFilter, read
 	return page, nil
 }
 
-// ListInboxJobs returns the jobs in the inbox at the time of the store's clock. All of them, and every
-// count, are in the readable repositories.
+// ListInboxJobs returns a page of the jobs in the inbox at the time of the store's clock. All of them,
+// and every count, are in the readable repositories.
 func (s *Store) ListInboxJobs(ctx context.Context, filter record.JobFilter, readable jobs.Repos) (record.JobPage, error) {
-	return record.JobPage{}, errors.New("the inbox is not written yet")
+	limit, offset := pageBounds(filter)
+	now := s.now()
+	var page record.JobPage
+	err := s.inTxReadOnly(ctx, func(tx transaction) error {
+		running, err := runningJobIDs(ctx, tx)
+		if err != nil {
+			return err
+		}
+		m := newMatch(filter, readable, running)
+		inbox, err := toJobs(tx.ListInboxCandidates(ctx, sqlitedb.ListInboxCandidatesParams{
+			FailedSince: database.Stamp(now.Add(-jobs.FailedInInbox)), States: m.states, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, IDPrefix: m.idPrefix,
+		}))
+		if err != nil {
+			return err
+		}
+		inbox = slices.DeleteFunc(inbox, func(job record.Job) bool { return !job.InInbox(ship.StoredWatchWaits(job.Shipping), now) })
+		slices.SortFunc(inbox, func(one, other record.Job) int {
+			return cmp.Or(jobs.CompareInInbox(one.Job, other.Job), strings.Compare(one.ID, other.ID))
+		})
+
+		counts, sources, err := jobSummary(ctx, tx, m)
+		if err != nil {
+			return err
+		}
+		start := min(offset, len(inbox))
+		end := min(start+limit, len(inbox))
+		page = record.JobPage{
+			Jobs:    inbox[start:end],
+			Total:   len(inbox),
+			Limit:   limit,
+			Offset:  offset,
+			HasMore: end < len(inbox),
+			Counts:  counts,
+			Sources: sources,
+		}
+		return nil
+	})
+	if err != nil {
+		return record.JobPage{}, err
+	}
+	return page, nil
 }
 
 // ListJobs lists jobs of every repository, whoever may read them.

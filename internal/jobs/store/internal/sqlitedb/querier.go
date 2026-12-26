@@ -115,6 +115,8 @@ type Querier interface {
 	// The pipelines are a JSON array of names. Eval jobs are left out.
 	ListFinishedJobsOf(ctx context.Context, arg ListFinishedJobsOfParams) ([]string, error)
 	ListForks(ctx context.Context, forkOf string) ([]Job, error)
+	// The jobs that perhaps need a person, and the jobs that failed since a time. Job.InInbox decides.
+	ListInboxCandidates(ctx context.Context, arg ListInboxCandidatesParams) ([]Job, error)
 	// The job IDs are a JSON array. A run that measured no change is left out.
 	ListJobChanges(ctx context.Context, jobIds string) ([]ListJobChangesRow, error)
 	ListJobEntries(ctx context.Context, jobID string) ([]JobEntry, error)

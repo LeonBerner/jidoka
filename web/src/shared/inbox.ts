@@ -1,17 +1,11 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { UserRole, type GetMeResponse } from "@/gen/tsune/v1/identity_pb";
-import { JobSort, JobState, type Job, type ListJobsRequestSchema } from "@/gen/tsune/v1/jobs_pb";
+import { JobListView, JobState, type Job, type ListJobsRequestSchema } from "@/gen/tsune/v1/jobs_pb";
 import { groupOf } from "./jobs";
 import { timestampMillis } from "./timestamp";
 
-export const inboxRequest: MessageInitShape<typeof ListJobsRequestSchema> = {
-  states: [JobState.WAITING, JobState.PR_READY, JobState.FAILED],
-  sort: JobSort.UPDATED,
-  limit: 100,
-};
-
-export const failedWindowMillis = 7 * 24 * 60 * 60 * 1000;
+export const inboxRequest: MessageInitShape<typeof ListJobsRequestSchema> = { view: JobListView.INBOX };
 
 export function canDecideGates(role: UserRole | undefined): boolean {
   return role !== UserRole.VIEWER;
@@ -32,13 +26,13 @@ function byAutomation(job: Job): boolean {
   return job.source === "schedule" || job.source === "trigger";
 }
 
-export function inboxItems(list: Job[] = [], { me, role, now = Date.now() }: { me?: Me; role?: UserRole; now?: number } = {}): InboxItem[] {
+export function inboxItems(list: Job[] = [], { me, role }: { me?: Me; role?: UserRole } = {}): InboxItem[] {
   const handle = viewerHandle(me);
   const decides = canDecideGates(role);
   const asks = decides ? list.filter(job => groupOf(job) === "needs_person") : [];
   const gates: InboxItem[] = asks.filter(job => job.state === JobState.WAITING).map(job => ({ kind: "gate", job, since: job.gate?.waitingSince ?? job.updatedAt }));
   const holds: InboxItem[] = asks.filter(job => job.state === JobState.PR_READY).map(job => ({ kind: "hold", job, since: job.pullRequest?.stateChangedAt ?? job.updatedAt }));
-  const failures = list.filter(job => job.state === JobState.FAILED && now - timestampMillis(job.updatedAt) <= failedWindowMillis);
+  const failures = list.filter(job => job.state === JobState.FAILED);
   const pushes: InboxItem[] = decides
     ? failures.filter(job => job.heldPush).map(job => ({ kind: "push", job, since: job.updatedAt }))
     : [];

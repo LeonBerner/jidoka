@@ -160,6 +160,12 @@ test("the headline counts the jobs and setup problems that need the person, and 
   expect(headline(2, 4, 1)).toBe("2 jobs and 1 setup problem need you, 4 are on the line");
 });
 
+test("with more in the inbox than Home shows, the headline does not claim to know how many jobs need the person", () => {
+  expect(headline(200, 4, 0, true)).toBe("At least 200 jobs need you, 4 are on the line");
+  expect(headline(0, 4, 0, true)).toBe("4 jobs on the line");
+  expect(headline(0, 4, 1, true)).toBe("1 setup problem needs you, 4 jobs are on the line");
+});
+
 test("the fleet says how many runners hold a job, of how many, and which stopped answering", () => {
   const seen = new Date(now - 5_000).toISOString();
   const runners = [

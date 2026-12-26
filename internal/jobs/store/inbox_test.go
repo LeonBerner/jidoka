@@ -2,6 +2,7 @@ package jobstore
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/LeonBerner/tsune/internal/jobs"
 	"github.com/LeonBerner/tsune/internal/jobs/jobstest"
 	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/ship"
 )
 
 const day = 24 * time.Hour
@@ -251,4 +253,46 @@ func TestAVeryLargeInboxComesInPagesAndSaysThatThereIsMore(t *testing.T) {
 	if page, names := store.inbox(t, record.JobFilter{Offset: 1000}, jobs.EveryRepo()); len(names) != 0 || page.Total != len(want) || page.HasMore {
 		t.Errorf("a page after the end: %d jobs, total=%d has_more=%v, want none of %d", len(names), page.Total, page.HasMore, len(want))
 	}
+}
+
+func TestTheIDOrdersTheJobsOfTheInboxThatHaveTheSameTime(t *testing.T) {
+	store := openInbox(t)
+	var gates, failures []string
+	for i := range 8 {
+		gates = append(gates, store.add(t, fmt.Sprint("gate ", i), time.Hour, moveTo(jobs.Waiting)).ID)
+		failures = append(failures, store.add(t, fmt.Sprint("failed ", i), time.Hour, moveTo(jobs.Failed)).ID)
+	}
+	slices.Sort(gates)
+	slices.Sort(failures)
+	page, _ := store.inbox(t, record.JobFilter{}, jobs.EveryRepo())
+	ids := make([]string, 0, len(page.Jobs))
+	for _, job := range page.Jobs {
+		ids = append(ids, job.ID)
+	}
+	requireNames(t, "the inbox", ids, slices.Concat(gates, failures))
+}
+
+func TestTheInboxReadsEachStateThatTheRuleLetsIn(t *testing.T) {
+	store := openInbox(t)
+	want := map[string]bool{}
+	for i, state := range jobs.States {
+		events := map[string]jobs.Event{"": moveTo(state)}
+		if state == jobs.PRReady {
+			events = map[string]jobs.Event{", for a person": review(i+1, ""), ", for its checks": review(i+1, `{"head":"abc"}`)}
+		}
+		for what, event := range events {
+			for _, ago := range []time.Duration{time.Hour, 8 * day} {
+				job := store.add(t, fmt.Sprintf("%s%s, %s ago", state, what, ago), ago, event)
+				if job.State != state {
+					t.Fatalf("the job is %s, want %s", job.State, state)
+				}
+				if job.InInbox(ship.StoredWatchWaits(job.Shipping), store.now) {
+					want[store.names[job.ID]] = true
+				}
+			}
+		}
+	}
+	_, names := store.inbox(t, record.JobFilter{}, jobs.EveryRepo())
+	slices.Sort(names)
+	requireNames(t, "the inbox", names, slices.Sorted(maps.Keys(want)))
 }

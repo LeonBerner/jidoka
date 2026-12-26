@@ -107,6 +107,16 @@ WHERE state NOT IN ('working', 'waiting', 'pr_ready')
   AND (CAST(sqlc.arg(id_prefix) AS TEXT) = '' OR substr(id, 1, length(CAST(sqlc.arg(id_prefix) AS TEXT))) = CAST(sqlc.arg(id_prefix) AS TEXT))
 ORDER BY updated_at DESC, id DESC LIMIT CAST(sqlc.arg(page_limit) AS BIGINT);
 
+-- name: ListInboxCandidates :many
+-- The jobs that perhaps need a person, and the jobs that failed since a time. Job.InInbox decides.
+SELECT * FROM jobs
+WHERE (state IN ('waiting', 'pr_ready') OR (state = 'failed' AND updated_at >= CAST(sqlc.arg(failed_since) AS TEXT)))
+  AND (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
+    OR state IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))))
+  AND (CAST(sqlc.arg(every_repo) AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(sqlc.arg(repos) AS TEXT))))
+  AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
+  AND (CAST(sqlc.arg(id_prefix) AS TEXT) = '' OR substr(id, 1, length(CAST(sqlc.arg(id_prefix) AS TEXT))) = CAST(sqlc.arg(id_prefix) AS TEXT));
+
 -- name: CountJobsByState :many
 -- The running jobs are a JSON array of IDs. The repos are a JSON array, which
 -- counts unless every_repo is 1. An empty origin matches all.
