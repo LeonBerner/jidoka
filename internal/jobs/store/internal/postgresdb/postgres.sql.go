@@ -7,6 +7,7 @@ package postgresdb
 
 import (
 	"context"
+	"database/sql"
 
 	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
 )
@@ -1226,6 +1227,43 @@ func (q *Queries) ListPRJobs(ctx context.Context, arg ListPRJobsParams) ([]Job, 
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listShippingInState = `-- name: ListShippingInState :many
+SELECT shipping FROM jobs
+WHERE state = $1 AND (CAST($2 AS BIGINT) = 1 OR repo IN (SELECT jsonb_array_elements_text(CAST(CAST($3 AS TEXT) AS JSONB)))) AND (CAST($4 AS TEXT) = '' OR origin = $4)
+`
+
+type ListShippingInStateParams = sqlitedb.ListShippingInStateParams
+
+// The repos are a JSON array, which counts unless every_repo is 1. An empty
+// origin matches all.
+func (q *Queries) ListShippingInState(ctx context.Context, arg ListShippingInStateParams) ([]sql.NullString, error) {
+	rows, err := q.db.QueryContext(ctx, listShippingInState,
+		arg.State,
+		arg.EveryRepo,
+		arg.Repos,
+		arg.Origin,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []sql.NullString
+	for rows.Next() {
+		var shipping sql.NullString
+		if err := rows.Scan(&shipping); err != nil {
+			return nil, err
+		}
+		items = append(items, shipping)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

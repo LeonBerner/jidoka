@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"encoding/json"
 	"strings"
 
 	"github.com/LeonBerner/tsune/internal/jobs"
@@ -9,21 +8,9 @@ import (
 	"github.com/LeonBerner/tsune/internal/ship"
 )
 
-// A JSON-encoded ship.Watch with an empty or absent hold means Tsune will
-// merge once checks pass, rather than hold the pull request for a person.
+// WaitsForChecks says that Tsune will merge the pull request of a job once its checks pass.
 func WaitsForChecks(job record.Job) bool {
-	if job.State != jobs.PRReady {
-		return false
-	}
-	raw := strings.TrimSpace(job.Shipping)
-	if raw == "" || raw[0] != '{' {
-		return false
-	}
-	var watch ship.Watch
-	if err := json.Unmarshal([]byte(raw), &watch); err != nil {
-		return false
-	}
-	return watch.Hold == ""
+	return job.State == jobs.PRReady && ship.StoredWatchWaits(job.Shipping)
 }
 
 // HoldOf is why Tsune left the pull request of a job to a person.

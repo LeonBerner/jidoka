@@ -9,7 +9,7 @@ import type { AndonState } from "@/components/ui/status";
 import { durationMillis, timestampMillis } from "@/shared/timestamp";
 import { formatMillis, formatPercent, formatSpend, formatTokens, formatUSD } from "@/shared/stats";
 import type { InboxItem } from "@/shared/inbox";
-import { failureReason, formatDuration, jobState } from "@/shared/jobs";
+import { failureReason, formatDuration, groupOf } from "@/shared/jobs";
 import { stepAndon } from "@/components/job-states";
 import type { Harnesses } from "@/shared/harnesses";
 import { waitLine } from "@/shared/wait";
@@ -37,8 +37,9 @@ const lineOrder: LineState[] = ["running", "waiting_for_ci", "queued"];
 export type HomeJobs = { setup: SetupCheck[]; needsYou: InboxItem[]; onTheLine: Section<{ job: Job; state: LineState }>; shippedToday: Section<Job> };
 
 function lineState(job: Job): LineState | undefined {
-  const state = jobState(job);
-  return lineOrder.find(name => name === state);
+  if (groupOf(job) !== "on_the_line") return undefined;
+  if (job.state === JobState.RUNNING) return "running";
+  return job.state === JobState.QUEUED ? "queued" : "waiting_for_ci";
 }
 
 function shippedAt(job: Job): Timestamp | undefined {

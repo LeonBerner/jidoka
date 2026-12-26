@@ -12,5 +12,19 @@ const (
 
 // GroupOf is the group of a job in state. Only a job with a pull request can wait for checks.
 func GroupOf(state State, waitsForChecks bool) Group {
-	return ""
+	switch state {
+	case Waiting:
+		return GroupNeedsPerson
+	case PRReady:
+		if waitsForChecks {
+			return GroupWorking
+		}
+		return GroupNeedsPerson
+	case Working:
+		return GroupWorking
+	case Done, Cancelled:
+		return GroupEnded
+	default:
+		return GroupFailed
+	}
 }

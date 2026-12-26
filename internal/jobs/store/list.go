@@ -8,6 +8,7 @@ import (
 	"github.com/LeonBerner/tsune/internal/jobs"
 	"github.com/LeonBerner/tsune/internal/jobs/record"
 	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/ship"
 )
 
 const maxListedJobs = record.DefaultJobLimit
@@ -52,16 +53,24 @@ func jobSummary(ctx context.Context, q queries, m match) (record.FilterCounts, [
 			counts.Queued += n - running
 		case jobs.Waiting:
 			counts.Waiting += n
-			counts.NeedsPerson += n
-		case jobs.PRReady:
-			counts.Done += n
-			counts.NeedsPerson += n
-		case jobs.Done:
+		case jobs.PRReady, jobs.Done:
 			counts.Done += n
 		case jobs.Cancelled:
 			counts.Cancelled += n
 		default:
 			counts.Failed += n
+		}
+		if state := jobs.State(found.State); state != jobs.PRReady && jobs.GroupOf(state, false) == jobs.GroupNeedsPerson {
+			counts.NeedsPerson += n
+		}
+	}
+	watches, err := q.ListShippingInState(ctx, sqlitedb.ListShippingInStateParams{State: string(jobs.PRReady), EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin})
+	if err != nil {
+		return counts, nil, err
+	}
+	for _, watch := range watches {
+		if jobs.GroupOf(jobs.PRReady, ship.StoredWatchWaits(watch.String)) == jobs.GroupNeedsPerson {
+			counts.NeedsPerson++
 		}
 	}
 

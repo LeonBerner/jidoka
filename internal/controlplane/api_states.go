@@ -55,7 +55,12 @@ func jobStateOf(state jobs.State, running bool) tsunev1.JobState {
 	return jobStates.value(name, tsunev1.JobState_JOB_STATE_FAILED)
 }
 
-var jobGroups = names[jobs.Group, tsunev1.JobGroup]{}
+var jobGroups = names[jobs.Group, tsunev1.JobGroup]{
+	{jobs.GroupNeedsPerson, tsunev1.JobGroup_JOB_GROUP_NEEDS_PERSON},
+	{jobs.GroupFailed, tsunev1.JobGroup_JOB_GROUP_FAILED},
+	{jobs.GroupWorking, tsunev1.JobGroup_JOB_GROUP_WORKING},
+	{jobs.GroupEnded, tsunev1.JobGroup_JOB_GROUP_ENDED},
+}
 
 var runStates = names[runs.State, tsunev1.RunState]{
 	{runs.Queued, tsunev1.RunState_RUN_STATE_QUEUED},

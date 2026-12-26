@@ -159,6 +159,9 @@ type Querier interface {
 	ListRunStages(ctx context.Context, run string) ([]ListRunStagesRow, error)
 	ListRunning(ctx context.Context, status string) ([]ListRunningRow, error)
 	ListRunningJobs(ctx context.Context, status string) ([]string, error)
+	// The repos are a JSON array, which counts unless every_repo is 1. An empty
+	// origin matches all.
+	ListShippingInState(ctx context.Context, arg ListShippingInStateParams) ([]sql.NullString, error)
 	ListSnapshotsInUse(ctx context.Context, arg ListSnapshotsInUseParams) ([]string, error)
 	ListSourceOutbox(ctx context.Context, arg ListSourceOutboxParams) ([]Outbox, error)
 	// What the runs of each job that ended at or after a time spent, for a daily budget.
