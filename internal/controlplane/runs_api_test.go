@@ -467,3 +467,14 @@ func TestGetRunOutputCutsAnEventPastItsLimit(t *testing.T) {
 		})
 	}
 }
+
+func TestGetRunOutputHasNoMoreAfterALongEventThatNothingPrintedFollows(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	runner, run := startsARun(t, p)
+	sendEvents(t, runner, run, outputEvent(1, "stdout", strings.Repeat("a\xff", defaultPage/2)), lifecycleEvent(2, "run.completed"))
+
+	page, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run})
+	if err != nil || page.Output != strings.Repeat("a\uFFFD", defaultPage/2) || page.HasMore || page.Truncated || page.NextCursor != 2 {
+		t.Fatalf("%d bytes to cursor %d, truncated = %v, has_more = %v, err = %v", len(page.GetOutput()), page.GetNextCursor(), page.GetTruncated(), page.GetHasMore(), err)
+	}
+}

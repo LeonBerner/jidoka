@@ -238,8 +238,9 @@ type GetRunOutputRequest struct {
 	// after_cursor is the next_cursor of the previous page. It is 0 to read from
 	// the start.
 	AfterCursor int64 `protobuf:"varint,3,opt,name=after_cursor,json=afterCursor,proto3" json:"after_cursor,omitempty"`
-	// max_bytes is the most output to return. It is from 1 to 131072, and 32768
-	// when it is 0.
+	// max_bytes is the most output to return, from 1 to 131072. When it is 0, a
+	// page takes no further event that would put it over 32768 bytes. But it
+	// gives its first event whole, up to 131072 bytes.
 	MaxBytes      int32 `protobuf:"varint,4,opt,name=max_bytes,json=maxBytes,proto3" json:"max_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -307,17 +308,20 @@ func (x *GetRunOutputRequest) GetMaxBytes() int32 {
 type GetRunOutputResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	RunState RunState               `protobuf:"varint,1,opt,name=run_state,json=runState,proto3,enum=tsune.v1.RunState" json:"run_state,omitempty"`
-	// output is the text the run printed in this page, in order.
+	// output is the text the run printed in this page, in order. U+FFFD replaces
+	// bytes that are not UTF-8. ListRunEvents returns the bytes as they are.
 	Output string `protobuf:"bytes,2,opt,name=output,proto3" json:"output,omitempty"`
 	// steps is the same text split by the step that printed it.
 	Steps []*StepOutput `protobuf:"bytes,3,rep,name=steps,proto3" json:"steps,omitempty"`
 	// next_cursor is the cursor to read the next page from. It is the request's
 	// after_cursor when the run printed nothing more.
 	NextCursor int64 `protobuf:"varint,4,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
-	// has_more says the run printed more than fit in max_bytes, so another call
+	// has_more says the run printed more than fit in the page, so another call
 	// with next_cursor returns more.
 	HasMore bool `protobuf:"varint,5,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
-	// truncated says one piece of output was longer than max_bytes and was cut.
+	// truncated says the first event of the page was longer than max_bytes, or
+	// than 131072 bytes when max_bytes is 0. The page has its start, and no page
+	// has the rest.
 	Truncated     bool `protobuf:"varint,6,opt,name=truncated,proto3" json:"truncated,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

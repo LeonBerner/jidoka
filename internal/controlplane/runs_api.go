@@ -57,11 +57,12 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[tsune
 	if after < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("after_cursor must not be negative"))
 	}
-	budget := int(msg.GetMaxBytes())
-	if budget == 0 {
-		budget = defaultOutputBytes
+	full := int(msg.GetMaxBytes())
+	firstLimit := full
+	if full == 0 {
+		full, firstLimit = defaultOutputBytes, maxOutputBytes
 	}
-	if budget < 1 || budget > maxOutputBytes {
+	if full < 1 || full > maxOutputBytes {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("max_bytes must be from 1 to %d, or 0 for the default", maxOutputBytes))
 	}
 	run, err := a.callers.ReadableRun(ctx, msg.GetRunId())
@@ -73,7 +74,7 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[tsune
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	reader := outputReader{filter: strings.TrimSpace(msg.GetStep()), step: step, budget: budget, after: after, cursor: after}
+	reader := outputReader{filter: strings.TrimSpace(msg.GetStep()), step: step, full: full, firstLimit: firstLimit, after: after, cursor: after}
 	for page := range maxOutputPages {
 		events, err := a.store.RunEvents(ctx, run.ID, from)
 		if err != nil {
@@ -102,7 +103,8 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[tsune
 
 type outputReader struct {
 	filter     string
-	budget     int
+	full       int
+	firstLimit int
 	after      int64
 	step       string
 	cursor     int64
@@ -132,14 +134,13 @@ func (r *outputReader) read(raw []json.RawMessage) bool {
 		}
 		if event.Sequence > r.after {
 			chunk = strings.ToValidUTF8(chunk, "\uFFFD")
-			over := r.text.Len()+len(chunk) > r.budget
-			if over && r.text.Len() > 0 {
+			if chunk != "" && r.text.Len() > 0 && r.text.Len()+len(chunk) > r.full {
 				r.hasMore = true
 				return true
 			}
-			r.add(truncateUTF8(chunk, r.budget))
+			r.add(truncateUTF8(chunk, r.firstLimit))
 			r.cursor = event.Sequence
-			if over {
+			if len(chunk) > r.firstLimit {
 				r.truncated = true
 				r.hasMore = index < len(raw)-1 || len(raw) == runnerv1.MaxRunEventBatch
 				return true
