@@ -175,6 +175,26 @@ gate and the review is in `internal/step/contract`.
 
 Judge a pull request at one head, and merge that head only. An answer about an older head merges nothing.
 
+## Add a command
+
+1. Add the command in `internal/cli`. For a group of commands, use `newGroup`, which refuses a wrong name.
+2. If it calls the control plane, take its flags from `serverFlags`, connect with `dialControlPlane`, and
+   make each client with `newClient`. The client sends the token and gives each error its exit code.
+3. If it has an answer, add `--json` with `addJSONFlag` and print with `printAnswer`. Put each text from the
+   control plane through `oneLine`.
+4. Give each error its kind from `internal/cli/failure.go`. For wrong use that the command finds after it
+   starts, such as a bad value, return `wrongUse`. With `--json`, any other error with no kind exits with 1.
+5. Add the command to `commandCases` in `internal/cli/command_cases_test.go`. If it has no `--json`, give the
+   reason in `withoutJSON` in `command_rules_test.go`.
+6. Add its row to [Commands](../commands.md).
+
+Do not give a command a `PersistentPreRun`. It replaces the one in `root.go`, which checks `--config` and
+marks the start of the command. If a hint names a command, add `configFlag`, so that the command works on the
+same configuration.
+
+The kinds in `failure.go` and the table of [exit codes](../commands.md#exit-codes) must say the same. Only
+`kindOfAnswer` gives a code of the API its meaning. The rest of Tsune knows no exit code of a command.
+
 ## Change the API
 
 A server and its clients can come from different versions of Tsune. `tsune reload`, `tsune blame` and

@@ -43,17 +43,12 @@ type setupProblems struct {
 }
 
 func newSetupCommand(options *commandOptions) *cobra.Command {
-	root := &cobra.Command{
-		Use:   "setup",
-		Short: "Show, compare, check and copy the factory files in effect",
-		Long: "Tsune has built-in factory files, and a file in your factory folder replaces the built-in one with the\n" +
-			"same path. These commands read the folder on this machine. They need no server and no database.\n\n" +
-			"The exit code is 1 when the factory does not load against config.yaml, and when eject cannot read or\n" +
-			"write the folder. It is 2 for a wrong name, for a refused copy, for a folder or a config.yaml that you\n" +
-			"named and that does not exist, and for a config.yaml that is not valid.",
-		Args: cobra.NoArgs,
-		RunE: func(command *cobra.Command, _ []string) error { return command.Help() },
-	}
+	root := newGroup("setup", "Show, compare, check and copy the factory files in effect",
+		"Tsune has built-in factory files, and a file in your factory folder replaces the built-in one with the\n"+
+			"same path. These commands read the folder on this machine. They need no server and no database.\n\n"+
+			"The exit code is 1 when the factory does not load against config.yaml, and when eject cannot read or\n"+
+			"write the folder. It is 2 for a wrong name, for a refused copy, for a folder or a config.yaml that you\n"+
+			"named and that does not exist, and for a config.yaml that is not valid.")
 	root.AddCommand(newSetupShowCommand(options), newSetupDiffCommand(options), newSetupCheckCommand(options), newSetupEjectCommand(options))
 	return root
 }
@@ -75,7 +70,7 @@ func newSetupShowCommand(options *commandOptions) *cobra.Command {
 		Args:    cobra.MaximumNArgs(1),
 	}
 	addSetupFolderFlag(command)
-	command.Flags().BoolVar(&asJSON, "json", false, "print the answer as JSON")
+	addJSONFlag(command, &asJSON)
 	command.RunE = func(command *cobra.Command, args []string) error {
 		read, paths, err := openSetup(command, options, args)
 		if err != nil {
@@ -140,7 +135,7 @@ func newSetupDiffCommand(options *commandOptions) *cobra.Command {
 		Args:    cobra.MaximumNArgs(1),
 	}
 	addSetupFolderFlag(command)
-	command.Flags().BoolVar(&asJSON, "json", false, "print the answer as JSON")
+	addJSONFlag(command, &asJSON)
 	command.RunE = func(command *cobra.Command, args []string) error {
 		read, paths, err := openSetup(command, options, args)
 		if err != nil {
@@ -227,7 +222,7 @@ func newSetupCheckCommand(options *commandOptions) *cobra.Command {
 		Args: cobra.NoArgs,
 	}
 	addSetupFolderFlag(command)
-	command.Flags().BoolVar(&asJSON, "json", false, "print the answer as JSON")
+	addJSONFlag(command, &asJSON)
 	command.RunE = func(command *cobra.Command, _ []string) error {
 		tsuneConfig, err := loadConfig(options)
 		if err != nil {
@@ -265,10 +260,9 @@ func printSetupCheck(options *commandOptions, read setupRead, asJSON bool) error
 	if asJSON {
 		return nil
 	}
-	fmt.Fprintf(options.stdout, "factory loads: %s, %s, %s\n", evalCount(len(read.loaded.Pipelines), "pipeline", "pipelines"),
-		evalCount(len(read.loaded.Agents), "agent", "agents"), evalCount(len(read.loaded.Automations), "automation", "automations"))
-	fmt.Fprintln(options.stdout, visibleControls(read.loaded.Folder.Summary()))
-	return nil
+	return printText(options.stdout, fmt.Sprintf("factory loads: %s, %s, %s\n%s\n", evalCount(len(read.loaded.Pipelines), "pipeline", "pipelines"),
+		evalCount(len(read.loaded.Agents), "agent", "agents"), evalCount(len(read.loaded.Automations), "automation", "automations"),
+		visibleControls(read.loaded.Folder.Summary())))
 }
 
 func newSetupEjectCommand(options *commandOptions) *cobra.Command {
@@ -293,7 +287,7 @@ func newSetupEjectCommand(options *commandOptions) *cobra.Command {
 			}
 		}
 		if err != nil {
-			problem := errors.New(visibleControls(err.Error() + ejectRemedy(err, args[0], setupFlags(command, options))))
+			problem := errors.New(err.Error() + ejectRemedy(err, args[0], setupFlags(command, options)))
 			if _, disk := errors.AsType[*fs.PathError](err); disk {
 				return &runner.RuntimeError{Cause: problem}
 			}
@@ -383,7 +377,7 @@ func (r setupRead) notInEffect() error {
 func readSetup(folder factory.Folder, tsuneConfig *config.Config) (setupRead, error) {
 	layers, readProblem := factory.ReadLayers(factory.Shipped(), folder)
 	if errors.Is(readProblem, factory.ErrFolderMissing) {
-		return setupRead{}, errors.New(visibleControls(readProblem.Error()))
+		return setupRead{}, wrongUse(readProblem)
 	}
 	absolute, err := filepath.Abs(folder.Path)
 	if err != nil {
@@ -427,7 +421,7 @@ func openSetup(command *cobra.Command, options *commandOptions, args []string) (
 	if !read.loads() && (len(read.layers.Sources) == 0 || read.layers.CouldNotRead(args[0])) {
 		return read, nil, nil
 	}
-	return setupRead{}, nil, fmt.Errorf("there is no factory file %q. Run tsune setup show%s to list the files", args[0], setupFlags(command, options))
+	return setupRead{}, nil, wrongUse(fmt.Errorf("there is no factory file %q. Run tsune setup show%s to list the files", args[0], setupFlags(command, options)))
 }
 
 // eachProblem takes joined errors apart, because the text of one problem can

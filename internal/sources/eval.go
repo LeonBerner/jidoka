@@ -79,7 +79,7 @@ func (i *Intake) StartEval(ctx context.Context, request EvalRequest) ([]EvalPair
 		seen[id] = true
 		original, err := i.Store.Job(ctx, id)
 		if errors.Is(err, record.ErrNotFound) {
-			return nil, fmt.Errorf("%w: there is no job %s", ErrInvalidEval, id)
+			return nil, fmt.Errorf("there is no job %s: %w", id, record.ErrNotFound)
 		}
 		if err != nil {
 			return nil, err

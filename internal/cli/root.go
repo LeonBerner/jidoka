@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/LeonBerner/tsune/internal/runner"
 	"github.com/LeonBerner/tsune/internal/updater"
@@ -26,22 +27,57 @@ func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	root.SetIn(stdin)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
-	err := root.ExecuteContext(ctx)
+	flagsRead := true
+	root.SetFlagErrorFunc(func(command *cobra.Command, err error) error {
+		flagsRead = false
+		if command.HasSubCommands() {
+			if wrongName := command.ValidateArgs(command.Flags().Args()); wrongName != nil {
+				return wrongName
+			}
+		}
+		return err
+	})
+	started := false
+	checkSettings := root.PersistentPreRunE
+	root.PersistentPreRunE = func(command *cobra.Command, args []string) error {
+		if err := checkSettings(command, args); err != nil {
+			return err
+		}
+		// Cobra checks these flags only after this function, and a wrong flag is wrong use.
+		if err := errors.Join(command.ValidateRequiredFlags(), command.ValidateFlagGroups()); err != nil {
+			return err
+		}
+		started = true
+		if command.Flags().Lookup(jsonFlag) != nil {
+			context.AfterFunc(ctx, func() { endWritesAfter(stdout, 0) })
+		}
+		return nil
+	}
+	command, err := root.ExecuteContextC(ctx)
 	if err == nil {
 		return 0
 	}
-	var outcome *runner.OutcomeError
-	if errors.As(err, &outcome) {
-		fmt.Fprintf(stderr, "tsune: %s\n", outcome.Error())
+	if outcome, ok := errors.AsType[*runner.OutcomeError](err); ok {
+		fmt.Fprintf(stderr, "tsune: %s\n", errorText(outcome))
 		return outcome.ExitCode
 	}
-	var runtime *runner.RuntimeError
-	if errors.As(err, &runtime) {
-		fmt.Fprintf(stderr, "tsune: %s\n", runtime.Error())
-		return 1
+	kind := kindOf(ctx, command, started, err)
+	if kind == interrupted {
+		err = errors.New("interrupted")
+		endWritesAfter(stderr, time.Second)
 	}
-	fmt.Fprintf(stderr, "tsune: %s\n", err)
-	return 2
+	printError(stderr, kind, err, wantsJSON(command, args, flagsRead))
+	return kind.exitCode
+}
+
+func newGroup(name, short, long string) *cobra.Command {
+	return &cobra.Command{
+		Use:   name,
+		Short: short,
+		Long:  long,
+		Args:  cobra.NoArgs,
+		RunE:  func(command *cobra.Command, _ []string) error { return command.Help() },
+	}
 }
 
 func newRootCommand(options *commandOptions) *cobra.Command {

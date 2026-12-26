@@ -11,7 +11,7 @@ import (
 )
 
 func newAdminCommand(options *commandOptions) *cobra.Command {
-	root := &cobra.Command{Use: "admin", Short: "Maintain the database"}
+	root := newGroup("admin", "Maintain the database", "")
 	root.AddCommand(&cobra.Command{
 		Use:   "export-events <job-id>...",
 		Short: "Write the event logs of jobs as JSON lines, for an audit",

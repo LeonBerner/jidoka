@@ -93,6 +93,19 @@ func TestEachCommandOfAPersonHasJSONOrAReason(t *testing.T) {
 	}
 }
 
+func TestNoCommandReplacesTheChecksOfTheRoot(t *testing.T) {
+	var walk func(command *cobra.Command)
+	walk = func(command *cobra.Command) {
+		for _, child := range command.Commands() {
+			if child.PersistentPreRun != nil || child.PersistentPreRunE != nil {
+				t.Errorf("%s has a PersistentPreRun, so it loses the checks in root.go", child.CommandPath())
+			}
+			walk(child)
+		}
+	}
+	walk(rootForTests())
+}
+
 func TestEachCommandThatCallsTheServerHasTheSameFlags(t *testing.T) {
 	commands, _ := commandsOfAPerson()
 	cases := commandCases(t)

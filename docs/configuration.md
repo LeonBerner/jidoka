@@ -58,7 +58,8 @@ To use the directory as `~/.tsune` instead:
    The [restart list](#settings-that-need-a-restart) names them.
 
 If anything in `config.yaml` or the factory is not valid, the control plane refuses the reload. It
-keeps what it had, and returns the error.
+keeps what it had, and returns the error. The command then exits with 2.
+[Commands](commands.md#exit-codes) has the other exit codes, and says what `--json` prints.
 
 To reload a control plane on another machine, pass both `--url` and `--token` to `tsune reload`, or
 set both `TSUNE_URL` and `TSUNE_TOKEN`. A program can call `tsune.v1.PipelineService/Reload` with a full

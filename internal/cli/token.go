@@ -42,7 +42,7 @@ func createForgeToken(ctx context.Context, store *identity.Store, name string, r
 }
 
 func newTokenCommand(options *commandOptions) *cobra.Command {
-	root := &cobra.Command{Use: "token", Short: "Manage tokens for developers and runners"}
+	root := newGroup("token", "Manage tokens for developers and runners", "")
 	var runner bool
 	var scope string
 	var forgeRead []string

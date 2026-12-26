@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net/http"
 
 	"connectrpc.com/connect"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
@@ -13,8 +12,8 @@ import (
 )
 
 func newReloadCommand(options *commandOptions) *cobra.Command {
-	var serverURL string
-	var token string
+	var server serverFlags
+	var asJSON bool
 	command := &cobra.Command{
 		Use:   "reload",
 		Short: "Reload config.yaml and the factory on a running control plane",
@@ -24,16 +23,16 @@ func newReloadCommand(options *commandOptions) *cobra.Command {
 			"another control plane, pass --url and --token (or set TSUNE_URL and TSUNE_TOKEN).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runReload(cmd.Context(), options, serverURL, token)
+			return runReload(cmd.Context(), options, server, asJSON)
 		},
 	}
-	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or the control plane that runs from ~/.tsune or from the directory of --config)")
-	command.Flags().StringVar(&token, "token", "", "operator API token (default $TSUNE_TOKEN or the token in state/commands.token)")
+	server.add(command, "operator API token")
+	addJSONFlag(command, &asJSON)
 	return command
 }
 
-func runReload(ctx context.Context, options *commandOptions, flagURL, flagToken string) error {
-	plane, err := dialControlPlane(ctx, options, flagURL, flagToken)
+func runReload(ctx context.Context, options *commandOptions, server serverFlags, asJSON bool) error {
+	plane, err := dialControlPlane(ctx, options, server)
 	if err != nil {
 		return err
 	}
@@ -41,17 +40,14 @@ func runReload(ctx context.Context, options *commandOptions, flagURL, flagToken 
 	if err != nil {
 		return err
 	}
-	printReloadResult(options.stdout, result)
-	return nil
+	return printAnswer(options.stdout, asJSON, result, func(out io.Writer) { printReloadResult(out, result) })
 }
 
 func postReload(ctx context.Context, plane controlPlane) (*tsunev1.ReloadResponse, error) {
-	client := tsunev1connect.NewPipelineServiceClient(&http.Client{Timeout: operatorCallTimeout}, plane.url+"/api")
-	request := connect.NewRequest(&tsunev1.ReloadRequest{})
-	plane.authorize(request)
-	response, err := client.Reload(ctx, request)
+	client := newClient(plane, operatorCallTimeout, tsunev1connect.NewPipelineServiceClient)
+	response, err := client.Reload(ctx, connect.NewRequest(&tsunev1.ReloadRequest{}))
 	if err != nil {
-		return nil, plane.failed(err)
+		return nil, err
 	}
 	return response.Msg, nil
 }
@@ -61,7 +57,7 @@ func printReloadResult(out io.Writer, result *tsunev1.ReloadResponse) {
 	case len(result.Changed) > 0:
 		fmt.Fprintln(out, "Reloaded:")
 		for _, item := range result.Changed {
-			fmt.Fprintf(out, "  %s\n", item)
+			fmt.Fprintf(out, "  %s\n", oneLine(item))
 		}
 	case len(result.RestartNeeded) > 0:
 		fmt.Fprintln(out, "No reloadable changes applied.")
@@ -71,10 +67,10 @@ func printReloadResult(out io.Writer, result *tsunev1.ReloadResponse) {
 	if len(result.RestartNeeded) > 0 {
 		fmt.Fprintln(out, "Restart required to apply:")
 		for _, setting := range result.RestartNeeded {
-			fmt.Fprintf(out, "  %s\n", setting)
+			fmt.Fprintf(out, "  %s\n", oneLine(setting))
 		}
 	}
 	for _, warning := range result.Warnings {
-		fmt.Fprintf(out, "Warning: %s\n", warning)
+		fmt.Fprintf(out, "Warning: %s\n", oneLine(warning))
 	}
 }

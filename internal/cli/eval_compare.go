@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"slices"
@@ -21,10 +22,10 @@ func parseEvalColumns(args []string) ([]evalColumn, error) {
 		}
 		label, name = strings.TrimSpace(label), strings.TrimSpace(name)
 		if label == "" || name == "" {
-			return nil, fmt.Errorf("%q names no eval: give EVAL or LABEL=EVAL", arg)
+			return nil, wrongUse(fmt.Errorf("%q names no eval: give EVAL or LABEL=EVAL", arg))
 		}
 		if slices.ContainsFunc(columns, func(column evalColumn) bool { return column.label == label }) {
-			return nil, fmt.Errorf("two evals are labelled %q", label)
+			return nil, wrongUse(fmt.Errorf("two evals are labelled %q", label))
 		}
 		columns = append(columns, evalColumn{label: label, name: name})
 	}
@@ -38,6 +39,7 @@ func printEvalComparison(out io.Writer, compared *tsunev1.CompareEvalsResponse, 
 	for _, column := range columns {
 		labels[column.name] = column.label
 	}
+	label := func(name string) string { return oneLine(cmp.Or(labels[name], shortEvalName(name))) }
 	fmt.Fprintf(out, "Over the %s every eval replayed:\n\n", evalCount(len(compared.JobIds), "job", "jobs"))
 	table := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
 	row := func(measure string, cell func(*tsunev1.EvalSummary) string) {
@@ -47,8 +49,8 @@ func printEvalComparison(out io.Writer, compared *tsunev1.CompareEvalsResponse, 
 		}
 		fmt.Fprintln(table, strings.Join(cells, "\t"))
 	}
-	row("", func(summary *tsunev1.EvalSummary) string { return labels[summary.Name] })
-	row("Eval", func(summary *tsunev1.EvalSummary) string { return shortEvalName(summary.Name) })
+	row("", func(summary *tsunev1.EvalSummary) string { return label(summary.Name) })
+	row("Eval", func(summary *tsunev1.EvalSummary) string { return oneLine(shortEvalName(summary.Name)) })
 	row("Eval jobs ended", func(summary *tsunev1.EvalSummary) string {
 		var ended, jobs int32
 		for _, trial := range summary.Trials {
@@ -80,10 +82,10 @@ func printEvalComparison(out io.Writer, compared *tsunev1.CompareEvalsResponse, 
 	}
 	fmt.Fprintln(out)
 	for _, verdict := range compared.Verdicts {
-		a, b := summaries[verdict.A], summaries[verdict.B]
+		a, b := cmp.Or(summaries[verdict.A], &tsunev1.EvalSummary{}), cmp.Or(summaries[verdict.B], &tsunev1.EvalSummary{})
 		judged := "they tie"
 		if verdict.Better != "" {
-			judged = labels[verdict.Better] + " is better"
+			judged = label(verdict.Better) + " is better"
 		}
 		measures := ""
 		if verdict.JudgedBy == tsunev1.EvalJudgedBy_EVAL_JUDGED_BY_HOLDOUT {
@@ -94,7 +96,7 @@ func printEvalComparison(out io.Writer, compared *tsunev1.CompareEvalsResponse, 
 			measures = "Merge gate allows"
 		}
 		fmt.Fprintf(out, "%s vs %s: %s. %s a trial %s against %s; cost per allowed job %s against %s.\n",
-			labels[verdict.A], labels[verdict.B], judged, measures, allowRange(a), allowRange(b),
+			label(verdict.A), label(verdict.B), judged, measures, allowRange(a), allowRange(b),
 			evalDollars(a.CostPerAllowedJob), evalDollars(b.CostPerAllowedJob))
 	}
 }

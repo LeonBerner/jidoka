@@ -8,7 +8,7 @@ import (
 )
 
 func newKubernetesCommand(options *commandOptions) *cobra.Command {
-	root := &cobra.Command{Use: "kubernetes", Short: "Manage the operator's Kubernetes runner"}
+	root := newGroup("kubernetes", "Manage the operator's Kubernetes runner", "")
 	root.AddCommand(&cobra.Command{Use: "install", Short: "Install the private gVisor runner namespace and restricted egress proxy", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		cfg, err := loadRunnerConfig(options)
 		if err != nil {

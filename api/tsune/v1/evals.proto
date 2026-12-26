@@ -24,8 +24,8 @@ service EvalService {
   //
   // It checks every job before it creates any. It fails with INVALID_ARGUMENT
   // when the candidate is not a valid factory or a job cannot be replayed with
-  // it. A job cannot be replayed when one of these is true:
-  //   - it is unknown
+  // it. It fails with NOT_FOUND when a job in job_ids does not exist.
+  // A job cannot be replayed when one of these is true:
   //   - it is an eval job
   //   - its pipeline is not in the candidate or no longer in the factory
   //   - the candidate's pipeline asks for less isolation or fewer runs_on
