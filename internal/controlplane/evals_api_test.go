@@ -177,8 +177,8 @@ func TestAnEvalOfTheFactoryDirectoryNeedsAChangeItCanTry(t *testing.T) {
 
 func TestAnEvalNeedsJobsThatAreThere(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	if _, err := startEval(t, p, &tsunev1.StartEvalRequest{FactoryFiles: candidate("The candidate."), JobIds: []string{"j_missing"}}); planetest.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("StartEval of an unknown job = %v, want invalid argument", err)
+	if _, err := startEval(t, p, &tsunev1.StartEvalRequest{FactoryFiles: candidate("The candidate."), JobIds: []string{"j_missing"}}); planetest.CodeOf(err) != connect.CodeNotFound || !strings.Contains(err.Error(), "j_missing") {
+		t.Errorf("StartEval of an unknown job = %v, want not found with the name of the job", err)
 	}
 	if _, err := getEval(t, p.HostToken(t, "ci-read", identity.ScopeRead), "nothing"); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("GetEval of no eval with a read token = %v, want not found", err)

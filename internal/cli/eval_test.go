@@ -185,17 +185,18 @@ func TestAWaitEndsOnAFailureItCannotWaitOut(t *testing.T) {
 	for name, test := range map[string]struct {
 		looks []evalLook
 		want  string
+		exit  int
 	}{
-		"the first look is not answered": {[]evalLook{unavailableLook, evalDoneLook}, "could not reach control plane"},
-		"a look is refused":              {[]evalLook{evalGoingLook, refusedLook, evalDoneLook}, "an operator token is needed"},
+		"the first look is not answered": {[]evalLook{unavailableLook, evalDoneLook}, "restarting", 5},
+		"a look is refused":              {[]evalLook{evalGoingLook, refusedLook, evalDoneLook}, "an operator token is needed", 6},
 	} {
 		t.Run(name, func(t *testing.T) {
 			plane := serveEvalLooks(t, test.looks...)
 
 			code, _, stderr := waitForEval(t, plane.URL)
 
-			if code == 0 || !strings.Contains(stderr, test.want) || strings.Contains(stderr, "asking again") {
-				t.Fatalf("code = %d, stderr = %q; want it to end with %q and ask nothing again", code, stderr, test.want)
+			if code != test.exit || !strings.Contains(stderr, test.want) || strings.Contains(stderr, "asking again") {
+				t.Fatalf("code = %d, stderr = %q; want it to end with %d and %q and ask nothing again", code, stderr, test.exit, test.want)
 			}
 			if got, want := plane.asked.Load(), int32(len(test.looks)-1); got != want {
 				t.Errorf("the control plane was asked %d times, want %d", got, want)
@@ -211,12 +212,12 @@ func TestAWaitAsksForTheRevisionAgainBeforeEachLook(t *testing.T) {
 	})
 	for name, test := range map[string]struct {
 		second  getServer
-		fails   bool
+		exit    int
 		says    string
 		retries int
 	}{
-		"the server restarts":                      {restarting, false, "the control plane did not answer, so asking again", 1},
-		"the server restarts as one that is newer": {needsANewerClient, true, "update the client", 0},
+		"the server restarts":                      {restarting, 0, "the control plane did not answer, so asking again", 1},
+		"the server restarts as one that is newer": {needsANewerClient, 7, "update the client", 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var asked atomic.Int32
@@ -229,8 +230,8 @@ func TestAWaitAsksForTheRevisionAgainBeforeEachLook(t *testing.T) {
 
 			code, _, stderr := waitForEval(t, plane.URL)
 
-			if (code != 0) != test.fails || !strings.Contains(stderr, test.says) || strings.Count(stderr, "asking again") != test.retries {
-				t.Fatalf("code = %d, stderr = %q; want a failure = %v, %q and %d retries", code, stderr, test.fails, test.says, test.retries)
+			if code != test.exit || !strings.Contains(stderr, test.says) || strings.Count(stderr, "asking again") != test.retries {
+				t.Fatalf("code = %d, stderr = %q; want exit code %d, %q and %d retries", code, stderr, test.exit, test.says, test.retries)
 			}
 		})
 	}
