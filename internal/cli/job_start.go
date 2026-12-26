@@ -155,7 +155,8 @@ func startJob(ctx context.Context, options *commandOptions, server serverFlags, 
 	response, err := newClient(plane, operatorCallTimeout, tsunev1connect.NewJobServiceClient).CreateJob(ctx, connect.NewRequest(request))
 	if err != nil {
 		if isNotConnected(ctx, plane, request.Repository, err) {
-			return wrongUse(fmt.Errorf("%s is not connected, or you cannot read it: %w. To connect it, an admin uses tsune project add %s%s", request.Repository, err, shellWord(request.Repository), flags))
+			err = fmt.Errorf("%s is not connected, or you cannot read it: %w. To connect it, an admin uses tsune project add %s%s", request.Repository, err, shellWord(request.Repository), flags)
+			return &failure{kind: usage, err: err, fromServer: true}
 		}
 		return lostAnswer(ctx, err, "The job may exist. To get this job and not a second one, use the same command again with --key "+shellWord(request.Key))
 	}
