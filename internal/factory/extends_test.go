@@ -346,3 +346,47 @@ steps:
 		}
 	}
 }
+
+func TestAChildPipelineChangesTheCommandOfAnInheritedStep(t *testing.T) {
+	loaded, err := FromSources(map[string]string{
+		"pipelines/base.yaml": `description: Base.
+steps:
+  - name: checkout
+    run: checkout.sh
+  - name: check
+    timeout: 5m
+    idle_timeout: 1m
+    run: check.sh
+  - name: publish
+    run: publish.sh
+`,
+		"pipelines/child.yaml": `extends: base
+steps:
+  - name: check
+    run: go test ./...
+`,
+		"pipelines/slow.yaml": `extends: base
+steps:
+  - name: check
+    timeout: 30m
+    idle_timeout: 10m
+    run: go test -race ./...
+`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]runnerv1.Step{
+		"child": {Name: "check", Run: "go test ./...", TimeoutMillis: (5 * time.Minute).Milliseconds(), IdleTimeoutMillis: time.Minute.Milliseconds()},
+		"slow":  {Name: "check", Run: "go test -race ./...", TimeoutMillis: (30 * time.Minute).Milliseconds(), IdleTimeoutMillis: (10 * time.Minute).Milliseconds()},
+	} {
+		pipeline := loaded.Pipelines[name]
+		if got := stepNames(pipeline); got != "checkout check publish" {
+			t.Fatalf("%s steps = %s, want the steps of base in the same order", name, got)
+		}
+		got := pipeline.Steps[1]
+		if got.Run != want.Run || got.TimeoutMillis != want.TimeoutMillis || got.IdleTimeoutMillis != want.IdleTimeoutMillis {
+			t.Errorf("%s check = %+v, want %+v", name, got, want)
+		}
+	}
+}
