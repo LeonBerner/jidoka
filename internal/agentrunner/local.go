@@ -79,13 +79,35 @@ func NewLocal(runnerConfig Settings, log io.Writer) (*Local, error) {
 	}
 	local.users = append(local.users, nil)
 	local.users = append(local.users, users...)
+	newSandbox := func(*syscall.Credential) (*sandbox.Sandbox, error) { return nil, nil }
+	if runnerConfig.Sandbox.Enabled {
+		options, err := local.sandboxOptions()
+		if err != nil {
+			return nil, err
+		}
+		for _, path := range runnerConfig.Login.Copy {
+			if conflict := options.Conflict(filepath.Join(options.Home, path)); conflict != "" {
+				return nil, fmt.Errorf("login.copy: %s. Name another path", conflict)
+			}
+		}
+		warnAboutClosedPaths(log, options)
+		// Seatbelt opens the folder of a run only by its usual name.
+		if runnerConfig.DataDirectory, _, err = sandbox.Follow(runnerConfig.DataDirectory); err != nil {
+			return nil, fmt.Errorf("data_directory: %w", err)
+		}
+		local.config = runnerConfig
+		newSandbox = func(user *syscall.Credential) (*sandbox.Sandbox, error) {
+			options.User = user
+			return sandbox.New(options)
+		}
+	}
 	if runnerConfig.WarmWorkspaces {
 		if local.warm, err = runner.OpenWarmStore(runnerConfig.DataDirectory, "local", local.environment(environmentAllowlist)); err != nil {
 			return nil, err
 		}
 	}
 	if len(users) == 0 {
-		if local.shared.sandbox, err = local.newSandbox(nil); err != nil {
+		if local.shared.sandbox, err = newSandbox(nil); err != nil {
 			return nil, err
 		}
 		return local, local.serveCredentials(log)
@@ -112,7 +134,7 @@ func NewLocal(runnerConfig Settings, log io.Writer) (*Local, error) {
 		if err := probe.Run(); err != nil {
 			return nil, fmt.Errorf("step_users: %s cannot reach %s (%w); set data_directory in runner.yaml to a folder that each step user can pass through, such as /var/lib/tsune-runner", runnerConfig.StepUsers[index], work, err)
 		}
-		confine, err := local.newSandbox(user)
+		confine, err := newSandbox(user)
 		if err != nil {
 			return nil, err
 		}
@@ -146,29 +168,6 @@ func (l *Local) proxyOptions(log io.Writer) egress.Options {
 
 // No run may be open when Close is called.
 func (l *Local) Close() { l.credentials.Close() }
-
-func (l *Local) newSandbox(user *syscall.Credential) (*sandbox.Sandbox, error) {
-	if !l.config.Sandbox.Enabled {
-		return nil, nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil, fmt.Errorf("sandbox: find user home directory: %w", err)
-	}
-	protect := []string{l.config.TokenFile, l.config.DataDirectory}
-	for _, credential := range l.config.Credentials {
-		if credential.File != "" {
-			protect = append(protect, credential.File)
-		}
-	}
-	return sandbox.New(sandbox.Options{
-		Read:    l.config.Sandbox.Read,
-		Write:   l.config.Sandbox.Write,
-		Home:    home,
-		Protect: protect,
-		User:    user,
-	})
-}
 
 // From root, the kernel clears every capability, so steps keep none. A runner
 // that holds ambient capabilities without being root would pass them on, so it

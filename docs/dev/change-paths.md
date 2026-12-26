@@ -122,6 +122,9 @@ Three places show only some of the options. Decide if the new one belongs there:
 For a runner, a rule for what a step may hold goes in `completeSteps` of `internal/agentrunner/settings.go`. If
 the rule changes a field in place, clone that field in `copied`, in the same file.
 
+If a new setting can name a file with a secret, add it to `protectedPaths` in `internal/agentrunner/protected.go`.
+A test fails until you decide this for each new setting.
+
 A setting of a project also needs these files, because an admin can change it in the web app:
 
 - `internal/factory/projects.go`, which has the type and the check, with its queries and a migration

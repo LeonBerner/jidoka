@@ -164,8 +164,25 @@ func (w *watch) block() string {
 	if hidden := len(w.order) - shownDenials; hidden > 0 {
 		fmt.Fprintf(&block, "  and %d more\n", hidden)
 	}
-	block.WriteString("Allow paths with sandbox.read / sandbox.write in runner.yaml.\n")
+	block.WriteString(w.policy.hint(w.order) + "\n")
 	return block.String()
+}
+
+func (p Policy) hint(denied []denial) string {
+	closed := 0
+	for _, key := range denied {
+		kept := key.operation == "file-write-unlink" && slices.Contains(p.Kept, key.target)
+		if kept || key.operation == "file-clone" || slices.Contains(p.Held, key.target) || slices.ContainsFunc(slices.Concat(p.Protect, p.Deny), func(path string) bool { return within(key.target, path) }) {
+			closed++
+		}
+	}
+	switch closed {
+	case 0:
+		return "Allow paths with sandbox.read / sandbox.write in runner.yaml."
+	case len(denied):
+		return "The runner protects these paths, so no setting opens them."
+	}
+	return "Allow paths with sandbox.read / sandbox.write in runner.yaml. No setting opens a protected path."
 }
 
 func rank(key denial) int {

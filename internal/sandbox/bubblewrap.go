@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -45,15 +46,31 @@ func bubblewrapCommand(launcher string, p Policy, command []string) []string {
 			args = append(args, "--symlink", target, path)
 			continue
 		}
+		if moved(path) {
+			continue
+		}
 		args = append(args, "--ro-bind-try", path, path)
 		mounted = append(mounted, path)
 	}
-	for _, path := range p.Write {
+	// A step can replace a folder in another folder of Write, so only the outer one gets a mount.
+	for _, path := range covering(p.Write) {
+		if moved(path) {
+			continue
+		}
 		args = append(args, "--bind-try", path, path)
 		mounted = append(mounted, path)
 	}
-	// A mount point cannot be renamed or removed, so each pin is mounted on
-	// itself.
+	// A mount point cannot be renamed or removed, so each held folder and each
+	// pin is mounted on itself.
+	folders := slices.Concat(p.Held, p.aboveEngines())
+	slices.Sort(folders)
+	for _, path := range slices.Compact(folders) {
+		if info, err := os.Lstat(path); err == nil && info.IsDir() && !moved(path) && p.closedAbove(path) == "" {
+			args = append(args, "--bind", path, path)
+		}
+	}
+	args = append(args, p.hide(p.Protect, mounted)...)
+	// The first pin is the run, which this opens again below a protected folder.
 	for _, path := range p.Pinned {
 		args = append(args, "--bind", path, path)
 	}
@@ -61,11 +78,48 @@ func bubblewrapCommand(launcher string, p Policy, command []string) []string {
 		args = append(args, "--ro-bind", path, path)
 	}
 	args = append(args, "--proc", "/proc", "--dev", "/dev")
-	for _, path := range p.Deny {
+	args = append(args, p.hide(p.Deny, mounted)...)
+	// Without this, a step could write the empty root that holds the mounts.
+	args = append(args, "--remount-ro", "/", "--")
+	return append(args, command...)
+}
+
+func (p Policy) aboveEngines() []string {
+	var engines []string
+	for _, engine := range p.Deny {
+		if _, err := os.Lstat(engine); err == nil {
+			engines = append(engines, engine)
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(p.Kept), func(folder string) bool {
+		return !slices.ContainsFunc(engines, func(engine string) bool { return within(engine, folder) })
+	})
+}
+
+func moved(path string) bool {
+	resolved, err := filepath.EvalSymlinks(path)
+	return err == nil && resolved != path
+}
+
+// bwrap runs as the user of the step, and cannot mount below a folder that this user cannot pass.
+func (p Policy) closedAbove(path string) string {
+	if p.user == nil {
+		return ""
+	}
+	return closedAbove(path, p.user)
+}
+
+func (p Policy) hide(paths, mounted []string) []string {
+	var args []string
+	for _, path := range paths {
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			continue
+		}
+		resolved = cmp.Or(p.closedAbove(resolved), resolved)
 		// Only a path the step could otherwise reach is hidden. A mount on
 		// any other would make its mount point in a directory of the host.
-		resolved, err := filepath.EvalSymlinks(path)
-		if err != nil || !slices.ContainsFunc(mounted, func(directory string) bool { return within(resolved, directory) }) {
+		if !slices.ContainsFunc(mounted, func(directory string) bool { return within(resolved, directory) }) {
 			continue
 		}
 		if info, err := os.Stat(resolved); err == nil && info.IsDir() {
@@ -74,9 +128,7 @@ func bubblewrapCommand(launcher string, p Policy, command []string) []string {
 			args = append(args, "--ro-bind", "/dev/null", resolved)
 		}
 	}
-	// Without this, a step could write the empty root that holds the mounts.
-	args = append(args, "--remount-ro", "/", "--")
-	return append(args, command...)
+	return args
 }
 
 // Root can make namespaces where another user cannot, so the probe runs as the user steps run as.

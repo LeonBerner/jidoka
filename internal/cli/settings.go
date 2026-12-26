@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -44,10 +45,29 @@ func loadRunnerConfig(options *commandOptions) (agentrunner.Settings, error) {
 	if err != nil {
 		return agentrunner.Settings{}, err
 	}
+	load := runnerconfig.Load
 	if options.configPath == "" {
-		return runnerconfig.LoadOptional(path)
+		load = runnerconfig.LoadOptional
 	}
-	return runnerconfig.Load(path)
+	settings, err := load(path)
+	if err != nil {
+		return agentrunner.Settings{}, err
+	}
+	if settings.Sandbox.Enabled {
+		warnAboutMissingDeny(options.stderr, settings.Sandbox.Deny)
+	}
+	folder := filepath.Dir(path)
+	settings.Sandbox.Deny = append(settings.Sandbox.Deny, path, filepath.Join(folder, configFile), filepath.Join(folder, config.StateDir))
+	settings.Sandbox.Unwritable = append(settings.Sandbox.Unwritable, filepath.Join(folder, config.FactoryDir))
+	return settings, nil
+}
+
+func warnAboutMissingDeny(stderr io.Writer, paths []string) {
+	for _, path := range paths {
+		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+			fmt.Fprintf(stderr, "tsune: warning: sandbox.deny: %s does not exist, so check its name. The runner closes this path if it appears later\n", path)
+		}
+	}
 }
 
 func settingsPath(configPath, name string) (string, error) {

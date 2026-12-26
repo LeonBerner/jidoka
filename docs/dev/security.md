@@ -123,6 +123,11 @@ the other.
 | A runner token calls no method of a person | `TestARunnerTokenCallsNoMethodOfAPerson` in `internal/controlplane` |
 | A placeholder gets its value only at its own hosts, on every kind of runner | `TestEveryRunnerBindsTheSamePlaceholdersToTheSameHosts` in `internal/agentrunner` |
 | The proxy of a sandboxed runner opens no private address that `sandbox.reach` does not name, and never the address in `control_plane` | `TestTheProxyOfASandboxedRunnerOpensOnlyReach` in `internal/agentrunner`, `TestReachNeverOpensTheControlPlane` in `internal/egress` |
+| A sandboxed step reads and writes no protected path, and a runner that would let a step move one does not start | `TestSandboxReadOpensNoProtectedPath` and `TestARunnerDoesNotStartWhenAStepCouldMoveAProtectedPath` in `internal/agentrunner`, `TestAStepReadsNeitherTheSettingsNorTheStateBesideThem` in `internal/cli` |
+| Each new setting of a local runner is protected or holds no secret file | `TestEachSettingOfALocalRunnerIsProtectedOrHoldsNoSecretFile` in `internal/agentrunner` |
+| No call gives a protected path or a container engine a second name | `TestNoCopyOfAFolderHoldsAProtectedPath` and `TestNoCallGivesAContainerEngineAnotherName` in `internal/agentrunner`, on macOS |
+| No step can write the factory beside the settings, or the program that runs | `TestRunnerStartRefusesToLetAStepWriteTheFactory` and `TestRunnerStartRefusesToLetAStepWriteTsune` in `internal/cli` |
+| No step uses the SSH agent or takes its place | `TestSandboxWriteGivesNoStepTheSSHAgent` in `internal/agentrunner` |
 | The list of those hosts holds no other host | `TestATokenGoesOnlyToTheHostsOfItsForge` and `TestTheCredentialsOfARunNameTheirHostsAndNoOther` in `internal/runner`, `TestTheRunsTokensReachNoContainerOfThePod` in `internal/kuberunner` |
 | A run that has no token for a repository starts no step | `TestNoRunnerStartsARunThatCannotReadARepository` in `internal/agentrunner` |
 | No container of a Pod gets a token of its run | `TestTheRunsTokensReachNoContainerOfThePod` in `internal/kuberunner` |
@@ -154,8 +159,21 @@ when you change `internal/sandbox`, `internal/egress` or a connector:
   credential is bound to.
 - Under bubblewrap, a step also reaches each abstract socket of the host, and each socket at a path that
   it can see. Seatbelt lets it reach none outside its run, except the DNS responder.
-- Seatbelt takes the last rule that matches, so the deny rules come last. bubblewrap mounts in order, so
-  the denied paths come last there too.
+- `Settings.protectedPaths` in `internal/agentrunner` is the list of protected paths. A program that knows
+  more of them, such as a command that starts the server, adds them to `Sandbox.Deny`. Put a new secret
+  file of Tsune in `state/` or `~/.tsune`, which are closed whole.
+- Seatbelt takes the last rule that matches, and bubblewrap mounts in order. So the protected paths come
+  after the paths that a step can use. Then the run opens again, and its read-only paths close. The
+  container engines come last.
+- In Seatbelt, a rule for one operation, such as `file-read-data`, wins over a later rule for
+  `file-read*`. Close and open the same operation.
+- The sandbox closes a path by its name. So a step must not give that path, or a folder above it, a second
+  name. If you allow a new operation on files, add it to `folderCalls` in the tests of
+  `internal/agentrunner`.
+- `Sandbox.Unwritable` has the paths that a step can read but not write. A command that knows
+  `server.factory` adds it there. A new file that decides what Tsune does belongs in this list.
+- Give the sandbox a protected path as the person wrote it. It resolves the links itself, because a step
+  that can change a link on the way can move the path.
 - A path goes to the launcher as one argument or parameter, never as a part of a rule.
 - Call a launcher by its absolute path. Refuse to start when it cannot sandbox a trivial command. Never
   run the step without it.

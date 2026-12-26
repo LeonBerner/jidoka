@@ -62,6 +62,7 @@ container covers them, and so does each of the three systemd settings.
      read: []    # extra paths steps may read
      write: []   # extra paths steps may read and write
      reach: []   # private addresses that the runner's proxy opens
+     deny: []    # extra paths that no step may read or write
    ```
 
 3. If the runner runs Claude Code, put `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` in
@@ -77,12 +78,36 @@ The sandbox is off by default. To run steps without it, set `sandbox.enabled: fa
 
 ## Let steps read or write a path
 
+**Warning:** Name the narrowest folder that a step needs. `sandbox.read: [~]` also opens the logins of
+agents, such as `~/.codex/auth.json`, and your SSH keys. `sandbox.write: [/tmp]` lets a step use the sockets
+that other programs keep there.
+
 1. Add the path to `sandbox.read` if steps only read it, or to `sandbox.write` if they also write
    it.
 2. On Linux, create the path before the step starts. A step sees it only if it exists then.
 3. Restart the runner.
 
-[Sandbox settings](#sandbox-settings) says how the runner reads a path.
+[Sandbox settings](#sandbox-settings) says how the runner reads a path. Neither setting opens a
+[protected path](#protected-paths).
+
+## Close a path to every step
+
+The runner protects its own files by itself. Other files need an entry, such as these:
+
+- the database, when `server.database` names a file outside the `state/` folder beside `runner.yaml`
+- the private key of the GitHub App and the key of `server.tls_key`, when the control plane is on the
+  same machine
+
+1. Add the path to `sandbox.deny`. If you can, name the folder and not one file:
+
+   ```yaml
+   sandbox:
+     enabled: true
+     read: [~/projects]
+     deny: [~/projects/secrets]
+   ```
+
+2. Restart the runner.
 
 ## Let steps reach a private address
 
@@ -125,6 +150,8 @@ Allow paths with sandbox.read / sandbox.write in runner.yaml.
 File denials come first, because `sandbox.read` and `sandbox.write` can allow them. Every
 sandboxed process is also denied a few harmless system lookups, which come after the file denials.
 The block names at most 17 denials and counts the rest.
+
+The last line says so when a denied path is one that no setting opens.
 
 1. Read the file denials in the block.
 2. [Allow each path](#let-steps-read-or-write-a-path) that the step needs.
@@ -236,9 +263,10 @@ weakest first:
 | `sandbox.read` | More paths that steps can read |
 | `sandbox.write` | More paths that steps can read and write |
 | `sandbox.reach` | The private addresses that the runner's proxy opens, each as `host:port` |
+| `sandbox.deny` | More paths that no step can read or write, whatever the other settings say |
 | `step_users` | One OS user for each slot. Linux only, and the runner must run as root |
 
-The runner reads each path in `sandbox.read` and `sandbox.write` by these rules:
+The runner reads each path in `sandbox.read`, `sandbox.write` and `sandbox.deny` by these rules:
 
 - A path can start with `~`.
 - A relative path is read from the directory of `runner.yaml`.
@@ -253,8 +281,8 @@ The runner reads each path in `sandbox.read` and `sandbox.write` by these rules:
   directories, `/etc` and `/opt`.
 - the file that `/etc/resolv.conf` links to, so that DNS works
 - every directory on its `PATH`, and the install directory of each program linked from one. The
-  exception is a directory that contains your home directory, the run, or the runner's token or
-  data.
+  exception is a directory that contains your home directory, the run or a
+  [protected path](#protected-paths), or that is in a protected path.
 - the `tsune` binary, and on macOS the active Xcode or Command Line Tools directory
 - the paths in `sandbox.read`
 
@@ -272,20 +300,68 @@ later agent what to do.
 - your home directory, other than its directories on `PATH` and the paths in `sandbox.read` and
   `sandbox.write`
 - other runs, and the rest of the runner's `data_directory`
-- the runner's token file, and each `file` in `credentials`
+- the [protected paths](#protected-paths), such as the runner's token file
 - the sockets and state of Docker Desktop, OrbStack, Colima, Lima, Rancher Desktop and Podman, and
   on Linux of Docker, containerd and Podman under `/run`. This holds even when `sandbox.read` or
   `sandbox.write` covers them. A step that reached one could start a container outside the
   sandbox.
+
+### Protected paths
+
+A **protected path** is a file or a folder that no sandboxed step can read or write, whatever
+`sandbox.read` says. The list of the [push guard](push-guard.md) is another one. The runner protects:
+
+- its settings file, and `config.yaml` and `state/` beside it, also when they do not exist yet
+- `token_file`, and each `file` in `credentials`
+- `data_directory`, except the folder of the step's own run
+- the folder `~/.tsune`, and what a link directly in it leads to. Only a linked `factory` can still be read
+- each path in `sandbox.deny`
+
+The runner looks for these links when it starts. If you add one, restart the runner.
+
+| Setting | What the runner does |
+| --- | --- |
+| `sandbox.write` has a folder around a protected path, or a path in one | It does not start. Name another folder |
+| `login.copy` has a folder around a protected path, or a path in one | It does not start, because a step can read the copy. Name another path |
+| `sandbox.read` has a protected path, or a path in one | It starts and prints a warning. The path stays closed |
+| `sandbox.read` has a folder around a protected path | It starts. A step can read the rest of the folder |
+
+If an entry of `sandbox.deny` does not exist, the runner prints a warning, because the name can be wrong. It
+closes the path if it appears later.
+
+Do not install a program in a protected folder such as `~/.tsune`, because a step cannot run it from there.
+If `tsune` itself is in such a folder, the runner prints a warning. Install it in another folder.
+
+The socket in the runner's `SSH_AUTH_SOCK` is closed too, but it does not stop the runner. For example,
+`sandbox.write: [/tmp/my-cache]` and an SSH agent in `/tmp` work together. A step cannot use the socket, also
+when `sandbox.write` has a folder around it. [Limits](#limits) has the exceptions on Linux. If `env` has
+`SSH_AUTH_SOCK`, a step gets the variable, but it still cannot use the socket.
+
+### Paths that a step can read but not write
+
+Some files decide what Tsune does. The runner does not start when `sandbox.write` names one of these paths, a
+folder around it, or a path in it:
+
+- `factory/` beside the settings file, and `~/.tsune/factory`
+- the `tsune` program that runs
+
+A step can read them. The exception is a path in a protected folder, such as `~/.tsune`.
+
+If the runner does not start after an update, look at the two paths in the message. Then name a narrower
+folder in `sandbox.write`, such as `~/work/cache` in place of `~/work`. You can also move `factory/` or
+`tsune` out of the folder.
 
 ### What a sandboxed step can reach
 
 - **IP**: any host, including services that listen on the host's `localhost`. The runner's proxy
   [refuses private addresses](#what-the-proxy-opens), but a step can connect without the proxy.
 - **Unix sockets on macOS**: no socket outside its run and its `sandbox.write` paths, except the
-  DNS responder. So a local tmux server, ssh agent or gpg agent stays out of reach.
+  DNS responder. A local tmux server or gpg agent stays out of reach only while no path in
+  `sandbox.write` has its socket. Do not name `/tmp` there.
 - **Unix sockets on Linux**: a socket at any path that the step can see, the paths in
-  `sandbox.read` included. Keep an agent's socket out of them.
+  `sandbox.read` included. Keep the socket of a gpg agent or a tmux server out of them.
+- **The SSH agent**: never the socket in the runner's `SSH_AUTH_SOCK`, in any path. The runner does not
+  know the socket of another agent.
 - **Abstract Unix sockets on Linux**: a Linux step shares the host's network. So it can
   reach an abstract Unix socket, which has no path, such as an X server's.
 
@@ -423,6 +499,31 @@ runner that gives the level, or lower the pipeline's `isolation:`.
 
 ## Limits
 
+- **Hard links**: a protected path is closed by its name. If a hard link to a protected file already
+  exists in a folder that a step can read, the step can read the file there. A step cannot make such a
+  link. A bind mount on Linux can give a protected file a second name in the same way. Remove the other name,
+  or keep it out of `sandbox.read` and `sandbox.write`.
+- **Protected paths that change on Linux**: a protected file or folder is hidden only if it exists when the
+  step starts. If you make or replace it while a step runs, that step can possibly read the new one. Stop the
+  runner first. A folder that was there from the start also hides each file that appears in it later.
+- **The SSH agent on Linux**: the socket is not safe when `sandbox.write` has a folder around the path in
+  `SSH_AUTH_SOCK`. The same holds for a folder around a link in that path. Keep the path out of `sandbox.write`.
+- **Container engines on Linux**: the folder of an engine is hidden only if it exists when the step starts. If
+  that folder is a link, or has a link above it, a step with `sandbox.write` around the link can replace it.
+  If you install an engine, stop the runner first. If you can, keep `~/.local`, `~/.config` and other folders
+  around an engine out of `sandbox.write`, and name a narrower folder.
+- **Moves around a container engine or the SSH agent on Linux**: when `sandbox.write` has a folder around one of
+  them, a step cannot rename a file from one side of that folder to the other. `mv` copies the file, but some
+  tools fail. Name a narrower folder in `sandbox.write`, such as `~/.local/share/my-tool`.
+- **Subvolumes of btrfs**: the sandbox possibly does not protect a path in a subvolume that a step can read
+  as a whole. Name a narrower folder in `sandbox.read`.
+- **A factory in another place**: the runner does not read `config.yaml`, so it does not know
+  `server.factory`. It also does not follow the links in the factory or deeper in `~/.tsune`. Keep these
+  folders out of `sandbox.write`, and add a secret one to `sandbox.deny`.
+- **A link that starts `tsune` on Linux**: the runner knows the program, but not the link that started it. Keep
+  the folder of the link out of `sandbox.write`.
+- **What the tests do not run on Linux**: they run the protected paths and the SSH agent in a real sandbox. For
+  the folders of container engines, they check only the arguments of `bwrap`.
 - **Reported levels**: the control plane takes the level that a runner reports on trust, as it
   takes its labels. Give runner tokens only to runners whose configuration you control.
 - **Network**: a sandboxed step can reach any host over IP, and on Linux some Unix sockets, as

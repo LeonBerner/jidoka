@@ -68,11 +68,21 @@ type pathList struct {
 // lists are the profile's parameterised rules, in order. Seatbelt applies the
 // last rule that matches, so the denials come last and win.
 func (p Policy) lists() []pathList {
+	var run []string
+	if p.Run != "" {
+		run = []string{p.Run}
+	}
 	return []pathList{
 		{"READ", "allow file-read*", p.Read, "subpath", ""},
 		{"WRITE", "allow file-read* file-write* network-outbound network-bind", p.Write, "subpath", ""},
+		{"HELD", "deny file-write-unlink file-write-create", p.Held, "literal", `(with message (param "TAG"))`},
+		// A rule for file-read-data would win over the later rule for file-read*, and close the run too.
+		{"PROTECT", "deny file-read* file-write* network-outbound network-bind", p.Protect, "subpath", `(with message (param "TAG"))`},
+		{"RUN", "allow file-read* file-write* network-outbound network-bind", run, "subpath", ""},
 		{"READONLY", "deny file-write*", p.ReadOnly, "subpath", `(with message (param "TAG"))`},
 		{"PINNED", "deny file-write-unlink", p.Pinned, "literal", `(with message (param "TAG"))`},
+		{"KEPT", "deny file-write-unlink", p.Kept, "literal", `(with message (param "TAG"))`},
+		{"UNCLONED", "deny file-clone", p.Uncloned, "literal", `(with message (param "TAG"))`},
 		{"DENY", "deny file-read* file-write* network-outbound", p.Deny, "subpath", `(with message (param "TAG"))`},
 	}
 }

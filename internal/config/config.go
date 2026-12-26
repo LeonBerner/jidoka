@@ -21,7 +21,7 @@ const (
 	defaultRunTimeout = 60 * time.Minute
 	StateDir          = "state"
 	defaultDatabase   = StateDir + "/jobs.db"
-	defaultFactoryDir = "factory"
+	FactoryDir        = "factory"
 
 	DefaultStewardRetries          = 2
 	DefaultRetentionDays           = 30
@@ -424,7 +424,7 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 	}
 	server.factoryNamed = server.Factory != ""
 	if !server.factoryNamed {
-		server.Factory = defaultFactoryDir
+		server.Factory = FactoryDir
 	}
 	for _, path := range []*string{&server.Database, &server.Factory, &server.TLSCert, &server.TLSKey} {
 		if *path == "" {
