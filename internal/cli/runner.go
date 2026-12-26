@@ -184,27 +184,30 @@ func loadRunner(ctx context.Context, options *commandOptions) (agentrunner.Setti
 	if err != nil {
 		return agentrunner.Settings{}, nil, err
 	}
-	if err := prepareStateFor(options.configPath, runnerConfig.TokenFile, runnerConfig.DataDirectory); err != nil {
-		fmt.Fprintf(options.stderr, "tsune: warning: %s\n", err)
-	}
 	var executor sdk.Executor
 	switch {
 	case runnerConfig.Kubernetes != nil:
 		executor, err = agentrunner.NewKubernetes(runnerConfig)
-		return runnerConfig, executor, err
 	case runnerConfig.Docker != nil:
 		executor, err = agentrunner.NewDocker(ctx, runnerConfig, options.stderr)
 	default:
 		executor, err = agentrunner.NewLocal(runnerConfig, options.stderr)
 	}
-	if err == nil {
+	if err != nil {
+		return runnerConfig, executor, err
+	}
+	// The executor makes the state folder first, because it lets step users pass through.
+	if err := prepareStateFor(options.configPath, runnerConfig.TokenFile, runnerConfig.DataDirectory); err != nil {
+		fmt.Fprintf(options.stderr, "tsune: warning: %s\n", err)
+	}
+	if runnerConfig.Kubernetes == nil {
 		warnAboutAgentToken(options.stderr, os.Getenv)
 		// A failed scope lookup must not prevent the runner from taking work.
 		if scopes, scopeErr := githubforge.TokenScopes(ctx); scopeErr == nil {
 			warnAboutTokenScopes(options.stderr, scopes)
 		}
 	}
-	return runnerConfig, executor, err
+	return runnerConfig, executor, nil
 }
 
 func warnAboutAgentToken(stderr io.Writer, getenv func(string) string) {
