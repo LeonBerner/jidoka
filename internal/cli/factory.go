@@ -4,16 +4,16 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/factory"
-	"github.com/LeonBerner/tsune/internal/runner"
 	"github.com/spf13/cobra"
 )
 
 func newFactoryCommand(options *commandOptions) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "factory",
-		Short: "Inspect and upgrade factory files",
+		Short: "Upgrade factory files",
+		Args:  cobra.NoArgs,
+		RunE:  func(command *cobra.Command, _ []string) error { return command.Help() },
 	}
 	var force bool
 	upgrade := &cobra.Command{
@@ -30,41 +30,7 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 	}
 	upgrade.Flags().BoolVar(&force, "force", false, "overwrite edited files with the shipped versions")
 	root.AddCommand(upgrade)
-	var directory string
-	check := &cobra.Command{
-		Use:   "check",
-		Short: "Check that the factory loads against config.yaml, with no server and no database",
-		Long: "Load config.yaml and the factory as tsune start does: the built-in files of this program, with those of\n" +
-			"the factory directory over them. Print every problem, or what the factory directory replaces and adds.\n" +
-			"Run it before a restart or a reload, and in CI. A control plane that runs another version of Tsune has\n" +
-			"its own built-in files.",
-		Args: cobra.NoArgs,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			tsuneConfig, err := loadConfig(options)
-			if err != nil {
-				return err
-			}
-			folder := tsuneConfig.Server.FactoryFolder()
-			if directory != "" {
-				folder = factory.Folder{Path: directory, NamedBy: "--dir"}
-			}
-			return checkFactory(folder, tsuneConfig, options.stdout)
-		},
-	}
-	check.Flags().StringVar(&directory, "dir", "", "check this factory directory instead of server.factory in config.yaml")
-	root.AddCommand(check)
 	return root
-}
-
-func checkFactory(folder factory.Folder, tsuneConfig config.Config, output io.Writer) error {
-	loaded, err := factory.LoadFor(folder, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
-	if err != nil {
-		return &runner.RuntimeError{Cause: fmt.Errorf("the factory does not load:\n%s", factory.WithoutDirectory(err, folder.Path))}
-	}
-	fmt.Fprintf(output, "factory loads: %s, %s, %s\n", evalCount(len(loaded.Pipelines), "pipeline", "pipelines"),
-		evalCount(len(loaded.Agents), "agent", "agents"), evalCount(len(loaded.Automations), "automation", "automations"))
-	fmt.Fprintln(output, loaded.Folder.Summary())
-	return nil
 }
 
 func upgradeFactory(directory string, force bool, output io.Writer) error {

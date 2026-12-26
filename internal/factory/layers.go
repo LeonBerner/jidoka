@@ -21,6 +21,8 @@ const (
 	OriginFolder  Origin = "folder"
 )
 
+var ErrFolderMissing = errors.New("does not exist")
+
 // Folder is the factory folder. NamedBy is the setting or the flag with which a
 // person named it, and is empty for the default folder, which can be missing.
 type Folder struct {
@@ -41,6 +43,8 @@ type Layers struct {
 	Sources map[string]string
 	Origins map[string]Origin
 	Folder  FolderFiles
+	builtIn map[string]string
+	unread  []string
 }
 
 // ReadLayers returns the files that it could read together with an error. It
@@ -55,14 +59,18 @@ func ReadLayers(builtIn fs.FS, folder Folder) (Layers, error) {
 	if err != nil {
 		return Layers{}, err
 	}
-	layers := Layers{Sources: map[string]string{}, Origins: map[string]Origin{}, Folder: FolderFiles{Path: folder.Path, Exists: read.exists}}
+	layers := Layers{Sources: map[string]string{}, Origins: map[string]Origin{}, Folder: FolderFiles{Path: folder.Path, Exists: read.exists}, builtIn: map[string]string{}, unread: read.unread}
 	all := maps.Clone(read.files)
 	inFolder := map[string]bool{}
 	for path := range read.files {
 		inFolder[strings.ToLower(path)] = true
 	}
 	for path, body := range shipped {
-		if _, found := kindOf(path); !found || read.hides(path) {
+		if _, found := kindOf(path); !found {
+			continue
+		}
+		layers.builtIn[path] = string(body)
+		if hides(read.unread, path) {
 			continue
 		}
 		all[path] = string(body)
@@ -168,9 +176,9 @@ func (f Folder) missing() error {
 	case f.NamedBy == "":
 		return nil
 	case strings.HasPrefix(f.NamedBy, "--"):
-		return fmt.Errorf("%s: the factory folder %s does not exist", f.NamedBy, f.Path)
+		return fmt.Errorf("%s: the factory folder %s %w", f.NamedBy, f.Path, ErrFolderMissing)
 	}
-	return fmt.Errorf("%s: the factory folder %s does not exist: correct the path or create the folder, or remove %s from the configuration to use the default folder", f.NamedBy, f.Path, f.NamedBy)
+	return fmt.Errorf("%s: the factory folder %s %w: correct the path or create the folder, or remove %s from the configuration to use the default folder", f.NamedBy, f.Path, ErrFolderMissing, f.NamedBy)
 }
 
 // leftOut are the names that people and their tools keep beside factory files.
@@ -215,9 +223,9 @@ func topLevel() string {
 }
 
 // hides ignores case, because a disk can take the two names for one file.
-func (r *folderRead) hides(relative string) bool {
+func hides(unread []string, relative string) bool {
 	relative = strings.ToLower(relative)
-	return slices.ContainsFunc(r.unread, func(unread string) bool {
+	return slices.ContainsFunc(unread, func(unread string) bool {
 		unread = strings.ToLower(unread)
 		return relative == unread || strings.HasPrefix(relative, unread+"/")
 	})
@@ -225,6 +233,10 @@ func (r *folderRead) hides(relative string) bool {
 
 func (r *folderRead) problem(relative string, err error) {
 	r.unread = append(r.unread, relative)
+	if text := err.Error(); strings.Contains(text, "\n") {
+		// A newline in a file name could forge a line of a log or of a check.
+		err = errors.New(strings.ReplaceAll(text, "\n", `\n`))
+	}
 	r.problems = append(r.problems, err)
 }
 

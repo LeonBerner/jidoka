@@ -56,7 +56,7 @@ If the folder is also a connected repository, its `.jidoka/` holds files of that
 
 4. Read the changes with `git diff`. Put back each name that belongs to something outside Tsune.
    Examples are the handle of the bot account, a host name and the name of a database.
-5. Run `tsune factory check`. It prints each problem that it finds in the factory and `config.yaml`.
+5. Run `tsune setup check`. It prints each problem that it finds in the factory and `config.yaml`.
 6. If you want old jobs to show Tsune as the actor, change the stored name. For SQLite, run:
 
    ```sh

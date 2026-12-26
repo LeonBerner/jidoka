@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -120,8 +119,8 @@ func TestStartAndCheckNeedNoFactoryFolder(t *testing.T) {
 	}
 	requireStarts := func(when string) {
 		t.Helper()
-		if exitCode, stdout, stderr := factoryCheck(t); exitCode != 0 || !strings.HasPrefix(stdout, "factory loads: ") {
-			t.Errorf("%s, factory check exits %d, stdout = %q, stderr = %q", when, exitCode, stdout, stderr)
+		if exitCode, stdout, stderr := setup(t, "check"); exitCode != 0 || !strings.HasPrefix(stdout, "factory loads: ") {
+			t.Errorf("%s, setup check exits %d, stdout = %q, stderr = %q", when, exitCode, stdout, stderr)
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 		defer cancel()
@@ -147,8 +146,8 @@ func TestAFactoryFolderThatTheConfigNamesMustExist(t *testing.T) {
 					t.Errorf("%s exits %d, stderr = %q; want it to say that the folder does not exist, and that the setting can go", command, exitCode, stderr)
 				}
 			}
-			exitCode, _, checked := factoryCheck(t)
-			requireRefused("factory check", exitCode, checked)
+			exitCode, _, checked := setup(t, "check")
+			requireRefused("setup check", exitCode, checked)
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 			defer cancel()
 			started := &cancelOnListen{cancel: cancel}
@@ -163,7 +162,7 @@ func TestTheInstalledConfigNeedsNoFactoryFolder(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(directory, "factory")); err != nil {
 		t.Fatal(err)
 	}
-	if exitCode, stdout, stderr := factoryCheck(t); exitCode != 0 {
+	if exitCode, stdout, stderr := setup(t, "check"); exitCode != 0 {
 		t.Fatalf("exit = %d, stdout = %q, stderr = %q", exitCode, stdout, stderr)
 	}
 }
@@ -175,8 +174,8 @@ func TestStartAndCheckSayWhatComesFromTheFolder(t *testing.T) {
 	folder := filepath.Join(directory, "factory")
 	requireLine := func(want string) {
 		t.Helper()
-		if exitCode, stdout, stderr := factoryCheck(t); exitCode != 0 || !strings.HasPrefix(stdout, "factory loads: ") || !strings.HasSuffix(stdout, " automations\n"+want+"\n") || stderr != "" {
-			t.Errorf("factory check exits %d, stdout = %q, stderr = %q; want the counts and then %q", exitCode, stdout, stderr, want)
+		if exitCode, stdout, stderr := setup(t, "check"); exitCode != 0 || !strings.HasPrefix(stdout, "factory loads: ") || !strings.HasSuffix(stdout, " automations\n"+want+"\n") || stderr != "" {
+			t.Errorf("setup check exits %d, stdout = %q, stderr = %q; want the counts and then %q", exitCode, stdout, stderr, want)
 		}
 		if log := runStartUntilListening(t, filepath.Join(directory, "config.yaml")); strings.Count(log, "tsune: "+want+"\n") != 1 {
 			t.Errorf("the start log = %q, want the line %q", log, want)
@@ -200,12 +199,12 @@ func TestStartAndCheckSayWhatComesFromTheFolder(t *testing.T) {
 func TestAFactoryFolderNamedOnTheCommandLineMustExist(t *testing.T) {
 	initFactory(t)
 	for name, args := range map[string][]string{
-		"factory check": {"factory", "check", "--dir", "misspelled"},
-		"eval start":    {"eval", "start", "--dry-run", "--factory", "misspelled"},
+		"setup check": {"setup", "check", "--dir", "misspelled"},
+		"eval start":  {"eval", "start", "--dry-run", "--factory", "misspelled"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			if exitCode := Execute(t.Context(), args, strings.NewReader(""), &stdout, &stderr, "test"); exitCode == 0 || !strings.Contains(stderr.String(), "misspelled") || strings.Contains(stderr.String(), "server.factory") {
+			if exitCode := Execute(t.Context(), args, strings.NewReader(""), &stdout, &stderr, "test"); exitCode == 0 || !strings.Contains(stderr.String(), "misspelled") || strings.Contains(stderr.String(), "server.factory") || strings.Contains(stderr.String(), "no pipelines") {
 				t.Fatalf("exit = %d, stdout = %q, stderr = %q; want it to say that the folder does not exist", exitCode, stdout.String(), stderr.String())
 			}
 		})
@@ -323,77 +322,13 @@ func initFactory(t *testing.T) string {
 	return directory
 }
 
-func factoryCheck(t *testing.T, args ...string) (int, string, string) {
-	t.Helper()
-	var stdout, stderr bytes.Buffer
-	exitCode := Execute(t.Context(), append([]string{"factory", "check"}, args...), strings.NewReader(""), &stdout, &stderr, "test")
-	return exitCode, stdout.String(), stderr.String()
-}
-
-func TestFactoryCheckPassesTheStarterFactoryAndCountsIt(t *testing.T) {
-	directory := initFactory(t)
-	manifest, _, err := factory.LoadManifest(filepath.Join(directory, "factory"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := fmt.Sprintf("factory loads: 1 pipeline, 6 agents, 0 automations\n%d files from %s: replaces %d\n", len(manifest.Files), filepath.Join(directory, "factory"), len(manifest.Files))
-	exitCode, stdout, stderr := factoryCheck(t)
-	if exitCode != 0 || stdout != want || stderr != "" {
-		t.Fatalf("exit = %d, stdout = %q, stderr = %q", exitCode, stdout, stderr)
-	}
-}
-
-func TestFactoryCheckNamesEveryBadAgentFileAndTheKey(t *testing.T) {
-	directory := initFactory(t)
-	writeConfigFile(t, directory, "factory/agents/review.md", "---\nharness: claude\ncolour: red\n---\nReview.\n")
-	exitCode, stdout, stderr := factoryCheck(t)
-	if exitCode != 1 || stdout != "" || !strings.Contains(stderr, "agents/review.md: front matter") || !strings.Contains(stderr, "colour") {
-		t.Fatalf("exit = %d, stdout = %q, stderr = %q", exitCode, stdout, stderr)
-	}
-	if strings.Contains(stderr, directory) {
-		t.Fatalf("stderr names the factory's path on this machine: %q", stderr)
-	}
-
-	writeConfigFile(t, directory, "factory/agents/publish.md", "no front matter\n")
-	exitCode, _, stderr = factoryCheck(t)
-	for _, want := range []string{"\nagents/publish.md: must start with ---", "\nagents/review.md: front matter"} {
-		if exitCode != 1 || !strings.Contains(stderr, want) {
-			t.Errorf("exit = %d, stderr = %q, want it to say %q on a line of its own", exitCode, stderr, want)
-		}
-	}
-}
-
-func TestFactoryCheckValidatesTheFactoryAgainstTheConfig(t *testing.T) {
-	directory := initFactory(t)
-	writeConfigFile(t, directory, "config.yaml", "server:\n  factory: factory\n  default_pipeline: ghost\n\ngithub:\n  handle: tsune-bot\n")
-	exitCode, _, stderr := factoryCheck(t)
-	if exitCode != 1 || !strings.Contains(stderr, `default_pipeline "ghost" is not in the factory`) {
-		t.Fatalf("exit = %d, stderr = %q", exitCode, stderr)
-	}
-}
-
-func TestFactoryCheckChecksAnotherDirectoryWithDir(t *testing.T) {
-	directory := initFactory(t)
-	if err := os.CopyFS(filepath.Join(directory, "candidate"), os.DirFS(filepath.Join(directory, "factory"))); err != nil {
-		t.Fatal(err)
-	}
-	writeConfigFile(t, directory, "candidate/agents/review.md", "no front matter\n")
-	if exitCode, stdout, stderr := factoryCheck(t); exitCode != 0 {
-		t.Fatalf("the configured factory: exit = %d, stdout = %q, stderr = %q", exitCode, stdout, stderr)
-	}
-	exitCode, _, stderr := factoryCheck(t, "--dir", "candidate")
-	if exitCode != 1 || !strings.Contains(stderr, "\nagents/review.md: must start with ---") {
-		t.Fatalf("--dir candidate: exit = %d, stderr = %q", exitCode, stderr)
-	}
-}
-
 func TestStartNamesEveryFactoryProblemAndTheCheckCommand(t *testing.T) {
 	directory := initFactory(t)
 	writeConfigFile(t, directory, "factory/agents/review.md", "no front matter\n")
 	writeConfigFile(t, directory, "factory/agents/publish.md", "no front matter\n")
 	var stderr bytes.Buffer
 	exitCode := Execute(t.Context(), []string{"start"}, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test")
-	for _, want := range []string{"\nagents/publish.md: ", "\nagents/review.md: ", "\nRun tsune factory check to check a fix without starting"} {
+	for _, want := range []string{"\nagents/publish.md: ", "\nagents/review.md: ", "\nRun tsune setup check to check a fix without starting"} {
 		if exitCode == 0 || !strings.Contains(stderr.String(), want) {
 			t.Errorf("exit = %d, stderr = %q, want %q", exitCode, stderr.String(), want)
 		}

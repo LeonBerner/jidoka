@@ -37,7 +37,13 @@ func settingsPath(options *commandOptions, name string) (string, error) {
 		return "", fmt.Errorf("resolve %s: %w", name, err)
 	}
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("no %s in %s. Run Tsune from the directory that holds its configuration, create one there with tsune init, or pass --config", name, filepath.Dir(path))
+		return "", noSettingsError{name: name, directory: filepath.Dir(path)}
 	}
 	return path, nil
+}
+
+type noSettingsError struct{ name, directory string }
+
+func (e noSettingsError) Error() string {
+	return fmt.Sprintf("no %s in %s. Run Tsune from the directory that holds its configuration, create one there with tsune init, or pass --config", e.name, e.directory)
 }

@@ -25,8 +25,8 @@ func UnifiedDiff(oldLabel, newLabel, oldText, newText string) string {
 	if oldText == newText {
 		return ""
 	}
-	oldLines, oldNoNL := splitDiffLines(oldText)
-	newLines, newNoNL := splitDiffLines(newText)
+	oldLines := splitDiffLines(oldText)
+	newLines := splitDiffLines(newText)
 	ops := diffLines(oldLines, newLines)
 
 	type hunk struct {
@@ -91,19 +91,10 @@ func UnifiedDiff(oldLabel, newLabel, oldText, newText string) string {
 			case diffEqual:
 				h.oldCount++
 				h.newCount++
-				if oldNoNL && oldPos[j] == len(oldLines) && newNoNL && newPos[j] == len(newLines) {
-					h.lines = append(h.lines, `\ No newline at end of file`)
-				}
 			case diffDelete:
 				h.oldCount++
-				if oldNoNL && oldPos[j] == len(oldLines) {
-					h.lines = append(h.lines, `\ No newline at end of file`)
-				}
 			case diffInsert:
 				h.newCount++
-				if newNoNL && newPos[j] == len(newLines) {
-					h.lines = append(h.lines, `\ No newline at end of file`)
-				}
 			}
 		}
 		if h.oldCount == 0 {
@@ -116,36 +107,15 @@ func UnifiedDiff(oldLabel, newLabel, oldText, newText string) string {
 		i = end
 	}
 
-	if len(hunks) == 0 && oldNoNL != newNoNL && len(oldLines) > 0 {
-		last := len(oldLines) - 1
-		start := max(0, last-diffContextLines)
-		h := hunk{
-			oldStart: start + 1,
-			oldCount: len(oldLines) - start,
-			newStart: start + 1,
-			newCount: len(newLines) - start,
-		}
-		for j := start; j < last; j++ {
-			h.lines = append(h.lines, " "+oldLines[j])
-		}
-		h.lines = append(h.lines, "-"+oldLines[last])
-		if oldNoNL {
-			h.lines = append(h.lines, `\ No newline at end of file`)
-		}
-		h.lines = append(h.lines, "+"+newLines[last])
-		if newNoNL {
-			h.lines = append(h.lines, `\ No newline at end of file`)
-		}
-		hunks = append(hunks, h)
-	}
-
 	var out strings.Builder
 	fmt.Fprintf(&out, "--- %s\n+++ %s\n", oldLabel, newLabel)
 	for _, h := range hunks {
 		fmt.Fprintf(&out, "@@ -%s +%s @@\n", formatRange(h.oldStart, h.oldCount), formatRange(h.newStart, h.newCount))
 		for _, line := range h.lines {
 			out.WriteString(line)
-			out.WriteByte('\n')
+			if !strings.HasSuffix(line, "\n") {
+				out.WriteString("\n\\ No newline at end of file\n")
+			}
 		}
 	}
 	return out.String()
@@ -158,13 +128,8 @@ func formatRange(start, count int) string {
 	return fmt.Sprintf("%d,%d", start, count)
 }
 
-func splitDiffLines(text string) ([]string, bool) {
-	if text == "" {
-		return nil, false
-	}
-	noTrailingNL := !strings.HasSuffix(text, "\n")
-	trimmed := strings.TrimSuffix(text, "\n")
-	return strings.Split(trimmed, "\n"), noTrailingNL
+func splitDiffLines(text string) []string {
+	return slices.Collect(strings.Lines(text))
 }
 
 // diffLines uses Myers' O((N+M)D) algorithm.

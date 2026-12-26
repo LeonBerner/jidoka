@@ -40,6 +40,23 @@ func TestUnifiedDiff(t *testing.T) {
 	}
 }
 
+func TestUnifiedDiffShowsEachMissingNewlineAtTheEndOfAFile(t *testing.T) {
+	const missing = "\\ No newline at end of file\n"
+	for _, test := range []struct{ name, before, after, want string }{
+		{"removed", "a\n", "a", "@@ -1 +1 @@\n-a\n+a\n" + missing},
+		{"added", "a", "a\n", "@@ -1 +1 @@\n-a\n" + missing + "+a\n"},
+		{"in both", "a\nb", "x\nb", "@@ -1,2 +1,2 @@\n-a\n+x\n b\n" + missing},
+		{"removed beside another change", "a\nb\n", "x\nb", "@@ -1,2 +1,2 @@\n-a\n-b\n+x\n+b\n" + missing},
+		{"removed far from another change", "a\n1\n2\n3\n4\n5\n6\n7\n8\n", "x\n1\n2\n3\n4\n5\n6\n7\n8", "@@ -1,4 +1,4 @@\n-a\n+x\n 1\n 2\n 3\n@@ -6,4 +6,4 @@\n 5\n 6\n 7\n-8\n+8\n" + missing},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got, want := UnifiedDiff("a", "b", test.before, test.after), "--- a\n+++ b\n"+test.want; got != want {
+				t.Errorf("diff = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
 func TestUnifiedDiffOfARewrittenFileStaysCheap(t *testing.T) {
 	const lines = 5000
 	var before, after strings.Builder

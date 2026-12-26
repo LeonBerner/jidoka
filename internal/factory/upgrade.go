@@ -417,11 +417,14 @@ func writeShippedFile(target, rel string, body []byte) error {
 	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 		return fmt.Errorf("create directory for %s: %w", rel, err)
 	}
-	mode := fs.FileMode(0o600)
+	return writeFileAtomic(target, body, shippedMode(rel))
+}
+
+func shippedMode(rel string) fs.FileMode {
 	if strings.HasPrefix(rel, "scripts/") {
-		mode = 0o700
+		return 0o700
 	}
-	return writeFileAtomic(target, body, mode)
+	return 0o600
 }
 
 func writeFileAtomic(path string, body []byte, mode fs.FileMode) error {
