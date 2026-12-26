@@ -87,6 +87,7 @@ func TestAServerThatGivesNoAnswerIsUnreachable(t *testing.T) {
 		"it closes in the middle of the answer": breakOffAfter("HTTP/1.1 200 OK\r\nContent-Type: application/proto\r\nContent-Length: 100\r\n\r\n\x0a\x05ab"),
 		"a web page answers":                    signInPage(http.StatusOK),
 		"a proxy has no server":                 signInPage(http.StatusBadGateway),
+		"it redirects":                          http.RedirectHandler(httptestServer(t, http.NotFoundHandler())+"/elsewhere", http.StatusTemporaryRedirect).ServeHTTP,
 	} {
 		t.Run(name, func(t *testing.T) {
 			first := recordCalls(t, answer)

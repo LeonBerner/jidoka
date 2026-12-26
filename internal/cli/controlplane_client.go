@@ -57,7 +57,18 @@ func newClient[T any](plane controlPlane, timeout time.Duration, create func(con
 			return response, nil
 		}
 	})
-	return create(&http.Client{Timeout: timeout}, plane.url+"/api", connect.WithInterceptors(calls))
+	return create(httpClient(timeout), plane.url+"/api", connect.WithInterceptors(calls))
+}
+
+// httpClient follows no redirect, because the token is only for the address that the person gave.
+func httpClient(timeout time.Duration) *http.Client {
+	return &http.Client{Timeout: timeout, CheckRedirect: func(next *http.Request, before []*http.Request) error {
+		to, from := next.URL, before[0].URL
+		if to.Scheme == from.Scheme && to.Host == from.Host {
+			return errors.New("it redirects to another page on the same host, and a command follows no redirect. A proxy in front of it possibly needs a sign-in")
+		}
+		return fmt.Errorf("it redirects to %s://%s, and a command follows no redirect. If your control plane is at that address, give its full URL with --url or TSUNE_URL. If not, a proxy in front of it possibly needs a sign-in", to.Scheme, to.Host)
+	}}
 }
 
 func (p controlPlane) shown() string { return withoutPassword(p.url) }
@@ -109,7 +120,7 @@ func (p controlPlane) failed(err error) error {
 const anyRevision int32 = 0
 
 func (p controlPlane) checkRevision(ctx context.Context, needs int32) error {
-	asking := tsunev1connect.NewServerServiceClient(&http.Client{Timeout: operatorCallTimeout}, p.url+"/api")
+	asking := tsunev1connect.NewServerServiceClient(httpClient(operatorCallTimeout), p.url+"/api")
 	response, err := asking.GetServer(ctx, connect.NewRequest(&tsunev1.GetServerRequest{}))
 	if connect.CodeOf(err) == connect.CodeUnimplemented {
 		return &failure{kind: oldRevision, err: fmt.Errorf("the server at %s reports no API revision, but this client has revision %d, so update the server, or the URL is not that of a control plane", p.shown(), clientRevision.Revision)}

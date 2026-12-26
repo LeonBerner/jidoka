@@ -20,6 +20,9 @@ print it as JSON, and its exit code says what to do next.
    3
    ```
 
+A command with `--url` follows no redirect. So `TSUNE_URL` must be the final address, such as the one with
+`https`.
+
 ## Commands of a person
 
 | Command | What it does | `--json` |

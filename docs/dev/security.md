@@ -61,6 +61,8 @@ a request to a host that the credential is bound to
   listens on it too, before it writes the file.
 - `tsune start` releases that lock before it frees the port. Keep this order. One exception is left: if a
   listener fails by itself, its port is free for a moment before the lock goes.
+- A command with `--url` sends its token only to the address that the person gave, and follows no redirect. So
+  make each of its clients of the API with `newClient`.
 - Read the token with `readCommandsToken`, which refuses a link and a file that other users can open.
 - Only `tsune start` makes that token: with SQLite, or in the file of `--commands-token-file`. Never make a
   new one while the file exists, because a person who revokes it must stay in control. With SQLite,
