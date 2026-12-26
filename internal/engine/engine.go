@@ -182,7 +182,21 @@ func (e *Engine) serve(ctx context.Context) {
 	}
 }
 
+type cannotRunError struct{ reason string }
+
+func (e *cannotRunError) Error() string { return e.reason }
+
 func (e *Engine) advance(ctx context.Context, job record.Job) error {
+	err := e.queueNextRun(ctx, job)
+	if cannot, ok := errors.AsType[*cannotRunError](err); ok {
+		return e.cannotRun(ctx, job.ID, cannot.reason)
+	}
+	return err
+}
+
+// Any server can call queueNextRun, so it returns a cannotRunError and leaves
+// it to the leader to fail the job.
+func (e *Engine) queueNextRun(ctx context.Context, job record.Job) error {
 	if _, waits := e.waitsToRetry(job); waits {
 		return nil
 	}
@@ -192,21 +206,21 @@ func (e *Engine) advance(ctx context.Context, job record.Job) error {
 		// An eval job runs every time with the candidate factory it was made for.
 		if cfg, err = e.configByHash(ctx, job.FactorySnapshot); err != nil {
 			if reason := candidateLost(err); reason != "" {
-				return e.cannotRun(ctx, job.ID, reason)
+				return &cannotRunError{reason}
 			}
 			return err
 		}
 	}
 	pipeline, ok := cfg.factory.Pipeline(job.Agent)
 	if !ok {
-		return e.cannotRun(ctx, job.ID, missingPipelineMessage(job.Agent))
+		return &cannotRunError{missingPipelineMessage(job.Agent)}
 	}
-	// The job can leave working between the listing and here.
 	var snapshot record.Snapshot
 	if cfg.hash != "" && e.Snapshots != nil {
 		snapshot = e.Snapshots.ForRun(cfg.hash, cfg.body)
 	}
-	if _, err = e.Store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, snapshot, e.queueTimeout(pipeline)); errors.Is(err, jobs.ErrNotWorking) {
+	_, err = e.Store.QueueRun(ctx, job.ID, runnerv1.StepsHarness, snapshot, e.queueTimeout(pipeline))
+	if errors.Is(err, jobs.ErrNotWorking) || errors.Is(err, jobs.ErrNoRunDue) {
 		return nil
 	}
 	return err

@@ -1,4 +1,4 @@
-Breaks: jobstore.AwaitsRun counts only the job's queued runs, so the workflow queues the next run while the last one still runs, and a second runner takes the job's turn.
+Breaks: jobstore.QueueRun counts only the job's queued runs when it asks Job.MayQueueRun, so a request or the workflow queues the next run while the last one still runs, and a second runner takes the job's turn.
 Expect: Invariant OneLiveRunPerJob is violated
 
 diff --git a/.tsune/verify/run-leases/RunLeases.tla b/.tsune/verify/run-leases/RunLeases.tla
@@ -6,7 +6,7 @@ index 08b2257..4ff329b 100644
 --- a/.tsune/verify/run-leases/RunLeases.tla
 +++ b/.tsune/verify/run-leases/RunLeases.tla
 @@ -91,7 +91,7 @@ LoseRun ==
- (* works. A retry's backoff is time, which is abstract here.               *)
+ (* no active run. A retry's backoff is time, which is abstract here.       *)
  QueueRun ==
      /\ job.state = "working"
 -    /\ \A r \in Runs : ~Active(r)

@@ -73,8 +73,8 @@ func (r *Runner) Next(t testing.TB) *runnerv1.RunRequest {
 }
 
 // Look asks once for a run, and returns nil when none is for this runner now.
-// Wait with Plane.Queued first, because a job queues its run a moment after it
-// starts.
+// Wait with Plane.Queued first, because the run after a report is queued a
+// moment later.
 func (r *Runner) Look(t testing.TB) *runnerv1.RunRequest {
 	t.Helper()
 	return r.poll(t, 0)

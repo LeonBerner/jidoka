@@ -62,9 +62,5 @@ func (e *Engine) retryPolicies(fac *factory.Factory, pipeline string) jobs.Retry
 }
 
 func (e *Engine) waitsToRetry(job record.Job) (time.Duration, bool) {
-	if job.RetryAt == nil {
-		return 0, false
-	}
-	left := job.RetryAt.Sub(e.now())
-	return left, left > 0
+	return job.WaitsToRetry(e.now())
 }

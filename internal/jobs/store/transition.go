@@ -146,8 +146,15 @@ func (s *Store) applyLocked(ctx context.Context, jobID string, now time.Time, ev
 	return job, nil
 }
 
+// CannotRun changes nothing when another server queued the job's run first.
 func (s *Store) CannotRun(ctx context.Context, jobID, reason string) error {
-	_, _, err := s.applyAt(ctx, jobID, jobs.CannotRun{Reason: reason}, s.now())
+	now := s.now()
+	_, err := s.applyLocked(ctx, jobID, now, func(tx transaction, job record.Job) (jobs.Event, error) {
+		return jobs.CannotRun{Reason: reason}, mayQueueRun(ctx, tx, job, now)
+	})
+	if errors.Is(err, jobs.ErrNotWorking) || errors.Is(err, jobs.ErrNoRunDue) {
+		return nil
+	}
 	return err
 }
 

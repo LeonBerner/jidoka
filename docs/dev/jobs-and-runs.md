@@ -112,8 +112,14 @@ The [`run-leases`](../../.tsune/verify/run-leases/SKILL.md) check models these r
 
 Each job is one DBOS workflow ([ADR 0013](../adr/0013-durable-execution-with-dbos.md)). Its one step,
 `Engine.Advance`, reads the job, does once what the job waits for, and says how long to wait. Only
-`Advance` queues a run, times out a queued run or a gate, or looks at a pull request.
+`Advance` times out a queued run or a gate, looks at a pull request, or fails a job that cannot run.
 
+- `Durable.Start` and `Durable.Signal` queue the next run themselves, so a job does not wait for its
+  workflow after a person acts. The run keeps the factory of the server that answered. If they cannot
+  queue it, they log the cause and leave the job to its workflow.
+- Two looks can queue a run for one job at the same moment. `QueueRun` asks `Job.MayQueueRun` under
+  the lock of the job's row, so the later look queues nothing.
+- The run after a report of a runner, such as the merge gate run, waits for the workflow.
 - The workflow holds no job state. The store does.
 - DBOS replays the workflow's code after a crash, so that code must be deterministic. Put each store
   call and each forge call inside the step. Put a change to the code between the steps behind

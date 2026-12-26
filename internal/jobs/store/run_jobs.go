@@ -2,7 +2,9 @@ package jobstore
 
 import (
 	"context"
+	"time"
 
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
 	"github.com/LeonBerner/tsune/internal/runs"
 )
@@ -12,6 +14,15 @@ import (
 func countActiveRuns(ctx context.Context, tx transaction, jobID string) (int, error) {
 	active, err := tx.CountActiveRuns(ctx, sqlitedb.CountActiveRunsParams{JobID: jobID, Queued: string(runs.Queued), Running: string(runs.Running)})
 	return int(active), err
+}
+
+// The caller of mayQueueRun holds the job's row.
+func mayQueueRun(ctx context.Context, tx transaction, job record.Job, now time.Time) error {
+	active, err := countActiveRuns(ctx, tx, job.ID)
+	if err != nil {
+		return err
+	}
+	return job.MayQueueRun(active, now)
 }
 
 func (s *Store) RunningJobIDs(ctx context.Context) (map[string]bool, error) {

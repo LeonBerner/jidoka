@@ -7,6 +7,8 @@ covers:
   - internal/engine/leases.go
   - internal/engine/advance.go#queueRun
   - internal/engine/engine.go#advance
+  - internal/engine/engine.go#queueNextRun
+  - internal/engine/durable.go#queueNextRun
   - internal/engine/assign.go#AssignMany
   - internal/engine/credentials.go#Heartbeat
   - internal/engine/engine.go#Complete
@@ -29,6 +31,7 @@ covers:
   - internal/jobs/decide.go#runEnded
   - internal/jobs/decide.go#failed
   - internal/jobs/decide.go#retryRun
+  - internal/jobs/next_run.go#MayQueueRun
   - internal/jobs/retry.go#retry
   - internal/jobs/retry.go#newTurn
   - internal/runs/runs.go#Decide
@@ -40,14 +43,16 @@ covers:
   - internal/jobs/store/run_complete.go#lockRunning
   - internal/jobs/store/run_complete.go#finishRun
   - internal/jobs/store/run_jobs.go#countActiveRuns
+  - internal/jobs/store/run_jobs.go#mayQueueRun
   - internal/jobs/store/queries/runs_shared.sql
-sync_commit: b14602015487d0872512498cf326678ae1a9a0d6
+sync_commit: bec49759ca4c5fad87e0533165de4775fb60acb7
 ---
 
 # Run leases
 
-`RunLeases.tla` models one job and the runs that its workflow queues. It also models these actors:
+`RunLeases.tla` models one job and its runs. It also models these actors:
 
+- the requests and the job's workflow, which queue the runs
 - the runners that take the runs and report on them
 - the leader's sweep, which ends each run whose lease ran out as a lost run
 - the person who cancels the job or gives it a new turn
@@ -115,8 +120,9 @@ listed the run wins (`ExpireRun`'s `AND lease_expires_at <= now`).
 
 `OneLiveRunPerJob` says that the retry is a new run, queued only once the lost run ended. At
 most one queued or running run is its job's turn. `ExpireLease` ends the run in the transaction
-that tells its job, and `AwaitsRun` counts running runs too. A run that someone cancelled can still
-run beside a later one, but its end never moves the job (`Run.CancelRequested`).
+that tells its job. `QueueRun` counts the queued and the running runs in its own transaction, and
+`Job.MayQueueRun` refuses when there is one. A run that someone cancelled can still run beside a
+later one, but its end never moves the job (`Run.CancelRequested`).
 
 Harm if broken: two runners work on the job's branch at once. Or a lost runner's late result lands
 on its retry's turn, or the control plane retries a live runner's run under it.
@@ -177,9 +183,10 @@ about a run that no longer runs.
   place while its project's places are taken, and the run stays queued. The model lets every claim
   through, so it covers every order that the cap allows. Each property is an invariant, and an
   invariant holds on any subset of those orders.
-- **The workflow's `AwaitsRun` and `QueueRun` are one step.** In the code they are two
-  transactions. A job has one workflow and nothing else queues its runs, so nothing queues a run
-  between them.
+- **`AwaitsRun` is not in the model.** A request on any server and the job's workflow both queue
+  runs, and each asks `AwaitsRun` first, in a transaction of its own. The answer can be old when
+  `QueueRun` runs. So `QueueRun` asks again under the lock of the job's row, and only that answer
+  counts. A refusal changes nothing.
 - **The sweep handles its whole listing before it lists again.** A leader that stops halfway leaves
   the rest of its listing for later. A second leader's pass meets the same checks in
   `ExpireLease`.
@@ -189,7 +196,7 @@ about a run that no longer runs.
 - **The ownership check reads `runs.runner` inside the transaction.** `runnerProtocol.ownedRun`
   reads it before. The claim writes it once, so both read the same value.
 - **One retry policy for every run.** A reload can change `retry.runner_lost` between runs, and the
-  end of each run reads the factory that the workflow queued the run with. The property then holds
+  end of each run reads the factory that the run was queued with. The property then holds
   for the policy that each end reads.
 
 ### What the model leaves out
