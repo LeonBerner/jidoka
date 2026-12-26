@@ -186,10 +186,6 @@ github:
 	if code := <-startDone; code != 0 {
 		t.Fatalf("start exit code = %d, stderr = %s", code, notifier.body.String())
 	}
-	if _, err := os.Stat(filepath.Join(directory, ".tsune", controlPlaneStateFile)); !os.IsNotExist(err) {
-		t.Fatalf("control-plane state file was not cleaned up: err = %v", err)
-	}
-
 	stdout.Reset()
 	stderr.Reset()
 	if code := Execute(t.Context(), []string{"reload", "--url=" + boundURL, "--token=" + opToken}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 || !strings.Contains(stderr.String(), "could not reach control plane") {
@@ -219,8 +215,11 @@ func TestTheStateFileHoldsOnlyTheAddressAsAnIP(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			cleanup := writeControlPlaneState(loaded, &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4321})
-			defer cleanup()
+			release, err := writeControlPlaneState(loaded, &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4321})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer release()
 
 			raw, err := os.ReadFile(filepath.Join(directory, config.StateDir, controlPlaneStateFile))
 			if want := "{\"url\":\"http://127.0.0.1:4321\"}\n"; err != nil || string(raw) != want {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -71,13 +72,23 @@ func (s *recordingServer) seen() []apiCall {
 
 func recordCalls(t *testing.T, next http.Handler) *recordingServer {
 	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return recordCallsOn(t, listener, next)
+}
+
+func recordCallsOn(t *testing.T, listener net.Listener, next http.Handler) *recordingServer {
+	t.Helper()
 	server := &recordingServer{}
-	server.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server.Server = &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		server.mu.Lock()
 		server.calls = append(server.calls, apiCall{r.URL.Path, r.Header.Get("Authorization")})
 		server.mu.Unlock()
 		next.ServeHTTP(w, r)
-	}))
+	})}}
+	server.Start()
 	t.Cleanup(server.Close)
 	return server
 }

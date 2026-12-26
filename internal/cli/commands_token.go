@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/LeonBerner/tsune/internal/identity"
 )
@@ -20,7 +21,9 @@ const (
 	maxCommandsToken  = 4 << 10
 )
 
-func ensureCommandsToken(ctx context.Context, people *identity.Store, configPath string) (name string, err error) {
+var stateLockWait = 5 * time.Second
+
+func ensureCommandsToken(ctx context.Context, people *identity.Store, configPath string, log io.Writer) (name string, err error) {
 	path, err := statePath(configPath, commandsTokenFile)
 	if err != nil {
 		return "", err

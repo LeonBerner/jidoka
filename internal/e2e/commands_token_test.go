@@ -2,7 +2,9 @@ package e2e
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/LeonBerner/tsune/internal/config"
@@ -34,5 +36,22 @@ func TestAStartOnPostgreSQLMakesNoTokenForTheCommands(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(found.root, ".tsune", "commands.token")); !os.IsNotExist(err) {
 		t.Errorf("err = %v, want no token file", err)
+	}
+}
+
+func TestACommandReachesTheServerProcessOnlyWhileItLives(t *testing.T) {
+	t.Setenv("TSUNE_URL", "")
+	t.Setenv("TSUNE_TOKEN", "")
+	c := prepare(t, options{}).startPlaneProcess(t, options{})
+	reload := func() (string, error) {
+		output, err := exec.Command(filepath.Join(tsuneBin, "tsune"), "--config", c.configPath, "reload").CombinedOutput()
+		return string(output), err
+	}
+
+	eventually(t, "the reload to work", func() bool { _, err := reload(); return err == nil })
+	c.kill(t)
+
+	if output, err := reload(); err == nil || !strings.Contains(output, "no control plane runs") {
+		t.Errorf("output = %q, err = %v; want it to say that no control plane runs", output, err)
 	}
 }

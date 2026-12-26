@@ -72,7 +72,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			}
 			var commandsToken string
 			if !dsn.IsPostgres(tsuneConfig.Server.Database) {
-				if commandsToken, err = ensureCommandsToken(command.Context(), people, tsuneConfig.Path()); err != nil {
+				if commandsToken, err = ensureCommandsToken(command.Context(), people, tsuneConfig.Path(), log); err != nil {
 					fmt.Fprintf(log, "tsune: warning: the commands on this machine have no token: %s\n", err)
 				}
 			}
@@ -87,7 +87,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 				}
 			}()
 			return server.Serve(command.Context(), role, func(address net.Addr) {
-				cleanupState = writeControlPlaneState(tsuneConfig, address)
+				cleanupState, _ = writeControlPlaneState(tsuneConfig, address)
 				listenURL := controlPlaneURL(address.String(), tsuneConfig.Server.TLSCert != "")
 				fmt.Fprintf(log, "tsune: control plane listening on %s\n", listenURL)
 				if role != controlplane.RoleAll {

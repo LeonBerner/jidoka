@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"net"
@@ -122,12 +123,6 @@ func changeMode(t *testing.T, path string, mode fs.FileMode) {
 func TestTheFirstStartMakesATokenForTheCommandsOfThisMachine(t *testing.T) {
 	fakegh.Install(t, "tsune-bot")
 	configPath := writeStartConfig(t)
-	state := filepath.Join(filepath.Dir(configPath), ".tsune")
-	if err := os.Mkdir(state, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	changeMode(t, state, 0o755)
-
 	startAndStop(t, configPath)
 
 	if token := readTokenFile(t, configPath); !tokenWorks(t, configPath, token) {
@@ -136,18 +131,45 @@ func TestTheFirstStartMakesATokenForTheCommandsOfThisMachine(t *testing.T) {
 	if tokens := storedTokens(t, configPath); !slices.Equal(tokens, []storedToken{{name: "local-commands", role: identity.RoleOperator}}) {
 		t.Errorf("tokens = %+v, want one full operator token named local-commands that does not end", tokens)
 	}
-	for path, want := range map[string]fs.FileMode{state: fs.ModeDir | 0o700, tokenFileOf(configPath): 0o600} {
-		info, err := os.Lstat(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if info.Mode() != want {
-			t.Errorf("%s has mode %v, want %v", path, info.Mode(), want)
-		}
+	info, err := os.Lstat(tokenFileOf(configPath))
+	if err != nil {
+		t.Fatal(err)
 	}
-	entries, err := os.ReadDir(state)
-	if err != nil || len(entries) != 1 {
-		t.Errorf("the state folder holds %v, err = %v; want only the token after the control plane stopped", entries, err)
+	if info.Mode() != 0o600 {
+		t.Errorf("the file has mode %v, want 600", info.Mode())
+	}
+}
+
+func TestStartKeepsOtherUsersOutOfTheStateFolderAndLetsThemPassThrough(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
+	for _, test := range []struct{ before, after fs.FileMode }{{0, 0o700}, {0o700, 0o700}, {0o711, 0o711}, {0o755, 0o711}, {0o770, 0o710}, {0o777, 0o711}} {
+		t.Run(fmt.Sprintf("%o", test.before), func(t *testing.T) {
+			configPath := writeStartConfig(t)
+			state := filepath.Dir(tokenFileOf(configPath))
+			if test.before != 0 {
+				if err := os.Mkdir(state, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				changeMode(t, state, test.before)
+			}
+
+			logs := startAndStop(t, configPath)
+
+			info, err := os.Lstat(state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Mode().Perm() != test.after {
+				t.Errorf("mode = %o, want %o", info.Mode().Perm(), test.after)
+			}
+			lines, want := strings.Count(logs, "made .tsune/ private"), 0
+			if test.before != 0 && test.before != test.after {
+				want = 1
+			}
+			if lines != want {
+				t.Errorf("the log says %d times that the folder changed, want %d:\n%s", lines, want, logs)
+			}
+		})
 	}
 }
 
@@ -332,7 +354,7 @@ func TestStartsAtTheSameTimeLeaveOneTokenAndItsFile(t *testing.T) {
 		names, errs := make([]string, len(stores)), make([]error, len(stores))
 		var group sync.WaitGroup
 		for i, store := range stores {
-			group.Go(func() { names[i], errs[i] = ensureCommandsToken(t.Context(), store, configPath) })
+			group.Go(func() { names[i], errs[i] = ensureCommandsToken(t.Context(), store, configPath, io.Discard) })
 		}
 		group.Wait()
 
@@ -357,7 +379,7 @@ func writeStateFiles(t *testing.T, url, token string) (configPath string) {
 	directory := t.TempDir()
 	configPath = writeConfigFile(t, directory, "config.yaml", "server:\n  database: jobs.db\ngithub:\n  handle: bot\n")
 	if url != "" {
-		writeConfigFile(t, directory, ".tsune/control-plane.json", fmt.Sprintf("{\"url\":%q}\n", url))
+		lockFile(t, writeConfigFile(t, directory, ".tsune/control-plane.json", fmt.Sprintf("{\"url\":%q}\n", url)), syscall.LOCK_EX)
 	}
 	if token != "" {
 		writeConfigFile(t, directory, ".tsune/commands.token", token+"\n")
@@ -376,10 +398,14 @@ func (r anyReload) Reload(context.Context, *connect.Request[tsunev1.ReloadReques
 
 func serveReload(t *testing.T, err error) *recordingServer {
 	t.Helper()
+	return recordCalls(t, reloadHandler(err))
+}
+
+func reloadHandler(err error) http.Handler {
 	mux := onlyServerService(atRevision(clientRevision))
 	path, handler := tsunev1connect.NewPipelineServiceHandler(anyReload{err: err})
 	mux.Handle("/api"+path, http.StripPrefix("/api", handler))
-	return recordCalls(t, mux)
+	return mux
 }
 
 func runLocalReload(t *testing.T, configPath string, args ...string) (code int, output string) {
@@ -452,38 +478,42 @@ func TestATokenThatAPersonGivesComesBeforeTheFile(t *testing.T) {
 	}
 }
 
-func TestTheTokenOfTheFileGoesOnlyToThisMachine(t *testing.T) {
+func TestTheTokenOfTheFileGoesOnlyToTheAddressOfItsServer(t *testing.T) {
 	clearServerVariables(t)
 	timeout := operatorCallTimeout
 	operatorCallTimeout = 2 * time.Second
 	t.Cleanup(func() { operatorCallTimeout = timeout })
-	server := serveReload(t, nil)
+	server, other := serveReload(t, nil), serveReload(t, nil)
 	port := server.Listener.Addr().(*net.TCPAddr).Port
 	configPath := writeStateFiles(t, server.URL, "mch_local")
 
-	for _, elsewhere := range []string{"http://tsune.example.com:8080", "https://10.0.0.5:8080", "http://[2001:db8::1]:8080", "http://127.0.0.1.example.com:8080", fmt.Sprintf("http://0.0.0.0:%d", port)} {
-		for name, run := range map[string]struct {
-			configPath string
-			args       []string
-		}{
-			"the flag":       {configPath, []string{"--url=" + elsewhere}},
-			"the state file": {writeStateFiles(t, elsewhere, "mch_local"), nil},
-		} {
-			if code, output := runLocalReload(t, run.configPath, run.args...); code == 0 || !strings.Contains(output, "not on this machine") {
-				t.Errorf("%s from %s: code = %d, output = %q; want a refusal", elsewhere, name, code, output)
-			}
+	refused := func(name string, run func() (int, string)) {
+		t.Helper()
+		if code, output := run(); code == 0 || !strings.Contains(output, "--token") || !strings.Contains(output, "TSUNE_TOKEN") {
+			t.Errorf("%s: code = %d, output = %q; want it to ask the person for a token", name, code, output)
 		}
 	}
-	if calls := server.seen(); len(calls) != 0 {
+	for _, given := range []string{
+		fmt.Sprintf("http://localhost:%d", port), fmt.Sprintf("https://127.0.0.1:%d", port), fmt.Sprintf("http://127.0.0.2:%d", port),
+		fmt.Sprintf("http://[::1]:%d", port), fmt.Sprintf("http://0.0.0.0:%d", port), fmt.Sprintf("http://127.0.0.1.example.com:%d", port),
+		other.URL, "http://127.0.0.1", "http://tsune.example.com:8080",
+	} {
+		refused("--url "+given, func() (int, string) { return runLocalReload(t, configPath, "--url="+given) })
+		t.Setenv("TSUNE_URL", given)
+		refused("TSUNE_URL "+given, func() (int, string) { return runLocalReload(t, configPath) })
+		t.Setenv("TSUNE_URL", "")
+	}
+	for _, elsewhere := range []string{"http://10.0.0.5:8080", "http://tsune.example.com:8080", "http://localhost:8080"} {
+		inState := writeStateFiles(t, elsewhere, "mch_local")
+		refused("the state file with "+elsewhere, func() (int, string) { return runLocalReload(t, inState) })
+	}
+	if calls := slices.Concat(server.seen(), other.seen()); len(calls) != 0 {
 		t.Fatalf("calls = %+v, want none", calls)
 	}
 
-	if !isLoopbackHost("::1") {
-		t.Error("::1 is not this machine")
-	}
-	for _, local := range []string{"127.0.0.1", "localhost"} {
-		if code, output := runLocalReload(t, configPath, fmt.Sprintf("--url=http://%s:%d", local, port)); code != 0 {
-			t.Errorf("%s: code = %d, output = %q", local, code, output)
+	for _, given := range []string{server.URL, server.URL + "/"} {
+		if code, output := runLocalReload(t, configPath, "--url="+given); code != 0 {
+			t.Errorf("--url %s: code = %d, output = %q", given, code, output)
 		}
 	}
 	if calls, want := server.seen(), slices.Concat(reloadWith("mch_local"), reloadWith("mch_local")); !slices.Equal(calls, want) {
@@ -512,25 +542,6 @@ func TestACommandSendsNoTokenFromAFileThatItDoesNotTrust(t *testing.T) {
 				t.Errorf("calls = %+v, want none with a token", calls)
 			}
 		})
-	}
-}
-
-func TestACommandWithNoServerAsksNothingOfTheConfiguredAddress(t *testing.T) {
-	clearServerVariables(t)
-	other := serveReload(t, nil)
-	configPath := writeStateFiles(t, "", "mch_local")
-	directory := filepath.Dir(configPath)
-	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: "+other.Listener.Addr().String()+"\n  database: jobs.db\ngithub:\n  handle: bot\n")
-
-	code, output := runLocalReload(t, configPath)
-
-	for _, want := range []string{directory, "tsune start", "--url"} {
-		if code == 0 || !strings.Contains(output, want) {
-			t.Errorf("code = %d, output = %q; want it to say that no control plane runs there, and to name %s", code, output, want)
-		}
-	}
-	if calls := other.seen(); len(calls) != 0 {
-		t.Errorf("the program at the configured address got %+v, want nothing", calls)
 	}
 }
 
@@ -596,7 +607,7 @@ func TestAFolderThatRefusesTheFileLeavesNoToken(t *testing.T) {
 	db := openStartDatabase(t, configPath)
 	defer db.Close()
 
-	if _, err := ensureCommandsToken(t.Context(), identityOn(db), configPath); !errors.Is(err, fs.ErrPermission) {
+	if _, err := ensureCommandsToken(t.Context(), identityOn(db), configPath, io.Discard); !errors.Is(err, fs.ErrPermission) {
 		t.Errorf("err = %v, want that the folder refuses the file", err)
 	}
 	if tokens := storedTokens(t, configPath); len(tokens) != 0 {
@@ -611,5 +622,149 @@ func TestAPipeInPlaceOfTheTokenFileDoesNotStopACommand(t *testing.T) {
 	}
 	if _, err := readCommandsToken(path); err == nil || !strings.Contains(err.Error(), "not a regular file") {
 		t.Errorf("err = %v, want a refusal", err)
+	}
+}
+
+func makeToken(t *testing.T, configPath, name, kind string) (secret string) {
+	t.Helper()
+	db := openStartDatabase(t, configPath)
+	defer db.Close()
+	store := identityOn(db)
+	var err error
+	switch kind {
+	case "a runner token":
+		secret, err = store.CreateToken(t.Context(), name, identity.RoleRunner)
+	case "a token with no role":
+		secret, err = store.CreateToken(t.Context(), name, identity.RoleAll)
+	case "a token that only reads":
+		secret, err = store.CreateScopedToken(t.Context(), name, identity.RoleOperator, identity.ScopeRead, identity.Maker{})
+	case "a token that ends":
+		secret, err = store.CreateExpiringToken(t.Context(), name, identity.RoleOperator, time.Hour)
+	case "a token of a person":
+		var login identity.GitHubLoginResult
+		if login, err = store.ResolveGitHubLogin(t.Context(), identity.GitHubProfile{ID: "1", Login: "ana"}, "github-id:1", ""); err == nil {
+			secret, err = store.CreateScopedToken(t.Context(), name, identity.RoleOperator, identity.ScopeAll, identity.Maker{UserID: login.User.ID})
+		}
+	default:
+		t.Fatalf("no kind %q", kind)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return secret
+}
+
+var otherKinds = []string{"a runner token", "a token with no role", "a token that only reads", "a token that ends", "a token of a person"}
+
+func TestStartTakesOverNoTokenOfAnotherKindWithItsName(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
+	for _, kind := range otherKinds {
+		t.Run(kind, func(t *testing.T) {
+			configPath := writeStartConfig(t)
+			theirs := makeToken(t, configPath, "local-commands", kind)
+
+			for range 2 {
+				startAndStop(t, configPath)
+
+				ours := readTokenFile(t, configPath)
+				if !tokenWorks(t, configPath, theirs) || !tokenWorks(t, configPath, ours) {
+					t.Fatal("want the token of the person and the token of the commands to work")
+				}
+				own := storedToken{name: "local-commands-2", role: identity.RoleOperator}
+				if tokens := activeTokens(t, configPath); len(tokens) != 2 || !slices.Contains(tokens, own) {
+					t.Fatalf("tokens that work = %+v, want the one of the person and %+v", tokens, own)
+				}
+				removeFile(t, tokenFileOf(configPath))
+			}
+		})
+	}
+}
+
+func TestStartWarnsAboutAFileWithATokenOfAnotherKind(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
+	for _, kind := range otherKinds {
+		t.Run(kind, func(t *testing.T) {
+			configPath := writeStartConfig(t)
+			path := writeConfigFile(t, filepath.Dir(configPath), ".tsune/commands.token", makeToken(t, configPath, "mine", kind)+"\n")
+			file, tokens := describeFile(t, path), storedTokens(t, configPath)
+
+			logs := startAndStop(t, configPath)
+
+			if !strings.Contains(logs, "tsune: warning: ") || !strings.Contains(logs, path) || !strings.Contains(logs, "delete") {
+				t.Errorf("the log does not warn about %s and say to delete it:\n%s", path, logs)
+			}
+			if got := describeFile(t, path); got != file {
+				t.Errorf("start changed the file from %s to %s", file, got)
+			}
+			if got := storedTokens(t, configPath); !slices.Equal(got, tokens) {
+				t.Errorf("start changed the tokens from %+v to %+v", tokens, got)
+			}
+		})
+	}
+}
+
+func TestStartClearsWhatACrashLeftBesideTheTokenFile(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
+	for name, leave := range map[string]func(t *testing.T, path, target string) error{
+		"a file": func(_ *testing.T, path, _ string) error { return os.WriteFile(path, []byte("mch_left\n"), 0o644) },
+		"a link": func(_ *testing.T, path, target string) error { return os.Symlink(target, path) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			configPath := writeStartConfig(t)
+			target := writeConfigFile(t, t.TempDir(), "target", "keep\n")
+			state := filepath.Dir(tokenFileOf(configPath))
+			if err := errors.Join(os.Mkdir(state, 0o700), leave(t, filepath.Join(state, ".commands.token.tmp"), target)); err != nil {
+				t.Fatal(err)
+			}
+
+			startAndStop(t, configPath)
+
+			if !tokenWorks(t, configPath, readTokenFile(t, configPath)) {
+				t.Error("the token in the file does not work")
+			}
+			if info, err := os.Lstat(tokenFileOf(configPath)); err != nil || info.Mode() != 0o600 {
+				t.Errorf("file = %v, err = %v; want a file of mode 600", info, err)
+			}
+			if body, err := os.ReadFile(target); err != nil || string(body) != "keep\n" {
+				t.Errorf("start wrote %q through the link, err = %v", body, err)
+			}
+			entries, err := os.ReadDir(state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range entries {
+				if entry.Name() != "commands.token" && entry.Name() != "control-plane.json" {
+					t.Errorf("start left %s", entry.Name())
+				}
+			}
+		})
+	}
+}
+
+func TestAStartWaitsOnlyAMomentForAnotherOne(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
+	wait := stateLockWait
+	stateLockWait = 100 * time.Millisecond
+	t.Cleanup(func() { stateLockWait = wait })
+	configPath := writeStartConfig(t)
+	state := filepath.Dir(tokenFileOf(configPath))
+	if err := os.Mkdir(state, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	unlock := lockFile(t, state, syscall.LOCK_EX)
+	timer := time.AfterFunc(10*time.Second, unlock)
+	defer timer.Stop()
+
+	started := time.Now()
+	logs := startAndStop(t, configPath)
+
+	if waited := time.Since(started); waited > 8*time.Second {
+		t.Errorf("start waited %s for the lock", waited)
+	}
+	if !strings.Contains(logs, "tsune: warning: ") || !strings.Contains(logs, state) {
+		t.Errorf("the log does not warn about the lock on %s:\n%s", state, logs)
+	}
+	if tokens := storedTokens(t, configPath); len(tokens) != 0 {
+		t.Errorf("tokens = %+v, want none without the lock", tokens)
 	}
 }

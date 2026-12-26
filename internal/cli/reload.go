@@ -59,24 +59,24 @@ func controlPlaneURL(listen string, tls bool) string {
 
 // Local commands such as tsune reload read this state, so they still reach the control plane after
 // an edit to server.listen.
-func writeControlPlaneState(tsuneConfig config.Config, addr net.Addr) func() {
+func writeControlPlaneState(tsuneConfig config.Config, addr net.Addr) (release func(), err error) {
 	path, err := statePath(tsuneConfig.Path(), controlPlaneStateFile)
 	if err != nil {
-		return func() {}
+		return func() {}, nil
 	}
 	encoded, err := json.Marshal(controlPlaneState{URL: controlPlaneURL(addr.String(), tsuneConfig.Server.TLSCert != "")})
 	if err != nil {
-		return func() {}
+		return func() {}, nil
 	}
 	encoded = append(encoded, '\n')
 	if os.MkdirAll(filepath.Dir(path), 0o700) != nil || os.WriteFile(path, encoded, 0o600) != nil {
-		return func() {}
+		return func() {}, nil
 	}
 	return func() {
 		if body, err := os.ReadFile(path); err == nil && bytes.Equal(body, encoded) {
 			_ = os.Remove(path)
 		}
-	}
+	}, nil
 }
 
 func readControlPlaneURL(configPath string) (string, error) {
