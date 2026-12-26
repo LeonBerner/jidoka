@@ -34,8 +34,8 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 			"as eval jobs. Tsune never merges an eval job, and an eval job starts no linked job and tells no tracker or " +
 			"webhook. tsune eval report compares each job with its replay.",
 	}
-	command.PersistentFlags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or from config.yaml)")
-	command.PersistentFlags().StringVar(&token, "token", "", "operator API token (default $TSUNE_TOKEN or local database)")
+	command.PersistentFlags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or the control plane that runs from the configuration directory)")
+	command.PersistentFlags().StringVar(&token, "token", "", "operator API token (default $TSUNE_TOKEN or the token in .tsune/commands.token)")
 
 	var factoryDir string
 	var count, trials int32
@@ -218,11 +218,10 @@ func printCandidate(out io.Writer, directory string, candidate *factory.Factory)
 }
 
 func withEvalService(ctx context.Context, options *commandOptions, flagURL, flagToken string, call func(tsunev1connect.EvalServiceClient, controlPlane) error) error {
-	plane, err := dialControlPlane(ctx, options, flagURL, flagToken, "eval")
+	plane, err := dialControlPlane(ctx, options, flagURL, flagToken)
 	if err != nil {
 		return err
 	}
-	defer plane.close()
 	return call(tsunev1connect.NewEvalServiceClient(&http.Client{Timeout: operatorCallTimeout}, plane.url+"/api"), plane)
 }
 

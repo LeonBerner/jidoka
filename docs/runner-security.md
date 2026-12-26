@@ -50,7 +50,8 @@ network that is not internal can go around it ([Network](runners.md#network)).
 ## Local runners
 
 Run a local runner as a dedicated OS account. If a runner shares an OS user with the control
-plane, an agent can read and change its database. The [VM setup](vm-deployment.md) runs the
+plane, an agent can read and change its database. It can also read
+[the token for the commands](../SECURITY.md#the-token-for-the-commands). The [VM setup](vm-deployment.md) runs the
 runner as `tsune-runner`, apart from the control plane's `tsune`, and turns the sandbox on.
 
 ## Warm workspaces

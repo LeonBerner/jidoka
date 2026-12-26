@@ -1,11 +1,11 @@
 package cli
 
 import (
+	"cmp"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
@@ -18,8 +18,6 @@ import (
 	"github.com/LeonBerner/tsune/api/tsune/revision"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
-	"github.com/LeonBerner/tsune/internal/database"
-	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 // The variables of an operator's command that name a control plane and hold its
@@ -33,15 +31,7 @@ var operatorCallTimeout = 30 * time.Second
 
 var clientRevision = revision.Client()
 
-// ownTokenLifetime is how long a token an operator command makes for itself
-// works. It covers one call with room to spare, so a command that cannot
-// delete its token leaves nothing that works for long.
-const ownTokenLifetime = 5 * time.Minute
-
-type controlPlane struct {
-	url, token string
-	close      func()
-}
+type controlPlane struct{ url, token, tokenFile string }
 
 func (p controlPlane) authorize(request connect.AnyRequest) {
 	request.Header().Set("Authorization", "Bearer "+p.token)
@@ -51,6 +41,9 @@ func (p controlPlane) failed(err error) error {
 	switch connect.CodeOf(err) {
 	case connect.CodeUnknown, connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeCanceled:
 		return fmt.Errorf("could not reach control plane at %s: %w", p.url, err)
+	}
+	if p.tokenFile != "" && connect.CodeOf(err) == connect.CodeUnauthenticated {
+		return replaceCommandsToken(p.tokenFile, "holds a token that the control plane refuses")
 	}
 	var failure *connect.Error
 	if errors.As(err, &failure) {
@@ -80,70 +73,37 @@ func (p controlPlane) checkRevision(ctx context.Context) error {
 	return nil
 }
 
-// dialControlPlane sends a token that it makes only to a control plane on this machine.
-func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, flagToken, purpose string) (controlPlane, error) {
-	targetURL := strings.TrimSpace(flagURL)
-	if targetURL == "" {
-		targetURL = strings.TrimSpace(os.Getenv(urlEnv))
-	}
-	authToken := strings.TrimSpace(flagToken)
-	if authToken == "" {
-		authToken = strings.TrimSpace(os.Getenv(tokenEnv))
-	}
-
-	var dbPath string
-	if targetURL == "" || authToken == "" {
-		if state, ok := findControlPlaneState(options.configPath); ok {
-			if targetURL == "" {
-				targetURL = state.URL
-			}
-			dbPath = state.Database
-		}
-		if targetURL == "" || (authToken == "" && dbPath == "") {
-			cfg, err := loadConfig(options)
-			if err != nil {
-				return controlPlane{}, err
-			}
-			if targetURL == "" {
-				targetURL = controlPlaneURL(cfg.Server.Listen, cfg.Server.TLSCert != "")
-			}
-			if dbPath == "" {
-				dbPath = cfg.Server.Database
-			}
+func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, flagToken string) (controlPlane, error) {
+	target := cmp.Or(strings.TrimSpace(flagURL), strings.TrimSpace(os.Getenv(urlEnv)))
+	if target == "" {
+		var err error
+		if target, err = readControlPlaneURL(options.configPath); err != nil {
+			return controlPlane{}, err
 		}
 	}
-
-	parsed, err := url.Parse(targetURL)
+	parsed, err := url.Parse(target)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return controlPlane{}, fmt.Errorf("invalid control plane URL %q", targetURL)
+		return controlPlane{}, fmt.Errorf("invalid control plane URL %q", target)
 	}
-	plane := controlPlane{url: strings.TrimRight(targetURL, "/"), token: authToken, close: func() {}}
-	if authToken == "" && !isLoopbackHost(parsed.Hostname()) {
+	plane := controlPlane{url: strings.TrimRight(target, "/"), token: cmp.Or(strings.TrimSpace(flagToken), strings.TrimSpace(os.Getenv(tokenEnv)))}
+	if plane.token == "" && !isLoopbackHost(parsed.Hostname()) {
 		return controlPlane{}, fmt.Errorf("the control plane at %s is not on this machine; pass --url and --token (or set TSUNE_URL and TSUNE_TOKEN) to reach it", plane.url)
 	}
 	if err := plane.checkRevision(ctx); err != nil {
 		return controlPlane{}, err
 	}
-	if authToken != "" {
+	if plane.token != "" {
 		return plane, nil
 	}
-	db, err := database.Open(dbPath)
-	if err != nil {
+	if plane.tokenFile, err = statePath(options.configPath, commandsTokenFile); err != nil {
 		return controlPlane{}, err
 	}
-	store := identityOn(db)
-	ephemeralName, err := newEphemeralTokenName(purpose)
+	plane.token, err = readCommandsToken(plane.tokenFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return controlPlane{}, fmt.Errorf("%s does not exist; tsune start makes it when the database is SQLite. For another control plane, make a token with tsune token create, then pass --token or set TSUNE_TOKEN", plane.tokenFile)
+	}
 	if err != nil {
-		db.Close()
 		return controlPlane{}, err
-	}
-	if plane.token, err = store.CreateExpiringToken(ctx, ephemeralName, identity.RoleOperator, ownTokenLifetime); err != nil {
-		db.Close()
-		return controlPlane{}, fmt.Errorf("create %s token: %w", purpose, err)
-	}
-	plane.close = func() {
-		_ = store.DeleteToken(context.WithoutCancel(ctx), ephemeralName)
-		db.Close()
 	}
 	return plane, nil
 }
@@ -154,12 +114,4 @@ func isLoopbackHost(host string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
-}
-
-func newEphemeralTokenName(purpose string) (string, error) {
-	buf := make([]byte, 8)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
-	return purpose + "-" + hex.EncodeToString(buf), nil
 }

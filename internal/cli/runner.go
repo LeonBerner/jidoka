@@ -13,6 +13,7 @@ import (
 	"github.com/LeonBerner/tsune/internal/agentrunner"
 	"github.com/LeonBerner/tsune/internal/controlplane"
 	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/database/dsn"
 	"github.com/LeonBerner/tsune/internal/factory"
 	"github.com/LeonBerner/tsune/internal/fleet"
 	"github.com/LeonBerner/tsune/internal/forge"
@@ -69,7 +70,13 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			for _, warning := range controlplane.TrustedProxyWarnings(tsuneConfig.Server.TrustedProxies, own, controlplane.DefaultGateways(string(routes))) {
 				fmt.Fprintf(log, "tsune: warning: %s\n", warning)
 			}
-			warnNoOperatorToken := !tsuneConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), people)
+			var commandsToken string
+			if !dsn.IsPostgres(tsuneConfig.Server.Database) {
+				if commandsToken, err = ensureCommandsToken(command.Context(), people, tsuneConfig.Path()); err != nil {
+					fmt.Fprintf(log, "tsune: warning: the commands on this machine have no token: %s\n", err)
+				}
+			}
+			warnNoOperatorToken := !tsuneConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), people, commandsToken)
 			warnNoGitHubAuth := tsuneConfig.GitHub.App == nil &&
 				strings.TrimSpace(os.Getenv(forge.GitHubTokenEnv)) == "" &&
 				strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) == ""
@@ -87,7 +94,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 					fmt.Fprintf(log, "tsune: running the %s role\n", role)
 				}
 				if warnNoOperatorToken {
-					fmt.Fprintln(log, "tsune: hint: no operator tokens exist yet; create one to sign in with: tsune token create <name>")
+					fmt.Fprintln(log, "tsune: hint: you have no operator token to sign in with yet; create one: tsune token create <name>")
 				}
 				if warnNoGitHubAuth {
 					fmt.Fprintln(log, "tsune: warning: neither github.app nor GH_TOKEN is configured; configure github.app in config.yaml or export GH_TOKEN so GitHub operations work")
@@ -99,13 +106,13 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 	return start
 }
 
-func hasActiveOperatorToken(ctx context.Context, people *identity.Store) bool {
+func hasActiveOperatorToken(ctx context.Context, people *identity.Store, except string) bool {
 	tokens, err := people.ListTokens(ctx)
 	if err != nil {
 		return true
 	}
 	for _, token := range tokens {
-		if token.RevokedAt == nil && identity.Allows(token.Role, identity.RoleOperator) {
+		if token.Name != except && token.RevokedAt == nil && identity.Allows(token.Role, identity.RoleOperator) {
 			return true
 		}
 	}

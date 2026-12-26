@@ -28,6 +28,15 @@ starts.
 2. Run `tsune token revoke <name>`.
    Revoking a token ends its active sessions.
 
+## Replace the token for the commands on this machine
+
+1. Run `tsune token revoke local-commands`. If `tsune token list` shows a later name, such as
+   `local-commands-2`, revoke that one.
+2. Delete `.tsune/commands.token` in the configuration directory.
+3. Restart `tsune start`. It makes a new token.
+
+To have no such token, do only the first step. Then `tsune start` prints a warning and makes none.
+
 ## Invite a person
 
 Invites work when people sign in with GitHub OAuth (`auth.github.enabled`).
@@ -100,6 +109,25 @@ it in the web app, or the owner of the token that they used to do it. A token ma
 - Changing the owner's role to one that could not hold the token also revokes it. A member or
   viewer keeps their forge access tokens, and the operator tokens that can do no more than their
   role.
+
+### The token for the commands on this machine
+
+With SQLite, `tsune start` makes one full operator token with the name `local-commands`. It writes the
+token to `.tsune/commands.token` beside `config.yaml`, and only your OS user can read the file.
+`tsune reload`, `tsune blame` and `tsune eval` use it when you give no token. It belongs to no one, and
+it works until you revoke it.
+
+Each start checks the file:
+
+| The file | What `tsune start` does |
+| --- | --- |
+| Its token works | Keeps it |
+| It does not exist | Makes a new token. The token of the lost file stops working. After you revoke a name, the new token gets the next one, such as `local-commands-2` |
+| Its token does not work, the file is a link, or other users can read it | Prints a warning and changes nothing. Delete the file and start again |
+
+A control plane with PostgreSQL makes no such token, because it often runs in a container that starts
+with an empty folder. Each start would then add one more full credential.
+[SECURITY.md](../SECURITY.md#the-token-for-the-commands) says who can read the file.
 
 ### Who an automation acts for
 

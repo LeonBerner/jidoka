@@ -72,8 +72,8 @@ my-tsune/          a git repository
 ```
 
 Tsune reads a relative path in either file from the file's own directory. By default, Tsune
-writes everything under `.tsune/` beside the configuration: the database, the runner token and
-the run workspaces.
+writes everything under `.tsune/` beside the configuration: the database, the runner token, the
+[token for the commands](people.md#the-token-for-the-commands-on-this-machine) and the run workspaces.
 
 A pipeline can inherit from another pipeline with `extends: <pipeline>`. It can set its own
 `harness` and `model`, for the whole pipeline or for one step, and copy no agent or script.
@@ -490,10 +490,19 @@ use the new configuration and factory. A job that is `working` but has no run ye
 lands counts as queued after it, so it takes the new factory. Forges are the exception: they are
 credentials, so every run uses the live ones.
 
-With no token, `tsune reload` makes an operator token in the local database for its one call. It
-sends the token only to a control plane on this machine (`localhost` or a loopback address), and
-deletes it after. The token stops working after five minutes in any case. The control plane
-deletes expired tokens when it starts and every hour.
+### How a command finds the control plane
+
+`tsune reload`, `tsune blame` and `tsune eval` read no setting and no database to reach the control
+plane. Each one takes the first value that it finds:
+
+| Value | Order |
+| --- | --- |
+| Address | `--url`, `TSUNE_URL`, then `.tsune/control-plane.json` beside `config.yaml`. The control plane writes this file when it starts, and removes it when it stops |
+| Token | `--token`, `TSUNE_TOKEN`, then `.tsune/commands.token` beside `config.yaml` |
+
+With SQLite, `tsune start` makes [the token in that file](people.md#the-token-for-the-commands-on-this-machine).
+A command sends it only to a control plane on this machine (`localhost` or a loopback address). With
+PostgreSQL there is no such file, so make a token with `tsune token create` and set `TSUNE_TOKEN`.
 
 ## Limits
 

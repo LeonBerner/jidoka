@@ -82,8 +82,8 @@ func newBlameCommand(options *commandOptions) *cobra.Command {
 	command.Flags().StringArrayVarP(&ranges, "lines", "L", nil, "only these lines, in a form that git blame -L takes, such as 40,60. Can be repeated")
 	command.Flags().BoolVar(&asJSON, "json", false, "print the answer as JSON")
 	command.Flags().StringVar(&repository, "repo", "", "the repository as owner/name, or host/owner/name (default: the one that origin names)")
-	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or from config.yaml)")
-	command.Flags().StringVar(&token, "token", "", "API token that can read (default $TSUNE_TOKEN or local database)")
+	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or the control plane that runs from the configuration directory)")
+	command.Flags().StringVar(&token, "token", "", "API token that can read (default $TSUNE_TOKEN or the token in .tsune/commands.token)")
 	return command
 }
 
@@ -214,11 +214,10 @@ func findBlamedJobs(ctx context.Context, options *commandOptions, serverURL, tok
 	if len(commits) == 0 {
 		return answer, nil
 	}
-	plane, err := dialControlPlane(ctx, options, serverURL, token, "blame")
+	plane, err := dialControlPlane(ctx, options, serverURL, token)
 	if err != nil {
 		return blameAnswer{}, err
 	}
-	defer plane.close()
 	client := tsunev1connect.NewJobServiceClient(&http.Client{Timeout: blameCallTimeout}, plane.url+"/api")
 	for batch := range slices.Chunk(commits, maxBlameCommits) {
 		request := connect.NewRequest(&tsunev1.FindJobsByCommitRequest{Repository: repo.String(), Commits: batch})

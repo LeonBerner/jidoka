@@ -120,6 +120,29 @@ itself, not a placeholder, and that token works for up to an hour wherever it go
 only when the agent has an OS user of its own.
 [Repository access for other agents](docs/other-agents.md#limits) lists the gaps.
 
+#### The token for the commands
+
+With SQLite, `tsune start` keeps one full operator token on the disk, in `.tsune/commands.token` beside
+`config.yaml`. The commands on the machine use it. It can do everything that a token from
+`tsune token create` can do, and it works until someone revokes it. With PostgreSQL, Tsune makes no such
+token.
+
+Only the OS user of the control plane can read the file. A command refuses a file that is a link or
+that other users can read. It sends the token only to a control plane on the same machine.
+
+Tsune does not protect the file from a program that runs as that OS user:
+
+- **A local runner with neither the sandbox nor `step_users`.** If it shares the OS user of the control
+  plane, a step can read the token. The same step can already read and change the database.
+- **A local runner with the sandbox.** A step cannot read the file in most places. It can read it when
+  the configuration directory is in
+  [a path that a sandboxed step can read](docs/sandbox.md#what-a-sandboxed-step-can-read), such as `/opt`
+  or a path in `sandbox.read`.
+
+A copy of the token works from any machine that can reach the control plane. Run the runner as another
+OS user, or turn on the sandbox. If the token can be in other hands,
+[replace it](docs/people.md#replace-the-token-for-the-commands-on-this-machine).
+
 #### Tokens for a home repository and its projects
 
 A run reads its home repository, or the projects of one, and no other repository. A run whose
@@ -286,5 +309,6 @@ Tsune does not check these things:
 ## Local data
 
 Tsune keeps its state in `.tsune/` beside its config by default. The directory holds the job
-database, the run history and the runner token. Protect it, and keep it out of git. `tsune init`
+database, the run history, the runner token and
+[the token for the commands](#the-token-for-the-commands). Protect it, and keep it out of git. `tsune init`
 does that with `.gitignore`.

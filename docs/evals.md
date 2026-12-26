@@ -71,8 +71,8 @@ variants of a factory, starts an eval of each over the same jobs, and compares t
      j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d j_51d2a8e09c3b7f41
    ```
 
-   It reaches the control plane with `$TSUNE_URL` and `$TSUNE_TOKEN`, or from the directory that
-   holds `config.yaml`. The factory directory must be on disk.
+   It reaches the control plane with `$TSUNE_URL` and `$TSUNE_TOKEN`. In the directory that holds
+   `config.yaml`, a control plane with SQLite needs neither. The factory directory must be on disk.
 3. Read the comparison of the variants.
    If the command stops part of the way, run it again. It starts only the trials that are
    missing, then waits and compares again.
@@ -128,7 +128,7 @@ variants of a factory, starts an eval of each over the same jobs, and compares t
 | `--trials` | `eval start` | `1` | How many times to replay each job, from 1 to 5. The jobs times the trials is at most 100 |
 | `--dry-run` | `eval start` | off | Check that the candidate loads, say what it holds, and start nothing |
 | `--wait` | `eval report`, `eval compare` | off | Wait until no eval job of the evals is queued or running |
-| `--url`, `--token` | every `eval` command | `$TSUNE_URL` and `$TSUNE_TOKEN`, or the local configuration | Reach a control plane on another machine, as with `tsune reload` |
+| `--url`, `--token` | every `eval` command | `$TSUNE_URL` and `$TSUNE_TOKEN`, or [the files of the configuration directory](configuration.md#how-a-command-finds-the-control-plane) | Reach another control plane, or one with PostgreSQL |
 | `--timeout` | `holdout` | 10 minutes | Stop the command after this long. It then counts as failed |
 
 Starting an eval needs a full operator token (`tsune.v1.EvalService/StartEval`), because the

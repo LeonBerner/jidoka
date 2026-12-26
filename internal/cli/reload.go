@@ -2,10 +2,13 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -15,15 +18,21 @@ import (
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 	"github.com/LeonBerner/tsune/internal/config"
-	"github.com/LeonBerner/tsune/internal/database/dsn"
 	"github.com/spf13/cobra"
 )
 
 const controlPlaneStateFile = "control-plane.json"
 
 type controlPlaneState struct {
-	URL      string `json:"url"`
-	Database string `json:"database"`
+	URL string `json:"url"`
+}
+
+func statePath(configPath, name string) (string, error) {
+	path, err := filepath.Abs(cmp.Or(configPath, "config.yaml"))
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(path), config.StateDir, name), nil
 }
 
 func controlPlaneURL(listen string, tls bool) string {
@@ -49,80 +58,45 @@ func controlPlaneURL(listen string, tls bool) string {
 }
 
 // Local commands such as tsune reload read this state, so they still reach the control plane after
-// an edit to server.listen or server.database.
+// an edit to server.listen.
 func writeControlPlaneState(tsuneConfig config.Config, addr net.Addr) func() {
-	dbPath := tsuneConfig.Server.Database
-	if dsn.IsPostgres(dbPath) {
-		dbPath = ""
+	path, err := statePath(tsuneConfig.Path(), controlPlaneStateFile)
+	if err != nil {
+		return func() {}
 	}
-	state := controlPlaneState{
-		URL:      controlPlaneURL(addr.String(), tsuneConfig.Server.TLSCert != ""),
-		Database: dbPath,
-	}
-	encoded, err := json.Marshal(state)
+	encoded, err := json.Marshal(controlPlaneState{URL: controlPlaneURL(addr.String(), tsuneConfig.Server.TLSCert != "")})
 	if err != nil {
 		return func() {}
 	}
 	encoded = append(encoded, '\n')
-
-	var candidates []string
-	if tsuneConfig.Path() != "" {
-		candidates = append(candidates, filepath.Join(filepath.Dir(tsuneConfig.Path()), config.StateDir, controlPlaneStateFile))
-	}
-	if dbPath != "" {
-		dbState := filepath.Join(filepath.Dir(dbPath), controlPlaneStateFile)
-		if len(candidates) == 0 || dbState != candidates[0] {
-			candidates = append(candidates, dbState)
-		}
-	}
-
-	var written []string
-	for _, path := range candidates {
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			continue
-		}
-		if err := os.WriteFile(path, encoded, 0o600); err != nil {
-			continue
-		}
-		written = append(written, path)
+	if os.MkdirAll(filepath.Dir(path), 0o700) != nil || os.WriteFile(path, encoded, 0o600) != nil {
+		return func() {}
 	}
 	return func() {
-		for _, path := range written {
-			if body, err := os.ReadFile(path); err == nil && bytes.Equal(body, encoded) {
-				_ = os.Remove(path)
-			}
+		if body, err := os.ReadFile(path); err == nil && bytes.Equal(body, encoded) {
+			_ = os.Remove(path)
 		}
 	}
 }
 
-func readControlPlaneStateFile(path string) (controlPlaneState, bool) {
-	body, err := os.ReadFile(path)
+func readControlPlaneURL(configPath string) (string, error) {
+	path, err := statePath(configPath, controlPlaneStateFile)
 	if err != nil {
-		return controlPlaneState{}, false
+		return "", err
+	}
+	body, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		// server.listen is no fallback: another program can hold the port of a stopped control plane, and would get the token.
+		return "", fmt.Errorf("no control plane runs from %s; run tsune start there, name another configuration with --config, or pass --url and --token (or set TSUNE_URL and TSUNE_TOKEN)", filepath.Dir(filepath.Dir(path)))
+	}
+	if err != nil {
+		return "", err
 	}
 	var state controlPlaneState
-	if err := json.Unmarshal(body, &state); err != nil || state.URL == "" {
-		return controlPlaneState{}, false
+	if err := json.Unmarshal(body, &state); err != nil {
+		return "", fmt.Errorf("read %s: %w", path, err)
 	}
-	return state, true
-}
-
-func findControlPlaneState(configPath string) (controlPlaneState, bool) {
-	path := configPath
-	if path == "" {
-		path = "config.yaml"
-	}
-	if abs, err := filepath.Abs(path); err == nil {
-		if state, ok := readControlPlaneStateFile(filepath.Join(filepath.Dir(abs), config.StateDir, controlPlaneStateFile)); ok {
-			return state, true
-		}
-	}
-	if cfg, err := config.LoadConfig(path); err == nil && cfg.Server.Database != "" && !dsn.IsPostgres(cfg.Server.Database) {
-		if state, ok := readControlPlaneStateFile(filepath.Join(filepath.Dir(cfg.Server.Database), controlPlaneStateFile)); ok {
-			return state, true
-		}
-	}
-	return controlPlaneState{}, false
+	return state.URL, nil
 }
 
 func newReloadCommand(options *commandOptions) *cobra.Command {
@@ -132,25 +106,24 @@ func newReloadCommand(options *commandOptions) *cobra.Command {
 		Use:   "reload",
 		Short: "Reload config.yaml and the factory on a running control plane",
 		Long: "Ask a running Tsune control plane to read config.yaml and the factory directory again, without a restart. " +
-			"By default the command finds the control plane from the current configuration directory (or --config). It " +
-			"authenticates with the local database. To reload a remote control plane, pass --url and --token (or set " +
-			"TSUNE_URL and TSUNE_TOKEN).",
+			"By default the command reaches the control plane that runs from the current configuration directory (or --config). " +
+			"It uses the token in .tsune/commands.token there, which tsune start makes when the database is SQLite. To reload " +
+			"another control plane, pass --url and --token (or set TSUNE_URL and TSUNE_TOKEN).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runReload(cmd.Context(), options, serverURL, token)
 		},
 	}
-	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or from config.yaml)")
-	command.Flags().StringVar(&token, "token", "", "operator API token (default $TSUNE_TOKEN or local database)")
+	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or the control plane that runs from the configuration directory)")
+	command.Flags().StringVar(&token, "token", "", "operator API token (default $TSUNE_TOKEN or the token in .tsune/commands.token)")
 	return command
 }
 
 func runReload(ctx context.Context, options *commandOptions, flagURL, flagToken string) error {
-	plane, err := dialControlPlane(ctx, options, flagURL, flagToken, "reload")
+	plane, err := dialControlPlane(ctx, options, flagURL, flagToken)
 	if err != nil {
 		return err
 	}
-	defer plane.close()
 	result, err := postReload(ctx, plane)
 	if err != nil {
 		return err

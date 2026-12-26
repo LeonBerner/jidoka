@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -580,5 +581,35 @@ func TestARefusedServerGetsNoToken(t *testing.T) {
 	}
 	if calls := server.seen(); !slices.Equal(calls, []apiCall{{path: getServerPath}}) {
 		t.Errorf("calls = %+v, want one %s with no token", calls, getServerPath)
+	}
+}
+
+func TestAFolderThatRefusesTheFileLeavesNoToken(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write to each folder")
+	}
+	configPath := writeStartConfig(t)
+	state := filepath.Join(filepath.Dir(configPath), ".tsune")
+	if err := os.Mkdir(state, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	db := openStartDatabase(t, configPath)
+	defer db.Close()
+
+	if _, err := ensureCommandsToken(t.Context(), identityOn(db), configPath); !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("err = %v, want that the folder refuses the file", err)
+	}
+	if tokens := storedTokens(t, configPath); len(tokens) != 0 {
+		t.Errorf("tokens = %+v, want none that nobody can read", tokens)
+	}
+}
+
+func TestAPipeInPlaceOfTheTokenFileDoesNotStopACommand(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "commands.token")
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readCommandsToken(path); err == nil || !strings.Contains(err.Error(), "not a regular file") {
+		t.Errorf("err = %v, want a refusal", err)
 	}
 }

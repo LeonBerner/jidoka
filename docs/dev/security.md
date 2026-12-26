@@ -50,6 +50,11 @@ a request to a host that the credential is bound to
   variables.
 - Only the host of a repository can get its token. The credential helper resets each broader helper
   first.
+- `.tsune/commands.token` holds a full operator token. Send it only to a loopback address, and only after
+  the revision check. Read it with `readCommandsToken`, which refuses a link and a file that other users
+  can open.
+- Only `tsune start` makes that token, and only with SQLite. Never make a new one while the file exists,
+  because a person who revokes it must stay in control.
 - `tsune forge` reads no `config.yaml`, because Git runs it in the folder of any repository.
 
 ## What the control plane does not trust
