@@ -271,6 +271,31 @@ func TestQueueRunRefusesAJobThatIsNotWorking(t *testing.T) {
 	}
 }
 
+func TestAJobWithARunGetsNoSecondOneAndDoesNotFail(t *testing.T) {
+	store := openStore(t)
+	job := createJob(t, store, "api:1")
+	run, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, claimed := range []bool{false, true} {
+		if claimed {
+			if claim, err := store.ClaimRun(t.Context(), "r", []string{"claude"}, time.Now().Add(time.Minute), nil, nil); err != nil || claim == nil {
+				t.Fatalf("claim = %v, err = %v", claim, err)
+			}
+		}
+		if _, err := store.QueueRun(t.Context(), job.ID, "claude", nil, 0); !errors.Is(err, jobs.ErrNoRunDue) {
+			t.Fatalf("claimed = %v: a second run: err = %v", claimed, err)
+		}
+		if err := store.CannotRun(t.Context(), job.ID, "Its pipeline is gone."); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := store.Job(t.Context(), job.ID); err != nil || got.State != jobs.Working {
+			t.Fatalf("claimed = %v: state = %s, err = %v; want working beside run %s", claimed, got.State, err, run.ID)
+		}
+	}
+}
+
 func TestAwaitsRunSkipsActiveRunsAndOtherStates(t *testing.T) {
 	store := openStore(t)
 	waiting := createJob(t, store, "api:1")

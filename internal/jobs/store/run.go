@@ -42,8 +42,8 @@ func (s *Store) AwaitsRun(ctx context.Context, jobID string) (bool, error) {
 	return awaits, err
 }
 
-// QueueRun reads the job's state in the same transaction, so a job that was
-// cancelled or merged a moment ago gets no run. The same transaction stores the
+// QueueRun asks Job.MayQueueRun in the same transaction, so a job that was
+// cancelled or got its run a moment ago gets none. The same transaction stores the
 // snapshot, or marks it as used, so a prune can never delete it from under the
 // run.
 func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot record.Snapshot, queueTimeout time.Duration) (record.Run, error) {
@@ -53,8 +53,9 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot re
 		if err != nil {
 			return err
 		}
-		if job.State != jobs.Working {
-			return jobs.ErrNotWorking
+		now := s.now()
+		if err := mayQueueRun(ctx, tx, job, now); err != nil {
+			return err
 		}
 		hash, err := keep(ctx, tx, snapshot)
 		if err != nil {
@@ -68,7 +69,7 @@ func (s *Store) QueueRun(ctx context.Context, jobID, harness string, snapshot re
 			FactorySnapshot: hash,
 			Head:            job.MergeGateHead,
 			QueueTimeout:    queueTimeout,
-		}, s.now())
+		}, now)
 		if err == nil {
 			tx.changed(jobID, run.ID)
 		}

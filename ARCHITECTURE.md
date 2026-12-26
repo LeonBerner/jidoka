@@ -83,7 +83,8 @@ against every event, including the moves that a job cannot make.
 Each job is a DBOS workflow behind the `Orchestrator` port
 ([ADR 0013](docs/adr/0013-durable-execution-with-dbos.md)). The workflow's one step is
 `Engine.Advance`. It does what the job waits for: it queues a run, times out a queued run or a
-gate, or looks at the pull request.
+gate, or looks at the pull request. A request that starts a job, or that has a person's decision,
+queues the next run itself. The workflow queues that run only if the request did not.
 
 ### Run
 

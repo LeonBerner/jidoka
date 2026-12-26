@@ -1,7 +1,7 @@
 ----------------------------- MODULE RunLeases -----------------------------
 (***************************************************************************)
-(* Run leases and the retry after a lost runner. One job, the runs its     *)
-(* workflow queues, the runners that claim and report on them, the sweep   *)
+(* Run leases and the retry after a lost runner. One job, the runs that    *)
+(* are queued for it, the runners that claim and report on them, the sweep *)
 (* that ends each run whose lease ran out as a lost run, and the person    *)
 (* who cancels the job or gives it a new turn. SKILL.md next to this file  *)
 (* states the properties and every place the model departs from the code.  *)
@@ -22,7 +22,7 @@ ASSUME
 Runs == 1..MaxRuns
 
 VARIABLES
-    status,      \* runs.status, and "none" before the workflow queues the run
+    status,      \* runs.status, and "none" before the run is queued
     runner,      \* runs.runner: the runner the run was handed to
     leaseOut,    \* runs.lease_expires_at <= now
     cancelAsked, \* runs.cancel_requested_at is set
@@ -62,7 +62,7 @@ Turn(r) == job.state = "working" /\ ~cancelAsked[r]
 
 Unqueued == {r \in Runs : status[r] = "none"}
 
-\* The next run the workflow queues, or MaxRuns + 1 when the model has none left.
+\* The next run to queue, or MaxRuns + 1 when the model has none left.
 NextRun == IF Unqueued = {} THEN MaxRuns + 1
            ELSE CHOOSE r \in Unqueued : \A q \in Unqueued : r <= q
 
@@ -83,12 +83,12 @@ LoseRun ==
     ELSE job' = [job EXCEPT !.state = "failed"]
 
 (***************************************************************************)
-(* The job's workflow                                                      *)
+(* The job's next run                                                      *)
 (***************************************************************************)
 
-(* Engine.queueRun: AwaitsRun finds the job working with no queued or      *)
-(* running run, and jobstore.QueueRun queues one while the job still       *)
-(* works. A retry's backoff is time, which is abstract here.               *)
+(* A request or the job's workflow calls jobstore.QueueRun, at any step.   *)
+(* It asks Job.MayQueueRun in its own transaction: the job works, and has  *)
+(* no active run. A retry's backoff is time, which is abstract here.       *)
 QueueRun ==
     /\ job.state = "working"
     /\ \A r \in Runs : ~Active(r)

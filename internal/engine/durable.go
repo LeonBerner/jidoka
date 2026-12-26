@@ -15,6 +15,7 @@ import (
 	_ "github.com/dbos-inc/dbos-transact-golang/dbos/driver/sqlite"
 
 	"github.com/LeonBerner/tsune/internal/database/dsn"
+	"github.com/LeonBerner/tsune/internal/jobs"
 	"github.com/LeonBerner/tsune/internal/jobs/record"
 	"github.com/LeonBerner/tsune/internal/orchestrator"
 )
@@ -95,6 +96,7 @@ func (d *Durable) Close() error {
 func (d *Durable) Start(ctx context.Context, job record.NewJob) (record.Job, bool, error) {
 	started, created, err := d.engine.Start(ctx, job)
 	if err == nil && created {
+		d.queueNextRun(ctx, started)
 		d.wake(started.ID)
 	}
 	return started, created, err
@@ -103,6 +105,7 @@ func (d *Durable) Start(ctx context.Context, job record.NewJob) (record.Job, boo
 func (d *Durable) Signal(ctx context.Context, jobID string, signal orchestrator.Signal) (record.Job, error) {
 	job, err := d.engine.Signal(ctx, jobID, signal)
 	if err == nil {
+		d.queueNextRun(ctx, job)
 		d.wake(jobID)
 	}
 	return job, err
@@ -115,6 +118,21 @@ func (d *Durable) Cancel(ctx context.Context, jobID, by string) (record.Job, err
 		d.engine.wakeAwaiting(ctx, jobID)
 	}
 	return job, err
+}
+
+// queueNextRun saves the job the wait for its workflow, which queues the run
+// when this look cannot.
+func (d *Durable) queueNextRun(ctx context.Context, job record.Job) {
+	if job.State != jobs.Working {
+		return
+	}
+	awaits, err := d.engine.Store.AwaitsRun(ctx, job.ID)
+	if err == nil && awaits {
+		err = d.engine.queueNextRun(ctx, job)
+	}
+	if err != nil && ctx.Err() == nil {
+		fmt.Fprintf(d.engine.Log, "tsune: job %s: left its next run to its workflow: %v\n", job.ID, err)
+	}
 }
 
 // wake follows a store command that has already committed, so it logs a
