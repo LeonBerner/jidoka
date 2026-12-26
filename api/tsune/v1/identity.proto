@@ -162,6 +162,10 @@ message GetMeResponse {
     // token_name is the name of the token that signed in or made the call.
     string token_name = 5;
   }
+  // server_id identifies the server, in at most 32 characters of a to z and 0
+  // to 9. It is random, and the database of the server keeps it. So processes
+  // on one database have the same ID, and so has a copy of the database.
+  string server_id = 6;
 }
 
 // Profile is a person, as GitHub says they are.

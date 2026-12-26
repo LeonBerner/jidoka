@@ -23,7 +23,7 @@ func TestTheProxysHeadersNeverReachAHandler(t *testing.T) {
 	settings.Auth.Proxy = config.ProxySignIn{Header: "X-Forwarded-Email", Match: config.MatchEmail, Secret: secret}
 	loaded := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}}}
 	db := databasetest.OpenSQLite(t)
-	server, err := New(settings, Stores{Workflows: databasetest.SQLitePath(t), Jobs: jobstore.New(db), Factory: factory.NewStore(db, nil)}, loaded, "v", io.Discard)
+	server, err := New(settings, Stores{Workflows: databasetest.SQLitePath(t), Jobs: jobstore.New(db), Factory: factory.NewStore(db, nil), Database: db}, loaded, "v", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

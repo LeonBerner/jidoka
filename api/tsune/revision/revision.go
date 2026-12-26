@@ -13,6 +13,7 @@ type Side struct {
 // The key is the revision, so two pull requests that take the same one do not merge or do not compile.
 var changes = [...]string{
 	1: "The server reports its API revision.",
+	2: "GetMe and each job name the server.",
 }
 
 const (

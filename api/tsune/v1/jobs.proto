@@ -854,6 +854,9 @@ message Job {
   // forked_from is the job that this one was forked from. It is empty for a job
   // that is no fork.
   string forked_from = 26;
+  // server_id is the server that the job belongs to, as GetMe names it. A
+  // client that shows the jobs of several servers tells them apart by it.
+  string server_id = 28;
 }
 
 // Budget caps what a job may spend, in tokens, in US dollars or both. A unit
