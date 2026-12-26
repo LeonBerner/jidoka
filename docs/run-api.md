@@ -107,6 +107,7 @@ curl -sS -G "$TSUNE_URL/api/tsune.v1.JobService/ListJobs" \
       "createdAt": "2026-11-22T15:00:00Z",
       "updatedAt": "2026-11-22T15:02:00Z",
       "gate": {
+        "runId": "run_4a7d1ed414474e40",
         "step": "approve-production",
         "message": "Promote to production?",
         "waitingSince": "2026-11-22T15:02:00Z"
@@ -397,16 +398,21 @@ from the step after the gate. `tsune.v1.JobService/DenyGate` ends the job.
 An approval and a denial take an optional `reason`, which the web app shows beside the decision. Tsune trims it, and
 it can hold at most 1024 bytes. Each answers with the job.
 
+Both also take an optional `runId`. Send the `runId` of the `gate` that you read in `GetJob` or
+`ListJobs`. Then the decision counts only while the job waits at that gate. Without `runId`, the
+decision is about the gate where the job waits now. The job can reach its next gate after you read the
+first one. So a program that shows a gate to a person must send it.
+
 ```sh
 curl -sS -X POST "$TSUNE_URL/api/tsune.v1.JobService/ApproveGate" \
   -H "Authorization: Bearer $TSUNE_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"jobId": "j_cc205867de0efc0e", "reason": "Smoke tests look good."}'
+  -d '{"jobId": "j_cc205867de0efc0e", "reason": "Smoke tests look good.", "runId": "run_4a7d1ed414474e40"}'
 ```
 
 <!-- tsune.v1.JobService/ApproveGate request -->
 ```json
-{"jobId": "j_cc205867de0efc0e", "reason": "Smoke tests look good."}
+{"jobId": "j_cc205867de0efc0e", "reason": "Smoke tests look good.", "runId": "run_4a7d1ed414474e40"}
 ```
 
 <!-- tsune.v1.JobService/ApproveGate response -->
@@ -416,7 +422,7 @@ curl -sS -X POST "$TSUNE_URL/api/tsune.v1.JobService/ApproveGate" \
 
 <!-- tsune.v1.JobService/DenyGate request -->
 ```json
-{"jobId": "j_cc205867de0efc0e", "reason": "Not before the freeze ends."}
+{"jobId": "j_cc205867de0efc0e", "reason": "Not before the freeze ends.", "runId": "run_4a7d1ed414474e40"}
 ```
 
 <!-- tsune.v1.JobService/DenyGate response -->
@@ -424,8 +430,9 @@ curl -sS -X POST "$TSUNE_URL/api/tsune.v1.JobService/ApproveGate" \
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "group": "JOB_GROUP_ENDED", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
-Both fail with `failed_precondition` when the job is not `JOB_STATE_WAITING`. `ApproveGate` also
-fails so when the gate's step is no longer in the pipeline.
+Both fail with `failed_precondition` when the job is not `JOB_STATE_WAITING`, or when it waits at the
+gate of another run than `runId`. A decision that fails changes nothing. `ApproveGate` also fails with
+`failed_precondition` when the gate's step is no longer in the pipeline.
 
 ### Send a job back
 

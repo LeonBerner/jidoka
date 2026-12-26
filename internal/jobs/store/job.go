@@ -169,6 +169,7 @@ func toJob(row jobRow, err error) (record.Job, error) {
 		job.Reviews = &jobs.Reviews{Count: int(row.HumanReviews.Int64), First: database.ParseTime(row.FirstReviewAt)}
 	}
 	gate := jobs.Gate{
+		Run:          row.GateRun,
 		Step:         row.GateStep,
 		Message:      row.GateMessage,
 		Details:      row.GateDetails,
@@ -290,6 +291,7 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 		PrReadThrough:       nullStamp(job.PRReadThrough),
 		RetryAt:             nullStamp(job.RetryAt),
 		UsageLimit:          limit,
+		GateRun:             gate.Run,
 		GateStep:            gate.Step,
 		GateMessage:         gate.Message,
 		GateDetails:         gate.Details,

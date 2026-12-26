@@ -209,6 +209,10 @@ func (j Job) judge(head string) Job {
 	return j
 }
 
+func (g *Gate) readBy(readRun string) bool {
+	return readRun == "" || g != nil && g.Run == readRun
+}
+
 func (j Job) leaveGate() Job {
 	if j.Gate == nil {
 		return j

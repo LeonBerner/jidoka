@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import type { ChangeEvent } from "react";
 import { Check, GitPullRequest, LoaderCircle, X } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -6,11 +6,13 @@ import { Code } from "@/components/ui/code";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn, focusRing } from "@/components/class-names";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { TextLink } from "@/components/ui/text-link";
 import type { UserRole } from "@/gen/tsune/v1/identity_pb";
 import type { Job } from "@/gen/tsune/v1/jobs_pb";
 import type { SetupCheck } from "@/gen/tsune/v1/setup_pb";
+import { gateKey, useFocusAtNextGate, usePauseAfterReplacement } from "@/shared/next-gate";
 import { timestampISO } from "@/shared/timestamp";
 import { canDecideGates } from "@/shared/inbox";
 import { formatCountdown } from "@/shared/relative-time";
@@ -24,10 +26,12 @@ import { checkLink } from "./check-link";
 import type { NeedsYouRow } from "./home";
 import { HomeSection, JobTitle, Meta, Rows, RowsSkeleton, StateWord } from "./section";
 
-function GateRow({ job, now }: { job: Job; now: number }) {
+function GateRow({ job, now, paused }: { job: Job; now: number; paused: boolean }) {
   const gate = job.gate;
-  const [reason, setReason] = useState("");
-  const { decide, busy, error } = useGateDecision(job.id);
+  const runId = gate?.runId ?? "";
+  const { reason, setReason, decide, busy, error } = useGateDecision(job.id, runId, paused);
+  const off = paused || Boolean(busy);
+  const row = useFocusAtNextGate<HTMLDivElement>(gateKey(gate));
   const countdown = formatCountdown(gate?.timeoutAt, now);
   const timeoutAt = timestampISO(gate?.timeoutAt);
   const titleId = `inbox-gate-${job.id}`;
@@ -35,7 +39,7 @@ function GateRow({ job, now }: { job: Job; now: number }) {
 
   return <div role="listitem" data-inbox-gate={job.id} className="flex gap-3 px-4 py-3">
     <StatusIcon state="attention" className="mt-0.5" />
-    <div role="group" aria-labelledby={titleId} className="flex min-w-0 flex-1 flex-col gap-2">
+    <div {...row} role="group" aria-labelledby={titleId} className={cn("flex min-w-0 flex-1 flex-col gap-2", focusRing)}>
       <div className="flex min-w-0 flex-col gap-1">
         <JobTitle job={job} id={titleId} at={gate?.waitingSince ?? job.updatedAt} now={now} />
         <Meta>{[<StateWord key="state" state="attention">Needs approval</StateWord>, job.repository, job.pipeline, job.createdBy && `by ${job.createdBy}`]}</Meta>
@@ -47,14 +51,16 @@ function GateRow({ job, now }: { job: Job; now: number }) {
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={reasonId} className="sr-only">Reason for {job.title || job.id}</label>
         <Input id={reasonId} className="h-(--size-element-sm) text-sm sm:max-w-72" value={reason} onChange={(event: ChangeEvent<HTMLInputElement>) => setReason(event.target.value)} placeholder="Optional reason" disabled={Boolean(busy)} />
-        <Button size="sm" onClick={() => decide("approve", reason)} disabled={Boolean(busy)} aria-busy={busy === "approve" || undefined} aria-describedby={titleId}>
-          {busy === "approve" ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <Check aria-hidden="true" />}
-          {busy === "approve" ? "Approving" : "Approve"}
-        </Button>
-        <Button size="sm" onClick={() => decide("deny", reason)} disabled={Boolean(busy)} aria-busy={busy === "deny" || undefined} aria-describedby={titleId}>
-          {busy === "deny" ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <X aria-hidden="true" />}
-          {busy === "deny" ? "Denying" : "Deny"}
-        </Button>
+        <div data-decides className="contents">
+          <Button size="sm" onClick={() => decide("approve")} aria-disabled={off || undefined} aria-busy={busy === "approve" || undefined} aria-describedby={titleId}>
+            {busy === "approve" ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <Check aria-hidden="true" />}
+            {busy === "approve" ? "Approving" : "Approve"}
+          </Button>
+          <Button size="sm" onClick={() => decide("deny")} aria-disabled={off || undefined} aria-busy={busy === "deny" || undefined} aria-describedby={titleId}>
+            {busy === "deny" ? <LoaderCircle className="motion-safe:animate-spin-running" aria-hidden="true" /> : <X aria-hidden="true" />}
+            {busy === "deny" ? "Denying" : "Deny"}
+          </Button>
+        </div>
         {countdown && <span className="ml-auto text-xs text-text-tertiary tabular-nums">
           {countdown === "Timed out" ? countdown : <>Times out in <time dateTime={timeoutAt} title={timeoutAt}>{countdown}</time></>}
         </span>}
@@ -169,10 +175,10 @@ function SetupRow({ check }: { check: SetupCheck }) {
   </div>;
 }
 
-function Row({ row, now }: { row: NeedsYouRow; now: number }) {
+function Row({ row, now, paused }: { row: NeedsYouRow; now: number; paused: boolean }) {
   if (row.kind === "setup") return <SetupRow check={row.check} />;
   if (row.kind === "failed") return <FailedRow row={row} now={now} />;
-  if (row.kind === "gate") return <GateRow job={row.job} now={now} />;
+  if (row.kind === "gate") return <GateRow job={row.job} now={now} paused={paused} />;
   if (row.kind === "push") return <PushRow job={row.job} now={now} />;
   if (row.kind === "budget") return <BudgetRow job={row.job} now={now} />;
   return <HoldRow job={row.job} now={now} />;
@@ -190,12 +196,15 @@ function Empty({ role }: { role?: UserRole }) {
   </EmptyState>;
 }
 
+const rowKey = (row: NeedsYouRow) => row.kind === "setup" ? `setup:${row.check.name}` : row.job.id;
+
 export function NeedsYou({ rows, loaded, role, now }: { rows: NeedsYouRow[]; loaded: boolean; role?: UserRole; now: number }) {
+  const paused = usePauseAfterReplacement(rows.map(row => `${row.kind}:${rowKey(row)}:${row.kind === "gate" ? gateKey(row.job.gate) : ""}`));
   return <HomeSection id="home-needs-you" title="Needs you" count={loaded ? rows.length : undefined}>
     {!loaded && <RowsSkeleton label="Loading what needs you" />}
     {loaded && !rows.length && <Empty role={role} />}
     {rows.length > 0 && <Rows label="Needs you">
-      {rows.map(row => <Row key={row.kind === "setup" ? `setup:${row.check.name}` : row.job.id} row={row} now={now} />)}
+      {rows.map(row => <Row key={rowKey(row)} row={row} now={now} paused={paused} />)}
     </Rows>}
   </HomeSection>;
 }

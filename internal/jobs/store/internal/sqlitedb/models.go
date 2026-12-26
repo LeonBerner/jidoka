@@ -88,6 +88,7 @@ type Job struct {
 	SentMerge           string
 	ForkOf              string
 	AgentOptions        string
+	GateRun             string
 }
 
 type JobEntry struct {

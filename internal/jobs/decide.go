@@ -183,6 +183,9 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		if job.State != Waiting {
 			return illegal(ErrNotWaiting)
 		}
+		if !job.Gate.readBy(event.ReadRun) {
+			return illegal(ErrStale)
+		}
 		if event.CheckpointRun == "" {
 			return illegal(ErrNoCheckpoint)
 		}
@@ -196,6 +199,9 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 	case GateDenied:
 		if job.State != Waiting {
 			return illegal(ErrNotWaiting)
+		}
+		if !job.Gate.readBy(event.ReadRun) {
+			return illegal(ErrStale)
 		}
 		next, effects := move(job, change{state: Cancelled, message: denial(event.By, event.Reason)}, now, true)
 		next = next.decideGate(event.By, now, Denied, event.Reason)
@@ -556,7 +562,7 @@ func outcome(job Job, e RunEnded, now time.Time) change {
 			c.report, c.message = report.Outcome+": "+report.Summary, report.Summary
 		}
 		c.timeoutLeft = e.TimeoutLeft
-		gate := Gate{WaitingSince: &now}
+		gate := Gate{Run: e.Run, WaitingSince: &now}
 		if e.Gate != nil {
 			gate.Step, gate.Message, gate.Details = e.Gate.Step, e.Gate.Message, e.Gate.Details
 			if e.Gate.Timeout > 0 {

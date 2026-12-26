@@ -423,6 +423,9 @@ A job reads as runs, then steps, then what the picked step did.
 - **The change at a gate.** A diff has no hue, because a hue is a state. An added line has the hover
   background and `+`, and a removed line has `−`. Each file takes one Tab for its lines, and the arrow
   keys move between them. **Send back** becomes the primary button once a comment has text.
+- **A gate that takes the place of another one.** Its buttons are off for about a second, on this page and
+  on Home. They have `aria-disabled` and not `disabled`, so that the browser keeps the focus. The focus
+  then moves from a button to the panel or the row, and never to the button of a new gate.
 - **A held pull request.** **Merge** opens a dialog that says why the pull request waits. Its button
   stays off until the person reads that reason. When the forge refuses a merge, the dialog stays open
   with the reason of the forge.

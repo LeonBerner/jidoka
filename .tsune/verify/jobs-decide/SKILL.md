@@ -12,7 +12,7 @@ covers:
   - internal/jobs/effects.go
   - internal/jobs/retry.go
   - internal/jobs/usage_limit.go
-sync_commit: b14602015487d0872512498cf326678ae1a9a0d6
+sync_commit: 74e829610c90ced634825546e18bfae82c4c3224
 ---
 
 # jobs.Decide
@@ -32,11 +32,13 @@ Each property names the harm that a change does if it breaks the property.
 A job takes an event only in a state that the table in the test allows. It moves only to a state
 that the table allows. An event that `Decide` must refuse returns an `*IllegalError` and leaves
 the job and its effects untouched. A gate approval with no checkpoint and a rerun while a run is
-active are two examples.
+active are two examples. An approval or a denial can name the run whose gate the person read. If
+another run paused at the gate where the job waits, `Decide` refuses that too.
 
 Every move reaches a well-formed job:
 
 - Only a waiting job has a live gate.
+- A live gate names the run that paused at it, and no other gate names a run.
 - Only a working job resumes, waits for a merge gate run or waits to retry.
 - A job that waits for a usage limit waits to retry.
 - Only a job in review waits to merge.
@@ -46,7 +48,7 @@ Every move reaches a well-formed job:
 - No job both resumes and waits for a merge gate run.
 
 Harm if broken: a job moves where no code path expects it. A cancelled job starts running, or a
-waiting job has no gate to approve.
+waiting job has no gate to approve. Or an approval passes a gate that nobody read.
 
 ### A resumed gate keeps its checkpoint
 
@@ -183,13 +185,13 @@ on the forge. Its numbers on what people merged from Tsune are then wrong.
 ## Bounds
 
 The search starts from three jobs: a new job, a new automation's job and a new eval job. It tries
-64 events at every step:
+68 events at every step:
 
 - each way a run can end
 - each person's action
 - each look at the pull request and its checks, with stale and busy variants
 
-The search runs to a fixed point. It reaches about 141,500 states and 8,917,000 steps in about
+The search runs to a fixed point. It reaches about 141,500 states and 9,483,000 steps in about
 thirty seconds.
 
 Every run in the search spends nothing, so what a job has spent stays zero, and the states stay
@@ -228,4 +230,4 @@ The search does not cover these things:
 - how the engine finds the step after a gate (`judgedJob.stepAfterGate`), which each approval gives to
   `Decide`
 - events that arrive at once (the store takes the job's row for each, so they never do)
-- inputs outside the 64 events, such as other gate timeouts or retry policies
+- inputs outside the 68 events, such as other gate timeouts or retry policies

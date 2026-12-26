@@ -1,0 +1,15 @@
+Breaks: Decide does not read the run that a decision names, so an approval from an old page passes a gate that nobody read.
+Expect: no illegal transition is accepted: a waiting job took "gate approved" of another run than the one whose gate the person read
+
+diff --git a/internal/jobs/job.go b/internal/jobs/job.go
+--- a/internal/jobs/job.go
++++ b/internal/jobs/job.go
+@@ -210,7 +210,7 @@ func (j Job) judge(head string) Job {
+ }
+ 
+ func (g *Gate) readBy(readRun string) bool {
+-	return readRun == "" || g != nil && g.Run == readRun
++	return true
+ }
+ 
+ func (j Job) leaveGate() Job {
