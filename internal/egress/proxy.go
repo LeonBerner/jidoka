@@ -29,7 +29,13 @@ type Options struct {
 	PublicOnly bool
 	// Allowed holds host names, or *.name for any name below one.
 	Allowed []string
-	Held    map[string]func() (string, error)
+	// Reach holds each host:port that PublicOnly does not close.
+	Reach []string
+	// ReachSetting is the setting that a refusal names, which fills Reach.
+	ReachSetting string
+	// ControlPlane is the host:port that Reach never opens.
+	ControlPlane string
+	Held         map[string]func() (string, error)
 }
 
 // Proxy reads only the requests to hosts that a credential of the run is bound
@@ -39,6 +45,9 @@ type Proxy struct {
 	authority *authority
 	upstream  *http.Transport
 	through   func(*http.Request) (*url.URL, error)
+	lookup    func(ctx context.Context, network, host string) ([]netip.Addr, error)
+	connect   func(ctx context.Context, network, address string) (net.Conn, error)
+	own       func() ([]netip.Addr, error)
 	outer     *http.Server
 	inner     *http.Server
 	read      *queue
@@ -63,6 +72,7 @@ func New(options Options) (*Proxy, error) {
 		return nil, err
 	}
 	proxy := &Proxy{options: options, authority: made, through: http.ProxyFromEnvironment, read: newQueue(), runs: map[string]*Run{}}
+	proxy.lookup, proxy.connect, proxy.own = net.DefaultResolver.LookupNetIP, (&net.Dialer{Timeout: dialTimeout}).DialContext, ownAddresses
 	proxy.upstream = &http.Transport{
 		DialContext: func(ctx context.Context, _, address string) (net.Conn, error) {
 			// A shared proxy reaches only public hosts, even for a credential's host.
@@ -260,9 +270,9 @@ func (p *Proxy) dial(ctx context.Context, address string, public bool) (net.Conn
 		return dialThrough(ctx, through, address)
 	}
 	if public {
-		return dialPublic(ctx, address)
+		return p.dialPublic(ctx, address)
 	}
-	return (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", address)
+	return p.connect(ctx, "tcp", address)
 }
 
 func (p *Proxy) serveRead(w http.ResponseWriter, r *http.Request) {

@@ -129,12 +129,14 @@ func (l *Local) serveCredentials(log io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("serve the egress proxy: %w", err)
 	}
-	l.credentials, err = runner.ServeCredentials(l.config.Credentials, egress.Options{Log: log}, listener, listener.Addr().String(), "")
+	l.credentials, err = runner.ServeCredentials(l.config.Credentials, l.proxyOptions(log), listener, listener.Addr().String(), "")
 	if err != nil {
 		_ = listener.Close()
 	}
 	return err
 }
+
+func (l *Local) proxyOptions(log io.Writer) egress.Options { return egress.Options{Log: log} }
 
 // No run may be open when Close is called.
 func (l *Local) Close() { l.credentials.Close() }

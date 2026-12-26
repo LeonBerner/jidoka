@@ -83,14 +83,14 @@ func accept(w http.ResponseWriter) (net.Conn, *bufio.Reader, error) {
 
 // dialPublic connects to the address it checked, so a second lookup cannot give
 // another.
-func dialPublic(ctx context.Context, address string) (net.Conn, error) {
+func (p *Proxy) dialPublic(ctx context.Context, address string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
-	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	ips, err := p.lookup(ctx, "ip", host)
 	if err != nil || len(ips) == 0 {
 		return nil, errUnavailable
 	}
@@ -98,13 +98,15 @@ func dialPublic(ctx context.Context, address string) (net.Conn, error) {
 		return nil, errInternal
 	}
 	for _, ip := range ips {
-		upstream, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), port))
+		upstream, err := p.connect(ctx, "tcp", net.JoinHostPort(ip.String(), port))
 		if err == nil {
 			return upstream, nil
 		}
 	}
 	return nil, errUnavailable
 }
+
+func ownAddresses() ([]netip.Addr, error) { return nil, nil }
 
 func dialThrough(ctx context.Context, proxy *url.URL, address string) (net.Conn, error) {
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)

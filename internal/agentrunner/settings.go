@@ -80,6 +80,7 @@ type Sandbox struct {
 	Enabled bool     `yaml:"enabled"`
 	Read    []string `yaml:"read"`
 	Write   []string `yaml:"write"`
+	Reach   []string `yaml:"reach"`
 }
 
 func (s Settings) Token() (string, error) { return readToken(s.TokenFile) }
