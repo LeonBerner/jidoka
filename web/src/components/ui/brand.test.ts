@@ -20,7 +20,6 @@ test.each([
   ".github/assets/jidoka-mark-light.svg",
   ".github/assets/jidoka-mark-dark.svg",
   "docs/design-system/mark.html",
-  "site/public/favicon.svg",
 ])("%s draws the same mark as BrandMark", (path) => {
   expect(shapes(read(path)).slice(0, 3)).toEqual(mark);
 });

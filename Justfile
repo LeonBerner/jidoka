@@ -104,7 +104,7 @@ verify-mutants *checks:
 e2e:
     cd web && npm ci && npm run e2e
 
-# Take local web screenshot baselines, and rewrite the site's pictures.
+# Take local web screenshot baselines, and rewrite the picture of the README.
 e2e-update:
     cd web && npm ci && npm run e2e:update
 
@@ -124,7 +124,7 @@ site-build:
 site-sloplint: site-build
     cd site && npm run sloplint
 
-# Build the public site, and check the Lighthouse scores of its landing page and a long guide. It needs Chrome.
+# Build the public site, and check the Lighthouse scores of its landing page. It needs Chrome.
 site-lighthouse: site-build
     cd site && npm run lighthouse
 

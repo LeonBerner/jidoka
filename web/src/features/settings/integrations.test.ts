@@ -62,10 +62,10 @@ test("an integration whose check fails says what is wrong, and a revoked bot tok
 test("Manage and Turn on open the integration's page, or the guide to the setting that configures it", () => {
   expect(cardsOf("factory").map(card => [card.name, card.href])).toStrictEqual([
     ["GitHub", "#/settings/integrations/github"],
-    ["Forgejo", "https://tsune.dev/docs/forgejo/#set-it-up"],
+    ["Forgejo", "https://github.com/LeonBerner/tsune/blob/main/docs/forgejo.md#set-it-up"],
     ["Linear", "#/settings/integrations/linear"],
     ["MCP", "#/settings/tokens"],
-    ["OpenTelemetry", "https://tsune.dev/docs/monitoring/#turn-on-job-traces"],
+    ["OpenTelemetry", "https://github.com/LeonBerner/tsune/blob/main/docs/monitoring.md#turn-on-job-traces"],
   ]);
 });
 
@@ -186,7 +186,7 @@ test("GitHub on an empty install: no handle is a problem, the app is off, and no
   const connection = markup(React.createElement(Connection, { settings }));
   expect(problemsOf(connection).map(({ fix, href }) => [fix, href])).toStrictEqual([["Set github.handle", fixes.handle]]);
   expect(queryAll("[data-slot=status-badge]", connection).map(badge => [badge.textContent, badge.dataset.andon])).toStrictEqual([["Not set", "cancelled"]]);
-  expect(query('a[href$="/github-app/#set-it-up"]', connection).textContent.replace(" (opens in a new tab)", "")).toBe("Read how");
+  expect(query('a[href$="/github-app.md#set-it-up"]', connection).textContent.replace(" (opens in a new tab)", "")).toBe("Read how");
 
   const branches = markup(React.createElement(Branches, { repositories: settings.repositories, app: false }));
   const empty = query("[data-slot=empty-state]", branches);

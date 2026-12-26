@@ -1,7 +1,7 @@
 """Tells CI which checks a run needs.
 
-A pull request runs the code checks unless each changed file is a doc or a file of the public site
-that no test of the web app reads. Such a pull request runs the docs checks instead: the packages in
+A pull request runs the code checks unless each changed file is a doc or a file of the public site.
+Such a pull request runs the docs checks instead: the packages in
 scripts/docs-tests.txt, whose tests read the docs. The site checks run beside either of them, when
 a file that the site or its CI job reads changed.
 
@@ -30,17 +30,11 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# What the site checks read outside site/, apart from the guides. The landing page shows the install
-# command of README.md, the steps of the default pipeline and the logos of the harnesses.
+# What the site checks read outside site/. They compare each install command with that of README.md.
 SITE_INPUTS = {
-    ".github/assets/harness-claude-light.svg",
-    ".github/assets/harness-google-light.svg",
-    ".github/assets/harness-openai-light.svg",
     ".github/workflows/ci.yml",
     ".tool-versions",
     "README.md",
-    "docs/design-system/tokens.css",
-    "examples/factory/pipelines/default.yaml",
     "scripts/ci_changes.py",
 }
 
@@ -56,36 +50,17 @@ def is_doc(path):
     return "/" not in path and path.endswith(".md")  # README.md, AGENTS.md, GLOSSARY.md and the other root docs
 
 
-# A file of the site that a test of the web app reads: brand-mark.test.ts compares the marks.
-SITE_CODE_INPUTS = {"site/public/favicon.svg"}
-
-
-# The guides at the root of the repository that docs/README.md publishes.
-ROOT_GUIDES = {"ARCHITECTURE.md", "GLOSSARY.md", "SECURITY.md", "VISION.md"}
-
-
 def in_site(path):
     return path.startswith("site/")
 
 
-def is_guide(path):
-    """A Markdown file in docs/ counts even when docs/README.md does not list it, because the build
-    then fails. docs/adr/ has the decisions, which the site only links to."""
-    in_docs = path.startswith("docs/") and path.endswith(".md") and not path.startswith("docs/adr/")
-    return in_docs or path in ROOT_GUIDES
-
-
 def changes_code(paths):
     """No changed files at all also counts as code, so an empty diff never skips a check."""
-    return not paths or not all(
-        is_doc(path) or (in_site(path) and path not in SITE_CODE_INPUTS) for path in paths
-    )
+    return not paths or not all(is_doc(path) or in_site(path) for path in paths)
 
 
 def changes_site(paths):
-    return not paths or any(
-        in_site(path) or is_guide(path) or path in SITE_INPUTS for path in paths
-    )
+    return not paths or any(in_site(path) or path in SITE_INPUTS for path in paths)
 
 
 # A change of one of these can change the result of any check.

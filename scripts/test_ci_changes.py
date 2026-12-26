@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 from ci_changes import (
-    EVERYTHING, FILES, FORMAL_TOOLS, IMAGES, MACOS, MACOS_ALSO_TESTED, PLACES, POSTGRES, ROOT, ROOT_GUIDES, RUNNER_SIDE,
+    EVERYTHING, FILES, FORMAL_TOOLS, IMAGES, MACOS, MACOS_ALSO_TESTED, PLACES, POSTGRES, ROOT, RUNNER_SIDE,
     SITE_INPUTS, WEB, changes_code, changes_formal, changes_site, formal_checks, full_run, is_known, output, pull_request,
     quiet_day,
 )
@@ -51,7 +51,6 @@ class ChangesCodeTest(unittest.TestCase):
             ["LICENSE"],
             ["site/package.json", "internal/engine/engine.go"],
             ["website/index.html"],
-            ["site/public/favicon.svg"],
         ):
             with self.subTest(paths=paths):
                 self.assertTrue(changes_code(paths))
@@ -65,31 +64,19 @@ class ChangesSiteTest(unittest.TestCase):
             ["site/AGENTS.md"],
             ["site/public/favicon.svg"],
             ["internal/engine/engine.go", "site/astro.config.js"],
-            ["docs/design-system/tokens.css"],
             ["README.md"],
-            ["examples/factory/pipelines/default.yaml"],
-            [".github/assets/harness-claude-light.svg"],
             [".tool-versions"],
             [".github/workflows/ci.yml"],
             ["scripts/ci_changes.py"],
-            ["docs/configuration.md"],
-            ["docs/README.md"],
-            ["docs/local-factory/continuous-deployment.md"],
-            ["docs/dev/web.md"],
-            ["ARCHITECTURE.md"],
         ):
             with self.subTest(paths=paths):
                 self.assertTrue(changes_site(paths))
-
-    def test_a_guide_runs_the_site_checks_and_no_code_checks(self):
-        paths = ["docs/pipelines.md", "GLOSSARY.md"]
-        self.assertTrue(changes_site(paths))
-        self.assertFalse(changes_code(paths))
 
     def test_no_site(self):
         for paths in (
             ["internal/engine/engine.go"],
             ["docs/adr/0001-modular-monolith.md"],
+            ["docs/pipelines.md", "GLOSSARY.md"],
             ["docs/screenshots/home.png"],
             ["AGENTS.md"],
             ["docs/design-system/mock.css"],
@@ -313,8 +300,7 @@ class SiteWorkflowTest(unittest.TestCase):
     def test_it_deploys_when_a_file_that_the_site_reads_changes(self):
         listed = re.findall(r'^      - "?([^"\n]+)"?$', self.triggers.split("    paths:\n")[1], re.M)
         ci_only = {".github/workflows/ci.yml", "scripts/ci_changes.py"}
-        folders = {"site/**", "docs/**/*.md", "!docs/adr/**"}
-        self.assertEqual(set(listed), folders | ROOT_GUIDES | (SITE_INPUTS - ci_only) | {".github/workflows/site.yml"})
+        self.assertEqual(set(listed), {"site/**", ".github/workflows/site.yml"} | (SITE_INPUTS - ci_only))
 
     def test_only_main_and_a_person_start_it(self):
         self.assertEqual(re.findall(r"^  (\w+):", self.triggers, re.M), ["push", "workflow_dispatch"])

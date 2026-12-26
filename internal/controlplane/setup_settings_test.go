@@ -159,7 +159,7 @@ func TestGitHubSettingsCachesLookupsUntilTTLAndInvalidatesOnProjectChanges(t *te
 func TestGitHubSettingsIncludeGitHubIssuesStatusWithoutLeakingToken(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	off := githubSettings(t, p, false).Issues
-	if off.Enabled || !strings.HasSuffix(off.Docs, "/docs/github-issues/#set-it-up") {
+	if off.Enabled || !strings.HasSuffix(off.Docs, "/docs/github-issues.md#set-it-up") {
 		t.Fatalf("issues off = %v", off)
 	}
 	work := []runnerv1.Step{{Name: "work", Run: "true"}}
@@ -203,7 +203,7 @@ func TestLinearSettingsSayHowToTurnItOnAndNeverShowTheToken(t *testing.T) {
 		return planetest.Must(t, p.Operator.Setup.GetLinearSettings, &jidokav1.GetLinearSettingsRequest{})
 	}
 	off := settingsOf(p)
-	if off.Enabled || !slices.Equal(off.CredentialEnv, []string{"LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"}) || !strings.HasSuffix(off.Docs, "/docs/linear/#set-it-up") {
+	if off.Enabled || !slices.Equal(off.CredentialEnv, []string{"LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"}) || !strings.HasSuffix(off.Docs, "/docs/linear.md#set-it-up") {
 		t.Fatalf("settings = %v", off)
 	}
 

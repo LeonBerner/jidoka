@@ -45,7 +45,6 @@ export function checkFiles(files, { site, base, install }) {
   }
 
   const problems = [];
-  if (!pages.get("index.html")?.lines.includes(install)) problems.push(`index.html: ${withoutInstall(install)}`);
   for (const [path, page] of pages) {
     const url = new URL(path.replace(/(^|\/)index\.html$/, "$1"), root);
     const add = (problem) => problems.push(`${path}: ${problem}`);
@@ -68,16 +67,11 @@ export function checkFiles(files, { site, base, install }) {
   return problems;
 }
 
-/** Checks that the HTML of the landing page shows the install command, and no other one. */
-export function checkLandingPage(html, install) {
-  const page = readPage(html);
-  const problems = page.lines.includes(install) ? [] : [withoutInstall(install)];
-  checkInstall(page, install, (problem) => problems.push(problem));
+/** Checks that the HTML of a page shows no install command, or only the one of README.md. */
+export function checkInstallCommand(html, install) {
+  const problems = [];
+  checkInstall(readPage(html), install, (problem) => problems.push(problem));
   return problems;
-}
-
-function withoutInstall(install) {
-  return `does not show the install command of README.md: ${install}`;
 }
 
 function readPage(html) {

@@ -195,7 +195,7 @@ differ. `scripts/tlc.sh` runs a model. It downloads the pinned `tla2tools.jar` o
 | `PostgreSQL 16 tests` | A package that the job tests, a store or SQL |
 | `Web UI checks` | The web app or `docs/design-system/` |
 | `Formal checks` | A file that a formal check covers, or the test that holds its search |
-| `Site checks` | `site/`, or a file that the [site](../public-site.md) reads, such as a guide |
+| `Site checks` | `site/`, or a file that the checks of the [site](../public-site.md) read, such as `README.md` |
 | `Docs checks` | Only docs or the site |
 
 - A change of `go.mod`, `.tool-versions` or the CI workflow runs them all. So does a file in a place that

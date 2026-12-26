@@ -55,7 +55,7 @@ func NewDaemon(runnerConfig Settings, executor sdk.Executor, log io.Writer) (*Da
 		log = io.Discard
 	}
 	if runnerConfig.Local() && !runnerConfig.Sandbox.Enabled && len(runnerConfig.StepUsers) == 0 {
-		fmt.Fprintln(log, "jidoka: warning: steps run as this runner's own user without a sandbox, so a step can read the runner's credentials from its files and its process; turn on sandbox.enabled, or set step_users (https://tsune.dev/docs/security/#what-a-step-holds)")
+		fmt.Fprintln(log, "jidoka: warning: steps run as this runner's own user without a sandbox, so a step can read the runner's credentials from its files and its process; turn on sandbox.enabled, or set step_users (https://github.com/LeonBerner/tsune/blob/main/SECURITY.md#what-a-step-holds)")
 	}
 	daemon := &Daemon{config: runnerConfig, token: token, executor: executor, log: log}
 	switch {

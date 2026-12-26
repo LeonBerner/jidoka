@@ -1,5 +1,5 @@
-// Runs Lighthouse over the landing page and one long guide of the built site, in its mobile profile. A
-// score or a first load outside its budget fails the check.
+// Runs Lighthouse over the landing page of the built site, in its mobile profile. A score or a first
+// load outside its budget fails the check.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,6 @@ import { withPreview } from "./preview.js";
 
 const landing = fileURLToPath(new URL("../dist/index.html", import.meta.url));
 const lighthouse = fileURLToPath(new URL("../node_modules/lighthouse/cli/index.js", import.meta.url));
-const pages = ["", "docs/configuration/reference/"];
 const scores = { performance: 95, accessibility: 95, "best-practices": 95, seo: 95 };
 const firstLoad = 500_000;
 
@@ -20,12 +19,7 @@ async function check() {
     return 1;
   }
 
-  const failures = await withPreview(async (home) => {
-    const found = [];
-    // One page at a time, because two would slow each other down.
-    for (const page of pages) found.push(...judge(page || "landing page", await run(home + page)));
-    return found;
-  });
+  const failures = await withPreview(async (home) => judge("landing page", await run(home)));
   for (const failure of failures) console.error(process.env.GITHUB_ACTIONS ? `::error title=Lighthouse::${failure}` : failure);
   return failures.length ? 1 : 0;
 }

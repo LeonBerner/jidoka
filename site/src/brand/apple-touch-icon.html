@@ -3,22 +3,22 @@
   <head>
     <meta charset="utf-8" />
     <title>The Apple touch icon of the site, 180 by 180 pixels</title>
-    <link rel="stylesheet" href="../../../docs/design-system/tokens.css" />
-    <link rel="stylesheet" href="brand.css" />
     <style>
       body {
-        display: grid;
-        place-items: center;
-        width: 180px;
-        height: 180px;
+        margin: 0;
+        overflow: hidden;
+        background: #e82a50;
       }
 
-      .mark {
-        width: 128px;
+      /* iOS rounds the corners itself, so the rounded corners of the icon stay outside the picture. */
+      img {
+        display: block;
+        width: 216px;
+        margin: -18px;
       }
     </style>
   </head>
   <body>
-    <div class="mark"></div>
+    <img src="../../public/favicon.svg" alt="" />
   </body>
 </html>

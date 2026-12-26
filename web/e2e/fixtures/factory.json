@@ -98,7 +98,7 @@
               "required": false,
               "detail": "Off. This is optional.",
               "fix": "Add a github_issues section to config.yaml to start jobs from labeled GitHub issues.",
-              "link": "https://tsune.dev/docs/github-issues/#set-it-up"
+              "link": "https://github.com/LeonBerner/tsune/blob/main/docs/github-issues.md#set-it-up"
             },
             {
               "name": "OpenTelemetry",
@@ -106,7 +106,7 @@
               "required": false,
               "detail": "Off. This is optional.",
               "fix": "Set telemetry.otlp_endpoint in config.yaml to an OTLP/HTTP collector and restart the control plane to send each job as one trace.",
-              "link": "https://tsune.dev/docs/monitoring/#turn-on-job-traces"
+              "link": "https://github.com/LeonBerner/tsune/blob/main/docs/monitoring.md#turn-on-job-traces"
             }
           ],
           "projects": [
@@ -12195,7 +12195,7 @@
           "enabled": false,
           "allowedApps": [],
           "repositories": [],
-          "docs": "https://tsune.dev/docs/github-issues/#set-it-up"
+          "docs": "https://github.com/LeonBerner/tsune/blob/main/docs/github-issues.md#set-it-up"
         },
         "repositories": [
           {
@@ -12253,7 +12253,7 @@
           "LINEAR_CLIENT_SECRET"
         ],
         "renews": true,
-        "docs": "https://tsune.dev/docs/linear/#set-it-up"
+        "docs": "https://github.com/LeonBerner/tsune/blob/main/docs/linear.md#set-it-up"
       }
     },
     "GET /api/jidoka.v1.TokenService/ListTokens": {

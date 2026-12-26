@@ -121,10 +121,11 @@ the `@/` alias with the app.
 To look at a scenario by hand, run `node e2e/server.js`. It serves the build with the `factory`
 fixtures on port 4173. `E2E_SCENARIO=empty` picks another scenario.
 
-### Update the pictures and the sloplint baseline
+### Update the README picture and the sloplint baseline
 
-1. If you change a screen that the public site shows, run `npm run e2e:update` (or `just e2e-update`).
-   It writes `site/src/assets/screenshots/`. Do not edit that folder by hand.
+1. If you change the Jobs page, run `npm run e2e:update` (or `just e2e-update`). It writes
+   `jobs-light.png` and `jobs-dark.png` in `.github/assets/`, which `README.md` shows. Do not edit them by
+   hand.
 2. If a new sloplint failure must stay, edit `e2e/sloplint-baseline.json` by hand, so that a reviewer
    sees it. `npm run e2e:update` never adds a sloplint entry.
 3. Look at every changed PNG in the diff before you commit.

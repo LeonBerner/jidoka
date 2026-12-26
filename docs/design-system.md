@@ -6,7 +6,7 @@ colour, so a failed job is the first thing that an operator sees.
 
 [`design-system/tokens.css`](design-system/tokens.css) has every value, and this page says when to use
 each one. The mock in [`design-system/index.html`](design-system/index.html) shows them in light and
-dark. The public site has the same look at a larger scale, and
+dark. The public site has a look of its own, and
 [Public site](public-site.md#look-of-the-site) has its rules.
 
 ## Build a screen
@@ -261,14 +261,13 @@ stop the line. [`design-system/mark.html`](design-system/mark.html) shows its co
 and lockup in both themes.
 
 - **Colour.** It is ink, never a hue, never on a tile and never outlined.
-- **Source.** `BrandMark` in `components/ui/brand.tsx` is the source. The favicons of the app and the
-  site, and the two marks in `.github/assets/`, are copies, because each follows a theme in another
-  way. `src/components/ui/brand.test.ts` fails when a copy differs.
+- **Source.** `BrandMark` in `components/ui/brand.tsx` is the source. The favicon of the app and
+  the two marks in `.github/assets/` are copies, because each follows a theme in another way.
+  `src/components/ui/brand.test.ts` fails when a copy differs.
 - **Lockup.** The mark is 20px beside "Jidoka" in Geist semibold, with a gap of 8px. The smallest size
   is 16px.
-- **State.** Only the favicon of the app and the landing page of the
-  [public site](public-site.md#look-of-the-site) can show state on the cord. The handle then takes
-  the colour of the worst job: stopped, then attention, then running.
+- **State.** Only the favicon of the app can show state on the cord. The handle then takes the colour of
+  the worst job: stopped, then attention, then running.
 
 ## Hairline figures
 
