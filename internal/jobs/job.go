@@ -167,6 +167,8 @@ type Job struct {
 	// PushAllowedBy is who let that push through, for the run that resumes from
 	// the step that held it and each retry of that run. Empty otherwise.
 	PushAllowedBy string `json:"-"`
+	// PushAllowed is what that person saw: the findings of the held push.
+	PushAllowed []string `json:"-"`
 	// MergeGateHead, when set, makes the next run the merge gate run, which
 	// starts in a fresh workspace at this head of the job's pull request.
 	// It is never set together with ResumeFromStep or PushAllowedBy.

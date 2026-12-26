@@ -9,6 +9,8 @@ import (
 type LineComment struct {
 	// Commit is empty for a change that the job did not commit.
 	Commit string
+	// Parent is set only for a merge, and names the parent that it is compared with.
+	Parent string
 	Path   string
 	Line   int
 	// Old says that Line counts in the file before the change.

@@ -2,6 +2,7 @@ package jobstore
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -49,7 +50,11 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 		BaseSHA:      "000base123",
 		Patch:        []byte("patch-bytes"),
 		Worktree:     []byte("worktree-bytes"),
+		Tree:         "def456",
 		ControlFiles: map[string]string{"assumptions.md": "note\n", "review.json": `{"verdict":"revision_needed"}`, "spec.md": "# Spec\n"},
+
+		Start:          &runnerv1.WorkStart{BaseBranch: "main", SHA: "000old123", Behind: 3},
+		AllowedSecrets: []string{"5e88"},
 	}
 	if _, _, err := store.CompleteRun(t.Context(), record.Completion{
 		RunID:      run1.ID,
@@ -76,6 +81,9 @@ func TestCheckpointPersistAndRerunFromStep(t *testing.T) {
 	cpRunID, gotCP, err := store.LatestCheckpoint(t.Context(), job.ID)
 	if err != nil || cpRunID != run1.ID {
 		t.Fatalf("LatestCheckpoint = (%q, %+v, %v)", cpRunID, gotCP, err)
+	}
+	if !reflect.DeepEqual(gotCP, wantCP) {
+		t.Fatalf("checkpoint = %+v, want each field of %+v", gotCP, wantCP)
 	}
 	if gotCP.FailedStep != wantCP.FailedStep || gotCP.HeadSHA != wantCP.HeadSHA || gotCP.BaseRef != wantCP.BaseRef || gotCP.BaseSHA != wantCP.BaseSHA || string(gotCP.Patch) != string(wantCP.Patch) || string(gotCP.Worktree) != string(wantCP.Worktree) || gotCP.ControlFiles["assumptions.md"] != "note\n" || gotCP.ControlFiles["spec.md"] != "# Spec\n" {
 		t.Fatalf("gotCP = %+v, want %+v", gotCP, wantCP)

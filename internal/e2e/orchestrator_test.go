@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -149,6 +150,117 @@ steps:
 	s.waitForState(t, job.ID, jobs.Done)
 	if steps := s.read(t, "steps"); steps != "plan\nimplement\nimplement\nhello\n" {
 		t.Fatalf("steps = %q, want plan once and the fixed greeting", steps)
+	}
+}
+
+func TestTheForgeGetsTheChangeThatTheGateShowed(t *testing.T) {
+	s := startWith(t, options{factory: func(t *testing.T, directory string) {
+		writeFile(t, filepath.Join(directory, "pipelines", "shown.yaml"), `description: Test.
+timeout: 5m
+steps:
+  - name: checkout
+    run: gh repo clone "$TSUNE_REPO" . -- --quiet
+  - name: implement
+    run: |
+      echo hello > greeting.txt
+      git add greeting.txt
+      git commit --quiet -F - <<'EOF'
+      Add a greeting
+
+      See:
+
+      diff --git a/other.txt b/other.txt
+      new file mode 100644
+      --- /dev/null
+      +++ b/other.txt
+      @@ -0,0 +1 @@
+      +other
+      EOF
+  - name: approve
+    gate:
+      message: Go on?
+  - name: push
+    run: git push --quiet origin "HEAD:refs/heads/$TSUNE_BRANCH"
+`, 0o600)
+	}})
+	job := s.startJob(t, "api:shown", "shown")
+	s.waitForState(t, job.ID, jobs.Waiting)
+	change, err := s.jobClient().GetGateChange(t.Context(), withToken(connect.NewRequest(&tsunev1.GetGateChangeRequest{JobId: job.ID}), s.token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shown []string
+	for _, commit := range change.Msg.Commits {
+		for _, file := range commit.Files {
+			shown = append(shown, file.Path)
+		}
+	}
+	if _, err := s.jobClient().ApproveGate(t.Context(), withToken(connect.NewRequest(&tsunev1.ApproveGateRequest{JobId: job.ID}), s.token)); err != nil {
+		t.Fatal(err)
+	}
+	s.waitForState(t, job.ID, jobs.Done)
+	pushed := strings.Fields(git(t, s.remote, "diff", "--name-only", "main", "refs/heads/"+job.Branch()))
+	if !slices.Equal(pushed, shown) || !slices.Equal(shown, []string{"greeting.txt"}) {
+		t.Fatalf("the gate showed %q, and the forge got %q", shown, pushed)
+	}
+}
+
+func TestTheAPIShowsAMergeAgainstEachOfItsParents(t *testing.T) {
+	s := startWith(t, options{factory: func(t *testing.T, directory string) {
+		writeFile(t, filepath.Join(directory, "pipelines", "merged.yaml"), `description: Test.
+timeout: 5m
+steps:
+  - name: checkout
+    run: gh repo clone "$TSUNE_REPO" . -- --quiet
+  - name: implement
+    run: |
+      git switch --quiet -c side
+      echo side > side.txt
+      git add side.txt
+      git commit --quiet -m Side
+      git switch --quiet -
+      echo own > own.txt
+      git add own.txt
+      git commit --quiet -m Own
+      git merge --quiet -s ours -m Merge side
+      git commit --quiet --allow-empty -m Empty
+  - name: approve
+    gate:
+      message: Go on?
+  - name: after
+    run: "true"
+`, 0o600)
+	}})
+	job := s.startJob(t, "api:merged", "merged")
+	s.waitForState(t, job.ID, jobs.Waiting)
+	change, err := s.jobClient().GetGateChange(t.Context(), withToken(connect.NewRequest(&tsunev1.GetGateChangeRequest{JobId: job.ID}), s.token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	commits := map[string]*tsunev1.CommitChange{}
+	for _, commit := range change.Msg.Commits {
+		commits[commit.Subject] = commit
+		if commit.Subject != "Merge" && len(commit.Parents) != 0 {
+			t.Errorf("commit %s has the parents %v, and it is no merge", commit.Subject, commit.Parents)
+		}
+	}
+	if empty := commits["Empty"]; empty == nil || len(empty.Files) != 0 {
+		t.Errorf("the empty commit = %v, want it with no file", empty)
+	}
+	merge := commits["Merge"]
+	if merge == nil || len(merge.Parents) != 2 {
+		t.Fatalf("the merge = %v, want its change against two parents", merge)
+	}
+	own, side := merge.Parents[0], merge.Parents[1]
+	if own.Sha != commits["Own"].Sha || len(own.Files) != 0 {
+		t.Errorf("against its first parent = %v, want no file", own)
+	}
+	kinds := map[string]tsunev1.FileChangeKind{}
+	for _, file := range side.Files {
+		kinds[file.Path] = file.Kind
+	}
+	if side.Sha != commits["Side"].Sha || len(kinds) != 2 || kinds["side.txt"] != tsunev1.FileChangeKind_FILE_CHANGE_KIND_DELETED || kinds["own.txt"] != tsunev1.FileChangeKind_FILE_CHANGE_KIND_ADDED {
+		t.Errorf("against its second parent = %v, want side.txt deleted and own.txt added", side)
 	}
 }
 

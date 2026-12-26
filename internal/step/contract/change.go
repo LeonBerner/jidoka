@@ -4,19 +4,47 @@ import (
 	"mime"
 	"regexp"
 	"strings"
+
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // Change is what a job changed, as a checkpoint keeps it.
 type Change struct {
 	Commits []CommitChange
 	// Uncommitted is what the workspace held on top of the commits.
-	Uncommitted []FileChange
+	Uncommitted     []FileChange
+	UncommittedDiff string
 }
 
 type CommitChange struct {
 	SHA     string
 	Subject string
-	Files   []FileChange
+	// Object is the whole Git object of the commit, which only SaveCommit keeps.
+	Object string
+	// Files is what a person sees of Diff, and a restore applies Diff. A merge has
+	// both in Parents.
+	Files []FileChange
+	Diff  string
+	// Parents is set only for a merge, with each parent in the order of the commit.
+	Parents []ParentChange
+}
+
+// ParentChange is what a merge changes against one of its parents.
+type ParentChange struct {
+	SHA string
+	// BaseBranch is the name of the base branch when SHA is one of its commits.
+	BaseBranch string
+	Files      []FileChange
+	Diff       string
+}
+
+// AgainstParents is what the commit changes against each parent. A commit that is
+// no merge has one change, and its SHA is empty.
+func (c CommitChange) AgainstParents() []ParentChange {
+	if len(c.Parents) > 0 {
+		return c.Parents
+	}
+	return []ParentChange{{Files: c.Files, Diff: c.Diff}}
 }
 
 type FileChangeKind int
@@ -72,6 +100,18 @@ var (
 
 // StartsCommit reports whether a line of git format-patch starts a commit.
 func StartsCommit(line string) bool { return patchStart.MatchString(line) }
+
+// SaveMerge is not used yet.
+func SaveMerge(_, _ string, _ []ParentChange) string { return "" }
+
+// SaveCommit is not used yet.
+func SaveCommit(_, _, _ string) string { return "" }
+
+// ReadCheckpoint is the only reader of the change in a checkpoint, so a gate shows
+// the same change that a restore applies.
+func ReadCheckpoint(checkpoint *runnerv1.Checkpoint) Change {
+	return ReadChange(string(checkpoint.Patch), string(checkpoint.Worktree))
+}
 
 // ReadChange reads the output of git format-patch and of git diff.
 func ReadChange(patch, uncommitted string) Change {

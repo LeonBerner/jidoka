@@ -265,7 +265,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 		t.Fatal(err)
 	}
 	track(held)
-	if got := reload(t, store, held.ID); got.PushHeld != nil || got.PushAllowedBy != "alice" {
+	if got := reload(t, store, held.ID); got.PushHeld != nil || got.PushAllowedBy != "alice" || !reflect.DeepEqual(got.PushAllowed, push.Findings) {
 		t.Fatalf("allowed push = %+v", got.Job)
 	}
 

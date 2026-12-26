@@ -1,0 +1,10 @@
+{
+  "description": "factory, with a gate whose change does not load.",
+  "extends": "factory",
+  "responses": {
+    "GET /api/tsune.v1.JobService/GetGateChange {\"jobId\":\"j_gate\"}": {
+      "status": 503,
+      "body": {"code": "unavailable", "message": "The control plane cannot read the change now."}
+    }
+  }
+}

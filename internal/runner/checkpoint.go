@@ -116,9 +116,9 @@ func withoutSecrets(checkpoint *runnerv1.Checkpoint, secrets []string, commitsJu
 	case 0:
 		return checkpoint, nil
 	case 1:
-		return nil, fmt.Errorf("%w: it %s", errCheckpointSecret, findings[0])
+		return nil, fmt.Errorf("%w: it %s", errCheckpointSecret, findings[0].Finding)
 	}
-	return nil, fmt.Errorf("%w: it %s, and there are %d more findings", errCheckpointSecret, findings[0], len(findings)-1)
+	return nil, fmt.Errorf("%w: it %s, and there are %d more findings", errCheckpointSecret, findings[0].Finding, len(findings)-1)
 }
 
 // The steps that ran before it can change the control directory, so the files

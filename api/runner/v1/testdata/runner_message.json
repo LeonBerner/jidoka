@@ -107,9 +107,18 @@
       "base_sha": "2222222222222222222222222222222222222222",
       "patch": "ZGlmZiAtLWdpdCBhL3ggYi94Cg==",
       "worktree": "ZGlmZiAtLWdpdCBhL3kgYi95Cg==",
+      "tree": "9999999999999999999999999999999999999999",
       "control_files": {
         "review.json": "{\"verdict\":\"approve\"}"
-      }
+      },
+      "start": {
+        "base_branch": "main",
+        "sha": "8888888888888888888888888888888888888888",
+        "behind": 3
+      },
+      "allowed_secrets": [
+        "3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b"
+      ]
     },
     "warm": "built",
     "triggers": [

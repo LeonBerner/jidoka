@@ -75,7 +75,7 @@ func (p PersonActions) GateChange(ctx context.Context, job record.Job) (string, 
 	if err != nil {
 		return "", contract.Change{}, err
 	}
-	return run, contract.ReadChange(string(checkpoint.Patch), string(checkpoint.Worktree)), nil
+	return run, contract.ReadCheckpoint(checkpoint), nil
 }
 
 func (p PersonActions) GateTriggers(ctx context.Context, job record.Job) ([]GateTrigger, error) {

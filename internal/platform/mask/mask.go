@@ -109,8 +109,8 @@ type SecretFinding struct {
 	// empty for one of the values the caller gave, values[Value].
 	Name  string
 	Value int
-	// Offset is the byte of the text the secret starts at.
-	Offset int
+	// The secret is text[Offset:End].
+	Offset, End int
 }
 
 // FindSecrets finds in text what MaskSecrets masks, in order: each of values

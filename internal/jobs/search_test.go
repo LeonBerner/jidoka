@@ -641,6 +641,8 @@ func wellFormed(job jobs.Job) string {
 		return fmt.Sprintf("a %s job has a held push", job.State)
 	case job.PushAllowedBy != "" && (job.State != working || job.ResumeFromStep == ""):
 		return fmt.Sprintf("a %s job that resumes from %q has its push allowed", job.State, job.ResumeFromStep)
+	case (job.PushAllowedBy == "") != (len(job.PushAllowed) == 0):
+		return fmt.Sprintf("%q allowed a push with the findings %q", job.PushAllowedBy, job.PushAllowed)
 	case job.Replied && !inTurn(job):
 		return fmt.Sprintf("a reply waits on a %s job", job.State)
 	}

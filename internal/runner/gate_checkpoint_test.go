@@ -47,7 +47,7 @@ printf '# Feature Spec\n\nBuild the widget.\n' > "$TSUNE_DIR/spec.md"
 	if res1.Checkpoint == nil {
 		t.Fatal("expected non-nil checkpoint at gate")
 	}
-	if res1.Checkpoint.BaseSHA == "" || res1.Checkpoint.HeadSHA == "" || res1.Checkpoint.BaseRef != "origin/HEAD" {
+	if res1.Checkpoint.BaseSHA == "" || res1.Checkpoint.HeadSHA == "" || res1.Checkpoint.BaseRef != "refs/remotes/origin/HEAD" {
 		t.Fatalf("checkpoint refs = %+v", res1.Checkpoint)
 	}
 	if len(res1.Checkpoint.Patch) == 0 || !bytes.Contains(res1.Checkpoint.Patch, []byte("Add spec scaffolding")) {

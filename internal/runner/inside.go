@@ -215,3 +215,8 @@ func insideEnvironment(environ []string) []string {
 	}
 	return kept
 }
+
+// FromImage changes nothing yet.
+func FromImage(_ runnerv1.RunRequest, result runnerv1.Completion) runnerv1.Completion {
+	return result
+}

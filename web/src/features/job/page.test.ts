@@ -680,6 +680,165 @@ test("a gate with no step to go back to offers no Send back, and says when no fi
   expect(query("[data-gate]").textContent).not.toMatch(/Send back/);
 });
 
+test("a gate says when the workspace has no Git repository, and takes an answer", async () => {
+  const api = jobApi().on(JobService.method.getJob, () => gated("")).on(JobService.method.approveGate, () => ({}))
+    .on(JobService.method.getGateChange, () => create(GetGateChangeResponseSchema, { runId: "run_1", noRepository: true }));
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
+  await eventually(() => query("[data-gate-change]"));
+  expect(query("[data-gate-change]").textContent).toBe("This workspace has no Git repository, so the gate shows no files.");
+  await click(inGate("Approve"));
+  expect(api.calls(JobService.method.approveGate)).toHaveLength(1);
+});
+
+test("a gate whose saved change is gone says only what helps", async () => {
+  jobApi().on(JobService.method.getJob, () => gated(""))
+    .on(JobService.method.getGateChange, () => connectFailure("failed_precondition", "no saved checkpoint is available to resume from. Cancel the job and run it again."));
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
+  await eventually(() => query('[data-gate] [data-slot="error-banner"]'));
+  expect(query('[data-gate] [data-slot="error-banner"] p').textContent).toBe("no saved checkpoint is available to resume from. Cancel the job and run it again.");
+  expect(isOff(inGate("Approve"))).toBe(true);
+  expect(isOff(inGate("Deny"))).toBe(false);
+});
+
+const isOff = (button: HTMLButtonElement) => button.disabled || button.getAttribute("aria-disabled") === "true";
+const inGate = (name: string) => buttonNamed(name, query("[data-gate]"));
+
+test("a person approves a change only when it is on the page, and can deny it before", async () => {
+  const loading = deferred<ReturnType<typeof gateChange>>();
+  const api = jobApi().on(JobService.method.getJob, () => gated("")).on(JobService.method.getGateChange, () => loading.promise)
+    .on(JobService.method.approveGate, () => ({})).on(JobService.method.denyGate, () => connectFailure("failed_precondition", "not now"));
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
+  await eventually(() => query("[data-gate]"));
+  expect(isOff(inGate("Approve")), "Approve is off while the change loads").toBe(true);
+  await click(inGate("Approve"));
+  expect(api.calls(JobService.method.approveGate)).toHaveLength(0);
+  expect(isOff(inGate("Deny"))).toBe(false);
+  await click(inGate("Deny"));
+  expect(api.calls(JobService.method.denyGate)).toHaveLength(1);
+  await act(async () => { loading.resolve(gateChange()); });
+  await eventually(() => query("[data-change-commit]"));
+  expect(isOff(inGate("Approve"))).toBe(false);
+  await click(inGate("Approve"));
+  expect(api.calls(JobService.method.approveGate)).toHaveLength(1);
+});
+
+test.each([
+  ["the change does not load", () => connectFailure("unavailable", "the server is away")],
+  ["the change is of another run", () => create(GetGateChangeResponseSchema, { ...gateChange(), runId: "run_0" })],
+])("nobody approves a change that is not on the page, and the error says how to go on: %s", async (_, answer) => {
+  let loads = false;
+  const api = jobApi().on(JobService.method.getJob, () => gated("")).on(JobService.method.getGateChange, () => loads ? gateChange() : answer())
+    .on(JobService.method.approveGate, () => ({}));
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
+  await eventually(() => query('[data-gate] [data-slot="error-banner"]'));
+  expect(isOff(inGate("Approve"))).toBe(true);
+  expect(isOff(inGate("Deny"))).toBe(false);
+  await click(inGate("Approve"));
+  expect(api.calls(JobService.method.approveGate)).toHaveLength(0);
+  const words = query('[data-gate] [data-slot="error-banner"] p').textContent;
+  expect(words).toMatch(/approve/i);
+  expect(words).toMatch(/retry/i);
+  loads = true;
+  await click(inGate("Retry"));
+  await eventually(() => query("[data-change-commit]"));
+  expect(isOff(inGate("Approve"))).toBe(false);
+});
+
+test("a mark that turns the direction of text shows as text", async () => {
+  const mark = "\u202e";
+  jobApi().on(JobService.method.getJob, () => gated("")).on(JobService.method.getGateChange, () => create(GetGateChangeResponseSchema, {
+    runId: "run_1", commits: [{ sha, subject: `Add${mark}subject`, files: [{ path: `a${mark}path`, kind: FileChangeKind.ADDED, hunks: [{ oldStart: 0, newStart: 1, lines: [`+a${mark}line`] }] }] }],
+  }));
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
+  await eventually(() => query("[data-change-commit]"));
+  const shown = query("[data-change-commit]").textContent;
+  expect(shown).not.toContain(mark);
+  for (const word of ["subject", "path", "line"]) expect(shown).toMatch(new RegExp(`202e[^a-z]*${word}`, "i"));
+});
+
+test("a commit that changes no file says so", async () => {
+  const empty = { sha: "2".repeat(40), subject: "Nothing new" };
+  jobApi().on(JobService.method.getJob, () => gated("")).on(JobService.method.getGateChange, () => create(GetGateChangeResponseSchema, { runId: "run_1", commits: [...gateChange().commits, empty] }));
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
+  await eventually(() => query("[data-change-commit]"));
+  expect(query(`[data-change-commit="${empty.sha}"]`).textContent).toMatch(/Nothing new.*no file/i);
+  expect(query(`[data-change-commit="${sha}"]`).textContent).not.toMatch(/no file/i);
+});
+
+test("a merge shows its files against each parent, and names the parent", async () => {
+  const [first, second] = ["3".repeat(40), "4".repeat(40)];
+  const undone = { path: "auth.go", kind: FileChangeKind.MODIFIED, hunks: [{ oldStart: 1, newStart: 1, lines: ["-check(user)", "+allow(user)"] }] };
+  jobApi().on(JobService.method.getJob, () => gated("")).on(JobService.method.getGateChange, () => create(GetGateChangeResponseSchema, {
+    runId: "run_1", commits: [{ sha, subject: "Merge main", parents: [{ sha: first }, { sha: second, files: [undone] }] }],
+  }));
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
+  await eventually(() => query("[data-change-commit]"));
+  const parents = queryAll(`[data-change-commit="${sha}"] [data-change-parent]`);
+  expect(parents.map(parent => parent.getAttribute("data-change-parent"))).toStrictEqual([first, second]);
+  expect(parents[0].textContent, "an empty list says what it means").toContain("This merge has the same files as 3333333. It keeps nothing of the other side.");
+  expect(parents[1].textContent).toContain(second.slice(0, 7));
+  expect(parents[1].textContent).toMatch(/auth\.go.*check\(user\).*allow\(user\)/);
+  expect(parents[1].textContent).not.toMatch(/no file/i);
+});
+
+test("a merge names the parent on the base branch, and a closed list says how many files it has", async () => {
+  const [own, main] = ["3".repeat(40), "4".repeat(40)];
+  const files = Array.from({ length: 30 }, (_, at) => ({ path: `f${at}.go`, kind: FileChangeKind.DELETED, hunks: [{ oldStart: 1, newStart: 0, lines: ["-from main"] }] }));
+  jobApi().on(JobService.method.getJob, () => gated("")).on(JobService.method.getGateChange, () => create(GetGateChangeResponseSchema, {
+    runId: "run_1", commits: [{ sha: own, subject: "Use the helper" }, { sha, subject: "Merge main", parents: [{ sha: own }, { sha: main, baseBranch: "main", files }] }],
+  }));
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
+  await eventually(() => query("[data-change-parent]"));
+  const side = (parent: string) => query(`[data-change-parent="${parent}"]`);
+  expect(side(own).textContent).toContain("This merge has the same files as 3333333. It keeps nothing of the other side.");
+  expect(side(own).textContent).not.toContain("Against main");
+  expect(side(main).querySelector("summary")?.textContent).toMatch(/^Against main \(4444444\).*30 files/);
+});
+
+test("a comment on a merge names the parent whose list has the line", async () => {
+  const [own, main] = ["3".repeat(40), "4".repeat(40)];
+  const list = (count: number, text: string) => Array.from({ length: count }, (_, at) => ({ path: `f${at}.go`, kind: FileChangeKind.MODIFIED, hunks: [{ oldStart: 1, newStart: 1, lines: [`+${text}`] }] }));
+  const api = jobApi().on(JobService.method.getJob, () => gated("implement")).on(JobService.method.sendBackGate, () => ({})).on(JobService.method.getGateChange, () => create(GetGateChangeResponseSchema, {
+    runId: "run_1", commits: [{ sha: own, subject: "Use the helper" }, { sha, subject: "Merge main", parents: [{ sha: own, files: list(21, "from main") }, { sha: main, files: list(1, "from the job") }] }],
+  }));
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
+  await eventually(() => query("[data-change-parent]"));
+  const side = (parent: string) => query(`[data-change-parent="${parent}"]`);
+  expect(queryAll("[data-change-parent]").map(parent => parent.getAttribute("data-change-parent")), "the short list comes first").toStrictEqual([main, own]);
+  expect(side(own).textContent).toMatch(/Against 3333333 Use the helper.*21 files/);
+  expect(side(own).textContent, "the long list starts closed").not.toContain("from main");
+  await click(side(own).querySelector("summary") as HTMLElement);
+  await click(side(own).querySelector('[data-changed-file="f0.go"] summary') as HTMLElement);
+  for (const [parent, body] of [[own, "About main."], [main, "About the job."]]) {
+    await click(side(parent).querySelector('button[aria-label="Comment on line 1"]') as HTMLElement);
+    await setValue(side(parent).querySelector("textarea") as HTMLTextAreaElement, body);
+  }
+  expect(side(own).querySelector("summary")?.textContent).toMatch(/1 comment/);
+  await click(buttonNamed("Send back", query("[data-gate]")));
+  expect(api.calls(JobService.method.sendBackGate)[0].wire).toStrictEqual({ jobId: "j_1", runId: "run_1", comments: [
+    { commit: sha, parent: own, path: "f0.go", line: 1, side: "DIFF_SIDE_NEW", body: "About main." },
+    { commit: sha, parent: main, path: "f0.go", line: 1, side: "DIFF_SIDE_NEW", body: "About the job." },
+  ] });
+});
+
+const olderMain = "5".repeat(40);
+test.each([
+  ["behind", { start: { baseBranch: "main", sha: olderMain, behind: 12 }, commits: gateChange().commits }, "This work starts from 5555555, which is 12 commits behind main."],
+  ["one behind", { start: { baseBranch: "main", sha: olderMain, behind: 1 }, commits: gateChange().commits }, "This work starts from 5555555, which is 1 commit behind main."],
+  ["behind with no change", { start: { baseBranch: "main", sha: olderMain, behind: 2 } }, "This work starts from 5555555, which is 2 commits behind main."],
+  ["behind in a shallow clone", { start: { baseBranch: "main", sha: olderMain }, commits: gateChange().commits }, "This work starts from 5555555, which is behind main."],
+  ["no history in common", { start: { baseBranch: "main" }, commits: gateChange().commits }, "This work has no history in common with main. Its files replace all files of it."],
+  ["no branch on origin", { start: { sha: olderMain, behind: 2 }, commits: gateChange().commits }, "This work starts from 5555555, which is 2 commits behind the base branch."],
+  ["the tip of the base branch", { commits: gateChange().commits }, ""],
+])("a gate says where the work starts: %s", async (_, change, words) => {
+  jobApi().on(JobService.method.getJob, () => gated("")).on(JobService.method.getGateChange, () => create(GetGateChangeResponseSchema, { runId: "run_1", ...change }));
+  await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
+  await eventually(() => query("[data-gate-change]"));
+  expect(queryAll("[data-work-start]").map(line => line.textContent)).toStrictEqual(words ? [words] : []);
+  if (!("commits" in change)) expect(query("[data-gate-change]").textContent).toContain("No file changed before this gate.");
+  else if (words) expect(query("[data-work-start]").compareDocumentPosition(query("[data-change-commit]")), "above the files").toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
 test("each line of a hunk has its number from the side that a comment names", () => {
   const lines = numberedLines({ oldStart: 10, newStart: 12, lines: [" a", "-b", "+c", "+d", " e", "\\ No newline at end of file"] });
   expect(lines.map(({ mark, line, side }) => [mark, line, side === DiffSide.OLD ? "old" : "new"])).toStrictEqual([
@@ -886,6 +1045,24 @@ test("the change a run could not push shows under Changes from GetRunPatch, save
   missing = false;
   await click(buttonNamed("Retry", query("[data-step-panel] [data-slot=error-banner]")));
   await eventually(() => query("[data-patch]"));
+});
+
+test("a run that waits at a gate shows its change only at the gate", async () => {
+  const waits = { runId: "run_1", step: "approve-prod", waitingSince: now };
+  const paused = run({ id: "run_1", state: RunState.WAITING, hasPatch: true, startedAt: now, endedAt: now, steps: [ok(StepState.SUCCEEDED, "implement"), ok(StepState.WAITING, "approve-prod", undefined, { kind: StepKind.GATE })] });
+  const api = jobApi().on(JobService.method.getGateChange, () => ({ runId: "run_1" })).on(RunService.method.getRunPatch, () => ({ patch: utf8("From 1a2b3c\n"), fileName: "tsune-j_1-run_1.patch" }));
+  await render(React.createElement(JobView, { key: "waiting", detail: detail({ state: JobState.WAITING, gate: waits }, { runs: [paused] }) }));
+  expect(document.querySelector("[data-run-patch]"), "no second view of the change is beside the gate").toBe(null);
+  await selectTab("Changes");
+  expect(panel().textContent).toMatch(/This run waits at a gate\. The gate shows its change\./);
+  expect(document.querySelector("[data-patch]")).toBe(null);
+  expect(api.calls(RunService.method.getRunPatch)).toHaveLength(0);
+
+  const approved = { ...waits, decision: GateDecision.APPROVED, decidedBy: "alice" };
+  const next = run({ id: "run_2", state: RunState.RUNNING, resumeFromStep: "deploy", startedAt: now });
+  await render(React.createElement(JobView, { key: "approved", detail: detail({ state: JobState.RUNNING, gate: approved }, { runs: [paused, next] }) }));
+  await click(query('[data-run-line="1"]'));
+  expect(query("[data-run='1'] [data-run-patch]").textContent, "a run that waits no more offers its patch").toMatch(/See its change/);
 });
 
 test("a run with no patch says where its pushed work is under Changes", async () => {

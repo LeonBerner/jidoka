@@ -116,13 +116,31 @@ type TriggerRequest struct {
 // Checkpoint is the workspace state saved when a step after checkout fails or
 // pauses at a gate, bounded to MaxPatchBytes in total payload size.
 type Checkpoint struct {
-	FailedStep   string            `json:"failed_step"`
-	HeadSHA      string            `json:"head_sha,omitempty"`
-	BaseRef      string            `json:"base_ref,omitempty"`
-	BaseSHA      string            `json:"base_sha,omitempty"`
-	Patch        []byte            `json:"patch,omitempty"`
-	Worktree     []byte            `json:"worktree,omitempty"`
+	FailedStep string `json:"failed_step"`
+	HeadSHA    string `json:"head_sha,omitempty"`
+	BaseRef    string `json:"base_ref,omitempty"`
+	BaseSHA    string `json:"base_sha,omitempty"`
+	Patch      []byte `json:"patch,omitempty"`
+	Worktree   []byte `json:"worktree,omitempty"`
+	// Tree is the Git tree of the workspace with Worktree applied.
+	Tree         string            `json:"tree,omitempty"`
 	ControlFiles map[string]string `json:"control_files,omitempty"`
+	// Start is set only when the work does not start at the tip of its base branch.
+	Start *WorkStart `json:"start,omitempty"`
+	// AllowedSecrets has a hash of each finding that a person allowed, so that no
+	// later run stops at it again.
+	AllowedSecrets []string `json:"allowed_secrets,omitempty"`
+}
+
+// WorkStart is where the work of a job starts on its base branch.
+type WorkStart struct {
+	// BaseBranch is empty when the runner found no branch on origin.
+	BaseBranch string `json:"base_branch,omitempty"`
+	// SHA is empty when the work has no history in common with the base branch.
+	SHA string `json:"sha,omitempty"`
+	// Behind counts the commits of the base branch that the work does not have. It
+	// is 0 when a shallow clone does not have all of them.
+	Behind int `json:"behind,omitempty"`
 }
 
 func (c *Checkpoint) SizeBytes() int {

@@ -176,6 +176,9 @@ type RunRequest struct {
 	// this one resumes. Only the step ResumeFromStep gets it, as
 	// TSUNE_PUSH_ALLOWED_BY, so a later step's push is checked again.
 	PushAllowedBy string `json:"push_allowed_by,omitempty"`
+	// PushAllowed is what that person saw and allowed: the findings of the push
+	// that was held.
+	PushAllowed []string `json:"push_allowed,omitempty"`
 	// Warm, when set, starts the run from a copy of its project's warm
 	// workspace. See Warm.
 	Warm *Warm `json:"warm,omitempty"`

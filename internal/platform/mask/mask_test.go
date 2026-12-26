@@ -149,7 +149,8 @@ func TestMaskAndFindAgree(t *testing.T) {
 			if masked != "one line\nkey=***\nlast" {
 				t.Errorf("masked = %q", masked)
 			}
-			want := SecretFinding{Name: test.want, Offset: len("one line\nkey=")}
+			start := len("one line\nkey=")
+			want := SecretFinding{Name: test.want, Offset: start, End: start + len(test.text)}
 			if test.want == "" {
 				want.Value = 1
 			}

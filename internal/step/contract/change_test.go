@@ -4,7 +4,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -111,5 +113,97 @@ func TestReadChangeOfNothingIsEmpty(t *testing.T) {
 	}
 	if change := ReadChange("not a patch\n", "nor a diff\n"); len(change.Commits) != 0 || len(change.Uncommitted) != 0 {
 		t.Fatalf("change = %+v", change)
+	}
+}
+
+func TestASavedMergeKeepsItsDiffAgainstEachParent(t *testing.T) {
+	const (
+		text   = "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1,2 +1,2 @@\n Parent: kept\n-1\n+Parent: 1234567890123456789012345678901234567890 main\n"
+		binary = "diff --git a/b b/b\nindex 1..2 100644\nGIT binary patch\nliteral 1\nIcmZPo000310RR91\n\nliteral 0\nHcmV?d00001\n\n"
+	)
+	sha, object := strings.Repeat("a", 40), "tree 1\nparent 2\nparent 3\n\nMerge\n\n---\nParent: 4444444444444444444444444444444444444444 main\n"
+	for name, diffs := range map[string][]string{
+		"text and binary": {text, binary + text, binary},
+		"no change first": {"", text},
+		"no change last":  {binary, ""},
+		"no change":       {"", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var parents []ParentChange
+			for index, diff := range diffs {
+				parents = append(parents, ParentChange{SHA: strings.Repeat(strconv.Itoa(index+1), 40), BaseBranch: []string{"", "main", ""}[index], Diff: diff})
+			}
+			change := ReadChange(SaveMerge(sha, object, parents)+SaveCommit(strings.Repeat("b", 40), "tree 2\n\nNext\n", text), "")
+			if len(change.Commits) != 2 || change.Commits[0].Object != object || len(change.Commits[1].Parents) != 0 || change.Commits[1].Diff != text {
+				t.Fatalf("change = %+v", change)
+			}
+			merge := change.Commits[0]
+			if merge.Diff != "" || len(merge.Parents) != len(parents) {
+				t.Fatalf("merge = %+v, want %d parents", merge, len(parents))
+			}
+			for index, parent := range merge.Parents {
+				if parent.SHA != parents[index].SHA || parent.BaseBranch != parents[index].BaseBranch || parent.Diff != diffs[index] || len(parent.Files) != strings.Count(diffs[index], "diff --git ") {
+					t.Errorf("parent %d = %+v, want %+v", index, parent, parents[index])
+				}
+			}
+		})
+	}
+}
+
+func TestASavedCommitKeepsItsObjectAndItsDiff(t *testing.T) {
+	const diff = "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-1\r\n+From 1234567890123456789012345678901234567890 Mon Sep 17 00:00:00 2001\n"
+	first, second := strings.Repeat("a", 40), strings.Repeat("b", 64)
+	for name, test := range map[string]struct{ object, subject string }{
+		"plain":               {"tree 1\nauthor a <a@b> 1 +0000\n\nAdd it\n\nBody\n", "Add it"},
+		"two lines":           {"tree 1\n\nAdd\nit\n\nBody\n", "Add it"},
+		"a tag":               {"tree 1\n\n[PATCH] Add it\n", "[PATCH] Add it"},
+		"no message":          {"tree 1\n\n", ""},
+		"bytes that no UTF-8": {"tree 1\n\nGr\xfcn\r\n\x00\n", "Gr\xfcn\r \x00"},
+		"a saved commit":      {"tree 1\n\nAdd it\n\n---\n" + SaveCommit(second, "tree 2\n\nOther\n", diff), "Add it"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			change := ReadChange(SaveCommit(first, test.object, diff)+SaveCommit(second, test.object, ""), diff)
+			if len(change.Commits) != 2 || change.UncommittedDiff != diff || len(change.Uncommitted) != 1 {
+				t.Fatalf("change = %+v", change)
+			}
+			for index, want := range []CommitChange{{SHA: first, Diff: diff, Files: change.Uncommitted}, {SHA: second}} {
+				got := change.Commits[index]
+				if got.SHA != want.SHA || got.Object != test.object || got.Subject != test.subject || got.Diff != want.Diff || len(got.Files) != len(want.Files) {
+					t.Errorf("commit %d = %+v, want the object %q and the diff %q", index, got, test.object, want.Diff)
+				}
+			}
+		})
+	}
+}
+
+func TestOnlyReadCheckpointReadsASavedChange(t *testing.T) {
+	field := regexp.MustCompile(`\.Worktree\b|[cC]heckpoint\.Patch\b|"(am|format-patch)"`)
+	allowed := []string{
+		"api/runner/v1/protocol.go",
+		"internal/step/contract/change.go",
+		"internal/runner/checkpoint.go",
+		"internal/jobs/store/run_checkpoints.go",
+		"internal/jobs/store/run_complete.go",
+		"internal/ship/push.go",
+	}
+	root := filepath.Join("..", "..", "..")
+	for _, folder := range []string{"api", "cmd", "internal"} {
+		err := filepath.WalkDir(filepath.Join(root, folder), func(path string, entry os.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			name, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			body, err := os.ReadFile(path)
+			if name = filepath.ToSlash(name); field.Match(body) && !slices.Contains(allowed, name) && !strings.HasSuffix(name, ".sql.go") {
+				t.Errorf("%s reads a saved change itself; use contract.ReadCheckpoint", name)
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }
