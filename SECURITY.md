@@ -112,6 +112,12 @@ A [GitHub App](docs/github-app.md) removes this. Each run's token reaches its ow
 alone, cannot change workflows or settings, and expires after an hour. The app's private key stays
 on the control plane.
 
+#### The login of the GitHub CLI
+
+The control plane uses the login that the GitHub CLI stored only after a yes from you. That login can often do
+more than Tsune needs. [The login of the GitHub CLI](docs/credentials.md#the-login-of-the-github-cli) says how
+to limit it.
+
 #### Tokens for agents outside Tsune
 
 An agent outside Tsune reads as the owner of its forge access token, and never more than that person

@@ -475,25 +475,28 @@ The control plane refuses `github-id` with a header that holds a login, such as
 `github.handle` names the account that Tsune works as. The variable `TSUNE_GITHUB_HANDLE` wins over it, which
 helps a container that has no file yet. If no setting names one, `tsune start` asks GitHub
 for the login of the token in `GH_TOKEN` or `GITHUB_TOKEN`. `GH_TOKEN` wins when both are
-set. `tsune reload` keeps that login until `github.handle` names another account.
+set. With neither, it asks for the login of the GitHub CLI, if you said yes to that. `tsune reload` keeps
+that login until `github.handle` names another account.
 
 Each start prints the account and what names it:
 
 ```text
 tsune: works on GitHub as octo, the account of the token in GH_TOKEN
+tsune: works on GitHub as octo, the account of your login of the GitHub CLI
 tsune: works on GitHub as tsune-bot, the account that github.handle names
 ```
 
 If a setting names the account, Tsune also starts with no token and no `github.app`. Then each request to GitHub
-fails, because Tsune never uses the login that the GitHub CLI stored.
+fails, unless you said yes to [the login of the GitHub CLI](credentials.md#the-login-of-the-github-cli).
 
 Tsune does not compare the account with the login of the token. Check this line, because commits and comments
 get the name of the account.
 
 `tsune start` stops when it cannot know the account:
 
-- No variable holds a token. Tsune does not use the login that the GitHub CLI stored, so pass the token
-  with `GH_TOKEN=$(gh auth token) tsune start`. A blank `GH_TOKEN` also counts as no token, because the GitHub
+- No variable holds a token, and Tsune may not use
+  [the login of the GitHub CLI](credentials.md#the-login-of-the-github-cli). To pass a token, run
+  `GH_TOKEN=$(gh auth token) tsune start`. A blank `GH_TOKEN` also counts as no token, because the GitHub
   CLI then does not read `GITHUB_TOKEN`.
 - GitHub refuses the token, or does not answer.
 - `github.handle` or `TSUNE_GITHUB_HANDLE` is not a login, such as a name with a space. `tsune reload` refuses

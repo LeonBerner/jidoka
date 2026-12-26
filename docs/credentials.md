@@ -139,6 +139,32 @@ this page.
 
 All of them ran on Linux in the runner image. Claude Code, `git` and `gh` ran on macOS too.
 
+## The login of the GitHub CLI
+
+Without `GH_TOKEN`, `GITHUB_TOKEN` and `github.app`, `tsune start` asks one question in the terminal: can it
+use the login of the GitHub CLI (`gh`)? It calls `gh` only after a yes. Enter alone is a no. What you typed
+before the question is no answer.
+
+**Warning:** With the login, the control plane reads, comments, changes issues and pull requests, and merges on
+GitHub as you. The login can often do more, such as write to each repository that you can write to. To limit
+this, export a fine-grained token as `GH_TOKEN`, or set up a [GitHub App](github-app.md).
+
+Tsune keeps the answer in `state/gh-login`, for that folder only. To change it, or to answer without a
+terminal, start with `--gh-login=yes` or `--gh-login=no`. The answer does not count when another user owns the file
+or its folder, or can write to one of them. Then `tsune start` says so and asks again.
+
+Tsune reads the login once, with `gh auth token`, and keeps it in memory. After you sign in to `gh` again or
+sign out, start Tsune again. A `GH_TOKEN` in the environment wins over the login.
+
+Only the control plane uses the login. Agents do not get it. `tsune runner start` and `tsune runner check` never
+use it, so give a runner its own token. For the same login, start it like this:
+
+```sh
+GH_TOKEN=$(gh auth token) tsune runner start
+```
+
+**Warning:** The steps of this runner can then use the login too.
+
 ## GitHub token scopes
 
 With a [GitHub App](github-app.md), each run gets its own token for its repository, which lasts an

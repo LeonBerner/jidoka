@@ -30,9 +30,6 @@ func (a setupAPI) setup(ctx context.Context, refresh bool) (*tsunev1.Setup, erro
 	setup := &tsunev1.Setup{}
 	github := &tsunev1.SetupCheck{Name: "GitHub", Required: true}
 	token, source := st.config.GitHub.Token(os.Getenv)
-	if source == config.GitHubCLI {
-		source = "the login of " + source
-	}
 	switch {
 	case st.app == nil && token == "":
 		github.Ok = false
@@ -42,6 +39,9 @@ func (a setupAPI) setup(ctx context.Context, refresh bool) (*tsunev1.Setup, erro
 	case st.app == nil:
 		github.Ok = true
 		github.Detail = "No GitHub App is set, so runs use " + source + "."
+		if source == config.GitHubCLI {
+			github.Detail = "No GitHub App is set, so the control plane uses the login of " + source + ". A runner needs GH_TOKEN."
+		}
 		github.Fix = "Set up a GitHub App so each run gets a short-lived token and commits as the app."
 		github.Link = docs + "github-app.md"
 	default:

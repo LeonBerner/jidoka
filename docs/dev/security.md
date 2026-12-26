@@ -69,7 +69,8 @@ a request to a host that the credential is bound to
   nobody knows of. Only a crash can, and `docs/people.md` says how to find such a token.
 - The control plane and a runner give each call of `gh` its token as a value, and the call fails without one.
   Without this, `gh` uses the login that a person stored. Only `StoredToken` in `internal/forge/github` reads
-  that login, so call it only after the person said yes.
+  that login, and only `withGitHubLogin` calls it, after a yes. Before a part of Tsune gets the login that the
+  question does not name, ask again, and keep that answer under another word in `state/gh-login`.
 - `tsune forge` reads no `config.yaml`, because Git runs it in the folder of any repository.
 
 ## What the control plane does not trust
