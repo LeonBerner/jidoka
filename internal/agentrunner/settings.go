@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 	"github.com/LeonBerner/tsune/internal/dockerrunner"
+	"github.com/LeonBerner/tsune/internal/egress"
 	"github.com/LeonBerner/tsune/internal/forge"
 	"github.com/LeonBerner/tsune/internal/kuberunner"
 	"github.com/LeonBerner/tsune/internal/runner"
@@ -25,6 +27,7 @@ const (
 	defaultDataDirectory = "state/runner"
 	defaultTokenFile     = "state/runner.token"
 	maxTokenBytes        = 8 << 10
+	reachSetting         = "sandbox.reach"
 )
 
 var goos = runtime.GOOS
@@ -80,6 +83,7 @@ type Sandbox struct {
 	Enabled bool     `yaml:"enabled"`
 	Read    []string `yaml:"read"`
 	Write   []string `yaml:"write"`
+	Reach   []string `yaml:"reach"`
 }
 
 func (s Settings) Token() (string, error) { return readToken(s.TokenFile) }
@@ -249,7 +253,7 @@ func (s Settings) copied() Settings {
 	for index := range s.Credentials {
 		s.Credentials[index].Hosts = slices.Clone(s.Credentials[index].Hosts)
 	}
-	s.Sandbox.Read, s.Sandbox.Write = slices.Clone(s.Sandbox.Read), slices.Clone(s.Sandbox.Write)
+	s.Sandbox.Read, s.Sandbox.Write, s.Sandbox.Reach = slices.Clone(s.Sandbox.Read), slices.Clone(s.Sandbox.Write), slices.Clone(s.Sandbox.Reach)
 	if s.Docker != nil {
 		s.Docker = new(*s.Docker)
 	}
@@ -294,6 +298,15 @@ func (s *Settings) applySandboxDefaults(directory string) error {
 			list.paths[index] = canonical
 		}
 	}
+	return s.checkReach()
+}
+
+func (s *Settings) checkReach() error {
+	reach, err := egress.CheckReach(s.Sandbox.Reach, s.controlPlaneAddress())
+	if err != nil {
+		return fmt.Errorf("%s: %w", reachSetting, err)
+	}
+	s.Sandbox.Reach = reach
 	return nil
 }
 
@@ -401,6 +414,18 @@ func readTokenFile(path string) ([]byte, error) {
 		return nil, fmt.Errorf("file exceeds %d bytes", maxTokenBytes)
 	}
 	return body, nil
+}
+
+func (s Settings) controlPlaneAddress() string {
+	parsed, err := url.Parse(s.ControlPlane)
+	if err != nil || parsed.Host == "" {
+		return ""
+	}
+	port := parsed.Port()
+	if port == "" {
+		port = map[string]string{"http": "80", "https": "443"}[parsed.Scheme]
+	}
+	return net.JoinHostPort(strings.ToLower(parsed.Hostname()), port)
 }
 
 func checkControlPlane(text string) error {

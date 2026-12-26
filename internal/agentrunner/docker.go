@@ -62,7 +62,7 @@ func NewDocker(ctx context.Context, runnerConfig Settings, log io.Writer) (*Dock
 	}
 	// localhost is the container itself, which the proxy cannot reach.
 	options := egress.Options{Log: log, PublicOnly: true, Allowed: cfg.AllowedHosts}
-	if connector.Credentials, err = runner.ServeCredentials(runnerConfig.Credentials, options, listener, address, "localhost,127.0.0.1,::1"); err != nil {
+	if connector.Credentials, err = runner.ServeCredentials(runnerConfig.Credentials, options, listener, address, "localhost,127.0.0.1,::1", false); err != nil {
 		_ = listener.Close()
 		return nil, err
 	}

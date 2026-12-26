@@ -57,7 +57,7 @@ func TestTheCredentialsOfARunNameTheirHostsAndNoOther(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("MODEL_KEY", "model-key")
-	credentials, err := ServeCredentials([]Credential{{Name: "MODEL_KEY", Hosts: []string{"api.example.test"}}}, egress.Options{}, listener, listener.Addr().String(), "")
+	credentials, err := ServeCredentials([]Credential{{Name: "MODEL_KEY", Hosts: []string{"api.example.test"}}}, egress.Options{}, listener, listener.Addr().String(), "", false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -121,19 +121,27 @@ func NewLocal(runnerConfig Settings, log io.Writer) (*Local, error) {
 	return local, local.serveCredentials(log)
 }
 
-// serveCredentials serves the egress proxy to this machine alone. A step here
-// reaches whatever the proxy does, so the proxy refuses no address, and
-// loopback hosts need no way around it.
+// A step without the sandbox reaches whatever the proxy does, so the proxy
+// refuses no address, and loopback hosts need no way around it.
 func (l *Local) serveCredentials(log io.Writer) error {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return fmt.Errorf("serve the egress proxy: %w", err)
 	}
-	l.credentials, err = runner.ServeCredentials(l.config.Credentials, egress.Options{Log: log}, listener, listener.Addr().String(), "")
+	l.credentials, err = runner.ServeCredentials(l.config.Credentials, l.proxyOptions(log), listener, listener.Addr().String(), "", l.config.Sandbox.Enabled)
 	if err != nil {
 		_ = listener.Close()
 	}
 	return err
+}
+
+// A sandboxed step still has a direct way out, so this keeps only the tools that
+// use the proxy away from private addresses.
+func (l *Local) proxyOptions(log io.Writer) egress.Options {
+	if !l.config.Sandbox.Enabled {
+		return egress.Options{Log: log}
+	}
+	return egress.Options{Log: log, PublicOnly: true, Reach: l.config.Sandbox.Reach, ReachSetting: reachSetting, ControlPlane: l.config.controlPlaneAddress()}
 }
 
 // No run may be open when Close is called.

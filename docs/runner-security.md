@@ -47,6 +47,13 @@ On a Docker runner it refuses internal addresses, a cloud metadata address inclu
 `docker.allowed_hosts`, it also refuses every host that the list does not name. A container on a
 network that is not internal can go around it ([Network](runners.md#network)).
 
+For a local runner with the sandbox on, it refuses each address that is not public, unless
+[`sandbox.reach`](sandbox.md#let-steps-reach-a-private-address) names the host and port. That setting
+never opens the address in `control_plane`, but the proxy does not check the hosts in `credentials`.
+This limits only the tools that use the proxy. A step can still connect without it. If the runner itself uses a
+proxy, that proxy looks up the names, and the runner
+[checks less](sandbox.md#limits). Without the sandbox, the proxy refuses no address.
+
 ## Local runners
 
 Run a local runner as a dedicated OS account. If a runner shares an OS user with the control
@@ -88,7 +95,8 @@ With the sandbox on, a step cannot do these things:
 The sandbox has these gaps:
 
 - **Network.** The network is open. A step can reach any host over IP, so it can send out
-  whatever it can read. It can also reach services that listen on the host's `localhost`.
+  whatever it can read. It can also reach services that listen on the host's `localhost`, such as
+  the control plane. The runner's proxy refuses private addresses, but a step can go around the proxy.
 - **Processes and metadata on macOS.** A step can list the host's processes with tools such as
   `pgrep` and `lsof`. It can also read the metadata of any path, such as its size and dates, even
   where it cannot read the contents. On Linux, a step sees only its own processes, and a path

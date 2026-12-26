@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net"
@@ -22,18 +23,51 @@ type Credentials struct {
 	address    string
 	direct     string
 	configured []Credential
+	everyTool  bool
 }
 
-func ServeCredentials(configured []Credential, options egress.Options, listener net.Listener, address, direct string) (*Credentials, error) {
+func ServeCredentials(configured []Credential, options egress.Options, listener net.Listener, address, direct string, everyTool bool) (*Credentials, error) {
 	proxy, err := egress.New(options)
 	if err != nil {
 		return nil, err
 	}
 	proxy.Serve(listener)
-	return &Credentials{proxy: proxy, address: address, direct: direct, configured: configured}, nil
+	return &Credentials{proxy: proxy, address: address, direct: direct, configured: configured, everyTool: everyTool}, nil
 }
 
 func (c *Credentials) Close() { c.proxy.Close() }
+
+func (c *Credentials) access(run *egress.Run, bound []string, plain bool) egress.Access {
+	access := run.Access(c.address)
+	access.Direct, access.PlainHTTP = c.direct, plain
+	if c.everyTool {
+		access.EveryTool, access.Direct = true, directLoopback(bound)
+	}
+	return access
+}
+
+// A tool that goes around the proxy sends a placeholder, so a host that gets a
+// credential is left out. Tools read localhost as each name below it too.
+func directLoopback(bound []string) string {
+	// Node reads the names below localhost, and Python ::1, only in the second form.
+	forms := map[string]string{"localhost": "localhost,.localhost", "::1": "::1,[::1]"}
+	var direct []string
+	for _, host := range []string{"localhost", "127.0.0.1", "0.0.0.0", "::1"} {
+		if !slices.ContainsFunc(bound, func(each string) bool { return isOrBelow(each, host) }) {
+			direct = append(direct, cmp.Or(forms[host], host))
+		}
+	}
+	return strings.Join(direct, ",")
+}
+
+func isOrBelow(bound, host string) bool {
+	parsed, err := url.Parse("https://" + strings.TrimPrefix(bound, "http://"))
+	if err != nil {
+		return false
+	}
+	name := strings.TrimSuffix(parsed.Hostname(), ".")
+	return name == host || strings.HasSuffix(name, "."+host)
+}
 
 type RunCredentials struct {
 	Access      egress.Access
@@ -149,16 +183,18 @@ func (c *Credentials) Open(request runnerv1.RunRequest, tokens Tokens) (*RunCred
 			return opened.read[each.Repository], nil
 		}})
 	}
+	var bound []string
+	for _, each := range credentials {
+		bound = append(bound, each.Hosts...)
+	}
 	opened.run = c.proxy.Open(credentials)
-	opened.Access = opened.run.Access(c.address)
-	opened.Access.Direct, opened.Access.PlainHTTP = c.direct, plain
+	opened.Access = c.access(opened.run, bound, plain)
 	return opened, nil
 }
 
 func (c *Credentials) OpenWithout() *RunCredentials {
 	opened := &RunCredentials{run: c.proxy.Open(nil)}
-	opened.Access = opened.run.Access(c.address)
-	opened.Access.Direct = c.direct
+	opened.Access = c.access(opened.run, nil, false)
 	return opened
 }
 

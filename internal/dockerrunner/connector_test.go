@@ -38,7 +38,7 @@ func fixtureCredentials(t *testing.T) *runner.Credentials {
 	if err != nil {
 		t.Fatal(err)
 	}
-	credentials, err := runner.ServeCredentials(nil, egress.Options{}, listener, listener.Addr().String(), "")
+	credentials, err := runner.ServeCredentials(nil, egress.Options{}, listener, listener.Addr().String(), "", false)
 	if err != nil {
 		t.Fatal(err)
 	}

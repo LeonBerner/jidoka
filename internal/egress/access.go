@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -16,6 +17,7 @@ type Access struct {
 	Authority string `json:"authority"`
 	Direct    string `json:"direct,omitempty"`
 	PlainHTTP bool   `json:"plain_http,omitempty"`
+	EveryTool bool   `json:"every_tool,omitempty"`
 }
 
 var systemRoots = []string{
@@ -70,11 +72,14 @@ func (a Access) Environment(base []string, directory string) ([]string, error) {
 	}
 	environment := append([]string(nil), base...)
 	proxied := []string{"HTTPS_PROXY", "https_proxy"}
-	if a.PlainHTTP {
+	if a.PlainHTTP || a.EveryTool {
 		proxied = append(proxied, "HTTP_PROXY", "http_proxy")
 	}
 	for _, name := range proxied {
 		environment = append(environment, name+"="+a.Proxy)
+	}
+	if a.EveryTool {
+		environment = append(environment, "NODE_USE_ENV_PROXY=1")
 	}
 	return append(environment,
 		"NO_PROXY="+a.Direct, "no_proxy="+a.Direct,
@@ -93,10 +98,23 @@ func StepTransport() (*http.Transport, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}
 	transport.Proxy = func(request *http.Request) (*url.URL, error) {
-		if address := os.Getenv(strings.ToUpper(request.URL.Scheme) + "_PROXY"); address != "" && os.Getenv("NO_PROXY") == "" {
+		address, direct := os.Getenv(strings.ToUpper(request.URL.Scheme)+"_PROXY"), os.Getenv("NO_PROXY")
+		host := strings.ToLower(request.URL.Hostname())
+		ip, shown := shownAddress(host)
+		here := shown && onLoopback(ip)
+		if here && goesDirect(direct, host) {
+			return nil, nil
+		}
+		if address != "" && (here || direct == "") {
 			return url.Parse(address)
 		}
 		return http.ProxyFromEnvironment(request)
 	}
 	return transport, nil
+}
+
+func goesDirect(direct, host string) bool {
+	return slices.ContainsFunc(strings.Split(direct, ","), func(entry string) bool {
+		return entry != "" && (entry == host || strings.HasSuffix(host, "."+strings.TrimPrefix(entry, ".")))
+	})
 }

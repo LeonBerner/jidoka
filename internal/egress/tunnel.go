@@ -2,6 +2,7 @@ package egress
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -15,7 +16,10 @@ import (
 	"time"
 )
 
-const dialTimeout = 10 * time.Second
+const (
+	dialTimeout = 10 * time.Second
+	nextAddress = 250 * time.Millisecond
+)
 
 var (
 	errInternal    = errors.New("internal destination denied")
@@ -24,14 +28,28 @@ var (
 
 var reservedNetworks = func() []netip.Prefix {
 	var networks []netip.Prefix
-	for _, cidr := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "2001:db8::/32"} {
+	for _, cidr := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "2001:db8::/32", "::/96", "64:ff9b:1::/48", "fec0::/10"} {
 		networks = append(networks, netip.MustParsePrefix(cidr))
 	}
 	return networks
 }()
 
+var translated, sixToFour = netip.MustParsePrefix("64:ff9b::/96"), netip.MustParsePrefix("2002::/16")
+
+// A gateway sends these forms of an IPv6 address on to the IPv4 address in them.
+func heldIPv4(ip netip.Addr) netip.Addr {
+	bytes := ip.As16()
+	switch {
+	case translated.Contains(ip):
+		return netip.AddrFrom4([4]byte(bytes[12:16]))
+	case sixToFour.Contains(ip):
+		return netip.AddrFrom4([4]byte(bytes[2:6]))
+	}
+	return ip
+}
+
 func PublicAddress(ip netip.Addr) bool {
-	ip = ip.Unmap()
+	ip = heldIPv4(ip.Unmap().WithZone(""))
 	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
 		return false
 	}
@@ -81,29 +99,86 @@ func accept(w http.ResponseWriter) (net.Conn, *bufio.Reader, error) {
 	return client, buffered.Reader, nil
 }
 
-// dialPublic connects to the address it checked, so a second lookup cannot give
-// another.
-func dialPublic(ctx context.Context, address string) (net.Conn, error) {
+// dialChecked connects to the addresses it checked, so a second lookup cannot
+// give another.
+func (p *Proxy) dialChecked(ctx context.Context, through *url.URL, address string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
-	ips, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	if through != nil {
+		// That proxy looks names up itself, so only an address can be checked.
+		var shown []netip.Addr
+		if ip, err := netip.ParseAddr(host); err == nil {
+			shown = append(shown, ip)
+		} else if ip, ok := shownAddress(host); ok && p.reach != nil {
+			shown = append(shown, ip)
+		}
+		if err := p.check(ctx, host, port, shown); err != nil {
+			return nil, err
+		}
+		return dialThrough(ctx, through, address)
+	}
+	ips, err := p.lookup(ctx, "ip", host)
 	if err != nil || len(ips) == 0 {
-		return nil, errUnavailable
+		return nil, p.unavailable(err)
 	}
-	if slices.ContainsFunc(ips, func(ip netip.Addr) bool { return !PublicAddress(ip) }) {
-		return nil, errInternal
+	if err := p.check(ctx, host, port, ips); err != nil {
+		return nil, err
 	}
-	for _, ip := range ips {
-		upstream, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), port))
-		if err == nil {
-			return upstream, nil
+	return p.connectFirst(ctx, ips, port)
+}
+
+// A container must not learn about the network of its runner.
+func (p *Proxy) unavailable(cause error) error {
+	if p.reach == nil || cause == nil {
+		return errUnavailable
+	}
+	return fmt.Errorf("%w: %w", errUnavailable, cause)
+}
+
+// An address that never answers must not use up the time of the next ones.
+func (p *Proxy) connectFirst(ctx context.Context, ips []netip.Addr, port string) (net.Conn, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type answer struct {
+		conn net.Conn
+		err  error
+	}
+	answers := make(chan answer, len(ips))
+	var first error
+	for waiting := 0; len(ips) > 0 || waiting > 0; {
+		var next <-chan time.Time
+		if len(ips) > 0 {
+			address := net.JoinHostPort(ips[0].String(), port)
+			ips, waiting = ips[1:], waiting+1
+			go func() {
+				conn, err := p.connect(ctx, "tcp", address)
+				answers <- answer{conn, err}
+			}()
+			next = time.After(nextAddress)
+		}
+		select {
+		case got := <-answers:
+			waiting--
+			if got.err != nil {
+				first = cmp.Or(first, got.err)
+				continue
+			}
+			go func() {
+				for range waiting {
+					if late := <-answers; late.err == nil {
+						_ = late.conn.Close()
+					}
+				}
+			}()
+			return got.conn, nil
+		case <-next:
 		}
 	}
-	return nil, errUnavailable
+	return nil, p.unavailable(first)
 }
 
 func dialThrough(ctx context.Context, proxy *url.URL, address string) (net.Conn, error) {
