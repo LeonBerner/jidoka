@@ -127,6 +127,9 @@ runner_token=
 if runuser -u "$runner_user" -- test -e "$runner_config"; then
   runner_token=$(token_file_of "$runner_user" "$runner_config")
 fi
+if runuser -u "$runtime_user" -- test -e "$made_config"; then
+  token_file_of "$runtime_user" "$made_config" >/dev/null
+fi
 runuser -u "$runtime_user" -- env HOME="$runtime_home" bash -c 'cd && tsune init --sandbox'
 
 # runner.yaml moves once, so a later run of this script keeps the runner's own.

@@ -33,7 +33,8 @@ new `~/.tsune` with an empty database.
 To keep the directory where it is, name its files in each command:
 
 - `tsune start` and the other commands take `--config <directory>/config.yaml`.
-- `tsune runner start` and `tsune runner check` take `--config <directory>/runner.yaml`.
+- `tsune runner start`, `tsune runner check` and `tsune kubernetes install` take
+  `--config <directory>/runner.yaml`.
 
 To use the directory as `~/.tsune` instead:
 

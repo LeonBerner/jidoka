@@ -204,6 +204,15 @@ class SetupVMTests(unittest.TestCase):
                 self.assertIsNone(self.read("tsune/.tsune/state/runner.token"), "init ran, so the token of the runner does not work now")
                 self.assertEqual({name: self.read(name) for name in files}, files)
 
+    def test_a_settings_file_of_the_control_plane_that_the_script_cannot_read_stops_it_before_the_old_token_ends(self):
+        self.set_up()
+        files = {"tsune/.tsune/runner.yaml": "token_file: >-\n  keys/token\n", "tsune-runner/.tsune/state/runner.token": "mch_old\n"}
+        self.write(files)
+        self.set_up(fails=True)
+        self.assertRegex(self.said, r"token_file in \S*/home/tsune/\.tsune/runner\.yaml")
+        self.assertIsNone(self.read("tsune/.tsune/state/runner.token"), "init ran, so the token of the runner does not work now")
+        self.assertEqual({name: self.read(name) for name in files}, files)
+
     def opened_by(self, program):
         """The account and the arguments of each call of the program."""
         lines = (self.root / "opens").read_text(encoding="utf-8").replace(str(self.root), "").splitlines()
