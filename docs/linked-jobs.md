@@ -111,17 +111,12 @@ nothing to change writes `[]`. The trigger step then starts nothing and passes.
 Give the deploy a pipeline of its own, and start it with `on_merge:`. The deploy then runs only on the
 runners that hold the deploy credentials.
 
-**Warning:** Keep all other jobs off the deploy runners. A step of such a job can read the deploy
-credentials. A label does not keep them away, because a runner with a label also takes jobs that name
-no label. The jobs of the built-in `default` pipeline name none.
+**Warning:** Before you put deploy credentials on a runner,
+[keep all other jobs off it](#keep-other-jobs-off-a-deploy-runner). A step of any job on that runner can
+read them. The label of the runner is not enough, because a runner
+with a label also takes jobs that name no label.
 
-1. Start a [local runner](runners.md) for the deploy on a machine that has no coding agent.
-   It takes no run that needs one, so it takes no job of the built-in `default`.
-2. Give that runner the [label](runners.md#target-hosts-with-labels) `deploy`.
-3. In each pipeline with a run that needs no coding agent, set `runs_on` to a label that this runner lacks.
-   Such a run has only shell commands, or agents with their own `command`. It can also be a
-   [merge gate run](merging.md#merge-gate-run) with no agent.
-4. Write the deploy pipeline with a description, `runs_on: [deploy]` and a checkout of the commit that
+1. Write the deploy pipeline with a description, `runs_on: [deploy]` and a checkout of the commit that
    merged:
 
    ```yaml
@@ -134,25 +129,32 @@ no label. The jobs of the built-in `default` pipeline name none.
    ```
 
    Without a merge, such as from **New job**, this checks out the default branch.
-5. Add the steps that deploy, with your own scripts in `factory/scripts/`.
-6. If a person must approve the step to production, add a [gate](gates.md#pause-a-job-for-approval)
+2. Add the steps that deploy, with your own scripts in `factory/scripts/`.
+3. If a person must approve the step to production, add a [gate](gates.md#pause-a-job-for-approval)
    before it. The run after the gate deploys the same commit.
-7. In the pipeline that opens the pull request, add `on_merge:` with the name of the deploy pipeline.
+4. In the pipeline that opens the pull request, add `on_merge:` with the name of the deploy pipeline.
+5. Keep the other jobs off the deploy runner with the steps below, and start that runner last.
 
-### Deploy from a runner that has a coding agent
+### Keep other jobs off a deploy runner
 
-A deploy runner with a coding agent can take the jobs of `default`. A Kubernetes runner can too, because
-it does not report which agents it has. Then every other pipeline needs a label that the deploy runner
-does not have, such as `work`.
+Every pipeline except the deploy needs a label that the deploy runner does not have, such as `work`.
+The built-in `default` pipeline names no label, so it needs one too.
 
-1. Give each of your other runners the [label](runners.md#target-hosts-with-labels) `work`.
-   Without such a runner, the jobs of the next steps wait in the queue.
+1. Give each of your other runners the label `work`. A runner that is registered already gets a new label
+   only after [an admin removes it or regenerates its token](runners.md#labels-and-isolation).
+   Without a runner that has the label, the jobs of the next steps wait in the queue.
 2. Run `tsune setup eject pipelines/default.yaml`, and add `runs_on: [work]` to the copy.
-   A `default.yaml` with `extends: default` does not load, because it extends itself. The copy gets no
-   updates from Tsune.
+   The copy gets no updates from Tsune. A `default.yaml` with `extends: default` does not load, because it
+   extends itself.
 3. Add `runs_on: [work]` to each other pipeline that has no `extends`, or that sets its own `runs_on`.
-   A pipeline that extends `default` inherits the label.
+   A pipeline that extends `default` inherits the label. Do the same for each pipeline that you add later.
 4. Run `tsune setup check`, then `tsune reload`.
+5. Wait for the end of each run that was in the queue before the reload. Such a run still has no label.
+6. Write `labels: [deploy]` in the `runner.yaml` of the deploy runner, and start it.
+
+A machine with no coding agent is a good place for the deploy runner, but it does not replace the labels.
+Its runner still takes jobs that need no coding agent. If somebody installs one later, the runner takes the
+other jobs after its next start, with no message.
 
 ## Trigger fields
 
