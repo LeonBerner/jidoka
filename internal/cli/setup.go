@@ -14,6 +14,7 @@ import (
 
 	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/platform/termtext"
 	"github.com/LeonBerner/tsune/internal/runner"
 )
 
@@ -262,7 +263,7 @@ func printSetupCheck(options *commandOptions, read setupRead, asJSON bool) error
 	}
 	return printText(options.stdout, fmt.Sprintf("factory loads: %s, %s, %s\n%s\n", evalCount(len(read.loaded.Pipelines), "pipeline", "pipelines"),
 		evalCount(len(read.loaded.Agents), "agent", "agents"), evalCount(len(read.loaded.Automations), "automation", "automations"),
-		visibleControls(read.loaded.Folder.Summary())))
+		termtext.VisibleControls(read.loaded.Folder.Summary())))
 }
 
 func newSetupEjectCommand(options *commandOptions) *cobra.Command {
@@ -394,7 +395,7 @@ func readSetup(folder factory.Folder, tsuneConfig *config.Config) (setupRead, er
 		err = readProblem
 	}
 	for _, problem := range eachProblem(err) {
-		read.problems = append(read.problems, visibleControls(factory.WithoutDirectory(problem, folder.Path)))
+		read.problems = append(read.problems, termtext.VisibleControls(factory.WithoutDirectory(problem, folder.Path)))
 	}
 	return read, nil
 }

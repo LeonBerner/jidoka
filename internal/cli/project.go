@@ -15,6 +15,8 @@ import (
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobwords"
+	"github.com/LeonBerner/tsune/internal/platform/termtext"
 )
 
 const (
@@ -187,7 +189,7 @@ func repositoryNamed(name string) (forge.RepoRef, error) {
 	if strings.ContainsAny(name, "@?#") {
 		return forge.RepoRef{}, wrongUse(errors.New("this is not the name of a repository. Give owner/name, or a URL with no user, password or question mark in it"))
 	}
-	return forge.RepoRef{}, wrongUse(fmt.Errorf("%q is not a repository like owner/name", cutTo(100, name)))
+	return forge.RepoRef{}, wrongUse(fmt.Errorf("%q is not a repository like owner/name", termtext.Cut(100, name)))
 }
 
 func runnerFlag(options *commandOptions) string {
@@ -207,7 +209,7 @@ func printMissing(out io.Writer, checks []*tsunev1.SetupCheck, runnerFlag string
 			fmt.Fprintln(out, "\nNo job can run yet:")
 			said = true
 		}
-		fmt.Fprintln(out, strings.TrimRight(fmt.Sprintf("  %s: %s %s", oneLine(check.GetName()), oneLine(check.GetDetail()), oneLine(check.GetFix())), " "))
+		fmt.Fprintln(out, strings.TrimRight(fmt.Sprintf("  %s: %s %s", termtext.OneLine(check.GetName()), termtext.OneLine(check.GetDetail()), termtext.OneLine(check.GetFix())), " "))
 		if runnerFlag != "" && strings.Contains(check.GetFix(), "tsune runner ") {
 			fmt.Fprintf(out, "  Add this to each command of the runner:%s\n", runnerFlag)
 		}
@@ -216,16 +218,16 @@ func printMissing(out io.Writer, checks []*tsunev1.SetupCheck, runnerFlag string
 
 func printProjects(out io.Writer, projects []*tsunev1.Project, terminal int) {
 	const problemColumn = "PROBLEM"
-	columns := []tableColumn{{name: "REPOSITORY"}, {name: "SOURCE"}, {name: problemColumn}}
+	columns := []termtext.Column{{Name: "REPOSITORY"}, {Name: "SOURCE"}, {Name: problemColumn}}
 	for i := range columns {
-		columns[i].cells = []string{columns[i].name}
+		columns[i].Cells = []string{columns[i].Name}
 	}
 	for _, project := range projects {
-		for i, cell := range []string{project.GetRepository(), enumWord(project.GetSource(), "PROJECT_SOURCE_"), project.GetProblem()} {
-			columns[i].cells = append(columns[i].cells, cmp.Or(oneLine(cell), "-"))
+		for i, cell := range []string{project.GetRepository(), jobwords.Enum(project.GetSource(), "PROJECT_SOURCE_"), project.GetProblem()} {
+			columns[i].Cells = append(columns[i].Cells, cmp.Or(termtext.OneLine(cell), "-"))
 		}
 	}
-	for _, line := range (table{columns: columns, cut: problemColumn, atLeast: 20, leftOut: []string{"SOURCE"}, terminal: terminal}).lines() {
+	for _, line := range (termtext.Table{Columns: columns, Cut: problemColumn, AtLeast: 20, LeftOut: []string{"SOURCE"}, Terminal: terminal}).Lines() {
 		fmt.Fprintln(out, line)
 	}
 }

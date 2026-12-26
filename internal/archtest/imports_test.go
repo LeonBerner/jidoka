@@ -244,6 +244,11 @@ var rules = []rule{
 		why:     "what the clients share knows only the contract of the API, so each of them can use it",
 	},
 	{
+		from:    []string{"internal/jobwords"},
+		mayOnly: []string{"api/tsune/v1"},
+		why:     "the words for a job know only the API, so each client can use them",
+	},
+	{
 		from:    []string{"internal/..."},
 		except:  []string{"internal/cli/..."},
 		mustNot: []string{"internal/cli/..."},
@@ -259,11 +264,19 @@ func TestImportsFollowTheDependencyRule(t *testing.T) {
 	for _, problem := range checkTestPackages(graph) {
 		t.Error(problem)
 	}
-	for _, rule := range []libraryRule{metricsLibraries, sqlLibraries} {
+	for _, rule := range []libraryRule{metricsLibraries, sqlLibraries, jobWordsLibraries} {
 		for _, problem := range checkLibraries(libraries, rule) {
 			t.Error(problem)
 		}
 	}
+}
+
+var screenLibraries = []string{"charm.land/", "github.com/charmbracelet/"}
+
+var jobWordsLibraries = libraryRule{
+	from:      []string{"internal/jobwords"},
+	libraries: append([]string{"github.com/mattn/go-isatty", "github.com/spf13/cobra", "golang.org/x/sys/", "golang.org/x/term", "golang.org/x/text/width"}, screenLibraries...),
+	why:       "the words for a job know no terminal and no command, so each client can use them",
 }
 
 var sqlLibraries = libraryRule{

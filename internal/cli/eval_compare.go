@@ -9,6 +9,8 @@ import (
 	"text/tabwriter"
 
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+
+	"github.com/LeonBerner/tsune/internal/platform/termtext"
 )
 
 type evalColumn struct{ label, name string }
@@ -39,7 +41,7 @@ func printEvalComparison(out io.Writer, compared *tsunev1.CompareEvalsResponse, 
 	for _, column := range columns {
 		labels[column.name] = column.label
 	}
-	label := func(name string) string { return oneLine(cmp.Or(labels[name], shortEvalName(name))) }
+	label := func(name string) string { return termtext.OneLine(cmp.Or(labels[name], shortEvalName(name))) }
 	fmt.Fprintf(out, "Over the %s every eval replayed:\n\n", evalCount(len(compared.JobIds), "job", "jobs"))
 	table := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
 	row := func(measure string, cell func(*tsunev1.EvalSummary) string) {
@@ -50,7 +52,7 @@ func printEvalComparison(out io.Writer, compared *tsunev1.CompareEvalsResponse, 
 		fmt.Fprintln(table, strings.Join(cells, "\t"))
 	}
 	row("", func(summary *tsunev1.EvalSummary) string { return label(summary.Name) })
-	row("Eval", func(summary *tsunev1.EvalSummary) string { return oneLine(shortEvalName(summary.Name)) })
+	row("Eval", func(summary *tsunev1.EvalSummary) string { return termtext.OneLine(shortEvalName(summary.Name)) })
 	row("Eval jobs ended", func(summary *tsunev1.EvalSummary) string {
 		var ended, jobs int32
 		for _, trial := range summary.Trials {

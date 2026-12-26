@@ -13,10 +13,12 @@ unit internal/harness
 unit internal/jobs
 unit internal/jobs/access
 unit internal/jobs/record
+unit internal/jobwords
 unit internal/metrics
 unit internal/metrics/prometheus
 unit internal/platform/mask
 unit internal/platform/redirect
+unit internal/platform/termtext
 unit internal/runnerconfig
 unit internal/runs
 unit internal/strictyaml

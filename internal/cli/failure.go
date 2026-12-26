@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
 
+	"github.com/LeonBerner/tsune/internal/platform/termtext"
 	"github.com/LeonBerner/tsune/internal/runner"
 )
 
@@ -120,7 +121,7 @@ func canWorkLater(err error) (kind failureKind, can bool) {
 }
 
 func errorText(err error) string {
-	text := visibleControls(err.Error())
+	text := termtext.VisibleControls(err.Error())
 	if known, ok := errors.AsType[*failure](err); ok && known.fromServer {
 		// A line of the server must not look like one of this program.
 		text = strings.ReplaceAll(text, "\n", "\n  ")

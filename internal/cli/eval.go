@@ -19,6 +19,8 @@ import (
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/jobwords"
+	"github.com/LeonBerner/tsune/internal/platform/termtext"
 )
 
 var evalPollInterval = 10 * time.Second
@@ -241,17 +243,17 @@ func countCandidate(directory string, candidate *factory.Factory) evalCandidate 
 }
 
 func printCandidate(out io.Writer, holds evalCandidate) {
-	fmt.Fprintf(out, "The candidate factory in %s loads: %s, %s and %s. Started nothing.\n", oneLine(holds.Folder),
+	fmt.Fprintf(out, "The candidate factory in %s loads: %s, %s and %s. Started nothing.\n", termtext.OneLine(holds.Folder),
 		evalCount(holds.Pipelines, "pipeline", "pipelines"), evalCount(holds.Agents, "agent", "agents"),
 		evalCount(holds.SkillFiles, "file in skills/", "files in skills/"))
 }
 
 func printEvalStarted(out io.Writer, started *tsunev1.StartEvalResponse, configFlag string) {
-	fmt.Fprintf(out, "Started eval %s with %s:\n", oneLine(started.Eval), evalCount(len(started.Jobs), "eval job", "eval jobs"))
+	fmt.Fprintf(out, "Started eval %s with %s:\n", termtext.OneLine(started.Eval), evalCount(len(started.Jobs), "eval job", "eval jobs"))
 	for _, pair := range started.Jobs {
-		fmt.Fprintf(out, "  %s → %s, trial %d\n", oneLine(pair.OriginalJobId), oneLine(pair.EvalJobId), pair.Trial)
+		fmt.Fprintf(out, "  %s → %s, trial %d\n", termtext.OneLine(pair.OriginalJobId), termtext.OneLine(pair.EvalJobId), pair.Trial)
 	}
-	fmt.Fprintf(out, "Compare them with: tsune eval report --wait%s %s\n", configFlag, oneLine(started.Eval))
+	fmt.Fprintf(out, "Compare them with: tsune eval report --wait%s %s\n", configFlag, termtext.OneLine(started.Eval))
 }
 
 func evalGoing(report *tsunev1.GetEvalResponse) bool {
@@ -266,12 +268,12 @@ func evalGoing(report *tsunev1.GetEvalResponse) bool {
 
 func printEvalReport(out io.Writer, report *tsunev1.GetEvalResponse) {
 	eval := report.GetEval()
-	fmt.Fprintf(out, "Eval %s: %s, %d ended\n\n", oneLine(eval.GetName()), evalCount(int(eval.GetJobs()), "eval job", "eval jobs"), eval.GetEnded())
+	fmt.Fprintf(out, "Eval %s: %s, %d ended\n\n", termtext.OneLine(eval.GetName()), evalCount(int(eval.GetJobs()), "eval job", "eval jobs"), eval.GetEnded())
 	table := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
 	fmt.Fprintln(table, "JOB\tTRIAL\tEVAL JOB\tOUTCOME\tTOKENS\tCOST\tDIFF\tHELD-OUT TESTS")
 	for _, row := range report.Rows {
 		original, replay := cmp.Or(row.Original, &tsunev1.EvalOutcome{}), cmp.Or(row.Eval, &tsunev1.EvalOutcome{})
-		fmt.Fprintf(table, "%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n", oneLine(original.GetJobId()), row.Trial, oneLine(replay.GetJobId()),
+		fmt.Fprintf(table, "%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n", termtext.OneLine(original.GetJobId()), row.Trial, termtext.OneLine(replay.GetJobId()),
 			evalCompared(evalState(original), evalState(replay)),
 			evalCompared(fmt.Sprint(original.GetTokens()), fmt.Sprint(replay.GetTokens())),
 			evalCompared(evalDollars(original.Cost), evalDollars(replay.Cost)),
@@ -296,7 +298,7 @@ func evalHoldout(outcome *tsunev1.EvalOutcome) string {
 	if outcome.GetHoldout() == tsunev1.EvalHoldout_EVAL_HOLDOUT_UNSPECIFIED {
 		return "-"
 	}
-	return enumWord(outcome.GetHoldout(), "EVAL_HOLDOUT_")
+	return jobwords.Enum(outcome.GetHoldout(), "EVAL_HOLDOUT_")
 }
 
 func evalCompared(before, after string) string { return before + " → " + after }
@@ -307,7 +309,7 @@ func evalState(outcome *tsunev1.EvalOutcome) string {
 	if outcome.GetState() == tsunev1.JobState_JOB_STATE_UNSPECIFIED {
 		return "deleted"
 	}
-	return enumWord(outcome.GetState(), "JOB_STATE_")
+	return jobwords.State(outcome.GetState())
 }
 
 func evalDollars(cost *float64) string {

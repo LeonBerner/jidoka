@@ -1,12 +1,10 @@
-package cli
+package termtext
 
 import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
 )
-
-const stepLineStart = "== step "
 
 type escapeState int
 
@@ -17,8 +15,11 @@ const (
 	inString
 )
 
-// logText keeps its state between events, because an event can end in the middle of a character, a sequence or a line.
-type logText struct {
+// Log removes what controls a terminal from an output that comes in parts. A part can end anywhere, also in a character.
+type Log struct {
+	// Reserved starts no line of the text, so that a client can start its own lines with it.
+	Reserved rune
+
 	text       strings.Builder
 	unfinished []byte
 	escape     escapeState
@@ -27,7 +28,7 @@ type logText struct {
 	afterCR    bool
 }
 
-func (l *logText) clean(output []byte) string {
+func (l *Log) Clean(output []byte) string {
 	output = append(l.unfinished, output...)
 	for len(output) > 0 && utf8.FullRune(output) {
 		r, size := utf8.DecodeRune(output)
@@ -38,8 +39,8 @@ func (l *logText) clean(output []byte) string {
 	return l.take()
 }
 
-// end also ends the line, so that the next step starts on a line of its own.
-func (l *logText) end() string {
+// End also ends the line, so that the next text starts on a line of its own.
+func (l *Log) End() string {
 	if len(l.unfinished) > 0 {
 		l.unfinished = nil
 		l.read(utf8.RuneError)
@@ -52,13 +53,13 @@ func (l *logText) end() string {
 	return l.take()
 }
 
-func (l *logText) take() string {
+func (l *Log) take() string {
 	text := l.text.String()
 	l.text.Reset()
 	return text
 }
 
-func (l *logText) read(r rune) {
+func (l *Log) read(r rune) {
 	switch {
 	case r == '\n' || r == '\r':
 		l.escape = noEscape
@@ -82,7 +83,7 @@ func (l *logText) read(r rune) {
 	}
 }
 
-func (l *logText) show(r rune) {
+func (l *Log) show(r rune) {
 	switch {
 	case r == '\r':
 		if l.midLine {
@@ -95,13 +96,12 @@ func (l *logText) show(r rune) {
 		l.newLine()
 	case r == '\u2028' || r == '\u2029':
 		l.newLine()
-	case isControl(r):
+	case IsControl(r):
 	default:
 		l.midLine, l.afterCR = true, false
 		if !l.visible && !isBlank(r) {
 			l.visible = true
-			// The line of a step starts with "=", so no line of the output does.
-			if r == '=' {
+			if r == l.Reserved {
 				l.text.WriteByte(' ')
 			}
 		}
@@ -114,7 +114,7 @@ func isBlank(r rune) bool {
 	return r == emptyBraille || unicode.IsSpace(r) || unicode.IsMark(r) || unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r)
 }
 
-func (l *logText) newLine() {
+func (l *Log) newLine() {
 	l.text.WriteByte('\n')
 	l.midLine, l.visible = false, false
 }

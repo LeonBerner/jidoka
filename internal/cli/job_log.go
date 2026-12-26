@@ -13,7 +13,11 @@ import (
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/platform/termtext"
 )
+
+// Each line of a step starts with "=", so no line of the output does.
+const stepLineStart = "== step "
 
 type logQuery struct {
 	run, step   string
@@ -57,7 +61,7 @@ func runJobLog(ctx context.Context, options *commandOptions, server serverFlags,
 			return &failure{kind: notFound, err: fmt.Errorf("job %s has no run %q", found.id, query.run)}
 		}
 	}
-	log := &runLog{options: options, query: query}
+	log := &runLog{options: options, query: query, text: termtext.Log{Reserved: '='}}
 	if at >= 0 {
 		client := newClient(found.plane, operatorCallTimeout, tsunev1connect.NewRunServiceClient)
 		if err := log.read(ctx, client, runs[at]); err != nil {
@@ -86,7 +90,7 @@ func runJobLog(ctx context.Context, options *commandOptions, server serverFlags,
 		said = "The step has no output."
 	case at > 0 && runs[at].GetStartedAt() == nil:
 		said = fmt.Sprintf("The last run did not start yet. For the run before it, use tsune job log %s --run %s%s",
-			found.id, shellWord(oneLine(runs[at-1].GetId())), found.flags)
+			found.id, shellWord(termtext.OneLine(runs[at-1].GetId())), found.flags)
 	}
 	fmt.Fprintln(options.stderr, said)
 	return nil
@@ -104,13 +108,13 @@ func stepsStarted(steps []string) string {
 	if len(steps) == 0 {
 		return "It started no step yet"
 	}
-	return "It started these steps: " + oneLine(strings.Join(steps, ", "))
+	return "It started these steps: " + termtext.OneLine(strings.Join(steps, ", "))
 }
 
 type runLog struct {
 	options *commandOptions
 	query   logQuery
-	text    logText
+	text    termtext.Log
 	steps   []string
 	wrote   bool
 
@@ -122,7 +126,7 @@ func (l *runLog) read(ctx context.Context, client tsunev1connect.RunServiceClien
 	for after := int64(0); ; {
 		response, err := client.ListRunEvents(ctx, connect.NewRequest(&tsunev1.ListRunEventsRequest{RunId: run.GetId(), AfterCursor: after}))
 		if err != nil {
-			return errors.Join(err, l.write(l.text.end()))
+			return errors.Join(err, l.write(l.text.End()))
 		}
 		page := response.Msg
 		l.hasEvents = l.hasEvents || len(page.Events) > 0
@@ -135,7 +139,7 @@ func (l *runLog) read(ctx context.Context, client tsunev1connect.RunServiceClien
 		}
 		after = page.NextCursor
 	}
-	return l.write(l.text.end())
+	return l.write(l.text.End())
 }
 
 func (l *runLog) print(events []*tsunev1.RunEvent) error {
@@ -148,7 +152,7 @@ func (l *runLog) print(events []*tsunev1.RunEvent) error {
 		}
 		cut := event.Type == "process.output_truncated"
 		if cut && !l.query.asJSON {
-			notes = append(notes, "The runner did not keep all of the output: "+oneLine(event.Message))
+			notes = append(notes, "The runner did not keep all of the output: "+termtext.OneLine(event.Message))
 		}
 		inStep := l.query.step == "" || len(l.steps) > 0 && l.steps[len(l.steps)-1] == l.query.step
 		switch {
@@ -160,14 +164,14 @@ func (l *runLog) print(events []*tsunev1.RunEvent) error {
 			page.WriteString(line)
 		case l.query.asJSON || !inStep:
 		case started && !l.query.raw:
-			page.WriteString(l.text.end())
+			page.WriteString(l.text.End())
 			if l.query.step == "" {
-				page.WriteString(stepLineStart + oneLine(l.steps[len(l.steps)-1]) + " ==\n")
+				page.WriteString(stepLineStart + termtext.OneLine(l.steps[len(l.steps)-1]) + " ==\n")
 			}
 		case event.Type == "process.output" && l.query.raw:
 			page.Write(event.Data)
 		case event.Type == "process.output":
-			page.WriteString(l.text.clean(event.Data))
+			page.WriteString(l.text.Clean(event.Data))
 		}
 	}
 	if err := l.write(page.String()); err != nil {

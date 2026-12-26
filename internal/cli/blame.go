@@ -23,6 +23,7 @@ import (
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/platform/termtext"
 )
 
 const (
@@ -251,7 +252,7 @@ func (a blameAnswer) says(lines blamedLines) string {
 	}
 	var jobs []string
 	for _, pull := range a.pulls[lines.commit] {
-		jobs = append(jobs, fmt.Sprintf("%s  #%d  %s", oneLine(pull.JobId), pull.Number, oneLine(a.jobs[pull.JobId].GetJob().GetTitle())))
+		jobs = append(jobs, fmt.Sprintf("%s  #%d  %s", termtext.OneLine(pull.JobId), pull.Number, termtext.OneLine(a.jobs[pull.JobId].GetJob().GetTitle())))
 	}
 	if len(jobs) == 0 {
 		return "no job found"
@@ -291,23 +292,23 @@ func printBlame(out io.Writer, lines []blamedLines, answer blameAnswer) {
 
 func printBlamedJob(out io.Writer, found *tsunev1.FoundJob, pull *tsunev1.JobPullRequest) {
 	job := found.Job
-	fmt.Fprintf(out, "\n%s\n", oneLine(job.GetId()))
+	fmt.Fprintf(out, "\n%s\n", termtext.OneLine(job.GetId()))
 	field := func(name, value string) {
 		if value != "" {
 			fmt.Fprintf(out, "  %-14s%s\n", name+":", value)
 		}
 	}
-	field("Link", oneLine(found.Url))
-	field("Pull request", oneLine(pull.Url))
-	started := oneLine(job.GetCreatedBy())
+	field("Link", termtext.OneLine(found.Url))
+	field("Pull request", termtext.OneLine(pull.Url))
+	started := termtext.OneLine(job.GetCreatedBy())
 	if at := job.GetCreatedAt(); at != nil {
 		started = strings.TrimSpace(started + " on " + at.AsTime().Format(time.DateOnly))
 	}
 	field("Started by", started)
-	field("Pipeline", oneLine(job.GetPipeline()))
+	field("Pipeline", termtext.OneLine(job.GetPipeline()))
 	var agents []string
 	for _, agent := range found.Agents {
-		if ran := oneLine(strings.TrimSpace(agent.Options.GetHarness() + " " + agent.Options.GetModel())); !slices.Contains(agents, ran) {
+		if ran := termtext.OneLine(strings.TrimSpace(agent.Options.GetHarness() + " " + agent.Options.GetModel())); !slices.Contains(agents, ran) {
 			agents = append(agents, ran)
 		}
 	}
@@ -320,7 +321,7 @@ func printBlamedJob(out io.Writer, found *tsunev1.FoundJob, pull *tsunev1.JobPul
 		if route.Reason != "" {
 			title += ": " + route.Reason
 		}
-		field("Route", oneLine(title))
+		field("Route", termtext.OneLine(title))
 	}
 	if found.CostUsd != nil {
 		field("Cost", fmt.Sprintf("$%.2f", *found.CostUsd))
@@ -329,7 +330,7 @@ func printBlamedJob(out io.Writer, found *tsunev1.FoundJob, pull *tsunev1.JobPul
 	more := len(request) > maxPrintedRequest
 	fmt.Fprintln(out, "  Request:")
 	for _, line := range request[:min(len(request), maxPrintedRequest)] {
-		fmt.Fprintln(out, strings.TrimRight("    "+oneLine(line), " "))
+		fmt.Fprintln(out, strings.TrimRight("    "+termtext.OneLine(line), " "))
 	}
 	if more {
 		fmt.Fprintln(out, "    … (--json prints more)")
