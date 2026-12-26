@@ -8,6 +8,8 @@ import (
 	"os"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/spf13/pflag"
 )
 
 // The control plane refuses a longer call.
@@ -22,16 +24,24 @@ type textSource struct {
 	file     *string
 }
 
-func textSourceOf(name string, args []string, file string, hasFile bool) (textSource, error) {
+const fileFlag = "file"
+
+func textSourceOf(name string, args []string, flags *pflag.FlagSet) (textSource, error) {
 	source := textSource{name: name}
+	file := flags.Lookup(fileFlag)
 	if len(args) > 1 {
-		return source, wrongUse(fmt.Errorf("the %s must be one argument, so put it in quotes. You can also give - for stdin, or --file", name))
+		others := "You can also give - for stdin"
+		if file != nil {
+			others += ", or --" + fileFlag
+		}
+		return source, wrongUse(fmt.Errorf("the %s must be one argument, so put it in quotes. %s", name, others))
+	}
+	if file != nil && file.Changed {
+		path := file.Value.String()
+		source.file = &path
 	}
 	if len(args) == 1 {
 		source.argument = &args[0]
-	}
-	if hasFile {
-		source.file = &file
 	}
 	if source.argument != nil && source.file != nil {
 		return source, wrongUse(fmt.Errorf("give the %s only once: as an argument, on stdin with -, or with --file", name))

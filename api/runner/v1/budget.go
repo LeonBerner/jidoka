@@ -93,6 +93,12 @@ func (o OverBudget) Validate() error {
 // FormatAmount writes an amount of unit for people: "2.1M tokens", "$12.40".
 func FormatAmount(unit string, amount float64) string {
 	if unit == UnitUSD {
+		switch {
+		case amount > 0 && amount < 0.0001:
+			return "less than $0.0001"
+		case amount > 0 && amount < 0.01, amount >= 1e15:
+			return fmt.Sprintf("$%.3g", amount)
+		}
 		return fmt.Sprintf("$%.2f", amount)
 	}
 	return formatCount(amount) + " tokens"

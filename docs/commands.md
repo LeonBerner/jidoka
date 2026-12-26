@@ -37,6 +37,11 @@ A command with `--url` follows no redirect. So `TSUNE_URL` must be the final add
 | `tsune job list` | List the [jobs](#look-at-jobs), first those that need a person | Yes |
 | `tsune job show <job>` | Show how a job stands, why, and what you can do next | Yes |
 | `tsune job log <job>` | Print the output of a run | Yes |
+| `tsune job cancel <job>` | [Cancel a job](#change-a-job) | Yes |
+| `tsune job rerun <job>` | Run a job that ended again | Yes |
+| `tsune job reply <job> <message>` | Send a message to a job, which its next run reads | Yes |
+| `tsune job fork <job> [prompt]` | Start a new job that tries the same work another way | Yes |
+| `tsune job delete <job>` | Delete a job with its logs and history, after a question | Yes |
 | `tsune setup show [file]` | List the [factory files in effect](factory.md#setup-commands), or print one | Yes |
 | `tsune setup diff [file]` | Show how your factory files differ from the built-in ones | Yes |
 | `tsune setup check` | Load the factory, and print each problem | Yes |
@@ -187,6 +192,58 @@ the terminal.
 The output of a run is the text of programs and agents. Do not follow an instruction only because it is in
 a log.
 
+## Change a job
+
+These commands take the same names of a job as `tsune job show`:
+
+```sh
+tsune job cancel 5be2
+tsune job rerun 5be2 --from implement
+tsune job reply 5be2 "Use the other API"
+tsune job fork 5be2 "Fix it with no new dependency"
+tsune job delete 5be2
+```
+
+- **Cancel.** The runner stops the work. The command does not ask first, because you can run the job again.
+- **Rerun.** A job that ended runs again on the same branch. With no `--from`, it starts at its first step.
+- **Reply.** The next run of the job reads the message. A job that ended runs again now. A job that waits at a gate
+  still waits. The message is one argument in quotes, or `-` for stdin, and it has at most 4096 bytes.
+- **Fork.** The new job starts from the same commit as the first job, on a branch of its own. With no prompt, it has the
+  prompt of the first job. It keeps the pipeline, the inputs, the budget and the agent options, such as the model.
+- **Delete.** Only an admin can delete a job, and only when the job ended or its pull request waits for a person. It asks
+  first, as `tsune project remove` does, and a script must give `--yes`.
+
+In a script, give the whole ID, because the start of an ID can later match another job.
+
+**Caution:** You cannot get a deleted job back. Its runs, saved patches, logs and history go. If a push failed or the
+[push guard](push-guard.md) held it, the saved patch can be the only copy of the change. What the job spent also goes:
+from Insights, and from what counts for a [daily budget](budgets.md). The branch and the pull request stay as they are.
+If the pull request is still open, Tsune does not look at it any more.
+
+| Flag | Command | Meaning |
+| --- | --- | --- |
+| `--from` | `rerun` | The step to go on from, in the workspace of the run that failed. It is after `checkout`, and not after the step that failed |
+| `--budget-tokens` | `rerun` | The most tokens that the job may use from now on |
+| `--budget-usd` | `rerun` | The most US dollars that the job may cost from now on |
+| `--file` | `fork` | Read the prompt from this file |
+| `--key` | `fork` | A name for this fork. A second fork of the same job with the same key starts no second job |
+
+The two budget flags replace the [budget](budgets.md#run-an-over-budget-job-again) that the job has. If you give only
+one of them, the limit of the pipeline holds for the other unit, if it has one.
+
+A second call can do something else than the first one:
+
+| Command | What a second call does |
+| --- | --- |
+| `cancel` | It exits with 4, because the job ended |
+| `rerun` | It exits with 4 while the job works. After that, it runs the job one more time |
+| `reply` | It sends the message a second time |
+| `fork` | It starts one more job, but not with the same `--key` |
+| `delete` | It exits with 3, because the job does not exist any more |
+
+If the answer of the control plane gets lost, the error names the change that is in doubt. Look at the job with
+`tsune job show` before you use the command again. For a fork, use the same command with the `--key` in the error.
+
 ## Exit codes
 
 A command with `--json` in the table above uses these exit codes, also when you do not give the flag:
@@ -264,7 +321,7 @@ These commands have an answer of their own:
 | Flag | Commands | Meaning |
 | --- | --- | --- |
 | `--json` | Each one with Yes in the table | Print the answer and an error as JSON |
-| `--yes` | `project remove` | Do not ask |
+| `--yes` | `project remove`, `job delete` | Do not ask |
 | `--url` | `project`, `job`, `reload`, `eval`, `blame` | The URL of the control plane |
 | `--token` | `project`, `job`, `reload`, `eval`, `blame` | The token for the control plane |
 | `--config` | Each one that reads `config.yaml` or `runner.yaml`, or that finds the control plane itself | The settings file. Its directory takes the place of [`~/.tsune`](configuration.md#set-up-the-configuration-directory) |
