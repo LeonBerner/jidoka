@@ -11,10 +11,11 @@ its rules.
 
 1. Find the closest match in the [recipe gallery](#recipe-gallery).
 2. Copy the extra files that the gallery names for the recipe.
-3. Copy the recipe into `factory/pipelines/` and reload the factory:
+3. Copy the recipe into `factory/pipelines/` and reload the factory. `<source>` is a checkout of the
+   Tsune repository, because `tsune init` does not install the recipes:
 
    ```sh
-   cp examples/pipelines/cross-model-review.yaml factory/pipelines/
+   cp <source>/examples/pipelines/cross-model-review.yaml factory/pipelines/
    tsune reload
    ```
 
@@ -177,8 +178,8 @@ The recipe lets changes to `.tsune/verify/` through the [push guard](push-guard.
 change to the code updates its checks. The [tripwire](merging.md#tripwire) still leaves such a
 pull request to a person.
 
-To run the checks on every job that names no pipeline, set `default_pipeline: formal-verify` in
-`config.yaml`.
+To run the checks on every job that names no pipeline, set `server.default_pipeline: formal-verify` in
+`config.yaml`. The `pipeline` setting of a tracker comes before it.
 
 ### Observe mode for one pipeline
 

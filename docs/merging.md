@@ -197,7 +197,7 @@ file moved into a test file's name counts too.
 | --- | --- | --- |
 | Before the push | The [push guard](push-guard.md): protected paths, size, secrets and the pipeline's scanner | Pushes nothing until a person allows it |
 | After the push | The repository's CI | A failed check stops the merge |
-| Before the merge | The merge gate, the [tripwire](#tripwire) and the [formal checks](checks.md#formal-checks) | Leaves the pull request open for a person |
+| Before the merge | The merge gate, the [tripwire](#tripwire) and the [formal checks](checks.md#formal-checks), when the pipeline runs `tsune verify` | Leaves the pull request open for a person |
 
 The [repository checks](checks.md#repository-checks) run before the push guard, after `implement`. A push
 that a person allowed is not an approved merge: the tripwire still holds a workflow change. The push
