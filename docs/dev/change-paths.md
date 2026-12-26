@@ -183,23 +183,27 @@ side is too old, the command stops and names the side to update.
 
 1. Change the `.proto` file and generate the code, as [Set up and contribute](setup.md#change-the-api) says.
    Then change the code that answers, in `internal/controlplane`.
-2. Add an entry to `changes` in `api/tsune/revision/revision.go`, with the next number as its key. The
-   last key is the API revision. Do this for each addition too, so that a client can later name the
-   revision that it needs.
-3. If the change breaks one side, raise the oldest revision that the other side accepts. The table says
-   which.
+2. Add one entry to `changes` in `api/tsune/revision/revision.go`, with the next number as its key. The
+   last key is the API revision. A pull request that only adds to the API adds an entry too, so that a
+   command can later name the revision that it needs. A pull request that does not change the API adds none.
+3. If the change breaks one side, raise a number as the table says. Use each row that fits.
 4. Change the clients in `internal/cli` and `web/src`.
 5. Document it in `docs/run-api.md`.
 
-| The change | Raise in `revision.go` |
-| --- | --- |
-| Adds a method, a field or a value that the commands do not need yet | Neither oldest revision |
-| Makes the commands need a method, a field or a value | `oldestServer`, to the revision that added it |
-| Breaks an older client only, such as a field that is now required, or a method that went and that the commands no longer use | `oldestClient`, to the new revision |
-| Gives another name or another meaning to a method or a field that the commands use | Both, to the new revision |
+In the table, a command is one that asks for the revision. An older command is one from a version of Tsune
+before the change. Nobody else has a promise from these numbers.
 
-If only one command needs a newer method, leave `oldestServer`. That command can give `Check` its own
-`OldestAccepted`, so the other commands still work with the older server. No command does this yet.
+| The change | What to raise |
+| --- | --- |
+| Adds a method, a field or a value | Nothing |
+| Breaks no older command, such as another name for a method that only the web app calls | Nothing |
+| Breaks an older command, such as a field that is now required, or another name for a method that the command calls | `oldestClient`, to the new revision |
+| Makes one command need something newer, such as a new method or a new name | Nothing in `revision.go`. The command gives `Check` its own `OldestAccepted`: the revision that added what it needs |
+| Makes each command need something newer | `oldestServer`, to the revision that added it |
+
+So a command that needs a newer server refuses an older one, and the other commands still work with it.
+No command has a number of its own yet. The first one that needs it adds a parameter to `checkRevision` in
+`internal/cli/controlplane_client.go`.
 
 These rules keep the numbers true:
 
