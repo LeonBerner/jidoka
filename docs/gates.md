@@ -47,7 +47,7 @@ A waiting job shows under **Needs a person** on Jobs, as **Needs approval**.
 | **Deny** | Ends as cancelled |
 
 To answer, you need the `run` scope: an `admin` or `member` user, or a `full` or `run` token. The
-[Run API](run-api.md#decide-a-gate) and the [MCP tools](mcp.md#tools) give the same answers.
+[Run API](run-api.md#decide-a-gate) gives the same answers.
 [Gate fields](#gate-fields) says which step a job goes back to.
 
 ## Gate fields
@@ -55,7 +55,7 @@ To answer, you need the `run` scope: an `admin` or `member` user, or a `full` or
 | Field | Value |
 | --- | --- |
 | `message` | Required. A string that is not empty, valid UTF-8, with no NUL bytes and at most `1024` bytes. Jidoka trims it |
-| `timeout` | Optional. A Go duration of `1s` or more, such as `24h` or `72h`. Without it, a job from the web app, the Run API, MCP, GitHub Issues or Linear waits until a person approves, denies or cancels it |
+| `timeout` | Optional. A Go duration of `1s` or more, such as `24h` or `72h`. Without it, a job from the web app, the Run API, GitHub Issues or Linear waits until a person approves, denies or cancels it |
 | `details` | Optional. One file name in `$JIDOKA_DIR` that matches `^[A-Za-z0-9][A-Za-z0-9_.-]*$`, with no `/`, no `..` and no symlink |
 | `send_back_to` | Optional. The step that a job goes back to when a person sends it back. Without it, that is the last `agent:` step before the gate |
 

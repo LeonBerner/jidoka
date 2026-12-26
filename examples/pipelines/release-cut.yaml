@@ -4,7 +4,7 @@
 # `staged-deploy` with matching parent inputs.
 #
 # Because `release_tag` has no default, callers must provide it via New job, the
-# Run API, MCP, or an automation's `vars:`. Pipelines with required inputs cannot
+# Run API, or an automation's `vars:`. Pipelines with required inputs cannot
 # be configured as server.default_pipeline, linear.pipeline, or github_issues.pipeline.
 #
 # Copy both release-cut.yaml and staged-deploy.yaml to factory/pipelines/ and run

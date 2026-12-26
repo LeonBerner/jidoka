@@ -287,7 +287,7 @@ Every input of the pipelines in `server.default_pipeline`, `linear.pipeline` and
 | Job source | Where its inputs come from |
 | --- | --- |
 | Web app | The **New job** form shows one field for each input of the selected pipeline, with its default, and marks the required ones. The job page shows each input that is not empty |
-| Run API and MCP | `inputs` on `JobService/CreateJob`, or `inputs` on the MCP tool `create_job`. The repository is a field of its own |
+| Run API | `inputs` on `JobService/CreateJob`. The repository is a field of its own |
 | File automation | An optional `vars:` map in the front matter of `factory/automations/*.md`. The control plane checks it at load and reload |
 | Automation in the web app or the database | The `vars` that the automation stores. A run that starts from the web app or from `jidoka.v1.AutomationService/RunAutomation` can override them |
 | Trigger | A `trigger:` step or `on_merge:` passes the parent's inputs that the child declares, and its own `vars:` |

@@ -6,7 +6,6 @@ import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "jidoka/v1/access.proto";
 import "jidoka/v1/agent_options.proto";
-import "jidoka/v1/mcp.proto";
 import "jidoka/v1/runners.proto";
 
 option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
@@ -23,7 +22,6 @@ service JobService {
   rpc CreateJob(CreateJobRequest) returns (CreateJobResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // ListJobs returns jobs, newest first unless sorted otherwise, either as a
@@ -32,7 +30,6 @@ service JobService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // GetJob returns everything about one job. It returns the job, its history,
@@ -43,7 +40,6 @@ service JobService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // FindJobsByCommit finds the jobs whose merged pull requests brought commits
@@ -59,7 +55,6 @@ service JobService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // CancelJob stops a job that did not end, or holds a pull request for
@@ -68,7 +63,6 @@ service JobService {
   rpc CancelJob(CancelJobRequest) returns (CancelJobResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // RerunJob runs a job that ended again, from its first step or from the step
@@ -80,7 +74,6 @@ service JobService {
   rpc RerunJob(RerunJobRequest) returns (RerunJobResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // ForkJob starts a new job that tries the work of another job another way, with
@@ -100,7 +93,6 @@ service JobService {
   rpc ForkJob(ForkJobRequest) returns (ForkJobResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // ReplyJob adds a note from the caller to a job, which the job's next run
@@ -117,7 +109,6 @@ service JobService {
   rpc ReplyJob(ReplyJobRequest) returns (ReplyJobResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // ApproveGate lets a job that waits at an approval gate carry on with the
@@ -127,7 +118,6 @@ service JobService {
   rpc ApproveGate(ApproveGateRequest) returns (ApproveGateResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // DenyGate ends a job that waits at an approval gate. It fails with
@@ -136,7 +126,6 @@ service JobService {
   rpc DenyGate(DenyGateRequest) returns (DenyGateResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // GetGateChange returns the change of a job that waits at an approval gate:
@@ -147,7 +136,6 @@ service JobService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // SendBackGate sends a job that waits at an approval gate back to work, with
@@ -164,7 +152,6 @@ service JobService {
   rpc SendBackGate(SendBackGateRequest) returns (SendBackGateResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // MergePullRequest merges a job's pull request that waits for a person, at
@@ -181,7 +168,6 @@ service JobService {
   rpc MergePullRequest(MergePullRequestRequest) returns (MergePullRequestResponse) {
     option (jidoka.v1.access) = ACCESS_RUN;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_WRITE;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // DeleteJob removes a job that ended, with its runs, logs and history, for

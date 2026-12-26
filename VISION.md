@@ -13,9 +13,8 @@ start it now with a different prompt.
 - **Saved jobs.** A saved job is a file in git with a prompt, a repository, an agent, a host and
   an optional schedule. The web app lists them, each with a **Run** button and its last result.
   Run takes the saved prompt, or an edited one for that run.
-- **Any trigger.** A job starts from the **Run** button, a schedule, an assigned Linear issue,
-  `curl` against the run API, or a bot through MCP. Every caller has its own token, which you can
-  revoke.
+- **Any trigger.** A job starts from the **Run** button, a schedule, an assigned Linear issue, or
+  `curl` against the run API. Every caller has its own token, which you can revoke.
 - **One-off jobs.** The New job form takes a repository and a prompt, and runs the defaults.
 - **Any agent.** Claude Code, Codex, Antigravity, Pi or any other command. Each agent has a small
   adapter script that takes the prompt and runs headless. Jidoka is not an agent.
@@ -65,12 +64,12 @@ start it now with a different prompt.
   optional cron schedule. It can change the prompt, the harness or the model for one run.
 - Pipeline inputs. A pipeline declares them with `inputs:`, and each step gets them as
   `JIDOKA_INPUT_<NAME>`. The run API, the New job form, automations in files and in the web app,
-  MCP and triggers can all supply them.
+  and triggers can all supply them.
 - `extends`, with steps placed by `before:` or `after:`.
 - Workspace checkpoints (`run_checkpoints`). A failed run can resume from a chosen step. A job
   pauses at a human approval gate and resumes cleanly, and holds no runner slot while it waits.
 - Human approval gates: `gate:` steps with a `message`, an optional `timeout`, and `details` in
-  `$JIDOKA_DIR`. People decide gates from the web app, the run API or MCP. Jidoka sends a webhook
+  `$JIDOKA_DIR`. People decide gates from the web app or the run API. Jidoka sends a webhook
   alert for a gate, and comments about it on the Linear issue.
 - Linked job triggers: `trigger:` steps, and a top-level `on_merge:` that passes
   `JIDOKA_PARENT_JOB_ID` and `JIDOKA_MERGE_SHA`. Jidoka finds cycles when it loads a pipeline. The
@@ -106,9 +105,6 @@ start it now with a different prompt.
   Runner tokens can only take work and report on their own runs.
 - Short-lived tokens for one repository each, from a GitHub App. A local runner takes a new one
   before each step.
-- An **MCP server** (`POST /mcp`). Bots and team assistants can list jobs and automations, and run
-  jobs with optional pipeline `vars`. They can follow status and output, approve or deny gates,
-  and cancel jobs. Each uses a scoped token (`read` or `run`), which you can revoke alone.
 
 ### Web app
 

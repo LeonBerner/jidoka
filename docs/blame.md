@@ -64,7 +64,6 @@ The JSON has these fields:
 ## Ask from a bot
 
 A bot runs `git blame --porcelain` in its own clone, then sends the commits to the
-[`find_jobs_by_commit`](mcp.md#tools) tool or to the
 [run API](run-api.md#find-the-jobs-behind-commits). An agent in a job cannot ask, because a step
 gets no token for the control plane.
 

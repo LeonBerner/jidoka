@@ -151,7 +151,7 @@ required and an optional input. It also starts
 middle of the pipeline.
 
 - `release_tag` has no `default:`, so it is required. A caller must give it in New job, in
-  `inputs` of `JobService/CreateJob`, in MCP `create_job` or in the `vars:` of an automation.
+  `inputs` of `JobService/CreateJob` or in the `vars:` of an automation.
   A request without it fails with `invalid_argument`.
 - `environment` has the default `staging`.
 - The steps read the inputs as `$JIDOKA_INPUT_RELEASE_TAG` and `$JIDOKA_INPUT_ENVIRONMENT`.

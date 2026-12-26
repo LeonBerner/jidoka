@@ -196,7 +196,6 @@ func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
 	}{
 		{"legacy operator route", http.MethodGet, listJobs, tokens["legacy"], "", http.StatusForbidden},
 		{"legacy runner route", http.MethodPost, planetest.ExchangePath, tokens["legacy"], `{}`, http.StatusForbidden},
-		{"legacy MCP route", http.MethodPost, "/mcp", tokens["legacy"], `{"jsonrpc":"2.0","id":1,"method":"ping"}`, http.StatusForbidden},
 		{"legacy sign-in", http.MethodPost, signInPath, "", `{"token":"` + tokens["legacy"] + `"}`, http.StatusForbidden},
 		{"typed operator", http.MethodGet, listJobs, tokens["alice"], "", http.StatusOK},
 		{"typed runner", http.MethodPost, planetest.ExchangePath, tokens["vm-1"], `{}`, http.StatusOK},

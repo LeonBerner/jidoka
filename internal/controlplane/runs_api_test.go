@@ -61,7 +61,7 @@ func TestGetRunOutputDecodesOutputByStepAndFollowsTheCursor(t *testing.T) {
 		stepEvent(1, "checkout"),
 		outputEvent(2, "stdout", "Cloning owner/repo...\n"),
 		stepEvent(3, "implement"),
-		outputEvent(4, "stdout", "Writing mcp_http.go\n"),
+		outputEvent(4, "stdout", "Writing jobs_api.go\n"),
 		outputEvent(5, "stderr", "go test ok\n"),
 	)
 
@@ -69,15 +69,15 @@ func TestGetRunOutputDecodesOutputByStepAndFollowsTheCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if all.Output != "Cloning owner/repo...\nWriting mcp_http.go\ngo test ok\n" || all.NextCursor != 5 || all.HasMore || all.Truncated || all.RunState != jidokav1.RunState_RUN_STATE_RUNNING {
+	if all.Output != "Cloning owner/repo...\nWriting jobs_api.go\ngo test ok\n" || all.NextCursor != 5 || all.HasMore || all.Truncated || all.RunState != jidokav1.RunState_RUN_STATE_RUNNING {
 		t.Fatalf("all = %v", all)
 	}
-	if len(all.Steps) != 2 || all.Steps[0].Name != "checkout" || all.Steps[1].Name != "implement" || all.Steps[1].Output != "Writing mcp_http.go\ngo test ok\n" {
+	if len(all.Steps) != 2 || all.Steps[0].Name != "checkout" || all.Steps[1].Name != "implement" || all.Steps[1].Output != "Writing jobs_api.go\ngo test ok\n" {
 		t.Fatalf("steps = %v", all.Steps)
 	}
 
 	implement, err := outputOf(t, p, &jidokav1.GetRunOutputRequest{RunId: run, Step: "implement"})
-	if err != nil || implement.Output != "Writing mcp_http.go\ngo test ok\n" || len(implement.Steps) != 1 {
+	if err != nil || implement.Output != "Writing jobs_api.go\ngo test ok\n" || len(implement.Steps) != 1 {
 		t.Fatalf("implement = %v, err = %v", implement, err)
 	}
 

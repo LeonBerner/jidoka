@@ -66,7 +66,7 @@ func titled(key, title string, inputs map[string]string) *jidokav1.CreateJobRequ
 	return request
 }
 
-func TestTriggerParentChildHTTPAndMCP(t *testing.T) {
+func TestTriggerParentChildHTTP(t *testing.T) {
 	defaultEnv := "dev"
 	fac := &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{

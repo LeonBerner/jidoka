@@ -194,11 +194,9 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
     ["GitHub", "Connected", "Manage GitHub"],
     ["Forgejo", "Not set up", "Turn on Forgejo"],
     ["Linear", "Not set up", "Turn on Linear"],
-    ["MCP", "Not set up", "Turn on MCP"],
     ["OpenTelemetry", "Not set up", "Turn on OpenTelemetry"],
   ]));
-  expect(query("[data-settings-sub]").textContent).toBe("1 of 5 connected");
-  expect(query('[data-integration="MCP"] a').getAttribute("href"), "a bot connects with a token of its own").toBe("#/settings/tokens");
+  expect(query("[data-settings-sub]").textContent).toBe("1 of 4 connected");
   expect(query('[data-integration="Forgejo"] a').getAttribute("href"), "config.yaml sets a Forgejo, so its guide opens").toMatch(/\/forgejo\.md#set-it-up$/);
   expect(query('[data-integration="Forgejo"] a').getAttribute("target")).toBe("_blank");
 
@@ -274,7 +272,7 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   await pressNewToken();
   expect(newToken(), "New token hides while its form is open").toBe(undefined);
   expect(active(), "the form takes the focus").toBe(query("#token-name"));
-  expect(queryAll("#token-role option").map(option => option.textContent)).toStrictEqual(["Person (full access)", "Bot that runs jobs (MCP and API)", "Bot that reads (MCP and API)", "Runner"]);
+  expect(queryAll("#token-role option").map(option => option.textContent)).toStrictEqual(["Person (full access)", "Bot that runs jobs (API)", "Bot that reads (API)", "Runner"]);
   await setValue(query<HTMLInputElement>("#token-name"), "a/b");
   expect(query("#token-name-note").textContent).toMatch(/cannot contain \//);
   expect(query("#token-name").getAttribute("aria-invalid")).toBe("true");
@@ -430,7 +428,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   expect(document.querySelector('[data-settings-sub] [data-slot="skeleton"]'), "subtitle geometry reserved while loading").toBeTruthy();
   expect(query("[data-settings-skeleton]").getAttribute("role")).toBe("status");
   expect(query("[data-settings-skeleton]").textContent).toMatch(/Loading integrations/);
-  expect(queryAll("[data-settings-skeleton] [data-skeleton-card]").length).toBe(5);
+  expect(queryAll("[data-settings-skeleton] [data-skeleton-card]").length).toBe(4);
   expect(document.querySelector("[data-settings-refresh]"), "no refresh indicator during cold load").toBe(null);
 
   await navigate("#/settings/projects");
@@ -470,7 +468,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
 
   for (const route of Object.values(holds)) await route.open();
   await navigate("#/settings/integrations");
-  await eventually(() => expect(query("[data-settings-sub]").textContent).toBe("1 of 5 connected"));
+  await eventually(() => expect(query("[data-settings-sub]").textContent).toBe("1 of 4 connected"));
   await navigate("#/settings/integrations/github");
   await eventually(() => expect(query("[data-github-connection]").textContent).toMatch(/jidoka-bot/));
   await navigate("#/settings/integrations/linear");

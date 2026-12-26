@@ -1,6 +1,6 @@
 # 0003: The public API is a protobuf contract served over Connect
 
-*   **Status:** Accepted
+*   **Status:** Accepted, amended by [0037](0037-no-mcp-server.md)
 *   **Date:** 2026-12-05
 *   **Epic:** [#67](https://github.com/LeonBerner/jidoka/issues/67), issue [#72](https://github.com/LeonBerner/jidoka/issues/72)
 

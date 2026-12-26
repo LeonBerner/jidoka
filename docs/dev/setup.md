@@ -49,14 +49,13 @@ page that says how to build the web app, and everything else works.
 ## Change the API
 
 `api/jidoka/v1/*.proto` defines the public API ([ADR 0003](../adr/0003-api-contract.md)). The Go
-messages, the Connect handlers, the MCP tools and the TypeScript client come from it.
+messages, the Connect handlers and the TypeScript client come from it.
 
 1. Change the `.proto` file.
 2. Give each new method an `(jidoka.v1.access)` option and a `(jidoka.v1.forge_permission)` option.
    [Security in the code](security.md#who-can-read-and-write) says what else a method needs.
-3. If an agent needs the method, set `(jidoka.v1.mcp_tool) = true`. MCP has no actions of its own.
-4. Run `just generate`, and commit its output.
-5. Fix each place where `npm run build` fails.
+3. Run `just generate`, and commit its output.
+4. Fix each place where `npm run build` fails.
 
 The runner protocol in `api/runner/v1` is Go types, and has a
 [specification](../runner-protocol.md). Change the specification, the types and the conformance suite
@@ -80,8 +79,7 @@ Each module that owns tables has its queries in a `queries/` folder
 Store each time with `database.Stamp`, because the queries compare times as text.
 
 CI generates the code again, and fails when it differs from the committed files. The tools that write
-it are in `internal/tools`. Keep `protoc-gen-jidoka-mcp` free of imports from `api/`, because it must
-build before that code exists.
+it are in `internal/tools`.
 
 ## Tests
 

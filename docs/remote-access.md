@@ -242,8 +242,8 @@ Which sign-in fits depends on who can reach the address.
 
 A proxy that asks you to sign in first, such as a zero trust gateway, adds a layer. Jidoka still
 asks who you are, because its roles decide what you can do. The exception is a proxy that tells
-Jidoka who you are, as in [Sign people in at the proxy](#sign-people-in-at-the-proxy). Runners,
-the CLI and MCP clients cannot pass a sign-in page in a browser. Let them through with the
+Jidoka who you are, as in [Sign people in at the proxy](#sign-people-in-at-the-proxy). Runners
+and the CLI cannot pass a sign-in page in a browser. Let them through with the
 gateway's machine credentials, not by exempting a path.
 
 ## Requirements for the thing in front
@@ -385,8 +385,8 @@ anyway, the web app opens it again, and waits up to 30 seconds between tries.
   off, or given another role, is refused or changed on their next request.
 - **The person that the proxy names is the only one a browser can be.** A session cookie in the
   same browser does not count while the proxy names someone, because on a shared browser it can be
-  another person's. A token in the `Authorization` header still counts. The CLI, runners and MCP
-  clients therefore work through the proxy with their own tokens.
+  another person's. A token in the `Authorization` header still counts. The CLI and runners
+  therefore work through the proxy with their own tokens.
 - **It is not GitHub sign-in.** A `public_url` that is not loopback still needs
   `auth.github.enabled` or `auth.allow_token_only_public`. Keep GitHub sign-in on while people
   still need to join, because a person accepts an invite with GitHub.

@@ -24,7 +24,7 @@ func (a jobAPI) ForkJob(ctx context.Context, request *connect.Request[jidokav1.F
 		JobID:        msg.GetJobId(),
 		Prompt:       msg.GetPrompt(),
 		AgentOptions: optionsOf(msg.GetOptions()),
-		Origin:       requestOrigin(ctx, request.Header()),
+		Origin:       requestOrigin(request.Header()),
 		ActsFor:      actsFor,
 	}, caller.Name)
 	if err != nil {

@@ -13,7 +13,7 @@ starts.
 2. Run the command for that kind:
 
    ```sh
-   jidoka token create <name>                # full operator token: web app, API and MCP
+   jidoka token create <name>                # full operator token: web app, API and CLI
    jidoka token create <name> --scope run    # scoped bot token: list, inspect, run, approve, deny and cancel jobs
    jidoka token create <name> --scope read   # read-only bot token: list and inspect jobs
    jidoka token create <name> --runner       # runner token: take runs and report on them
@@ -74,7 +74,7 @@ jidoka user enable <id-or-login>
 
 | Kind | Made with | What it can do |
 | --- | --- | --- |
-| Full operator | `jidoka token create <name>` | Everything except take runs: the web app, the API and MCP |
+| Full operator | `jidoka token create <name>` | Everything except take runs: the web app, the API and the CLI |
 | Scoped, `run` | `--scope run` | List, inspect, run, approve, deny and cancel jobs. It cannot sign in to the web app, or manage tokens and projects |
 | Scoped, `read` | `--scope read` | List and inspect jobs. It cannot sign in to the web app, or manage tokens and projects |
 | Runner | `--runner` | Poll for runs and report on its own runs. It gets 403 anywhere else. `init` makes the token of the `local` runner a runner token |

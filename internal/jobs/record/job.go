@@ -15,7 +15,6 @@ import (
 const (
 	OriginWeb      = "web"
 	OriginAPI      = "api"
-	OriginMCP      = "mcp"
 	OriginSchedule = "schedule"
 	OriginTrigger  = "trigger"
 	// OriginEval is also the job's source.
@@ -66,8 +65,6 @@ func (j Job) StartedFrom() string {
 	switch j.Origin {
 	case OriginWeb:
 		return "from the web app"
-	case OriginMCP:
-		return "through MCP"
 	case OriginSchedule:
 		return "with an automation"
 	case OriginTrigger:
@@ -99,7 +96,7 @@ func (j Job) SamePRState(other Job) bool {
 // FromTracker takes each origin that is not a known constant for a tracker, so a new constant needs a case here.
 func FromTracker(origin string) bool {
 	switch origin {
-	case OriginWeb, OriginAPI, OriginMCP, OriginSchedule, OriginTrigger, OriginEval, "":
+	case OriginWeb, OriginAPI, OriginSchedule, OriginTrigger, OriginEval, "":
 		return false
 	}
 	return true

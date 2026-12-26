@@ -19,7 +19,7 @@ around it. The code moves to this design in steps, and the record says what does
 
 ```mermaid
 flowchart LR
-    Assign[Web app, Run API, MCP] --> Intake
+    Assign[Web app, Run API] --> Intake
     Schedule[Automations & issue trackers] --> Intake
     Intake --> Store[(SQLite or PostgreSQL)]
     Store --> Engine[Job engine & PR Steward]
@@ -64,7 +64,7 @@ A job passes through six stages. Each stage has one owner.
 ### Intake
 
 Every job starts through `sources.Intake`. A request comes from the web app, the
-[run API](docs/run-api.md), [MCP](docs/mcp.md), an automation, a linked trigger, an
+[run API](docs/run-api.md), an automation, a linked trigger, an
 [issue tracker](docs/trackers.md) or an eval. Each request has a source key, so a request that
 comes twice starts one job.
 

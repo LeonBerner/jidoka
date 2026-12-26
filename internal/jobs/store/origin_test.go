@@ -57,7 +57,7 @@ func TestListJobsFiltersBySource(t *testing.T) {
 
 func TestAJobKeepsWhoStartedItAndHow(t *testing.T) {
 	for origin, want := range map[string]string{
-		record.OriginWeb: "from the web app", record.OriginAPI: "through the API", record.OriginMCP: "through MCP", record.OriginSchedule: "with an automation",
+		record.OriginWeb: "from the web app", record.OriginAPI: "through the API", record.OriginSchedule: "with an automation",
 		record.OriginTrigger: "through job j_parent", "github": "from an issue", "linear": "from an issue",
 	} {
 		job := record.Job{Origin: origin, ParentJobID: "j_parent"}

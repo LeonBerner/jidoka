@@ -959,7 +959,7 @@ var File_jidoka_v1_automations_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\n" +
-	"\x1bjidoka/v1/automations.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x1djidoka/v1/agent_options.proto\x1a\x14jidoka/v1/jobs.proto\x1a\x13jidoka/v1/mcp.proto\"\x88\x02\n" +
+	"\x1bjidoka/v1/automations.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x1djidoka/v1/agent_options.proto\x1a\x14jidoka/v1/jobs.proto\"\x88\x02\n" +
 	"\n" +
 	"Automation\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12-\n" +
@@ -1039,13 +1039,13 @@ const file_jidoka_v1_automations_proto_rawDesc = "" +
 	"\x10\vJ\x04\b\v\x10\fR\aharnessR\x05modelR\x06effortR\aadvisor\"S\n" +
 	"\x15RunAutomationResponse\x12 \n" +
 	"\x03job\x18\x01 \x01(\v2\x0e.jidoka.v1.JobR\x03job\x12\x18\n" +
-	"\acreated\x18\x02 \x01(\bR\acreated2\x95\x04\n" +
-	"\x11AutomationService\x12i\n" +
-	"\x0fListAutomations\x12!.jidoka.v1.ListAutomationsRequest\x1a\".jidoka.v1.ListAutomationsResponse\"\x0f\x88\xb5\x18\x02\x90\xb5\x18\x01\x98\xb5\x18\x03\x90\x02\x01\x12e\n" +
+	"\acreated\x18\x02 \x01(\bR\acreated2\x8d\x04\n" +
+	"\x11AutomationService\x12e\n" +
+	"\x0fListAutomations\x12!.jidoka.v1.ListAutomationsRequest\x1a\".jidoka.v1.ListAutomationsResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x03\x90\x02\x01\x12e\n" +
 	"\x10CreateAutomation\x12\".jidoka.v1.CreateAutomationRequest\x1a#.jidoka.v1.CreateAutomationResponse\"\b\x88\xb5\x18\x03\x98\xb5\x18\x02\x12e\n" +
 	"\x10UpdateAutomation\x12\".jidoka.v1.UpdateAutomationRequest\x1a#.jidoka.v1.UpdateAutomationResponse\"\b\x88\xb5\x18\x03\x98\xb5\x18\x02\x12e\n" +
-	"\x10DeleteAutomation\x12\".jidoka.v1.DeleteAutomationRequest\x1a#.jidoka.v1.DeleteAutomationResponse\"\b\x88\xb5\x18\x03\x98\xb5\x18\x03\x12`\n" +
-	"\rRunAutomation\x12\x1f.jidoka.v1.RunAutomationRequest\x1a .jidoka.v1.RunAutomationResponse\"\f\x88\xb5\x18\x03\x90\xb5\x18\x01\x98\xb5\x18\x02B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
+	"\x10DeleteAutomation\x12\".jidoka.v1.DeleteAutomationRequest\x1a#.jidoka.v1.DeleteAutomationResponse\"\b\x88\xb5\x18\x03\x98\xb5\x18\x03\x12\\\n" +
+	"\rRunAutomation\x12\x1f.jidoka.v1.RunAutomationRequest\x1a .jidoka.v1.RunAutomationResponse\"\b\x88\xb5\x18\x03\x98\xb5\x18\x02B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
 	file_jidoka_v1_automations_proto_rawDescOnce sync.Once
@@ -1127,7 +1127,6 @@ func file_jidoka_v1_automations_proto_init() {
 	file_jidoka_v1_access_proto_init()
 	file_jidoka_v1_agent_options_proto_init()
 	file_jidoka_v1_jobs_proto_init()
-	file_jidoka_v1_mcp_proto_init()
 	file_jidoka_v1_automations_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

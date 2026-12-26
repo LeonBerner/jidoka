@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 import React from "react";
 import { fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
 import { create, GetGitHubSettingsResponseSchema, GetLinearSettingsResponseSchema, GetSetupResponseSchema, githubSettings, linearSettings, RepositoryAccessSchema } from "@/testing/fixtures";
-import { ListTokensResponseSchema } from "@/gen/jidoka/v1/tokens_pb";
 import { loadScenario } from "../../../e2e/fixtures.js";
 import { branchProblems, fixes, githubLine, githubWarnings, integrations, integrationsLine, linearLine, onGitHub, protection, routingNote } from "./integrations";
 import { scanned } from "@/testing/files";
@@ -24,39 +23,34 @@ const linear = (scenario: string) => fromJson(GetLinearSettingsResponseSchema, f
 
 const cardsOf = (scenario: string) => integrations({
   checks: fromJson(GetSetupResponseSchema, fixture(scenario, "/api/jidoka.v1.SetupService/GetSetup")).setup?.checks,
-  tokens: fromJson(ListTokensResponseSchema, fixture(scenario, "/api/jidoka.v1.TokenService/ListTokens")).tokens,
 });
 const standings = (scenario: string) => cardsOf(scenario).map(card => [card.name, card.state, card.detail]);
 
-test("Integrations has a card for GitHub, Forgejo, Linear, MCP and OpenTelemetry, each read from the setup and the tokens", () => {
+test("Integrations has a card for GitHub, Forgejo, Linear and OpenTelemetry, each read from the setup", () => {
   expect(standings("factory")).toStrictEqual([
     ["GitHub", "connected", "Connected as acme-jidoka."],
     ["Forgejo", "connected", "git.acme.dev"],
     ["Linear", "connected", ""],
-    ["MCP", "connected", "2 bot tokens"],
     ["OpenTelemetry", "off", ""],
   ]);
-  expect(integrationsLine(cardsOf("factory"))).toBe("4 of 5 connected");
+  expect(integrationsLine(cardsOf("factory"))).toBe("3 of 4 connected");
 });
 
-test("a new install has GitHub to fix and the rest to turn on, and a person's token is no bot", () => {
+test("a new install has GitHub to fix and the rest to turn on", () => {
   expect(standings("empty")).toStrictEqual([
     ["GitHub", "problem", "Neither a GitHub App nor GH_TOKEN is configured."],
     ["Forgejo", "off", ""],
     ["Linear", "off", ""],
-    ["MCP", "off", ""],
     ["OpenTelemetry", "off", ""],
   ]);
-  expect(integrationsLine(cardsOf("empty"))).toBe("0 of 5 connected, 1 needs you");
+  expect(integrationsLine(cardsOf("empty"))).toBe("0 of 4 connected, 1 needs you");
 });
 
-test("an integration whose check fails says what is wrong, and a revoked bot token connects nothing", () => {
+test("an integration whose check fails says what is wrong", () => {
   expect(standings("integrations-misconfigured").filter(([, state]) => state === "problem")).toStrictEqual([
     ["GitHub", "problem", "Jidoka cannot reach the GitHub App: the private key was rejected: 401 A JSON web token could not be decoded"],
     ["Forgejo", "problem", "Jidoka cannot sign in to git.acme.dev: 401 Unauthorized"],
   ]);
-  const revoked = integrations({ tokens: fromJson(ListTokensResponseSchema, { tokens: [{ name: "grafana", role: "TOKEN_ROLE_OPERATOR", scope: "TOKEN_SCOPE_READ", revokedAt: "2026-05-01T00:00:00Z" }] }).tokens });
-  expect(revoked.find(card => card.name === "MCP")?.state).toBe("off");
 });
 
 test("Manage and Turn on open the integration's page, or the guide to the setting that configures it", () => {
@@ -64,7 +58,6 @@ test("Manage and Turn on open the integration's page, or the guide to the settin
     ["GitHub", "#/settings/integrations/github"],
     ["Forgejo", "https://github.com/LeonBerner/tsune/blob/main/docs/forgejo.md#set-it-up"],
     ["Linear", "#/settings/integrations/linear"],
-    ["MCP", "#/settings/tokens"],
     ["OpenTelemetry", "https://github.com/LeonBerner/tsune/blob/main/docs/monitoring.md#turn-on-job-traces"],
   ]);
 });

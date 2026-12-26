@@ -51,7 +51,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 		Use:   "create <name>",
 		Short: "Create a token and print it once",
 		Long: "Create a token and print it once. By default a token has full operator access, to sign in and use the API " +
-			"and MCP. Use --scope read or --scope run to limit it to reading or running jobs. Use --runner for a runner's " +
+			"and the CLI. Use --scope read or --scope run to limit it to reading or running jobs. Use --runner for a runner's " +
 			"token, which can only take runs and report on them. Use --forge-read and --for for a coding agent outside Jidoka. " +
 			"Its token can only read the repositories that you name, and only while the team member in --for may read them " +
 			"on their forge.",

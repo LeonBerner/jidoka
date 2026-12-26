@@ -1,6 +1,6 @@
 # 0016: The control plane runs as roles of one binary, which share changes over PostgreSQL
 
-*   **Status:** Accepted
+*   **Status:** Accepted, amended by [0037](0037-no-mcp-server.md)
 *   **Date:** 2026-12-08
 *   **Epic:** [#67](https://github.com/LeonBerner/jidoka/issues/67), issue [#96](https://github.com/LeonBerner/jidoka/issues/96)
 

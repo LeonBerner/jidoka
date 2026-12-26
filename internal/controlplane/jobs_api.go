@@ -78,7 +78,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 			Title:        msg.Title,
 			AgentOptions: optionsOf(msg.Options),
 			RunsOn:       msg.RunsOn,
-			Origin:       requestOrigin(ctx, request.Header()),
+			Origin:       requestOrigin(request.Header()),
 			ActsFor:      actsFor,
 		}, caller.Name)
 	default:
@@ -100,10 +100,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 	return connect.NewResponse(&jidokav1.CreateJobResponse{Job: job, Created: created}), nil
 }
 
-func requestOrigin(ctx context.Context, header http.Header) string {
-	if viaMCP, _ := ctx.Value(mcpCallKey{}).(bool); viaMCP {
-		return record.OriginMCP
-	}
+func requestOrigin(header http.Header) string {
 	if strings.HasPrefix(header.Get("Authorization"), "Bearer ") {
 		return record.OriginAPI
 	}

@@ -212,19 +212,6 @@ func TestListsCountOnlyTheJobsAPersonMayRead(t *testing.T) {
 			t.Fatalf("the operator's %v has %d jobs, want 2", view, all.Total)
 		}
 	}
-	call := func(tool string, arguments map[string]any) string {
-		return p.dev.Post(t, "/mcp", map[string]any{
-			"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": tool, "arguments": arguments},
-		}).Body
-	}
-	for _, tool := range []string{"list_jobs", "get_stats"} {
-		if answer := call(tool, map[string]any{}); !strings.Contains(answer, planetest.Repository) || strings.Contains(answer, secretRepo) {
-			t.Fatalf("%s = %s, want owner/repo alone", tool, answer)
-		}
-	}
-	if answer := call("get_job", map[string]any{"job_id": p.secret.Id}); !strings.Contains(answer, "not_found") || strings.Contains(answer, secretRepo) {
-		t.Fatalf("get_job = %s, want not_found", answer)
-	}
 }
 
 func TestARepeatedKeyDoesNotShowAJobThePersonMayNotRead(t *testing.T) {
