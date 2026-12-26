@@ -395,8 +395,8 @@ func githubIssuesPoller(tsuneConfig config.Config, loaded *factory.Factory, app 
 		return nil, nil
 	}
 	token := ghIssues.Token
-	if app == nil && token == "" {
-		token = forge.GitHubToken(os.Getenv)
+	if token == "" {
+		token, _ = tsuneConfig.GitHub.Token(os.Getenv)
 	}
 	if app == nil && token == "" {
 		return nil, fmt.Errorf("github_issues: configure github.app or set %s in the environment", forge.GitHubTokenEnv)
@@ -437,7 +437,7 @@ func githubIssuesPoller(tsuneConfig config.Config, loaded *factory.Factory, app 
 	if app != nil {
 		assignee = ""
 	}
-	tracker, err := githubforge.NewIssues(app, labeltracker.Options{
+	tracker, err := githubforge.NewIssues(newGitHub(app, tsuneConfig.GitHub), labeltracker.Options{
 		Repositories:    watched,
 		Label:           ghIssues.EffectiveLabel(),
 		InProgressLabel: ghIssues.InProgressLabel,
@@ -535,9 +535,14 @@ func stepsFitInAToken(name string, pipeline factory.Pipeline, runDeadline time.D
 	return pipeline.FitsInAToken(name, runDeadline, githubapp.TokenLifetime)
 }
 
-func newForges(app *githubapp.App, configured []config.Forge) forge.Forges {
-	forges := forge.Forges{forge.GitHubHost: githubforge.New(app)}
-	for _, entry := range configured {
+func newGitHub(app *githubapp.App, settings config.GitHub) *githubforge.Forge {
+	token, _ := settings.Token(os.Getenv)
+	return githubforge.New(app).WithToken(token)
+}
+
+func newForges(app *githubapp.App, tsuneConfig config.Config) forge.Forges {
+	forges := forge.Forges{forge.GitHubHost: newGitHub(app, tsuneConfig.GitHub)}
+	for _, entry := range tsuneConfig.Forges {
 		forges[entry.Host] = forgejo.New(forgejo.Options{Host: entry.Host, APIURL: entry.APIURL, Token: entry.Token, Handle: entry.Handle})
 	}
 	return forges

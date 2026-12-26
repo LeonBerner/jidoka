@@ -71,7 +71,7 @@ func (m stateMaker) make(ctx context.Context, cfg config.Config, loaded *factory
 			QueueTimeout:    cfg.Server.QueueDeadline(),
 			Handle:          cfg.GitHub.Handle,
 			StewardRetries:  cfg.GitHub.StewardRetryLimit(),
-			Forges:          m.calls.measureForges(m.outside.forgesFor(app, cfg.Forges)),
+			Forges:          m.calls.measureForges(m.outside.forgesFor(app, cfg)),
 			Projects:        factory.ListedProjects(cfg.Repositories(), cfg.Projects),
 		},
 	}

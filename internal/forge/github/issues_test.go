@@ -20,7 +20,7 @@ func newIssues(t *testing.T) (*fakegh.GitHub, *labeltracker.Tracker, *bytes.Buff
 	t.Helper()
 	github := fakegh.Install(t, "tsune-bot")
 	log := &bytes.Buffer{}
-	issues, err := NewIssues(nil, labeltracker.Options{Repositories: []string{"owner/repo"}, Label: "tsune", InProgressLabel: "tsune: working", Assignee: "tsune-bot", Log: log})
+	issues, err := NewIssues(New(nil), labeltracker.Options{Repositories: []string{"owner/repo"}, Label: "tsune", InProgressLabel: "tsune: working", Assignee: "tsune-bot", Log: log})
 	if err != nil {
 		t.Fatal(err)
 	}

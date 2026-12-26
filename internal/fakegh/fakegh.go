@@ -39,8 +39,13 @@ func script(t testing.TB) string {
 	return path
 }
 
+// Install also sets GH_TOKEN, except in a test that already says what it is, because Tsune starts no gh
+// without a token.
 func Install(t testing.TB, login string) *GitHub {
 	t.Helper()
+	if _, said := os.LookupEnv("GH_TOKEN"); !said {
+		t.Setenv("GH_TOKEN", "fixture")
+	}
 	bin := t.TempDir()
 	dir := filepath.Join(bin, "state")
 	if err := os.Mkdir(dir, 0o700); err != nil {

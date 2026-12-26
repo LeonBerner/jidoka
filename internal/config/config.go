@@ -117,16 +117,37 @@ type GitHub struct {
 	StewardRetries *int     `yaml:"steward_retries"`
 	ReviewBots     []string `yaml:"review_bots"`
 	handleFrom     string
+	cliToken       string
 }
 
-// WithLogin names the account by the login of the token in variable, when no setting names it.
-func (c Config) WithLogin(login, variable string) (Config, error) {
-	c.GitHub.Handle, c.GitHub.handleFrom = login, variable
+// WithLogin names the account by the login of the token from source, when no setting names it.
+func (c Config) WithLogin(login, source string) (Config, error) {
+	c.GitHub.Handle, c.GitHub.handleFrom = login, source
 	return c, checkOwnReviewBots(c.GitHub)
 }
 
-// HandleFrom names what gave the handle: GitHubHandleSetting, GitHubHandleEnv or the variable with the token.
+// HandleFrom names what gave the handle: GitHubHandleSetting, GitHubHandleEnv or the source of the token.
 func (g GitHub) HandleFrom() string { return g.handleFrom }
+
+// GitHubCLI is the source of a token that the person let Tsune take from the login of the GitHub CLI.
+const GitHubCLI = "the GitHub CLI"
+
+// WithGitHubCLI gives the token of the login of the GitHub CLI to a server that has no other token.
+func (c Config) WithGitHubCLI(token string) Config {
+	c.GitHub.cliToken = token
+	return c
+}
+
+// Token is the token for github.com with what gave it: the name of a variable, or GitHubCLI.
+func (g GitHub) Token(getenv func(string) string) (token, from string) {
+	if variable := forge.GitHubTokenVariable(getenv); variable != "" {
+		return forge.GitHubToken(getenv), variable
+	}
+	if g.cliToken != "" {
+		return g.cliToken, GitHubCLI
+	}
+	return "", ""
+}
 
 func (g GitHub) StewardRetryLimit() int {
 	if g.StewardRetries == nil {
@@ -308,8 +329,15 @@ func LoadConfig(path string) (Config, error) { return load(path, false) }
 // LoadOptional gives the defaults when the file does not exist.
 func LoadOptional(path string) (Config, error) { return load(path, true) }
 
-// LoadAgain reads the file as it is now, by the rule that c was read by.
-func (c Config) LoadAgain() (Config, error) { return load(c.path, c.optional) }
+// LoadAgain reads the file as it is now, by the rule that c was read by. The token of the GitHub CLI
+// stays, because the person said yes for as long as the server runs.
+func (c Config) LoadAgain() (Config, error) {
+	next, err := load(c.path, c.optional)
+	if err != nil {
+		return Config{}, err
+	}
+	return next.WithGitHubCLI(c.GitHub.cliToken), nil
+}
 
 func load(path string, optional bool) (Config, error) {
 	absPath, err := filepath.Abs(path)

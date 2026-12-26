@@ -111,8 +111,8 @@ func (o outside) linearPoller(tsuneConfig config.Config, loaded *factory.Factory
 	return poller, nil
 }
 
-func (o outside) forgesFor(app *githubapp.App, configured []config.Forge) forge.Forges {
-	forges := newForges(app, configured)
+func (o outside) forgesFor(app *githubapp.App, tsuneConfig config.Config) forge.Forges {
+	forges := newForges(app, tsuneConfig)
 	for host, answers := range o.forges {
 		forges[host] = answers
 	}
