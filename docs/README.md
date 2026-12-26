@@ -19,7 +19,6 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 | [Configuration](configuration.md) | Look up every setting of `config.yaml` and `runner.yaml` |
 | [Monitoring](monitoring.md) | Send job traces, scrape metrics, and export a job's events |
 | [GKE releases](local-factory/continuous-deployment.md) | Release new images to a GKE cluster, with a backup first |
-| [Move an old installation](move-from-jidoka.md) | Move an installation from before the new name, with its database and tokens |
 
 ## Connect a forge and a tracker
 

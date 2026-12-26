@@ -208,7 +208,7 @@ func TestSetupShowPrintsAFileAsItIsInEffect(t *testing.T) {
 func TestSetupShowAndDiffRefuseANameThatIsNotInEffect(t *testing.T) {
 	folderWith(t, map[string]string{"agents/security.md": ourAgent})
 	for _, name := range []string{
-		"agents/gone.md", "agents", "manifest.yaml", "pipelines/default.yml", "",
+		"agents/gone.md", "agents", "pipelines/default.yml", "",
 		"../config.yaml", "agents/../agents/implement.md", "factory/agents/implement.md",
 	} {
 		for _, command := range []string{"show", "diff"} {
@@ -546,7 +546,7 @@ func TestSetupEjectNeverReplacesAFile(t *testing.T) {
 func TestSetupEjectRefusesANameWithNoBuiltInFileAndMakesNothing(t *testing.T) {
 	directory, _ := configured(t)
 	for _, name := range []string{
-		"", ".", "agents", "agents/gone.md", "manifest.yaml", "pipelines/default.yml", "factory/prompts/rules.md",
+		"", ".", "agents", "agents/gone.md", "pipelines/default.yml", "factory/prompts/rules.md",
 		"../config.yaml", "prompts/../prompts/rules.md", "./prompts/rules.md", "../factory/prompts/rules.md",
 		filepath.Join(directory, "factory", "prompts", "rules.md"),
 	} {

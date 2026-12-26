@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io/fs"
 	"maps"
 	"os"
@@ -16,7 +15,6 @@ import (
 	"time"
 
 	"github.com/LeonBerner/tsune/internal/fakegh"
-	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 func untracked(t *testing.T, repository string) string {
@@ -308,71 +306,6 @@ func TestTsuneLeavesAStateFolderOfAPersonAlone(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-func TestInitGivesAMovedInstallationANewRunnerToken(t *testing.T) {
-	directory := inTempDirectory(t)
-	database := func(folder string) string {
-		return "server:\n  database: " + folder + "/jobs.db\ngithub:\n  handle: tsune-bot\n"
-	}
-	mustInit := func() {
-		t.Helper()
-		if code, output := runUntilListening(t, "init"); code != 0 {
-			t.Fatalf("init exits with %d:\n%s", code, output)
-		}
-	}
-	rename := func(from, to string) {
-		t.Helper()
-		if err := os.Rename(filepath.Join(directory, from), filepath.Join(directory, to)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	tokenIn := func(folder string) string {
-		t.Helper()
-		body, err := os.ReadFile(filepath.Join(directory, folder, "runner.token"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return strings.TrimSpace(string(body))
-	}
-	runnerOf := func(token string) (name string) {
-		t.Helper()
-		db, err := openDatabase(&commandOptions{configPath: filepath.Join(directory, "config.yaml")})
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer db.Close()
-		auth, err := identityOn(db).Authenticate(t.Context(), token)
-		if errors.Is(err, identity.ErrNotFound) {
-			return ""
-		}
-		if err != nil || auth.Role != identity.RoleRunner {
-			t.Fatalf("role = %q, err = %v; want a runner", auth.Role, err)
-		}
-		return auth.Name
-	}
-	writeConfigFile(t, directory, "config.yaml", database("state"))
-	mustInit()
-	old := tokenIn("state")
-	if got := runnerOf(old); got != "local" {
-		t.Fatalf("the first token is of %q, want local", got)
-	}
-	rename("state", ".jidoka")
-
-	writeConfigFile(t, directory, "config.yaml", database(".jidoka"))
-	mustInit()
-	rename("state", "state-before-move")
-	rename(".jidoka", "state")
-	writeConfigFile(t, directory, "config.yaml", database("state"))
-	if runnerOf(old) != "" {
-		t.Fatal("init before the move did not revoke the old token, so the page gives advice that nobody needs")
-	}
-	removeFile(t, filepath.Join(directory, "state", "runner.token"))
-	mustInit()
-
-	if got := runnerOf(tokenIn("state")); got != "local" {
-		t.Errorf("the new token is of %q, want the runner local", got)
 	}
 }
 

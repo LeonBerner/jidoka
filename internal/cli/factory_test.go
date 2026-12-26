@@ -3,9 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"errors"
-	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -43,7 +41,6 @@ func TestInitCopiesNoFactoryFile(t *testing.T) {
 func TestInitLeavesTheFactoryFolderOfAPersonAlone(t *testing.T) {
 	directory := inTempDirectory(t)
 	want := map[string]string{
-		"manifest.yaml":       "files:\n    prompts/rules.md: sha256:0123\n",
 		"pipelines/ours.yaml": ourPipeline,
 		"prompts/rules.md":    "Our rules.\n",
 	}
@@ -104,10 +101,7 @@ func TestTheNextVersionReachesAPersonWhoRanInitExceptInTheFilesThatTheyReplaced(
 func TestAnUneditedCopyOfAnOlderVersionCountsAsAChangeOfThePerson(t *testing.T) {
 	fakegh.Install(t, "tsune-bot")
 	const older = "The rules of an older version.\n"
-	folder := folderWith(t, map[string]string{
-		"prompts/rules.md": older,
-		"manifest.yaml":    fmt.Sprintf("files:\n    prompts/rules.md: sha256:%x\n", sha256.Sum256([]byte(older))),
-	})
+	folder := folderWith(t, map[string]string{"prompts/rules.md": older})
 	inEffect := "1 file from " + folder + ": replaces prompts/rules.md\n"
 	if got := requireSetup(t, "check"); got != allLoaded+inEffect {
 		t.Errorf("setup check prints %q, want %q", got, allLoaded+inEffect)

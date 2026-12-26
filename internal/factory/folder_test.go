@@ -159,7 +159,6 @@ func TestFilesThatPeopleKeepInTheFolderAreLeftOut(t *testing.T) {
 		"projects/owner/app/skills/README.md":  "# Its skills\n",
 		"automations/README.md":                "# Our automations\n",
 		"automations/.gitkeep":                 "",
-		"manifest.yaml":                        "files: {}\n",
 	})
 	if err := os.Symlink("person@machine.1234", filepath.Join(directory, "prompts", ".#rules.md")); err != nil {
 		t.Fatal(err)

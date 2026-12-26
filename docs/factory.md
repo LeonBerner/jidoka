@@ -232,7 +232,6 @@ Tsune leaves out these names, so you can keep them in the directory:
   overlay. A `README.md` in a skill is a file of the skill
 - at the top: `README` and `LICENSE` with any extension, `CODEOWNERS`, `AGENTS.md` and `CLAUDE.md`, in any
   case
-- at the top: `manifest.yaml`, which `jidoka init` wrote and which nothing reads
 
 ### Files from a repository
 
