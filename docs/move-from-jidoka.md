@@ -22,21 +22,21 @@ does not continue, and Tsune does not resume its workflow.
 The configuration folder holds `config.yaml`, `runner.yaml`, the factory and the state folder. A
 runner on another machine has only `runner.yaml` and the state folder. Do these steps in each one.
 
-1. Rename the state folder:
+1. Rename the state folder, and hide it from git:
 
    ```sh
-   mv .jidoka state
+   mv .jidoka state && echo '*' > state/.gitignore
    ```
 
 2. Run `tsune factory upgrade`. It updates each factory file that you did not edit, and it lists
    each file that you edited.
 3. Replace the old name in the settings, in the factory files that you edited and in `.gitignore`.
    The commands work on Linux and on macOS, and they skip a file that the folder does not have. The
-   first one gives the state folder its new name in the settings.
+   first one gives the state folder its new name in the settings and in the rule of `.gitignore`.
 
    ```sh
-   grep -ls --null -F .jidoka/ config.yaml runner.yaml .gitignore |
-     xargs -0 perl -pi -e 's#\.jidoka/#state/#g'
+   grep -ls --null -F .jidoka config.yaml runner.yaml .gitignore |
+     xargs -0 perl -pi -e 's#^/?\.jidoka(/\*?)?\s*$#/state/\n#; s#\.jidoka/#state/#g'
    grep -rIls --null -i jidoka config.yaml runner.yaml factory .gitignore |
      xargs -0 perl -pi -e 's/jidoka/tsune/g; s/Jidoka/Tsune/g; s/JIDOKA/TSUNE/g'
    ```

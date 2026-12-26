@@ -26,9 +26,16 @@ dependencies in place.
    tsune token create mac-mini --runner
    ```
 
-2. Save the printed token in the file that `token_file` names. Make the file readable only by
+2. In the folder for `runner.yaml` on the machine of the runner, make the state folder. The second
+   command hides everything in it from git:
+
+   ```sh
+   mkdir -m 700 state && echo '*' > state/.gitignore
+   ```
+
+3. Save the printed token in the file that `token_file` names. Make the file readable only by
    the runner's user.
-3. Write `runner.yaml`:
+4. Write `runner.yaml`:
 
    ```yaml
    control_plane: http://10.0.0.5:7331
@@ -41,18 +48,18 @@ dependencies in place.
        hosts: [api.anthropic.com]
    ```
 
-4. Set `GH_TOKEN` to a token for the bot.
-5. If the control plane has no [GitHub App](github-app.md), set `TSUNE_READ_TOKEN` to a second
+5. Set `GH_TOKEN` to a token for the bot.
+6. If the control plane has no [GitHub App](github-app.md), set `TSUNE_READ_TOKEN` to a second
    token that only reads the same repositories. The runs' agents get it in place of `GH_TOKEN`
    ([Which token an agent gets](credentials.md#which-token-an-agent-gets)).
-6. Check the runner:
+7. Check the runner:
 
    ```sh
    tsune runner check --repo owner/name
    ```
 
    The check runs one step that reaches the repository with the runner's token.
-7. Start the runner:
+8. Start the runner:
 
    ```sh
    tsune runner start

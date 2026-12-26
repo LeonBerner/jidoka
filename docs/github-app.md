@@ -42,8 +42,14 @@ has these values before you create the app:
 
 1. On the app's page, under **Private keys**, select **Generate a private key**. Your browser
    downloads a `.pem` file.
-2. Move the key next to `config.yaml`, into `state/`, which git ignores. Make it readable only by
-   the user that runs the control plane:
+2. If the folder `state/` does not exist beside `config.yaml`, make it. The second command hides
+   everything in it from git:
+
+   ```sh
+   mkdir -m 700 state && echo '*' > state/.gitignore
+   ```
+
+3. Move the key into `state/`. Make it readable only by the user that runs the control plane:
 
    ```sh
    mv ~/Downloads/tsune-yourname.*.private-key.pem state/github-app.pem

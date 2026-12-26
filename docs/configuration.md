@@ -9,7 +9,7 @@ error names the key and its line.
 
 1. Run `tsune init [directory]`.
    It writes commented copies of `config.yaml` and `runner.yaml` into the directory, and makes
-   `state/` with a `.gitignore` of its own.
+   `state/`. It adds `/state/` to `.gitignore`, so a clone hides the state before the first command.
 2. To set the address, run `tsune init` with `--listen` and `--public-url`.
    They set `listen` and `public_url` in a `config.yaml` that `init` creates. They leave a
    `config.yaml` that exists alone.
@@ -74,6 +74,11 @@ my-tsune/          a git repository
 Tsune reads a relative path in either file from the file's own directory. By default, Tsune
 writes everything under `state/` beside the configuration: the database, the runner token, the
 [token for the commands](people.md#the-token-for-the-commands-on-this-machine) and the run workspaces.
+
+Each command that writes to `state/` first puts a `.gitignore` with the line `*` in it. If a `state/` folder
+has other files and nothing of Tsune, the command stops and changes nothing there, because the folder is not
+for Tsune. Choose another folder for the configuration. If the folder holds only the state of Tsune, write the
+line `*` in `state/.gitignore`.
 
 A pipeline can inherit from another pipeline with `extends: <pipeline>`. It can set its own
 `harness` and `model`, for the whole pipeline or for one step, and copy no agent or script.

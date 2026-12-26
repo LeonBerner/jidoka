@@ -32,6 +32,8 @@ export function runnerConfigSnippet(origin?: string) {
   ].join("\n");
 }
 
+export const makeStateFolderCommand = "mkdir -m 700 state && echo '*' > state/.gitignore";
+
 export const runnerStartCommand = "tsune runner start";
 
 export function runnerHarnesses(runner: Runner) {

@@ -49,7 +49,7 @@ func writeControlPlaneState(tsuneConfig config.Config, addr net.Addr) (release f
 	if err != nil {
 		return nil, err
 	}
-	if err := prepareStateFor(tsuneConfig.Path(), path); err != nil {
+	if err := prepareStateFor(tsuneConfig.Path(), 0o700, path); err != nil {
 		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	file, err := os.CreateTemp(filepath.Dir(path), "."+controlPlaneStateFile+"-*")

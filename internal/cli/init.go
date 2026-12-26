@@ -27,6 +27,7 @@ import (
 
 const (
 	starterFactory  = "factory"
+	gitignoreEntry  = "/" + config.StateDir + "/"
 	runnerTokenFile = config.StateDir + "/runner.token"
 	localRunnerName = "local"
 )
@@ -127,6 +128,9 @@ func initializeTsune(ctx context.Context, rawDirectory string, initOpts initOpti
 	if err := ensureStateDirectory(filepath.Join(directory, config.StateDir), "", output); err != nil {
 		return err
 	}
+	if err := ignoreStateDirectory(directory, output); err != nil {
+		return err
+	}
 
 	for _, name := range initialFiles {
 		body, err := tsuneexamples.Files.ReadFile(name)
@@ -148,7 +152,7 @@ func initializeTsune(ctx context.Context, rawDirectory string, initOpts initOpti
 		return err
 	}
 	fmt.Fprintf(output, "Tsune configuration is ready in %s\n", directory)
-	fmt.Fprintf(output, "Commit config.yaml, runner.yaml and factory/. %s/ holds the database and tokens and stays out of git.\n", config.StateDir)
+	fmt.Fprintf(output, "Commit config.yaml, runner.yaml, factory/ and .gitignore. %s/ holds the database and tokens and stays out of git.\n", config.StateDir)
 	printInitNextSteps(output, rawDirectory, initOpts)
 	return nil
 }
@@ -269,6 +273,29 @@ func initConfigStepNote(opts initOptions) string {
 	default:
 		return ""
 	}
+}
+
+func ignoreStateDirectory(directory string, output io.Writer) error {
+	path := filepath.Join(directory, gitignoreFile)
+	body, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read %s: %w", gitignoreFile, err)
+	}
+	for _, line := range strings.Split(string(body), "\n") {
+		switch strings.TrimSpace(line) {
+		case gitignoreEntry, strings.TrimPrefix(gitignoreEntry, "/"), strings.Trim(gitignoreEntry, "/"), "/" + config.StateDir:
+			return nil
+		}
+	}
+	if len(body) > 0 && !strings.HasSuffix(string(body), "\n") {
+		body = append(body, '\n')
+	}
+	body = append(body, gitignoreEntry+"\n"...)
+	if err := os.WriteFile(path, body, 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", gitignoreFile, err)
+	}
+	fmt.Fprintf(output, "added %s to %s\n", gitignoreEntry, gitignoreFile)
+	return nil
 }
 
 func installFactory(directory string, output io.Writer) error {

@@ -2,8 +2,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"runtime"
@@ -45,6 +47,9 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			loaded, err := factory.LoadFor(tsuneConfig.Server.Factory, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
 			if err != nil {
 				return fmt.Errorf("load factory:\n%s\nRun tsune factory check to check a fix without starting", factory.WithoutDirectory(err, tsuneConfig.Server.Factory))
+			}
+			if err := refuseForeignState(tsuneConfig.Path()); err != nil {
+				return err
 			}
 			db, err := openDatabaseOf(tsuneConfig)
 			if err != nil {
@@ -184,6 +189,15 @@ func loadRunner(ctx context.Context, options *commandOptions) (agentrunner.Setti
 	if err != nil {
 		return agentrunner.Settings{}, nil, err
 	}
+	mode := fs.FileMode(0o700)
+	if len(runnerConfig.StepUsers) > 0 {
+		mode = 0o711
+	}
+	if err := prepareStateFor(options.configPath, mode, runnerConfig.TokenFile, runnerConfig.DataDirectory); errors.Is(err, errForeignState) {
+		return agentrunner.Settings{}, nil, err
+	} else if err != nil {
+		fmt.Fprintf(options.stderr, "tsune: warning: %s\n", err)
+	}
 	var executor sdk.Executor
 	switch {
 	case runnerConfig.Kubernetes != nil:
@@ -195,10 +209,6 @@ func loadRunner(ctx context.Context, options *commandOptions) (agentrunner.Setti
 	}
 	if err != nil {
 		return runnerConfig, executor, err
-	}
-	// The executor makes the state folder first, because it lets step users pass through.
-	if err := prepareStateFor(options.configPath, runnerConfig.TokenFile, runnerConfig.DataDirectory); err != nil {
-		fmt.Fprintf(options.stderr, "tsune: warning: %s\n", err)
 	}
 	if runnerConfig.Kubernetes == nil {
 		warnAboutAgentToken(options.stderr, os.Getenv)
