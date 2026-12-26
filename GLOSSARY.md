@@ -225,6 +225,11 @@ The control plane decides, and a runner runs steps. Today a person starts each p
 command. A client, such as a command or the web app, reaches the server at its address.
 _Avoid_: node, instance
 
+**Server ID**:
+The random ID that names a server, so that a client can tell the jobs of several servers apart. The
+database of the server keeps it.
+_Avoid_: instance ID, installation ID
+
 **API revision**:
 The number of the API that a client or a server was built with. Each side also knows the oldest
 revision of the other side that it works with.

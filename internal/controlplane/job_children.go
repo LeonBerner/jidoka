@@ -26,6 +26,7 @@ type jobViews struct {
 	insights *insights.Insights
 	identity *identity.Store
 	engine   *engine.Engine
+	serverID string
 }
 
 func (v jobViews) childJobs(ctx context.Context, parentID string) ([]*tsunev1.ChildJob, error) {

@@ -77,6 +77,7 @@ type Server struct {
 	outgoing             *watcher
 	process              string
 	version              string
+	serverID             string
 	log                  io.Writer
 	linearChanged        chan struct{}
 	githubIssuesChanged  chan struct{}
@@ -195,6 +196,10 @@ func New(tsuneConfig config.Config, stores Stores, loaded *factory.Factory, vers
 	if err := loaded.Validate(tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories()); err != nil {
 		return nil, err
 	}
+	serverID, err := stores.Database.ServerID(context.Background())
+	if err != nil {
+		return nil, err
+	}
 	registry, meter := newMeter(tsuneConfig.Telemetry)
 	measured := newCalls(meter)
 	now := &current{}
@@ -214,9 +219,7 @@ func New(tsuneConfig config.Config, stores Stores, loaded *factory.Factory, vers
 		return nil, err
 	}
 	spans = measured.measureExporter(spans)
-	if stores.Database != nil {
-		measurePool(meter, stores.Database.Pool())
-	}
+	measurePool(meter, stores.Database.Pool())
 	jobEngine, err := engine.New(engine.Options{
 		Access:        checker,
 		Store:         store,
@@ -284,6 +287,7 @@ func New(tsuneConfig config.Config, stores Stores, loaded *factory.Factory, vers
 		outgoing:             newWatcher(""),
 		process:              newHolderID(),
 		version:              version,
+		serverID:             serverID,
 		log:                  log,
 		csrf:                 http.NewCrossOriginProtection(),
 		auditLog:             audit,

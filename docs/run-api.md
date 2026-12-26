@@ -53,6 +53,7 @@ job and `created` false.
 {
   "job": {
     "id": "j_cc205867de0efc0e",
+    "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e",
     "title": "Deploy the latest release to staging.",
     "state": "JOB_STATE_QUEUED",
     "repository": "owner/name",
@@ -94,6 +95,7 @@ curl -sS -G "$TSUNE_URL/api/tsune.v1.JobService/ListJobs" \
   "jobs": [
     {
       "id": "j_cc205867de0efc0e",
+      "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e",
       "title": "Deploy the latest release to staging.",
       "state": "JOB_STATE_WAITING",
       "repository": "owner/name",
@@ -140,6 +142,7 @@ curl -sS -G "$TSUNE_URL/api/tsune.v1.JobService/GetJob" \
 {
   "job": {
     "id": "j_cc205867de0efc0e",
+    "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e",
     "title": "Deploy the latest release to staging.",
     "state": "JOB_STATE_PR_READY",
     "repository": "owner/name",
@@ -220,6 +223,7 @@ each line, so the answer says which job a line came from.
     {
       "job": {
         "id": "j_cc205867de0efc0e",
+        "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e",
         "title": "Retry a failed upload",
         "state": "JOB_STATE_DONE",
         "repository": "owner/name",
@@ -395,7 +399,7 @@ curl -sS -X POST "$TSUNE_URL/api/tsune.v1.JobService/ApproveGate" \
 
 <!-- tsune.v1.JobService/ApproveGate response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
 <!-- tsune.v1.JobService/DenyGate request -->
@@ -405,7 +409,7 @@ curl -sS -X POST "$TSUNE_URL/api/tsune.v1.JobService/ApproveGate" \
 
 <!-- tsune.v1.JobService/DenyGate response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
 Both fail with `failed_precondition` when the job is not `JOB_STATE_WAITING`. `ApproveGate` also
@@ -455,7 +459,7 @@ that `sendBackTo` of its gate names in `GetJob`. The next prompt quotes the code
 
 <!-- tsune.v1.JobService/SendBackGate response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Load the config once at startup.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "reviewed"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Load the config once at startup.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "reviewed", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
 A comment on a line that the change does not show fails with `invalid_argument`. The call fails with
@@ -475,7 +479,7 @@ pull request. The `hold` of `GetJob` says why the pull request waits.
 
 <!-- tsune.v1.JobService/MergePullRequest response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Drop the legacy region column.", "state": "JOB_STATE_PR_READY", "repository": "owner/name", "pipeline": "default", "pullRequest": {"number": 42, "state": "PULL_REQUEST_STATE_OPEN", "url": "https://github.com/owner/name/pull/42"}}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Drop the legacy region column.", "state": "JOB_STATE_PR_READY", "repository": "owner/name", "pipeline": "default", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e", "pullRequest": {"number": 42, "state": "PULL_REQUEST_STATE_OPEN", "url": "https://github.com/owner/name/pull/42"}}}
 ```
 
 Tsune merges with its own token, at the head commit that the merge gate judged. The forge's
@@ -504,7 +508,7 @@ job that ended.
 
 <!-- tsune.v1.JobService/CancelJob response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
 ## Run a job again
@@ -530,7 +534,7 @@ job that ended.
 
 <!-- tsune.v1.JobService/RerunJob response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
 ## Fork a job
@@ -563,7 +567,7 @@ checkout ends. `GetJob` then gives it as `startCommit`.
 
 <!-- tsune.v1.JobService/ForkJob response -->
 ```json
-{"job": {"id": "j_7f31b2ad90c4e855", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy", "options": {"harness": "codex", "model": "gpt-5"}, "forkedFrom": "j_cc205867de0efc0e"}, "created": true}
+{"job": {"id": "j_7f31b2ad90c4e855", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e", "options": {"harness": "codex", "model": "gpt-5"}, "forkedFrom": "j_cc205867de0efc0e"}, "created": true}
 ```
 
 `GetJob` compares a job with its forks in `compared`. The list holds the job that it was forked
@@ -590,7 +594,7 @@ The call fails with `invalid_argument` for an empty message or one over 4096 byt
 
 <!-- tsune.v1.JobService/ReplyJob response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
 ## Delete a job
@@ -708,6 +712,13 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | `github`, `linear` | An issue tracker, such as [GitHub Issues](github-issues.md) or [Linear](linear.md) |
 
 ## How it works
+
+### Server ID
+
+`serverId` names the server that a job belongs to, and `GetMe` gives the ID of the server that you
+call. Use it to tell apart the jobs of several servers. The ID is random, and the database keeps it.
+So a database keeps its ID when it moves, and a copy of a database has the same ID. Webhooks and
+outbox events do not carry it.
 
 ### Pull request state
 

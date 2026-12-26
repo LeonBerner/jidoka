@@ -36,7 +36,7 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	mount(tsunev1connect.NewAutomationServiceHandler(automationAPI{current: s.current, callers: s.callers, views: s.jobViews(), store: s.store, identity: s.identity, access: s.access, factoryStore: s.factoryStore, schedule: s.schedule, intake: s.intake, auditLog: s.auditLog}, limit))
 	mount(tsunev1connect.NewPipelineServiceHandler(pipelineAPI{role: role, current: s.current, engine: s.engine, projects: s.projects, reload: s.Reload, log: s.log}, limit))
 	mount(tsunev1connect.NewAgentServiceHandler(agentAPI{current: s.current}, limit))
-	mount(tsunev1connect.NewIdentityServiceHandler(identityAPI{current: s.current, identity: s.identity, auditLog: s.auditLog, auth: s.auth, version: s.version}, limit))
+	mount(tsunev1connect.NewIdentityServiceHandler(identityAPI{current: s.current, identity: s.identity, auditLog: s.auditLog, auth: s.auth, version: s.version, serverID: s.serverID}, limit))
 	mount(tsunev1connect.NewTeamServiceHandler(teamAPI{current: s.current, identity: s.identity, auditLog: s.auditLog, github: s.oauthHTTPClient, githubAPI: s.githubAPIBase}, limit))
 	mount(tsunev1connect.NewTokenServiceHandler(tokenAPI{identity: s.identity, auditLog: s.auditLog, auth: s.auth}, limit))
 	mount(tsunev1connect.NewSetupServiceHandler(setupAPI{connectedProjects: s.projects, reloadMu: &s.reloadMu, callers: s.callers, fleet: s.fleet, intake: s.intake, now: s.now}, limit))
@@ -46,7 +46,7 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 }
 
 func (s *Server) jobViews() jobViews {
-	return jobViews{current: s.current, callers: s.callers, store: s.store, insights: s.insights, identity: s.identity, engine: s.engine}
+	return jobViews{current: s.current, callers: s.callers, store: s.store, insights: s.insights, identity: s.identity, engine: s.engine, serverID: s.serverID}
 }
 
 func (s *Server) jobAPI() jobAPI {
