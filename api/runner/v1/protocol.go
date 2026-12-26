@@ -147,9 +147,15 @@ func (c *Checkpoint) SizeBytes() int {
 	if c == nil {
 		return 0
 	}
-	total := len(c.FailedStep) + len(c.HeadSHA) + len(c.BaseRef) + len(c.BaseSHA) + len(c.Patch) + len(c.Worktree)
+	total := len(c.FailedStep) + len(c.HeadSHA) + len(c.BaseRef) + len(c.BaseSHA) + len(c.Patch) + len(c.Worktree) + len(c.Tree)
 	for name, body := range c.ControlFiles {
 		total += len(name) + len(body)
+	}
+	if c.Start != nil {
+		total += len(c.Start.BaseBranch) + len(c.Start.SHA)
+	}
+	for _, allowed := range c.AllowedSecrets {
+		total += len(allowed)
 	}
 	return total
 }

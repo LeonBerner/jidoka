@@ -9,10 +9,11 @@ import (
 // bearer token, and every message is JSON. docs/runner-protocol.md is its spec.
 const (
 	// ServicePath prefixes every procedure. The control plane serves it
-	// under /api, as it does the public API.
-	ServicePath = "/tsune.runner.v1.RunnerProtocol/"
+	// under /api, as it does the public API. Its number is the revision of
+	// the protocol, so two revisions never exchange a run.
+	ServicePath = "/tsune.runner.v2.RunnerProtocol/"
 	// ReplacedServicePath only answers that the runner is too old.
-	ReplacedServicePath      = ServicePath
+	ReplacedServicePath      = "/tsune.runner.v1.RunnerProtocol/"
 	ReplacedConnectProcedure = ReplacedServicePath + "Connect"
 	// ConnectProcedure is the bidirectional stream: RunnerMessage up,
 	// ControlMessage down. It needs HTTP/2.

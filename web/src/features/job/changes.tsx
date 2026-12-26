@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Code, CodeBlock } from "@/components/ui/code";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { TextLink } from "@/components/ui/text-link";
-import type { PullRequest, Run } from "@/gen/tsune/v1/jobs_pb";
+import type { PullRequest } from "@/gen/tsune/v1/jobs_pb";
 import { RunService } from "@/gen/tsune/v1/runs_pb";
 import { cn, focusRing } from "@/components/class-names";
 import { errorText, useRetry } from "@/api/query";
+import type { RunView } from "@/shared/step-log";
+import { offersPatch } from "./runs";
 import { LogSkeleton } from "./step";
 
 function savePatch(patch: Uint8Array, fileName: string) {
@@ -64,9 +66,11 @@ function Patch({ runId }: { runId: string }) {
   </div>;
 }
 
-export function Changes({ run, pullRequest }: { run: Run; pullRequest?: PullRequest }) {
-  if (run.hasPatch) return <Patch runId={run.id} />;
-  return <p data-changes-none className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">
+export function Changes({ view, pullRequest }: { view: RunView; pullRequest?: PullRequest }) {
+  if (offersPatch(view)) return <Patch runId={view.run.id} />;
+  const note = "max-w-(--size-prose) text-sm text-pretty text-text-secondary";
+  if (view.outcome === "waiting") return <p data-changes-at-gate className={note}>This run waits at a gate. The gate shows its change.</p>;
+  return <p data-changes-none className={note}>
     A run’s change shows here when it couldn’t push it.{" "}
     {pullRequest?.url ? <>What this job pushed is in <TextLink href={pullRequest.url} external>pull request #{pullRequest.number}</TextLink>.</> : "This run kept none."}
   </p>;

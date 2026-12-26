@@ -64,6 +64,10 @@ func toJob(row jobRow, err error) (record.Job, error) {
 	if err != nil {
 		return record.Job{}, err
 	}
+	allowed, err := decodeOptional[[]string](row.PushAllowed, "allowed push")
+	if err != nil {
+		return record.Job{}, err
+	}
 	held, err := decodeOptional[jobs.PushHeld](row.PushHeld, "held push")
 	if err != nil {
 		return record.Job{}, err
@@ -153,6 +157,7 @@ func toJob(row jobRow, err error) (record.Job, error) {
 			AwaitsMerge:         row.AwaitsMerge,
 			SentMerge:           sent,
 			PushAllowedBy:       row.PushAllowedBy,
+			PushAllowed:         optionalList(allowed),
 			Spent:               runs.Spend{Tokens: row.SpentTokens, USD: row.SpentUsd},
 			Budget:              budget,
 			OverBudget:          over,
@@ -214,6 +219,13 @@ func encodeOptional[T any](value *T) (string, error) {
 	return string(body), err
 }
 
+func optionalList(list *[]string) []string {
+	if list == nil {
+		return nil
+	}
+	return *list
+}
+
 func decodeOptional[T any](body, what string) (*T, error) {
 	if body == "" {
 		return nil, nil
@@ -229,6 +241,12 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 	held, err := encodeOptional(job.PushHeld)
 	if err != nil {
 		return err
+	}
+	var allowed string
+	if len(job.PushAllowed) > 0 {
+		if allowed, err = encodeOptional(&job.PushAllowed); err != nil {
+			return err
+		}
 	}
 	limit, err := encodeOptional(job.UsageLimit)
 	if err != nil {
@@ -311,6 +329,7 @@ func saveJob(ctx context.Context, q queries, id string, job jobs.Job) error {
 		AwaitsMerge:         job.AwaitsMerge,
 		SentMerge:           sent,
 		PushAllowedBy:       job.PushAllowedBy,
+		PushAllowed:         allowed,
 		SpentTokens:         job.Spent.Tokens,
 		SpentUsd:            job.Spent.USD,
 		Budget:              budget,

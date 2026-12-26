@@ -2,6 +2,7 @@ package runner
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -12,9 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-
-	"github.com/LeonBerner/tsune/internal/forge"
-	"github.com/LeonBerner/tsune/internal/forgeauth"
 )
 
 // Steps can write anything into the workspace's .git, so a setting there must
@@ -169,24 +167,25 @@ func configEnv(config [][2]string) []string {
 	return env
 }
 
-func (g workspaceGit) tempDir() string {
+func (g workspaceGit) variable(name string) string {
 	for _, entry := range slices.Backward(g.env) {
-		if value, ok := strings.CutPrefix(entry, "TMPDIR="); ok && value != "" {
+		if value, ok := strings.CutPrefix(entry, name+"="); ok && value != "" {
 			return value
 		}
 	}
-	return os.TempDir()
+	return ""
+}
+
+func (g workspaceGit) tempDir() string {
+	return cmp.Or(g.variable("TMPDIR"), os.TempDir())
+}
+
+func (g workspaceGit) hasFilters() bool {
+	return slices.ContainsFunc(g.config, func(setting [2]string) bool { return strings.HasPrefix(strings.ToLower(setting[0]), "filter.") })
 }
 
 func (g workspaceGit) withEnv(extra ...string) workspaceGit {
 	g.env = append(slices.Clone(g.env), extra...)
-	return g
-}
-
-// The helper comes after every override, so git sends the step's forge token
-// over https to repo's own host and path and nowhere else.
-func (g workspaceGit) withForge(repo forge.RepoRef) workspaceGit {
-	g.config = slices.Concat(g.config, forgeauth.GitSettings(repo))
 	return g
 }
 
@@ -225,6 +224,13 @@ func (g workspaceGit) outputLimited(ctx context.Context, limit int, args ...stri
 
 func (g workspaceGit) run(ctx context.Context, input []byte, args ...string) error {
 	return g.runCommand(ctx, input, nil, args...)
+}
+
+func (g workspaceGit) withPaths(ctx context.Context, paths []string, args ...string) error {
+	if len(paths) == 0 {
+		return nil
+	}
+	return g.run(ctx, joinPaths(paths), args...)
 }
 
 func (g workspaceGit) exitCode(ctx context.Context, args ...string) (int, string, error) {

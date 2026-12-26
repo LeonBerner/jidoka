@@ -29,6 +29,9 @@ func (c LineComment) String() string {
 	} else {
 		where += ", in commit " + c.Commit[:min(len(c.Commit), 12)]
 	}
+	if c.Parent != "" {
+		where += " against its parent " + c.Parent[:min(len(c.Parent), 12)]
+	}
 	return fmt.Sprintf("%s:\n> %s\n%s", where, c.Code, c.Body)
 }
 

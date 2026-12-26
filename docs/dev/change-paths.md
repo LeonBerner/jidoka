@@ -248,5 +248,8 @@ The check does not cover these:
   change that breaks `CreateReadToken`, an older command fails and does not say which side to update.
   Name this in the pull request, because a person must update both sides together.
 - **The web app.** It comes with its server.
-- **The runner protocol.** It has no revision, because
-  [the control plane and its runners ship together](../runner-protocol.md).
+- **The runner protocol.** [The control plane, its runners and the runner images ship
+  together](../runner-protocol.md). A mix of an old and a new one can be unsafe or lose work. For such a
+  change, raise the number in `ServicePath`, and put the old path in `ReplacedServicePath`. A runner
+  image uses no such path. So also rename the key of `RunRequest.Steps`, and then an older image runs no
+  step.

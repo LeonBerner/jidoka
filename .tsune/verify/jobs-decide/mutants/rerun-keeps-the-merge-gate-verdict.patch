@@ -12,4 +12,4 @@ diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
 +	next := job.newTurn().resume(e.FromStep, e.CheckpointRun)
  	next.FixingCheck = nil
  	if e.AllowHeldPush {
- 		next.PushAllowedBy = e.By
+ 		next.PushAllowedBy, next.PushAllowed = e.By, job.PushHeld.Findings

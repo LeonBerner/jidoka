@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 	"github.com/LeonBerner/tsune/internal/jobs"
 	"github.com/LeonBerner/tsune/internal/jobs/record"
 	"github.com/LeonBerner/tsune/internal/orchestrator"
@@ -63,19 +64,28 @@ func (p PersonActions) Deny(ctx context.Context, id, by string, actsFor jobs.Act
 	return denied, answer.explain(err)
 }
 
-// GateChange is the change that a gate shows, and the run that made it.
-func (p PersonActions) GateChange(ctx context.Context, job record.Job) (string, contract.Change, error) {
+// GateChange is what a gate shows, and the run that made it.
+type GateChange struct {
+	Run string
+	contract.Change
+	// Start is nil when the work starts at the tip of its base branch.
+	Start *runnerv1.WorkStart
+	// NoRepository means that the workspace has no Git repository, so the change is unknown.
+	NoRepository bool
+}
+
+func (p PersonActions) GateChange(ctx context.Context, job record.Job) (GateChange, error) {
 	if job.State != jobs.Waiting {
-		return "", contract.Change{}, jobs.ErrNotWaiting
+		return GateChange{}, jobs.ErrNotWaiting
 	}
 	run, checkpoint, err := p.Jobs.LatestCheckpoint(ctx, job.ID)
 	if errors.Is(err, jobs.ErrNoCheckpoint) {
-		return "", contract.Change{}, &RefusedError{Because: StateForbids, err: err}
+		return GateChange{}, &RefusedError{Because: StateForbids, err: jobs.ErrNoGateChange}
 	}
 	if err != nil {
-		return "", contract.Change{}, err
+		return GateChange{}, err
 	}
-	return run, contract.ReadCheckpoint(checkpoint), nil
+	return GateChange{Run: run, Change: contract.ReadCheckpoint(checkpoint), Start: checkpoint.Start, NoRepository: checkpoint.HeadSHA == ""}, nil
 }
 
 func (p PersonActions) GateTriggers(ctx context.Context, job record.Job) ([]GateTrigger, error) {
@@ -127,7 +137,7 @@ func (p PersonActions) SendBack(ctx context.Context, id, by string, actsFor jobs
 	case len(back.Comments) > 0 && back.Run == "":
 		return invalid("comments need the run_id of the change that they are about")
 	}
-	run, change, err := p.GateChange(ctx, job)
+	change, err := p.GateChange(ctx, job)
 	if err != nil {
 		return record.Job{}, err
 	}
@@ -135,12 +145,12 @@ func (p PersonActions) SendBack(ctx context.Context, id, by string, actsFor jobs
 	if toStep == "" {
 		return record.Job{}, errNoSendBack(job)
 	}
-	if back.Run != "" && back.Run != run {
+	if back.Run != "" && back.Run != change.Run {
 		return record.Job{}, errChangeRead
 	}
-	signal := orchestrator.SendBackGate{By: by, ActsFor: actsFor, Message: message, CheckpointRun: run}
+	signal := orchestrator.SendBackGate{By: by, ActsFor: actsFor, Message: message, CheckpointRun: change.Run}
 	for _, comment := range back.Comments {
-		quoted, err := quoteLine(change, comment)
+		quoted, err := quoteLine(change.Change, comment)
 		if err != nil {
 			return invalid("%w", err)
 		}
@@ -162,6 +172,21 @@ var (
 	errMovedOn    = refused(StateForbids, "the job moved on while Tsune handled your request; read the job again")
 )
 
+// commentedFiles never guesses the parent, because each has line numbers of its own.
+func commentedFiles(commit contract.CommitChange, parent string) ([]contract.FileChange, error) {
+	if len(commit.Parents) == 0 && parent == "" {
+		return commit.Files, nil
+	}
+	at := slices.IndexFunc(commit.Parents, func(against contract.ParentChange) bool { return against.SHA == parent })
+	switch {
+	case at >= 0:
+		return commit.Parents[at].Files, nil
+	case parent == "":
+		return nil, fmt.Errorf("commit %s is a merge, so a comment names the parent whose change it is about", commit.SHA)
+	}
+	return nil, fmt.Errorf("the change does not show commit %s against a parent %q", commit.SHA, parent)
+}
+
 func quoteLine(change contract.Change, about jobs.LineComment) (jobs.LineComment, error) {
 	about.Body = strings.TrimSpace(about.Body)
 	switch {
@@ -171,12 +196,18 @@ func quoteLine(change contract.Change, about jobs.LineComment) (jobs.LineComment
 		return about, fmt.Errorf("the comment on %s line %d is over %d bytes", about.Path, about.Line, maxMessageBytes)
 	}
 	files := change.Uncommitted
+	if about.Commit == "" && about.Parent != "" {
+		return about, fmt.Errorf("a comment that names the parent %q needs its commit too", about.Parent)
+	}
 	if about.Commit != "" {
 		at := slices.IndexFunc(change.Commits, func(commit contract.CommitChange) bool { return commit.SHA == about.Commit })
 		if at < 0 {
 			return about, fmt.Errorf("the change has no commit %q", about.Commit)
 		}
-		files = change.Commits[at].Files
+		var err error
+		if files, err = commentedFiles(change.Commits[at], about.Parent); err != nil {
+			return about, err
+		}
 	}
 	for _, file := range files {
 		if strings.ToValidUTF8(file.Path, "\uFFFD") != about.Path {

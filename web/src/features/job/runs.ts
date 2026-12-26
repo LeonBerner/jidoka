@@ -60,6 +60,11 @@ export function runLabel({ mergeGate, number }: RunView): string {
   return mergeGate ? "Merge gate run" : `Run ${number}`;
 }
 
+// Tsune checks only the change that the gate shows, and never the patch that a step wrote.
+export function offersPatch({ run, outcome }: RunView): boolean {
+  return run.hasPatch && outcome !== "waiting";
+}
+
 export type Ending = { words: string; step?: string };
 
 export function runEnding({ run, outcome, gate }: RunView): Ending {

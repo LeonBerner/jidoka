@@ -176,7 +176,7 @@ func (c Connector) runJob(ctx context.Context, name string, request podRequest, 
 		return result, err
 	}
 	events.sync(ctx)
-	return result, nil
+	return runner.FromImage(request.RunRequest, result), nil
 }
 
 // Activity is a display aid, so a copy failure never stops or fails the run.

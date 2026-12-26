@@ -187,7 +187,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 			return illegal(ErrStale)
 		}
 		if event.CheckpointRun == "" {
-			return illegal(ErrNoCheckpoint)
+			return illegal(ErrNoGateChange)
 		}
 		next := job.newTurn().decideGate(event.By, now, Approved, event.Reason).resume(event.NextStep, event.CheckpointRun)
 		next.Gate.Head = event.Head
@@ -212,7 +212,7 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 			return illegal(ErrNotWaiting)
 		}
 		if event.CheckpointRun == "" {
-			return illegal(ErrNoCheckpoint)
+			return illegal(ErrNoGateChange)
 		}
 		next := job.newTurn().decideGate(event.By, now, SentBack, event.Message).resume(event.ToStep, event.CheckpointRun)
 		next.State = Working
@@ -657,7 +657,7 @@ func runAgain(job Job, e RunAgain, now time.Time) Job {
 	next := job.newTurn().mergeGate(nil).resume(e.FromStep, e.CheckpointRun)
 	next.FixingCheck = nil
 	if e.AllowHeldPush {
-		next.PushAllowedBy = e.By
+		next.PushAllowedBy, next.PushAllowed = e.By, job.PushHeld.Findings
 	}
 	if e.ActsFor != "" {
 		next.ActsFor = e.ActsFor

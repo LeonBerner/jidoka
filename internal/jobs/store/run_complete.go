@@ -100,24 +100,11 @@ func finishRun(ctx context.Context, tx transaction, c record.Completion, now tim
 		}
 	}
 	if checkpoint := c.Checkpoint; checkpoint != nil {
-		controlJSON := ""
-		if len(checkpoint.ControlFiles) > 0 {
-			body, err := json.Marshal(checkpoint.ControlFiles)
-			if err != nil {
-				return err
-			}
-			controlJSON = string(body)
+		params, err := checkpointParams(c.RunID, checkpoint)
+		if err != nil {
+			return err
 		}
-		if err = tx.InsertCheckpoint(ctx, sqlitedb.InsertCheckpointParams{
-			Run:          c.RunID,
-			FailedStep:   checkpoint.FailedStep,
-			HeadSha:      checkpoint.HeadSHA,
-			BaseRef:      checkpoint.BaseRef,
-			BaseSha:      checkpoint.BaseSHA,
-			Patch:        checkpoint.Patch,
-			Worktree:     checkpoint.Worktree,
-			ControlFiles: controlJSON,
-		}); err != nil {
+		if err = tx.InsertCheckpoint(ctx, params); err != nil {
 			return err
 		}
 	}

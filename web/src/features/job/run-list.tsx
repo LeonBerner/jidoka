@@ -9,7 +9,7 @@ import { useHarnesses } from "@/shared/harnesses";
 import { contextTitle, noStepsNote, runContext, runDuration, runSpend, shortSha, spendTitle } from "./run-words";
 import { type RunOutcome, type RunView, type StepView } from "@/shared/step-log";
 import { latestAction } from "./transcript-entries";
-import { runEnding, runLabel, type Ending, type RunEntry, type Selection } from "./runs";
+import { offersPatch, runEnding, runLabel, type Ending, type RunEntry, type Selection } from "./runs";
 import { runAndon, stepAndon, stepStatusText, stepTone } from "@/components/job-states";
 
 const tones: Partial<Record<RunOutcome, string>> = {
@@ -111,7 +111,7 @@ function OpenRun({ view, replies = [], selection, now, queued, loaded, onPick, o
         <Code className="shrink-0 font-medium">{current.name}</Code>
         <span className="min-w-0 truncate font-mono text-text-secondary">{latestAction(current.output) || "Working"}</span>
       </p>}
-      {run.hasPatch && <p data-run-patch className="text-xs text-text-secondary">
+      {offersPatch(view) && <p data-run-patch className="text-xs text-text-secondary">
         It couldn’t push its work. <button type="button" onClick={() => onChanges(run.id)} className={cn("rounded-inner text-text-primary underline underline-offset-2", focusRing)}>See its change</button>
       </p>}
     </header>

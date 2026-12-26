@@ -114,6 +114,8 @@ func ContainerEnvironment(home string) []string {
 	}
 }
 
+const otherImage = "the runner and its image have different versions of Tsune, so the image cannot run the steps. Use the runner image of the same release as the runner"
+
 func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, runtime string) runnerv1.Completion {
 	var tokens Tokens
 	if request.Repository != "" {
@@ -158,7 +160,19 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 	if os.Getpid() == 1 {
 		workspace.EndStrays = endStrays
 	}
+	if len(request.Steps) == 0 {
+		return Ended(ctx, errors.New(otherImage))
+	}
 	return RunSteps(ctx, request, workspace, runtime)
+}
+
+// FromImage explains the answer of an image with an older Tsune, which finds no
+// steps in a request.
+func FromImage(request runnerv1.RunRequest, result runnerv1.Completion) runnerv1.Completion {
+	if result.Error == noSteps && len(request.Steps) > 0 {
+		result.Error = otherImage
+	}
+	return result
 }
 
 // FirstProcess checks that the runner is the first process of its container,
@@ -214,9 +228,4 @@ func insideEnvironment(environ []string) []string {
 		kept = append(kept, entry)
 	}
 	return kept
-}
-
-// FromImage changes nothing yet.
-func FromImage(_ runnerv1.RunRequest, result runnerv1.Completion) runnerv1.Completion {
-	return result
 }

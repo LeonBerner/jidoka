@@ -311,7 +311,8 @@ page then has all of it.
 ## Apply a saved patch
 
 A run that could not push its change saves it as a patch, and the run has `hasPatch`.
-`tsune.v1.RunService/GetRunPatch` returns the patch, ready for `git am`.
+`tsune.v1.RunService/GetRunPatch` returns the patch, ready for `git am`. A step wrote this patch, and
+Tsune does not check it. To see what a person approves at a gate, read `GetGateChange`.
 
 <!-- tsune.v1.RunService/GetRunPatch request -->
 ```json
@@ -440,6 +441,19 @@ gate of another run than `runId`. A decision that fails changes nothing. `Approv
 `commits` has the files of each commit, and `uncommitted` has the files not committed. Each line of
 a hunk starts with its mark in the diff: a space, `+` or `-`.
 
+- A commit that changes no file has no `files`.
+- A merge has `parents` in place of `files`. Each has the `sha` of a parent, and the files that the merge
+  changes against it. When the parent is a commit of the base branch, as the `checkout` step found it,
+  `baseBranch` has the name of that branch.
+- `start` is there only when the work does not start from the tip of the base branch. It has the
+  `baseBranch`, the `sha` where the work starts, and how many commits it is `behind`. A shallow
+  clone can have too little history to count them, and then there is no `behind`. Without a `sha`, the
+  work has no history in common with that branch.
+- `noRepository` is `true` when the workspace has no Git repository. The response then has no `commits` and
+  no `uncommitted`, also when the job wrote files.
+
+[What a gate shows](gates.md#what-a-gate-shows) says how to read them.
+
 <!-- tsune.v1.JobService/GetGateChange request -->
 ```json
 {"jobId": "j_cc205867de0efc0e"}
@@ -462,6 +476,7 @@ that `sendBackTo` of its gate names in `GetJob`. The next prompt quotes the code
 
 - `runId` is the `runId` of the change that you read. Comments need it.
 - `commit` is the `sha` of the commit that shows the line. Leave it out for a file not committed.
+- `parent` is the `sha` of the parent whose files show the line. Only a merge needs it.
 - `line` is a number after the change. For a removed line, set `side` to `DIFF_SIDE_OLD` and give
   the number before the change.
 - A message or a comment can hold at most 4096 bytes. One call takes at most 50 comments.
@@ -543,7 +558,8 @@ forge too. The cancel leaves it there, so the forge can still merge it.
   starts in the workspace that the run saved when it failed, and the failed run has
   `hasCheckpoint`. The step must come after `checkout`, and not after the step that failed.
   If the step that failed is no longer in the pipeline, use a full rerun.
-  A run saves no checkpoint when its change is over 4 MiB or adds what looks like a secret.
+  A run saves no checkpoint when its change is over 4 MiB, adds what looks like a secret or
+  [cannot be restored](gates.md#when-a-job-fails-at-a-gate).
 - **With a held push.** A job whose push the [push guard](push-guard.md) held has a
   `heldPush`, with the `step` and its `findings`. Send that step as `fromStep` and set
   `allowHeldPush`. The run then pushes the change, and the job records who allowed it.

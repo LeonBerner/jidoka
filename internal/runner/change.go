@@ -21,7 +21,7 @@ func captureChange(workspace Workspace, baseBranch, baseSHA string) *runnerv1.Ch
 	}
 	base := baseSHA
 	if base == "" {
-		found, err := resolveCheckpointBase(ctx, git, "", baseBranch)
+		found, err := resolveCheckpointBase(ctx, git, baseBranch)
 		if err != nil || found == "" {
 			return nil
 		}

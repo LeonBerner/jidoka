@@ -105,7 +105,7 @@ person meant it to steer.
 If the push guard held a run's push, the run fails its job at once. The failure says what the
 guard held. The job gets no retry, unless a waiting reply runs the job again. Only a person who
 runs the job again from the step that held the push lets the push through (`Job.PushAllowedBy`).
-That holds only for that run and its retries.
+The job keeps what that person saw (`Job.PushAllowed`). Both hold only for that run and its retries.
 
 Harm if broken: a change that a person never saw reaches the forge. Or the job burns its retries
 on a push that the guard holds each time.

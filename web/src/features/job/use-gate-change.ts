@@ -2,6 +2,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { JobService } from "@/gen/tsune/v1/jobs_pb";
+import { refusedByState } from "@/api/client";
 import { errorText, keyOf } from "@/api/query";
 
 // A change of another run than the gate's means that the gate or the change is old, so both are read again.
@@ -20,5 +21,5 @@ export function useGateChange(jobId: string, runId: string) {
     return () => { current = false; };
   }, [refetch, mismatch]);
   const failed = errorText(error) || (mismatch && mismatch === readAgain ? "The change of this gate did not load." : "");
-  return { change: otherRun ? undefined : data, failed, refetch };
+  return { change: otherRun ? undefined : data, failed, refused: refusedByState(error), refetch };
 }

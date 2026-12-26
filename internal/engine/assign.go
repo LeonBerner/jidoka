@@ -236,6 +236,7 @@ func (e *Engine) runRequest(ctx context.Context, claim record.Claim, claimed res
 		Checkpoint:     checkpoint,
 		PushGuard:      &guard,
 		PushAllowedBy:  claim.Job.PushAllowedBy,
+		PushAllowed:    claim.Job.PushAllowed,
 		Warm:           warm,
 		Prices:         cfg.factory.Prices,
 		Budget:         contract.Left(budget, contract.Spend(claim.Job.Spent)),

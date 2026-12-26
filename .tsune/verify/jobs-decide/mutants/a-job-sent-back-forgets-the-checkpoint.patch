@@ -6,7 +6,7 @@ diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
 +++ b/internal/jobs/decide.go
 @@ -208,7 +208,7 @@
  		if event.CheckpointRun == "" {
- 			return illegal(ErrNoCheckpoint)
+ 			return illegal(ErrNoGateChange)
  		}
 -		next := job.newTurn().decideGate(event.By, now, SentBack, event.Message).resume(event.ToStep, event.CheckpointRun)
 +		next := job.newTurn().decideGate(event.By, now, SentBack, event.Message).resume(event.ToStep, "")

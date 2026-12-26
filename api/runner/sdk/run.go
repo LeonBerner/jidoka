@@ -17,6 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"connectrpc.com/connect"
+
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
@@ -171,6 +173,9 @@ func (d *daemon) serveSlot(ctx context.Context) {
 		}
 		if err == nil && d.rejected.Swap(false) {
 			fmt.Fprintf(d.log, "tsune: the control plane at %s accepted this runner's token again.\n", d.client.base)
+		}
+		if connect.CodeOf(err) == connect.CodeUnimplemented {
+			err = fmt.Errorf("the control plane at %s does not speak this runner's version of the runner protocol. Use the same version of Tsune for both: %w", d.client.base, err)
 		}
 		if err != nil {
 			if ctx.Err() == nil {

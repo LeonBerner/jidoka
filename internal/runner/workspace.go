@@ -23,6 +23,7 @@ import (
 	"github.com/LeonBerner/tsune/internal/forge"
 	"github.com/LeonBerner/tsune/internal/forgeauth"
 	"github.com/LeonBerner/tsune/internal/platform/mask"
+	"github.com/LeonBerner/tsune/internal/ship"
 	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
@@ -175,15 +176,19 @@ func RemoveAll(path string) error {
 		return nil
 	}
 	if root, err := os.OpenRoot(path); err == nil {
-		_ = fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
-			if err == nil && entry.IsDir() {
-				_ = root.Chmod(name, 0o700)
-			}
-			return nil
-		})
+		makeWritable(root)
 		_ = root.Close()
 	}
 	return os.RemoveAll(path)
+}
+
+func makeWritable(root *os.Root) {
+	_ = fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err == nil && entry.IsDir() {
+			_ = root.Chmod(name, 0o700)
+		}
+		return nil
+	})
 }
 
 func writeFiles(control string, files map[string]string) error {
@@ -464,6 +469,25 @@ func (w Workspace) secretValues() []string {
 		}
 	}
 	return values
+}
+
+// namedSecrets gives each secret the name that the push guard gives it. The guard
+// does not know the other ones, so no person can allow them.
+func (w Workspace) namedSecrets(atStart []string) []ship.Secret {
+	var named []ship.Secret
+	for _, name := range w.SecretNames {
+		for _, entry := range w.Environment {
+			if value, ok := strings.CutPrefix(entry, name+"="); ok && value != "" {
+				named = append(named, ship.Secret{Name: name, Value: value})
+			}
+		}
+	}
+	for _, value := range slices.Concat(atStart, w.secretValues()) {
+		if !slices.ContainsFunc(named, func(secret ship.Secret) bool { return secret.Value == value }) {
+			named = append(named, ship.Secret{Name: "a secret of this run", Value: value})
+		}
+	}
+	return named
 }
 
 func maskResult(result *runnerv1.Completion, secrets []string) {

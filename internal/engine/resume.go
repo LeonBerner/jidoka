@@ -60,7 +60,7 @@ func (j judgedJob) stepAfterGate() (string, error) {
 	case gate+1 >= len(pipeline.Steps):
 		return "", unresumable("gate step %q has no following step in pipeline %q; cancel this job instead", step, job.Agent)
 	case j.run == "":
-		return "", jobs.ErrNoCheckpoint
+		return "", jobs.ErrNoGateChange
 	}
 	return pipeline.Steps[gate+1].Name, nil
 }
@@ -74,7 +74,7 @@ func (j judgedJob) stepToSendBack() (string, error) {
 		return "", errNoSendBack(j.job)
 	}
 	if j.run == "" {
-		return "", jobs.ErrNoCheckpoint
+		return "", jobs.ErrNoGateChange
 	}
 	return step, nil
 }

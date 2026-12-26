@@ -105,7 +105,7 @@ export function StepPanel({ view, step, tab, onTab, now, loaded, error, onRetry,
       {output("log")}
       {agent && output("transcript")}
       <TabsContent value="changes">
-        <Changes run={view.run} pullRequest={pullRequest} />
+        <Changes view={view} pullRequest={pullRequest} />
       </TabsContent>
       {route && <TabsContent value="route">
         <Route route={route} run={label} />

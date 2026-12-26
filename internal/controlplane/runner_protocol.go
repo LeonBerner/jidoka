@@ -30,7 +30,16 @@ const (
 
 var errNotYours = errors.New("belongs to another runner")
 
+var errOlderRunner = errors.New("this runner is older than the control plane, so it gets no runs. Update Tsune on the host of the runner to the version of the control plane")
+
 func (s *Server) mountRunnerProtocol(mux *http.ServeMux) {
+	mux.Handle("/api"+runnerv1.ReplacedServicePath, s.requireRunner(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeConnectError(w, http.StatusPreconditionFailed, errOlderRunner)
+	})))
+	// A stream client reads the reason only from an answer in the form of a stream.
+	mux.Handle("/api"+runnerv1.ReplacedConnectProcedure, s.requireRunner(connect.NewBidiStreamHandler(runnerv1.ReplacedConnectProcedure, func(context.Context, *connect.BidiStream[runnerv1.RunnerMessage, runnerv1.ControlMessage]) error {
+		return connect.NewError(connect.CodeFailedPrecondition, errOlderRunner)
+	}, connect.WithCodec(runnerv1.Codec{}))))
 	options := []connect.HandlerOption{connect.WithCodec(runnerv1.Codec{}), connect.WithReadMaxBytes(maxRunnerMessageBytes), s.hideInternalErrors(), callCodes()}
 	mount := func(procedure string, handler http.Handler) {
 		mux.Handle("/api"+procedure, http.StripPrefix("/api", s.requireRunner(handler)))

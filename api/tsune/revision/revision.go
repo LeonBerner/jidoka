@@ -20,6 +20,7 @@ var changes = [...]string{
 	6: "A gate names its run, and approve and deny can name the run that the person read.",
 	7: "ListJobs finds jobs by the start of the ID.",
 	8: "ListJobs has a view for the inbox.",
+	9: "The change at a gate has the parents of a merge, where the work starts, and whether there is a repository.",
 }
 
 const (

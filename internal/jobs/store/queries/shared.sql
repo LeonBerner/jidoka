@@ -14,7 +14,7 @@ UPDATE jobs SET state = sqlc.arg(state), pr_number = sqlc.arg(pr_number), previo
   gate_waiting_since = sqlc.arg(gate_waiting_since), gate_timeout_at = sqlc.arg(gate_timeout_at), gate_decided_by = sqlc.arg(gate_decided_by),
   gate_decided_at = sqlc.arg(gate_decided_at), gate_decision = sqlc.arg(gate_decision), gate_reason = sqlc.arg(gate_reason), gate_head = sqlc.arg(gate_head),
   remaining_timeout_ms = sqlc.arg(remaining_timeout_ms), resume_from_step = sqlc.arg(resume_from_step), resume_checkpoint_run = sqlc.arg(resume_checkpoint_run), merge_gate_head = sqlc.arg(merge_gate_head),
-  push_held = sqlc.arg(push_held), push_allowed_by = sqlc.arg(push_allowed_by), fixing_check = sqlc.arg(fixing_check), awaits_merge = sqlc.arg(awaits_merge), sent_merge = sqlc.arg(sent_merge),
+  push_held = sqlc.arg(push_held), push_allowed_by = sqlc.arg(push_allowed_by), push_allowed = sqlc.arg(push_allowed), fixing_check = sqlc.arg(fixing_check), awaits_merge = sqlc.arg(awaits_merge), sent_merge = sqlc.arg(sent_merge),
   spent_tokens = sqlc.arg(spent_tokens), spent_usd = sqlc.arg(spent_usd), budget = sqlc.arg(budget), over_budget = sqlc.arg(over_budget),
   holds_place = sqlc.arg(holds_place), replied = sqlc.arg(replied), acts_for = sqlc.arg(acts_for), updated_at = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id);

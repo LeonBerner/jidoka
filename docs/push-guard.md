@@ -21,6 +21,12 @@ job's log and the audit log (`job.push_allowed`) keep who allowed it. The allowa
 run's push only. A later run, such as one of [PR Steward](pr-steward.md)'s, is checked against the
 whole change again.
 
+A later [gate](gates.md) does not stop at a secret that you allowed. This is true only for a secret that
+you saw in the findings: the same kind of secret, in the same file or commit message. If the change has more
+secrets of that kind there than the findings name, the gate stops the job. The page shows at most 20
+findings, so a secret after those also stops it. After a rebase or an amend, a secret in a commit message
+stops the gate again. A secret in a path always stops it, because no finding names it.
+
 ## Change the push guard
 
 A pipeline changes the push guard's rules in its `push_guard:` block.
