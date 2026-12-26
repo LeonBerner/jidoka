@@ -20,6 +20,7 @@ import (
 
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/terminaltest"
 )
 
 const (
@@ -259,7 +260,7 @@ type terminalSize struct{ columns, rows uint16 }
 
 func runOnTerminal(t *testing.T, size terminalSize, args ...string) (code int, seen string) {
 	t.Helper()
-	screen, terminal := openTerminal(t)
+	screen, terminal := terminaltest.Open(t)
 	// Fd makes the file block, and on macOS a file that does not block loses its output at the close.
 	setTerminalSize(t, terminal.Fd(), size)
 	read := make(chan string)

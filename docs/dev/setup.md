@@ -114,6 +114,7 @@ a package that needs a database, `git` or a server.
   egress proxy makes. Give these an address of their own.
 - A test must not use the login that a person has in the real `gh`. In `internal/cli` and `internal/e2e`, the
   `TestMain` calls `fakegh.Refuse`, so a test that forgets `fakegh.Install` fails.
+- `internal/terminaltest` is the terminal for a test of a command that asks a person a question.
 - The sandbox tests fail or skip inside another sandbox. Run them outside one.
 
 | Variable | Use |

@@ -431,7 +431,7 @@ func TestStartStopsWhenItCannotKnowItsAccount(t *testing.T) {
 		asks    bool
 	}{
 		"no token": {func(t *testing.T, _ string, _ *fakegh.GitHub) { t.Setenv("GH_TOKEN", " ") },
-			[]string{"GH_TOKEN=$(gh auth token) tsune start", "github.handle"}, false},
+			[]string{"GH_TOKEN", sayYes, "github.handle"}, false},
 		"a token that GitHub refuses": {func(_ *testing.T, _ string, github *fakegh.GitHub) { github.Fail("gh: Bad credentials (HTTP 401)") },
 			[]string{"GH_TOKEN", "Bad credentials", "github.handle"}, true},
 		"a GitHub App, which is another account than the token": {func(t *testing.T, folder string, _ *fakegh.GitHub) {
