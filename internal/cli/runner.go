@@ -33,7 +33,7 @@ import (
 )
 
 func newStartCommand(options *commandOptions) *cobra.Command {
-	var roleName string
+	var roleName, tokenFile string
 	start := &cobra.Command{
 		Use:   "start",
 		Short: "Start the Tsune control plane",
@@ -46,6 +46,11 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			tsuneConfig, err := loadConfig(options)
 			if err != nil {
 				return err
+			}
+			if command.Flags().Changed(tokenFileFlag) {
+				if tokenFile, err = checkTokenFile(tsuneConfig, tokenFile); err != nil {
+					return err
+				}
 			}
 			folder := tsuneConfig.Server.FactoryFolder()
 			loaded, err := factory.LoadFor(folder, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
@@ -99,7 +104,12 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 				fmt.Fprintf(log, "tsune: warning: %s\n", warning)
 			}
 			var commandsToken string
-			if !dsn.IsPostgres(tsuneConfig.Server.Database) {
+			if tokenFile != "" {
+				named := namedTokenFile{people: people, path: tokenFile, configPath: tsuneConfig.Path(), flag: configFlag(options.configPath), role: role, log: log}
+				if err := named.ensure(command.Context()); err != nil {
+					return err
+				}
+			} else if !dsn.IsPostgres(tsuneConfig.Server.Database) {
 				if commandsToken, err = ensureCommandsToken(command.Context(), people, tsuneConfig.Path(), log); err != nil {
 					fmt.Fprintf(log, "tsune: warning: the commands on this machine have no token: %s\n", err)
 				}
@@ -147,6 +157,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 		},
 	}
 	start.Flags().StringVar(&roleName, "role", controlplane.RoleAll.String(), "the part of the control plane to run: "+controlplane.Roles()+". A role other than all needs PostgreSQL")
+	start.Flags().StringVar(&tokenFile, tokenFileFlag, "", "with PostgreSQL, the file for the token of the commands on this machine")
 	return start
 }
 

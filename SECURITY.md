@@ -124,8 +124,10 @@ only when the agent has an OS user of its own.
 
 With SQLite, `tsune start` keeps one full operator token on the disk, in `state/commands.token` beside
 `config.yaml`. The commands on the machine use it. It can do everything that a token from
-`tsune token create` can do, and it works until someone revokes it. With PostgreSQL, Tsune makes no such
-token.
+`tsune token create` can do, and it works until someone revokes it. With PostgreSQL, Tsune makes such a token
+only in the file that `--commands-token-file` names. Whoever reads that file is an admin of Tsune. A lost
+file, or a crash while Tsune makes the token, leaves the token active, so
+[revoke a token that no file has](docs/people.md#revoke-a-token-that-no-file-has).
 
 Only the OS user of the control plane can read the file. A command refuses a file that is a link or
 that other users can read. It sends the token only to the loopback address of the control plane that runs

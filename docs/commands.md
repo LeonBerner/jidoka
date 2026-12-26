@@ -59,6 +59,13 @@ print it as JSON, and its exit code says what to do next.
 
 The [step reference](step-reference.md) has the commands that run inside a step.
 
+### Flags of `tsune start`
+
+| Flag | What it does |
+| --- | --- |
+| `--commands-token-file <file>` | With PostgreSQL, names [the file for the token of the commands](people.md#a-token-file-with-postgresql) |
+| `--role` | Runs [one part of the control plane](adr/0016-control-plane-roles.md). It needs PostgreSQL |
+
 ## Look at jobs
 
 ```console

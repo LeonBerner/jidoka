@@ -37,6 +37,87 @@ starts.
 
 To have no such token, do only the first step. Then `tsune start` prints a warning and makes none.
 
+## Get a token file with PostgreSQL
+
+On one machine, use the state folder. The commands look there, so they need no `TSUNE_TOKEN`:
+
+1. Start the control plane with the file:
+
+   ```sh
+   tsune start --commands-token-file ~/.tsune/state/commands.token
+   ```
+
+2. Run a command, such as `tsune reload`.
+
+If `config.yaml` is in another folder, name the `state/commands.token` beside it, and pass `--config` to each
+command.
+
+In [the container of Tsune](docker.md):
+
+1. Add `-e DATABASE_URL="<url>"` to the `docker run` command, and add the flag after the name of the image:
+
+   ```sh
+   ghcr.io/leonberner/tsune --commands-token-file=/data/state/commands.token
+   ```
+
+2. Run a command in the container:
+
+   ```sh
+   docker exec tsune tsune reload
+   ```
+
+In a pod, with the files of `deploy/kubernetes/control-plane`:
+
+1. Set `DATABASE_URL` in the `env` of the container `tsune`, from a Secret.
+2. Give that container the flag. The file is on the volume `tsune-state`, which stays:
+
+   ```yaml
+   args:
+     - start
+     - --config=/var/lib/tsune/config.yaml
+     - --commands-token-file=/var/lib/tsune/state/commands.token
+   ```
+
+3. Keep `fsGroupChangePolicy: OnRootMismatch` beside `fsGroup`.
+4. Run a command in the pod:
+
+   ```sh
+   kubectl exec -n tsune-system deploy/tsune-control-plane -- tsune reload --config /var/lib/tsune/config.yaml
+   ```
+
+Without that policy, Kubernetes can open the file to the group when a pod starts, and `tsune start` then does not
+use it. Nobody tested these steps on a cluster yet.
+
+To run a command on another machine, give it the address and the token. For a pod, forward the port in one terminal:
+
+```sh
+kubectl port-forward -n tsune-system deploy/tsune-control-plane 7341:7341
+```
+
+Then run the command in another terminal:
+
+```sh
+export TSUNE_URL=http://127.0.0.1:7341
+export TSUNE_TOKEN="$(kubectl exec -n tsune-system deploy/tsune-control-plane -- cat /var/lib/tsune/state/commands.token)"
+tsune reload
+```
+
+## Revoke a token that no file has
+
+With PostgreSQL, a token can stay active with no file. This happens when you lose or delete the file. It also
+happens when the control plane crashes, or loses the database, while it makes the token.
+
+1. Run `tsune token list`. The names of these tokens start with `local-commands-`.
+2. For each control plane, print the start of the token in its file, and find it under `PREFIX`:
+
+   ```sh
+   head -c 8 /var/lib/tsune/state/commands.token
+   ```
+
+3. Run `tsune token revoke <name>` for each other name in that list that has no date under `REVOKED`.
+
+If other users could read a file, revoke its token first. Then delete the file, and start the control plane again.
+
 ## Replace a lost runner token
 
 These steps are only for a runner on the machine of the control plane, with its `runner.yaml` in the
@@ -145,8 +226,32 @@ Each start checks the file:
 in its log. They can still pass through it, because [step users](sandbox.md#run-steps-as-another-user) need
 that.
 
-A control plane with PostgreSQL makes no such token, because it often runs in a container that starts
-with an empty folder. Each start would then add one more full credential.
+### A token file with PostgreSQL
+
+A control plane with PostgreSQL makes no token by itself, because it often runs in a container that starts
+with an empty folder. Each start would then add one more full credential. To get a token, name a file on a
+disk that stays. [Get a token file with PostgreSQL](#get-a-token-file-with-postgresql) has the steps.
+
+`tsune start` writes a full operator token to that file, and only your OS user can read it. Whoever reads the
+file is an admin of Tsune. Each control plane with a file of its own gets a token of its own, with a name such
+as `local-commands-web-1` for the machine `web-1`. No start ends the token of another control plane. Two
+control planes that name the same file share its token.
+
+Each start checks the file:
+
+| The file | What `tsune start` does |
+| --- | --- |
+| Its token works | Keeps it |
+| It does not exist | Makes a new token. The token of a lost file stays active until you [revoke it](#revoke-a-token-that-no-file-has) |
+| Its token does not work, or it is empty | Prints a warning with the way to a new token, and runs without one |
+| Other users can read it | Prints a warning that names the token to revoke, and runs |
+| It is a link, or Tsune did not make it | Prints a warning, changes nothing, and runs without a token |
+| Tsune cannot write it | Revokes the token that it made, and stops before it listens |
+
+The folder must exist, except `state/` beside `config.yaml`, which Tsune makes. It must be on a file system that
+supports locks. If other users can write to the folder, they can replace the file, and `tsune start` warns about it.
+
+With SQLite, `tsune start` refuses the flag, because the token is always in `state/commands.token`.
 [SECURITY.md](../SECURITY.md#the-token-for-the-commands) says who can read the file.
 
 ### Who an automation acts for

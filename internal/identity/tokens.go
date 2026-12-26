@@ -218,8 +218,16 @@ func (s *Store) createToken(ctx context.Context, row newTokenRow) (string, error
 	return token, nil
 }
 
-func (s *Store) CreateNumberedToken(context.Context, string, string) (name, secret string, err error) {
-	return "", "", nil
+// CreateNumberedToken gives the token the name base, or the first free one of base-2, base-3 and so on.
+func (s *Store) CreateNumberedToken(ctx context.Context, base, role string) (name, secret string, err error) {
+	name = base
+	for next := 2; ; next++ {
+		secret, err = s.CreateToken(ctx, name, role)
+		if !errors.Is(err, ErrTokenNameUsed) && !errors.Is(err, ErrTokenExists) {
+			return name, secret, err
+		}
+		name = fmt.Sprintf("%s-%d", base, next)
+	}
 }
 
 func (s *Store) RegenerateToken(ctx context.Context, name string, maker Maker) (string, error) {

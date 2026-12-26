@@ -125,7 +125,7 @@ class Deployment:
         self.k('scale','deployment/tsune-control-plane','--replicas=0')
         self.k('wait','--for=delete','pod','-l','app=tsune-control-plane','--timeout=180s')
         self.no_runners()
-        security={'runAsNonRoot':True,'runAsUser':1000,'runAsGroup':1000,'fsGroup':1000,'seccompProfile':{'type':'RuntimeDefault'}}
+        security={'runAsNonRoot':True,'runAsUser':1000,'runAsGroup':1000,'fsGroup':1000,'fsGroupChangePolicy':'OnRootMismatch','seccompProfile':{'type':'RuntimeDefault'}}
         pod={'apiVersion':'v1','kind':'Pod','metadata':{'name':name},'spec':{'restartPolicy':'Never','activeDeadlineSeconds':900,'automountServiceAccountToken':False,'securityContext':security,'containers':[{'name':'utility','image':old_image,'command':['python3','-c','import time; time.sleep(900)'],'securityContext':{'allowPrivilegeEscalation':False,'readOnlyRootFilesystem':True,'capabilities':{'drop':['ALL']}},'resources':{'requests':{'cpu':'250m','memory':'512Mi','ephemeral-storage':'1Gi'},'limits':{'cpu':'250m','memory':'512Mi','ephemeral-storage':'1Gi'}},'volumeMounts':[{'name':'state','mountPath':'/var/lib/tsune'}]}],'volumes':[{'name':'state','persistentVolumeClaim':{'claimName':'tsune-state'}}]}}
         # Once stopped, failures deliberately leave the owner stopped. Never
         # restart an old binary against potentially migrated or changed state.
