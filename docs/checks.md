@@ -56,12 +56,26 @@ router's formal verification playbook.
    ```
 
 4. Commit the folder to the base branch.
-5. Set `default_pipeline: formal-verify` in `config.yaml`, or name `formal-verify` in a job. Only a
-   pipeline that runs `tsune verify` runs the checks.
 
-`init` installs `pipelines/formal-verify.yaml`. It is the `default` pipeline with a `verify` step in
-its merge gate run, after `merge-gate` and last before `merge`. No agent runs between the checks and
-the merge. In a repository with no formal checks, it merges as `default` does.
+Then make a pipeline run the checks.
+
+**Caution:** Do all of these steps before you rely on a formal check. The `default` pipeline does not
+run formal checks. It merges without them, and it gives no warning.
+
+1. Copy the [`formal-verify` recipe](recipes.md#formal-checks-before-the-merge) into the factory.
+   `<source>` is a checkout of the Tsune repository:
+
+   ```sh
+   cp <source>/examples/pipelines/formal-verify.yaml factory/pipelines/
+   ```
+
+2. Set `server.default_pipeline: formal-verify` in `config.yaml`, or name `formal-verify` in a job. If a
+   tracker has a `pipeline` setting of its own, change that setting too.
+3. Run `tsune reload`.
+
+The recipe is the `default` pipeline with a `verify` step in its merge gate run, after `merge-gate`
+and last before `merge`. No agent runs between the checks and the merge. In a repository with no
+formal checks, it merges as `default` does.
 
 ## Repository check keys
 

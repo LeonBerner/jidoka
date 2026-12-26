@@ -80,7 +80,7 @@ class ChangesSiteTest(unittest.TestCase):
             ["docs/screenshots/home.png"],
             ["AGENTS.md"],
             ["docs/design-system/mock.css"],
-            ["examples/factory/pipelines/formal-verify.yaml"],
+            ["examples/factory/pipelines/default.yaml"],
             ["web/README.md"],
         ):
             with self.subTest(paths=paths):

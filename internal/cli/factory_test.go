@@ -229,7 +229,7 @@ func factoryCheck(t *testing.T, args ...string) (int, string, string) {
 func TestFactoryCheckPassesTheStarterFactoryAndCountsIt(t *testing.T) {
 	initFactory(t)
 	exitCode, stdout, stderr := factoryCheck(t)
-	if exitCode != 0 || stdout != "factory loads: 2 pipelines, 6 agents, 0 automations\n" || stderr != "" {
+	if exitCode != 0 || stdout != "factory loads: 1 pipeline, 6 agents, 0 automations\n" || stderr != "" {
 		t.Fatalf("exit = %d, stdout = %q, stderr = %q", exitCode, stdout, stderr)
 	}
 }

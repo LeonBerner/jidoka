@@ -313,14 +313,16 @@ job whose runner keeps getting lost runs three times in all.
 
 ## Shipped pipelines
 
-`tsune init` installs three pipelines:
+`tsune init` installs one pipeline:
 
 | Pipeline | Steps |
 | --- | --- |
 | `default` | `checkout`, `implement`, `check`, `publish`, `merge-gate` and `merge`. The last two run in its [merge gate run](merging.md#merge-gate). Its `check` step runs the [repository checks](checks.md#repository-checks). A job that names no pipeline uses it |
-| `formal-verify` | Adds a `verify` step before `merge` that runs the [formal checks](checks.md#formal-checks) of the repository |
 
-The factory carries these shipped files for the pipelines:
+To run the [formal checks](checks.md#formal-checks) of a repository before the merge, copy the
+[`formal-verify` recipe](recipes.md#formal-checks-before-the-merge).
+
+The factory carries these shipped files for the pipeline:
 
 - `prompts/rules.md` holds the rules for every agent: run headless, record guesses in
   `assumptions.md`, and follow the instructions of the repository.

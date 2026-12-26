@@ -11,10 +11,11 @@ its rules.
 
 1. Find the closest match in the [recipe gallery](#recipe-gallery).
 2. Copy the extra files that the gallery names for the recipe.
-3. Copy the recipe into `factory/pipelines/` and reload the factory:
+3. Copy the recipe into `factory/pipelines/` and reload the factory. `<source>` is a checkout of the
+   Tsune repository, because `tsune init` does not install the recipes:
 
    ```sh
-   cp examples/pipelines/cross-model-review.yaml factory/pipelines/
+   cp <source>/examples/pipelines/cross-model-review.yaml factory/pipelines/
    tsune reload
    ```
 
@@ -61,6 +62,7 @@ Every recipe is in [`examples/pipelines/`](../examples/pipelines/).
 | [`ship-and-deploy.yaml`](../examples/pipelines/ship-and-deploy.yaml) | A deploy that starts when a pull request merges | `extends: default`, `on_merge:` with `vars` | Copy [`staged-deploy.yaml`](../examples/pipelines/staged-deploy.yaml) too |
 | [`staged-deploy.yaml`](../examples/pipelines/staged-deploy.yaml) | Staged rollouts with deploy credentials on their own runners | `runs_on: [deploy]`, `inputs:`, `TSUNE_MERGE_SHA`, `gate:` | Your `deploy.sh` and `smoke-test.sh` in `factory/scripts/` |
 | [`release-cut.yaml`](../examples/pipelines/release-cut.yaml) | Release cuts with inputs, which then start a deploy | Required and optional `inputs:`, `gate:`, `trigger:` step | Copy [`staged-deploy.yaml`](../examples/pipelines/staged-deploy.yaml) too |
+| [`formal-verify.yaml`](../examples/pipelines/formal-verify.yaml) | A change that breaks a checked property must not merge by itself | `extends: default`, `push_guard:`, a `verify` step after `merge-gate` | None. The repository needs [formal checks](checks.md#formal-checks) |
 | [`pr-only-observe.yaml`](../examples/pipelines/pr-only-observe.yaml) | Sensitive repositories, or trial runs that never merge by themselves | `extends: default`, step `run:` override (`TSUNE_AUTO_MERGE=false`) | None |
 | [`frontend.yaml`](../examples/pipelines/frontend.yaml) | Changes to a web app's screens, where the agent takes screenshots with Playwright | `extends: default`, `runs_on: [browser]` | A [runner with a browser](runners.md#runners-with-a-browser) |
 | [`plan-across-repos.yaml`](../examples/pipelines/plan-across-repos.yaml) | One request in a [home repository](home-repository.md) that changes several of its projects | `tsune checkout --read --all`, `gate:`, `trigger:` with `from` | Copy [`agents/plan-across-repos.md`](../examples/pipelines/agents/plan-across-repos.md) to `factory/agents/plan-across-repos.md`, and set `home:` for each project |
@@ -160,6 +162,24 @@ middle of the pipeline.
   runner sandbox needs no network access for this.
 
 [Pipeline inputs](pipelines.md#pipeline-inputs) gives the rules for inputs.
+
+### Formal checks before the merge
+
+The recipe [`formal-verify.yaml`](../examples/pipelines/formal-verify.yaml) extends `default` and
+adds a `verify` step to its merge gate run, after `merge-gate` and last before `merge`. The step
+runs `tsune verify`, which runs each [formal check](checks.md#formal-checks) in `.tsune/verify/`
+that the change touches. It reads the checks from the base branch, never from the change. No agent
+runs between the checks and the merge.
+
+When a check fails or drifted, the pipeline leaves the pull request open for a person. In a
+repository with no formal checks, the pipeline merges as `default` does.
+
+The recipe lets changes to `.tsune/verify/` through the [push guard](push-guard.md), because a
+change to the code updates its checks. The [tripwire](merging.md#tripwire) still leaves such a
+pull request to a person.
+
+To run the checks on every job that names no pipeline, set `server.default_pipeline: formal-verify` in
+`config.yaml`. The `pipeline` setting of a tracker comes before it.
 
 ### Observe mode for one pipeline
 
