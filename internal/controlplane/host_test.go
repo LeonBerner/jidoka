@@ -221,17 +221,19 @@ func TestTokenSignInWarningLooksOnlyAtTokenOnlySignInBeyondLoopback(t *testing.T
 }
 
 func TestARefusedRequestTellsAConnectClientWhy(t *testing.T) {
-	handler := handlerOf(t, func(settings *config.Config) {
-		onPublicURL(settings)
-		settings.Server.Listen = "0.0.0.0:8080"
-	})
+	const loopback, everywhere = "127.0.0.1:8080", "0.0.0.0:8080"
 	for name, test := range map[string]struct {
-		host, origin, message string
-		code                  connect.Code
+		listen, publicURL, host, origin, message string
+		code                                     connect.Code
 	}{
-		"another host":   {host: "tsune.alias.example", message: "server.public_url", code: connect.CodeUnknown},
-		"another origin": {host: "tsune.example.com", origin: "https://other.example", message: "cross-origin", code: connect.CodePermissionDenied},
+		"another host":                              {listen: everywhere, publicURL: publicURL, host: "tsune.alias.example", message: "server.public_url", code: connect.CodeUnknown},
+		"another host on loopback":                  {listen: loopback, publicURL: publicURL, host: "tsune.alias.example", message: "server.public_url", code: connect.CodeUnknown},
+		"another host on loopback, with no address": {listen: loopback, host: "tsune.alias.example", message: "server.public_url", code: connect.CodeUnknown},
+		"another origin":                            {listen: everywhere, publicURL: publicURL, host: "tsune.example.com", origin: "https://other.example", message: "cross-origin", code: connect.CodePermissionDenied},
 	} {
+		handler := handlerOf(t, func(settings *config.Config) {
+			settings.Server.Listen, settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = test.listen, test.publicURL, true
+		})
 		transport := roundTrip(func(request *http.Request) *http.Response {
 			request.Host = test.host
 			if test.origin != "" {

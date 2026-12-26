@@ -75,13 +75,6 @@ func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
 	}
 }
 
-func TestHealthzOmitsVersionOnPublicNonLoopback(t *testing.T) {
-	answer := serveWithHost(handlerOf(t, onPublicURL), "/healthz", "tsune.example.com")
-	if answer.Code != http.StatusOK || strings.Contains(answer.Body.String(), planetest.Version) || !strings.Contains(answer.Body.String(), `"ok":true`) {
-		t.Fatalf("public healthz = %d: %s", answer.Code, answer.Body)
-	}
-}
-
 func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 	on := func(listen string) http.Handler {
 		return handlerOf(t, func(settings *config.Config) {

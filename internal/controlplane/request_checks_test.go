@@ -1,6 +1,8 @@
 package controlplane_test
 
 import (
+	"bufio"
+	"context"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -15,7 +17,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/LeonBerner/tsune/api/runner/sdk"
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/controlplane"
@@ -288,6 +292,52 @@ func TestARunnerTokenWorksOnlyUnderOurNameOrAnAddress(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestARunnerThatUsesAnotherNameLogsWhatToFix(t *testing.T) {
+	for _, listen := range []string{"0.0.0.0:8080", "127.0.0.1:8080"} {
+		t.Run(listen, func(t *testing.T) {
+			h := servedOn(t, listen)
+			underAnotherName := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				r.Host = "tsune.alias.example"
+				h.handler.ServeHTTP(w, r)
+			})
+			if log := firstLineOfARunner(t, underAnotherName, h.runner); !strings.Contains(log, "server.public_url") {
+				t.Errorf("log = %q, want it to name server.public_url", log)
+			}
+		})
+	}
+}
+
+func firstLineOfARunner(t *testing.T, handler http.Handler, secret string) string {
+	t.Helper()
+	server := httptest.NewUnstartedServer(handler)
+	server.Config.Protocols = new(http.Protocols)
+	server.Config.Protocols.SetHTTP1(true)
+	server.Config.Protocols.SetUnencryptedHTTP2(true)
+	server.Start()
+	defer server.Close()
+	ctx, stop := context.WithTimeout(t.Context(), 10*time.Second)
+	defer stop()
+	read, write := io.Pipe()
+	ended := make(chan error, 1)
+	go func() {
+		ended <- sdk.Run(ctx, sdk.Config{
+			ControlPlane: server.URL, Token: secret, DataDirectory: t.TempDir(), Log: write,
+			Hello: runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Kind: "local", Slots: 1},
+		}, nil)
+		_ = write.Close()
+	}()
+	line, err := bufio.NewReader(read).ReadString('\n')
+	stop()
+	_ = read.Close()
+	if err := <-ended; err != nil {
+		t.Fatal(err)
+	}
+	if err != nil {
+		t.Fatalf("the runner logged nothing: %v", err)
+	}
+	return line
 }
 
 func TestACommandCanAskForTheRevisionWhereverItsTokenWorks(t *testing.T) {

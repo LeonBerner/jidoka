@@ -2,6 +2,7 @@ package sdk
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -215,6 +216,33 @@ func (b *lockedBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.buffer.String()
+}
+
+func TestDaemonLogsWhyTheControlPlaneRefusesItsCalls(t *testing.T) {
+	for name, refusal := range map[string]struct {
+		status  int
+		code    connect.Code
+		message string
+	}{
+		"the host is wrong":       {http.StatusMisdirectedRequest, connect.CodeUnknown, "use the host of server.public_url"},
+		"the token does not work": {http.StatusForbidden, connect.CodePermissionDenied, "make a new token with another name"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+				server := serve(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					w.WriteHeader(refusal.status)
+					_ = json.NewEncoder(w).Encode(map[string]string{"code": refusal.code.String(), "message": refusal.message})
+				}))
+				t.Cleanup(server.Close)
+				log := logged(t, server, 1, nil)
+				waitFor(t, func() bool { return strings.Contains(log.String(), "\n") })
+				if first, _, _ := strings.Cut(log.String(), "\n"); !strings.Contains(first, refusal.message) {
+					t.Errorf("log = %q, want it to say %q", first, refusal.message)
+				}
+			})
+		})
+	}
 }
 
 func TestDaemonExplainsARejectedTokenOnce(t *testing.T) {
