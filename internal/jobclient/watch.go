@@ -4,7 +4,6 @@ package jobclient
 
 import (
 	"context"
-	"errors"
 
 	"connectrpc.com/connect"
 
@@ -54,22 +53,72 @@ type JobUpdate struct {
 	Runs       []string
 }
 
-type Watch[Update any] struct{}
+// Watch can miss a change that the server could not check with the forge, so read the jobs again now
+// and then.
+type Watch[Update any] struct {
+	inbox  *inbox
+	update func(news) Update
+}
 
-// WatchJobs watches each job until ctx is done, or until ends says that no new try can repair an error
-// of the dial or of the stream. Worked says whether a connection gave a message before.
+// WatchJobs watches each job until ctx is done, or until ends says that no new try can repair an error.
+// Worked says whether a connection gave a message before.
 func WatchJobs(ctx context.Context, dial Dial, ends func(err error, worked bool) bool) *Watch[JobsUpdate] {
-	return &Watch[JobsUpdate]{}
+	open := func(ctx context.Context, streams Streams) (receive, error) {
+		stream, err := streams.WatchJobs(ctx, connect.NewRequest(&tsunev1.WatchJobsRequest{}))
+		if err != nil {
+			return nil, err
+		}
+		return receiveFrom(stream, func(told *tsunev1.WatchJobsResponse) message { return message{name: told.JobId} }), nil
+	}
+	return start(ctx, follower{dial, open, ends}, func(n news) JobsUpdate {
+		return JobsUpdate{Connection: n.connection, ReadAgain: n.readAgain, Changed: n.names}
+	})
 }
 
 // WatchJob watches one job. It gives the events after since, or only new ones when since is nil.
 func WatchJob(ctx context.Context, dial Dial, jobID string, since *int64, ends func(err error, worked bool) bool) *Watch[JobUpdate] {
-	return &Watch[JobUpdate]{}
+	if since != nil {
+		since = new(*since)
+	}
+	open := func(ctx context.Context, streams Streams) (receive, error) {
+		stream, err := streams.WatchJob(ctx, connect.NewRequest(&tsunev1.WatchJobRequest{JobId: jobID, SinceSeq: since}))
+		if err != nil {
+			return nil, err
+		}
+		return receiveFrom(stream, func(told *tsunev1.WatchJobResponse) message {
+			if since == nil {
+				since = new(told.Seq)
+			}
+			if told.Event == nil || told.Event.Seq <= *since {
+				return message{name: told.RunId}
+			}
+			since = new(told.Event.Seq)
+			return message{name: told.RunId, event: told.Event}
+		}), nil
+	}
+	return start(ctx, follower{dial, open, ends}, func(n news) JobUpdate {
+		return JobUpdate{Connection: n.connection, ReadAgain: n.readAgain, Events: n.events, Runs: n.names}
+	})
+}
+
+func start[Update any](ctx context.Context, follow follower, update func(news) Update) *Watch[Update] {
+	to := newInbox()
+	leave := context.AfterFunc(ctx, func() { to.stop(ctx.Err()) })
+	go func() {
+		if err := follow.run(ctx, to); err != nil && leave() {
+			to.finish(err)
+		}
+	}()
+	return &Watch[Update]{inbox: to, update: update}
 }
 
 // Next waits until something happened. After the watch ended, it gives the updates that are left,
 // and then each time the error that ended it.
 func (w *Watch[Update]) Next() (Update, error) {
-	var none Update
-	return none, errors.New("the watch is not written yet")
+	told, err := w.inbox.next()
+	if err != nil {
+		var none Update
+		return none, err
+	}
+	return w.update(told), nil
 }
