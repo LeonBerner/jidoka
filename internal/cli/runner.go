@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -59,7 +60,12 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			people := identity.New(db, runners)
 			saved := factory.NewStore(db, store)
 			log := newTimestampWriter(options.stderr, time.Now)
-			server, err := controlplane.New(tsuneConfig, controlplane.Stores{Workflows: tsuneConfig.Server.Database, Jobs: store, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: saved, Database: db}, loaded, options.version, log)
+			var outside []controlplane.Option
+			// Linux lets no other program take the loopback address beside a wildcard, and refuses a second listener of our own.
+			if runtime.GOOS != "linux" {
+				outside = append(outside, controlplane.WithLoopbackHeld())
+			}
+			server, err := controlplane.New(tsuneConfig, controlplane.Stores{Workflows: tsuneConfig.Server.Database, Jobs: store, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: saved, Database: db}, loaded, options.version, log, outside...)
 			if err != nil {
 				return err
 			}

@@ -345,6 +345,10 @@ On loopback, the control plane answers 421 to a request whose Host is not `local
 `127.0.0.1` or `[::1]`. This blocks DNS rebinding. On any other address, the control plane needs
 `public_url` or `auth.allow_token_only_public`, or it refuses to start.
 
+For a wildcard, such as `0.0.0.0` or `[::]`, the control plane also needs `127.0.0.1` on the same port.
+The commands on the machine use that address. If another program has it, the start fails. Stop
+that program, or choose another port.
+
 ### Public URL
 
 Tsune uses `public_url` for the GitHub OAuth callbacks, the invite links and the job links in
@@ -512,10 +516,12 @@ example is a tunnel to another machine.
 
 With PostgreSQL there is no token file, so make a token with `tsune token create` and set `TSUNE_TOKEN`.
 
-Two cases need care:
+Three cases need care:
 
 - If two control planes start from one folder, a command finds only the last one that started. Give each
   one a folder of its own.
+- If two machines or containers share the folder, the address in it can belong to the other one. Give
+  the address and a token there.
 - If the file system does not support locks, such as some network file systems, a command finds no
   control plane, and `tsune start` makes no token. `tsune start` prints a warning. Move the configuration
   directory to a local disk, or give the address and a token.

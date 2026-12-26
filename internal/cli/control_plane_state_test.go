@@ -566,3 +566,20 @@ func (w *writeHook) Write(body []byte) (int, error) {
 	}
 	return w.Buffer.Write(body)
 }
+
+func TestAWrongCertificateStopsTheStartBeforeAnyAddressIsPublished(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
+	directory := t.TempDir()
+	broken := writeConfigFile(t, directory, "broken.pem", "no certificate\n")
+	configPath := writeStartConfigOn(t, "127.0.0.1:0", "tls_cert: "+broken, "tls_key: "+broken)
+	var stderr bytes.Buffer
+
+	code := Execute(t.Context(), []string{"start", "--config=" + configPath}, strings.NewReader(""), io.Discard, &stderr, "test")
+
+	if code == 0 || !strings.Contains(stderr.String(), "server.tls_cert") || strings.Contains(stderr.String(), "listening on") {
+		t.Errorf("code = %d, stderr = %q; want the wrong certificate named and no address", code, stderr.String())
+	}
+	if _, err := os.Lstat(stateFileOf(configPath)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the start that failed left a state file, err = %v", err)
+	}
+}

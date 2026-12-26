@@ -424,7 +424,7 @@ func ensureStateDirectory(path, logPrefix string, output io.Writer) error {
 	if err := os.Chmod(path, after); err != nil {
 		return fmt.Errorf("make %s private: %w", path, err)
 	}
-	fmt.Fprintf(output, "%smade %s/ private to you (mode %o, it was %o)\n", logPrefix, config.StateDir, after, before)
+	fmt.Fprintf(output, "%smade %s/ closed to other users, who can only pass through it (mode %o, it was %o)\n", logPrefix, config.StateDir, after, before)
 	return nil
 }
 

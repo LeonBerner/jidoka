@@ -54,7 +54,11 @@ a request to a host that the credential is bound to
   `readControlPlaneURL` gives, and only when that is a loopback address. That function trusts
   `control-plane.json` only while a control plane holds the lock on it. The revision check is no
   protection, because any program can answer it.
-- `tsune start` releases that lock before it frees the port. Keep this order.
+- The control plane holds the address that it writes there. For a wildcard in `server.listen`, that is
+  `127.0.0.1`. macOS lets another program take that address beside the wildcard, so the control plane
+  listens on it too, before it writes the file.
+- `tsune start` releases that lock before it frees the port. Keep this order. One exception is left: if a
+  listener fails by itself, its port is free for a moment before the lock goes.
 - Read the token with `readCommandsToken`, which refuses a link and a file that other users can open.
 - Only `tsune start` makes that token, and only with SQLite. Never make a new one while the file exists,
   because a person who revokes it must stay in control. `tsune start` replaces only a full operator token
