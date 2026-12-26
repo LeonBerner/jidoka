@@ -10,8 +10,13 @@ type Side struct {
 	OldestAccepted int32
 }
 
+// The key is the revision, so two pull requests that take the same one do not merge or do not compile.
+var changes = [...]string{
+	1: "The server reports its API revision.",
+}
+
 const (
-	current      = 1
+	current      = int32(len(changes) - 1)
 	oldestClient = 1
 	oldestServer = 1
 )

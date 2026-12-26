@@ -177,20 +177,45 @@ Judge a pull request at one head, and merge that head only. An answer about an o
 
 ## Change the API
 
-A server and its clients can come from different versions of Tsune. Before a command does its work, it
-asks the server for its [API revision](../../GLOSSARY.md) with `ServerService.GetServer`. If one side is
-too old, the command stops and names the side to update. The web app comes with its server, so it does
-not ask.
+A server and its clients can come from different versions of Tsune. `tsune reload`, `tsune blame` and
+`tsune eval` ask the server for its [API revision](../../GLOSSARY.md) before they do their work. If one
+side is too old, the command stops and names the side to update.
 
-`api/tsune/revision/revision.go` has the three numbers. Raise them in the pull request that changes the
-API:
+1. Change the `.proto` file and generate the code, as [Set up and contribute](setup.md#change-the-api) says.
+   Then change the code that answers, in `internal/controlplane`.
+2. Add an entry to `changes` in `api/tsune/revision/revision.go`, with the next number as its key. The
+   last key is the API revision. Do this for each addition too, so that a client can later name the
+   revision that it needs.
+3. If the change breaks one side, raise the oldest revision that the other side accepts. The table says
+   which.
+4. Change the clients in `internal/cli` and `web/src`.
+5. Document it in `docs/run-api.md`.
 
-| The change | Raise |
+| The change | Raise in `revision.go` |
 | --- | --- |
-| An older client no longer works, because a method or a field went, got another name or another meaning, or is now required | `current` by one, and `oldestClient` to the new `current` |
-| A client in Go no longer works with an older server, because it needs a new method, field or meaning | `current` by one, and `oldestServer` to the new `current` |
-| Both | `current` by one, and both others to the new `current` |
-| A new method or field that no client needs yet | Nothing |
+| Adds a method, a field or a value that the commands do not need yet | Neither oldest revision |
+| Makes the commands need a method, a field or a value | `oldestServer`, to the revision that added it |
+| Breaks an older client only, such as a field that is now required, or a method that went and that the commands no longer use | `oldestClient`, to the new revision |
+| Gives another name or another meaning to a method or a field that the commands use | Both, to the new revision |
 
-Never lower a number. Every older client must be able to read the answer of `GetServer`. So never change
-the name of the method, its access, or the number and the meaning of a field in the answer.
+If only one command needs a newer method, leave `oldestServer`. That command can give `Check` its own
+`OldestAccepted`, so the other commands still work with the older server. No command does this yet.
+
+These rules keep the numbers true:
+
+- **Never lower a number or remove an entry.** A revert of a change is a change too. Keep the old entry,
+  and add a new one.
+- **One number has one change.** If another pull request took your number, take the next one. Then
+  correct each oldest revision that you raised.
+- **The answer of `GetServer` stays readable.** Never change its package, its service, its name or its
+  access. Never change the name, the number, the type or the meaning of a field in the answer. You can
+  add a field.
+
+The check does not cover these:
+
+- **`tsune forge token` and `tsune forge credential`.** Git runs them often, so they do not ask. After a
+  change that breaks `CreateReadToken`, an older command fails and does not say which side to update.
+  Name this in the pull request, because a person must update both sides together.
+- **The web app.** It comes with its server.
+- **The runner protocol.** It has no revision, because
+  [the control plane and its runners ship together](../runner-protocol.md).

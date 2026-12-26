@@ -7,7 +7,8 @@ import "tsune/v1/access.proto";
 option go_package = "github.com/LeonBerner/tsune/api/tsune/v1;tsunev1";
 
 // ServerService is about the server itself, and not about the caller. A client asks it first, before
-// it sends a credential or relies on any other method.
+// it sends a credential or relies on any other method. Never rename or remove a part of this service,
+// because every older client must be able to read its answer.
 service ServerService {
   // GetServer says which clients the server can work with. It needs no credentials, so a client can
   // ask before it has one. The answer is the same for every caller, and it is never cached. A server

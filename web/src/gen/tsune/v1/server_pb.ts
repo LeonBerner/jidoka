@@ -59,7 +59,8 @@ export const GetServerResponseSchema: GenMessage<GetServerResponse> = /*@__PURE_
 
 /**
  * ServerService is about the server itself, and not about the caller. A client asks it first, before
- * it sends a credential or relies on any other method.
+ * it sends a credential or relies on any other method. Never rename or remove a part of this service,
+ * because every older client must be able to read its answer.
  *
  * @generated from service tsune.v1.ServerService
  */
