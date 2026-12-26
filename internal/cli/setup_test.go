@@ -23,6 +23,7 @@ import (
 const (
 	ourAgent    = "---\nharness: claude\n---\nOur own agent.\n"
 	ourPipeline = "description: Ours.\nextends: default\nsteps:\n  - name: lint\n    after: checkout\n    run: make lint\n"
+	theirAgent  = "---\nharness: codex\n---\nOur own review.\n"
 	brokenAgent = "no front matter\n"
 	allLoaded   = "factory loads: 1 pipeline, 6 agents, 0 automations\n"
 )
@@ -118,6 +119,21 @@ func requireJSON(t *testing.T, got string, want any) {
 
 type object map[string]any
 
+func listing(t *testing.T, folderMarks map[string]string, footer, folder string) string {
+	t.Helper()
+	marks := map[string]string{}
+	for _, path := range builtInPaths(t) {
+		marks[path] = "program"
+	}
+	maps.Copy(marks, folderMarks)
+	var text strings.Builder
+	for _, path := range slices.Sorted(maps.Keys(marks)) {
+		fmt.Fprintf(&text, "%-16s  %s\n", marks[path], path)
+	}
+	fmt.Fprintf(&text, "\n"+footer, len(marks), folder)
+	return text.String()
+}
+
 func TestSetupShowNamesTheOriginOfEachFileInEffect(t *testing.T) {
 	for _, test := range []struct {
 		name   string
@@ -132,38 +148,25 @@ func TestSetupShowNamesTheOriginOfEachFileInEffect(t *testing.T) {
 		{"an empty folder", func(t *testing.T) string {
 			return folderWith(t, nil)
 		}, nil, "%d files in effect. The folder is %s.\n"},
-		{"changed, equal, new and wrong files", func(t *testing.T) string {
+		{"changed, equal and new files", func(t *testing.T) string {
 			return folderWith(t, map[string]string{
 				"agents/implement.md":                    ourAgent,
-				"agents/review.md":                       brokenAgent,
 				"agents/security.md":                     ourAgent,
-				"pipelines/default.yaml":                 "description: [not closed\n",
 				"prompts/rules.md":                       builtIn(t, "prompts/rules.md"),
 				"projects/acme/widgets/prompts/rules.md": "Rules of one project.\n",
 			})
 		}, map[string]string{
 			"agents/implement.md":                    "folder (changed)",
-			"agents/review.md":                       "folder (changed)",
 			"agents/security.md":                     "folder (new)",
-			"pipelines/default.yaml":                 "folder (changed)",
 			"projects/acme/widgets/prompts/rules.md": "folder (new)",
 			"prompts/rules.md":                       "folder (equal)",
 		}, "%d files in effect. The folder is %s.\n"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			folder := test.folder(t)
-			marks := map[string]string{}
-			for _, path := range builtInPaths(t) {
-				marks[path] = "program"
-			}
-			maps.Copy(marks, test.marks)
-			var want strings.Builder
-			for _, path := range slices.Sorted(maps.Keys(marks)) {
-				fmt.Fprintf(&want, "%-16s  %s\n", marks[path], path)
-			}
-			fmt.Fprintf(&want, "\n"+test.footer, len(marks), folder)
-			if got := requireSetup(t, "show"); got != want.String() {
-				t.Errorf("setup show prints\n%s\nwant\n%s", got, want.String())
+			want := listing(t, test.marks, test.footer, folder)
+			if got := requireSetup(t, "show"); got != want {
+				t.Errorf("setup show prints\n%s\nwant\n%s", got, want)
 			}
 		})
 	}
@@ -187,13 +190,11 @@ func TestSetupShowPrintsAFileAsItIsInEffect(t *testing.T) {
 	const raw = "#!/bin/sh\r\nprintf '\x1b[1m\x9b'"
 	folderWith(t, map[string]string{
 		"agents/implement.md": ourAgent,
-		"agents/review.md":    brokenAgent,
 		"prompts/empty.md":    "",
 		"scripts/raw.sh":      raw,
 	})
 	for path, want := range map[string]string{
 		"agents/implement.md": ourAgent,
-		"agents/review.md":    brokenAgent,
 		"prompts/empty.md":    "",
 		"prompts/rules.md":    builtIn(t, "prompts/rules.md"),
 		"scripts/raw.sh":      raw,
@@ -220,7 +221,7 @@ func TestSetupShowAndDiffRefuseANameThatIsNotInEffect(t *testing.T) {
 func TestSetupShowAsJSON(t *testing.T) {
 	folder := folderWith(t, map[string]string{
 		"agents/implement.md": ourAgent,
-		"agents/security.md":  brokenAgent,
+		"agents/security.md":  ourAgent,
 		"prompts/rules.md":    builtIn(t, "prompts/rules.md"),
 	})
 	files := map[string]object{}
@@ -234,15 +235,15 @@ func TestSetupShowAsJSON(t *testing.T) {
 	for _, path := range slices.Sorted(maps.Keys(files)) {
 		all = append(all, files[path])
 	}
-	requireJSON(t, requireSetup(t, "show", "--json"), object{"folder": folder, "files": all})
+	requireJSON(t, requireSetup(t, "show", "--json"), object{"folder": folder, "problems": []string{}, "files": all})
 
 	for path, body := range map[string]string{
-		"agents/security.md": brokenAgent,
+		"agents/security.md": ourAgent,
 		"scripts/check.sh":   builtIn(t, "scripts/check.sh"),
 	} {
 		file := files[path]
 		file["content"] = body
-		requireJSON(t, requireSetup(t, "show", path, "--json"), object{"folder": folder, "files": []object{file}})
+		requireJSON(t, requireSetup(t, "show", path, "--json"), object{"folder": folder, "problems": []string{}, "files": []object{file}})
 	}
 }
 
@@ -254,13 +255,13 @@ func diffOf(t *testing.T, path, ours string) string {
 func TestSetupDiffShowsHowTheFolderDiffersFromTheProgram(t *testing.T) {
 	folderWith(t, map[string]string{
 		"agents/implement.md":    ourAgent,
-		"agents/review.md":       brokenAgent,
+		"agents/review.md":       theirAgent,
 		"agents/security.md":     ourAgent,
 		"pipelines/careful.yaml": ourPipeline,
 		"prompts/rules.md":       builtIn(t, "prompts/rules.md"),
 		"scripts/check.sh":       builtIn(t, "scripts/check.sh"),
 	})
-	want := diffOf(t, "agents/implement.md", ourAgent) + diffOf(t, "agents/review.md", brokenAgent) + `
+	want := diffOf(t, "agents/implement.md", ourAgent) + diffOf(t, "agents/review.md", theirAgent) + `
 New files, with no built-in file:
   agents/security.md
   pipelines/careful.yaml
@@ -335,9 +336,9 @@ func TestSetupDiffOfOneFile(t *testing.T) {
 		if got := requireSetup(t, "diff", test.path); got != test.text {
 			t.Errorf("setup diff %s prints %q, want %q", test.path, got, test.text)
 		}
-		requireJSON(t, requireSetup(t, "diff", test.path, "--json"), object{"folder": folder, "files": test.files})
+		requireJSON(t, requireSetup(t, "diff", test.path, "--json"), object{"folder": folder, "problems": []string{}, "files": test.files})
 	}
-	requireJSON(t, requireSetup(t, "diff", "--json"), object{"folder": folder, "files": []object{
+	requireJSON(t, requireSetup(t, "diff", "--json"), object{"folder": folder, "problems": []string{}, "files": []object{
 		{"path": "agents/implement.md", "origin": "folder", "change": "changed", "diff": diffOf(t, "agents/implement.md", ourAgent)},
 		{"path": "agents/security.md", "origin": "folder", "change": "new"},
 		{"path": "prompts/rules.md", "origin": "folder", "change": "equal"},
@@ -382,7 +383,9 @@ func TestSetupShowAndDiffPrintWhatTheyCanBesideAFileThatNothingReads(t *testing.
 	if exitCode != 1 {
 		t.Errorf("setup diff --json exits %d, want 1", exitCode)
 	}
-	requireJSON(t, stdout, object{"folder": folder, "files": []object{
+	requireJSON(t, stdout, object{"folder": folder, "problems": []string{
+		"pipelines/default.yml: nothing reads this name: a file in pipelines/ is pipelines/<name>.yaml",
+	}, "files": []object{
 		{"path": "agents/implement.md", "origin": "folder", "change": "changed", "diff": diffOf(t, "agents/implement.md", ourAgent)},
 	}})
 }
@@ -461,11 +464,11 @@ func TestSetupReadsAnotherFolderWithDir(t *testing.T) {
 	writeConfigFile(t, ".", "candidate/agents/review.md", brokenAgent)
 	requireLoads(t, "factory loads: 1 pipeline, 7 agents, 0 automations\n")
 	requireRefusal(t, 1, []string{"check", "--dir", "candidate"}, "\nagents/review.md: must start with ---")
-	if got := requireSetup(t, "show", "--dir", "candidate"); !strings.Contains(got, "folder (changed)  agents/review.md\n") || strings.Contains(got, "agents/security.md") {
+	if _, got, _ := setup(t, "show", "--dir", "candidate"); !strings.Contains(got, "folder (changed)  agents/review.md\n") || strings.Contains(got, "agents/security.md") {
 		t.Errorf("setup show --dir candidate prints\n%s", got)
 	}
-	if got, want := requireSetup(t, "diff", "--dir", "candidate"), diffOf(t, "agents/review.md", brokenAgent); got != want {
-		t.Errorf("setup diff --dir candidate prints\n%s\nwant\n%s", got, want)
+	if _, got, _ := setup(t, "diff", "--dir", "candidate"); got != diffOf(t, "agents/review.md", brokenAgent) {
+		t.Errorf("setup diff --dir candidate prints\n%s", got)
 	}
 	requireSetup(t, "eject", "prompts/rules.md", "--dir", "candidate")
 	if _, err := os.Stat("candidate/prompts/rules.md"); err != nil {
@@ -523,7 +526,7 @@ func TestSetupEjectCopiesABuiltInFileIntoTheFolder(t *testing.T) {
 					t.Errorf("%s has the mode %v, want 700", parent, info.Mode())
 				}
 			}
-			if !strings.Contains(requireSetup(t, "show"), "folder (equal)    "+test.path+"\n") {
+			if _, listed, _ := setup(t, "show"); !strings.Contains(listed, "folder (equal)    "+test.path+"\n") {
 				t.Error("setup show does not name the folder as the origin of the copy")
 			}
 		})

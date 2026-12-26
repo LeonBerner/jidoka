@@ -2,33 +2,109 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
 
-func TestSetupNeverSaysThatFilesAreInEffectWhenTheirNamesDoNotLoad(t *testing.T) {
-	for _, test := range []struct{ name, path, problem string }{
-		{"a prompt in another case", "prompts/Rules.md", "prompts/Rules.md and prompts/rules.md differ only in case"},
-		{"an overlay in another case", "projects/owner/app/prompts/Rules.md", "projects/owner/app/prompts/Rules.md and prompts/rules.md differ only in case"},
-		{"another extension", "prompts/rules.markdown", "prompts/rules.markdown: nothing reads this name"},
+const notInEffect = "tsune: the files are not in effect until you fix this\n"
+
+func TestSetupNeverSaysThatFilesAreInEffectWhenTheFactoryDoesNotLoad(t *testing.T) {
+	const theirRules = "Our rules.\n"
+	for _, test := range []struct{ name, path, body, problem string }{
+		{"a prompt in another case", "prompts/Rules.md", theirRules, "prompts/Rules.md and prompts/rules.md differ only in case"},
+		{"an overlay in another case", "projects/owner/app/prompts/Rules.md", theirRules, "projects/owner/app/prompts/Rules.md and prompts/rules.md differ only in case"},
+		{"another extension", "prompts/rules.markdown", theirRules, "prompts/rules.markdown: nothing reads this name"},
+		{"a wrong agent", "agents/review.md", brokenAgent, "agents/review.md: must start with ---"},
+		{"a wrong pipeline", "pipelines/careful.yaml", "description: [not closed\n", "pipelines/careful.yaml: "},
+		{"a pipeline that extends nothing", "pipelines/careful.yaml", "extends: gone\n", `careful: extends unknown pipeline "gone"`},
+		{"a wrong skill", "skills/core/SKILL.md", "---\nname: core\n---\n", "skill core: SKILL.md: "},
+		{"a wrong price list", "prices.yaml", "[not closed\n", "prices.yaml: "},
+		{"an automation for a repository that config.yaml does not list", "automations/daily.md", "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/app\npipeline: default\n---\nLook.\n", `automation daily: repository "owner/app" is not connected`},
+		{"a default pipeline that config.yaml misspells", "config.yaml", "server:\n  default_pipeline: ghost\n\ngithub:\n  handle: tsune-bot\n", `default_pipeline "ghost" is not in the factory`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			folderWith(t, map[string]string{test.path: "Our rules.\n"})
-			for _, args := range [][]string{{"show"}, {"diff"}, {"show", "agents/implement.md"}, {"diff", "agents/implement.md"}} {
+			folder := folderWith(t, map[string]string{"agents/implement.md": ourAgent})
+			target := "factory/" + test.path
+			if test.path == "config.yaml" {
+				target = test.path
+			}
+			writeConfigFile(t, filepath.Dir(folder), target, test.body)
+			requireRefusal(t, 1, []string{"check"}, test.problem)
+			_, _, checked := setup(t, "check")
+			for _, args := range [][]string{{"show"}, {"diff"}, {"show", "agents/implement.md"}, {"diff", "agents/implement.md"}, {"show", "scripts/check.sh"}, {"diff", "scripts/check.sh"}} {
 				var both bytes.Buffer
 				exitCode := Execute(t.Context(), append([]string{"setup"}, args...), strings.NewReader(""), &both, &both, "test")
-				if exitCode != 1 || !strings.HasPrefix(both.String(), "tsune: the factory does not load:\n"+test.problem) || strings.Contains(both.String(), "files in effect") {
-					t.Errorf("setup %q exits %d and prints\n%s\nwant exit 1, and the problem before the files", args, exitCode, both.String())
+				if exitCode != 1 || !strings.HasPrefix(both.String(), checked) || !strings.HasSuffix(both.String(), notInEffect) {
+					t.Errorf("setup %q exits %d and prints\n%s\nwant exit 1, the problems of setup check first, and %q last", args, exitCode, both.String(), notInEffect)
 				}
-				if !strings.HasSuffix(both.String(), "tsune: fix the factory folder, because Tsune does not start or reload with it\n") {
-					t.Errorf("setup %q does not end with the problem:\n%s", args, both.String())
+				if strings.Contains(both.String(), "files in effect") || strings.Contains(both.String(), "file in effect") {
+					t.Errorf("setup %q says that files are in effect:\n%s", args, both.String())
 				}
 			}
-			requireRefusal(t, 1, []string{"check"}, test.problem)
+			requireSameProblemsAsJSON(t)
 		})
 	}
+}
+
+func requireSameProblemsAsJSON(t *testing.T) {
+	t.Helper()
+	problemsOf := func(command string) []string {
+		exitCode, stdout, _ := setup(t, command, "--json")
+		var answer struct{ Problems []string }
+		if err := json.Unmarshal([]byte(stdout), &answer); err != nil || exitCode != 1 || len(answer.Problems) == 0 {
+			t.Errorf("setup %s --json exits %d (%v) and prints %q; want exit 1 and the problems", command, exitCode, err, stdout)
+		}
+		return answer.Problems
+	}
+	checked := problemsOf("check")
+	for _, command := range []string{"show", "diff"} {
+		if got := problemsOf(command); !slices.Equal(got, checked) {
+			t.Errorf("setup %s --json has the problems %q, and setup check has %q", command, got, checked)
+		}
+	}
+}
+
+func TestSetupStillPrintsTheFilesOfAFactoryThatDoesNotLoad(t *testing.T) {
+	folder := folderWith(t, map[string]string{
+		"agents/implement.md": ourAgent,
+		"agents/review.md":    brokenAgent,
+		"prompts/rules.md":    builtIn(t, "prompts/rules.md"),
+	})
+	const problems = "tsune: the factory does not load:\nagents/review.md: must start with --- YAML front matter that names its harness\n" + notInEffect
+	list := listing(t, map[string]string{
+		"agents/implement.md": "folder (changed)",
+		"agents/review.md":    "folder (changed)",
+		"prompts/rules.md":    "folder (equal)",
+	}, "%d files, and none is in effect until you fix the problem. The folder is %s.\n", folder)
+	diffs := diffOf(t, "agents/implement.md", ourAgent) + diffOf(t, "agents/review.md", brokenAgent)
+	for _, test := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"show"}, list},
+		{[]string{"show", "agents/review.md"}, brokenAgent},
+		{[]string{"show", "scripts/check.sh"}, builtIn(t, "scripts/check.sh")},
+		{[]string{"diff"}, diffs + "\nEqual to the built-in files. Delete these copies to get updates:\n  prompts/rules.md\n"},
+		{[]string{"diff", "agents/review.md"}, diffOf(t, "agents/review.md", brokenAgent)},
+	} {
+		if exitCode, stdout, stderr := setup(t, test.args...); exitCode != 1 || stdout != test.want || stderr != problems {
+			t.Errorf("setup %q exits %d, stdout =\n%s\nstderr = %q\nwant exit 1, stdout\n%s\nand stderr %q", test.args, exitCode, stdout, stderr, test.want, problems)
+		}
+	}
+
+	exitCode, stdout, _ := setup(t, "show", "agents/review.md", "--json")
+	if exitCode != 1 {
+		t.Errorf("setup show --json exits %d, want 1", exitCode)
+	}
+	requireJSON(t, stdout, object{
+		"folder":   folder,
+		"problems": []string{"agents/review.md: must start with --- YAML front matter that names its harness"},
+		"files":    []object{{"path": "agents/review.md", "origin": "folder", "change": "changed", "content": brokenAgent}},
+	})
 }
 
 func TestSetupNeverShowsABuiltInFileForOneInAnotherCase(t *testing.T) {
@@ -55,6 +131,25 @@ func TestSetupWithDirNeedsNoConfigExceptToCheck(t *testing.T) {
 	requireSetup(t, "diff", "--dir", "ours")
 	requireSetup(t, "eject", "agents/review.md", "--dir", "ours")
 	requireRefusal(t, 2, []string{"check", "--dir", "ours"}, "no config.yaml")
+	writeConfigFile(t, directory, "ours/agents/review.md", brokenAgent)
+	for _, command := range []string{"show", "diff"} {
+		if exitCode, stdout, stderr := setup(t, command, "--dir", "ours"); exitCode != 1 || stdout == "" || !strings.Contains(stderr, "agents/review.md: must start with ---") {
+			t.Errorf("setup %s exits %d, stdout = %q, stderr = %q; want the problem and the files", command, exitCode, stdout, stderr)
+		}
+	}
+}
+
+func TestSetupWithDirReadsTheFolderAgainstAConfigThatIsThere(t *testing.T) {
+	directory, _ := configured(t)
+	writeConfigFile(t, directory, "config.yaml", "server:\n  default_pipeline: ours\n\ngithub:\n  handle: tsune-bot\n")
+	writeConfigFile(t, directory, "candidate/pipelines/ours.yaml", ourPipeline)
+	writeConfigFile(t, directory, "other/prompts/rules.md", "Our rules.\n")
+	for _, command := range []string{"show", "diff", "check"} {
+		requireSetup(t, command, "--dir", "candidate")
+		if exitCode, _, stderr := setup(t, command, "--dir", "other"); exitCode != 1 || !strings.Contains(stderr, `default_pipeline "ours" is not in the factory`) {
+			t.Errorf("setup %s --dir other exits %d, stderr = %q; want the default pipeline that it does not have", command, exitCode, stderr)
+		}
+	}
 }
 
 func TestSetupExitsWith1WhenTheFolderIsAFile(t *testing.T) {
