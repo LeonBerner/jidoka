@@ -148,7 +148,7 @@ func TestTimeoutIsClassified(t *testing.T) {
 }
 
 func TestOutputOverTheLimitIsAnErrorThatNamesIt(t *testing.T) {
-	client := New()
+	client := New().WithOwnToken("fixture")
 	client.executable = filepath.Join(t.TempDir(), "gh")
 	prints := func(size int, then string) {
 		t.Helper()

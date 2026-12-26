@@ -89,6 +89,12 @@ func (c *Client) WithToken(token func(ctx context.Context, repository string) (s
 	return c
 }
 
+func (c *Client) WithOwnToken(string) *Client { return c }
+
+func (c *Client) InStep() *Client { return c }
+
+func (c *Client) StoredToken(context.Context) (string, error) { return "", nil }
+
 func (c *Client) environment(ctx context.Context, repository string) ([]string, error) {
 	c.mu.RLock()
 	tokenFn := c.token

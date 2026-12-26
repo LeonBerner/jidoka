@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/fakegh"
 	"github.com/LeonBerner/tsune/internal/porttest"
 	"github.com/LeonBerner/tsune/internal/splittest"
 )
@@ -37,6 +38,9 @@ func TestMain(m *testing.M) {
 		if err := os.Setenv(name, value); err != nil {
 			panic(err)
 		}
+	}
+	if err := fakegh.Refuse(home, os.Getenv(refusedEnv)); err != nil {
+		panic(err)
 	}
 	code := porttest.Code(splittest.Main(m), os.Getenv(refusedEnv))
 	_ = os.RemoveAll(home)

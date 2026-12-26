@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LeonBerner/tsune/internal/fakegh"
 	"github.com/LeonBerner/tsune/internal/porttest"
 )
 
@@ -26,6 +27,7 @@ func TestBinaryPrintsVersion(t *testing.T) {
 }
 
 func TestNoOtherProcessReadsARunnersEnvironment(t *testing.T) {
+	fakegh.Install(t, "octo")
 	binary := buildBinary(t)
 	directory := t.TempDir()
 	if err := os.WriteFile(filepath.Join(directory, "runner.token"), []byte("token"), 0o600); err != nil {

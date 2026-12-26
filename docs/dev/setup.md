@@ -112,6 +112,8 @@ a package that needs a database, `git` or a server.
   The end-to-end tests build `tsune` with the tag `porttest`, so the servers, runners and steps that they start
   have the guard too. It does not cover another program, such as `curl` in a step, or the connections that the
   egress proxy makes. Give these an address of their own.
+- A test must not use the login that a person has in the real `gh`. In `internal/cli` and `internal/e2e`, the
+  `TestMain` calls `fakegh.Refuse`, so a test that forgets `fakegh.Install` fails.
 - The sandbox tests fail or skip inside another sandbox. Run them outside one.
 
 | Variable | Use |

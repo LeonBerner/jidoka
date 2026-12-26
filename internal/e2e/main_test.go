@@ -12,6 +12,7 @@ import (
 
 	"github.com/LeonBerner/tsune/api/runner/sdk"
 	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/fakegh"
 	"github.com/LeonBerner/tsune/internal/porttest"
 	"github.com/LeonBerner/tsune/internal/splittest"
 )
@@ -66,6 +67,10 @@ func TestMain(m *testing.M) {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+	}
+	if err := fakegh.Refuse(directory, filepath.Join(directory, "refused")); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 	code := porttest.Code(splittest.Main(m), filepath.Join(directory, "refused"))
 	_ = os.RemoveAll(directory)

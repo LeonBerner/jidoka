@@ -96,6 +96,7 @@ func TestReloadNeedsOnlyTheFolderOfTheFileThatConfigNames(t *testing.T) {
 
 func TestARunnerWithNoFolderSaysHowToNameAnother(t *testing.T) {
 	folder := newMachine(t)
+	fakegh.Install(t, "octo")
 	hint := regexp.MustCompile(`runner\.yaml .*with --config`)
 
 	if _, output := run(t, "runner", "start"); !hint.MatchString(output) {

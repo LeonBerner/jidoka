@@ -85,6 +85,20 @@ func (g *GitHub) read(name string) string {
 	return string(body)
 }
 
+// SetStoredLogin signs the person in to the gh command. A call that has no GH_TOKEN then acts with this
+// token, and Tokens shows an empty line for it.
+func (g *GitHub) SetStoredLogin(token string) {
+	g.t.Helper()
+	g.writeText("stored-login", token+"\n")
+}
+
+func (g *GitHub) RemoveStoredLogin() {
+	g.t.Helper()
+	if err := os.Remove(filepath.Join(g.dir, "stored-login")); err != nil {
+		g.t.Fatal(err)
+	}
+}
+
 func (g *GitHub) SetAccount(id int64, login string) {
 	g.t.Helper()
 	g.write("account-"+strconv.FormatInt(id, 10), map[string]any{"id": id, "login": login, "type": "User"})
