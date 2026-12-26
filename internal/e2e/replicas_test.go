@@ -31,7 +31,7 @@ func TestEveryAPIProcessStreamsEveryEventOfAJob(t *testing.T) {
 	streams := make([]*connect.ServerStreamForClient[tsunev1.WatchJobResponse], len(s.replicas))
 	for i, replica := range s.replicas {
 		client := tsunev1connect.NewJobServiceClient(http.DefaultClient, "http://"+replica+"/api")
-		stream, err := client.WatchJob(ctx, withToken(connect.NewRequest(&tsunev1.WatchJobRequest{JobId: created.Id}), s.token))
+		stream, err := client.WatchJob(ctx, withToken(connect.NewRequest(&tsunev1.WatchJobRequest{JobId: created.Id, SinceSeq: new(int64)}), s.token))
 		if err != nil {
 			t.Fatal(err)
 		}
