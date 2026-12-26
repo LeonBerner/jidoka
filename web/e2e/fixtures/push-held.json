@@ -11,7 +11,7 @@
     "GET /api/tsune.v1.RunService/ListRunEvents": {
       "from": "factory"
     },
-    "GET /api/tsune.v1.JobService/ListJobs {\"states\":[\"JOB_STATE_WAITING\",\"JOB_STATE_PR_READY\",\"JOB_STATE_FAILED\"],\"sort\":\"JOB_SORT_UPDATED\",\"limit\":100}": {
+    "GET /api/tsune.v1.JobService/ListJobs {\"view\":\"JOB_LIST_VIEW_INBOX\"}": {
       "body": {
         "jobs": [
           {
@@ -35,8 +35,11 @@
             }
           }
         ],
-        "total": 5,
-        "limit": 100
+        "total": 1,
+        "limit": 200,
+        "counts": {
+          "failed": 1
+        }
       }
     },
     "GET /api/tsune.v1.JobService/GetJob {\"jobId\":\"j_held\"}": {

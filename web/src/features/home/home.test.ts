@@ -60,7 +60,7 @@ test("Needs you is the inbox, and Home reads the runs of each failure, each job 
     job({ id: "j_gate", state: JobState.WAITING, gate: { step: "approve", waitingSince: "2026-06-01T11:00:00Z" } }),
     job({ id: "j_failed", state: JobState.FAILED, createdBy: "maya", updatedAt: "2026-06-01T11:00:00Z" }),
     line[2],
-  ], { me, role: UserRole.ADMIN, now });
+  ], { me, role: UserRole.ADMIN });
   const jobs = homeJobs({ inbox, line, now });
   expect(jobs.needsYou.map(item => [item.kind, item.job.id])).toStrictEqual([["gate", "j_gate"], ["hold", "j_held"], ["failed", "j_failed"]]);
   expect(detailIds(jobs)).toStrictEqual(["j_failed", "j_running_old", "j_running_new", "j_ci", "j_queued_old", "j_queued_new", "j_done_today", "j_merged_today"]);
@@ -73,7 +73,7 @@ test("each setup check that found a problem waits on the person before any job, 
     { name: "Linear", ok: false, required: false, detail: "Off. This is optional." },
     { name: "Agents", ok: false, required: false, warning: true, detail: "No online runner can run these pipelines." },
   ] }));
-  const inbox = inboxItems([job({ id: "j_gate", state: JobState.WAITING, gate: { step: "approve" } })], { me, role: UserRole.ADMIN, now });
+  const inbox = inboxItems([job({ id: "j_gate", state: JobState.WAITING, gate: { step: "approve" } })], { me, role: UserRole.ADMIN });
   const jobs = homeJobs({ setup, inbox, now });
   const { needsYou } = homeSections(jobs);
   expect(needsYou.map(row => row.kind === "setup" ? `setup ${row.check.name}` : `${row.kind} ${row.job.id}`)).toStrictEqual(["setup Runner", "setup Agents", "gate j_gate"]);
@@ -112,7 +112,7 @@ test("a job resumed after a gate keeps the steps its first run passed, and light
 
 test("each row says what its job is doing, where it failed and what it cost", () => {
   const failedJob = job({ id: "j_failed", state: JobState.FAILED, createdBy: "maya", updatedAt: "2026-06-01T11:00:00Z" });
-  const inbox = inboxItems([failedJob], { me, role: UserRole.ADMIN, now });
+  const inbox = inboxItems([failedJob], { me, role: UserRole.ADMIN });
   const jobs = homeJobs({ inbox, line, now });
   const details = new Map([
     ["j_failed", getJob({ job: failedJob, runs: [run({ state: RunState.FAILED, failedStep: "test", steps: [{ name: "checkout" }, { name: "test", state: StepState.FAILED, error: "2 of 214 tests failed\nin internal/invoices" }] })] })],
@@ -144,7 +144,7 @@ test("a queued job held back by its project's cap says so", () => {
 test("a failure without a failed step says what Tsune said about it", () => {
   const failedJob = job({ id: "j_1", state: JobState.FAILED, createdBy: "maya", updatedAt: "2026-06-01T11:00:00Z" });
   const detail = getJob({ job: failedJob, history: [{ kind: HistoryKind.MESSAGE, body: "No runner took the job within 24h" }] });
-  const { needsYou } = homeSections(homeJobs({ inbox: inboxItems([failedJob], { me, role: UserRole.ADMIN, now }), now }), { details: new Map([["j_1", detail]]) });
+  const { needsYou } = homeSections(homeJobs({ inbox: inboxItems([failedJob], { me, role: UserRole.ADMIN }), now }), { details: new Map([["j_1", detail]]) });
   expect(needsYou[0]).toMatchObject({ failure: { step: "", reason: "No runner took the job within 24h" } });
 });
 

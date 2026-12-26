@@ -873,6 +873,9 @@ const (
 	// JOB_LIST_VIEW_BOARD is every job that did not end, plus the jobs that
 	// ended last, as done_limit says.
 	JobListView_JOB_LIST_VIEW_BOARD JobListView = 2
+	// JOB_LIST_VIEW_INBOX is every job in JOB_GROUP_NEEDS_PERSON, plus every job
+	// that failed in the last 7 days. It is in pages, as limit and offset say.
+	JobListView_JOB_LIST_VIEW_INBOX JobListView = 3
 )
 
 // Enum value maps for JobListView.
@@ -881,11 +884,13 @@ var (
 		0: "JOB_LIST_VIEW_UNSPECIFIED",
 		1: "JOB_LIST_VIEW_LIST",
 		2: "JOB_LIST_VIEW_BOARD",
+		3: "JOB_LIST_VIEW_INBOX",
 	}
 	JobListView_value = map[string]int32{
 		"JOB_LIST_VIEW_UNSPECIFIED": 0,
 		"JOB_LIST_VIEW_LIST":        1,
 		"JOB_LIST_VIEW_BOARD":       2,
+		"JOB_LIST_VIEW_INBOX":       3,
 	}
 )
 
@@ -1283,10 +1288,10 @@ type ListJobsRequest struct {
 	Sort   JobSort    `protobuf:"varint,4,opt,name=sort,proto3,enum=tsune.v1.JobSort" json:"sort,omitempty"`
 	// view says how to shape the answer.
 	View JobListView `protobuf:"varint,5,opt,name=view,proto3,enum=tsune.v1.JobListView" json:"view,omitempty"`
-	// limit is the page size of the list view. It is from 1 to 200, and 200 when
-	// it is 0.
+	// limit is the page size of the list view and the inbox view. It is from 1 to
+	// 200, and 200 when it is 0.
 	Limit int32 `protobuf:"varint,6,opt,name=limit,proto3" json:"limit,omitempty"`
-	// offset is how many matching jobs the list view skips.
+	// offset is how many matching jobs the list view and the inbox view skip.
 	Offset int32 `protobuf:"varint,7,opt,name=offset,proto3" json:"offset,omitempty"`
 	// done_limit is how many ended jobs the board view shows. It is from 1 to
 	// 200, and 20 when it is 0.
@@ -1398,7 +1403,9 @@ func (x *ListJobsRequest) GetIdPrefix() string {
 type ListJobsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// jobs are the matching jobs. The board view lists the jobs that have not
-	// ended first, oldest first.
+	// ended first, oldest first. The inbox view lists the jobs that need a person
+	// first, the one that waits longest first. After them come the failed jobs,
+	// the newest failure first.
 	Jobs []*Job `protobuf:"bytes,1,rep,name=jobs,proto3" json:"jobs,omitempty"`
 	// total is how many jobs match, whatever the page size.
 	Total int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
@@ -7329,11 +7336,12 @@ const file_tsune_v1_jobs_proto_rawDesc = "" +
 	"\aJobSort\x12\x18\n" +
 	"\x14JOB_SORT_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10JOB_SORT_CREATED\x10\x01\x12\x14\n" +
-	"\x10JOB_SORT_UPDATED\x10\x02*]\n" +
+	"\x10JOB_SORT_UPDATED\x10\x02*v\n" +
 	"\vJobListView\x12\x1d\n" +
 	"\x19JOB_LIST_VIEW_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12JOB_LIST_VIEW_LIST\x10\x01\x12\x17\n" +
-	"\x13JOB_LIST_VIEW_BOARD\x10\x022\xc3\n" +
+	"\x13JOB_LIST_VIEW_BOARD\x10\x02\x12\x17\n" +
+	"\x13JOB_LIST_VIEW_INBOX\x10\x032\xc3\n" +
 	"\n" +
 	"\n" +
 	"JobService\x12N\n" +

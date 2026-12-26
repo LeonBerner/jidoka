@@ -2,6 +2,7 @@ package jobstore
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 
@@ -209,6 +210,12 @@ func (s *Store) ListBoardJobs(ctx context.Context, filter record.JobFilter, read
 		return record.JobPage{}, err
 	}
 	return page, nil
+}
+
+// ListInboxJobs returns the jobs in the inbox at the time of the store's clock. All of them, and every
+// count, are in the readable repositories.
+func (s *Store) ListInboxJobs(ctx context.Context, filter record.JobFilter, readable jobs.Repos) (record.JobPage, error) {
+	return record.JobPage{}, errors.New("the inbox is not written yet")
 }
 
 // ListJobs lists jobs of every repository, whoever may read them.
