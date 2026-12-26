@@ -323,9 +323,9 @@ Tsune keeps its state in `state/` beside its config by default. The directory ho
 database, the run history, the runner token and
 [the token for the commands](#the-token-for-the-commands). Protect it, and keep it out of git.
 
-Two rules hide it from git. `tsune init` adds `/state/` to the `.gitignore` beside `config.yaml`. Each command that writes
-to the folder first puts a `.gitignore` in it that hides everything. If you save a token or a key there
-before the first command, write that file yourself:
+Two rules hide it from git. `tsune init` adds `/state/` to the `.gitignore` beside `config.yaml`.
+Each command that writes to the folder first puts a `.gitignore` in it that hides everything. If you
+save a token or a key there before the first command, write that file yourself:
 
 ```sh
 mkdir -m 700 state && echo '*' > state/.gitignore

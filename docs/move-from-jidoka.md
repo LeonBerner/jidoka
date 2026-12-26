@@ -25,16 +25,16 @@ runner on another machine has only `runner.yaml` and the state folder. Do these 
 1. Rename the state folder, and hide it from git:
 
    ```sh
-   if [ -e state ]; then
-     echo 'state exists, so nothing changed'
+   if [ ! -e .jidoka ]; then
+     echo 'There is no .jidoka here. If you did this step before, go on with the next one.'
+   elif [ -e state ]; then
+     echo 'Both .jidoka and state exist, so nothing changed.'
    else
      mv .jidoka state && echo '*' > state/.gitignore
    fi
    ```
 
-   If `state` exists, look at what it holds. A Tsune that you started before the move made a new state
-   there. Stop it, delete that folder and run the command again. If the folder is yours, use another folder
-   for the configuration.
+   If both folders exist, read [If a state folder exists already](#if-a-state-folder-exists-already).
 
 2. Run `tsune factory upgrade`. It updates each factory file that you did not edit, and it lists
    each file that you edited.
@@ -63,6 +63,27 @@ runner on another machine has only `runner.yaml` and the state folder. Do these 
 
    On PostgreSQL, run the same three statements with `psql`. Without this step, **Insights** does
    not count an old merge as a merge that Tsune did by itself.
+
+### If a state folder exists already
+
+`.jidoka` holds your old jobs. `state` can be from a Tsune that you started before the move, or a folder of
+your own. If it is your own, use another folder for the configuration.
+
+If it is from Tsune, put it aside and keep it for now:
+
+1. Stop Tsune.
+2. Rename the folder:
+
+   ```sh
+   mv state state-before-move
+   ```
+
+3. Do the steps of [Move the configuration folder](#move-the-configuration-folder) from the start.
+4. If you ran `tsune init` or the container before the move, the old runner token does not work now. Delete
+   `state/runner.token` and run `tsune init`, which makes a new one. A runner on another machine or with
+   another home needs a copy of the new token.
+5. When Tsune shows your old jobs and a runner is online, delete `state-before-move`. It holds tokens, and each
+   job that you started before the move.
 
 ## Rename the environment variables
 
@@ -144,7 +165,7 @@ a volume, so keep its name in the `-v` option, or copy it to a new volume.
 - **Kubernetes.** The namespaces, the volume claim, the secrets and the deployments have new names
   that start with `tsune`. Install them as [Runners](runners.md#add-a-kubernetes-runner) says. Copy
   the state from the old volume claim `jidoka-state` to the new claim `tsune-state` before you
-  delete the old namespaces.
+  delete the old namespaces. The files go into `state/` there, and `state/.gitignore` gets the line `*`.
 
 ## Change each connected repository
 

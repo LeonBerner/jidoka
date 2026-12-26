@@ -80,7 +80,7 @@ looks like one of yours, the command stops and changes nothing there. Tsune take
 in these cases:
 
 - Its `.gitignore` has no line `*`, has a line that starts with `!`, or is a link.
-- It has no `.gitignore`, and it holds files but no `runner.token`, `commands.token` or
+- It has no `.gitignore` or an empty one, and it holds files but no `runner.token`, `commands.token` or
   `control-plane.json`.
 
 Then choose another folder for the configuration. If the folder holds only the state of Tsune, make
