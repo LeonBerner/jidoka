@@ -344,6 +344,56 @@ func TestDeleteJob(t *testing.T) {
 	gone(ready)
 }
 
+func TestAJobThatWaitsForItsChecksIsDeletedOnlyAfterACancel(t *testing.T) {
+	p := planetest.Start(t, judging(planetest.Options{}))
+	p.GitHub.SetChecks([]map[string]string{{"name": "test", "bucket": "pending"}})
+	job := handOver(t, p, p.Operator, runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskLow, MergeGateReason: "A typo."})
+	if !job.PullRequest.GetWaitsForChecks() {
+		t.Fatalf("job = %v, want it to wait for its checks", job)
+	}
+	remove := func() error {
+		_, err := planetest.Call(t, p.Operator.Jobs.DeleteJob, &tsunev1.DeleteJobRequest{JobId: job.Id})
+		return err
+	}
+
+	err := remove()
+	if planetest.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("delete of a job that waits for its checks: err = %v, want FAILED_PRECONDITION", err)
+	}
+	for _, want := range []string{"merges", "checks", "cancel the job first"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the error is %q, want it to say %q", err, want)
+		}
+	}
+	if audited(p, "job.deleted", job.Id, planetest.OperatorName) {
+		t.Error("the audit log says that the job was deleted")
+	}
+	if page := p.Job(t, job.Id).Job; page.State != tsunev1.JobState_JOB_STATE_PR_READY || !page.PullRequest.GetWaitsForChecks() {
+		t.Errorf("job = %v, want it to wait for its checks as before", page)
+	}
+
+	if _, err := cancel(t, p, job.Id); err != nil {
+		t.Fatal(err)
+	}
+	if err := remove(); err != nil {
+		t.Fatalf("delete after the cancel: %v", err)
+	}
+	if _, err := planetest.Call(t, p.Operator.Jobs.GetJob, &tsunev1.GetJobRequest{JobId: job.Id}); planetest.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("get of the deleted job: err = %v, want NOT_FOUND", err)
+	}
+	if merged := p.GitHub.Merged(); len(merged) != 0 {
+		t.Errorf("merged = %v, want nothing", merged)
+	}
+}
+
+func TestAJobThatAPersonHasToMergeIsDeletedWithNoCancel(t *testing.T) {
+	p := planetest.Start(t, judging(planetest.Options{}))
+	job := handOver(t, p, p.Operator, highRisk)
+	if _, err := planetest.Call(t, p.Operator.Jobs.DeleteJob, &tsunev1.DeleteJobRequest{JobId: job.Id}); err != nil {
+		t.Fatalf("delete of a job that the merge gate held: %v", err)
+	}
+}
+
 func opensPR(t *testing.T, p *planetest.Plane, runner *planetest.Runner, key string, number int) string {
 	t.Helper()
 	job := p.StartJob(t, planetest.NewJob(key))
