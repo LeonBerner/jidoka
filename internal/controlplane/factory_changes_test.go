@@ -128,13 +128,14 @@ func TestAFactoryFileWithAByteThatIsNotTextIsShown(t *testing.T) {
 	r.files.write(t, "scripts/check.sh", "echo caf\xe9\n")
 	r.files.write(t, "agents/implement.md", "---\nharness: claude\n---\nImplement caf\xe9.\n")
 	r.files.write(t, "pipelines/default.yaml", "description: Default.\nsteps:\n  - name: work\n    run: check.sh\n")
+	r.files.write(t, "automations/nightly.md", "---\nrepo: owner/alpha\npipeline: default\n---\nVisit the caf\xe9.\n")
 
 	t.Run("in the changes on disk", func(t *testing.T) {
 		diffs := map[string]string{}
 		for _, change := range r.onDisk(t).Files {
 			diffs[change.Path] = change.Diff
 		}
-		if !strings.Contains(diffs["scripts/check.sh"], "+echo caf\uFFFD\n") || !strings.Contains(diffs["agents/implement.md"], "+Implement caf\uFFFD.\n") {
+		if !strings.Contains(diffs["scripts/check.sh"], "+echo caf\uFFFD\n") || !strings.Contains(diffs["agents/implement.md"], "+Implement caf\uFFFD.\n") || !strings.Contains(diffs["automations/nightly.md"], "+Visit the caf\uFFFD.\n") {
 			t.Fatalf("diffs = %q", diffs)
 		}
 	})
@@ -150,6 +151,20 @@ func TestAFactoryFileWithAByteThatIsNotTextIsShown(t *testing.T) {
 		listed := planetest.Must(t, r.Operator.Agents.ListAgents, &tsunev1.ListAgentsRequest{})
 		if len(listed.Agents) != 1 || !strings.Contains(listed.Agents[0].Prompt, "Implement caf\uFFFD.") {
 			t.Fatalf("agents = %v", listed.Agents)
+		}
+	})
+	t.Run("in the automations", func(t *testing.T) {
+		if prompt := automationNamed(t, r.Plane, "nightly").Spec.Prompt; prompt != "Visit the caf\uFFFD." {
+			t.Fatalf("prompt = %q", prompt)
+		}
+	})
+	t.Run("in the job that an automation starts", func(t *testing.T) {
+		ran, err := runAutomation(t, r.Plane, &tsunev1.RunAutomationRequest{Name: "nightly"})
+		if err != nil || !ran.Created {
+			t.Fatalf("run = %v, %v", ran, err)
+		}
+		if request := requestOf(t, r.Plane, ran.Job.Id); request != "Visit the caf\uFFFD." {
+			t.Fatalf("request = %q", request)
 		}
 	})
 }
