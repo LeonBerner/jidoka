@@ -1,12 +1,15 @@
 import copy
+import http.server
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sqlite3
 import contextlib
 import io
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -154,6 +157,22 @@ class DeploymentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             result=subprocess.run(['python3','-c',deploy.STATUS.replace('/var/lib/tsune',temp).replace('127.0.0.1:7341','127.0.0.1:1')],capture_output=True,text=True)
             self.assertEqual(json.loads(result.stdout),{'version':None,'jobs':{},'active_runs':0})
+
+    def test_status_reads_the_version_from_the_program_only_while_the_server_answers(self):
+        class Health(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200 if self.path=='/healthz' else 404);self.end_headers();self.wfile.write(b'{"ok":true}')
+            def log_message(self,*args):pass
+        with tempfile.TemporaryDirectory() as temp, http.server.HTTPServer(('127.0.0.1',0),Health) as server:
+            threading.Thread(target=server.serve_forever,daemon=True).start()
+            self.addCleanup(server.shutdown)
+            program=Path(temp)/'tsune'
+            program.write_text('#!/bin/sh\n[ "$*" = version ] && echo '+REVISION+'\n');program.chmod(0o755)
+            for port,version in [(server.server_port,REVISION),(1,None)]:
+                script=deploy.STATUS.replace('/var/lib/tsune',temp).replace('127.0.0.1:7341','127.0.0.1:'+str(port))
+                result=subprocess.run(['python3','-c',script],capture_output=True,text=True,env={**os.environ,'PATH':temp+os.pathsep+os.environ['PATH']})
+                self.assertEqual(result.returncode,0,result.stderr)
+                self.assertEqual(json.loads(result.stdout)['version'],version)
 
     def test_runner_config_update_changes_only_the_image(self):
         updated=deploy.with_runner_image(RUNNER_CONFIG,IMAGE)

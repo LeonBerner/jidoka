@@ -115,7 +115,7 @@ func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 	}
 }
 
-func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
+func TestAWriteOfAnotherOriginIsRefusedWithACookieOrAToken(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	browser := p.SignIn(t, p.Operator.Token)
 	const newToken = `{"name":"x","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_READ"}`
@@ -147,8 +147,11 @@ func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
 	if got := send(browser, http.MethodPost, createToken, newToken, "Content-Type", "text/plain"); got != http.StatusUnsupportedMediaType {
 		t.Fatalf("text/plain cookie POST = %d, want 415", got)
 	}
-	if got := send(p.Operator, http.MethodPost, createToken, `{"name":"ci-bot","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_READ"}`, "Origin", "https://evil.example"); got != http.StatusOK {
-		t.Fatalf("valid Bearer with cross-origin = %d, want 200", got)
+	if got := send(p.Operator, http.MethodPost, createToken, `{"name":"ci-bot","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_READ"}`, "Origin", "https://evil.example"); got != http.StatusForbidden {
+		t.Errorf("valid Bearer with cross-origin = %d, want 403", got)
+	}
+	if tokens := planetest.Must(t, p.Operator.Tokens.ListTokens, &tsunev1.ListTokensRequest{}).Tokens; tokenNamed(tokens, "ci-bot") != nil {
+		t.Errorf("the refused call made a token: %v", tokens)
 	}
 	if got := send(browser, http.MethodGet, listJobs, "", "Authorization", "Bearer invalid-token"); got != http.StatusUnauthorized {
 		t.Fatalf("invalid Bearer with valid cookie = %d, want 401 (no cookie fallback)", got)
