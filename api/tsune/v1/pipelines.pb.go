@@ -22,74 +22,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// FactoryFileStatus says how a shipped factory file compares to the one the
-// binary ships.
-type FactoryFileStatus int32
-
-const (
-	// FACTORY_FILE_STATUS_UNSPECIFIED is a status this version does not know.
-	FactoryFileStatus_FACTORY_FILE_STATUS_UNSPECIFIED FactoryFileStatus = 0
-	// FACTORY_FILE_STATUS_CURRENT is as the binary ships it.
-	FactoryFileStatus_FACTORY_FILE_STATUS_CURRENT FactoryFileStatus = 1
-	// FACTORY_FILE_STATUS_CUSTOMIZED was edited on top of the current shipped
-	// version.
-	FactoryFileStatus_FACTORY_FILE_STATUS_CUSTOMIZED FactoryFileStatus = 2
-	// FACTORY_FILE_STATUS_OUTDATED is an older shipped version, not edited.
-	FactoryFileStatus_FACTORY_FILE_STATUS_OUTDATED FactoryFileStatus = 3
-	// FACTORY_FILE_STATUS_EDITED was edited, so an upgrade would overwrite the
-	// edits.
-	FactoryFileStatus_FACTORY_FILE_STATUS_EDITED FactoryFileStatus = 4
-	// FACTORY_FILE_STATUS_MISSING is a shipped file the factory does not have.
-	FactoryFileStatus_FACTORY_FILE_STATUS_MISSING FactoryFileStatus = 5
-)
-
-// Enum value maps for FactoryFileStatus.
-var (
-	FactoryFileStatus_name = map[int32]string{
-		0: "FACTORY_FILE_STATUS_UNSPECIFIED",
-		1: "FACTORY_FILE_STATUS_CURRENT",
-		2: "FACTORY_FILE_STATUS_CUSTOMIZED",
-		3: "FACTORY_FILE_STATUS_OUTDATED",
-		4: "FACTORY_FILE_STATUS_EDITED",
-		5: "FACTORY_FILE_STATUS_MISSING",
-	}
-	FactoryFileStatus_value = map[string]int32{
-		"FACTORY_FILE_STATUS_UNSPECIFIED": 0,
-		"FACTORY_FILE_STATUS_CURRENT":     1,
-		"FACTORY_FILE_STATUS_CUSTOMIZED":  2,
-		"FACTORY_FILE_STATUS_OUTDATED":    3,
-		"FACTORY_FILE_STATUS_EDITED":      4,
-		"FACTORY_FILE_STATUS_MISSING":     5,
-	}
-)
-
-func (x FactoryFileStatus) Enum() *FactoryFileStatus {
-	p := new(FactoryFileStatus)
-	*p = x
-	return p
-}
-
-func (x FactoryFileStatus) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (FactoryFileStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_tsune_v1_pipelines_proto_enumTypes[0].Descriptor()
-}
-
-func (FactoryFileStatus) Type() protoreflect.EnumType {
-	return &file_tsune_v1_pipelines_proto_enumTypes[0]
-}
-
-func (x FactoryFileStatus) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use FactoryFileStatus.Descriptor instead.
-func (FactoryFileStatus) EnumDescriptor() ([]byte, []int) {
-	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{0}
-}
-
 // FactoryFileChangeKind is how a file of the candidate factory differs from the
 // live factory.
 type FactoryFileChangeKind int32
@@ -134,11 +66,11 @@ func (x FactoryFileChangeKind) String() string {
 }
 
 func (FactoryFileChangeKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_tsune_v1_pipelines_proto_enumTypes[1].Descriptor()
+	return file_tsune_v1_pipelines_proto_enumTypes[0].Descriptor()
 }
 
 func (FactoryFileChangeKind) Type() protoreflect.EnumType {
-	return &file_tsune_v1_pipelines_proto_enumTypes[1]
+	return &file_tsune_v1_pipelines_proto_enumTypes[0]
 }
 
 func (x FactoryFileChangeKind) Number() protoreflect.EnumNumber {
@@ -147,7 +79,7 @@ func (x FactoryFileChangeKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FactoryFileChangeKind.Descriptor instead.
 func (FactoryFileChangeKind) EnumDescriptor() ([]byte, []int) {
-	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{1}
+	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{0}
 }
 
 type ListPipelinesRequest struct {
@@ -193,12 +125,8 @@ type ListPipelinesResponse struct {
 	Pipelines []*Pipeline `protobuf:"bytes,1,rep,name=pipelines,proto3" json:"pipelines,omitempty"`
 	// default_pipeline is the name of the pipeline a job runs when it names none.
 	DefaultPipeline string `protobuf:"bytes,2,opt,name=default_pipeline,json=defaultPipeline,proto3" json:"default_pipeline,omitempty"`
-	// factory_updates lists the files that tsune init installed in the factory
-	// directory and that are out of date now. A built-in file that is not in the
-	// directory is never out of date, because it comes from the program.
-	FactoryUpdates []*FactoryUpdate `protobuf:"bytes,3,rep,name=factory_updates,json=factoryUpdates,proto3" json:"factory_updates,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListPipelinesResponse) Reset() {
@@ -243,13 +171,6 @@ func (x *ListPipelinesResponse) GetDefaultPipeline() string {
 		return x.DefaultPipeline
 	}
 	return ""
-}
-
-func (x *ListPipelinesResponse) GetFactoryUpdates() []*FactoryUpdate {
-	if x != nil {
-		return x.FactoryUpdates
-	}
-	return nil
 }
 
 // Pipeline is one pipeline file: what it is for, what it inherits and
@@ -780,61 +701,6 @@ func (x *StepScript) GetContent() string {
 	return ""
 }
 
-// FactoryUpdate is a shipped factory file that needs attention.
-type FactoryUpdate struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// path is the file's path, relative to the factory directory.
-	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// status says what is wrong with it.
-	Status        FactoryFileStatus `protobuf:"varint,2,opt,name=status,proto3,enum=tsune.v1.FactoryFileStatus" json:"status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *FactoryUpdate) Reset() {
-	*x = FactoryUpdate{}
-	mi := &file_tsune_v1_pipelines_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *FactoryUpdate) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*FactoryUpdate) ProtoMessage() {}
-
-func (x *FactoryUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_pipelines_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use FactoryUpdate.ProtoReflect.Descriptor instead.
-func (*FactoryUpdate) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *FactoryUpdate) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *FactoryUpdate) GetStatus() FactoryFileStatus {
-	if x != nil {
-		return x.Status
-	}
-	return FactoryFileStatus_FACTORY_FILE_STATUS_UNSPECIFIED
-}
-
 type ReloadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -843,7 +709,7 @@ type ReloadRequest struct {
 
 func (x *ReloadRequest) Reset() {
 	*x = ReloadRequest{}
-	mi := &file_tsune_v1_pipelines_proto_msgTypes[9]
+	mi := &file_tsune_v1_pipelines_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -855,7 +721,7 @@ func (x *ReloadRequest) String() string {
 func (*ReloadRequest) ProtoMessage() {}
 
 func (x *ReloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_pipelines_proto_msgTypes[9]
+	mi := &file_tsune_v1_pipelines_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -868,7 +734,7 @@ func (x *ReloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReloadRequest.ProtoReflect.Descriptor instead.
 func (*ReloadRequest) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{9}
+	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{8}
 }
 
 // ReloadResponse says what a reload applied and what it left.
@@ -880,9 +746,6 @@ type ReloadResponse struct {
 	// restart_needed names the settings that differ from the running ones and only
 	// take effect when the control plane restarts.
 	RestartNeeded []string `protobuf:"bytes,2,rep,name=restart_needed,json=restartNeeded,proto3" json:"restart_needed,omitempty"`
-	// factory_warning says, when the factory is usable but has a problem worth
-	// fixing, what it is. It is empty otherwise.
-	FactoryWarning string `protobuf:"bytes,3,opt,name=factory_warning,json=factoryWarning,proto3" json:"factory_warning,omitempty"`
 	// warnings name what works and may still surprise someone, such as a public
 	// project whose home repository is private.
 	Warnings      []string `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
@@ -892,7 +755,7 @@ type ReloadResponse struct {
 
 func (x *ReloadResponse) Reset() {
 	*x = ReloadResponse{}
-	mi := &file_tsune_v1_pipelines_proto_msgTypes[10]
+	mi := &file_tsune_v1_pipelines_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -904,7 +767,7 @@ func (x *ReloadResponse) String() string {
 func (*ReloadResponse) ProtoMessage() {}
 
 func (x *ReloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_pipelines_proto_msgTypes[10]
+	mi := &file_tsune_v1_pipelines_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -917,7 +780,7 @@ func (x *ReloadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReloadResponse.ProtoReflect.Descriptor instead.
 func (*ReloadResponse) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{10}
+	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ReloadResponse) GetChanged() []string {
@@ -932,13 +795,6 @@ func (x *ReloadResponse) GetRestartNeeded() []string {
 		return x.RestartNeeded
 	}
 	return nil
-}
-
-func (x *ReloadResponse) GetFactoryWarning() string {
-	if x != nil {
-		return x.FactoryWarning
-	}
-	return ""
 }
 
 func (x *ReloadResponse) GetWarnings() []string {
@@ -956,7 +812,7 @@ type GetFactoryChangesRequest struct {
 
 func (x *GetFactoryChangesRequest) Reset() {
 	*x = GetFactoryChangesRequest{}
-	mi := &file_tsune_v1_pipelines_proto_msgTypes[11]
+	mi := &file_tsune_v1_pipelines_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -968,7 +824,7 @@ func (x *GetFactoryChangesRequest) String() string {
 func (*GetFactoryChangesRequest) ProtoMessage() {}
 
 func (x *GetFactoryChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_pipelines_proto_msgTypes[11]
+	mi := &file_tsune_v1_pipelines_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -981,7 +837,7 @@ func (x *GetFactoryChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFactoryChangesRequest.ProtoReflect.Descriptor instead.
 func (*GetFactoryChangesRequest) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{11}
+	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{10}
 }
 
 // GetFactoryChangesResponse is how the candidate factory on disk differs from
@@ -1016,7 +872,7 @@ type GetFactoryChangesResponse struct {
 
 func (x *GetFactoryChangesResponse) Reset() {
 	*x = GetFactoryChangesResponse{}
-	mi := &file_tsune_v1_pipelines_proto_msgTypes[12]
+	mi := &file_tsune_v1_pipelines_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1028,7 +884,7 @@ func (x *GetFactoryChangesResponse) String() string {
 func (*GetFactoryChangesResponse) ProtoMessage() {}
 
 func (x *GetFactoryChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_pipelines_proto_msgTypes[12]
+	mi := &file_tsune_v1_pipelines_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1041,7 +897,7 @@ func (x *GetFactoryChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFactoryChangesResponse.ProtoReflect.Descriptor instead.
 func (*GetFactoryChangesResponse) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{12}
+	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetFactoryChangesResponse) GetFiles() []*FactoryFileChange {
@@ -1099,7 +955,7 @@ type FactoryFileChange struct {
 
 func (x *FactoryFileChange) Reset() {
 	*x = FactoryFileChange{}
-	mi := &file_tsune_v1_pipelines_proto_msgTypes[13]
+	mi := &file_tsune_v1_pipelines_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1111,7 +967,7 @@ func (x *FactoryFileChange) String() string {
 func (*FactoryFileChange) ProtoMessage() {}
 
 func (x *FactoryFileChange) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_pipelines_proto_msgTypes[13]
+	mi := &file_tsune_v1_pipelines_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1124,7 +980,7 @@ func (x *FactoryFileChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FactoryFileChange.ProtoReflect.Descriptor instead.
 func (*FactoryFileChange) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{13}
+	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *FactoryFileChange) GetPath() string {
@@ -1160,11 +1016,10 @@ var File_tsune_v1_pipelines_proto protoreflect.FileDescriptor
 const file_tsune_v1_pipelines_proto_rawDesc = "" +
 	"\n" +
 	"\x18tsune/v1/pipelines.proto\x12\btsune.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x15tsune/v1/access.proto\x1a\x1ctsune/v1/agent_options.proto\x1a\x16tsune/v1/runners.proto\"\x16\n" +
-	"\x14ListPipelinesRequest\"\xb6\x01\n" +
+	"\x14ListPipelinesRequest\"\x8b\x01\n" +
 	"\x15ListPipelinesResponse\x120\n" +
 	"\tpipelines\x18\x01 \x03(\v2\x12.tsune.v1.PipelineR\tpipelines\x12)\n" +
-	"\x10default_pipeline\x18\x02 \x01(\tR\x0fdefaultPipeline\x12@\n" +
-	"\x0ffactory_updates\x18\x03 \x03(\v2\x17.tsune.v1.FactoryUpdateR\x0efactoryUpdates\"\xaa\x03\n" +
+	"\x10default_pipeline\x18\x02 \x01(\tR\x0fdefaultPipelineJ\x04\b\x03\x10\x04R\x0ffactory_updates\"\xaa\x03\n" +
 	"\bPipeline\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x18\n" +
@@ -1210,16 +1065,12 @@ const file_tsune_v1_pipelines_proto_rawDesc = "" +
 	"\n" +
 	"StepScript\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x18\n" +
-	"\acontent\x18\x02 \x01(\tR\acontent\"X\n" +
-	"\rFactoryUpdate\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x123\n" +
-	"\x06status\x18\x02 \x01(\x0e2\x1b.tsune.v1.FactoryFileStatusR\x06status\"\x0f\n" +
-	"\rReloadRequest\"\x96\x01\n" +
+	"\acontent\x18\x02 \x01(\tR\acontent\"\x0f\n" +
+	"\rReloadRequest\"\x84\x01\n" +
 	"\x0eReloadResponse\x12\x18\n" +
 	"\achanged\x18\x01 \x03(\tR\achanged\x12%\n" +
-	"\x0erestart_needed\x18\x02 \x03(\tR\rrestartNeeded\x12'\n" +
-	"\x0ffactory_warning\x18\x03 \x01(\tR\x0efactoryWarning\x12\x1a\n" +
-	"\bwarnings\x18\x04 \x03(\tR\bwarnings\"\x1a\n" +
+	"\x0erestart_needed\x18\x02 \x03(\tR\rrestartNeeded\x12\x1a\n" +
+	"\bwarnings\x18\x04 \x03(\tR\bwarningsJ\x04\b\x03\x10\x04R\x0ffactory_warning\"\x1a\n" +
 	"\x18GetFactoryChangesRequest\"\xce\x01\n" +
 	"\x19GetFactoryChangesResponse\x121\n" +
 	"\x05files\x18\x01 \x03(\v2\x1b.tsune.v1.FactoryFileChangeR\x05files\x12\x18\n" +
@@ -1231,14 +1082,7 @@ const file_tsune_v1_pipelines_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.tsune.v1.FactoryFileChangeKindR\x04kind\x12\x12\n" +
 	"\x04diff\x18\x03 \x01(\tR\x04diff\x12\x1b\n" +
-	"\ttoo_large\x18\x04 \x01(\bR\btooLarge*\xe0\x01\n" +
-	"\x11FactoryFileStatus\x12#\n" +
-	"\x1fFACTORY_FILE_STATUS_UNSPECIFIED\x10\x00\x12\x1f\n" +
-	"\x1bFACTORY_FILE_STATUS_CURRENT\x10\x01\x12\"\n" +
-	"\x1eFACTORY_FILE_STATUS_CUSTOMIZED\x10\x02\x12 \n" +
-	"\x1cFACTORY_FILE_STATUS_OUTDATED\x10\x03\x12\x1e\n" +
-	"\x1aFACTORY_FILE_STATUS_EDITED\x10\x04\x12\x1f\n" +
-	"\x1bFACTORY_FILE_STATUS_MISSING\x10\x05*\xb1\x01\n" +
+	"\ttoo_large\x18\x04 \x01(\bR\btooLarge*\xb1\x01\n" +
 	"\x15FactoryFileChangeKind\x12(\n" +
 	"$FACTORY_FILE_CHANGE_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eFACTORY_FILE_CHANGE_KIND_ADDED\x10\x01\x12$\n" +
@@ -1261,60 +1105,56 @@ func file_tsune_v1_pipelines_proto_rawDescGZIP() []byte {
 	return file_tsune_v1_pipelines_proto_rawDescData
 }
 
-var file_tsune_v1_pipelines_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_tsune_v1_pipelines_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_tsune_v1_pipelines_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_tsune_v1_pipelines_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_tsune_v1_pipelines_proto_goTypes = []any{
-	(FactoryFileStatus)(0),            // 0: tsune.v1.FactoryFileStatus
-	(FactoryFileChangeKind)(0),        // 1: tsune.v1.FactoryFileChangeKind
-	(*ListPipelinesRequest)(nil),      // 2: tsune.v1.ListPipelinesRequest
-	(*ListPipelinesResponse)(nil),     // 3: tsune.v1.ListPipelinesResponse
-	(*Pipeline)(nil),                  // 4: tsune.v1.Pipeline
-	(*PipelineInput)(nil),             // 5: tsune.v1.PipelineInput
-	(*PipelineTrigger)(nil),           // 6: tsune.v1.PipelineTrigger
-	(*StepDefinition)(nil),            // 7: tsune.v1.StepDefinition
-	(*StepGate)(nil),                  // 8: tsune.v1.StepGate
-	(*StepScript)(nil),                // 9: tsune.v1.StepScript
-	(*FactoryUpdate)(nil),             // 10: tsune.v1.FactoryUpdate
-	(*ReloadRequest)(nil),             // 11: tsune.v1.ReloadRequest
-	(*ReloadResponse)(nil),            // 12: tsune.v1.ReloadResponse
-	(*GetFactoryChangesRequest)(nil),  // 13: tsune.v1.GetFactoryChangesRequest
-	(*GetFactoryChangesResponse)(nil), // 14: tsune.v1.GetFactoryChangesResponse
-	(*FactoryFileChange)(nil),         // 15: tsune.v1.FactoryFileChange
-	nil,                               // 16: tsune.v1.PipelineTrigger.InputsEntry
-	(*AgentOptions)(nil),              // 17: tsune.v1.AgentOptions
-	(*durationpb.Duration)(nil),       // 18: google.protobuf.Duration
-	(*AgentRef)(nil),                  // 19: tsune.v1.AgentRef
+	(FactoryFileChangeKind)(0),        // 0: tsune.v1.FactoryFileChangeKind
+	(*ListPipelinesRequest)(nil),      // 1: tsune.v1.ListPipelinesRequest
+	(*ListPipelinesResponse)(nil),     // 2: tsune.v1.ListPipelinesResponse
+	(*Pipeline)(nil),                  // 3: tsune.v1.Pipeline
+	(*PipelineInput)(nil),             // 4: tsune.v1.PipelineInput
+	(*PipelineTrigger)(nil),           // 5: tsune.v1.PipelineTrigger
+	(*StepDefinition)(nil),            // 6: tsune.v1.StepDefinition
+	(*StepGate)(nil),                  // 7: tsune.v1.StepGate
+	(*StepScript)(nil),                // 8: tsune.v1.StepScript
+	(*ReloadRequest)(nil),             // 9: tsune.v1.ReloadRequest
+	(*ReloadResponse)(nil),            // 10: tsune.v1.ReloadResponse
+	(*GetFactoryChangesRequest)(nil),  // 11: tsune.v1.GetFactoryChangesRequest
+	(*GetFactoryChangesResponse)(nil), // 12: tsune.v1.GetFactoryChangesResponse
+	(*FactoryFileChange)(nil),         // 13: tsune.v1.FactoryFileChange
+	nil,                               // 14: tsune.v1.PipelineTrigger.InputsEntry
+	(*AgentOptions)(nil),              // 15: tsune.v1.AgentOptions
+	(*durationpb.Duration)(nil),       // 16: google.protobuf.Duration
+	(*AgentRef)(nil),                  // 17: tsune.v1.AgentRef
 }
 var file_tsune_v1_pipelines_proto_depIdxs = []int32{
-	4,  // 0: tsune.v1.ListPipelinesResponse.pipelines:type_name -> tsune.v1.Pipeline
-	10, // 1: tsune.v1.ListPipelinesResponse.factory_updates:type_name -> tsune.v1.FactoryUpdate
-	17, // 2: tsune.v1.Pipeline.options:type_name -> tsune.v1.AgentOptions
-	18, // 3: tsune.v1.Pipeline.timeout:type_name -> google.protobuf.Duration
-	5,  // 4: tsune.v1.Pipeline.inputs:type_name -> tsune.v1.PipelineInput
-	6,  // 5: tsune.v1.Pipeline.on_merge:type_name -> tsune.v1.PipelineTrigger
-	7,  // 6: tsune.v1.Pipeline.steps:type_name -> tsune.v1.StepDefinition
-	16, // 7: tsune.v1.PipelineTrigger.inputs:type_name -> tsune.v1.PipelineTrigger.InputsEntry
-	8,  // 8: tsune.v1.StepDefinition.gate:type_name -> tsune.v1.StepGate
-	6,  // 9: tsune.v1.StepDefinition.trigger:type_name -> tsune.v1.PipelineTrigger
-	9,  // 10: tsune.v1.StepDefinition.scripts:type_name -> tsune.v1.StepScript
-	18, // 11: tsune.v1.StepDefinition.timeout:type_name -> google.protobuf.Duration
-	18, // 12: tsune.v1.StepDefinition.idle_timeout:type_name -> google.protobuf.Duration
-	19, // 13: tsune.v1.StepDefinition.agents:type_name -> tsune.v1.AgentRef
-	18, // 14: tsune.v1.StepGate.timeout:type_name -> google.protobuf.Duration
-	0,  // 15: tsune.v1.FactoryUpdate.status:type_name -> tsune.v1.FactoryFileStatus
-	15, // 16: tsune.v1.GetFactoryChangesResponse.files:type_name -> tsune.v1.FactoryFileChange
-	1,  // 17: tsune.v1.FactoryFileChange.kind:type_name -> tsune.v1.FactoryFileChangeKind
-	2,  // 18: tsune.v1.PipelineService.ListPipelines:input_type -> tsune.v1.ListPipelinesRequest
-	11, // 19: tsune.v1.PipelineService.Reload:input_type -> tsune.v1.ReloadRequest
-	13, // 20: tsune.v1.PipelineService.GetFactoryChanges:input_type -> tsune.v1.GetFactoryChangesRequest
-	3,  // 21: tsune.v1.PipelineService.ListPipelines:output_type -> tsune.v1.ListPipelinesResponse
-	12, // 22: tsune.v1.PipelineService.Reload:output_type -> tsune.v1.ReloadResponse
-	14, // 23: tsune.v1.PipelineService.GetFactoryChanges:output_type -> tsune.v1.GetFactoryChangesResponse
-	21, // [21:24] is the sub-list for method output_type
-	18, // [18:21] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	3,  // 0: tsune.v1.ListPipelinesResponse.pipelines:type_name -> tsune.v1.Pipeline
+	15, // 1: tsune.v1.Pipeline.options:type_name -> tsune.v1.AgentOptions
+	16, // 2: tsune.v1.Pipeline.timeout:type_name -> google.protobuf.Duration
+	4,  // 3: tsune.v1.Pipeline.inputs:type_name -> tsune.v1.PipelineInput
+	5,  // 4: tsune.v1.Pipeline.on_merge:type_name -> tsune.v1.PipelineTrigger
+	6,  // 5: tsune.v1.Pipeline.steps:type_name -> tsune.v1.StepDefinition
+	14, // 6: tsune.v1.PipelineTrigger.inputs:type_name -> tsune.v1.PipelineTrigger.InputsEntry
+	7,  // 7: tsune.v1.StepDefinition.gate:type_name -> tsune.v1.StepGate
+	5,  // 8: tsune.v1.StepDefinition.trigger:type_name -> tsune.v1.PipelineTrigger
+	8,  // 9: tsune.v1.StepDefinition.scripts:type_name -> tsune.v1.StepScript
+	16, // 10: tsune.v1.StepDefinition.timeout:type_name -> google.protobuf.Duration
+	16, // 11: tsune.v1.StepDefinition.idle_timeout:type_name -> google.protobuf.Duration
+	17, // 12: tsune.v1.StepDefinition.agents:type_name -> tsune.v1.AgentRef
+	16, // 13: tsune.v1.StepGate.timeout:type_name -> google.protobuf.Duration
+	13, // 14: tsune.v1.GetFactoryChangesResponse.files:type_name -> tsune.v1.FactoryFileChange
+	0,  // 15: tsune.v1.FactoryFileChange.kind:type_name -> tsune.v1.FactoryFileChangeKind
+	1,  // 16: tsune.v1.PipelineService.ListPipelines:input_type -> tsune.v1.ListPipelinesRequest
+	9,  // 17: tsune.v1.PipelineService.Reload:input_type -> tsune.v1.ReloadRequest
+	11, // 18: tsune.v1.PipelineService.GetFactoryChanges:input_type -> tsune.v1.GetFactoryChangesRequest
+	2,  // 19: tsune.v1.PipelineService.ListPipelines:output_type -> tsune.v1.ListPipelinesResponse
+	10, // 20: tsune.v1.PipelineService.Reload:output_type -> tsune.v1.ReloadResponse
+	12, // 21: tsune.v1.PipelineService.GetFactoryChanges:output_type -> tsune.v1.GetFactoryChangesResponse
+	19, // [19:22] is the sub-list for method output_type
+	16, // [16:19] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_tsune_v1_pipelines_proto_init() }
@@ -1332,8 +1172,8 @@ func file_tsune_v1_pipelines_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tsune_v1_pipelines_proto_rawDesc), len(file_tsune_v1_pipelines_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   15,
+			NumEnums:      1,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

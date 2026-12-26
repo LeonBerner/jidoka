@@ -18,7 +18,6 @@ factory/
   projects/<repo>/          a project overlay: prompts/ and skills/ for one project's jobs
   automations/<name>.md     YAML front matter and a prompt
   prices.yaml               what each model's tokens cost, for an agent that reports no cost
-  manifest.yaml             hashes of the shipped files as last installed
 ```
 
 Keep what an agent is told in `agents/`, and shell in `scripts/`. Keep a pipeline to a short list
@@ -113,24 +112,6 @@ during a pull can read some old files and some new ones.
 A control plane that runs as separate processes, one for each role, cannot reload. Check its
 factory, then restart it.
 
-## Upgrade shipped factory files
-
-`tsune init` copies the built-in files into the factory directory. Each copy replaces the built-in
-file, so it gets no update when a newer Tsune program changes that file. The control plane lists the
-copies that are out of date in a warning at startup and on the Settings page.
-
-If you did not edit a copy, you can delete it. The built-in file is then in effect, and it changes
-with each update of Tsune. To keep the copies and update them, do these steps:
-
-1. In the configuration directory, run `tsune factory upgrade`.
-   The command updates each file that nobody edited, and copies each built-in file that the
-   directory does not have. For each edited file, it prints a diff against the shipped version and
-   changes nothing.
-2. If you want the shipped version of an edited file, run `tsune factory upgrade --force`.
-   This overwrites every edited file with its shipped copy.
-3. Commit the changed files and `factory/manifest.yaml`.
-4. Run `tsune reload`. You do not need to restart the control plane.
-
 ## Setup commands
 
 These commands read the factory directory on the machine where you run them. They need no server and
@@ -202,8 +183,9 @@ Tsune reads the built-in files, then lays the files of the factory directory ove
 - **A built-in file with no file in the directory** comes from the program. An update of Tsune can
   change it. The directory cannot remove a built-in file.
 
-A copy of a built-in file counts as your file, even when nobody edited it. Tsune does not use
-`manifest.yaml` to choose a file.
+A copy of a built-in file counts as your file, even when nobody edited it. `tsune setup check` warns
+about a copy that is equal to the built-in file. It cannot tell a copy of an older version from a file
+that you edited, so `tsune setup diff` shows both as changed.
 
 If the factory directory does not exist, the built-in files are the whole factory. This is so only
 when nothing names the directory. If `server.factory`, `--dir` or `--factory` names it, it must exist,
@@ -249,7 +231,8 @@ Tsune leaves out these names, so you can keep them in the directory:
 - a `README.md` directly in the folder of a kind such as `agents/`, or in a project
   overlay. A `README.md` in a skill is a file of the skill
 - at the top: `README` and `LICENSE` with any extension, `CODEOWNERS`, `AGENTS.md` and `CLAUDE.md`, in any
-  case, and `manifest.yaml`
+  case
+- at the top: `manifest.yaml`, which `jidoka init` wrote and which nothing reads
 
 ### Files from a repository
 
@@ -286,9 +269,3 @@ factory is not valid, the running control plane stays as it was.
 
 Each run keeps the factory that it was queued with. A run that is queued or running when you
 reload does not change.
-
-### The manifest
-
-`tsune init` records the SHA-256 hash of each file that it installs in `factory/manifest.yaml`.
-`tsune factory upgrade` compares each file with this hash. A file that matches an older shipped
-hash is unedited, so the command can replace it.

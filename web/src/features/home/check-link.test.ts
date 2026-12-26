@@ -9,7 +9,7 @@ test("a setup check links to the page that holds more about it", () => {
   expect(checkLink("OpenTelemetry")).toStrictEqual(["#/settings/integrations", "Open Integrations"]);
   expect(checkLink("Projects")).toStrictEqual(["#/settings/projects", "Open Projects settings"]);
   expect(checkLink("Agents"), "the factory has pages of its own").toStrictEqual(["#/agents", "Open Agents"]);
-  expect(checkLink("Factory"), "out-of-date factory files are a notice on Pipelines").toStrictEqual(["#/pipelines", "Open Pipelines"]);
+  expect(checkLink("Factory"), "no setup check has this name").toStrictEqual(["", ""]);
   expect(checkLink("Runner"), "runners have a page of their own").toStrictEqual(["#/runners", "Open Runners"]);
   expect(checkLink("Unknown")).toStrictEqual(["", ""]);
 });

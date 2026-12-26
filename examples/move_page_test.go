@@ -323,7 +323,7 @@ func TestTheMovePageDeletesNoState(t *testing.T) {
 	deletes := regexp.MustCompile(`\b(rm|rmdir|unlink|shred|truncate)\b|-delete\b|git clean`)
 	for _, block := range blocks {
 		for line := range strings.Lines(block) {
-			if deletes.MatchString(line) && !strings.Contains(line, "state/runner.token") {
+			if deletes.MatchString(line) && !strings.Contains(line, "state/runner.token") && !strings.Contains(line, "unedited.txt") {
 				t.Errorf("a command deletes files: %s", line)
 			}
 		}

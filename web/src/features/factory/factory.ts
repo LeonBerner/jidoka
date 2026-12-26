@@ -128,13 +128,6 @@ export function agentFrontMatter(agent: AgentChoice & Pick<Agent, "command"> | u
   return [...optionNames.map(name => [fileKey(name), options[name]]), ["command", agent.command]].filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`).join("\n");
 }
 
-export function factoryUpdateLine(updates: unknown[]): string {
-  if (!updates.length) return "";
-  return updates.length === 1
-    ? "1 factory file is out of date."
-    : `${updates.length} factory files are out of date.`;
-}
-
 export function doneRate(group: { jobs?: { done?: number; failed?: number } } | undefined): number {
   const jobs = group?.jobs || {};
   const done = jobs.done || 0;

@@ -212,17 +212,15 @@ export const apiToken = ({ role = m.TokenRole.OPERATOR, ...init }: Friendly<type
 
 export const browserSession = ({ authMethod = m.AuthMethod.GITHUB, ...init }: Friendly<typeof m.BrowserSessionSchema> = {}) => build(m.BrowserSessionSchema, { authMethod, ...init });
 
-type SetupPageInit = Omit<Friendly<typeof m.SetupSchema>, "checks" | "projects" | "factoryUpdates"> & {
+type SetupPageInit = Omit<Friendly<typeof m.SetupSchema>, "checks" | "projects"> & {
   checks?: Part<typeof m.SetupCheckSchema>[];
   projects?: Part<typeof m.ProjectSchema>[];
-  factoryUpdates?: Part<typeof m.FactoryUpdateSchema>[];
 };
 
-export const setupPage = ({ checks = [], projects = [], factoryUpdates = [], ...init }: SetupPageInit = {}) => build(m.SetupSchema, {
+export const setupPage = ({ checks = [], projects = [], ...init }: SetupPageInit = {}) => build(m.SetupSchema, {
   ...init,
   checks: checks.map(check => build(m.SetupCheckSchema, check)),
   projects: projects.map(project => build(m.ProjectSchema, project)),
-  factoryUpdates: factoryUpdates.map(update => build(m.FactoryUpdateSchema, update)),
 });
 
 type GitHubSettingsInit = Omit<Friendly<typeof m.GetGitHubSettingsResponseSchema>, "app" | "issues" | "repositories"> & {

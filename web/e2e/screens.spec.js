@@ -33,7 +33,6 @@ export const screens = [
   { name: "job-empty", hash: "#/jobs/j_fresh", themes },
   { name: "pipelines", hash: "#/pipelines", themes },
   { name: "pipelines-detail", hash: "#/pipelines", scenario: "pipelines-detail", themes },
-  { name: "pipelines-outdated", hash: "#/pipelines", scenario: "factory-outdated", shows: "[data-factory-warning]", themes },
   { name: "pipelines-changes", hash: "#/pipelines", scenario: "factory-changes", themes },
   { name: "pipelines-changes-diff", hash: "#/pipelines", scenario: "factory-changes", click: "View diff", shows: "[data-factory-diff]", themes },
   { name: "pipeline", hash: "#/pipelines/default", scenario: "pipelines-detail", themes },
@@ -178,7 +177,6 @@ for (const theme of themes) {
       const { name, hash, width, crop } = readmePicture;
       await page.setViewportSize({ width, height: 836 });
       await open(page, hash, readmePicture);
-      await expect(page.locator("[data-factory-warning]"), "no warning in the README").toHaveCount(0);
       // The page scrolls in a panel, so the window grows until the panel shows all of it.
       const hidden = await page.locator(".app-main").evaluate(panel => panel.scrollHeight - panel.clientHeight);
       await page.setViewportSize({ width, height: 836 + hidden });

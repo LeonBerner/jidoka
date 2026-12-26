@@ -7,10 +7,6 @@ import type { DescMessage, DescMethodUnary, MessageInitShape } from "@bufbuild/p
 
 const { AgentService, IdentityService, JobService, PipelineService, RunnerService, SetupService, TokenService } = c;
 
-const fileStatuses = { edited: c.FactoryFileStatus.EDITED, outdated: c.FactoryFileStatus.OUTDATED, missing: c.FactoryFileStatus.MISSING };
-type FactoryFile = { path: string; status: keyof typeof fileStatuses };
-const updatesOf = (files: FactoryFile[]) => files.map(file => ({ path: file.path, status: fileStatuses[file.status] }));
-
 type Session = { signedIn: boolean };
 type Token = c.Friendly<typeof c.TokenSchema>;
 
@@ -73,7 +69,7 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   let projects: c.Friendly<typeof c.ProjectSchema>[] = [];
   let runner = false;
   let linear = false;
-  let factoryUpdates: FactoryFile[] = [];
+  let agentsStuck = false;
   const copied = clipboard();
   const setup = () => c.setupPage({
     ready: projects.length > 0,
@@ -82,18 +78,17 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
       check("Runner", runner),
       check("Projects", projects.length > 0),
       check("Linear", false, false),
-      ...(factoryUpdates.length ? [{
-        name: "Factory",
+      ...(agentsStuck ? [{
+        name: "Agents",
         ok: false,
         required: false,
         warning: true,
-        detail: `${factoryUpdates.length} factory files are out of date: ${factoryUpdates.map(file => file.path).join(", ")}.`,
-        fix: "Run tsune factory upgrade, then tsune reload.",
+        detail: "No online runner can run these pipelines, so their jobs wait: default needs codex.",
+        fix: "Install the missing harness on a runner and restart it, or change the pipelines' agents.",
       }] : []),
     ],
     projects,
     installUrl: "https://github.com/apps/tsuneagent/installations/new",
-    ...(factoryUpdates.length ? { factoryUpdates: updatesOf(factoryUpdates) } : {}),
   });
   const now = new Date().toISOString();
   let tokens: Token[] = [
@@ -236,16 +231,12 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(unmapped.textContent).toMatch(/No projects or teams are mapped/);
   expect(query("a", unmapped).getAttribute("href")).toMatch(/\/linear\.md#which-repository-a-job-runs-in/);
 
-  factoryUpdates = [
-    { path: "agents/publish.md", status: "edited" },
-    { path: "scripts/publish.sh", status: "outdated" },
-    { path: "scripts/revise.sh", status: "missing" },
-  ];
+  agentsStuck = true;
   await navigate("#/home");
   await returnToWindow();
-  await eventually(() => expect(query('[data-inbox-setup="Factory"]').textContent).toMatch(/Needs a look.*tsune factory upgrade/));
-  expect(query('[data-inbox-setup="Factory"] a[href="#/pipelines"]').textContent).toBe("Open Pipelines");
-  factoryUpdates = [];
+  await eventually(() => expect(query('[data-inbox-setup="Agents"]').textContent).toMatch(/Needs a look.*Install the missing harness/));
+  expect(query('[data-inbox-setup="Agents"] a[href="#/agents"]').textContent).toBe("Open Agents");
+  agentsStuck = false;
 
   const activeRows = () => queryAll('table[aria-label="Tokens"] tbody tr[data-token]');
   const revokedFold = () => found(queryAll<HTMLDetailsElement>("details").find(details => query("summary", details).textContent?.includes("Revoked tokens")), "the fold of revoked tokens");

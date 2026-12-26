@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { statsView } from "@/shared/stats";
-import { agentFrontMatter, agentOverridden, agentRows, durationShort, factoryUpdateLine, pipelineRows, sortedEntries, stepKind, stepPreview, doneRate } from "./factory";
+import { agentFrontMatter, agentOverridden, agentRows, durationShort, pipelineRows, sortedEntries, stepKind, stepPreview, doneRate } from "./factory";
 import * as c from "@/testing/fixtures";
-import { agent, create, FactoryFileStatus, listPipelines, pipelineSpec, stats, StepDefinitionSchema } from "@/testing/fixtures";
+import { agent, create, listPipelines, pipelineSpec, stats, StepDefinitionSchema } from "@/testing/fixtures";
 
 const totals = (done: number, failed: number, active = 0) => ({ total: done + failed + active, done, failed, active });
 
@@ -50,12 +50,6 @@ test("an agent's row names the steps that run it, and adds up how they went on t
     ["scratch", "factory/agents/scratch.md", [], { stepSuccess: "None yet", costPerStep: "None yet" }],
   ]);
   expect(agentRows([implement], undefined)[0].figures).toBe(undefined);
-});
-
-test("factory updates read as a sentence", () => {
-  expect(factoryUpdateLine([])).toBe("");
-  expect(factoryUpdateLine([{ path: "scripts/publish.sh", status: FactoryFileStatus.OUTDATED }])).toBe("1 factory file is out of date.");
-  expect(factoryUpdateLine([{ path: "a", status: FactoryFileStatus.OUTDATED }, { path: "b", status: FactoryFileStatus.MISSING }])).toBe("2 factory files are out of date.");
 });
 
 test("pipeline steps distinguish gate, trigger, direct agent, script+agent, and shell steps", () => {

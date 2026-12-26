@@ -7,7 +7,6 @@ const checkLinks: Record<string, [string, string]> = {
   OpenTelemetry: ["#/settings/integrations", "Open Integrations"],
   Projects: ["#/settings/projects", "Open Projects settings"],
   Agents: ["#/agents", "Open Agents"],
-  Factory: ["#/pipelines", "Open Pipelines"],
   Runner: ["#/runners", "Open Runners"],
 };
 

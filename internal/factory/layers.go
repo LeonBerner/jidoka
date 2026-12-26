@@ -148,7 +148,7 @@ func readFolder(folder Folder) (*folderRead, error) {
 	read.exists = true
 	for _, entry := range entries {
 		name := entry.Name()
-		if leftOut(name) || leftOutAtTop(name) || name == ManifestName {
+		if leftOut(name) || leftOutAtTop(name) || name == manifestName {
 			continue
 		}
 		index := slices.IndexFunc(sourceKinds, func(kind sourceKind) bool { return name == cmp.Or(kind.file, kind.directory) })

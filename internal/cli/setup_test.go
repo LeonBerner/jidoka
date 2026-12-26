@@ -616,12 +616,21 @@ func TestSetupRefusesAFolderThatIsNamedAndMissing(t *testing.T) {
 	}
 }
 
-func TestSetupRefusesAnUnknownCommandAndFactoryCheckIsGone(t *testing.T) {
+func TestAnUnknownSetupCommandIsRefusedAndTheFactoryCommandIsGone(t *testing.T) {
 	configured(t)
-	for _, args := range [][]string{{"setup", "chekc"}, {"factory", "check"}} {
+	for _, test := range []struct {
+		args    []string
+		unknown string
+	}{
+		{[]string{"setup", "chekc"}, "chekc"},
+		{[]string{"factory"}, "factory"},
+		{[]string{"factory", "check"}, "factory"},
+		{[]string{"factory", "upgrade"}, "factory"},
+	} {
 		var stdout, stderr bytes.Buffer
-		if exitCode := Execute(t.Context(), args, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 2 || !strings.Contains(stderr.String(), args[1]) {
-			t.Errorf("tsune %q exits %d, stderr = %q; a CI job would take exit 0 for a check that passed", args, exitCode, stderr.String())
+		exitCode := Execute(t.Context(), test.args, strings.NewReader(""), &stdout, &stderr, "test")
+		if exitCode != 2 || !strings.Contains(stderr.String(), fmt.Sprintf("unknown command %q", test.unknown)) {
+			t.Errorf("tsune %q exits %d, stderr = %q; want exit 2 and the unknown command %q, because a CI job takes exit 0 for a check that passed", test.args, exitCode, stderr.String(), test.unknown)
 		}
 	}
 }

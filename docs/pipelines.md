@@ -302,7 +302,7 @@ job whose runner keeps getting lost runs three times in all.
 
 ## Shipped pipelines
 
-`tsune init` installs one pipeline:
+The `tsune` program has one built-in pipeline:
 
 | Pipeline | Steps |
 | --- | --- |
@@ -311,7 +311,7 @@ job whose runner keeps getting lost runs three times in all.
 To run the [formal checks](checks.md#formal-checks) of a repository before the merge, copy the
 [`formal-verify` recipe](recipes.md#formal-checks-before-the-merge).
 
-The factory carries these shipped files for the pipeline:
+The pipeline uses these built-in files, among others:
 
 - `prompts/rules.md` holds the rules for every agent: run headless, record guesses in
   `assumptions.md`, and follow the instructions of the repository.

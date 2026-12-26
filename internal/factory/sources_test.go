@@ -23,7 +23,7 @@ func TestFromSourcesRebuildsWhatLoadRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	loaded.Origins, loaded.Folder, loaded.Updates = nil, FolderFiles{}, nil
+	loaded.Origins, loaded.Folder = nil, FolderFiles{}
 	if !reflect.DeepEqual(rebuilt, loaded) {
 		t.Fatalf("rebuilt = %+v\nloaded  = %+v", rebuilt, loaded)
 	}

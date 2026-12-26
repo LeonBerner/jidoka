@@ -14,7 +14,6 @@ import { pipelineHref } from "@/routes";
 import { sentence } from "@/shared/sentence";
 import { factoryDays, pipelineRows, type PipelineRow } from "./factory";
 import { FactoryChanges } from "@/components/factory/factory-changes";
-import { FactoryNotice } from "./factory-notice";
 import { FactoryPage } from "@/components/factory/factory-page";
 import { FigureCell, useFigures } from "./figures";
 
@@ -78,15 +77,13 @@ export function PipelinesPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   const { retry, retrying } = useRetry(() => Promise.all([listed.refetch(), figures.refetch()]));
   const error = sentence(errorText(listed.error) || errorText(figures.error));
   const rows = listed.data && pipelineRows(listed.data, figures.data);
-  const updates = listed.data?.factoryUpdates ?? [];
 
   return <FactoryPage
     page="pipelines"
     title="Pipelines"
-    sub={<p>The steps a job runs, from <Code>factory/pipelines/</Code>. To change one, edit its file in git and run <Code>tsune reload</Code>. Figures cover the last {factoryDays} days.</p>}
+    sub={<p>The steps a job runs. To change one, edit its file in <Code>factory/pipelines/</Code> and run <Code>tsune reload</Code>. Copy a built-in one there first with <Code>tsune setup eject</Code>. Figures cover the last {factoryDays} days.</p>}
   >
     <FactoryChanges role={role} />
-    {updates.length > 0 && <FactoryNotice updates={updates} />}
     {error && <ErrorBanner message={error} onRetry={retry} retrying={retrying} />}
     {!rows && !listed.error && <PipelinesSkeleton />}
     {rows && (rows.length ? <PipelineTable rows={rows} loading={figures.isPending} /> : <NoPipelines />)}

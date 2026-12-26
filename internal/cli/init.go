@@ -18,7 +18,6 @@ import (
 
 	tsuneexamples "github.com/LeonBerner/tsune/examples"
 	"github.com/LeonBerner/tsune/internal/config"
-	"github.com/LeonBerner/tsune/internal/factory"
 	"github.com/LeonBerner/tsune/internal/forge"
 	"github.com/LeonBerner/tsune/internal/identity"
 	"github.com/spf13/cobra"
@@ -26,7 +25,6 @@ import (
 )
 
 const (
-	starterFactory  = "factory"
 	gitignoreEntry  = "/" + config.StateDir + "/"
 	runnerTokenFile = config.StateDir + "/runner.token"
 	localRunnerName = "local"
@@ -145,14 +143,11 @@ func initializeTsune(ctx context.Context, rawDirectory string, initOpts initOpti
 			return err
 		}
 	}
-	if err := installFactory(directory, output); err != nil {
-		return err
-	}
 	if err := installRunnerToken(ctx, directory, output); err != nil {
 		return err
 	}
 	fmt.Fprintf(output, "Tsune configuration is ready in %s\n", directory)
-	fmt.Fprintf(output, "Commit config.yaml, runner.yaml, factory/ and .gitignore. %s/ holds the database and tokens and stays out of git.\n", config.StateDir)
+	fmt.Fprintf(output, "Commit config.yaml, runner.yaml and .gitignore. %s/ holds the database and tokens and stays out of git.\n", config.StateDir)
 	printInitNextSteps(output, rawDirectory, initOpts)
 	return nil
 }
@@ -295,51 +290,6 @@ func ignoreStateDirectory(directory string, output io.Writer) error {
 		return fmt.Errorf("write %s: %w", gitignoreFile, err)
 	}
 	fmt.Fprintf(output, "added %s to %s\n", gitignoreEntry, gitignoreFile)
-	return nil
-}
-
-func installFactory(directory string, output io.Writer) error {
-	factoryDir := filepath.Join(directory, starterFactory)
-	if err := ensureDirectory(factoryDir); err != nil {
-		return err
-	}
-	shipped := factory.Shipped()
-	if err := fs.WalkDir(shipped, ".", func(rel string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			if rel == "." {
-				return nil
-			}
-			return ensureDirectory(filepath.Join(factoryDir, filepath.FromSlash(rel)))
-		}
-		parent := filepath.Dir(filepath.Join(factoryDir, filepath.FromSlash(rel)))
-		if err := ensureDirectory(parent); err != nil {
-			return err
-		}
-		body, err := fs.ReadFile(shipped, rel)
-		if err != nil {
-			return fmt.Errorf("read default %s/%s: %w", starterFactory, rel, err)
-		}
-		installRel := starterFactory + "/" + rel
-		if err := installFile(directory, installRel, body, output); err != nil {
-			return err
-		}
-		if strings.HasPrefix(rel, "scripts/") {
-			return os.Chmod(filepath.Join(directory, filepath.FromSlash(installRel)), 0o700)
-		}
-		return nil
-	}); err != nil {
-		return err
-	}
-	written, err := factory.InitManifest(factoryDir)
-	if err != nil {
-		return err
-	}
-	if written {
-		fmt.Fprintf(output, "created %s/%s\n", starterFactory, factory.ManifestName)
-	}
 	return nil
 }
 

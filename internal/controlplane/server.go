@@ -312,9 +312,6 @@ func New(tsuneConfig config.Config, stores Stores, loaded *factory.Factory, vers
 			fmt.Fprintf(log, "tsune: storage backend: sqlite (%s)\n", tsuneConfig.Server.Database)
 		}
 	}
-	if warning := factory.WarningLine(loaded.Updates); warning != "" {
-		fmt.Fprintf(log, "tsune: warning: %s\n", warning)
-	}
 	if warning := proxySignInWarning(tsuneConfig); warning != "" {
 		fmt.Fprintf(log, "tsune: warning: %s\n", warning)
 	}

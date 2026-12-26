@@ -74,9 +74,6 @@ func printReloadResult(out io.Writer, result *tsunev1.ReloadResponse) {
 			fmt.Fprintf(out, "  %s\n", setting)
 		}
 	}
-	if result.FactoryWarning != "" {
-		fmt.Fprintf(out, "Warning: %s\n", result.FactoryWarning)
-	}
 	for _, warning := range result.Warnings {
 		fmt.Fprintf(out, "Warning: %s\n", warning)
 	}

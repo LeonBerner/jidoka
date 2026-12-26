@@ -194,7 +194,6 @@ fails, CI uploads the report and the images as the `web-e2e-results` artifact.
 | `error` | `factory` with the data endpoints failing |
 | `push-held` | `factory`, with a job whose push the push guard held |
 | `pipelines-detail` | `factory`, with pipelines that use every kind of step and setting |
-| `factory-outdated` | `factory`, with only the default pipeline and two factory files out of date |
 | `linked-work` | `factory`, with a plan in a home repository at its gate, and after it started linked jobs in other repositories |
 | `signed-out` | Nobody signed in |
 

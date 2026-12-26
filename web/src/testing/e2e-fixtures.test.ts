@@ -43,7 +43,7 @@ test("the default pipeline in every scenario has the steps of the one that Tsune
   const file = readFileSync(join(import.meta.dirname, "../../../examples/factory/pipelines/default.yaml"), "utf8");
   const shipped = [...file.matchAll(/^ {2}- name: (\S+)$/gm)].map(([, name]) => name);
   expect(shipped).toContain("implement");
-  for (const name of ["empty", "factory", "factory-outdated", "pipelines-detail"]) {
+  for (const name of ["empty", "factory", "pipelines-detail"]) {
     const { body } = respond(loadScenario(name), "GET", "/api/tsune.v1.PipelineService/ListPipelines");
     const { pipelines } = fromJson(schemas.ListPipelinesResponseSchema, body);
     expect(pipelines.find(pipeline => pipeline.name === "default")?.steps.map(step => step.name), name).toStrictEqual(shipped);

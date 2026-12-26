@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tsune/v1/pipelines.proto.
  */
 export const file_tsune_v1_pipelines: GenFile = /*@__PURE__*/
-  fileDesc("Chh0c3VuZS92MS9waXBlbGluZXMucHJvdG8SCHRzdW5lLnYxIhYKFExpc3RQaXBlbGluZXNSZXF1ZXN0IooBChVMaXN0UGlwZWxpbmVzUmVzcG9uc2USJQoJcGlwZWxpbmVzGAEgAygLMhIudHN1bmUudjEuUGlwZWxpbmUSGAoQZGVmYXVsdF9waXBlbGluZRgCIAEoCRIwCg9mYWN0b3J5X3VwZGF0ZXMYAyADKAsyFy50c3VuZS52MS5GYWN0b3J5VXBkYXRlItwCCghQaXBlbGluZRIMCgRuYW1lGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEg8KB2V4dGVuZHMYAyABKAkSJwoHb3B0aW9ucxgNIAEoCzIWLnRzdW5lLnYxLkFnZW50T3B0aW9ucxIPCgdydW5zX29uGAYgAygJEioKB3RpbWVvdXQYByABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SJwoGaW5wdXRzGAggAygLMhcudHN1bmUudjEuUGlwZWxpbmVJbnB1dBIrCghvbl9tZXJnZRgJIAMoCzIZLnRzdW5lLnYxLlBpcGVsaW5lVHJpZ2dlchInCgVzdGVwcxgKIAMoCzIYLnRzdW5lLnYxLlN0ZXBEZWZpbml0aW9uSgQIBBAFSgQIBRAGSgQICxAMSgQIDBANUgdoYXJuZXNzUgVtb2RlbFIGZWZmb3J0UgdhZHZpc29yImAKDVBpcGVsaW5lSW5wdXQSDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIaCg1kZWZhdWx0X3ZhbHVlGAMgASgJSACIAQFCEAoOX2RlZmF1bHRfdmFsdWUi1wEKD1BpcGVsaW5lVHJpZ2dlchIQCghwaXBlbGluZRgBIAEoCRI1CgZpbnB1dHMYAiADKAsyJS50c3VuZS52MS5QaXBlbGluZVRyaWdnZXIuSW5wdXRzRW50cnkSDAoEZnJvbRgDIAEoCRIRCglwaXBlbGluZXMYBCADKAkSCwoDbWF4GAUgASgFEhMKBnNhbXBsZRgGIAEoAUgAiAEBGi0KC0lucHV0c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCCQoHX3NhbXBsZSKhAgoOU3RlcERlZmluaXRpb24SDAoEbmFtZRgBIAEoCRILCgNydW4YAiABKAkSIAoEZ2F0ZRgDIAEoCzISLnRzdW5lLnYxLlN0ZXBHYXRlEioKB3RyaWdnZXIYBCABKAsyGS50c3VuZS52MS5QaXBlbGluZVRyaWdnZXISJQoHc2NyaXB0cxgFIAMoCzIULnRzdW5lLnYxLlN0ZXBTY3JpcHQSKgoHdGltZW91dBgGIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIvCgxpZGxlX3RpbWVvdXQYByABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SIgoGYWdlbnRzGAggAygLMhIudHN1bmUudjEuQWdlbnRSZWYibgoIU3RlcEdhdGUSDwoHbWVzc2FnZRgBIAEoCRIqCgd0aW1lb3V0GAIgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEg8KB2RldGFpbHMYAyABKAkSFAoMc2VuZF9iYWNrX3RvGAQgASgJIisKClN0ZXBTY3JpcHQSDAoEcGF0aBgBIAEoCRIPCgdjb250ZW50GAIgASgJIkoKDUZhY3RvcnlVcGRhdGUSDAoEcGF0aBgBIAEoCRIrCgZzdGF0dXMYAiABKA4yGy50c3VuZS52MS5GYWN0b3J5RmlsZVN0YXR1cyIPCg1SZWxvYWRSZXF1ZXN0ImQKDlJlbG9hZFJlc3BvbnNlEg8KB2NoYW5nZWQYASADKAkSFgoOcmVzdGFydF9uZWVkZWQYAiADKAkSFwoPZmFjdG9yeV93YXJuaW5nGAMgASgJEhAKCHdhcm5pbmdzGAQgAygJIhoKGEdldEZhY3RvcnlDaGFuZ2VzUmVxdWVzdCKYAQoZR2V0RmFjdG9yeUNoYW5nZXNSZXNwb25zZRIqCgVmaWxlcxgBIAMoCzIbLnRzdW5lLnYxLkZhY3RvcnlGaWxlQ2hhbmdlEg8KB3Byb2JsZW0YAiABKAkSEQoJcGlwZWxpbmVzGAMgAygJEhEKCWNhbmRpZGF0ZRgEIAEoCRIYChByZXN0YXJ0X3RvX2FwcGx5GAUgASgIInEKEUZhY3RvcnlGaWxlQ2hhbmdlEgwKBHBhdGgYASABKAkSLQoEa2luZBgCIAEoDjIfLnRzdW5lLnYxLkZhY3RvcnlGaWxlQ2hhbmdlS2luZBIMCgRkaWZmGAMgASgJEhEKCXRvb19sYXJnZRgEIAEoCCrgAQoRRmFjdG9yeUZpbGVTdGF0dXMSIwofRkFDVE9SWV9GSUxFX1NUQVRVU19VTlNQRUNJRklFRBAAEh8KG0ZBQ1RPUllfRklMRV9TVEFUVVNfQ1VSUkVOVBABEiIKHkZBQ1RPUllfRklMRV9TVEFUVVNfQ1VTVE9NSVpFRBACEiAKHEZBQ1RPUllfRklMRV9TVEFUVVNfT1VUREFURUQQAxIeChpGQUNUT1JZX0ZJTEVfU1RBVFVTX0VESVRFRBAEEh8KG0ZBQ1RPUllfRklMRV9TVEFUVVNfTUlTU0lORxAFKrEBChVGYWN0b3J5RmlsZUNoYW5nZUtpbmQSKAokRkFDVE9SWV9GSUxFX0NIQU5HRV9LSU5EX1VOU1BFQ0lGSUVEEAASIgoeRkFDVE9SWV9GSUxFX0NIQU5HRV9LSU5EX0FEREVEEAESJAogRkFDVE9SWV9GSUxFX0NIQU5HRV9LSU5EX1JFTU9WRUQQAhIkCiBGQUNUT1JZX0ZJTEVfQ0hBTkdFX0tJTkRfQ0hBTkdFRBADMqICCg9QaXBlbGluZVNlcnZpY2USXQoNTGlzdFBpcGVsaW5lcxIeLnRzdW5lLnYxLkxpc3RQaXBlbGluZXNSZXF1ZXN0Gh8udHN1bmUudjEuTGlzdFBpcGVsaW5lc1Jlc3BvbnNlIguQAgGItRgCmLUYARJFCgZSZWxvYWQSFy50c3VuZS52MS5SZWxvYWRSZXF1ZXN0GhgudHN1bmUudjEuUmVsb2FkUmVzcG9uc2UiCIi1GASYtRgBEmkKEUdldEZhY3RvcnlDaGFuZ2VzEiIudHN1bmUudjEuR2V0RmFjdG9yeUNoYW5nZXNSZXF1ZXN0GiMudHN1bmUudjEuR2V0RmFjdG9yeUNoYW5nZXNSZXNwb25zZSILkAIBiLUYApi1GAFCMlowZ2l0aHViLmNvbS9MZW9uQmVybmVyL3RzdW5lL2FwaS90c3VuZS92MTt0c3VuZXYxYgZwcm90bzM", [file_google_protobuf_duration, file_tsune_v1_access, file_tsune_v1_agent_options, file_tsune_v1_runners]);
+  fileDesc("Chh0c3VuZS92MS9waXBlbGluZXMucHJvdG8SCHRzdW5lLnYxIhYKFExpc3RQaXBlbGluZXNSZXF1ZXN0Im8KFUxpc3RQaXBlbGluZXNSZXNwb25zZRIlCglwaXBlbGluZXMYASADKAsyEi50c3VuZS52MS5QaXBlbGluZRIYChBkZWZhdWx0X3BpcGVsaW5lGAIgASgJSgQIAxAEUg9mYWN0b3J5X3VwZGF0ZXMi3AIKCFBpcGVsaW5lEgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSDwoHZXh0ZW5kcxgDIAEoCRInCgdvcHRpb25zGA0gASgLMhYudHN1bmUudjEuQWdlbnRPcHRpb25zEg8KB3J1bnNfb24YBiADKAkSKgoHdGltZW91dBgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhInCgZpbnB1dHMYCCADKAsyFy50c3VuZS52MS5QaXBlbGluZUlucHV0EisKCG9uX21lcmdlGAkgAygLMhkudHN1bmUudjEuUGlwZWxpbmVUcmlnZ2VyEicKBXN0ZXBzGAogAygLMhgudHN1bmUudjEuU3RlcERlZmluaXRpb25KBAgEEAVKBAgFEAZKBAgLEAxKBAgMEA1SB2hhcm5lc3NSBW1vZGVsUgZlZmZvcnRSB2Fkdmlzb3IiYAoNUGlwZWxpbmVJbnB1dBIMCgRuYW1lGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEhoKDWRlZmF1bHRfdmFsdWUYAyABKAlIAIgBAUIQCg5fZGVmYXVsdF92YWx1ZSLXAQoPUGlwZWxpbmVUcmlnZ2VyEhAKCHBpcGVsaW5lGAEgASgJEjUKBmlucHV0cxgCIAMoCzIlLnRzdW5lLnYxLlBpcGVsaW5lVHJpZ2dlci5JbnB1dHNFbnRyeRIMCgRmcm9tGAMgASgJEhEKCXBpcGVsaW5lcxgEIAMoCRILCgNtYXgYBSABKAUSEwoGc2FtcGxlGAYgASgBSACIAQEaLQoLSW5wdXRzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUIJCgdfc2FtcGxlIqECCg5TdGVwRGVmaW5pdGlvbhIMCgRuYW1lGAEgASgJEgsKA3J1bhgCIAEoCRIgCgRnYXRlGAMgASgLMhIudHN1bmUudjEuU3RlcEdhdGUSKgoHdHJpZ2dlchgEIAEoCzIZLnRzdW5lLnYxLlBpcGVsaW5lVHJpZ2dlchIlCgdzY3JpcHRzGAUgAygLMhQudHN1bmUudjEuU3RlcFNjcmlwdBIqCgd0aW1lb3V0GAYgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEi8KDGlkbGVfdGltZW91dBgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIiCgZhZ2VudHMYCCADKAsyEi50c3VuZS52MS5BZ2VudFJlZiJuCghTdGVwR2F0ZRIPCgdtZXNzYWdlGAEgASgJEioKB3RpbWVvdXQYAiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SDwoHZGV0YWlscxgDIAEoCRIUCgxzZW5kX2JhY2tfdG8YBCABKAkiKwoKU3RlcFNjcmlwdBIMCgRwYXRoGAEgASgJEg8KB2NvbnRlbnQYAiABKAkiDwoNUmVsb2FkUmVxdWVzdCJiCg5SZWxvYWRSZXNwb25zZRIPCgdjaGFuZ2VkGAEgAygJEhYKDnJlc3RhcnRfbmVlZGVkGAIgAygJEhAKCHdhcm5pbmdzGAQgAygJSgQIAxAEUg9mYWN0b3J5X3dhcm5pbmciGgoYR2V0RmFjdG9yeUNoYW5nZXNSZXF1ZXN0IpgBChlHZXRGYWN0b3J5Q2hhbmdlc1Jlc3BvbnNlEioKBWZpbGVzGAEgAygLMhsudHN1bmUudjEuRmFjdG9yeUZpbGVDaGFuZ2USDwoHcHJvYmxlbRgCIAEoCRIRCglwaXBlbGluZXMYAyADKAkSEQoJY2FuZGlkYXRlGAQgASgJEhgKEHJlc3RhcnRfdG9fYXBwbHkYBSABKAgicQoRRmFjdG9yeUZpbGVDaGFuZ2USDAoEcGF0aBgBIAEoCRItCgRraW5kGAIgASgOMh8udHN1bmUudjEuRmFjdG9yeUZpbGVDaGFuZ2VLaW5kEgwKBGRpZmYYAyABKAkSEQoJdG9vX2xhcmdlGAQgASgIKrEBChVGYWN0b3J5RmlsZUNoYW5nZUtpbmQSKAokRkFDVE9SWV9GSUxFX0NIQU5HRV9LSU5EX1VOU1BFQ0lGSUVEEAASIgoeRkFDVE9SWV9GSUxFX0NIQU5HRV9LSU5EX0FEREVEEAESJAogRkFDVE9SWV9GSUxFX0NIQU5HRV9LSU5EX1JFTU9WRUQQAhIkCiBGQUNUT1JZX0ZJTEVfQ0hBTkdFX0tJTkRfQ0hBTkdFRBADMqICCg9QaXBlbGluZVNlcnZpY2USXQoNTGlzdFBpcGVsaW5lcxIeLnRzdW5lLnYxLkxpc3RQaXBlbGluZXNSZXF1ZXN0Gh8udHN1bmUudjEuTGlzdFBpcGVsaW5lc1Jlc3BvbnNlIguQAgGItRgCmLUYARJFCgZSZWxvYWQSFy50c3VuZS52MS5SZWxvYWRSZXF1ZXN0GhgudHN1bmUudjEuUmVsb2FkUmVzcG9uc2UiCIi1GASYtRgBEmkKEUdldEZhY3RvcnlDaGFuZ2VzEiIudHN1bmUudjEuR2V0RmFjdG9yeUNoYW5nZXNSZXF1ZXN0GiMudHN1bmUudjEuR2V0RmFjdG9yeUNoYW5nZXNSZXNwb25zZSILkAIBiLUYApi1GAFCMlowZ2l0aHViLmNvbS9MZW9uQmVybmVyL3RzdW5lL2FwaS90c3VuZS92MTt0c3VuZXYxYgZwcm90bzM", [file_google_protobuf_duration, file_tsune_v1_access, file_tsune_v1_agent_options, file_tsune_v1_runners]);
 
 /**
  * @generated from message tsune.v1.ListPipelinesRequest
@@ -51,15 +51,6 @@ export type ListPipelinesResponse = Message<"tsune.v1.ListPipelinesResponse"> & 
    * @generated from field: string default_pipeline = 2;
    */
   defaultPipeline: string;
-
-  /**
-   * factory_updates lists the files that tsune init installed in the factory
-   * directory and that are out of date now. A built-in file that is not in the
-   * directory is never out of date, because it comes from the program.
-   *
-   * @generated from field: repeated tsune.v1.FactoryUpdate factory_updates = 3;
-   */
-  factoryUpdates: FactoryUpdate[];
 };
 
 /**
@@ -393,34 +384,6 @@ export const StepScriptSchema: GenMessage<StepScript> = /*@__PURE__*/
   messageDesc(file_tsune_v1_pipelines, 7);
 
 /**
- * FactoryUpdate is a shipped factory file that needs attention.
- *
- * @generated from message tsune.v1.FactoryUpdate
- */
-export type FactoryUpdate = Message<"tsune.v1.FactoryUpdate"> & {
-  /**
-   * path is the file's path, relative to the factory directory.
-   *
-   * @generated from field: string path = 1;
-   */
-  path: string;
-
-  /**
-   * status says what is wrong with it.
-   *
-   * @generated from field: tsune.v1.FactoryFileStatus status = 2;
-   */
-  status: FactoryFileStatus;
-};
-
-/**
- * Describes the message tsune.v1.FactoryUpdate.
- * Use `create(FactoryUpdateSchema)` to create a new message.
- */
-export const FactoryUpdateSchema: GenMessage<FactoryUpdate> = /*@__PURE__*/
-  messageDesc(file_tsune_v1_pipelines, 8);
-
-/**
  * @generated from message tsune.v1.ReloadRequest
  */
 export type ReloadRequest = Message<"tsune.v1.ReloadRequest"> & {
@@ -431,7 +394,7 @@ export type ReloadRequest = Message<"tsune.v1.ReloadRequest"> & {
  * Use `create(ReloadRequestSchema)` to create a new message.
  */
 export const ReloadRequestSchema: GenMessage<ReloadRequest> = /*@__PURE__*/
-  messageDesc(file_tsune_v1_pipelines, 9);
+  messageDesc(file_tsune_v1_pipelines, 8);
 
 /**
  * ReloadResponse says what a reload applied and what it left.
@@ -456,14 +419,6 @@ export type ReloadResponse = Message<"tsune.v1.ReloadResponse"> & {
   restartNeeded: string[];
 
   /**
-   * factory_warning says, when the factory is usable but has a problem worth
-   * fixing, what it is. It is empty otherwise.
-   *
-   * @generated from field: string factory_warning = 3;
-   */
-  factoryWarning: string;
-
-  /**
    * warnings name what works and may still surprise someone, such as a public
    * project whose home repository is private.
    *
@@ -477,7 +432,7 @@ export type ReloadResponse = Message<"tsune.v1.ReloadResponse"> & {
  * Use `create(ReloadResponseSchema)` to create a new message.
  */
 export const ReloadResponseSchema: GenMessage<ReloadResponse> = /*@__PURE__*/
-  messageDesc(file_tsune_v1_pipelines, 10);
+  messageDesc(file_tsune_v1_pipelines, 9);
 
 /**
  * @generated from message tsune.v1.GetFactoryChangesRequest
@@ -490,7 +445,7 @@ export type GetFactoryChangesRequest = Message<"tsune.v1.GetFactoryChangesReques
  * Use `create(GetFactoryChangesRequestSchema)` to create a new message.
  */
 export const GetFactoryChangesRequestSchema: GenMessage<GetFactoryChangesRequest> = /*@__PURE__*/
-  messageDesc(file_tsune_v1_pipelines, 11);
+  messageDesc(file_tsune_v1_pipelines, 10);
 
 /**
  * GetFactoryChangesResponse is how the candidate factory on disk differs from
@@ -552,7 +507,7 @@ export type GetFactoryChangesResponse = Message<"tsune.v1.GetFactoryChangesRespo
  * Use `create(GetFactoryChangesResponseSchema)` to create a new message.
  */
 export const GetFactoryChangesResponseSchema: GenMessage<GetFactoryChangesResponse> = /*@__PURE__*/
-  messageDesc(file_tsune_v1_pipelines, 12);
+  messageDesc(file_tsune_v1_pipelines, 11);
 
 /**
  * FactoryFileChange is one file of the candidate factory that differs from the
@@ -597,65 +552,7 @@ export type FactoryFileChange = Message<"tsune.v1.FactoryFileChange"> & {
  * Use `create(FactoryFileChangeSchema)` to create a new message.
  */
 export const FactoryFileChangeSchema: GenMessage<FactoryFileChange> = /*@__PURE__*/
-  messageDesc(file_tsune_v1_pipelines, 13);
-
-/**
- * FactoryFileStatus says how a shipped factory file compares to the one the
- * binary ships.
- *
- * @generated from enum tsune.v1.FactoryFileStatus
- */
-export enum FactoryFileStatus {
-  /**
-   * FACTORY_FILE_STATUS_UNSPECIFIED is a status this version does not know.
-   *
-   * @generated from enum value: FACTORY_FILE_STATUS_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * FACTORY_FILE_STATUS_CURRENT is as the binary ships it.
-   *
-   * @generated from enum value: FACTORY_FILE_STATUS_CURRENT = 1;
-   */
-  CURRENT = 1,
-
-  /**
-   * FACTORY_FILE_STATUS_CUSTOMIZED was edited on top of the current shipped
-   * version.
-   *
-   * @generated from enum value: FACTORY_FILE_STATUS_CUSTOMIZED = 2;
-   */
-  CUSTOMIZED = 2,
-
-  /**
-   * FACTORY_FILE_STATUS_OUTDATED is an older shipped version, not edited.
-   *
-   * @generated from enum value: FACTORY_FILE_STATUS_OUTDATED = 3;
-   */
-  OUTDATED = 3,
-
-  /**
-   * FACTORY_FILE_STATUS_EDITED was edited, so an upgrade would overwrite the
-   * edits.
-   *
-   * @generated from enum value: FACTORY_FILE_STATUS_EDITED = 4;
-   */
-  EDITED = 4,
-
-  /**
-   * FACTORY_FILE_STATUS_MISSING is a shipped file the factory does not have.
-   *
-   * @generated from enum value: FACTORY_FILE_STATUS_MISSING = 5;
-   */
-  MISSING = 5,
-}
-
-/**
- * Describes the enum tsune.v1.FactoryFileStatus.
- */
-export const FactoryFileStatusSchema: GenEnum<FactoryFileStatus> = /*@__PURE__*/
-  enumDesc(file_tsune_v1_pipelines, 0);
+  messageDesc(file_tsune_v1_pipelines, 12);
 
 /**
  * FactoryFileChangeKind is how a file of the candidate factory differs from the
@@ -699,7 +596,7 @@ export enum FactoryFileChangeKind {
  * Describes the enum tsune.v1.FactoryFileChangeKind.
  */
 export const FactoryFileChangeKindSchema: GenEnum<FactoryFileChangeKind> = /*@__PURE__*/
-  enumDesc(file_tsune_v1_pipelines, 1);
+  enumDesc(file_tsune_v1_pipelines, 0);
 
 /**
  * PipelineService is the factory's pipelines: the steps a job runs, in order,
@@ -711,9 +608,7 @@ export const FactoryFileChangeKindSchema: GenEnum<FactoryFileChangeKind> = /*@__
 export const PipelineService: GenService<{
   /**
    * ListPipelines returns every pipeline in the factory and the one that a job
-   * runs when it names none. It also returns the shipped factory files that are
-   * out of date. The
-   * list is empty when the factory has no pipelines.
+   * runs when it names none. The list is empty when the factory has no pipelines.
    *
    * @generated from rpc tsune.v1.PipelineService.ListPipelines
    */
