@@ -191,15 +191,20 @@ differ. `scripts/tlc.sh` runs a model. It downloads the pinned `tla2tools.jar` o
 | --- | --- |
 | `Linux checks`, `Linux tests` | Any code |
 | `Image builds` | A Dockerfile of a deployment, or how the web app is built and embedded |
-| `macOS checks` | `cmd/jidoka`, the runner, the sandbox, the updater or a file for macOS |
+| `macOS checks` | The runner side, without `internal/cli`, or a file for macOS |
 | `PostgreSQL 16 tests` | A package that the job tests, a store or SQL |
 | `Web UI checks` | The web app or `docs/design-system/` |
-| `Formal checks` | A file that a formal check covers |
+| `Formal checks` | A file that a formal check covers, or the test that holds its search |
 | `Site checks` | `site/`, or a file that the [site](../public-site.md) reads, such as a guide |
 | `Docs checks` | Only docs or the site |
 
-- A change of `go.mod`, `.tool-versions` or the CI workflow runs them all. So does a deleted or moved
-  file in `internal/` or `api/`. The required check `check` fails unless each needed check passed.
+- A change of `go.mod`, `.tool-versions` or the CI workflow runs them all. So does a file in a place that
+  no rule of the script knows, such as a new folder at the root. The required check `check` fails unless
+  each needed check passed.
+- A deleted or moved file in `internal/` or `api/` also runs them all, apart from two. `macOS checks` and
+  `Formal checks` follow the old and the new path of the file.
+- `macOS checks` tests only the runner side and the commands for a pull request. The run of each day and
+  the run before a release test every package there.
 - A draft skips `macOS checks`, because GitHub has few Macs. They run when you mark it as ready.
 - All checks also run each day on `main` and before a release, but not after a merge. So a fault on
   macOS or PostgreSQL can reach `main`, but not a release. To run them all on a branch, start the `CI`

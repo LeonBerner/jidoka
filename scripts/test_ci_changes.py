@@ -1,11 +1,14 @@
 """Tests which checks CI runs for the files that a pull request changes."""
 
 import re
+import subprocess
 import unittest
+from unittest import mock
 
 from ci_changes import (
-    EVERYTHING, FORMAL_TOOLS, IMAGES, MACOS, MACOS_ALSO_TESTED, POSTGRES, ROOT, ROOT_GUIDES, SITE_INPUTS, WEB,
-    changes_code, changes_site, formal_checks, full_run, output, pull_request, quiet_day,
+    EVERYTHING, FILES, FORMAL_TOOLS, IMAGES, MACOS, MACOS_ALSO_TESTED, PLACES, POSTGRES, ROOT, ROOT_GUIDES, RUNNER_SIDE,
+    SITE_INPUTS, WEB, changes_code, changes_formal, changes_site, formal_checks, full_run, is_known, output, pull_request,
+    quiet_day,
 )
 from ci_result import STARTED_BY, problems
 
@@ -112,6 +115,7 @@ class PullRequestTest(unittest.TestCase):
             (["web/files.go"], code | {"web", "images"}, []),
             (["web/webapp.go"], code | {"web", "images"}, []),
             (["deploy/docker/Dockerfile"], code | {"images"}, []),
+            ([".dockerignore"], code | {"images"}, []),
             (["internal/runner/warm.go"], code | {"macos"}, []),
             (["cmd/jidoka/main.go"], code | {"macos"}, []),
             (["internal/runnerconfig/paths_darwin.go"], code | {"macos"}, []),
@@ -121,6 +125,8 @@ class PullRequestTest(unittest.TestCase):
             (["internal/jobs/decide.go"], code | {"postgres"}, ["jobs-decide", "merge-rule", "run-leases"]),
             (["internal/engine/outbox.go"], code | {"postgres"}, ["outbox-delivery"]),
             ([".jidoka/verify/merge-rule/mutants/x.patch"], code, ["merge-rule"]),
+            (["internal/jobs/search_test.go"], code | {"postgres"}, ["jobs-decide"]),
+            (["internal/ship/merge_rule_test.go"], code, ["merge-rule"]),
             (["Justfile"], code, list(formal_checks())),
             (["docs/adr/0001-modular-monolith.md"], set(), []),
         ):
@@ -128,23 +134,29 @@ class PullRequestTest(unittest.TestCase):
                 self.assertEqual(self.started(*paths), (started, formal))
 
     def test_macos_tests_the_runner_side_for_a_pull_request(self):
-        runner_side = [f"./{folder}..." for folder in sorted(MACOS + MACOS_ALSO_TESTED)]
         for paths, packages in (
-            (["internal/runner/warm.go"], runner_side),
-            (["internal/runnerconfig/paths_darwin.go"], runner_side),
-            (["internal/ship/open_darwin.go"], ["./..."]),
-            (["go.mod"], ["./..."]),
+            (["internal/runner/warm.go"], RUNNER_SIDE),
+            (["internal/runnerconfig/paths_darwin.go"], RUNNER_SIDE),
+            (["internal/egress/proxy.go"], RUNNER_SIDE),
+            (["api/runner/sdk/run.go"], RUNNER_SIDE),
+            (["internal/runnerconfig/load.go"], RUNNER_SIDE),
+            (["internal/cli/ship.go"], []),
+            (["go.mod"], RUNNER_SIDE),
+            ([], RUNNER_SIDE),
             (["internal/config/config.go"], []),
         ):
             with self.subTest(paths=paths):
                 self.assertEqual(pull_request(paths)["macos"], packages)
+        self.assertEqual(full_run()["macos"], ["./..."])
+        for folder in ("api/runner/sdk", "cmd/jidoka", "internal/cli", "internal/egress", "internal/runner"):
+            self.assertIn(f"./{folder}/...", RUNNER_SIDE)
 
     def test_a_draft_skips_only_the_macos_checks(self):
         for paths, deleted in (
             (["internal/runner/warm.go"], []),
             (["internal/runnerconfig/paths_darwin.go", "internal/engine/outbox.go"], []),
             (["go.mod"], []),
-            (["internal/engine/old.go"], ["internal/engine/old.go"]),
+            (["internal/runner/old.go"], ["internal/runner/old.go"]),
             ([], []),
         ):
             with self.subTest(paths=paths):
@@ -157,13 +169,17 @@ class PullRequestTest(unittest.TestCase):
         types = re.search(r"\n  pull_request:\n    types: \[(.*)\]\n", ci)[1].split(", ")
         self.assertEqual(set(types), {"opened", "synchronize", "reopened", "ready_for_review"})
 
-    def test_the_runner_side_has_all_code_that_names_macos(self):
+    def test_the_runner_side_has_all_code_that_differs_between_systems(self):
+        file_name = re.compile(r"darwin|_(linux|unix|windows)(_test)?\.go$")
+        text = re.compile(r"\bdarwin\b|\bruntime\.GOOS\b|^//go:build .*\b(linux|unix|windows)\b", re.M)
+        # Only tests use splittest, so a difference there cannot reach a runner.
+        allowed = MACOS + MACOS_ALSO_TESTED + ("internal/splittest/",)
         for folder in ("api", "cmd", "internal"):
             for path in (ROOT / folder).rglob("*.go"):
                 name = path.relative_to(ROOT).as_posix()
-                if "darwin" in name or re.search(r"\bdarwin\b", path.read_text(encoding="utf-8")):
+                if file_name.search(name) or text.search(path.read_text(encoding="utf-8")):
                     with self.subTest(path=name):
-                        self.assertTrue(name.startswith(MACOS + MACOS_ALSO_TESTED))
+                        self.assertTrue(name.startswith(allowed))
 
     def test_postgres_follows_the_packages_of_its_job(self):
         ci = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
@@ -174,17 +190,57 @@ class PullRequestTest(unittest.TestCase):
         self.assertIn("internal/controlplane/", POSTGRES)
 
     def test_a_change_of_the_tools_runs_everything(self):
+        everything = full_run() | {"macos": RUNNER_SIDE}
         for path in EVERYTHING:
             with self.subTest(path=path):
-                self.assertEqual(pull_request([path]), full_run())
-        self.assertEqual(pull_request([]), full_run())
+                self.assertEqual(pull_request([path]), everything)
+        self.assertEqual(pull_request([]), everything)
 
-    def test_a_move_in_internal_or_api_runs_everything(self):
-        for deleted in (["internal/engine/outbox.go"], ["api/runner/v1/score.go"]):
-            with self.subTest(deleted=deleted):
-                self.assertEqual(pull_request(["internal/job/outbox.go", *deleted], deleted), full_run())
+    def test_a_file_in_a_place_that_no_rule_knows_runs_everything(self):
+        for path in (
+            "website/index.html", "cspell.json", ".github/actions/node/action.yml", ".github/CODEOWNERS", "internal.go",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(pull_request(["docs/pipelines.md", path]), full_run() | {"macos": RUNNER_SIDE})
+
+    def test_each_file_of_today_is_in_a_place_that_a_rule_knows(self):
+        tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+        unknown = [path for path in tracked.split("\0") if path and not is_known(path)]
+        self.assertEqual(set(unknown), EVERYTHING - {".github/workflows/ci.yml", "scripts/ci_changes.py"})
+
+    def test_a_move_in_internal_or_api_runs_everything_but_macos_and_the_formal_checks(self):
+        for old, new, macos, formal in (
+            ("internal/insights/stats.go", "internal/insights/count.go", [], []),
+            ("api/runner/v1/score.go", "api/runner/v1/scores.go", [], []),
+            ("internal/runner/warm.go", "internal/warm/warm.go", RUNNER_SIDE, []),
+            ("internal/warm/warm.go", "internal/runner/warm.go", RUNNER_SIDE, []),
+            ("internal/engine/outbox.go", "internal/outbox/outbox.go", [], ["outbox-delivery"]),
+            ("internal/outbox/outbox.go", "internal/engine/outbox.go", [], ["outbox-delivery"]),
+        ):
+            with self.subTest(old=old, new=new):
+                self.assertEqual(pull_request([old, new], [old]), full_run() | {"macos": macos, "formal": formal})
         self.assertEqual(self.started("docs/adr/0001-modular-monolith.md", deleted=["docs/adr/0001-modular-monolith.md"]), (set(), []))
         self.assertEqual(self.started("scripts/old.py", deleted=["scripts/old.py"]), ({"code"}, []))
+
+    def test_a_folder_that_a_formal_check_covers_stands_for_its_files(self):
+        with mock.patch("ci_changes.formal_checks", return_value={"rule": {"internal/ship", "internal/jobs/store/"}}):
+            for path, formal in (
+                ("internal/ship/watch.go", ["rule"]), ("internal/jobs/store/run.go", ["rule"]), ("internal/shipping/watch.go", []),
+            ):
+                with self.subTest(path=path):
+                    self.assertEqual(changes_formal([path]), formal)
+
+    def test_the_search_of_a_formal_check_starts_it(self):
+        checks = formal_checks()
+        self.assertIn("internal/jobs/search_test.go", checks["jobs-decide"])
+        self.assertLessEqual(
+            {"internal/engine/merge_order_test.go", "internal/engine/merge_rule_test.go", "internal/ship/merge_rule_test.go"},
+            checks["merge-rule"],
+        )
+        for skill in ROOT.glob(".jidoka/verify/*/SKILL.md"):
+            if f"just verify-{skill.parent.name}" in skill.read_text(encoding="utf-8"):
+                with self.subTest(check=skill.parent.name):
+                    self.assertTrue(any(path.endswith("_test.go") for path in checks[skill.parent.name]))
 
     def test_a_full_run_leaves_nothing_out(self):
         needs = full_run()
@@ -194,7 +250,7 @@ class PullRequestTest(unittest.TestCase):
         self.assertEqual(output([]), "")
 
     def test_the_rules_name_files_that_exist(self):
-        for path in EVERYTHING | FORMAL_TOOLS | set(IMAGES) | set(MACOS + MACOS_ALSO_TESTED) | set(POSTGRES) | set(WEB) | set().union(*formal_checks().values()):
+        for path in EVERYTHING | FORMAL_TOOLS | set(IMAGES) | set(PLACES) | FILES | set(MACOS + MACOS_ALSO_TESTED) | set(POSTGRES) | set(WEB) | set().union(*formal_checks().values()):
             with self.subTest(path=path):
                 self.assertTrue((ROOT / path).exists())
 
