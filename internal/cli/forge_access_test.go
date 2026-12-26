@@ -20,6 +20,7 @@ import (
 
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/LeonBerner/tsune/internal/identity"
 )
@@ -132,8 +133,9 @@ func TestForgeCredentialGivesTheTsuneTokenOnlyToTheControlPlane(t *testing.T) {
 func TestForgeCommandsIgnoreTheConfigOfTheRepositoryTheyRunIn(t *testing.T) {
 	trap, trapURL := serveForge(t)
 	directory := inTempDirectory(t)
+	t.Setenv(config.ListenEnv, "")
 	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: "+strings.TrimPrefix(trapURL, "http://")+"\ngithub:\n  handle: bot\n")
-	writeConfigFile(t, directory, filepath.Join(".tsune", controlPlaneStateFile), `{"url":"`+trapURL+`"}`)
+	writeConfigFile(t, directory, filepath.Join("state", controlPlaneStateFile), `{"url":"`+trapURL+`"}`)
 	t.Setenv("TSUNE_TOKEN", "mch_agent")
 	t.Setenv("TSUNE_URL", "http://127.0.0.1:1")
 	if code, stdout, stderr := runForge(t, "", "token", "--repo", "owner/repo"); code == 0 || stdout != "" || !strings.Contains(stderr, "http://127.0.0.1:1") {

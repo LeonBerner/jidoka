@@ -131,18 +131,18 @@ class DeploymentTests(unittest.TestCase):
     def test_backup_copies_the_database_without_mutating_source(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
-            (root/'.tsune').mkdir()
+            (root/deploy.DATABASE).parent.mkdir()
             with sqlite3.connect(root/deploy.DATABASE) as db:
                 db.execute('create table jobs(id text)');db.execute("insert into jobs values ('preserved')")
             result=subprocess.run(['python3','-c',deploy.BACKUP.replace('/var/lib/tsune',temp),'release','{}'],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
             with sqlite3.connect(root/'deployments/release/jobs.db') as backup:
                 self.assertEqual(backup.execute('select id from jobs').fetchone(),('preserved',))
-            self.assertEqual([p.name for p in (root/'.tsune').glob('*.db')],['jobs.db'])
+            self.assertEqual([p.name for p in (root/deploy.DATABASE).parent.glob('*.db')],['jobs.db'])
 
     def test_status_reads_jobs_and_active_runs(self):
         with tempfile.TemporaryDirectory() as temp:
-            (Path(temp)/'.tsune').mkdir()
+            (Path(temp)/deploy.DATABASE).parent.mkdir()
             with sqlite3.connect(Path(temp)/deploy.DATABASE) as db:
                 db.execute('create table jobs(id text,state text)');db.execute("insert into jobs values ('j_1','done')")
                 db.execute('create table runs(status text)');db.executemany('insert into runs values (?)',[('running',),('queued',),('succeeded',)])

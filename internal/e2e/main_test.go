@@ -49,12 +49,21 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	tsuneBin = directory
-	if err := os.Setenv(tsuneBinEnv, directory); err != nil {
+	// The sandbox opens no folder of PATH that holds the home, so the home is not beside the binary.
+	home, err := os.MkdirTemp("", "tsune-e2e-home-")
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+	for name, value := range map[string]string{tsuneBinEnv: directory, "HOME": home} {
+		if err := os.Setenv(name, value); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	}
 	code := splittest.Main(m)
 	_ = os.RemoveAll(directory)
+	_ = os.RemoveAll(home)
 	os.Exit(code)
 }
 

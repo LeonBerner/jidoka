@@ -19,7 +19,7 @@ const (
 	defaultListen     = "127.0.0.1:7331"
 	defaultPipeline   = "default"
 	defaultRunTimeout = 60 * time.Minute
-	StateDir          = ".tsune"
+	StateDir          = "state"
 	defaultDatabase   = StateDir + "/jobs.db"
 	defaultFactoryDir = "factory"
 

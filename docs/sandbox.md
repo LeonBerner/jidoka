@@ -50,8 +50,8 @@ container covers them, and so does each of the three systemd settings.
 
    ```yaml
    control_plane: http://10.0.0.5:7331
-   token_file: .tsune/runner.token
-   data_directory: .tsune/runner
+   token_file: state/runner.token
+   data_directory: state/runner
    slots: 2
    credentials:
      - name: ANTHROPIC_API_KEY

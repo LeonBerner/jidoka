@@ -32,7 +32,7 @@ import (
 const reloadPath = "/api/tsune.v1.PipelineService/Reload"
 
 func tokenFileOf(configPath string) string {
-	return filepath.Join(filepath.Dir(configPath), ".tsune", "commands.token")
+	return filepath.Join(filepath.Dir(configPath), "state", "commands.token")
 }
 
 func readTokenFile(t *testing.T, configPath string) string {
@@ -162,7 +162,7 @@ func TestStartKeepsOtherUsersOutOfTheStateFolderAndLetsThemPassThrough(t *testin
 			if info.Mode().Perm() != test.after {
 				t.Errorf("mode = %o, want %o", info.Mode().Perm(), test.after)
 			}
-			lines, want := strings.Count(logs, "made .tsune/ closed to other users, who can only pass through it"), 0
+			lines, want := strings.Count(logs, "made state/ closed to other users, who can only pass through it"), 0
 			if test.before != 0 && test.before != test.after {
 				want = 1
 			}
@@ -326,7 +326,7 @@ func TestStartWarnsAboutATokenFileThatItCannotUseAndLeavesIt(t *testing.T) {
 func TestAStartThatCannotWriteTheFileMakesNoToken(t *testing.T) {
 	fakegh.Install(t, "tsune-bot")
 	configPath := writeStartConfig(t)
-	state := filepath.Join(filepath.Dir(configPath), ".tsune")
+	state := filepath.Join(filepath.Dir(configPath), "state")
 	if err := os.WriteFile(state, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -379,10 +379,10 @@ func writeStateFiles(t *testing.T, url, token string) (configPath string) {
 	directory := t.TempDir()
 	configPath = writeConfigFile(t, directory, "config.yaml", "server:\n  database: jobs.db\ngithub:\n  handle: bot\n")
 	if url != "" {
-		lockFile(t, writeConfigFile(t, directory, ".tsune/control-plane.json", fmt.Sprintf("{\"url\":%q}\n", url)), syscall.LOCK_EX)
+		lockFile(t, writeConfigFile(t, directory, "state/control-plane.json", fmt.Sprintf("{\"url\":%q}\n", url)), syscall.LOCK_EX)
 	}
 	if token != "" {
-		writeConfigFile(t, directory, ".tsune/commands.token", token+"\n")
+		writeConfigFile(t, directory, "state/commands.token", token+"\n")
 	}
 	return configPath
 }
@@ -600,7 +600,7 @@ func TestAFolderThatRefusesTheFileLeavesNoToken(t *testing.T) {
 		t.Skip("root can write to each folder")
 	}
 	configPath := writeStartConfig(t)
-	state := filepath.Join(filepath.Dir(configPath), ".tsune")
+	state := filepath.Join(filepath.Dir(configPath), "state")
 	if err := os.Mkdir(state, 0o500); err != nil {
 		t.Fatal(err)
 	}
@@ -685,7 +685,7 @@ func TestStartWarnsAboutAFileWithATokenOfAnotherKind(t *testing.T) {
 	for _, kind := range otherKinds {
 		t.Run(kind, func(t *testing.T) {
 			configPath := writeStartConfig(t)
-			path := writeConfigFile(t, filepath.Dir(configPath), ".tsune/commands.token", makeToken(t, configPath, "mine", kind)+"\n")
+			path := writeConfigFile(t, filepath.Dir(configPath), "state/commands.token", makeToken(t, configPath, "mine", kind)+"\n")
 			file, tokens := describeFile(t, path), storedTokens(t, configPath)
 
 			logs := startAndStop(t, configPath)
@@ -713,7 +713,8 @@ func TestStartClearsWhatACrashLeftBesideTheTokenFile(t *testing.T) {
 			configPath := writeStartConfig(t)
 			target := writeConfigFile(t, t.TempDir(), "target", "keep\n")
 			state := filepath.Dir(tokenFileOf(configPath))
-			if err := errors.Join(os.Mkdir(state, 0o700), leave(t, filepath.Join(state, ".commands.token.tmp"), target)); err != nil {
+			writeConfigFile(t, state, ".gitignore", "*\n")
+			if err := leave(t, filepath.Join(state, ".commands.token.tmp"), target); err != nil {
 				t.Fatal(err)
 			}
 
@@ -733,7 +734,7 @@ func TestStartClearsWhatACrashLeftBesideTheTokenFile(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, entry := range entries {
-				if entry.Name() != "commands.token" && entry.Name() != "control-plane.json" {
+				if !slices.Contains([]string{".gitignore", "commands.token", "control-plane.json"}, entry.Name()) {
 					t.Errorf("start left %s", entry.Name())
 				}
 			}

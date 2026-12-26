@@ -11,7 +11,7 @@ from pathlib import Path
 # The control plane runs with --config=/var/lib/tsune/config.yaml, and its
 # default database sits in the state directory next to that file
 # (defaultDatabase in internal/config/config.go).
-DATABASE = '.tsune/jobs.db'
+DATABASE = 'state/jobs.db'
 
 STATUS = r'''
 import json, pathlib, sqlite3, urllib.request

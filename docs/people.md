@@ -32,7 +32,7 @@ starts.
 
 1. Run `tsune token revoke local-commands`. If `tsune token list` shows a later name, such as
    `local-commands-2`, revoke that one.
-2. Delete `.tsune/commands.token` in the configuration directory.
+2. Delete `state/commands.token` in the configuration directory.
 3. Restart `tsune start`. It makes a new token.
 
 To have no such token, do only the first step. Then `tsune start` prints a warning and makes none.
@@ -113,7 +113,7 @@ it in the web app, or the owner of the token that they used to do it. A token ma
 ### The token for the commands on this machine
 
 With SQLite, `tsune start` makes one full operator token with the name `local-commands`. It writes the
-token to `.tsune/commands.token` beside `config.yaml`, and only your OS user can read the file.
+token to `state/commands.token` beside `config.yaml`, and only your OS user can read the file.
 `tsune reload`, `tsune blame` and `tsune eval` use it when you give no token. It belongs to no one, and
 it works until you revoke it.
 
@@ -126,7 +126,7 @@ Each start checks the file:
 | Its token does not work, or is not a full operator token with no owner and no end | Prints a warning and changes nothing. Delete the file and start again |
 | It is a link, or other users can read it | The same |
 
-`tsune start` also takes away the right of other users to list or change the `.tsune/` folder, and says so
+`tsune start` also takes away the right of other users to list or change the `state/` folder, and says so
 in its log. They can still pass through it, because [step users](sandbox.md#run-steps-as-another-user) need
 that.
 

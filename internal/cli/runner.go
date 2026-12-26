@@ -2,8 +2,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"runtime"
@@ -46,7 +48,10 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("load factory:\n%s\nRun tsune factory check to check a fix without starting", factory.WithoutDirectory(err, tsuneConfig.Server.Factory))
 			}
-			db, err := database.Open(tsuneConfig.Server.Database)
+			if err := refuseForeignState(tsuneConfig.Path()); err != nil {
+				return err
+			}
+			db, err := openDatabaseOf(tsuneConfig)
 			if err != nil {
 				return err
 			}
@@ -184,24 +189,35 @@ func loadRunner(ctx context.Context, options *commandOptions) (agentrunner.Setti
 	if err != nil {
 		return agentrunner.Settings{}, nil, err
 	}
+	mode := fs.FileMode(0o700)
+	if len(runnerConfig.StepUsers) > 0 {
+		mode = 0o711
+	}
+	if err := prepareStateFor(options.configPath, mode, runnerConfig.TokenFile, runnerConfig.DataDirectory); errors.Is(err, errForeignState) {
+		return agentrunner.Settings{}, nil, err
+	} else if err != nil {
+		fmt.Fprintf(options.stderr, "tsune: warning: %s\n", err)
+	}
 	var executor sdk.Executor
 	switch {
 	case runnerConfig.Kubernetes != nil:
 		executor, err = agentrunner.NewKubernetes(runnerConfig)
-		return runnerConfig, executor, err
 	case runnerConfig.Docker != nil:
 		executor, err = agentrunner.NewDocker(ctx, runnerConfig, options.stderr)
 	default:
 		executor, err = agentrunner.NewLocal(runnerConfig, options.stderr)
 	}
-	if err == nil {
+	if err != nil {
+		return runnerConfig, executor, err
+	}
+	if runnerConfig.Kubernetes == nil {
 		warnAboutAgentToken(options.stderr, os.Getenv)
 		// A failed scope lookup must not prevent the runner from taking work.
 		if scopes, scopeErr := githubforge.TokenScopes(ctx); scopeErr == nil {
 			warnAboutTokenScopes(options.stderr, scopes)
 		}
 	}
-	return runnerConfig, executor, err
+	return runnerConfig, executor, nil
 }
 
 func warnAboutAgentToken(stderr io.Writer, getenv func(string) string) {

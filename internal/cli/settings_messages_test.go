@@ -2,10 +2,14 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/LeonBerner/tsune/internal/config"
 )
 
 type wrongFile struct {
@@ -20,6 +24,7 @@ func TestEachCommandSaysWhatIsWrongInItsFileOfSettings(t *testing.T) {
 			t.Setenv(name, "")
 		}
 	}
+	t.Setenv(config.ListenEnv, "127.0.0.1:0")
 	t.Setenv("FORGEJO_TOKEN", "token")
 	for _, kind := range []struct {
 		file    string
@@ -52,7 +57,9 @@ func TestEachCommandSaysWhatIsWrongInItsFileOfSettings(t *testing.T) {
 func refuses(t *testing.T, command []string, message string) {
 	t.Helper()
 	var stderr bytes.Buffer
-	exitCode := Execute(t.Context(), command, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test")
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	exitCode := Execute(ctx, command, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test")
 	if want := "tsune: " + message + "\n"; exitCode != 2 || stderr.String() != want {
 		t.Errorf("tsune %s exits with %d and says\n%swant 2 and\n%s", strings.Join(command, " "), exitCode, stderr.String(), want)
 	}
@@ -202,7 +209,7 @@ var wrongConfigs = []wrongFile{
 	{"notify: {webhook: hooks.example.com}\n", "notify.webhook must be an http or https URL with no user name or password", nil},
 	{"telemetry: {otlp_endpoint: \"localhost:4318\"}\n", "telemetry.otlp_endpoint must be an http or https URL with no user name or password, such as http://localhost:4318", nil},
 	{"telemetry: {metrics_listen: \"9464\"}\n", "telemetry.metrics_listen must be a host and port, such as 127.0.0.1:9464", nil},
-	{"server: {listen: \"127.0.0.1:7331\"}\ntelemetry: {metrics_listen: \"127.0.0.1:7331\"}\n", "telemetry.metrics_listen must differ from server.listen: metrics get a listener of their own", nil},
+	{"server: {listen: \"127.0.0.1:0\"}\ntelemetry: {metrics_listen: \"127.0.0.1:0\"}\n", "telemetry.metrics_listen must differ from server.listen: metrics get a listener of their own", nil},
 	{"server: {run_timeout: soon, public_url: x}\nauth: {bootstrap_admin: x}\n", "server.public_url must be an http or https URL with no user name or password", nil},
 	{"auth: {bootstrap_admin: x}\ngithub: {steward_retries: 9}\n", `auth.bootstrap_admin must be "github-id:<your GitHub user ID>"; "gh api users/<login> --jq .id" prints the ID`, nil},
 	{"github: {steward_retries: 9}\nforges:\n  - host: git.example.com\n    kind: x\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", "github.steward_retries must be between 0 and 5", nil},

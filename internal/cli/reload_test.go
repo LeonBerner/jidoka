@@ -59,7 +59,7 @@ func TestReloadCLIGoodBadAndRestartRequired(t *testing.T) {
 	writeConfigFile(t, directory, "factory/pipelines/default.yaml", "description: Default.\nsteps:\n  - name: work\n    agent: implement\n")
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:0
-  database: .tsune/jobs.db
+  database: state/jobs.db
   factory: factory
   default_pipeline: default
 
@@ -88,7 +88,7 @@ github:
 
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:0
-  database: .tsune/jobs.db
+  database: state/jobs.db
   factory: factory
   default_pipeline: default
 
@@ -139,9 +139,10 @@ github:
 	}
 	writeConfigFile(t, directory, "factory/pipelines/quick.yaml", "description: Quick.\nsteps:\n  - name: work\n    run: \"true\"\n")
 
+	t.Setenv(config.ListenEnv, "")
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:9999
-  database: .tsune/other.db
+  database: state/other.db
   factory: factory
   default_pipeline: default
 
@@ -168,7 +169,7 @@ github:
 		}
 	}
 
-	db, err := database.Open(filepath.Join(directory, ".tsune", "jobs.db"))
+	db, err := database.Open(filepath.Join(directory, "state", "jobs.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,6 +217,7 @@ func TestTheStateFileHoldsOnlyTheAddressAsAnIP(t *testing.T) {
 	for name, databasePath := range map[string]string{"SQLite": "jobs.db", "PostgreSQL": "postgres://user:supersecret@db.example.com:5432/tsune"} {
 		t.Run(name, func(t *testing.T) {
 			directory := t.TempDir()
+			t.Setenv(config.ListenEnv, "")
 			loaded, err := config.LoadConfig(writeConfigFile(t, directory, "config.yaml", "server:\n  listen: localhost:4321\n  database: "+databasePath+"\ngithub:\n  handle: bot\n"))
 			if err != nil {
 				t.Fatal(err)

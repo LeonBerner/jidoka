@@ -18,7 +18,6 @@ import (
 
 	tsuneexamples "github.com/LeonBerner/tsune/examples"
 	"github.com/LeonBerner/tsune/internal/config"
-	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/LeonBerner/tsune/internal/factory"
 	"github.com/LeonBerner/tsune/internal/forge"
 	"github.com/LeonBerner/tsune/internal/identity"
@@ -28,10 +27,9 @@ import (
 
 const (
 	starterFactory  = "factory"
+	gitignoreEntry  = "/" + config.StateDir + "/"
 	runnerTokenFile = config.StateDir + "/runner.token"
 	localRunnerName = "local"
-	gitignoreFile   = ".gitignore"
-	gitignoreEntry  = "/" + config.StateDir + "/"
 )
 
 var (
@@ -154,7 +152,7 @@ func initializeTsune(ctx context.Context, rawDirectory string, initOpts initOpti
 		return err
 	}
 	fmt.Fprintf(output, "Tsune configuration is ready in %s\n", directory)
-	fmt.Fprintf(output, "Commit config.yaml, runner.yaml and factory/. %s/ holds the database and tokens and stays out of git.\n", config.StateDir)
+	fmt.Fprintf(output, "Commit config.yaml, runner.yaml, factory/ and .gitignore. %s/ holds the database and tokens and stays out of git.\n", config.StateDir)
 	printInitNextSteps(output, rawDirectory, initOpts)
 	return nil
 }
@@ -359,7 +357,7 @@ func installRunnerToken(ctx context.Context, directory string, output io.Writer)
 	if err != nil {
 		return err
 	}
-	db, err := database.Open(tsuneConfig.Server.Database)
+	db, err := openDatabaseOf(tsuneConfig)
 	if err != nil {
 		return err
 	}
@@ -404,27 +402,6 @@ func installFile(root, name string, body []byte, output io.Writer) error {
 		return fmt.Errorf("write %s: %w", name, writeErr)
 	}
 	fmt.Fprintf(output, "created %s\n", name)
-	return nil
-}
-
-func ensureStateDirectory(path, logPrefix string, output io.Writer) error {
-	if err := ensureDirectory(path); err != nil {
-		return err
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return fmt.Errorf("inspect %s: %w", path, err)
-	}
-	before := info.Mode().Perm()
-	// A step user passes through this directory to its run, so the right to pass through stays.
-	after := before &^ 0o066
-	if before == after {
-		return nil
-	}
-	if err := os.Chmod(path, after); err != nil {
-		return fmt.Errorf("make %s private: %w", path, err)
-	}
-	fmt.Fprintf(output, "%smade %s/ closed to other users, who can only pass through it (mode %o, it was %o)\n", logPrefix, config.StateDir, after, before)
 	return nil
 }
 

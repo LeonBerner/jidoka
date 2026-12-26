@@ -23,7 +23,7 @@ func openDatabase(options *commandOptions) (*database.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	return database.Open(tsuneConfig.Server.Database)
+	return openDatabaseOf(tsuneConfig)
 }
 
 func identityOn(db *database.DB) *identity.Store {

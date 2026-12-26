@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,14 +22,6 @@ var errNoControlPlane = errors.New("no control plane runs")
 
 type controlPlaneState struct {
 	URL string `json:"url"`
-}
-
-func statePath(configPath, name string) (string, error) {
-	path, err := filepath.Abs(cmp.Or(configPath, "config.yaml"))
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(filepath.Dir(path), config.StateDir, name), nil
 }
 
 func controlPlaneURL(listen string, tls bool) string {
@@ -58,7 +49,7 @@ func writeControlPlaneState(tsuneConfig config.Config, addr net.Addr) (release f
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := prepareStateFor(tsuneConfig.Path(), 0o700, path); err != nil {
 		return nil, fmt.Errorf("write %s: %w", path, err)
 	}
 	file, err := os.CreateTemp(filepath.Dir(path), "."+controlPlaneStateFile+"-*")

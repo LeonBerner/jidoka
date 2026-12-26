@@ -26,11 +26,13 @@ export function runnerConfigSnippet(origin?: string) {
   const controlPlane = origin && origin !== "null" ? origin : "http://localhost:7331";
   return [
     `control_plane: ${controlPlane}`,
-    "token_file: .tsune/runner.token",
+    "token_file: state/runner.token",
     "slots: 2",
     "env: [ANTHROPIC_API_KEY]",
   ].join("\n");
 }
+
+export const makeStateFolderCommand = "mkdir -m 700 state && echo '*' > state/.gitignore";
 
 export const runnerStartCommand = "tsune runner start";
 

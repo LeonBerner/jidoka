@@ -74,7 +74,7 @@ class RunnerConfigTests(unittest.TestCase):
         result = self.runner_yaml()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("control_plane: http://127.0.0.1:7331\n", result.stdout)
-        self.assertIn("token_file: /data/.tsune/runner.token\n", result.stdout)
+        self.assertIn("token_file: /data/state/runner.token\n", result.stdout)
         self.assertIn("slots: 2\n", result.stdout)
         self.assertIn("step_users: [tsune-step-1,tsune-step-2]\n", result.stdout)
         self.assertNotIn("sandbox", result.stdout)

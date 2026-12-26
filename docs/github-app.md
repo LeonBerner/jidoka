@@ -42,20 +42,26 @@ has these values before you create the app:
 
 1. On the app's page, under **Private keys**, select **Generate a private key**. Your browser
    downloads a `.pem` file.
-2. Move the key next to `config.yaml`, into `.tsune/`, which git ignores. Make it readable only by
-   the user that runs the control plane:
+2. If the folder `state/` does not exist beside `config.yaml`, make it. The second command hides
+   everything in it from git:
 
    ```sh
-   mv ~/Downloads/tsune-yourname.*.private-key.pem .tsune/github-app.pem
-   chmod 600 .tsune/github-app.pem
+   mkdir -m 700 state && echo '*' > state/.gitignore
+   ```
+
+3. Move the key into `state/`. Make it readable only by the user that runs the control plane:
+
+   ```sh
+   mv ~/Downloads/tsune-yourname.*.private-key.pem state/github-app.pem
+   chmod 600 state/github-app.pem
    ```
 
    For a [VM](vm-deployment.md), copy the key over, give it to the `tsune` user, and delete the
    downloaded copy:
 
    ```sh
-   scp ~/Downloads/tsune-yourname.*.private-key.pem VM_HOST:/home/tsune/.tsune/github-app.pem
-   ssh VM_HOST 'chown tsune:tsune /home/tsune/.tsune/github-app.pem && chmod 600 /home/tsune/.tsune/github-app.pem'
+   scp ~/Downloads/tsune-yourname.*.private-key.pem VM_HOST:/home/tsune/state/github-app.pem
+   ssh VM_HOST 'chown tsune:tsune /home/tsune/state/github-app.pem && chmod 600 /home/tsune/state/github-app.pem'
    rm ~/Downloads/tsune-yourname.*.private-key.pem
    ```
 
@@ -79,7 +85,7 @@ the app is installed on.
      repositories: [owner/name]
      app:
        id: 123456
-       private_key_file: .tsune/github-app.pem
+       private_key_file: state/github-app.pem
    ```
 
    Install the app on every repository in `repositories`, home repositories included.

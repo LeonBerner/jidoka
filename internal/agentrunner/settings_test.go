@@ -149,7 +149,7 @@ func TestSettingsDefaultSlotsTokenAndDataDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runner.Slots != 1 || runner.DataDirectory != filepath.Join(directory, ".tsune", "runner") || runner.TokenFile != filepath.Join(directory, ".tsune", "runner.token") {
+	if runner.Slots != 1 || runner.DataDirectory != filepath.Join(directory, "state", "runner") || runner.TokenFile != filepath.Join(directory, "state", "runner.token") {
 		t.Fatalf("runner = %+v", runner)
 	}
 }

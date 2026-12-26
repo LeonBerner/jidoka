@@ -46,10 +46,10 @@ not turn on the [sandbox](#the-sandbox-on-a-vm), which the script turns on.
    chmod 0700 /home/tsune /home/tsune-runner
    runuser -u tsune-runner -- env HOME=/home/tsune-runner bash -c 'cd && curl -fsSLo claude-install.sh https://claude.ai/install.sh && bash claude-install.sh'
    runuser -u tsune -- env HOME=/home/tsune bash -c 'cd && tsune init'
-   install -d -o tsune-runner -g tsune-runner -m 0700 /home/tsune-runner/.tsune
+   install -d -o tsune-runner -g tsune-runner -m 0700 /home/tsune-runner/state
    install -o tsune-runner -g tsune-runner -m 0600 /home/tsune/runner.yaml /home/tsune-runner/runner.yaml
-   install -o tsune-runner -g tsune-runner -m 0600 /home/tsune/.tsune/runner.token /home/tsune-runner/.tsune/runner.token
-   rm /home/tsune/runner.yaml /home/tsune/.tsune/runner.token
+   install -o tsune-runner -g tsune-runner -m 0600 /home/tsune/state/runner.token /home/tsune-runner/state/runner.token
+   rm /home/tsune/runner.yaml /home/tsune/state/runner.token
    install -d -m 0700 /etc/tsune
    install -m 0600 /dev/null /etc/tsune/control-plane.env
    install -m 0600 /dev/null /etc/tsune/runner.env
@@ -70,7 +70,7 @@ reach it, so the runner needs a key or a token for the agent.
    `github.repositories`.
 3. Set up a [GitHub App](github-app.md). Each run then gets a token for its own repository that
    lasts an hour.
-4. Put the app's key at `/home/tsune/.tsune/github-app.pem`, and add `github.app` to
+4. Put the app's key at `/home/tsune/state/github-app.pem`, and add `github.app` to
    `config.yaml`. The key can also come from a
    [password manager](github-app.md#read-the-key-from-a-password-manager).
 5. Run `exit`, and then `su - tsune-runner`. You are in `/home/tsune-runner`.
@@ -220,7 +220,7 @@ are installed.
 
    ```sh
    su - tsune -c 'tsune token create local-runner --runner' | \
-     runuser -u tsune-runner -- sh -c 'umask 077; cat > /home/tsune-runner/.tsune/runner.token'
+     runuser -u tsune-runner -- sh -c 'umask 077; cat > /home/tsune-runner/state/runner.token'
    systemctl restart tsune-runner
    su - tsune -c 'tsune token revoke local'
    ```
@@ -250,8 +250,11 @@ sign in to the web app and use the API.
 
 ## Back up
 
-1. Back up `.tsune/jobs.db` with a consistent SQLite copy.
+1. Back up `state/jobs.db` with a consistent SQLite copy.
 2. Back up your factory directory.
+
+If you put the copy into a new `state/` folder, also write the line `*` in `state/.gitignore`. Without that
+file, Tsune takes the folder for one of yours and stops.
 
 GitHub holds the branches and the pull requests, but not the job history or the ledger.
 

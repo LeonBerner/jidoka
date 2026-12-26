@@ -33,7 +33,7 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 	if server.Listen != "127.0.0.1:7331" || server.DefaultPipeline != "default" || server.RunDeadline() != time.Hour || server.QueueDeadline() != 0 {
 		t.Fatalf("server = %+v", server)
 	}
-	if server.Database != filepath.Join(directory, ".tsune", "jobs.db") || server.Factory != filepath.Join(directory, "factory") {
+	if server.Database != filepath.Join(directory, "state", "jobs.db") || server.Factory != filepath.Join(directory, "factory") {
 		t.Fatalf("paths = %q, %q", server.Database, server.Factory)
 	}
 	if loaded.Path() != path {
@@ -383,7 +383,7 @@ func TestLoadConfigStewardRetriesBounds(t *testing.T) {
 func TestDatabaseURLEnvOverridesConfigAndSkipsPathResolution(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
-	writeTestFile(t, path, "server:\n  database: .tsune/jobs.db\ngithub:\n  handle: bot\n")
+	writeTestFile(t, path, "server:\n  database: state/jobs.db\ngithub:\n  handle: bot\n")
 
 	wantDSN := "postgres://tsune:pass@/tsune?host=/cloudsql/proj:region:inst"
 	t.Setenv(DatabaseURLEnv, wantDSN)

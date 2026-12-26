@@ -22,18 +22,34 @@ does not continue, and Tsune does not resume its workflow.
 The configuration folder holds `config.yaml`, `runner.yaml`, the factory and the state folder. A
 runner on another machine has only `runner.yaml` and the state folder. Do these steps in each one.
 
-1. Rename the state folder:
+If the folder is also a connected repository, its `.jidoka/` holds files of that repository too, such as
+`verify/` and `merge-policy.md`. First move only these to `.tsune/` with `git mv`.
+
+1. Rename the state folder in the settings and on the disk, and hide it from git:
 
    ```sh
-   mv .jidoka .tsune
+   if [ ! -e .jidoka ]; then
+     echo 'There is no .jidoka here. If you did this step before, go on with the next one.'
+   elif [ -e state ]; then
+     echo 'Both .jidoka and state exist, so nothing changed.'
+   else
+     grep -ls --null -F .jidoka/ config.yaml runner.yaml |
+       xargs -0 perl -pi -e 's#\.jidoka/#state/#g' &&
+       mv .jidoka state && echo '*' > state/.gitignore
+   fi
    ```
+
+   If both folders exist, read [If a state folder exists already](#if-a-state-folder-exists-already).
 
 2. Run `tsune factory upgrade`. It updates each factory file that you did not edit, and it lists
    each file that you edited.
 3. Replace the old name in the settings, in the factory files that you edited and in `.gitignore`.
-   The command works on Linux and on macOS, and it skips a file that the folder does not have.
+   The commands work on Linux and on macOS, and they skip a file that the folder does not have. The
+   first one gives the state folder its new name in the rule of `.gitignore`.
 
    ```sh
+   grep -ls --null -F .jidoka .gitignore |
+     xargs -0 perl -pi -e 's#^/?\.jidoka(/\*?)?\s*$#/state/\n#; s#\.jidoka/#state/#g'
    grep -rIls --null -i jidoka config.yaml runner.yaml factory .gitignore |
      xargs -0 perl -pi -e 's/jidoka/tsune/g; s/Jidoka/Tsune/g; s/JIDOKA/TSUNE/g'
    ```
@@ -44,7 +60,7 @@ runner on another machine has only `runner.yaml` and the state folder. Do these 
 6. If you want old jobs to show Tsune as the actor, change the stored name. For SQLite, run:
 
    ```sh
-   sqlite3 .tsune/jobs.db "
+   sqlite3 state/jobs.db "
      UPDATE jobs SET merged_by = 'tsune' WHERE merged_by = 'jidoka';
      UPDATE job_entries SET author = 'tsune' WHERE author = 'jidoka';
      UPDATE job_events SET actor = 'tsune' WHERE actor = 'jidoka';"
@@ -52,6 +68,39 @@ runner on another machine has only `runner.yaml` and the state folder. Do these 
 
    On PostgreSQL, run the same three statements with `psql`. Without this step, **Insights** does
    not count an old merge as a merge that Tsune did by itself.
+
+### If a state folder exists already
+
+`.jidoka` holds your old jobs. `state` can be from a Tsune that you started before the move, or a folder of
+your own. If it is your own, use another folder for the configuration.
+
+If it is from Tsune, put it aside and keep it for now:
+
+1. Stop Tsune.
+2. Rename the folder:
+
+   ```sh
+   if [ ! -e .jidoka ] || [ ! -e state ]; then
+     echo 'Nothing changed. You did this step before.'
+   elif [ -e state-before-move ]; then
+     echo 'Nothing changed. Give state-before-move another name, and run this again.'
+   else
+     mv state state-before-move
+   fi
+   ```
+
+3. Do the steps of [Move the configuration folder](#move-the-configuration-folder) from the start.
+4. If you ran `tsune init` or the container before the move, replace the runner token `local`. The next part
+   says how.
+5. When Tsune shows your old jobs and a runner is online, delete `state-before-move`. It holds tokens, and each
+   job that you started before the move.
+
+An early `tsune init` made the old runner token with the name `local` stop working. A runner token with another
+name still works, so keep it. `tsune token list` shows the names. To replace the token `local`:
+
+1. Go to the folder of the control plane.
+2. Delete `state/runner.token` there, and run `tsune init`.
+3. If the runner has another home or another machine, copy the new token to `state/runner.token` there.
 
 ## Rename the environment variables
 
@@ -133,7 +182,7 @@ a volume, so keep its name in the `-v` option, or copy it to a new volume.
 - **Kubernetes.** The namespaces, the volume claim, the secrets and the deployments have new names
   that start with `tsune`. Install them as [Runners](runners.md#add-a-kubernetes-runner) says. Copy
   the state from the old volume claim `jidoka-state` to the new claim `tsune-state` before you
-  delete the old namespaces.
+  delete the old namespaces. The files go into `state/` there, and `state/.gitignore` gets the line `*`.
 
 ## Change each connected repository
 
@@ -158,7 +207,7 @@ Tsune finds the App by its ID and its key, so the App works with its old name.
 - **The callback URL.** If the host name of the control plane changes, change `server.public_url`.
   Then change the callback URL of the App to the new `<public_url>/auth/github/callback`.
 - **The key file.** It moved with the state folder. Check that `private_key_file` in `config.yaml`
-  names `.tsune/github-app.pem`.
+  names `state/github-app.pem`.
 
 ## Start Tsune
 
@@ -173,7 +222,7 @@ Tsune finds the App by its ID and its key, so the App works with its old name.
 | Thing | Old | New |
 | --- | --- | --- |
 | Program | `jidoka` | `tsune` |
-| State folder | `.jidoka/` | `.tsune/` |
+| State folder | `.jidoka/` | `state/` |
 | Folder in a repository | `.jidoka/` | `.tsune/` |
 | Variables | `JIDOKA_*` | `TSUNE_*` |
 | Branch of a job | `jidoka/<job id>` | `tsune/<job id>` |

@@ -14,12 +14,13 @@ import (
 func TestUserCLILifecycle(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.yaml")
-	dbPath := filepath.Join(dir, ".tsune", "jobs.db")
+	dbPath := filepath.Join(dir, "state", "jobs.db")
 	cfgYAML := "github:\n  handle: tsune-bot\n"
 	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
+	writeConfigFile(t, dir, "state/.gitignore", "*\n")
 	db, err := database.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)

@@ -22,8 +22,8 @@ import (
 )
 
 const (
-	defaultDataDirectory = ".tsune/runner"
-	defaultTokenFile     = ".tsune/runner.token"
+	defaultDataDirectory = "state/runner"
+	defaultTokenFile     = "state/runner.token"
 	maxTokenBytes        = 8 << 10
 )
 

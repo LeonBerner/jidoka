@@ -122,7 +122,7 @@ only when the agent has an OS user of its own.
 
 #### The token for the commands
 
-With SQLite, `tsune start` keeps one full operator token on the disk, in `.tsune/commands.token` beside
+With SQLite, `tsune start` keeps one full operator token on the disk, in `state/commands.token` beside
 `config.yaml`. The commands on the machine use it. It can do everything that a token from
 `tsune token create` can do, and it works until someone revokes it. With PostgreSQL, Tsune makes no such
 token.
@@ -319,7 +319,14 @@ Tsune does not check these things:
 
 ## Local data
 
-Tsune keeps its state in `.tsune/` beside its config by default. The directory holds the job
+Tsune keeps its state in `state/` beside its config by default. The directory holds the job
 database, the run history, the runner token and
-[the token for the commands](#the-token-for-the-commands). Protect it, and keep it out of git. `tsune init`
-does that with `.gitignore`.
+[the token for the commands](#the-token-for-the-commands). Protect it, and keep it out of git.
+
+Two rules hide it from git. `tsune init` adds `/state/` to the `.gitignore` beside `config.yaml`.
+Each command that writes to the folder first puts a `.gitignore` in it that hides everything. If you
+save a token or a key there before the first command, write that file yourself:
+
+```sh
+mkdir -m 700 state && echo '*' > state/.gitignore
+```

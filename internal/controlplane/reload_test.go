@@ -272,7 +272,7 @@ func TestReloadNamesRestartRequiredSettingsAndDoesNotApplyThem(t *testing.T) {
 	r := startReloadable(t, planetest.Options{})
 	r.configure(t, `server:
   listen: 127.0.0.1:9999
-  database: .tsune/other.db
+  database: state/other.db
   factory: factory
   default_pipeline: default
   tls_cert: cert.pem

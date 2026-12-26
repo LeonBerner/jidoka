@@ -19,10 +19,10 @@ func TestPostgresURLAndRedaction(t *testing.T) {
 			t.Fatalf("Redact(%q) leaked password: %q", address, redacted)
 		}
 	}
-	if IsPostgres(".tsune/jobs.db") || IsPostgres("/var/lib/tsune/jobs.db") {
+	if IsPostgres("state/jobs.db") || IsPostgres("/var/lib/tsune/jobs.db") {
 		t.Fatal("IsPostgres matched sqlite file path")
 	}
-	if got := Redact(".tsune/jobs.db"); got != ".tsune/jobs.db" {
+	if got := Redact("state/jobs.db"); got != "state/jobs.db" {
 		t.Fatalf("Redact sqlite path = %q", got)
 	}
 	malformed := "postgres://user:p@ss%ZZ#word@db.example.com:5432/tsune?password=leak"

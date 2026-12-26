@@ -29,7 +29,7 @@ const slots = (screen: ParentNode, name: string) => queryAll(`[aria-label="Slots
 
 test("Runners shows each runner and when it last made contact", () => {
   const now = Date.parse("2026-10-15T20:00:00Z");
-  expect(runnerConfigSnippet("https://tsune.example")).toMatch(/^control_plane: https:\/\/tsune\.example\ntoken_file: \.tsune\/runner\.token/);
+  expect(runnerConfigSnippet("https://tsune.example")).toMatch(/^control_plane: https:\/\/tsune\.example\ntoken_file: state\/runner\.token/);
   expect(runnerConfigSnippet("")).toMatch(/^control_plane: http:\/\/localhost:7331\n/);
   expect(runnerStartCommand).toBe("tsune runner start");
   const screen = markup(React.createElement(RunnersPage, { loaded: true, now, runners: [runner({ name: "mac-mini", lastContact: "2026-10-15T19:59:50Z", online: true }), runner({ name: "lost", lastContact: "2026-10-15T19:46:00Z" })] }));

@@ -5,6 +5,7 @@
 .env
 .env.*
 .tsune
+state
 bin
 dist
 web/dist

@@ -89,6 +89,7 @@ curl -sS -X POST http://127.0.0.1:7331/api/tsune.v1.JobService/CreateJob \
 `tsune init` writes these files, and you commit all of them:
 
 ```text
+.gitignore           the rule that hides state/
 config.yaml          the control plane
 runner.yaml          a local runner
 factory/pipelines/   the default pipeline, a short list of steps
@@ -97,9 +98,9 @@ factory/prompts/     rules every agent follows
 factory/scripts/     the shell those steps run
 ```
 
-It also creates `.tsune/`, which holds the database and a token for the local runner, and adds
-it to `.gitignore`. Tsune runs from the directory that holds its configuration, so keep that
-directory in git.
+It also creates `state/`, which holds the database and a token for the local runner. Git does not see
+what is in it, because `tsune init` adds `/state/` to `.gitignore`, and `state/` has a `.gitignore` of
+its own. Tsune runs from the directory that holds its configuration, so keep that directory in git.
 
 | Flag | What it does |
 | --- | --- |

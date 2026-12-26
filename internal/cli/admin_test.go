@@ -22,7 +22,8 @@ func adminConfig(t *testing.T) (cfgPath, dbPath string) {
 	if err := os.WriteFile(cfgPath, []byte("github:\n  handle: tsune-bot\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return cfgPath, filepath.Join(dir, ".tsune", "jobs.db")
+	writeConfigFile(t, dir, "state/.gitignore", "*\n")
+	return cfgPath, filepath.Join(dir, "state", "jobs.db")
 }
 
 func openJobs(t *testing.T, path string) (*database.DB, *jobstore.Store) {
