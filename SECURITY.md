@@ -132,6 +132,8 @@ file, or a crash while Tsune makes the token, leaves the token active, so
 Only the OS user of the control plane can read the file. A command refuses a file that is a link or
 that other users can read. It sends the token only to the loopback address of the control plane that runs
 from the same folder. After that control plane stops or crashes, a command sends the token nowhere.
+A command does not make these checks for a token that you put in `TSUNE_TOKEN` yourself. It does not see
+the file, and it sends the token to the address in `TSUNE_URL` or `--url`, if you give one.
 
 The command checks that the control plane runs before it sends the token, not at the same moment. If
 the control plane ends between the two, another program on the machine could get the token at that

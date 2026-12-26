@@ -150,7 +150,7 @@ func issueOwnToken(ctx context.Context, people *identity.Store) (name, secret st
 	base := strings.TrimSuffix(commandsTokenName+"-"+strings.ReplaceAll(host, "/", "-"), "-")
 	if name, secret, err = people.CreateNumberedToken(ctx, base, identity.RoleOperator); err != nil {
 		// A connection that breaks at the commit does not say if the token exists.
-		err = fmt.Errorf("make the token %s: %w. If tsune token list shows this token as active, revoke it", name, err)
+		err = fmt.Errorf("make the token %s: %w. Look at tsune token list after a minute. If it shows this token as active, revoke it", name, err)
 	}
 	return name, secret, err
 }

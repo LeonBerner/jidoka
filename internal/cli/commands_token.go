@@ -26,7 +26,7 @@ var errLocked = errors.New("another program holds the lock")
 
 var stateLockWait = 5 * time.Second
 
-const revokeWait = 10 * time.Second
+const tokenCallWait = 10 * time.Second
 
 func ensureCommandsToken(ctx context.Context, people *identity.Store, configPath string, log io.Writer) (name string, err error) {
 	path, err := statePath(configPath, commandsTokenFile)
@@ -143,7 +143,13 @@ func temporaryFor(path string) string {
 func installToken(ctx context.Context, people *identity.Store, path, temporary, flag string, issue issueToken) (name string, err error) {
 	made := false
 	err = writeToken(path, temporary, func() (secret string, err error) {
-		name, secret, err = issue(ctx, people)
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		// A stop in the middle of the commit would leave a token that nobody can read.
+		making, cancel := context.WithTimeout(context.WithoutCancel(ctx), tokenCallWait)
+		defer cancel()
+		name, secret, err = issue(making, people)
 		made = err == nil
 		return secret, err
 	})
@@ -151,7 +157,7 @@ func installToken(ctx context.Context, people *identity.Store, path, temporary, 
 		return name, err
 	}
 	// Nobody can read this token, so it ends also when the start ends now.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revokeWait)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), tokenCallWait)
 	defer cancel()
 	if revokeErr := people.RevokeToken(ctx, name); revokeErr != nil && !errors.Is(revokeErr, identity.ErrNotFound) {
 		err = fmt.Errorf("%w. The new token %s is still active, because the server cannot revoke it: %w. Run tsune token revoke %s%s", err, name, revokeErr, shellWord(name), flag)

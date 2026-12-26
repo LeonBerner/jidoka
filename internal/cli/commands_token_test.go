@@ -803,3 +803,35 @@ func TestTheRefusalOfTheTokenFileNamesTheSettingThatDecided(t *testing.T) {
 	wantAll(t, output, "the variable DATABASE_URL", other)
 	wantAbsent(t, other)
 }
+
+func TestAStopWhileTsuneMakesTheTokenStillWritesItsFile(t *testing.T) {
+	ctx, stop := context.WithCancel(t.Context())
+	path := filepath.Join(t.TempDir(), "commands.token")
+	issue := func(ctx context.Context, _ *identity.Store) (name, secret string, err error) {
+		stop()
+		return "local-commands", "tsn_secret", ctx.Err()
+	}
+	name, err := installToken(ctx, nil, path, temporaryFor(path), "", issue)
+	if err != nil || name != "local-commands" {
+		t.Fatalf("installToken = %q, %v", name, err)
+	}
+	if secret, err := readCommandsToken(path); err != nil || secret != "tsn_secret" {
+		t.Errorf("the file holds %q, %v", secret, err)
+	}
+}
+
+func TestAStartThatIsStoppedMakesNoToken(t *testing.T) {
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	path := filepath.Join(t.TempDir(), "commands.token")
+	issue := func(context.Context, *identity.Store) (name, secret string, err error) {
+		t.Error("the stopped start made a token")
+		return "local-commands", "tsn_secret", nil
+	}
+	if _, err := installToken(ctx, nil, path, temporaryFor(path), "", issue); !errors.Is(err, context.Canceled) {
+		t.Errorf("installToken = %v, want the stop", err)
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the file exists: %v", err)
+	}
+}

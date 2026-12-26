@@ -66,7 +66,7 @@ a request to a host that the credential is bound to
   new one while the file exists, because a person who revokes it must stay in control. With SQLite,
   `tsune start` replaces only a full operator token with no owner and no end. With PostgreSQL it replaces none.
 - If Tsune cannot write that file, it revokes the token that it made. No error may leave an active token that
-  nobody knows of.
+  nobody knows of. Only a crash can, and `docs/people.md` says how to find such a token.
 - The control plane and a runner give each call of `gh` its token as a value, and the call fails without one.
   Without this, `gh` uses the login that a person stored. Only `StoredToken` in `internal/forge/github` reads
   that login, so call it only after the person said yes.

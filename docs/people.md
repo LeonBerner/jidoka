@@ -106,6 +106,7 @@ tsune reload
 
 With PostgreSQL, a token can stay active with no file. This happens when you lose or delete the file. It also
 happens when the control plane crashes, or loses the database, while it makes the token.
+On a disk that does not stay, each start adds one more token, and none of them ends by itself.
 
 1. Run `tsune token list`. The names of these tokens start with `local-commands-`.
 2. For each control plane, print the start of the token in its file, and find it under `PREFIX`:
