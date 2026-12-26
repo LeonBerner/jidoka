@@ -33,12 +33,23 @@ type Policy struct {
 	// Pinned directories cannot be removed or renamed, so no read-only path below one can be moved
 	// away and replaced.
 	Pinned []string
+	// Protect lists paths that cannot be read or written, even under Read or Write.
+	Protect []string
+	// Run stays open below a path of Protect.
+	Run string
+	// Held paths cannot be removed, replaced or made, so that nothing takes the place of the SSH agent.
+	Held []string
+	// Kept paths are the folders above a path of Deny and the links to it, and cannot be removed or renamed.
+	Kept []string
+	// Uncloned folders are above a path of Protect or Deny, and cannot be cloned as a whole.
+	Uncloned []string
 	// Deny lists paths that cannot be touched, even under Read or Write.
 	Deny []string
 	Tag  string
 
 	backend  *backend
 	launcher string
+	user     *syscall.Credential
 }
 
 func (p Policy) Wrap(command []string) []string {
@@ -77,10 +88,15 @@ type Options struct {
 	Write []string
 	// The container engines in Home are denied even when Read or Write would allow them.
 	Home string
-	// Protect lists the runner's own secrets, such as its token file and
-	// data directory. No PATH entry that holds one becomes readable.
+	// Protect lists files and directories that no step can read or write, whatever Read and Write say.
+	// Below one, a step has only its own run.
 	Protect []string
-	User    *syscall.Credential
+	// Unwritable lists files and directories that Write cannot open. A step can still read them.
+	Unwritable []string
+	// Agent is the socket of the SSH agent, or empty. No step can use it or put something else in its
+	// place, also when Write has a folder around it.
+	Agent string
+	User  *syscall.Credential
 }
 
 type Sandbox struct {
@@ -91,6 +107,7 @@ type Sandbox struct {
 	write    []string
 	deny     []string
 	protect  []string
+	agent    string
 	user     *syscall.Credential
 }
 
@@ -103,30 +120,30 @@ func New(options Options) (*Sandbox, error) {
 	if err != nil {
 		return nil, err
 	}
+	return newOn(host, launcher, options)
+}
+
+func newOn(host backend, launcher string, options Options) (*Sandbox, error) {
 	home, err := filepath.EvalSymlinks(options.Home)
 	if err != nil {
 		return nil, fmt.Errorf("sandbox: resolve home directory: %w", err)
 	}
-	sandbox := &Sandbox{backend: &host, launcher: launcher, home: home, write: slices.Clone(options.Write), user: options.User}
-	sandbox.read = append(host.systemPaths(), options.Read...)
+	if err := options.checkWrite(); err != nil {
+		return nil, err
+	}
+	sandbox := &Sandbox{backend: &host, launcher: launcher, home: home, write: follow(options.Write), protect: named(options.Protect), agent: options.Agent, user: options.User}
+	closed := options.ClosedReads()
+	sandbox.read = append(host.systemPaths(), slices.DeleteFunc(follow(options.Read), func(path string) bool {
+		return slices.ContainsFunc(closed, func(read ClosedRead) bool { return read.Path == path })
+	})...)
 	// Resolvers read `/etc/resolv.conf`, which often links outside `/etc`.
 	if resolver, err := filepath.EvalSymlinks("/etc/resolv.conf"); err == nil {
 		sandbox.read = append(sandbox.read, resolver)
 	}
-	for _, path := range options.Protect {
-		resolved := canonicalPath(path)
-		sandbox.protect = append(sandbox.protect, resolved)
-		// A protected file, such as the token, is denied outright. A
-		// protected directory holds the runs themselves, so it is only
-		// kept off the readable paths.
-		if info, err := os.Stat(resolved); err == nil && !info.IsDir() {
-			sandbox.deny = append(sandbox.deny, resolved)
-		}
-	}
 	// The runner puts its own directory on PATH so steps can run tsune.
 	// Only the binary is readable, never what sits beside it.
 	if executable, err := os.Executable(); err == nil {
-		sandbox.read = append(sandbox.read, canonicalPath(executable))
+		sandbox.read = append(sandbox.read, follow([]string{executable})...)
 	}
 	for _, engine := range containerEngines {
 		sandbox.deny = append(sandbox.deny, filepath.Join(home, filepath.FromSlash(engine)))
@@ -184,15 +201,22 @@ func (s *Sandbox) Prepare(root string, readOnly, environment []string) (Policy, 
 	if _, err := rand.Read(tag); err != nil {
 		return Policy{}, nil, fmt.Errorf("sandbox: %w", err)
 	}
+	protect, deny := covering(s.protected()), covering(follow(s.deny))
 	policy := Policy{
 		Read:     s.readable(root, filepath.SplitList(path)),
 		Write:    append([]string{root}, s.write...),
 		ReadOnly: fixed,
 		Pinned:   pinned(root, fixed),
-		Deny:     slices.Clone(s.deny),
+		Protect:  protect,
+		Run:      root,
+		Held:     s.held(),
+		Kept:     s.kept(deny),
+		Uncloned: above(slices.Concat(protect, deny)),
+		Deny:     deny,
 		Tag:      "tsune-" + hex.EncodeToString(tag),
 		backend:  s.backend,
 		launcher: s.launcher,
+		user:     s.user,
 	}
 	return policy, environment, nil
 }
@@ -201,9 +225,10 @@ func (s *Sandbox) Prepare(root string, readOnly, environment []string) (Policy, 
 // every other file and every other run. When steps run as another user, bwrap runs as that user and
 // cannot mount what that user cannot reach.
 func (s *Sandbox) readable(root string, path []string) []string {
+	protected := s.protected()
 	exposes := func(directory string) bool {
 		return within(s.home, directory) || within(root, directory) ||
-			slices.ContainsFunc(s.protect, func(secret string) bool { return within(secret, directory) })
+			slices.ContainsFunc(protected, func(secret string) bool { return within(secret, directory) })
 	}
 	var found []string
 	for _, entry := range path {
@@ -229,36 +254,45 @@ func (s *Sandbox) readable(root string, path []string) []string {
 			}
 		}
 	}
-	readable := covering(append(slices.Clone(s.read), found...))
+	readable := slices.DeleteFunc(covering(append(slices.Clone(s.read), found...)), func(path string) bool {
+		return slices.ContainsFunc(protected, func(closed string) bool { return within(path, closed) })
+	})
 	if s.user != nil {
 		readable = slices.DeleteFunc(readable, func(path string) bool { return !reachable(path, s.user) })
 	}
 	return readable
 }
 
-// The owner's bits apply to the owner, and the group's to its group, even where the bits for others
-// would allow more.
-func reachable(path string, user *syscall.Credential) bool {
+func reachable(path string, user *syscall.Credential) bool { return closedAbove(path, user) == "" }
+
+func closedAbove(path string, user *syscall.Credential) string {
+	closed := ""
 	for directory := filepath.Dir(path); ; directory = filepath.Dir(directory) {
-		info, err := os.Stat(directory)
-		if err != nil {
-			return false
+		if !searchable(directory, user) {
+			closed = directory
 		}
-		owner := info.Sys().(*syscall.Stat_t)
-		search := os.FileMode(0o001)
-		switch {
-		case owner.Uid == user.Uid:
-			search = 0o100
-		case owner.Gid == user.Gid:
-			search = 0o010
-		}
-		if info.Mode()&search == 0 {
-			return false
-		}
-		if parent := filepath.Dir(directory); parent == directory {
-			return true
+		if directory == filepath.Dir(directory) {
+			return closed
 		}
 	}
+}
+
+// The owner's bits apply to the owner, and the group's to its group, even where the bits for others
+// would allow more.
+func searchable(directory string, user *syscall.Credential) bool {
+	info, err := os.Stat(directory)
+	if err != nil {
+		return false
+	}
+	owner := info.Sys().(*syscall.Stat_t)
+	search := os.FileMode(0o001)
+	switch {
+	case owner.Uid == user.Uid:
+		search = 0o100
+	case owner.Gid == user.Gid:
+		search = 0o010
+	}
+	return info.Mode()&search != 0
 }
 
 func pinned(root string, readOnly []string) []string {
@@ -276,16 +310,6 @@ func pinned(root string, readOnly []string) []string {
 	return found
 }
 
-func canonicalPath(path string) string {
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
-		return resolved
-	}
-	if absolute, err := filepath.Abs(path); err == nil {
-		return absolute
-	}
-	return path
-}
-
 func installRoot(program string) string {
 	directory := filepath.Dir(program)
 	if filepath.Base(directory) == "bin" {
@@ -294,7 +318,11 @@ func installRoot(program string) string {
 	return directory
 }
 
+// Seatbelt and the usual file system of macOS do not tell upper case from lower case.
 func within(path, directory string) bool {
+	if runtime.GOOS == "darwin" {
+		path, directory = strings.ToLower(path), strings.ToLower(directory)
+	}
 	if directory == "/" {
 		return true
 	}

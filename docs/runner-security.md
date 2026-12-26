@@ -86,11 +86,13 @@ and installs the agents where no step can change them. See
 
 With the sandbox on, a step cannot do these things:
 
-- read other runs, `state/`, the runner's token or your home directory, apart from the home
-  directories on its `PATH` and the paths that you allow
+- read or write a [protected path](sandbox.md#protected-paths), such as `~/.tsune`, `state/`, other runs or
+  the runner's token, also when you allow a folder around it
+- read your home directory, apart from the home directories on its `PATH` and the paths that you allow
+- use the SSH agent of the runner
 - reach container engines
-- on macOS, reach a Unix socket, such as an ssh agent, outside its run and its `sandbox.write`
-  paths
+- write `factory/` beside the settings file, or the `tsune` program
+- on macOS, reach another Unix socket outside its run and its `sandbox.write` paths
 
 The sandbox has these gaps:
 
@@ -110,8 +112,16 @@ The sandbox has these gaps:
 - **Sockets on Linux.** A step can reach a Unix socket at any path that it can see, the paths in
   `sandbox.read` included. It shares the host's network, so it can also reach an abstract Unix
   socket, which has no path, such as an X server's.
+- **Sockets in `sandbox.write`.** A step can use each socket below a path in `sandbox.write`, apart from the SSH
+  agent and the container engines. Do not name `/tmp` there.
 - **Denied paths on Linux.** The sandbox hides a denied path only if it exists when the step
-  starts.
+  starts. A folder that was there from the start also hides each file that appears in it later.
+- **Other names of a protected path.** The sandbox closes a protected path by its name. A hard link that
+  already exists elsewhere stays open. [Limits](sandbox.md#limits) gives this gap, and those on Linux with
+  their remedies.
+- **Files of the control plane in other places.** The runner does not read `config.yaml`. Name a database, a
+  key of a GitHub App or a TLS key outside `state/` in [`sandbox.deny`](sandbox.md#close-a-path-to-every-step).
+  Keep a `server.factory` elsewhere out of `sandbox.write`.
 - **Keychain on macOS.** The sandbox does not close off the keychain. The profile allows the macOS
   security services that TLS needs, and a step's keychain queries reach them. Do not rely on the
   sandbox to hide keychain items from a step.

@@ -143,9 +143,10 @@ Tsune does not protect the file from a program that runs as that OS user:
 
 - **A local runner with neither the sandbox nor `step_users`.** If it shares the OS user of the control
   plane, a step can read the token. The same step can already read and change the database.
-- **A local runner with the sandbox.** A step can read the file only when the configuration directory is
-  in [a path that the sandbox opens](docs/sandbox.md#what-a-sandboxed-step-can-read). Examples are `/opt`
-  and the paths in `sandbox.read`. Keep the configuration directory out of them.
+- **A local runner with the sandbox.** A step cannot read the file when `runner.yaml` is in the same
+  directory as `config.yaml`, because `state/` is then a
+  [protected path](docs/sandbox.md#protected-paths). If `runner.yaml` is in another directory, add the
+  `state/` of the control plane to `sandbox.deny`.
 
 To protect the file, run the runner as another OS user or turn on the sandbox. Neither one covers the
 case above in which the control plane ends. A step on a local runner is also a program on the

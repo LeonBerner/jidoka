@@ -18,6 +18,7 @@ import (
 	"github.com/LeonBerner/tsune/internal/forge"
 	"github.com/LeonBerner/tsune/internal/kuberunner"
 	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/sandbox"
 	"github.com/LeonBerner/tsune/internal/step/contract"
 	"github.com/LeonBerner/tsune/internal/strictyaml"
 	"go.yaml.in/yaml/v3"
@@ -85,6 +86,9 @@ type Sandbox struct {
 	Read    []string `yaml:"read"`
 	Write   []string `yaml:"write"`
 	Reach   []string `yaml:"reach"`
+	Deny    []string `yaml:"deny"`
+	// Unwritable is for the program that starts the runner, and not a setting of a person.
+	Unwritable []string `yaml:"-"`
 }
 
 func (s Settings) Token() (string, error) { return readToken(s.TokenFile) }
@@ -257,7 +261,9 @@ func (s Settings) copied() Settings {
 	for index := range s.Credentials {
 		s.Credentials[index].Hosts = slices.Clone(s.Credentials[index].Hosts)
 	}
-	s.Sandbox.Read, s.Sandbox.Write, s.Sandbox.Reach = slices.Clone(s.Sandbox.Read), slices.Clone(s.Sandbox.Write), slices.Clone(s.Sandbox.Reach)
+	s.Sandbox.Read, s.Sandbox.Write = slices.Clone(s.Sandbox.Read), slices.Clone(s.Sandbox.Write)
+	s.Sandbox.Reach, s.Sandbox.Deny = slices.Clone(s.Sandbox.Reach), slices.Clone(s.Sandbox.Deny)
+	s.Sandbox.Unwritable = slices.Clone(s.Sandbox.Unwritable)
 	if s.Docker != nil {
 		s.Docker = new(*s.Docker)
 	}
@@ -291,15 +297,21 @@ func (s *Settings) applySandboxDefaults(directory string) error {
 		return fmt.Errorf("sandbox: the sandbox needs macOS or Linux, and this host runs %s", goos)
 	}
 	for _, list := range []struct {
-		name  string
-		paths []string
-	}{{"read", s.Sandbox.Read}, {"write", s.Sandbox.Write}} {
+		name    string
+		paths   []string
+		resolve func(path, directory string) (string, error)
+	}{
+		{"read", s.Sandbox.Read, canonicalPath},
+		{"write", s.Sandbox.Write, canonicalPath},
+		// The sandbox needs the links in these paths, because a step could change one.
+		{"deny", s.Sandbox.Deny, absolutePath},
+	} {
 		for index, path := range list.paths {
-			canonical, err := canonicalPath(path, directory)
+			resolved, err := list.resolve(path, directory)
 			if err != nil {
 				return fmt.Errorf("sandbox.%s: %w", list.name, err)
 			}
-			list.paths[index] = canonical
+			list.paths[index] = resolved
 		}
 	}
 	return s.checkReach()
@@ -316,29 +328,22 @@ func (s *Settings) checkReach() error {
 
 // canonicalPath names the file the sandbox sees: /tmp is /private/tmp on macOS.
 func canonicalPath(path, directory string) (string, error) {
-	if strings.TrimSpace(path) == "" {
-		return "", errors.New("a path is empty")
-	}
-	absolute, err := strictyaml.Path(path, directory)
+	absolute, err := absolutePath(path, directory)
 	if err != nil {
 		return "", err
 	}
-	existing, missing := absolute, ""
-	for {
-		resolved, err := filepath.EvalSymlinks(existing)
-		if err == nil {
-			return filepath.Join(resolved, missing), nil
-		}
-		if !errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("resolve %q: %w", path, err)
-		}
-		parent := filepath.Dir(existing)
-		if parent == existing {
-			return "", fmt.Errorf("resolve %q: %w", path, err)
-		}
-		missing = filepath.Join(filepath.Base(existing), missing)
-		existing = parent
+	resolved, _, err := sandbox.Follow(absolute)
+	if err != nil {
+		return "", fmt.Errorf("resolve %q: %w", path, err)
 	}
+	return resolved, nil
+}
+
+func absolutePath(path, directory string) (string, error) {
+	if strings.TrimSpace(path) == "" {
+		return "", errors.New("a path is empty")
+	}
+	return strictyaml.Path(path, directory)
 }
 
 func (s *Settings) checkCredentials(directory string) error {
