@@ -3,12 +3,11 @@ package cli
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"net/url"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -16,11 +15,9 @@ import (
 	"strings"
 	"text/tabwriter"
 	"time"
-	"unicode"
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
@@ -40,7 +37,8 @@ const (
 var blameCallTimeout = 2 * time.Minute
 
 func newBlameCommand(options *commandOptions) *cobra.Command {
-	var serverURL, token, repository string
+	var server serverFlags
+	var repository string
 	var ranges []string
 	var asJSON bool
 	command := &cobra.Command{
@@ -68,22 +66,17 @@ func newBlameCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			answer, err := findBlamedJobs(command.Context(), options, serverURL, token, repo, lines)
+			answer, err := findBlamedJobs(command.Context(), options, server, repo, lines)
 			if err != nil {
 				return err
 			}
-			if asJSON {
-				return printBlameJSON(options.stdout, repo, args[0], lines, answer)
-			}
-			printBlame(options.stdout, lines, answer)
-			return nil
+			return printAnswer(options.stdout, asJSON, blameAsJSON(repo, args[0], lines, answer), func(out io.Writer) { printBlame(out, lines, answer) })
 		},
 	}
 	command.Flags().StringArrayVarP(&ranges, "lines", "L", nil, "only these lines, in a form that git blame -L takes, such as 40,60. Can be repeated")
-	command.Flags().BoolVar(&asJSON, "json", false, "print the answer as JSON")
+	addJSONFlag(command, &asJSON)
 	command.Flags().StringVar(&repository, "repo", "", "the repository as owner/name, or host/owner/name (default: the one that origin names)")
-	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or the control plane that runs from ~/.tsune or from the directory of --config)")
-	command.Flags().StringVar(&token, "token", "", "API token that can read (default $TSUNE_TOKEN or the token in state/commands.token)")
+	server.add(command, "API token that can read")
 	return command
 }
 
@@ -92,8 +85,15 @@ type blameClone struct{ directory, file string }
 func (c blameClone) git(ctx context.Context, args ...string) (string, error) {
 	var out bytes.Buffer
 	stderr, err := runGit(ctx, &out, append([]string{"-C", c.directory}, args...)...)
+	if err != nil && ctx.Err() != nil {
+		return "", ctx.Err()
+	}
 	if err != nil {
-		return "", errors.New(strings.TrimSpace(stderr + " " + err.Error()))
+		kind := failed
+		if _, ran := errors.AsType[*exec.ExitError](err); ran {
+			kind = usage
+		}
+		return "", &failure{kind: kind, err: errors.New(strings.TrimSpace(stderr + " " + err.Error()))}
 	}
 	return out.String(), nil
 }
@@ -113,7 +113,7 @@ func (c blameClone) blame(ctx context.Context, ranges []string) ([]blamedLines, 
 		return nil, fmt.Errorf("find the clone that holds %s: %w", c.file, err)
 	}
 	if strings.TrimSpace(shallow) == "true" {
-		return nil, errors.New("this clone is shallow, so git cannot tell which commit wrote a line; run git fetch --unshallow first")
+		return nil, wrongUse(errors.New("this clone is shallow, so git cannot tell which commit wrote a line; run git fetch --unshallow first"))
 	}
 	args := []string{"blame", "--porcelain"}
 	for _, lines := range ranges {
@@ -159,16 +159,23 @@ func parseBlame(porcelain string) []blamedLines {
 
 func (c blameClone) repository(ctx context.Context, named string) (forge.RepoRef, error) {
 	if named != "" {
-		return forge.ParseRepo(named)
+		repo, err := forge.ParseRepo(named)
+		if err != nil {
+			return forge.RepoRef{}, wrongUse(err)
+		}
+		return repo, nil
 	}
 	origin, err := c.git(ctx, "remote", "get-url", "origin")
+	if ctx.Err() != nil {
+		return forge.RepoRef{}, ctx.Err()
+	}
 	if err != nil {
-		return forge.RepoRef{}, errors.New("the clone has no remote named origin; name the repository with --repo")
+		return forge.RepoRef{}, wrongUse(errors.New("the clone has no remote named origin; name the repository with --repo"))
 	}
 	repo, err := remoteRepo(strings.TrimSpace(origin))
 	if err != nil {
 		// The URL can hold a password, so the error does not show it.
-		return forge.RepoRef{}, errors.New("origin does not name a repository on a forge; name the repository with --repo")
+		return forge.RepoRef{}, wrongUse(errors.New("origin does not name a repository on a forge; name the repository with --repo"))
 	}
 	return repo, nil
 }
@@ -203,7 +210,7 @@ type blameAnswer struct {
 	pulls map[string][]*tsunev1.JobPullRequest
 }
 
-func findBlamedJobs(ctx context.Context, options *commandOptions, serverURL, token string, repo forge.RepoRef, lines []blamedLines) (blameAnswer, error) {
+func findBlamedJobs(ctx context.Context, options *commandOptions, server serverFlags, repo forge.RepoRef, lines []blamedLines) (blameAnswer, error) {
 	answer := blameAnswer{jobs: map[string]*tsunev1.FoundJob{}, pulls: map[string][]*tsunev1.JobPullRequest{}}
 	var commits []string
 	for _, each := range lines {
@@ -214,17 +221,15 @@ func findBlamedJobs(ctx context.Context, options *commandOptions, serverURL, tok
 	if len(commits) == 0 {
 		return answer, nil
 	}
-	plane, err := dialControlPlane(ctx, options, serverURL, token)
+	plane, err := dialControlPlane(ctx, options, server)
 	if err != nil {
 		return blameAnswer{}, err
 	}
-	client := tsunev1connect.NewJobServiceClient(&http.Client{Timeout: blameCallTimeout}, plane.url+"/api")
+	client := newClient(plane, blameCallTimeout, tsunev1connect.NewJobServiceClient)
 	for batch := range slices.Chunk(commits, maxBlameCommits) {
-		request := connect.NewRequest(&tsunev1.FindJobsByCommitRequest{Repository: repo.String(), Commits: batch})
-		plane.authorize(request)
-		response, err := client.FindJobsByCommit(ctx, request)
+		response, err := client.FindJobsByCommit(ctx, connect.NewRequest(&tsunev1.FindJobsByCommitRequest{Repository: repo.String(), Commits: batch}))
 		if err != nil {
-			return blameAnswer{}, fmt.Errorf("find the jobs of %s: %w", repo, plane.failed(err))
+			return blameAnswer{}, fmt.Errorf("find the jobs of %s: %w", repo, err)
 		}
 		for _, found := range response.Msg.Commits {
 			answer.pulls[found.Commit] = found.PullRequests
@@ -242,7 +247,7 @@ func (a blameAnswer) says(lines blamedLines) string {
 	}
 	var jobs []string
 	for _, pull := range a.pulls[lines.commit] {
-		jobs = append(jobs, fmt.Sprintf("%s  #%d  %s", pull.JobId, pull.Number, oneLine(a.jobs[pull.JobId].GetJob().GetTitle())))
+		jobs = append(jobs, fmt.Sprintf("%s  #%d  %s", oneLine(pull.JobId), pull.Number, oneLine(a.jobs[pull.JobId].GetJob().GetTitle())))
 	}
 	if len(jobs) == 0 {
 		return "no job found"
@@ -282,7 +287,7 @@ func printBlame(out io.Writer, lines []blamedLines, answer blameAnswer) {
 
 func printBlamedJob(out io.Writer, found *tsunev1.FoundJob, pull *tsunev1.JobPullRequest) {
 	job := found.Job
-	fmt.Fprintf(out, "\n%s\n", job.GetId())
+	fmt.Fprintf(out, "\n%s\n", oneLine(job.GetId()))
 	field := func(name, value string) {
 		if value != "" {
 			fmt.Fprintf(out, "  %-14s%s\n", name+":", value)
@@ -327,59 +332,37 @@ func printBlamedJob(out io.Writer, found *tsunev1.FoundJob, pull *tsunev1.JobPul
 	}
 }
 
-// oneLine keeps text of an issue or an agent from moving the cursor of the
-// terminal.
-func oneLine(text string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-			return ' '
-		}
-		return r
-	}, text)
-}
-
 type blameJSON struct {
-	Repository string            `json:"repository"`
-	File       string            `json:"file"`
-	Lines      []blameLinesJSON  `json:"lines"`
-	Jobs       []json.RawMessage `json:"jobs"`
+	Repository string           `json:"repository"`
+	File       string           `json:"file"`
+	Lines      []blameLinesJSON `json:"lines"`
+	Jobs       []apiMessage     `json:"jobs"`
 }
 
 type blameLinesJSON struct {
 	Start int `json:"start"`
 	End   int `json:"end"`
 	// Commit is null for lines that nobody committed yet.
-	Commit       *string           `json:"commit"`
-	PullRequests []json.RawMessage `json:"pullRequests"`
+	Commit       *string      `json:"commit"`
+	PullRequests []apiMessage `json:"pullRequests"`
 }
 
-// printBlameJSON prints a job and a pull request as the API sends them.
-func printBlameJSON(out io.Writer, repo forge.RepoRef, file string, lines []blamedLines, answer blameAnswer) error {
-	printed := blameJSON{Repository: repo.String(), File: file, Lines: []blameLinesJSON{}, Jobs: []json.RawMessage{}}
+func blameAsJSON(repo forge.RepoRef, file string, lines []blamedLines, answer blameAnswer) blameJSON {
+	printed := blameJSON{Repository: repo.String(), File: file, Lines: []blameLinesJSON{}, Jobs: []apiMessage{}}
 	seen := map[string]bool{}
 	for _, each := range lines {
-		line := blameLinesJSON{Start: each.start, End: each.end, PullRequests: []json.RawMessage{}}
+		line := blameLinesJSON{Start: each.start, End: each.end, PullRequests: []apiMessage{}}
 		if each.commit != "" {
 			line.Commit = &each.commit
 		}
 		for _, pull := range answer.pulls[each.commit] {
-			body, err := protojson.Marshal(pull)
-			if err != nil {
-				return err
-			}
-			line.PullRequests = append(line.PullRequests, body)
+			line.PullRequests = append(line.PullRequests, apiMessage{pull})
 			if job := answer.jobs[pull.JobId]; job != nil && !seen[pull.JobId] {
 				seen[pull.JobId] = true
-				if body, err = protojson.Marshal(job); err != nil {
-					return err
-				}
-				printed.Jobs = append(printed.Jobs, body)
+				printed.Jobs = append(printed.Jobs, apiMessage{job})
 			}
 		}
 		printed.Lines = append(printed.Lines, line)
 	}
-	encoder := json.NewEncoder(out)
-	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
-	return encoder.Encode(printed)
+	return printed
 }

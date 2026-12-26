@@ -28,10 +28,15 @@ func loadConfig(options *commandOptions) (config.Config, error) {
 	if err != nil {
 		return config.Config{}, err
 	}
+	load := config.LoadConfig
 	if options.configPath == "" {
-		return config.LoadOptional(path)
+		load = config.LoadOptional
 	}
-	return config.LoadConfig(path)
+	loaded, err := load(path)
+	if err != nil {
+		return config.Config{}, wrongUse(err)
+	}
+	return loaded, nil
 }
 
 func loadRunnerConfig(options *commandOptions) (agentrunner.Settings, error) {
@@ -51,7 +56,7 @@ func settingsPath(configPath, name string) (string, error) {
 	}
 	folder, err := defaultFolder()
 	if err != nil {
-		return "", fmt.Errorf("%w, or name a settings file with --config", err)
+		return "", wrongUse(fmt.Errorf("%w, or name a settings file with --config", err))
 	}
 	return filepath.Join(folder, name), nil
 }

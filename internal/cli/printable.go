@@ -5,11 +5,16 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/mattn/go-isatty"
+	"github.com/spf13/cobra"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // printText writes the exact text, except to a terminal, where a control
@@ -18,8 +23,20 @@ func printText(out io.Writer, text string) error {
 	if file, ok := out.(interface{ Fd() uintptr }); ok && isatty.IsTerminal(file.Fd()) {
 		text = visibleControls(text)
 	}
-	_, err := io.WriteString(out, text)
-	return err
+	return writeAnswer(out, text)
+}
+
+func writeAnswer(out io.Writer, text string) error {
+	if _, err := io.WriteString(out, text); err != nil {
+		return &failure{kind: failed, err: fmt.Errorf("write the answer: %w", err)}
+	}
+	return nil
+}
+
+func endWritesAfter(out io.Writer, left time.Duration) {
+	if pipe, ok := out.(interface{ SetWriteDeadline(time.Time) error }); ok {
+		_ = pipe.SetWriteDeadline(time.Now().Add(left))
+	}
 }
 
 func isControl(r rune) bool {
@@ -49,14 +66,65 @@ func visibleControls(text string) string {
 	return visible.String()
 }
 
-// printJSON escapes the control characters that encoding/json writes as they are.
+// oneLine keeps text of an issue or an agent from moving the cursor of the
+// terminal.
+func oneLine(text string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return ' '
+		}
+		return r
+	}, text)
+}
+
+func enumWord(value protoreflect.Enum, prefix string) string {
+	known := value.Descriptor().Values().ByNumber(value.Number())
+	if known == nil {
+		return fmt.Sprintf("unknown (%d)", value.Number())
+	}
+	return strings.ToLower(strings.TrimPrefix(string(known.Name()), prefix))
+}
+
+const jsonFlag = "json"
+
+func addJSONFlag(command *cobra.Command, asJSON *bool) {
+	command.Flags().BoolVar(asJSON, jsonFlag, false, "print the answer as JSON")
+}
+
+func printAnswer(out io.Writer, asJSON bool, answer any, text func(io.Writer)) error {
+	if asJSON {
+		return printJSON(out, answer)
+	}
+	var written strings.Builder
+	text(&written)
+	return writeAnswer(out, written.String())
+}
+
 func printJSON(out io.Writer, value any) error {
+	if message, ok := value.(proto.Message); ok {
+		value = apiMessage{message}
+	}
+	text, err := encodeJSON(value, "  ")
+	if err != nil {
+		return err
+	}
+	return writeAnswer(out, text)
+}
+
+type apiMessage struct{ proto.Message }
+
+func (m apiMessage) MarshalJSON() ([]byte, error) {
+	return protojson.MarshalOptions{EmitDefaultValues: true}.Marshal(m.Message)
+}
+
+// encodeJSON escapes the control characters that encoding/json writes as they are.
+func encodeJSON(value any, indent string) (string, error) {
 	var encoded strings.Builder
 	encoder := json.NewEncoder(&encoded)
 	encoder.SetEscapeHTML(false)
-	encoder.SetIndent("", "  ")
+	encoder.SetIndent("", indent)
 	if err := encoder.Encode(value); err != nil {
-		return err
+		return "", err
 	}
 	var escaped strings.Builder
 	for _, r := range encoded.String() {
@@ -68,6 +136,5 @@ func printJSON(out io.Writer, value any) error {
 			fmt.Fprintf(&escaped, `\u%04x`, unit)
 		}
 	}
-	_, err := io.WriteString(out, escaped.String())
-	return err
+	return escaped.String(), nil
 }

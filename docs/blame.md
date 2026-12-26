@@ -37,7 +37,7 @@ code that merged through a job's pull request, with a merge commit, a squash or 
 - **Not committed yet.** The line is a change in your clone.
 
 If the control plane or the forge does not answer, the command fails. It never says "no job found"
-for that reason. It also fails when the repository has no job that you can read.
+for that reason. It also fails, with exit code 3, when the repository has no job that you can read.
 
 An old job still shows its request, agents, route and cost. [Retention](configuration.md#retention)
 says when Tsune deletes the output and the activity of its runs.
@@ -60,6 +60,9 @@ The JSON has these fields:
 | `file` | The file, as you named it |
 | `lines` | Ranges of lines, each with its `start`, `end` and `commit`, and the `pullRequests` of jobs that brought the commit in. `commit` is `null` for lines that are not committed yet |
 | `jobs` | Each job once, as [`FindJobsByCommit`](run-api.md#find-the-jobs-behind-commits) returns it |
+
+A pull request and a job have their zero values and empty lists too. [Commands](commands.md#exit-codes)
+has the exit codes and the form of an error.
 
 ## Ask from a bot
 

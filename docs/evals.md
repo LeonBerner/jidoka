@@ -130,8 +130,11 @@ variants of a factory, starts an eval of each over the same jobs, and compares t
 | `--trials` | `eval start` | `1` | How many times to replay each job, from 1 to 5. The jobs times the trials is at most 100 |
 | `--dry-run` | `eval start` | off | Check that the candidate loads, say what it holds, and start nothing |
 | `--wait` | `eval report`, `eval compare` | off | Wait until no eval job of the evals is queued or running |
+| `--json` | every `eval` command | off | Print the answer as [JSON](commands.md#json) |
 | `--url`, `--token` | every `eval` command | `$TSUNE_URL` and `$TSUNE_TOKEN`, or [the files of the configuration directory](configuration.md#how-a-command-finds-the-control-plane) | Reach another control plane, or one with PostgreSQL |
 | `--timeout` | `holdout` | 10 minutes | Stop the command after this long. It then counts as failed |
+
+[Commands](commands.md#exit-codes) has the exit codes of the `eval` commands.
 
 Starting an eval needs a full operator token (`tsune.v1.EvalService/StartEval`), because the
 candidate's scripts run on your runners as a reload would let them. Reading a report needs a read
@@ -316,8 +319,9 @@ fraction of its own side's jobs.
 - A job that ran before Tsune measured changes shows `-` for its diff.
 
 After the control plane answers once, `--wait` keeps asking. A look that the control plane does not
-answer within 30s, or that cannot reach it, says so on stderr and asks again 10s later. A wait of
-hours outlasts a restart.
+answer within 30s, or that cannot reach it, says so on stderr and asks again 10s later. After 10
+minutes with no report, the command exits with 5. Each report starts the 10 minutes again. So a wait of
+hours outlasts a restart. If the control plane or a proxy refuses the token, the wait ends at once.
 
 ### How the comparison judges
 

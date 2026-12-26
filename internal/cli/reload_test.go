@@ -134,7 +134,7 @@ github:
 	writeConfigFile(t, directory, "factory/pipelines/quick.yaml", "description: Broken.\nsteps:\n  - name: bad\n    agent: missing-agent\n")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Execute(ctx, []string{"reload"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 || !strings.Contains(stderr.String(), "missing-agent") {
+	if code := Execute(ctx, []string{"reload"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 2 || !strings.Contains(stderr.String(), "missing-agent") {
 		t.Fatalf("bad factory reload: code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
 	writeConfigFile(t, directory, "factory/pipelines/quick.yaml", "description: Quick.\nsteps:\n  - name: work\n    run: \"true\"\n")
@@ -195,7 +195,7 @@ github:
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Execute(t.Context(), []string{"reload", "--url=" + boundURL, "--token=" + opToken}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 || !strings.Contains(stderr.String(), "could not reach control plane") {
+	if code := Execute(t.Context(), []string{"reload", "--url=" + boundURL, "--token=" + opToken}, strings.NewReader(""), &stdout, &stderr, "test"); code != 5 || !strings.Contains(stderr.String(), "could not reach control plane") {
 		t.Fatalf("stopped reload: code=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
 }

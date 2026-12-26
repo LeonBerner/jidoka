@@ -15,7 +15,7 @@ import (
 var githubAPI = identity.GitHubAPI
 
 func newInviteCommand(options *commandOptions) *cobra.Command {
-	root := &cobra.Command{Use: "invite", Short: "Manage team invitations"}
+	root := newGroup("invite", "Manage team invitations", "")
 
 	var (
 		role        string

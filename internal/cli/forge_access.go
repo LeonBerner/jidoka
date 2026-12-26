@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -30,14 +29,11 @@ const (
 
 func newForgeCommand(options *commandOptions) *cobra.Command {
 	var source forgeAccess
-	root := &cobra.Command{
-		Use:   "forge",
-		Short: "Let a coding agent outside Tsune read repositories",
-		Long: "Let a coding agent outside Tsune read repositories on GitHub and Forgejo, while the owner of its token may read " +
-			"them there. The commands need a Tsune token from tsune token create --forge-read, in --token-file or " +
-			"$TSUNE_TOKEN, and a control plane that runs. They never read config.yaml, because git runs a credential helper " +
-			"in the folder of any repository.",
-	}
+	root := newGroup("forge", "Let a coding agent outside Tsune read repositories",
+		"Let a coding agent outside Tsune read repositories on GitHub and Forgejo, while the owner of its token may read "+
+			"them there. The commands need a Tsune token from tsune token create --forge-read, in --token-file or "+
+			"$TSUNE_TOKEN, and a control plane that runs. They never read config.yaml, because git runs a credential helper "+
+			"in the folder of any repository.")
 	root.PersistentFlags().StringVar(&source.url, "url", "", "control plane URL (default $TSUNE_URL or "+localControlPlane+")")
 	root.PersistentFlags().StringVar(&source.tokenFile, "token-file", "", "file that holds the Tsune token (default $TSUNE_TOKEN)")
 
@@ -153,30 +149,17 @@ func (s forgeAccess) get(ctx context.Context, repository string) (*tsunev1.Creat
 	if err != nil {
 		return nil, err
 	}
-	target := address.String()
-	plane := controlPlane{url: target, token: token}
-	ctx, cancel := context.WithTimeout(ctx, operatorCallTimeout)
-	defer cancel()
-	request := connect.NewRequest(&tsunev1.CreateReadTokenRequest{Repository: repository})
-	plane.authorize(request)
-	response, err := tsunev1connect.NewForgeServiceClient(http.DefaultClient, target+"/api").CreateReadToken(ctx, request)
-	var refusal *connect.Error
-	if errors.As(err, &refusal) && connect.IsWireError(err) {
-		return nil, errors.New(refusal.Message())
-	}
+	client := newClient(controlPlane{url: address.String(), token: token}, operatorCallTimeout, tsunev1connect.NewForgeServiceClient)
+	response, err := client.CreateReadToken(ctx, connect.NewRequest(&tsunev1.CreateReadTokenRequest{Repository: repository}))
 	if err != nil {
-		return nil, plane.failed(err)
+		return nil, err
 	}
 	return response.Msg, nil
 }
 
 func (s forgeAccess) plane() (*url.URL, error) {
 	target := strings.TrimRight(cmp.Or(strings.TrimSpace(s.url), strings.TrimSpace(os.Getenv(urlEnv)), localControlPlane), "/")
-	parsed, err := url.Parse(target)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return nil, fmt.Errorf("invalid control plane URL %q", target)
-	}
-	return parsed, nil
+	return parseControlPlaneURL(target)
 }
 
 func (s forgeAccess) token() (string, error) {

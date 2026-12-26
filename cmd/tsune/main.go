@@ -22,8 +22,7 @@ func main() {
 
 func run() int {
 	if err := cli.HideEnvironment(os.Args[1:]); err != nil {
-		fmt.Fprintf(os.Stderr, "tsune: %s\n", err)
-		return 1
+		return cli.FailToStart(os.Args[1:], os.Stderr, err)
 	}
 	sigpipe := make(chan os.Signal, 1)
 	signal.Notify(sigpipe, syscall.SIGPIPE)
@@ -32,14 +31,12 @@ func run() int {
 	defer stop()
 	stdout, closeStdout, err := interruptibleOutput(os.Stdout)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "tsune: prepare stdout: %s\n", err)
-		return 1
+		return cli.FailToStart(os.Args[1:], os.Stderr, fmt.Errorf("prepare stdout: %w", err))
 	}
 	defer closeStdout()
 	stderr, closeStderr, err := interruptibleOutput(os.Stderr)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "tsune: prepare stderr: %s\n", err)
-		return 1
+		return cli.FailToStart(os.Args[1:], os.Stderr, fmt.Errorf("prepare stderr: %w", err))
 	}
 	defer closeStderr()
 

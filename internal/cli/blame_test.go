@@ -222,7 +222,7 @@ func TestBlameNeverSaysNoJobWhenItCannotTell(t *testing.T) {
 	clone.commit("one")
 	clone.commit("one", "two")
 	plane.err = connect.NewError(connect.CodeNotFound, errors.New("the repository has no job that you can read"))
-	if code, out, errOut := clone.blame(plane); code == 0 || out != "" || !strings.Contains(errOut, "owner/repo: the repository has no job that you can read") {
+	if code, out, errOut := clone.blame(plane); code != 3 || out != "" || !strings.Contains(errOut, "owner/repo: the repository has no job that you can read") {
 		t.Errorf("not found: exit = %d: %s%s", code, out, errOut)
 	}
 	if code, _, errOut := clone.blame(plane, "-L", "9,9"); code == 0 || !strings.Contains(errOut, "has only 2 lines") {

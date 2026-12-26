@@ -555,6 +555,38 @@ func TestAWaitGoesOnWhenTheServerOfThisMachineRestarts(t *testing.T) {
 	}
 }
 
+func TestAWaitGoesOnWhenTheSettingsAreAwayDuringARestart(t *testing.T) {
+	clearServerVariables(t)
+	stop := func() {}
+	server := serveEvalLooks(t, func(ctx context.Context) (*tsunev1.GetEvalResponse, error) {
+		stop()
+		return evalGoingLook(ctx)
+	}, evalDoneLook)
+	configPath := writeStateFiles(t, "", "mch_local")
+	writeState(t, stateFileOf(configPath), server.URL)
+	unlock := lockFile(t, stateFileOf(configPath), syscall.LOCK_EX)
+	move := func(from, to string) {
+		if err := os.Rename(from, to); err != nil {
+			t.Error(err)
+		}
+	}
+	stop = func() {
+		unlock()
+		move(configPath, configPath+".away")
+	}
+	stderr := &writeHook{on: "asking again", do: func() {
+		move(configPath+".away", configPath)
+		lockFile(t, stateFileOf(configPath), syscall.LOCK_EX)
+	}}
+	var stdout bytes.Buffer
+
+	code := Execute(t.Context(), []string{"eval", "report", "--wait", "--config=" + configPath, "9c1e"}, strings.NewReader(""), &stdout, stderr, "test")
+
+	if code != 0 || !strings.Contains(stdout.String(), "done → pr_ready") || !strings.Contains(stderr.String(), configPath) {
+		t.Errorf("code = %d, stdout = %q, stderr = %q; want the wait to go on", code, stdout.String(), stderr.String())
+	}
+}
+
 type writeHook struct {
 	bytes.Buffer
 	on string

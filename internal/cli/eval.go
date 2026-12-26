@@ -1,12 +1,12 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -23,24 +23,22 @@ import (
 
 var evalPollInterval = 10 * time.Second
 
-const maxComparedEvals = 20
+const (
+	maxComparedEvals = 20
+	evalPatience     = 10 * time.Minute
+)
 
 func newEvalCommand(options *commandOptions) *cobra.Command {
-	var serverURL, token string
-	command := &cobra.Command{
-		Use:   "eval",
-		Short: "Replay past jobs with a candidate factory and compare what they did",
-		Long: "Try a change to the factory on real past work before it reaches every job. tsune eval start replays " +
-			"jobs with the factory directory as it is on disk now, each from the commit it started from. It replays them " +
-			"as eval jobs. Tsune never merges an eval job, and an eval job starts no linked job and tells no tracker or " +
-			"webhook. tsune eval report compares each job with its replay.",
-	}
-	command.PersistentFlags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or the control plane that runs from ~/.tsune or from the directory of --config)")
-	command.PersistentFlags().StringVar(&token, "token", "", "operator API token (default $TSUNE_TOKEN or the token in state/commands.token)")
+	var server serverFlags
+	command := newGroup("eval", "Replay past jobs with a candidate factory and compare what they did",
+		"Try a change to the factory on real past work before it reaches every job. tsune eval start replays "+
+			"jobs with the factory directory as it is on disk now, each from the commit it started from. It replays them "+
+			"as eval jobs. Tsune never merges an eval job, and an eval job starts no linked job and tells no tracker or "+
+			"webhook. tsune eval report compares each job with its replay.")
 
 	var factoryDir string
 	var count, trials int32
-	var dryRun, folderOnly bool
+	var dryRun, folderOnly, startJSON bool
 	start := &cobra.Command{
 		Use:   "start [JOB_ID...]",
 		Short: "Replay jobs with the factory on disk",
@@ -58,18 +56,19 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			if dryRun {
-				printCandidate(options.stdout, directory, candidate)
-				return nil
+				holds := countCandidate(directory, candidate)
+				return printAnswer(options.stdout, startJSON, holds, func(out io.Writer) { printCandidate(out, holds) })
 			}
-			return withEvalService(cmd.Context(), options, serverURL, token, func(client tsunev1connect.EvalServiceClient, plane controlPlane) error {
-				request := connect.NewRequest(&tsunev1.StartEvalRequest{FactoryFiles: candidate.Sources, JobIds: jobIDs, Count: count, Trials: trials})
-				plane.authorize(request)
-				response, err := client.StartEval(cmd.Context(), request)
-				if err != nil {
-					return plane.failed(err)
-				}
-				printEvalStarted(options.stdout, response.Msg, configFlag(options.configPath))
-				return nil
+			client, err := dialEvals(cmd.Context(), options, server)
+			if err != nil {
+				return err
+			}
+			response, err := client.StartEval(cmd.Context(), connect.NewRequest(&tsunev1.StartEvalRequest{FactoryFiles: candidate.Sources, JobIds: jobIDs, Count: count, Trials: trials}))
+			if err != nil {
+				return err
+			}
+			return printAnswer(options.stdout, startJSON, response.Msg, func(out io.Writer) {
+				printEvalStarted(out, response.Msg, configFlag(options.configPath))
 			})
 		},
 	}
@@ -79,8 +78,9 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	start.Flags().BoolVar(&folderOnly, "folder-only", false, "read the candidate from its directory alone, with no built-in file under it")
 	_ = start.Flags().MarkHidden("folder-only")
 	start.Flags().BoolVar(&dryRun, "dry-run", false, "check that the candidate loads, say what it holds, and start nothing")
+	addJSONFlag(start, &startJSON)
 
-	var wait bool
+	var wait, reportJSON bool
 	report := &cobra.Command{
 		Use:   "report EVAL",
 		Short: "Compare each job that an eval replayed with its replay",
@@ -89,17 +89,17 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 			"first waits until no eval job is queued or running.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			reports, err := lookAtEvals(cmd.Context(), options, serverURL, token, args, wait)
+			reports, err := lookAtEvals(cmd.Context(), options, server, args, wait)
 			if err != nil {
 				return err
 			}
-			printEvalReport(options.stdout, reports[0])
-			return nil
+			return printAnswer(options.stdout, reportJSON, reports[0], func(out io.Writer) { printEvalReport(out, reports[0]) })
 		},
 	}
 	report.Flags().BoolVar(&wait, "wait", false, "wait until no eval job is queued or running")
+	addJSONFlag(report, &reportJSON)
 
-	var waitAll bool
+	var waitAll, compareJSON bool
 	compare := &cobra.Command{
 		Use:   "compare [LABEL=]EVAL [LABEL=]EVAL...",
 		Short: "Set evals side by side over the jobs that they all replayed, and judge each pair",
@@ -125,66 +125,51 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 			for i, column := range columns {
 				names[i] = column.name
 			}
-			if _, err := lookAtEvals(cmd.Context(), options, serverURL, token, names, waitAll); err != nil {
+			if _, err := lookAtEvals(cmd.Context(), options, server, names, waitAll); err != nil {
 				return err
 			}
-			var compared *tsunev1.CompareEvalsResponse
-			err = withEvalService(cmd.Context(), options, serverURL, token, func(client tsunev1connect.EvalServiceClient, plane controlPlane) error {
-				request := connect.NewRequest(&tsunev1.CompareEvalsRequest{Evals: names})
-				plane.authorize(request)
-				response, err := client.CompareEvals(cmd.Context(), request)
-				if err != nil {
-					return plane.failed(err)
-				}
-				compared = response.Msg
-				return nil
-			})
+			client, err := dialEvals(cmd.Context(), options, server)
 			if err != nil {
 				return err
 			}
-			if len(compared.JobIds) == 0 {
-				return errors.New("no job was replayed by every eval named, so there is nothing to compare")
+			response, err := client.CompareEvals(cmd.Context(), connect.NewRequest(&tsunev1.CompareEvalsRequest{Evals: names}))
+			if err != nil {
+				return err
 			}
-			printEvalComparison(options.stdout, compared, columns)
-			return nil
+			compared := response.Msg
+			if len(compared.JobIds) == 0 {
+				return wrongUse(errors.New("no job was replayed by every eval named, so there is nothing to compare"))
+			}
+			return printAnswer(options.stdout, compareJSON, compared, func(out io.Writer) { printEvalComparison(out, compared, columns) })
 		},
 	}
 	compare.Flags().BoolVar(&waitAll, "wait", false, "wait until no eval job of any eval named is queued or running")
+	addJSONFlag(compare, &compareJSON)
 
 	command.AddCommand(start, report, compare)
+	server.add(command, "operator API token")
 	return command
 }
 
 // Each look dials again, because a server that restarts can have another address. A first look that
 // fails ends the wait, since that is more often a wrong URL than a busy server.
-func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token string, names []string, wait bool) ([]*tsunev1.GetEvalResponse, error) {
-	answered := false
+func lookAtEvals(ctx context.Context, options *commandOptions, server serverFlags, names []string, wait bool) ([]*tsunev1.GetEvalResponse, error) {
+	var answered time.Time
 	for {
-		reports := make([]*tsunev1.GetEvalResponse, 0, len(names))
-		err := withEvalService(ctx, options, serverURL, token, func(client tsunev1connect.EvalServiceClient, plane controlPlane) error {
-			for _, name := range names {
-				request := connect.NewRequest(&tsunev1.GetEvalRequest{Eval: name})
-				plane.authorize(request)
-				response, err := client.GetEval(ctx, request)
-				if err != nil {
-					return plane.failed(err)
-				}
-				reports = append(reports, response.Msg)
-			}
-			return nil
-		})
-		var failure *connect.Error
+		reports, err := readEvals(ctx, options, server, names)
+		kind, canWork := canWorkLater(err)
 		switch {
 		case err == nil:
-			answered = true
+			answered = time.Now()
 			if !wait || !slices.ContainsFunc(reports, evalGoing) {
 				return reports, nil
 			}
-		case wait && answered && (errors.Is(err, errNoControlPlane) || errors.As(err, &failure) &&
-			(failure.Code() == connect.CodeUnavailable || failure.Code() == connect.CodeDeadlineExceeded)):
-			fmt.Fprintf(options.stderr, "tsune: the control plane did not answer, so asking again in %s: %v\n", evalPollInterval, err)
-		default:
+		case !wait || answered.IsZero() || ctx.Err() != nil || !canWork:
 			return nil, err
+		case time.Since(answered) >= evalPatience:
+			return nil, &failure{kind: kind, err: fmt.Errorf("no report for %s: %w", evalPatience, err), fromServer: kind == unavailable}
+		default:
+			fmt.Fprintf(options.stderr, "tsune: the control plane did not answer, so asking again in %s: %s\n", evalPollInterval, errorText(err))
 		}
 		select {
 		case <-ctx.Done():
@@ -192,6 +177,30 @@ func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token 
 		case <-time.After(evalPollInterval):
 		}
 	}
+}
+
+func readEvals(ctx context.Context, options *commandOptions, server serverFlags, names []string) ([]*tsunev1.GetEvalResponse, error) {
+	client, err := dialEvals(ctx, options, server)
+	if err != nil {
+		return nil, err
+	}
+	reports := make([]*tsunev1.GetEvalResponse, 0, len(names))
+	for _, name := range names {
+		response, err := client.GetEval(ctx, connect.NewRequest(&tsunev1.GetEvalRequest{Eval: name}))
+		if err != nil {
+			return nil, err
+		}
+		reports = append(reports, response.Msg)
+	}
+	return reports, nil
+}
+
+func dialEvals(ctx context.Context, options *commandOptions, server serverFlags) (tsunev1connect.EvalServiceClient, error) {
+	plane, err := dialControlPlane(ctx, options, server)
+	if err != nil {
+		return nil, err
+	}
+	return newClient(plane, operatorCallTimeout, tsunev1connect.NewEvalServiceClient), nil
 }
 
 func loadCandidate(options *commandOptions, directory string, folderOnly bool) (string, *factory.Factory, error) {
@@ -209,37 +218,40 @@ func loadCandidate(options *commandOptions, directory string, folderOnly bool) (
 	}
 	loaded, err := factory.LoadOver(builtIn, folder)
 	if err != nil {
-		return "", nil, fmt.Errorf("the candidate factory in %s: %w", folder.Path, err)
+		return "", nil, wrongUse(fmt.Errorf("the candidate factory in %s: %w", folder.Path, err))
 	}
 	return folder.Path, loaded, nil
 }
 
-func printCandidate(out io.Writer, directory string, candidate *factory.Factory) {
-	skills := 0
-	for path := range candidate.Sources {
-		if strings.HasPrefix(path, "skills/") {
-			skills++
-		}
-	}
-	fmt.Fprintf(out, "The candidate factory in %s loads: %s, %s and %s. Started nothing.\n", directory,
-		evalCount(len(candidate.Pipelines), "pipeline", "pipelines"), evalCount(len(candidate.Agents), "agent", "agents"),
-		evalCount(skills, "file in skills/", "files in skills/"))
+type evalCandidate struct {
+	Folder     string `json:"folder"`
+	Pipelines  int    `json:"pipelines"`
+	Agents     int    `json:"agents"`
+	SkillFiles int    `json:"skillFiles"`
 }
 
-func withEvalService(ctx context.Context, options *commandOptions, flagURL, flagToken string, call func(tsunev1connect.EvalServiceClient, controlPlane) error) error {
-	plane, err := dialControlPlane(ctx, options, flagURL, flagToken)
-	if err != nil {
-		return err
+func countCandidate(directory string, candidate *factory.Factory) evalCandidate {
+	holds := evalCandidate{Folder: directory, Pipelines: len(candidate.Pipelines), Agents: len(candidate.Agents)}
+	for path := range candidate.Sources {
+		if strings.HasPrefix(path, "skills/") {
+			holds.SkillFiles++
+		}
 	}
-	return call(tsunev1connect.NewEvalServiceClient(&http.Client{Timeout: operatorCallTimeout}, plane.url+"/api"), plane)
+	return holds
+}
+
+func printCandidate(out io.Writer, holds evalCandidate) {
+	fmt.Fprintf(out, "The candidate factory in %s loads: %s, %s and %s. Started nothing.\n", oneLine(holds.Folder),
+		evalCount(holds.Pipelines, "pipeline", "pipelines"), evalCount(holds.Agents, "agent", "agents"),
+		evalCount(holds.SkillFiles, "file in skills/", "files in skills/"))
 }
 
 func printEvalStarted(out io.Writer, started *tsunev1.StartEvalResponse, configFlag string) {
-	fmt.Fprintf(out, "Started eval %s with %s:\n", started.Eval, evalCount(len(started.Jobs), "eval job", "eval jobs"))
+	fmt.Fprintf(out, "Started eval %s with %s:\n", oneLine(started.Eval), evalCount(len(started.Jobs), "eval job", "eval jobs"))
 	for _, pair := range started.Jobs {
-		fmt.Fprintf(out, "  %s → %s, trial %d\n", pair.OriginalJobId, pair.EvalJobId, pair.Trial)
+		fmt.Fprintf(out, "  %s → %s, trial %d\n", oneLine(pair.OriginalJobId), oneLine(pair.EvalJobId), pair.Trial)
 	}
-	fmt.Fprintf(out, "Compare them with: tsune eval report --wait%s %s\n", configFlag, started.Eval)
+	fmt.Fprintf(out, "Compare them with: tsune eval report --wait%s %s\n", configFlag, oneLine(started.Eval))
 }
 
 func evalGoing(report *tsunev1.GetEvalResponse) bool {
@@ -254,20 +266,21 @@ func evalGoing(report *tsunev1.GetEvalResponse) bool {
 
 func printEvalReport(out io.Writer, report *tsunev1.GetEvalResponse) {
 	eval := report.GetEval()
-	fmt.Fprintf(out, "Eval %s: %s, %d ended\n\n", eval.GetName(), evalCount(int(eval.GetJobs()), "eval job", "eval jobs"), eval.GetEnded())
+	fmt.Fprintf(out, "Eval %s: %s, %d ended\n\n", oneLine(eval.GetName()), evalCount(int(eval.GetJobs()), "eval job", "eval jobs"), eval.GetEnded())
 	table := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
 	fmt.Fprintln(table, "JOB\tTRIAL\tEVAL JOB\tOUTCOME\tTOKENS\tCOST\tDIFF\tHELD-OUT TESTS")
 	for _, row := range report.Rows {
-		fmt.Fprintf(table, "%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n", row.Original.GetJobId(), row.Trial, row.Eval.GetJobId(),
-			evalCompared(evalState(row.Original), evalState(row.Eval)),
-			evalCompared(fmt.Sprint(row.Original.GetTokens()), fmt.Sprint(row.Eval.GetTokens())),
-			evalCompared(evalDollars(row.Original.Cost), evalDollars(row.Eval.Cost)),
-			evalCompared(evalDiff(row.Original.GetChange()), evalDiff(row.Eval.GetChange())),
-			evalHoldout(row.Eval))
+		original, replay := cmp.Or(row.Original, &tsunev1.EvalOutcome{}), cmp.Or(row.Eval, &tsunev1.EvalOutcome{})
+		fmt.Fprintf(table, "%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n", oneLine(original.GetJobId()), row.Trial, oneLine(replay.GetJobId()),
+			evalCompared(evalState(original), evalState(replay)),
+			evalCompared(fmt.Sprint(original.GetTokens()), fmt.Sprint(replay.GetTokens())),
+			evalCompared(evalDollars(original.Cost), evalDollars(replay.Cost)),
+			evalCompared(evalDiff(original.GetChange()), evalDiff(replay.GetChange())),
+			evalHoldout(replay))
 	}
 	_ = table.Flush()
 
-	live, candidate := eval.GetLive(), eval.GetCandidate()
+	live, candidate := cmp.Or(eval.GetLive(), &tsunev1.EvalTotals{}), cmp.Or(eval.GetCandidate(), &tsunev1.EvalTotals{})
 	fmt.Fprintf(out, "\nLive factory (%s) → candidate (%s that ended):\n",
 		evalCount(int(live.GetJobs()), "job", "jobs"), evalCount(int(candidate.GetJobs()), "eval job", "eval jobs"))
 	totals := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
@@ -280,13 +293,10 @@ func printEvalReport(out io.Writer, report *tsunev1.GetEvalResponse) {
 }
 
 func evalHoldout(outcome *tsunev1.EvalOutcome) string {
-	switch outcome.GetHoldout() {
-	case tsunev1.EvalHoldout_EVAL_HOLDOUT_PASSED:
-		return "passed"
-	case tsunev1.EvalHoldout_EVAL_HOLDOUT_FAILED:
-		return "failed"
+	if outcome.GetHoldout() == tsunev1.EvalHoldout_EVAL_HOLDOUT_UNSPECIFIED {
+		return "-"
 	}
-	return "-"
+	return enumWord(outcome.GetHoldout(), "EVAL_HOLDOUT_")
 }
 
 func evalCompared(before, after string) string { return before + " → " + after }
@@ -297,7 +307,7 @@ func evalState(outcome *tsunev1.EvalOutcome) string {
 	if outcome.GetState() == tsunev1.JobState_JOB_STATE_UNSPECIFIED {
 		return "deleted"
 	}
-	return strings.ToLower(strings.TrimPrefix(outcome.GetState().String(), "JOB_STATE_"))
+	return enumWord(outcome.GetState(), "JOB_STATE_")
 }
 
 func evalDollars(cost *float64) string {

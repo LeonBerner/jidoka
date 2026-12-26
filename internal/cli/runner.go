@@ -197,7 +197,7 @@ func hasActiveOperatorToken(ctx context.Context, people *identity.Store, except 
 }
 
 func newRunnerCommand(options *commandOptions) *cobra.Command {
-	root := &cobra.Command{Use: "runner", Short: "Run agents for a control plane"}
+	root := newGroup("runner", "Run agents for a control plane", "")
 	root.AddCommand(&cobra.Command{
 		Use:   "start",
 		Short: "Start taking work from the control plane",

@@ -7,7 +7,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -139,8 +138,8 @@ func TestACommandSaysWhichSideToUpdate(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			server := recordCalls(t, test.server)
 			code, stderr := runWithToken(t, server.URL, "reload")
-			if code == 0 || !strings.Contains(stderr, test.says) || !strings.Contains(stderr, server.URL) {
-				t.Fatalf("code = %d, stderr = %q; want a failure that names %s and says %q", code, stderr, server.URL, test.says)
+			if code != 7 || !strings.Contains(stderr, test.says) || !strings.Contains(stderr, server.URL) {
+				t.Fatalf("code = %d, stderr = %q; want exit code 7 and a message that names %s and says %q", code, stderr, server.URL, test.says)
 			}
 			for _, other := range []string{updateServer, updateClient, "could not reach"} {
 				if other != test.says && strings.Contains(stderr, other) {
@@ -170,8 +169,8 @@ func TestAServerThatDoesNotAnswerIsNotOneToUpdate(t *testing.T) {
 	for name, url := range map[string]string{"nothing listens": stopped.URL, "the server hangs": hung.URL, "a proxy has no server": restarting.URL} {
 		t.Run(name, func(t *testing.T) {
 			code, stderr := runWithToken(t, url, "reload")
-			if code == 0 || !strings.Contains(stderr, "could not reach control plane at "+url) || strings.Contains(stderr, "update") {
-				t.Fatalf("code = %d, stderr = %q; want it to say that it could not reach %s", code, stderr, url)
+			if code != 5 || !strings.Contains(stderr, "could not reach control plane at "+url) || strings.Contains(stderr, "update") {
+				t.Fatalf("code = %d, stderr = %q; want exit code 5, and want it to say that it could not reach %s", code, stderr, url)
 			}
 		})
 	}
@@ -183,25 +182,14 @@ func TestAServerThatDoesNotAnswerIsNotOneToUpdate(t *testing.T) {
 }
 
 func TestEveryCommandAsksForTheRevisionBeforeItDoesAnything(t *testing.T) {
-	clone := newBlamedClone(t)
-	clone.commit("one")
-	candidate := t.TempDir()
-	writeConfigFile(t, candidate, "agents/implement.md", "---\nharness: claude\n---\nImplement.\n")
-	writeConfigFile(t, candidate, "pipelines/default.yaml", "description: Default.\nsteps:\n  - name: work\n    agent: implement\n")
 	useClientRevision(t, revision.Side{Revision: 40, OldestAccepted: 30})
 
-	for name, args := range map[string][]string{
-		"reload":       {"reload"},
-		"blame":        {"blame", filepath.Join(clone.directory, "upload.go")},
-		"eval start":   {"eval", "start", "--factory", candidate, "j_1"},
-		"eval report":  {"eval", "report", "9c1e"},
-		"eval compare": {"eval", "compare", "9c1e", "8b2d"},
-	} {
+	for name, call := range serverCases(t) {
 		t.Run(name, func(t *testing.T) {
 			server := serveServer(t, atRevision(revision.Side{Revision: 60, OldestAccepted: 50}))
-			code, stderr := runWithToken(t, server.URL, args...)
-			if code == 0 || !strings.Contains(stderr, "update the client") {
-				t.Errorf("code = %d, stderr = %q; want it to say \"update the client\"", code, stderr)
+			code, stderr := runWithToken(t, server.URL, call.args...)
+			if code != 7 || !strings.Contains(stderr, "update the client") {
+				t.Errorf("code = %d, stderr = %q; want exit code 7 and \"update the client\"", code, stderr)
 			}
 			if calls := server.seen(); !slices.Equal(calls, []apiCall{{path: getServerPath}}) {
 				t.Errorf("the server got %+v, want one %s with no token", calls, getServerPath)

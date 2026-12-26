@@ -167,7 +167,6 @@ func TestStartEvalRefusesWhatItCannotReplayAndStartsNothing(t *testing.T) {
 	}
 	valid := candidateFactory("default")
 	for name, ids := range map[string][]string{
-		"an unknown job":    {measured.ID, "j_missing"},
 		"a job named twice": {measured.ID, measured.ID},
 		"no base commit":    {measured.ID, unmeasured.ID},
 		"an eval job":       {evalJob.ID},
@@ -176,6 +175,10 @@ func TestStartEvalRefusesWhatItCannotReplayAndStartsNothing(t *testing.T) {
 		if !errors.Is(err, ErrInvalidEval) {
 			t.Errorf("%s: err = %v, want ErrInvalidEval", name, err)
 		}
+	}
+	unknown := EvalRequest{Hash: "hash-2", Snapshot: evalCandidate("hash-2"), Factory: valid, JobIDs: []string{measured.ID, "j_missing"}}
+	if _, err := intake.StartEval(t.Context(), unknown); !errors.Is(err, record.ErrNotFound) || !strings.Contains(err.Error(), "j_missing") {
+		t.Errorf("an unknown job: err = %v, want ErrNotFound with the name of the job", err)
 	}
 	missingPipeline := EvalRequest{Hash: "hash-2", Snapshot: evalCandidate("hash-2"), Factory: candidateFactory("other"), JobIDs: []string{measured.ID}}
 	if _, err := intake.StartEval(t.Context(), missingPipeline); !errors.Is(err, ErrInvalidEval) {

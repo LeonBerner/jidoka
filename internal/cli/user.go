@@ -12,7 +12,7 @@ import (
 )
 
 func newUserCommand(options *commandOptions) *cobra.Command {
-	root := &cobra.Command{Use: "user", Short: "Manage team members"}
+	root := newGroup("user", "Manage team members", "")
 
 	root.AddCommand(&cobra.Command{
 		Use:   "list",
