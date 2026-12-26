@@ -111,12 +111,18 @@ nothing to change writes `[]`. The trigger step then starts nothing and passes.
 Give the deploy a pipeline of its own, and start it with `on_merge:`. The deploy then runs only on the
 runners that hold the deploy credentials.
 
-**Caution:** A runner with a label also takes jobs that name no label. Set `runs_on` in your other
-pipelines too, with a label that the deploy runners do not have. Without it, a step of any job can run
-beside the deploy credentials.
+**Warning:** Keep all other jobs off the deploy runners. A step of such a job can read the deploy
+credentials. A label does not keep them away, because a runner with a label also takes jobs that name
+no label. The jobs of the built-in `default` pipeline name none.
 
-1. Give those runners the [label](runners.md#target-hosts-with-labels) `deploy`.
-2. In the deploy pipeline, set `runs_on: [deploy]`, and check out the commit that merged:
+1. Start a [local runner](runners.md) for the deploy on a machine that has no coding agent.
+   It takes no run that needs one, so it takes no job of the built-in `default`.
+2. Give that runner the [label](runners.md#target-hosts-with-labels) `deploy`.
+3. In each pipeline with a run that needs no coding agent, set `runs_on` to a label that this runner lacks.
+   Such a run has only shell commands, or agents with their own `command`. It can also be a
+   [merge gate run](merging.md#merge-gate-run) with no agent.
+4. Write the deploy pipeline with a description, `runs_on: [deploy]` and a checkout of the commit that
+   merged:
 
    ```yaml
    runs_on: [deploy]
@@ -128,10 +134,25 @@ beside the deploy credentials.
    ```
 
    Without a merge, such as from **New job**, this checks out the default branch.
-3. Add the steps that deploy, with your own scripts in `factory/scripts/`.
-4. If a person must approve the step to production, add a [gate](gates.md#pause-a-job-for-approval)
+5. Add the steps that deploy, with your own scripts in `factory/scripts/`.
+6. If a person must approve the step to production, add a [gate](gates.md#pause-a-job-for-approval)
    before it. The run after the gate deploys the same commit.
-5. In the pipeline that opens the pull request, add `on_merge:` with the name of the deploy pipeline.
+7. In the pipeline that opens the pull request, add `on_merge:` with the name of the deploy pipeline.
+
+### Deploy from a runner that has a coding agent
+
+A deploy runner with a coding agent can take the jobs of `default`. A Kubernetes runner can too, because
+it does not report which agents it has. Then every other pipeline needs a label that the deploy runner
+does not have, such as `work`.
+
+1. Give each of your other runners the [label](runners.md#target-hosts-with-labels) `work`.
+   Without such a runner, the jobs of the next steps wait in the queue.
+2. Run `tsune setup eject pipelines/default.yaml`, and add `runs_on: [work]` to the copy.
+   A `default.yaml` with `extends: default` does not load, because it extends itself. The copy gets no
+   updates from Tsune.
+3. Add `runs_on: [work]` to each other pipeline that has no `extends`, or that sets its own `runs_on`.
+   A pipeline that extends `default` inherits the label.
+4. Run `tsune setup check`, then `tsune reload`.
 
 ## Trigger fields
 

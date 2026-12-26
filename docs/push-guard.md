@@ -29,7 +29,9 @@ A pipeline changes the push guard's rules in its `push_guard:` block.
    [Push guard settings](#push-guard-settings):
 
    ```yaml
-   # pipelines/default.yaml
+   # pipelines/ours.yaml
+   description: Run the default steps with other rules for the push.
+   extends: default
    push_guard:
      allow: ["**/package-lock.json", "**/go.sum"]
      max_files: 200

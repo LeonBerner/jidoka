@@ -22,7 +22,7 @@ plane database. You can also check it into the factory, as `factory/automations/
    Quote `schedule`, because a cron line can start with `*`.
 
 2. For an automation that runs only when someone runs it, leave out `schedule` and `timezone`.
-3. Add the optional [fields](#automation-fields) that the jobs need, such as these:
+3. In the front matter, add the optional [fields](#automation-fields) that the jobs need, such as these:
 
    ```yaml
    base_branch: develop

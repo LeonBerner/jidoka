@@ -17,7 +17,9 @@ syntax and its rules.
    `<source>` is a checkout of the Tsune repository.
 2. Run `tsune setup check`, then `tsune reload`.
    The reload does not interrupt a job.
-3. Choose the pipeline on **New job**, or set it as `server.default_pipeline` in `config.yaml`.
+3. Choose the pipeline on **New job**.
+   To use `cross-model-review` or `formal-verify` for each job that names no pipeline, set it as
+   `server.default_pipeline` in `config.yaml`.
 
 Each recipe needs only its own files, and the built-in files give the rest. A test installs each one
 with the commands on this page, in an empty directory, and loads it as `tsune setup check` does.
@@ -94,8 +96,8 @@ The recipe lets changes to `.tsune/verify/` through the [push guard](push-guard.
 change to the code updates its checks. The [tripwire](merging.md#tripwire) still leaves such a
 pull request to a person.
 
-To run the checks on every job that names no pipeline, set `server.default_pipeline: formal-verify` in
-`config.yaml`. The `pipeline` setting of a tracker comes before it.
+A `pipeline` setting of a tracker comes before `server.default_pipeline`. If your tracker has one, set it
+to `formal-verify` too.
 
 ## Write a recipe of your own
 

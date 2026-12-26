@@ -75,22 +75,29 @@ func TestEveryFileInTheRecipesFolderBelongsToATestedRecipe(t *testing.T) {
 	}
 }
 
-func TestThePipelinesInThePipelineGuideLoad(t *testing.T) {
-	directory := t.TempDir()
-	writeFactoryFile(t, directory, "agents/plan.md", "---\nharness: claude\n---\nPlan the change.\n")
+func TestEachPipelineThatAGuideGivesAFileNameLoads(t *testing.T) {
+	guides, err := filepath.Glob(filepath.Join(repoRoot(t), "docs", "*.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := regexp.MustCompile("(?s)```yaml\n *# (?:factory/)?(pipelines/[\\w-]+\\.yaml)\n(.*?)\n *```")
 	count := 0
-	for _, match := range regexp.MustCompile("(?s)```yaml\n# (pipelines/[a-z-]+\\.yaml)\n(.*?)```").FindAllStringSubmatch(readDoc(t, "pipelines.md"), -1) {
-		if path, body := match[1], match[2]; strings.Contains(body, "\nsteps:") || strings.Contains(body, "\nextends:") {
-			writeFactoryFile(t, directory, path, body)
+	for _, guide := range guides {
+		name := filepath.Base(guide)
+		for _, match := range named.FindAllStringSubmatch(readDoc(t, name), -1) {
 			count++
+			t.Run(name+"/"+match[1], func(t *testing.T) {
+				directory := t.TempDir()
+				writeFactoryFile(t, directory, "agents/plan.md", "---\nharness: claude\n---\nPlan the change.\n")
+				writeFactoryFile(t, directory, match[1], match[2]+"\n")
+				if loaded := loadAsSetupCheck(t, directory, "default"); len(loaded.Folder.Replaces) != 0 {
+					t.Errorf("the example replaces the built-in %v", loaded.Folder.Replaces)
+				}
+			})
 		}
 	}
-	if count < 3 {
-		t.Fatalf("found %d pipelines in docs/pipelines.md, which means the pattern no longer matches them", count)
-	}
-	loaded := loadAsSetupCheck(t, directory, "default")
-	if len(loaded.Folder.Replaces) != 0 {
-		t.Errorf("a pipeline of the guide replaces %v", loaded.Folder.Replaces)
+	if count < 5 {
+		t.Fatalf("found %d pipelines with a file name in the guides, which means the pattern no longer matches them", count)
 	}
 }
 

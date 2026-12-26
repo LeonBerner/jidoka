@@ -74,8 +74,9 @@ To change one step only, set `harness`, `model`, `effort` or `advisor` on that s
 3. To change an inherited step, add a step with the same `name` and set only the fields to
    change. Do not give it `before:` or `after:`.
 
-This pipeline adds a plan before `implement`, and a review and a revision after it. The `plan` agent
-is a file of your own, `agents/plan.md`:
+To plan the work first, [write an agent](agents-and-skills.md#write-an-agent) with the name `plan`. Its
+prompt must tell it to change no file and to write the plan to `$TSUNE_DIR/plan.md`. This pipeline runs
+that agent before `implement`, and adds a review and a revision after `implement`:
 
 ```yaml
 # pipelines/feature.yaml
@@ -94,9 +95,9 @@ steps:
     run: revise.sh
 ```
 
-The built-in agents know a plan that is in `$TSUNE_DIR/plan.md`. If your agent writes numbered pieces
-there, such as `## T1: Add the field`, `implement` makes one commit for each piece. `publish` then lists
-the pieces in the pull request, so that a person can review it commit by commit.
+The built-in agents read that plan. If its pieces have numbers, such as `## T1: Add the field`,
+`implement` makes one commit for each piece. `publish` then lists the pieces in the pull request, so
+that a person can review it commit by commit.
 
 In `feature`, the merge does not wait for the review. The
 [cross-model review recipe](recipes.md#cross-model-review) is a whole pipeline that merges only after an
@@ -116,14 +117,19 @@ pipeline can declare more.
 
 ```yaml
 # pipelines/deploy.yaml
-description: Deploy the merged main branch to staging, then to production after approval.
+description: Deploy a release to the environment that the job names.
 runs_on: [deploy]
 inputs:
   environment:
     description: Where to deploy first
     default: staging
   release_tag:
-    description: Release tag to stamp
+    description: Release tag to deploy
+steps:
+  - name: checkout
+    run: checkout.sh
+  - name: deploy
+    run: ./deploy.sh "$TSUNE_INPUT_ENVIRONMENT" "$TSUNE_INPUT_RELEASE_TAG"
 ```
 
 [Pipeline inputs](#pipeline-inputs) has the rules, and says where each kind of job gets its
@@ -139,7 +145,9 @@ needs a `retry:` block only to change one.
    `max_wait`.
 
 ```yaml
-# pipelines/default.yaml
+# pipelines/ours.yaml
+description: Run the default steps, and retry a failed run once.
+extends: default
 retry:
   runner_lost:   { retries: 2, backoff: 10s }
   run_failed:    { retries: 1, backoff: 1m }

@@ -10,13 +10,14 @@ and hold a dollar cap, for an agent whose harness reports only tokens.
 1. Add a `budget:` block to the pipeline, and a `budget:` to any step that needs its own cap:
 
    ```yaml
-   # pipelines/default.yaml
+   # pipelines/ours.yaml
+   description: Run the default steps with a budget.
+   extends: default
    budget:
      tokens: 2000000     # every agent's input and output tokens
      usd: 10             # what the agents cost
    steps:
      - name: implement
-       run: tsune agent claude --prompt implement
        budget: { tokens: 500000 }   # this step, in one run
    ```
 

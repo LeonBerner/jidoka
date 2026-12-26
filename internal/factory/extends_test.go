@@ -356,6 +356,8 @@ steps:
   - name: check
     timeout: 5m
     idle_timeout: 1m
+    harness: codex
+    model: gpt-5-codex
     run: check.sh
   - name: publish
     run: publish.sh
@@ -377,15 +379,15 @@ steps:
 		t.Fatal(err)
 	}
 	for name, want := range map[string]runnerv1.Step{
-		"child": {Name: "check", Run: "go test ./...", TimeoutMillis: (5 * time.Minute).Milliseconds(), IdleTimeoutMillis: time.Minute.Milliseconds()},
-		"slow":  {Name: "check", Run: "go test -race ./...", TimeoutMillis: (30 * time.Minute).Milliseconds(), IdleTimeoutMillis: (10 * time.Minute).Milliseconds()},
+		"child": {Name: "check", Run: "go test ./...", AgentOptions: runnerv1.AgentOptions{Harness: "codex", Model: "gpt-5-codex"}, TimeoutMillis: (5 * time.Minute).Milliseconds(), IdleTimeoutMillis: time.Minute.Milliseconds()},
+		"slow":  {Name: "check", Run: "go test -race ./...", AgentOptions: runnerv1.AgentOptions{Harness: "codex", Model: "gpt-5-codex"}, TimeoutMillis: (30 * time.Minute).Milliseconds(), IdleTimeoutMillis: (10 * time.Minute).Milliseconds()},
 	} {
 		pipeline := loaded.Pipelines[name]
 		if got := stepNames(pipeline); got != "checkout check publish" {
 			t.Fatalf("%s steps = %s, want the steps of base in the same order", name, got)
 		}
 		got := pipeline.Steps[1]
-		if got.Run != want.Run || got.TimeoutMillis != want.TimeoutMillis || got.IdleTimeoutMillis != want.IdleTimeoutMillis {
+		if got.Run != want.Run || got.TimeoutMillis != want.TimeoutMillis || got.IdleTimeoutMillis != want.IdleTimeoutMillis || got.AgentOptions != want.AgentOptions {
 			t.Errorf("%s check = %+v, want %+v", name, got, want)
 		}
 	}
