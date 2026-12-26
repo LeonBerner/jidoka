@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // printText writes the exact text, except to a terminal, where a control
@@ -24,6 +25,13 @@ func printText(out io.Writer, text string) error {
 		text = visibleControls(text)
 	}
 	return writeAnswer(out, text)
+}
+
+func shownTime(at *timestamppb.Timestamp) string {
+	if at == nil {
+		return "-"
+	}
+	return at.AsTime().Format(time.RFC3339)
 }
 
 func writeAnswer(out io.Writer, text string) error {
@@ -70,7 +78,7 @@ func visibleControls(text string) string {
 // terminal.
 func oneLine(text string) string {
 	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) {
 			return ' '
 		}
 		return r

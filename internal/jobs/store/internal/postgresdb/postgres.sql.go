@@ -21,6 +21,7 @@ WHERE state NOT IN ('working', 'waiting', 'pr_ready')
     OR (state = 'working' AND 'queued' IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB)))))
   AND (CAST($3 AS BIGINT) = 1 OR repo IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB))))
   AND (CAST($5 AS TEXT) = '' OR origin = $5)
+  AND (CAST($6 AS TEXT) = '' OR starts_with(id, CAST($6 AS TEXT)))
 `
 
 type CountFinishedJobsParams = sqlitedb.CountFinishedJobsParams
@@ -32,6 +33,7 @@ func (q *Queries) CountFinishedJobs(ctx context.Context, arg CountFinishedJobsPa
 		arg.EveryRepo,
 		arg.Repos,
 		arg.Origin,
+		arg.IDPrefix,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -46,6 +48,7 @@ WHERE (jsonb_array_length(CAST(CAST($1 AS TEXT) AS JSONB)) = 0
     OR (state = 'working' AND 'queued' IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB)))))
   AND (CAST($3 AS BIGINT) = 1 OR repo IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB))))
   AND (CAST($5 AS TEXT) = '' OR origin = $5)
+  AND (CAST($6 AS TEXT) = '' OR starts_with(id, CAST($6 AS TEXT)))
 `
 
 type CountJobsParams = sqlitedb.CountJobsParams
@@ -53,8 +56,8 @@ type CountJobsParams = sqlitedb.CountJobsParams
 // The jobs a filter matches. The states are a JSON array of names, which may include running
 // and queued, the working jobs that do and do not have a run running. An empty array matches
 // every state. The running jobs are a JSON array of IDs. The repos are a JSON array, which
-// counts unless every_repo is 1. An empty origin matches all.
-// The next four statements filter the same way.
+// counts unless every_repo is 1. An empty origin and an empty id_prefix match all.
+// The next five statements filter the same way.
 func (q *Queries) CountJobs(ctx context.Context, arg CountJobsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countJobs,
 		arg.States,
@@ -62,6 +65,7 @@ func (q *Queries) CountJobs(ctx context.Context, arg CountJobsParams) (int64, er
 		arg.EveryRepo,
 		arg.Repos,
 		arg.Origin,
+		arg.IDPrefix,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -119,6 +123,7 @@ WHERE state IN ('working', 'waiting', 'pr_ready')
     OR (state = 'working' AND 'queued' IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB)))))
   AND (CAST($3 AS BIGINT) = 1 OR repo IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB))))
   AND (CAST($5 AS TEXT) = '' OR origin = $5)
+  AND (CAST($6 AS TEXT) = '' OR starts_with(id, CAST($6 AS TEXT)))
 ORDER BY created_at ASC, id ASC
 `
 
@@ -131,6 +136,7 @@ func (q *Queries) ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) 
 		arg.EveryRepo,
 		arg.Repos,
 		arg.Origin,
+		arg.IDPrefix,
 	)
 	if err != nil {
 		return nil, err
@@ -385,7 +391,8 @@ WHERE state NOT IN ('working', 'waiting', 'pr_ready')
     OR (state = 'working' AND 'queued' IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB)))))
   AND (CAST($3 AS BIGINT) = 1 OR repo IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB))))
   AND (CAST($5 AS TEXT) = '' OR origin = $5)
-ORDER BY updated_at DESC, id DESC LIMIT CAST($6 AS BIGINT)
+  AND (CAST($6 AS TEXT) = '' OR starts_with(id, CAST($6 AS TEXT)))
+ORDER BY updated_at DESC, id DESC LIMIT CAST($7 AS BIGINT)
 `
 
 type ListFinishedJobsParams = sqlitedb.ListFinishedJobsParams
@@ -397,6 +404,7 @@ func (q *Queries) ListFinishedJobs(ctx context.Context, arg ListFinishedJobsPara
 		arg.EveryRepo,
 		arg.Repos,
 		arg.Origin,
+		arg.IDPrefix,
 		arg.PageLimit,
 	)
 	if err != nil {
@@ -767,7 +775,8 @@ WHERE (jsonb_array_length(CAST(CAST($1 AS TEXT) AS JSONB)) = 0
     OR (state = 'working' AND 'queued' IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB)))))
   AND (CAST($3 AS BIGINT) = 1 OR repo IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB))))
   AND (CAST($5 AS TEXT) = '' OR origin = $5)
-ORDER BY updated_at DESC, id DESC LIMIT CAST($7 AS BIGINT) OFFSET CAST($6 AS BIGINT)
+  AND (CAST($6 AS TEXT) = '' OR starts_with(id, CAST($6 AS TEXT)))
+ORDER BY updated_at DESC, id DESC LIMIT CAST($8 AS BIGINT) OFFSET CAST($7 AS BIGINT)
 `
 
 type ListJobsLastUpdatedParams = sqlitedb.ListJobsLastUpdatedParams
@@ -779,6 +788,7 @@ func (q *Queries) ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdat
 		arg.EveryRepo,
 		arg.Repos,
 		arg.Origin,
+		arg.IDPrefix,
 		arg.PageOffset,
 		arg.PageLimit,
 	)
@@ -952,7 +962,8 @@ WHERE (jsonb_array_length(CAST(CAST($1 AS TEXT) AS JSONB)) = 0
     OR (state = 'working' AND 'queued' IN (SELECT jsonb_array_elements_text(CAST(CAST($1 AS TEXT) AS JSONB))) AND id NOT IN (SELECT jsonb_array_elements_text(CAST(CAST($2 AS TEXT) AS JSONB)))))
   AND (CAST($3 AS BIGINT) = 1 OR repo IN (SELECT jsonb_array_elements_text(CAST(CAST($4 AS TEXT) AS JSONB))))
   AND (CAST($5 AS TEXT) = '' OR origin = $5)
-ORDER BY created_at DESC, id DESC LIMIT CAST($7 AS BIGINT) OFFSET CAST($6 AS BIGINT)
+  AND (CAST($6 AS TEXT) = '' OR starts_with(id, CAST($6 AS TEXT)))
+ORDER BY created_at DESC, id DESC LIMIT CAST($8 AS BIGINT) OFFSET CAST($7 AS BIGINT)
 `
 
 type ListJobsNewestCreatedParams = sqlitedb.ListJobsNewestCreatedParams
@@ -964,6 +975,7 @@ func (q *Queries) ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestC
 		arg.EveryRepo,
 		arg.Repos,
 		arg.Origin,
+		arg.IDPrefix,
 		arg.PageOffset,
 		arg.PageLimit,
 	)

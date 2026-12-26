@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/LeonBerner/tsune/internal/forge"
@@ -12,7 +13,7 @@ import (
 
 const maxReadQuestions = 8
 
-// Readable leaves out a repository whose forge gives no answer.
+// Readable leaves out a repository whose forge gives no answer. It is incomplete if the forge can answer later.
 func (c *Checker) Readable(ctx context.Context, reader jobs.ActsFor, repos []string) (jobs.Repos, error) {
 	person, every, err := c.reader(ctx, reader)
 	if err != nil {
@@ -21,11 +22,11 @@ func (c *Checker) Readable(ctx context.Context, reader jobs.ActsFor, repos []str
 	if every {
 		return jobs.EveryRepo(), nil
 	}
-	return jobs.OnlyRepos(c.readBy(ctx, person, repos)...), nil
+	return c.readBy(ctx, person, repos), nil
 }
 
-func (c *Checker) readBy(ctx context.Context, person Person, repos []string) []string {
-	may := make([]bool, len(repos))
+func (c *Checker) readBy(ctx context.Context, person Person, repos []string) jobs.Repos {
+	may, silent := make([]bool, len(repos)), make([]bool, len(repos))
 	var wait sync.WaitGroup
 	places := make(chan struct{}, maxReadQuestions)
 	for i, repo := range repos {
@@ -34,17 +35,21 @@ func (c *Checker) readBy(ctx context.Context, person Person, repos []string) []s
 			defer func() { <-places }()
 			var err error
 			if may[i], err = c.reads(ctx, person, repo); err != nil {
-				may[i] = false
+				may[i], silent[i] = false, canPass(err)
 				c.unread(repo, err)
 			}
 		})
 	}
 	wait.Wait()
-	var readable []string
+	var names []string
 	for i, repo := range repos {
 		if may[i] {
-			readable = append(readable, repo)
+			names = append(names, repo)
 		}
+	}
+	readable := jobs.OnlyRepos(names...)
+	if slices.Contains(silent, true) {
+		return readable.AsIncomplete()
 	}
 	return readable
 }
@@ -84,7 +89,7 @@ func (c *Checker) ReadFor(ctx context.Context, actsFor jobs.ActsFor, repos []str
 	case person.Admin:
 		return repos, nil
 	}
-	return c.readBy(ctx, person, repos), nil
+	return c.readBy(ctx, person, repos).Names(), nil
 }
 
 // MayRead is Readable for one repository, except that no answer is an error.
@@ -162,7 +167,7 @@ func (c *Checker) reader(ctx context.Context, reader jobs.ActsFor) (Person, bool
 func (c *Checker) reads(ctx context.Context, person Person, repo string) (bool, error) {
 	ref, err := forge.ParseRepo(repo)
 	if err != nil {
-		return false, err
+		return false, forge.Classify(forge.Permanent, err)
 	}
 	account := person.Accounts[ref.Host]
 	if account.ID == "" {
@@ -173,6 +178,10 @@ func (c *Checker) reads(ctx context.Context, person Person, repo string) (bool, 
 		return false, err
 	}
 	return host.Reads(ctx, ref, account)
+}
+
+func canPass(err error) bool {
+	return !forge.IsPermanent(err) && !errors.Is(err, forge.ErrNoForge)
 }
 
 func (c *Checker) unread(repo string, err error) {

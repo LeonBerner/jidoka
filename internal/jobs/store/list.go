@@ -21,6 +21,7 @@ type match struct {
 	everyRepo int64
 	repos     string
 	origin    string
+	idPrefix  string
 }
 
 func newMatch(filter record.JobFilter, readable jobs.Repos, running map[string]bool) match {
@@ -36,6 +37,7 @@ func newMatch(filter record.JobFilter, readable jobs.Repos, running map[string]b
 		everyRepo: flag(repos.Every()),
 		repos:     names(repos.Names()),
 		origin:    filter.Source,
+		idPrefix:  string(filter.IDPrefix),
 	}
 }
 
@@ -107,7 +109,7 @@ func (s *Store) ListJobsPage(ctx context.Context, filter record.JobFilter, reada
 			return err
 		}
 		m := newMatch(filter, readable, running)
-		total, err := tx.CountJobs(ctx, sqlitedb.CountJobsParams{States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin})
+		total, err := tx.CountJobs(ctx, sqlitedb.CountJobsParams{States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, IDPrefix: m.idPrefix})
 		if err != nil {
 			return err
 		}
@@ -115,11 +117,11 @@ func (s *Store) ListJobsPage(ctx context.Context, filter record.JobFilter, reada
 		var rows []jobRow
 		if filter.Sort == "updated" {
 			rows, err = tx.ListJobsLastUpdated(ctx, sqlitedb.ListJobsLastUpdatedParams{
-				States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, PageLimit: int64(limit), PageOffset: int64(offset),
+				States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, IDPrefix: m.idPrefix, PageLimit: int64(limit), PageOffset: int64(offset),
 			})
 		} else {
 			rows, err = tx.ListJobsNewestCreated(ctx, sqlitedb.ListJobsNewestCreatedParams{
-				States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, PageLimit: int64(limit), PageOffset: int64(offset),
+				States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, IDPrefix: m.idPrefix, PageLimit: int64(limit), PageOffset: int64(offset),
 			})
 		}
 		found, err := toJobs(rows, err)
@@ -165,17 +167,17 @@ func (s *Store) ListBoardJobs(ctx context.Context, filter record.JobFilter, read
 			return err
 		}
 		m := newMatch(filter, readable, running)
-		active, err := toJobs(tx.ListActiveJobs(ctx, sqlitedb.ListActiveJobsParams{States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin}))
+		active, err := toJobs(tx.ListActiveJobs(ctx, sqlitedb.ListActiveJobsParams{States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, IDPrefix: m.idPrefix}))
 		if err != nil {
 			return err
 		}
 
-		doneTotal, err := tx.CountFinishedJobs(ctx, sqlitedb.CountFinishedJobsParams{States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin})
+		doneTotal, err := tx.CountFinishedJobs(ctx, sqlitedb.CountFinishedJobsParams{States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, IDPrefix: m.idPrefix})
 		if err != nil {
 			return err
 		}
 		done, err := toJobs(tx.ListFinishedJobs(ctx, sqlitedb.ListFinishedJobsParams{
-			States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, PageLimit: int64(doneLimit),
+			States: m.states, Running: m.running, EveryRepo: m.everyRepo, Repos: m.repos, Origin: m.origin, IDPrefix: m.idPrefix, PageLimit: int64(doneLimit),
 		}))
 		if err != nil {
 			return err

@@ -221,7 +221,7 @@ func findBlamedJobs(ctx context.Context, options *commandOptions, server serverF
 	if len(commits) == 0 {
 		return answer, nil
 	}
-	plane, err := dialControlPlane(ctx, options, server)
+	plane, err := dialControlPlane(ctx, options, server, anyRevision)
 	if err != nil {
 		return blameAnswer{}, err
 	}

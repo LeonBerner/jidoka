@@ -32,7 +32,7 @@ func newReloadCommand(options *commandOptions) *cobra.Command {
 }
 
 func runReload(ctx context.Context, options *commandOptions, server serverFlags, asJSON bool) error {
-	plane, err := dialControlPlane(ctx, options, server)
+	plane, err := dialControlPlane(ctx, options, server, anyRevision)
 	if err != nil {
 		return err
 	}

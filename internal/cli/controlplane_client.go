@@ -105,9 +105,12 @@ func (p controlPlane) failed(err error) error {
 	return &failure{kind: kindOfAnswer(code), err: errors.New(cmp.Or(answer.Message(), code.String())), fromServer: true}
 }
 
-func (p controlPlane) checkRevision(ctx context.Context) error {
-	client := tsunev1connect.NewServerServiceClient(&http.Client{Timeout: operatorCallTimeout}, p.url+"/api")
-	response, err := client.GetServer(ctx, connect.NewRequest(&tsunev1.GetServerRequest{}))
+// anyRevision is for a command that works with each server that this program accepts.
+const anyRevision int32 = 0
+
+func (p controlPlane) checkRevision(ctx context.Context, needs int32) error {
+	asking := tsunev1connect.NewServerServiceClient(&http.Client{Timeout: operatorCallTimeout}, p.url+"/api")
+	response, err := asking.GetServer(ctx, connect.NewRequest(&tsunev1.GetServerRequest{}))
 	if connect.CodeOf(err) == connect.CodeUnimplemented {
 		return &failure{kind: oldRevision, err: fmt.Errorf("the server at %s reports no API revision, but this client has revision %d, so update the server, or the URL is not that of a control plane", p.shown(), clientRevision.Revision)}
 	}
@@ -115,13 +118,15 @@ func (p controlPlane) checkRevision(ctx context.Context) error {
 		return p.failed(err)
 	}
 	server := revision.Side{Revision: response.Msg.ApiRevision, OldestAccepted: response.Msg.OldestClientRevision}
-	switch revision.Check(clientRevision, server) {
+	client := clientRevision
+	client.OldestAccepted = max(client.OldestAccepted, needs)
+	switch revision.Check(client, server) {
 	case revision.UpdateServer:
 		return &failure{kind: oldRevision, err: fmt.Errorf("the server at %s has API revision %d, but this client has revision %d and needs a server of revision %d or later, so update the server",
-			p.shown(), server.Revision, clientRevision.Revision, clientRevision.OldestAccepted)}
+			p.shown(), server.Revision, client.Revision, client.OldestAccepted)}
 	case revision.UpdateClient:
 		return &failure{kind: oldRevision, err: fmt.Errorf("the server at %s has API revision %d and needs a client of revision %d or later, but this client has revision %d, so update the client",
-			p.shown(), server.Revision, server.OldestAccepted, clientRevision.Revision)}
+			p.shown(), server.Revision, server.OldestAccepted, client.Revision)}
 	}
 	return nil
 }
@@ -139,7 +144,7 @@ func missingConfig(configPath string) error {
 	return nil
 }
 
-func dialControlPlane(ctx context.Context, options *commandOptions, flags serverFlags) (controlPlane, error) {
+func dialControlPlane(ctx context.Context, options *commandOptions, flags serverFlags, needs int32) (controlPlane, error) {
 	target := cmp.Or(strings.TrimSpace(flags.url), strings.TrimSpace(os.Getenv(urlEnv)))
 	token := cmp.Or(strings.TrimSpace(flags.token), strings.TrimSpace(os.Getenv(tokenEnv)))
 	var local string
@@ -169,7 +174,7 @@ func dialControlPlane(ctx context.Context, options *commandOptions, flags server
 			return controlPlane{}, &failure{kind: notAllowed, err: err}
 		}
 	}
-	return plane, plane.checkRevision(ctx)
+	return plane, plane.checkRevision(ctx, needs)
 }
 
 func tokenOfThisMachine(configPath, target, local string) (token, path string, err error) {

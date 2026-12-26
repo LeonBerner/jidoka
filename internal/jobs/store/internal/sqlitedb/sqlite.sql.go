@@ -19,6 +19,7 @@ WHERE state NOT IN ('working', 'waiting', 'pr_ready')
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))))
   AND (CAST(?3 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
   AND (CAST(?5 AS TEXT) = '' OR origin = ?5)
+  AND (CAST(?6 AS TEXT) = '' OR substr(id, 1, length(CAST(?6 AS TEXT))) = CAST(?6 AS TEXT))
 `
 
 type CountFinishedJobsParams struct {
@@ -27,6 +28,7 @@ type CountFinishedJobsParams struct {
 	EveryRepo int64
 	Repos     string
 	Origin    string
+	IDPrefix  string
 }
 
 func (q *Queries) CountFinishedJobs(ctx context.Context, arg CountFinishedJobsParams) (int64, error) {
@@ -36,6 +38,7 @@ func (q *Queries) CountFinishedJobs(ctx context.Context, arg CountFinishedJobsPa
 		arg.EveryRepo,
 		arg.Repos,
 		arg.Origin,
+		arg.IDPrefix,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -50,6 +53,7 @@ WHERE (json_array_length(CAST(?1 AS TEXT)) = 0
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))))
   AND (CAST(?3 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
   AND (CAST(?5 AS TEXT) = '' OR origin = ?5)
+  AND (CAST(?6 AS TEXT) = '' OR substr(id, 1, length(CAST(?6 AS TEXT))) = CAST(?6 AS TEXT))
 `
 
 type CountJobsParams struct {
@@ -58,13 +62,14 @@ type CountJobsParams struct {
 	EveryRepo int64
 	Repos     string
 	Origin    string
+	IDPrefix  string
 }
 
 // The jobs a filter matches. The states are a JSON array of names, which may include running
 // and queued, the working jobs that do and do not have a run running. An empty array matches
 // every state. The running jobs are a JSON array of IDs. The repos are a JSON array, which
-// counts unless every_repo is 1. An empty origin matches all.
-// The next four statements filter the same way.
+// counts unless every_repo is 1. An empty origin and an empty id_prefix match all.
+// The next five statements filter the same way.
 func (q *Queries) CountJobs(ctx context.Context, arg CountJobsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countJobs,
 		arg.States,
@@ -72,6 +77,7 @@ func (q *Queries) CountJobs(ctx context.Context, arg CountJobsParams) (int64, er
 		arg.EveryRepo,
 		arg.Repos,
 		arg.Origin,
+		arg.IDPrefix,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -138,6 +144,7 @@ WHERE state IN ('working', 'waiting', 'pr_ready')
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))))
   AND (CAST(?3 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
   AND (CAST(?5 AS TEXT) = '' OR origin = ?5)
+  AND (CAST(?6 AS TEXT) = '' OR substr(id, 1, length(CAST(?6 AS TEXT))) = CAST(?6 AS TEXT))
 ORDER BY created_at ASC, id ASC
 `
 
@@ -147,6 +154,7 @@ type ListActiveJobsParams struct {
 	EveryRepo int64
 	Repos     string
 	Origin    string
+	IDPrefix  string
 }
 
 func (q *Queries) ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) ([]Job, error) {
@@ -156,6 +164,7 @@ func (q *Queries) ListActiveJobs(ctx context.Context, arg ListActiveJobsParams) 
 		arg.EveryRepo,
 		arg.Repos,
 		arg.Origin,
+		arg.IDPrefix,
 	)
 	if err != nil {
 		return nil, err
@@ -413,7 +422,8 @@ WHERE state NOT IN ('working', 'waiting', 'pr_ready')
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))))
   AND (CAST(?3 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
   AND (CAST(?5 AS TEXT) = '' OR origin = ?5)
-ORDER BY updated_at DESC, id DESC LIMIT CAST(?6 AS BIGINT)
+  AND (CAST(?6 AS TEXT) = '' OR substr(id, 1, length(CAST(?6 AS TEXT))) = CAST(?6 AS TEXT))
+ORDER BY updated_at DESC, id DESC LIMIT CAST(?7 AS BIGINT)
 `
 
 type ListFinishedJobsParams struct {
@@ -422,6 +432,7 @@ type ListFinishedJobsParams struct {
 	EveryRepo int64
 	Repos     string
 	Origin    string
+	IDPrefix  string
 	PageLimit int64
 }
 
@@ -432,6 +443,7 @@ func (q *Queries) ListFinishedJobs(ctx context.Context, arg ListFinishedJobsPara
 		arg.EveryRepo,
 		arg.Repos,
 		arg.Origin,
+		arg.IDPrefix,
 		arg.PageLimit,
 	)
 	if err != nil {
@@ -840,7 +852,8 @@ WHERE (json_array_length(CAST(?1 AS TEXT)) = 0
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))))
   AND (CAST(?3 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
   AND (CAST(?5 AS TEXT) = '' OR origin = ?5)
-ORDER BY updated_at DESC, id DESC LIMIT CAST(?7 AS BIGINT) OFFSET CAST(?6 AS BIGINT)
+  AND (CAST(?6 AS TEXT) = '' OR substr(id, 1, length(CAST(?6 AS TEXT))) = CAST(?6 AS TEXT))
+ORDER BY updated_at DESC, id DESC LIMIT CAST(?8 AS BIGINT) OFFSET CAST(?7 AS BIGINT)
 `
 
 type ListJobsLastUpdatedParams struct {
@@ -849,6 +862,7 @@ type ListJobsLastUpdatedParams struct {
 	EveryRepo  int64
 	Repos      string
 	Origin     string
+	IDPrefix   string
 	PageOffset int64
 	PageLimit  int64
 }
@@ -860,6 +874,7 @@ func (q *Queries) ListJobsLastUpdated(ctx context.Context, arg ListJobsLastUpdat
 		arg.EveryRepo,
 		arg.Repos,
 		arg.Origin,
+		arg.IDPrefix,
 		arg.PageOffset,
 		arg.PageLimit,
 	)
@@ -1060,7 +1075,8 @@ WHERE (json_array_length(CAST(?1 AS TEXT)) = 0
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(?1 AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(?2 AS TEXT)))))
   AND (CAST(?3 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
   AND (CAST(?5 AS TEXT) = '' OR origin = ?5)
-ORDER BY created_at DESC, id DESC LIMIT CAST(?7 AS BIGINT) OFFSET CAST(?6 AS BIGINT)
+  AND (CAST(?6 AS TEXT) = '' OR substr(id, 1, length(CAST(?6 AS TEXT))) = CAST(?6 AS TEXT))
+ORDER BY created_at DESC, id DESC LIMIT CAST(?8 AS BIGINT) OFFSET CAST(?7 AS BIGINT)
 `
 
 type ListJobsNewestCreatedParams struct {
@@ -1069,6 +1085,7 @@ type ListJobsNewestCreatedParams struct {
 	EveryRepo  int64
 	Repos      string
 	Origin     string
+	IDPrefix   string
 	PageOffset int64
 	PageLimit  int64
 }
@@ -1080,6 +1097,7 @@ func (q *Queries) ListJobsNewestCreated(ctx context.Context, arg ListJobsNewestC
 		arg.EveryRepo,
 		arg.Repos,
 		arg.Origin,
+		arg.IDPrefix,
 		arg.PageOffset,
 		arg.PageLimit,
 	)

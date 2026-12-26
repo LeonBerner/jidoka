@@ -58,7 +58,7 @@ type Job struct {
 	jobs.Job
 }
 
-func (t Job) Branch() string { return "tsune/" + t.ID }
+func (t Job) Branch() string { return jobs.BranchOf(t.ID) }
 
 // StartedFrom is how a job was started, as it reads after who started it.
 func (j Job) StartedFrom() string {

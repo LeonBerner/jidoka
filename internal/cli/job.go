@@ -1,22 +1,29 @@
 package cli
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"slices"
+	"strings"
 
+	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
 
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
-var statesOfEndedGroup map[tsunev1.JobGroup][]tsunev1.JobState
+const (
+	revisionWithGroups   int32 = 4
+	revisionWithIDPrefix int32 = 7
 
-func groupWord(tsunev1.JobGroup) string { return "" }
+	maxListedMatches = 20
+	matchTitleWidth  = 36
+)
 
-func notWritten(*cobra.Command, []string) error {
-	kind := failed
-	kind.name, kind.exitCode = "not_written", 99
-	return &failure{kind: kind, err: errors.New("this command is not written yet")}
-}
+const jobNameHelp = "Name the job by its ID, by the start of its ID with at least 4 characters after \"j_\", or by its branch."
 
 func newJobCommand(options *commandOptions) *cobra.Command {
 	group := newGroup("job", "Look at jobs", "Look at the jobs of a control plane.")
@@ -24,58 +31,80 @@ func newJobCommand(options *commandOptions) *cobra.Command {
 	return group
 }
 
-func newJobListCommand(_ *commandOptions) *cobra.Command {
-	var server serverFlags
-	var asJSON, all bool
-	var repository, source string
-	var groups, states []string
-	var limit, offset int
-	command := &cobra.Command{
-		Use:   "list",
-		Short: "List jobs",
-		Args:  cobra.NoArgs,
-		RunE:  notWritten,
-	}
-	command.Flags().StringVar(&repository, "repo", "", "only jobs of this repository, as owner/name")
-	command.Flags().StringVar(&source, "source", "", "only jobs from this source, such as web, api or schedule")
-	command.Flags().StringArrayVar(&groups, "group", nil, "only jobs of this group: needs-person, failed, working or ended. Can be repeated")
-	command.Flags().StringArrayVar(&states, "state", nil, "only jobs in this state. Can be repeated")
-	command.Flags().BoolVar(&all, "all", false, "list each job, also each one that failed or ended")
-	command.Flags().IntVar(&limit, "limit", 50, "the most jobs to list, from 1 to 200")
-	command.Flags().IntVar(&offset, "offset", 0, "how many jobs to skip")
-	addJSONFlag(command, &asJSON)
-	server.add(command, "API token that can read")
-	return command
+func groupWord(group tsunev1.JobGroup) string {
+	return strings.ReplaceAll(enumWord(group, "JOB_GROUP_"), "_", "-")
 }
 
-func newJobShowCommand(_ *commandOptions) *cobra.Command {
-	var server serverFlags
-	var asJSON bool
-	command := &cobra.Command{
-		Use:   "show <job>",
-		Short: "Show one job, and what you can do next",
-		Args:  cobra.ExactArgs(1),
-		RunE:  notWritten,
+func stateWord(state tsunev1.JobState) string { return enumWord(state, "JOB_STATE_") }
+
+func oneJob(command *cobra.Command, args []string) error {
+	if len(args) != 1 {
+		return wrongUse(fmt.Errorf("name one job: tsune job %s <job>", command.Name()))
 	}
-	addJSONFlag(command, &asJSON)
-	server.add(command, "API token that can read")
-	return command
+	return nil
 }
 
-func newJobLogCommand(_ *commandOptions) *cobra.Command {
-	var server serverFlags
-	var asJSON, raw bool
-	var run, step string
-	command := &cobra.Command{
-		Use:   "log <job>",
-		Short: "Print the output of a run",
-		Args:  cobra.ExactArgs(1),
-		RunE:  notWritten,
+func hintFlags(options *commandOptions, server serverFlags) string {
+	flags := configFlag(options.configPath)
+	if server.url != "" {
+		flags += " --url " + shellWord(withoutPassword(server.url))
 	}
-	command.Flags().StringVar(&run, "run", "", "the run to read (default: the last run of the job)")
-	command.Flags().StringVar(&step, "step", "", "only the output of this step")
-	command.Flags().BoolVar(&raw, "raw", false, "print the exact bytes, also those that control a terminal")
-	addJSONFlag(command, &asJSON)
-	server.add(command, "API token that can read")
-	return command
+	return flags
+}
+
+type foundJob struct {
+	id    string
+	flags string
+	plane controlPlane
+	page  *tsunev1.GetJobResponse
+}
+
+func findJob(ctx context.Context, options *commandOptions, server serverFlags, name string) (foundJob, error) {
+	prefix, err := jobs.IDPrefixOf(name)
+	if err != nil {
+		return foundJob{}, wrongUse(fmt.Errorf("%q does not name a job. Give the ID of the job, the start of the ID with at least 4 characters after \"j_\", or the branch", name))
+	}
+	plane, err := dialControlPlane(ctx, options, server, revisionWithIDPrefix)
+	if err != nil {
+		return foundJob{}, err
+	}
+	client := newClient(plane, operatorCallTimeout, tsunev1connect.NewJobServiceClient)
+	id, flags := string(prefix), hintFlags(options, server)
+	if !prefix.IsWhole() {
+		if id, err = onlyMatch(ctx, client, prefix, flags); err != nil {
+			return foundJob{}, err
+		}
+	}
+	response, err := client.GetJob(ctx, connect.NewRequest(&tsunev1.GetJobRequest{JobId: id}))
+	if err != nil {
+		return foundJob{}, err
+	}
+	return foundJob{id: id, flags: flags, plane: plane, page: response.Msg}, nil
+}
+
+func onlyMatch(ctx context.Context, client tsunev1connect.JobServiceClient, prefix jobs.IDPrefix, flags string) (string, error) {
+	response, err := client.ListJobs(ctx, connect.NewRequest(&tsunev1.ListJobsRequest{IdPrefix: string(prefix), Limit: maxListedMatches}))
+	if err != nil {
+		return "", err
+	}
+	matches := slices.DeleteFunc(response.Msg.Jobs, func(job *tsunev1.Job) bool {
+		id, err := jobs.ParseIDPrefix(job.Id)
+		return err != nil || !id.IsWhole() || !prefix.Matches(job.Id)
+	})
+	switch len(matches) {
+	case 0:
+		return "", &failure{kind: notFound, err: fmt.Errorf("found no job with an ID that starts with %s. To see the jobs, use tsune job list%s", prefix, flags)}
+	case 1:
+		return matches[0].Id, nil
+	}
+	total := max(int(response.Msg.Total), len(matches))
+	var said strings.Builder
+	fmt.Fprintf(&said, "%d jobs have an ID that starts with %s. Give more of the ID:", total, prefix)
+	for _, job := range matches {
+		fmt.Fprintf(&said, "\n  %s  %s", job.Id, cutTo(matchTitleWidth, oneLine(job.Title)))
+	}
+	if more := total - len(matches); more > 0 {
+		fmt.Fprintf(&said, "\n  and %d more", more)
+	}
+	return "", wrongUse(errors.New(said.String()))
 }
