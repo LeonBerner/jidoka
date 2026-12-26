@@ -142,7 +142,7 @@ func temporaryFor(path string) string {
 
 func installToken(ctx context.Context, people *identity.Store, path, temporary, flag string, issue issueToken) (name string, err error) {
 	made := false
-	err = writeToken(path, temporary, func() (secret string, err error) {
+	err = writePrivateFile(path, temporary, func() (secret string, err error) {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
@@ -165,7 +165,7 @@ func installToken(ctx context.Context, people *identity.Store, path, temporary, 
 	return "", err
 }
 
-func writeToken(path, temporary string, issue func() (secret string, err error)) error {
+func writePrivateFile(path, temporary string, content func() (string, error)) error {
 	// The file opens first, so a folder that refuses it ends no old token and leaves no new one that nobody can read.
 	file, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
@@ -173,11 +173,11 @@ func writeToken(path, temporary string, issue func() (secret string, err error))
 	}
 	defer os.Remove(temporary)
 	defer file.Close()
-	secret, err := issue()
+	line, err := content()
 	if err != nil {
-		return fmt.Errorf("make the token of %s: %w", path, err)
+		return fmt.Errorf("make the content of %s: %w", path, err)
 	}
-	if _, err := file.WriteString(secret + "\n"); err != nil {
+	if _, err := file.WriteString(line + "\n"); err != nil {
 		return err
 	}
 	if err := errors.Join(file.Sync(), file.Close()); err != nil {

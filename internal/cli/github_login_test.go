@@ -4,7 +4,9 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -93,4 +95,32 @@ func TestARunnerOnItsOwnNeverUsesTheLogin(t *testing.T) {
 		t.Errorf("code = %d, output = %q", code, output)
 	}
 	wantLoginUnused(t, github)
+}
+
+type fileOf struct {
+	os.FileInfo
+	mode os.FileMode
+	uid  int
+}
+
+func (f fileOf) Mode() os.FileMode { return f.mode }
+func (f fileOf) Sys() any          { return &syscall.Stat_t{Uid: uint32(f.uid)} }
+
+func TestAFileOfAnotherUserIsOneThatOthersCanWrite(t *testing.T) {
+	me := os.Geteuid()
+	for _, c := range []struct {
+		name string
+		file fileOf
+		want bool
+	}{
+		{"mine and closed", fileOf{mode: 0o600, uid: me}, false},
+		{"mine and readable", fileOf{mode: 0o644, uid: me}, false},
+		{"mine and open to the group", fileOf{mode: 0o620, uid: me}, true},
+		{"mine and open to all", fileOf{mode: 0o602, uid: me}, true},
+		{"closed, of another user", fileOf{mode: 0o600, uid: me + 1}, true},
+	} {
+		if got := othersCanWrite(c.file); got != c.want {
+			t.Errorf("%s: othersCanWrite = %v, want %v", c.name, got, c.want)
+		}
+	}
 }

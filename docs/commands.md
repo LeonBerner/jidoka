@@ -64,6 +64,7 @@ The [step reference](step-reference.md) has the commands that run inside a step.
 | Flag | What it does |
 | --- | --- |
 | `--commands-token-file <file>` | With PostgreSQL, names [the file for the token of the commands](people.md#a-token-file-with-postgresql) |
+| `--gh-login=yes` or `no` | Says if the control plane can use [the login of the GitHub CLI](credentials.md#the-login-of-the-github-cli). Tsune keeps the answer for the next start |
 | `--role` | Runs [one part of the control plane](adr/0016-control-plane-roles.md). It needs PostgreSQL |
 
 ## Look at jobs

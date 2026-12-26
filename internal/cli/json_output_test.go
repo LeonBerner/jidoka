@@ -16,6 +16,7 @@ import (
 
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/terminaltest"
 )
 
 func TestJSONIsOneObjectWithTheFieldsOfTheAPI(t *testing.T) {
@@ -71,7 +72,7 @@ func TestATerminalAndAPipeGetTheSameAnswer(t *testing.T) {
 	call := commandCases(t)["reload"]
 	server := serveAnswers(t, call.answers, refuseWith(connect.CodeUnimplemented, "no such method"))
 	for _, form := range textAndJSON {
-		screen, terminal := openTerminal(t)
+		screen, terminal := terminaltest.Open(t)
 		// Fd makes the file block, and on macOS a file that does not block loses its output at the close.
 		terminal.Fd()
 		read := make(chan string)

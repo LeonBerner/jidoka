@@ -111,7 +111,7 @@ func checkState(state string) (hidden bool, err error) {
 	foreign := false
 	for _, entry := range entries {
 		switch entry.Name() {
-		case runnerTokenFile, commandsTokenFile, controlPlaneStateFile:
+		case runnerTokenFile, commandsTokenFile, controlPlaneStateFile, loginAnswerFile:
 			return false, nil
 		case gitignoreFile, ".DS_Store", "lost+found":
 		default:

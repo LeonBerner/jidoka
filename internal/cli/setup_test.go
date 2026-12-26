@@ -12,12 +12,12 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/terminaltest"
 )
 
 const (
@@ -642,19 +642,9 @@ func TestAnUnknownSetupCommandIsRefusedAndTheFactoryCommandIsGone(t *testing.T) 
 	}
 }
 
-func openTerminalAt(t *testing.T, path string) *os.File {
-	t.Helper()
-	terminal, err := os.OpenFile(path, os.O_RDWR|syscall.O_NOCTTY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = terminal.Close() })
-	return terminal
-}
-
 func setupOnTerminal(t *testing.T, args ...string) (exitCode int, seen string) {
 	t.Helper()
-	screen, terminal := openTerminal(t)
+	screen, terminal := terminaltest.Open(t)
 	read := make(chan string)
 	go func() {
 		// Linux ends the read with EIO when the other side closes.

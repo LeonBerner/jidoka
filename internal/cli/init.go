@@ -345,7 +345,7 @@ func installRunnerToken(ctx context.Context, directory string, output, stderr io
 	}
 	defer db.Close()
 	store := identityOn(db)
-	err = writeToken(runnerConfig.TokenFile, temporaryFor(runnerConfig.TokenFile), func() (string, error) {
+	err = writePrivateFile(runnerConfig.TokenFile, temporaryFor(runnerConfig.TokenFile), func() (string, error) {
 		token, err := store.CreateToken(ctx, localRunnerName, identity.RoleRunner)
 		if !errors.Is(err, identity.ErrTokenExists) && !errors.Is(err, identity.ErrTokenNameUsed) {
 			return token, err
