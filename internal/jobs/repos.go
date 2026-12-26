@@ -13,6 +13,8 @@ func EveryRepo() Repos { return Repos{every: true} }
 
 func OnlyRepos(names ...string) Repos { return Repos{names: names} }
 
+func (r Repos) Incomplete() bool { return false }
+
 func (r Repos) Every() bool { return r.every }
 
 func (r Repos) Names() []string { return slices.Clone(r.names) }

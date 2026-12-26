@@ -524,6 +524,11 @@ message ListJobsRequest {
   // done_limit is how many ended jobs the board view shows. It is from 1 to
   // 200, and 20 when it is 0.
   int32 done_limit = 8;
+  // id_prefix keeps the jobs whose ID starts with it: "j_" and at least 4
+  // characters from 0-9 and a-f. The list leaves out a repository while its
+  // forge does not answer. So with id_prefix, the call fails with UNAVAILABLE
+  // when it finds no job and a forge does not answer.
+  string id_prefix = 9;
 }
 
 // ListJobsResponse is the jobs matching a request, with what the filters can

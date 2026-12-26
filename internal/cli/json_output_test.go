@@ -27,6 +27,10 @@ func TestJSONIsOneObjectWithTheFieldsOfTheAPI(t *testing.T) {
 			if got.code != 0 || got.stderr != "" {
 				t.Fatalf("exit code = %d, stderr = %q; want 0 and nothing", got.code, got.stderr)
 			}
+			if log, ok := call.answers[tsunev1connect.RunServiceListRunEventsProcedure].(*tsunev1.ListRunEventsResponse); ok {
+				requireLines(t, got.stdout, log.Events...)
+				return
+			}
 			requireJSONLayout(t, got.stdout)
 			if call.message != nil {
 				requireMessage(t, got.stdout, call.message)

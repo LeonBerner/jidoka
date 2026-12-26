@@ -1290,7 +1290,12 @@ type ListJobsRequest struct {
 	Offset int32 `protobuf:"varint,7,opt,name=offset,proto3" json:"offset,omitempty"`
 	// done_limit is how many ended jobs the board view shows. It is from 1 to
 	// 200, and 20 when it is 0.
-	DoneLimit     int32 `protobuf:"varint,8,opt,name=done_limit,json=doneLimit,proto3" json:"done_limit,omitempty"`
+	DoneLimit int32 `protobuf:"varint,8,opt,name=done_limit,json=doneLimit,proto3" json:"done_limit,omitempty"`
+	// id_prefix keeps the jobs whose ID starts with it: "j_" and at least 4
+	// characters from 0-9 and a-f. The list leaves out a repository while its
+	// forge does not answer. So with id_prefix, the call fails with UNAVAILABLE
+	// when it finds no job and a forge does not answer.
+	IdPrefix      string `protobuf:"bytes,9,opt,name=id_prefix,json=idPrefix,proto3" json:"id_prefix,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1379,6 +1384,13 @@ func (x *ListJobsRequest) GetDoneLimit() int32 {
 		return x.DoneLimit
 	}
 	return 0
+}
+
+func (x *ListJobsRequest) GetIdPrefix() string {
+	if x != nil {
+		return x.IdPrefix
+	}
+	return ""
 }
 
 // ListJobsResponse is the jobs matching a request, with what the filters can
@@ -6791,7 +6803,7 @@ const file_tsune_v1_jobs_proto_rawDesc = "" +
 	"\aoptions\x18\b \x01(\v2\x16.tsune.v1.AgentOptionsR\aoptionsJ\x04\b\x04\x10\x05J\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bR\aharnessR\x05modelR\x06effortR\aadvisor\"L\n" +
 	"\x0fForkJobResponse\x12\x1f\n" +
 	"\x03job\x18\x01 \x01(\v2\r.tsune.v1.JobR\x03job\x12\x18\n" +
-	"\acreated\x18\x02 \x01(\bR\acreated\"\x94\x02\n" +
+	"\acreated\x18\x02 \x01(\bR\acreated\"\xb1\x02\n" +
 	"\x0fListJobsRequest\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
@@ -6803,7 +6815,8 @@ const file_tsune_v1_jobs_proto_rawDesc = "" +
 	"\x05limit\x18\x06 \x01(\x05R\x05limit\x12\x16\n" +
 	"\x06offset\x18\a \x01(\x05R\x06offset\x12\x1d\n" +
 	"\n" +
-	"done_limit\x18\b \x01(\x05R\tdoneLimit\"\xc1\x02\n" +
+	"done_limit\x18\b \x01(\x05R\tdoneLimit\x12\x1b\n" +
+	"\tid_prefix\x18\t \x01(\tR\bidPrefix\"\xc1\x02\n" +
 	"\x10ListJobsResponse\x12!\n" +
 	"\x04jobs\x18\x01 \x03(\v2\r.tsune.v1.JobR\x04jobs\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x14\n" +

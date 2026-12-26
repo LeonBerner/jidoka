@@ -297,3 +297,19 @@ func TestTheCommandsPageHasEachCommandOfAPerson(t *testing.T) {
 		}
 	}
 }
+
+var flagInUsage = regexp.MustCompile(`(?m)^ +(--[a-z]+)`)
+
+func TestTheCommandsPageHasEachFlagOfTheJobCommands(t *testing.T) {
+	page := readCommandsPage(t)
+	visibleCommands(rootForTests(), func(path string, command *cobra.Command) {
+		if !strings.HasPrefix(path, "job ") {
+			return
+		}
+		for _, flag := range flagInUsage.FindAllStringSubmatch(command.Flags().FlagUsages(), -1) {
+			if !strings.Contains(page, "`"+flag[1]) {
+				t.Errorf("docs/commands.md does not have the flag %s of tsune %s", flag[1], path)
+			}
+		}
+	})
+}
