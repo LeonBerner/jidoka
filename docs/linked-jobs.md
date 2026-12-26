@@ -137,14 +137,15 @@ no label.
 
 ### Keep other jobs off a deploy runner
 
-Use a machine of its own for the deploy runner. On a shared machine, a step of another runner can read the
-deploy credentials. Only [the sandbox](sandbox.md) or another OS user for the steps of that runner
-prevents this.
+Use a machine of its own for the deploy runner. On a shared machine, a step of another local runner can
+read the deploy credentials. Only [the sandbox](sandbox.md) or another OS user for the steps of that runner
+prevents this. With the sandbox, keep the credentials in your home directory, because
+[a step can read some other paths](sandbox.md#what-a-sandboxed-step-can-read).
 
 Then every pipeline except the deploy needs a label that the deploy runner does not have, such as `work`.
 The built-in `default` pipeline names no label, so it needs one too.
 
-1. If the deploy runner runs already, wait for the end of its run, then stop it.
+1. If the deploy runner runs already, wait for the end of its runs, then stop it.
 2. Give each of your other runners the label `work`. A runner that is registered already gets a new label
    only after [an admin removes it or regenerates its token](runners.md#labels-and-isolation).
    Without a runner that has the label, the jobs of the next steps wait in the queue.
