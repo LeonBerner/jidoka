@@ -1,10 +1,10 @@
 # The toolchain that builds and checks Tsune. Each version matches .tool-versions, and
 # scripts/test_toolchain.py fails when they differ.
 
-FROM node:22.23.4-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d AS node
+FROM node:22.24.0-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS node
 
 # Bookworm's Git 2.39 predates hooks set in config, which the runner's workspace tests plant.
-FROM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS git
+FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS git
 ARG GIT_VERSION=2.56.1
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN apt-get update \
@@ -17,7 +17,7 @@ RUN apt-get update \
     && tar -xJf "git-${GIT_VERSION}.tar.xz" \
     && make -C "git-${GIT_VERSION}" -j"$(nproc)" prefix=/usr/local NO_OPENSSL=1 NO_RUST=1 NO_TCLTK=1 NO_GETTEXT=1 NO_PYTHON=1 DESTDIR=/out install
 
-FROM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff
+FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e
 ARG TARGETARCH
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
