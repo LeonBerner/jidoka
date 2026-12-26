@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 func checkProjects(projects map[string]factory.ProjectSettings, listed []string) (map[string]factory.ProjectSettings, error) {

@@ -2,14 +2,14 @@
   "description": "Work across repositories: a plan in the home waits at its gate with the jobs it would start, and the same plan after it started them, with their pull requests and checks.",
   "extends": "factory",
   "responses": {
-    "GET /api/jidoka.v1.JobService/GetJob": {
+    "GET /api/tsune.v1.JobService/GetJob": {
       "from": "factory"
     },
-    "GET /api/jidoka.v1.RunService/ListRunEvents": {
+    "GET /api/tsune.v1.RunService/ListRunEvents": {
       "from": "factory"
     },
-    "GET /api/jidoka.v1.JobService/GetGateChange {\"jobId\":\"j_plan_gate\"}": { "body": { "runId": "run_plan_gate" } },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_plan_gate\"}": {
+    "GET /api/tsune.v1.JobService/GetGateChange {\"jobId\":\"j_plan_gate\"}": { "body": { "runId": "run_plan_gate" } },
+    "GET /api/tsune.v1.JobService/GetJob {\"jobId\":\"j_plan_gate\"}": {
       "body": {
         "job": {
           "id": "j_plan_gate",
@@ -145,7 +145,7 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_plan\"}": {
+    "GET /api/tsune.v1.JobService/GetJob {\"jobId\":\"j_plan\"}": {
       "body": {
         "job": {
           "id": "j_plan",
@@ -395,12 +395,12 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_plan_gate_1\"}": {
+    "GET /api/tsune.v1.RunService/ListRunEvents {\"runId\":\"run_plan_gate_1\"}": {
       "body": {
         "events": []
       }
     },
-    "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_plan_1\"}": {
+    "GET /api/tsune.v1.RunService/ListRunEvents {\"runId\":\"run_plan_1\"}": {
       "body": {
         "events": []
       }

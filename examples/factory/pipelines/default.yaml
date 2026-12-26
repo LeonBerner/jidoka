@@ -24,7 +24,7 @@ steps:
   - name: implement
     agent: implement
 
-  # Runs the checks the repository declares in .jidoka/checks.yaml. When one
+  # Runs the checks the repository declares in .tsune/checks.yaml. When one
   # fails, agents/fix-checks.md gets its output and one round to fix it. A check
   # that still fails ends the job here, before anything is pushed. In a
   # repository without the file it runs nothing.
@@ -50,4 +50,4 @@ steps:
   # agent. It ends at once, so the runner never waits on CI.
   - name: merge
     timeout: 5m
-    run: jidoka merge --without-review --require-gate
+    run: tsune merge --without-review --require-gate

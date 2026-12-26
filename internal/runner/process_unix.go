@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // From root to any other user, the kernel clears every capability, so a step

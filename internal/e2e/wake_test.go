@@ -6,7 +6,7 @@ import (
 
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 
-	"github.com/LeonBerner/jidoka/internal/database/dsn"
+	"github.com/LeonBerner/tsune/internal/database/dsn"
 )
 
 func (s *system) wake(t *testing.T, jobID string) {
@@ -15,7 +15,7 @@ func (s *system) wake(t *testing.T, jobID string) {
 	if !dsn.IsPostgres(address) {
 		address = (&url.URL{Scheme: "sqlite", Path: address}).String()
 	}
-	client, err := dbos.NewContext(t.Context(), dbos.Config{AppName: "jidoka", ApplicationVersion: "1", DatabaseURL: address})
+	client, err := dbos.NewContext(t.Context(), dbos.Config{AppName: "tsune", ApplicationVersion: "1", DatabaseURL: address})
 	if err != nil {
 		t.Fatal(err)
 	}

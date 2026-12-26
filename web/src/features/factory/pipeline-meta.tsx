@@ -2,7 +2,7 @@ import { Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Code } from "@/components/ui/code";
 import { Description, DescriptionList } from "@/components/ui/description-list";
-import type { Pipeline, PipelineTrigger } from "@/gen/jidoka/v1/pipelines_pb";
+import type { Pipeline, PipelineTrigger } from "@/gen/tsune/v1/pipelines_pb";
 import { Section } from "@/components/section";
 import { pipelineInputs, type DeclaredInput } from "@/shared/new-job";
 import { sortedEntries } from "./factory";

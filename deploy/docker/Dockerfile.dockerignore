@@ -1,5 +1,5 @@
 .git
-.jidoka
+.tsune
 bin
 **/node_modules
 web/dist

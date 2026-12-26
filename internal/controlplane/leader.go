@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/tsune/internal/database"
 )
 
 const (
@@ -193,7 +193,7 @@ func (l leadership) run(ctx context.Context, drainCtx context.Context) {
 			remaining := stepDownAt.Sub(attemptStart)
 			if remaining <= 0 {
 				if l.log != nil {
-					fmt.Fprintf(l.log, "jidoka: leader lease %q reached safety margin without renewal, stepping down\n", cfg.leaseName)
+					fmt.Fprintf(l.log, "tsune: leader lease %q reached safety margin without renewal, stepping down\n", cfg.leaseName)
 				}
 				stopWorkers(0, nil)
 				continue
@@ -216,7 +216,7 @@ func (l leadership) run(ctx context.Context, drainCtx context.Context) {
 			leaseValidUntil = attemptStart.Add(cfg.ttl)
 			if !leading {
 				if l.log != nil {
-					fmt.Fprintf(l.log, "jidoka: acquired leader lease %q (%s)\n", cfg.leaseName, cfg.holderID)
+					fmt.Fprintf(l.log, "tsune: acquired leader lease %q (%s)\n", cfg.leaseName, cfg.holderID)
 				}
 				startWorkers()
 			}
@@ -224,14 +224,14 @@ func (l leadership) run(ctx context.Context, drainCtx context.Context) {
 		case err == nil && !acquired:
 			if leading {
 				if l.log != nil {
-					fmt.Fprintf(l.log, "jidoka: lost leader lease %q (%s), stepping down\n", cfg.leaseName, cfg.holderID)
+					fmt.Fprintf(l.log, "tsune: lost leader lease %q (%s), stepping down\n", cfg.leaseName, cfg.holderID)
 				}
 				stopWorkers(0, nil)
 			}
 			nextWait = cfg.acquireInterval
 		default:
 			if l.log != nil {
-				fmt.Fprintf(l.log, "jidoka: leader lease %q check failed: %v\n", cfg.leaseName, err)
+				fmt.Fprintf(l.log, "tsune: leader lease %q check failed: %v\n", cfg.leaseName, err)
 			}
 			nextWait = cfg.acquireInterval
 			if leading {
@@ -239,7 +239,7 @@ func (l leadership) run(ctx context.Context, drainCtx context.Context) {
 				now := l.now().UTC()
 				if !now.Before(stepDownAt) {
 					if l.log != nil {
-						fmt.Fprintf(l.log, "jidoka: leader lease %q nearing expiry after DB errors, stepping down\n", cfg.leaseName)
+						fmt.Fprintf(l.log, "tsune: leader lease %q nearing expiry after DB errors, stepping down\n", cfg.leaseName)
 					}
 					stopWorkers(0, nil)
 				} else if remaining := stepDownAt.Sub(now); remaining < nextWait {
@@ -267,11 +267,11 @@ func (l leadership) run(ctx context.Context, drainCtx context.Context) {
 		if stopWorkers(cfg.drainTimeout, drainCtx) {
 			relCtx, relCancel := context.WithTimeout(context.Background(), cfg.releaseTimeout)
 			if err := l.leases.Release(relCtx, cfg.leaseName, cfg.holderID); err != nil && l.log != nil {
-				fmt.Fprintf(l.log, "jidoka: release leader lease %q failed: %v\n", cfg.leaseName, err)
+				fmt.Fprintf(l.log, "tsune: release leader lease %q failed: %v\n", cfg.leaseName, err)
 			}
 			relCancel()
 		} else if l.log != nil {
-			fmt.Fprintf(l.log, "jidoka: background workers did not exit before shutdown deadline; skipping lease release\n")
+			fmt.Fprintf(l.log, "tsune: background workers did not exit before shutdown deadline; skipping lease release\n")
 		}
 	}
 }

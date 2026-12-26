@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 func (f *Forge) SetCommit(repo, commit string, files map[string]string) {

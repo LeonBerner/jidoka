@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 type writable func(ctx context.Context, id string) (record.Job, error)

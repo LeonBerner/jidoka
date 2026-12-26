@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
 )
 
 func EndRun(t testing.TB, store *jobstore.Store, jobID string, ended jobs.RunEnded) record.Job {

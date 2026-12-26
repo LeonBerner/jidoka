@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 var trackerIdentifier = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*-[0-9]+$`)

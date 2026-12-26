@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func decide(t *testing.T, job Job, event Event, at time.Time) (Job, []Effect) {
@@ -126,7 +126,7 @@ func TestOnlyARunThatFailedRetries(t *testing.T) {
 		job   Job
 		ended RunEnded
 	}{
-		"refused":              {Job{State: Working}, RunEnded{Status: runs.Failed, Ending: Ending{Refused: "Jidoka could not load the saved checkpoint for this run.", Retry: policy}}},
+		"refused":              {Job{State: Working}, RunEnded{Status: runs.Failed, Ending: Ending{Refused: "Tsune could not load the saved checkpoint for this run.", Retry: policy}}},
 		"reported failed":      {Job{State: Working}, RunEnded{Status: runs.Succeeded, Ending: Ending{Report: &runnerv1.Report{Outcome: runnerv1.OutcomeFailed, Summary: "Cannot do it."}, Retry: policy}}},
 		"automation at a gate": {Job{State: Working, Automation: true}, RunEnded{Status: runs.Waiting, Ending: Ending{Gate: &Pause{Step: "approve"}, Retry: policy}}},
 	} {

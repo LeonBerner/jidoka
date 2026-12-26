@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@connectrpc/connect-query";
-import type { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { TeamService, type Invite } from "@/gen/jidoka/v1/team_pb";
+import type { UserRole } from "@/gen/tsune/v1/identity_pb";
+import { TeamService, type Invite } from "@/gen/tsune/v1/team_pb";
 import { errorText, useAction, useRetry, useRevalidating, useWrite } from "@/api/query";
 
 type Busy = { id: string; kind: string };

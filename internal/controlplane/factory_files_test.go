@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
 )
 
 // factoryFiles is the folder of a host, with config.yaml beside the factory.

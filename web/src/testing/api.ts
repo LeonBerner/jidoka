@@ -1,6 +1,6 @@
 import { create, fromJson, toJson, type DescMessage, type DescMethodServerStreaming, type DescMethodUnary, type DescService, type JsonObject, type MessageInitShape, type MessageShape } from "@bufbuild/protobuf";
 import { onTestFinished, vi } from "vitest";
-import { JobState, JobListView, ListJobsRequestSchema, ListJobsResponseSchema, type Job } from "@/gen/jidoka/v1/jobs_pb";
+import { JobState, JobListView, ListJobsRequestSchema, ListJobsResponseSchema, type Job } from "@/gen/tsune/v1/jobs_pb";
 
 export function connectReply(message: unknown = {}): Response {
   return new Response(JSON.stringify(message), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -17,7 +17,7 @@ export type Call<I extends DescMessage = DescMessage> = { procedure: string; lab
 type Answer<O extends DescMessage> = MessageInitShape<O> | Response;
 export type Handler<I extends DescMessage, O extends DescMessage> = (request: MessageShape<I>, call: Call<I>) => Answer<O> | Promise<Answer<O>>;
 
-const generated = import.meta.glob<Record<string, unknown>>("../gen/jidoka/v1/*_pb.ts", { eager: true });
+const generated = import.meta.glob<Record<string, unknown>>("../gen/tsune/v1/*_pb.ts", { eager: true });
 const isService = (value: unknown): value is DescService => typeof value === "object" && value !== null && (value as { kind?: unknown }).kind === "service";
 const services = Object.values(generated).flatMap(module => Object.values(module).filter(isService));
 type Known = { method: DescMethodUnary | DescMethodServerStreaming; label: string };

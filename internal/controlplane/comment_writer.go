@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/ship"
 )
 
 type commentWriters struct {

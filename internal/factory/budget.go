@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func CheckBudget(where string, budget *runnerv1.Budget) error {

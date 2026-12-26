@@ -10,15 +10,15 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
@@ -51,7 +51,7 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 	waitingJob, waitingRun := ends("waiting", runnerv1.Completion{State: string(runs.Waiting), GateStep: "approve-spec", Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: "bbb", BaseRef: "main", Patch: []byte("cp-wait")}})
 	kept := func(jobID, runID string) (events int, step string, patch, checkpoint bool) {
 		t.Helper()
-		_, err := planetest.Call(t, p.Operator.Runs.GetRunPatch, &jidokav1.GetRunPatchRequest{RunId: runID})
+		_, err := planetest.Call(t, p.Operator.Runs.GetRunPatch, &tsunev1.GetRunPatchRequest{RunId: runID})
 		if err != nil && planetest.CodeOf(err) != connect.CodeNotFound {
 			t.Fatal(err)
 		}
@@ -59,13 +59,13 @@ func TestLeaderOnlyRetentionPrunerLogsAndProtectsWaitingJobs(t *testing.T) {
 		if progressErr != nil {
 			t.Fatal(progressErr)
 		}
-		listed := planetest.Must(t, p.Operator.Runs.ListRunEvents, &jidokav1.ListRunEventsRequest{RunId: runID})
+		listed := planetest.Must(t, p.Operator.Runs.ListRunEvents, &tsunev1.ListRunEventsRequest{RunId: runID})
 		return len(listed.Events), progress.Step, err == nil, p.Job(t, jobID).Runs[0].HasCheckpoint
 	}
-	const applied = "jidoka: applied retention "
+	const applied = "tsune: applied retention "
 
 	release := p.TakeLease(t)
-	scrapes(t, p, "jidoka_leader 0\n")
+	scrapes(t, p, "tsune_leader 0\n")
 	clock.Advance(10 * 24 * time.Hour)
 	time.Sleep(150 * time.Millisecond)
 	if events, step, patch, checkpoint := kept(failedJob, failedRun); events != 1 || step != "work" || !patch || !checkpoint || strings.Contains(p.Log.String(), applied) {
@@ -126,7 +126,7 @@ func TestRetentionPruneDeletesFactorySnapshotsNoRunNeeds(t *testing.T) {
 }
 
 func TestReloadUpdatesRetentionSettingsLive(t *testing.T) {
-	const applied, day = "jidoka: applied retention (compacted runs=", 24 * time.Hour
+	const applied, day = "tsune: applied retention (compacted runs=", 24 * time.Hour
 	files := newFactoryFiles(t)
 	clock := planetest.NewClock(time.Now())
 	p := files.start(t, planetest.Options{Clock: clock, Intervals: controlplane.Intervals{Retention: 10 * time.Millisecond}})
@@ -137,7 +137,7 @@ func TestReloadUpdatesRetentionSettingsLive(t *testing.T) {
 	runner.Complete(t, run, runnerv1.Completion{State: string(runs.Failed), Error: "exit 1", FailedStep: "work", Patch: []byte("the patch"), Checkpoint: &runnerv1.Checkpoint{FailedStep: "work", HeadSHA: "aaa", BaseRef: "main", Patch: []byte("the checkpoint")}})
 	keeps := func(patch, checkpoint bool) {
 		t.Helper()
-		_, err := planetest.Call(t, p.Operator.Runs.GetRunPatch, &jidokav1.GetRunPatchRequest{RunId: run})
+		_, err := planetest.Call(t, p.Operator.Runs.GetRunPatch, &tsunev1.GetRunPatchRequest{RunId: run})
 		if err != nil && planetest.CodeOf(err) != connect.CodeNotFound {
 			t.Fatal(err)
 		}
@@ -160,7 +160,7 @@ func TestReloadUpdatesRetentionSettingsLive(t *testing.T) {
 		t.Fatalf("retention applied before the reload: %s", p.Log)
 	}
 	files.configure(t, "server:\n  listen: 127.0.0.1:0\n  factory: factory\n  default_pipeline: default\n  retention_days: 14\n  output_retention_days: 2\n  checkpoint_retention_days: 3\ngithub:\n  handle: "+planetest.Handle+"\n  repositories:\n    - "+planetest.Repository+"\n")
-	reloaded := planetest.Must(t, p.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{})
+	reloaded := planetest.Must(t, p.Operator.Pipelines.Reload, &tsunev1.ReloadRequest{})
 	if want := []string{"server.retention_days: 30 -> 14", "server.output_retention_days: 7 -> 2", "server.checkpoint_retention_days: 7 -> 3"}; !slices.Equal(reloaded.Changed, want) || len(reloaded.RestartNeeded) != 0 {
 		t.Fatalf("reload = %v, want %q and no restart", reloaded, want)
 	}

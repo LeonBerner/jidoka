@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
 )
 
 func pendingCheck(name, link string) forge.Check {

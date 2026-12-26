@@ -11,8 +11,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/skills"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/skills"
 )
 
 func routeIn(t *testing.T, body string) string {

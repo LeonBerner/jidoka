@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 const localRun = "run_0123456789abcdef01234567"
@@ -36,7 +36,7 @@ func localRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 		JobID:         "j_0123456789abcdef",
 		Pipeline:      "default",
 		Repository:    "owner/repo",
-		Branch:        "jidoka/j_0123456789abcdef",
+		Branch:        "tsune/j_0123456789abcdef",
 		Vars:          map[string]string{"repo": "owner/repo"},
 		Prompt:        "THE PROMPT",
 		Steps:         steps,
@@ -48,17 +48,17 @@ func localRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 
 func TestNewLocalRequiresEveryVariableItPasses(t *testing.T) {
 	t.Setenv("GH_TOKEN", "")
-	cfg := Settings{Env: []string{"JIDOKA_TEST_KEY"}}
+	cfg := Settings{Env: []string{"TSUNE_TEST_KEY"}}
 	_, err := NewLocal(cfg, io.Discard)
 	if err == nil {
 		t.Fatal("expected error for unset env variable")
 	}
-	for _, want := range []string{"JIDOKA_TEST_KEY", "runner.yaml", "login: true"} {
+	for _, want := range []string{"TSUNE_TEST_KEY", "runner.yaml", "login: true"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("error = %q, want substring %q", err.Error(), want)
 		}
 	}
-	t.Setenv("JIDOKA_TEST_KEY", "y")
+	t.Setenv("TSUNE_TEST_KEY", "y")
 	if _, err := NewLocal(cfg, io.Discard); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestNewLocalRefusesStepUsersItCannotGiveEachSlot(t *testing.T) {
 		users []string
 		want  string
 	}{
-		{1, []string{"jidoka-no-such-user"}, "step_users: user: unknown user jidoka-no-such-user"},
+		{1, []string{"tsune-no-such-user"}, "step_users: user: unknown user tsune-no-such-user"},
 		{1, []string{"root"}, "step_users: root is root; name a user without privileges"},
 		{2, []string{"daemon"}, "step_users: each of the 2 slots needs a user of its own, and step_users names 1"},
 		{2, []string{"daemon", "daemon"}, "step_users: daemon and daemon are both UID"},
@@ -100,7 +100,7 @@ func TestNewLocalNeedsRootToStartStepsAsAnotherUser(t *testing.T) {
 func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 	output := t.TempDir()
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
-	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
+	t.Setenv("TSUNE_PARENT_SECRET", "must-not-leak")
 	t.Setenv("PLAYWRIGHT_BROWSERS_PATH", "/opt/ms-playwright")
 	local, data := newLocal(t, Settings{Env: []string{"ANTHROPIC_API_KEY"}})
 	result := local.Execute(t.Context(), localRequest(runnerv1.Step{Name: "look", Run: "env > " + output + "/env; cat > " + output + "/prompt; pwd > " + output + "/pwd"}))
@@ -112,7 +112,7 @@ func TestLocalStepsGetAPrivateHomeAndOnlyAllowedEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := filepath.Join(data, "work", localRun)
-	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=jidoka-placeholder-", "HOME=" + filepath.Join(root, "home"), "JIDOKA_REPO=owner/repo", "JIDOKA_BRANCH=jidoka/j_0123456789abcdef", "JIDOKA_JOB_ID=j_0123456789abcdef", "GIT_AUTHOR_NAME=bot", "PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright"} {
+	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=tsune-placeholder-", "HOME=" + filepath.Join(root, "home"), "TSUNE_REPO=owner/repo", "TSUNE_BRANCH=tsune/j_0123456789abcdef", "TSUNE_JOB_ID=j_0123456789abcdef", "GIT_AUTHOR_NAME=bot", "PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright"} {
 		if !strings.Contains(string(environment), want) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}

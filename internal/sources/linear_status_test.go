@@ -3,7 +3,7 @@ package sources
 import (
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
+	"github.com/LeonBerner/tsune/internal/jobs/store/storetest"
 )
 
 func TestAPullRequestMovesItsLinearIssueToInReview(t *testing.T) {
@@ -15,7 +15,7 @@ func TestAPullRequestMovesItsLinearIssueToInReview(t *testing.T) {
 	if got := p.linear.stateOf("a1"); got != "s-review" {
 		t.Fatalf("state = %q, want In Review", got)
 	}
-	if got := p.linear.news("a1"); len(got) != 1 || got[0] != "Jidoka opened a pull request: https://github.com/owner/repo/pull/7" {
+	if got := p.linear.news("a1"); len(got) != 1 || got[0] != "Tsune opened a pull request: https://github.com/owner/repo/pull/7" {
 		t.Fatalf("comments = %v", got)
 	}
 }

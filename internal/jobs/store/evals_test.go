@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/jobstest"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func jobIDs(listed []record.Job) []string {

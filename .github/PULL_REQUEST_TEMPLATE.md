@@ -12,7 +12,7 @@
 
 ## Screenshots
 
-<!-- If the change alters something that a person sees, such as a screen of the web app, a page of the public site or an image, show it before and after, in light and dark. If it does not, delete this section. A Jidoka job also deletes it, because `jidoka pr open` adds its own. -->
+<!-- If the change alters something that a person sees, such as a screen of the web app, a page of the public site or an image, show it before and after, in light and dark. If it does not, delete this section. A Tsune job also deletes it, because `tsune pr open` adds its own. -->
 
 ## Risks
 

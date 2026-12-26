@@ -12,13 +12,13 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/sources"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/sources"
 )
 
 type forgeAPI struct {
@@ -26,7 +26,7 @@ type forgeAPI struct {
 	auditLog *apicall.AuditLog
 }
 
-func (a forgeAPI) CreateReadToken(ctx context.Context, request *connect.Request[jidokav1.CreateReadTokenRequest]) (*connect.Response[jidokav1.CreateReadTokenResponse], error) {
+func (a forgeAPI) CreateReadToken(ctx context.Context, request *connect.Request[tsunev1.CreateReadTokenRequest]) (*connect.Response[tsunev1.CreateReadTokenResponse], error) {
 	asked, err := forge.ParseRepo(request.Msg.Repository)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
@@ -46,7 +46,7 @@ func (a forgeAPI) CreateReadToken(ctx context.Context, request *connect.Request[
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
 	a.auditLog.Succeeded(ctx, request, "forge.token.created", repo.String(), slog.String("access", "read"))
-	return connect.NewResponse(&jidokav1.CreateReadTokenResponse{Secret: secret, ExpiresAt: timestamp(expires)}), nil
+	return connect.NewResponse(&tsunev1.CreateReadTokenResponse{Secret: secret, ExpiresAt: timestamp(expires)}), nil
 }
 
 func noReadToken(repo forge.RepoRef) error {
@@ -74,7 +74,7 @@ func (f forgeReads) forgeRead(ctx context.Context, r *http.Request, caller Princ
 	}
 	named := func(repo string) bool { return strings.EqualFold(repo, asked.String()) }
 	if !slices.ContainsFunc(caller.ForgeRead, named) {
-		return refuse(connect.CodePermissionDenied, fmt.Errorf("token %q cannot read %s; make one that can with jidoka token create --forge-read", caller.Name, asked))
+		return refuse(connect.CodePermissionDenied, fmt.Errorf("token %q cannot read %s; make one that can with tsune token create --forge-read", caller.Name, asked))
 	}
 	connected, err := f.intake.Connected(ctx)
 	if err != nil {
@@ -82,7 +82,7 @@ func (f forgeReads) forgeRead(ctx context.Context, r *http.Request, caller Princ
 	}
 	index := slices.IndexFunc(connected, named)
 	if index < 0 {
-		return refuse(connect.CodeFailedPrecondition, fmt.Errorf("%s is not a project in Jidoka", asked))
+		return refuse(connect.CodeFailedPrecondition, fmt.Errorf("%s is not a project in Tsune", asked))
 	}
 	owner, err := f.identity.ActsFor(ctx, identity.Maker{TokenID: caller.TokenID})
 	if err != nil {

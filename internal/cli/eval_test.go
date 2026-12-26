@@ -16,32 +16,32 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 )
 
 func TestTheEvalReportComparesEachJobAndPrintsTheTotals(t *testing.T) {
 	cost := func(amount float64) *float64 { return &amount }
-	report := &jidokav1.GetEvalResponse{
-		Eval: &jidokav1.Eval{
+	report := &tsunev1.GetEvalResponse{
+		Eval: &tsunev1.Eval{
 			Name: "9c1e", Jobs: 3, Ended: 2,
-			Live:      &jidokav1.EvalTotals{Jobs: 1, Succeeded: 1, MedianRunTime: durationpb.New(12*time.Minute + 30*time.Second), SpendPerJob: cost(1.92)},
-			Candidate: &jidokav1.EvalTotals{Jobs: 2, Succeeded: 1, MergeGateAllows: 1, MedianRunTime: durationpb.New(9 * time.Minute), HoldoutPassed: 1, HoldoutCounted: 2},
+			Live:      &tsunev1.EvalTotals{Jobs: 1, Succeeded: 1, MedianRunTime: durationpb.New(12*time.Minute + 30*time.Second), SpendPerJob: cost(1.92)},
+			Candidate: &tsunev1.EvalTotals{Jobs: 2, Succeeded: 1, MergeGateAllows: 1, MedianRunTime: durationpb.New(9 * time.Minute), HoldoutPassed: 1, HoldoutCounted: 2},
 		},
-		Rows: []*jidokav1.EvalComparison{
+		Rows: []*tsunev1.EvalComparison{
 			{
-				Original: &jidokav1.EvalOutcome{JobId: "j_1", State: jidokav1.JobState_JOB_STATE_DONE, Tokens: 48210, Cost: cost(1.92), Change: &jidokav1.EvalChange{Files: 3, Additions: 88, Deletions: 12}},
-				Eval:     &jidokav1.EvalOutcome{JobId: "j_2", State: jidokav1.JobState_JOB_STATE_PR_READY, Tokens: 31877, Cost: cost(1.10), Change: &jidokav1.EvalChange{Files: 1, Additions: 61, Deletions: 4}, Holdout: jidokav1.EvalHoldout_EVAL_HOLDOUT_PASSED},
+				Original: &tsunev1.EvalOutcome{JobId: "j_1", State: tsunev1.JobState_JOB_STATE_DONE, Tokens: 48210, Cost: cost(1.92), Change: &tsunev1.EvalChange{Files: 3, Additions: 88, Deletions: 12}},
+				Eval:     &tsunev1.EvalOutcome{JobId: "j_2", State: tsunev1.JobState_JOB_STATE_PR_READY, Tokens: 31877, Cost: cost(1.10), Change: &tsunev1.EvalChange{Files: 1, Additions: 61, Deletions: 4}, Holdout: tsunev1.EvalHoldout_EVAL_HOLDOUT_PASSED},
 				Trial:    1,
 			},
 			{
-				Original: &jidokav1.EvalOutcome{JobId: "j_1", State: jidokav1.JobState_JOB_STATE_DONE, Tokens: 48210},
-				Eval:     &jidokav1.EvalOutcome{JobId: "j_5", State: jidokav1.JobState_JOB_STATE_FAILED, Tokens: 1200, Holdout: jidokav1.EvalHoldout_EVAL_HOLDOUT_FAILED},
+				Original: &tsunev1.EvalOutcome{JobId: "j_1", State: tsunev1.JobState_JOB_STATE_DONE, Tokens: 48210},
+				Eval:     &tsunev1.EvalOutcome{JobId: "j_5", State: tsunev1.JobState_JOB_STATE_FAILED, Tokens: 1200, Holdout: tsunev1.EvalHoldout_EVAL_HOLDOUT_FAILED},
 				Trial:    2,
 			},
 			{
-				Original: &jidokav1.EvalOutcome{JobId: "j_3"},
-				Eval:     &jidokav1.EvalOutcome{JobId: "j_4", State: jidokav1.JobState_JOB_STATE_RUNNING, Tokens: 900},
+				Original: &tsunev1.EvalOutcome{JobId: "j_3"},
+				Eval:     &tsunev1.EvalOutcome{JobId: "j_4", State: tsunev1.JobState_JOB_STATE_RUNNING, Tokens: 900},
 				Trial:    1,
 			},
 		},
@@ -95,15 +95,15 @@ func TestADryRunChecksTheCandidateAndStartsNothing(t *testing.T) {
 }
 
 func TestAnEvalIsGoingWhileAnEvalJobIsQueuedOrRunning(t *testing.T) {
-	with := func(state jidokav1.JobState) *jidokav1.GetEvalResponse {
-		return &jidokav1.GetEvalResponse{Rows: []*jidokav1.EvalComparison{{Original: &jidokav1.EvalOutcome{}, Eval: &jidokav1.EvalOutcome{State: state}}}}
+	with := func(state tsunev1.JobState) *tsunev1.GetEvalResponse {
+		return &tsunev1.GetEvalResponse{Rows: []*tsunev1.EvalComparison{{Original: &tsunev1.EvalOutcome{}, Eval: &tsunev1.EvalOutcome{State: state}}}}
 	}
-	for state, going := range map[jidokav1.JobState]bool{
-		jidokav1.JobState_JOB_STATE_QUEUED:   true,
-		jidokav1.JobState_JOB_STATE_RUNNING:  true,
-		jidokav1.JobState_JOB_STATE_WAITING:  false,
-		jidokav1.JobState_JOB_STATE_PR_READY: false,
-		jidokav1.JobState_JOB_STATE_FAILED:   false,
+	for state, going := range map[tsunev1.JobState]bool{
+		tsunev1.JobState_JOB_STATE_QUEUED:   true,
+		tsunev1.JobState_JOB_STATE_RUNNING:  true,
+		tsunev1.JobState_JOB_STATE_WAITING:  false,
+		tsunev1.JobState_JOB_STATE_PR_READY: false,
+		tsunev1.JobState_JOB_STATE_FAILED:   false,
 	} {
 		if got := evalGoing(with(state)); got != going {
 			t.Errorf("evalGoing with an eval job %s = %v, want %v", state, got, going)
@@ -128,7 +128,7 @@ func TestAWaitAsksAgainWhenTheControlPlaneDoesNotAnswer(t *testing.T) {
 }
 
 func TestAWaitEndsOnAFailureItCannotWaitOut(t *testing.T) {
-	refusedLook := func(context.Context) (*jidokav1.GetEvalResponse, error) {
+	refusedLook := func(context.Context) (*tsunev1.GetEvalResponse, error) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("an operator token is needed"))
 	}
 	for name, test := range map[string]struct {
@@ -153,44 +153,44 @@ func TestAWaitEndsOnAFailureItCannotWaitOut(t *testing.T) {
 	}
 }
 
-type evalLook func(context.Context) (*jidokav1.GetEvalResponse, error)
+type evalLook func(context.Context) (*tsunev1.GetEvalResponse, error)
 
-func evalWith(state jidokav1.JobState) *jidokav1.GetEvalResponse {
-	return &jidokav1.GetEvalResponse{
-		Eval: &jidokav1.Eval{Name: "9c1e", Jobs: 1, Live: &jidokav1.EvalTotals{}, Candidate: &jidokav1.EvalTotals{}},
-		Rows: []*jidokav1.EvalComparison{{
-			Original: &jidokav1.EvalOutcome{JobId: "j_1", State: jidokav1.JobState_JOB_STATE_DONE},
-			Eval:     &jidokav1.EvalOutcome{JobId: "j_2", State: state},
+func evalWith(state tsunev1.JobState) *tsunev1.GetEvalResponse {
+	return &tsunev1.GetEvalResponse{
+		Eval: &tsunev1.Eval{Name: "9c1e", Jobs: 1, Live: &tsunev1.EvalTotals{}, Candidate: &tsunev1.EvalTotals{}},
+		Rows: []*tsunev1.EvalComparison{{
+			Original: &tsunev1.EvalOutcome{JobId: "j_1", State: tsunev1.JobState_JOB_STATE_DONE},
+			Eval:     &tsunev1.EvalOutcome{JobId: "j_2", State: state},
 			Trial:    1,
 		}},
 	}
 }
 
-func evalGoingLook(context.Context) (*jidokav1.GetEvalResponse, error) {
-	return evalWith(jidokav1.JobState_JOB_STATE_RUNNING), nil
+func evalGoingLook(context.Context) (*tsunev1.GetEvalResponse, error) {
+	return evalWith(tsunev1.JobState_JOB_STATE_RUNNING), nil
 }
 
-func evalDoneLook(context.Context) (*jidokav1.GetEvalResponse, error) {
-	return evalWith(jidokav1.JobState_JOB_STATE_PR_READY), nil
+func evalDoneLook(context.Context) (*tsunev1.GetEvalResponse, error) {
+	return evalWith(tsunev1.JobState_JOB_STATE_PR_READY), nil
 }
 
-func unavailableLook(context.Context) (*jidokav1.GetEvalResponse, error) {
+func unavailableLook(context.Context) (*tsunev1.GetEvalResponse, error) {
 	return nil, connect.NewError(connect.CodeUnavailable, errors.New("restarting"))
 }
 
-func hungLook(ctx context.Context) (*jidokav1.GetEvalResponse, error) {
+func hungLook(ctx context.Context) (*tsunev1.GetEvalResponse, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()
 }
 
 type evalLooks struct {
-	jidokav1connect.UnimplementedEvalServiceHandler
+	tsunev1connect.UnimplementedEvalServiceHandler
 	*httptest.Server
 	looks []evalLook
 	asked atomic.Int32
 }
 
-func (s *evalLooks) GetEval(ctx context.Context, _ *connect.Request[jidokav1.GetEvalRequest]) (*connect.Response[jidokav1.GetEvalResponse], error) {
+func (s *evalLooks) GetEval(ctx context.Context, _ *connect.Request[tsunev1.GetEvalRequest]) (*connect.Response[tsunev1.GetEvalResponse], error) {
 	look := s.looks[min(int(s.asked.Add(1)), len(s.looks))-1]
 	report, err := look(ctx)
 	if err != nil {
@@ -205,7 +205,7 @@ func serveEvalLooks(t *testing.T, looks ...evalLook) *evalLooks {
 	t.Cleanup(func() { evalPollInterval, operatorCallTimeout = interval, timeout })
 
 	plane := &evalLooks{looks: looks}
-	path, handler := jidokav1connect.NewEvalServiceHandler(plane)
+	path, handler := tsunev1connect.NewEvalServiceHandler(plane)
 	mux := http.NewServeMux()
 	mux.Handle("/api"+path, http.StripPrefix("/api", handler))
 	plane.Server = httptest.NewServer(mux)

@@ -3,15 +3,15 @@ package controlplane
 import (
 	"strings"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
-func optionsToAPI(options contract.AgentOptions) *jidokav1.AgentOptions {
+func optionsToAPI(options contract.AgentOptions) *tsunev1.AgentOptions {
 	if options == (contract.AgentOptions{}) {
 		return nil
 	}
-	return &jidokav1.AgentOptions{
+	return &tsunev1.AgentOptions{
 		Harness: setOption(options.Harness),
 		Model:   setOption(options.Model),
 		Effort:  setOption(options.Effort),
@@ -26,11 +26,11 @@ func setOption(value string) *string {
 	return &value
 }
 
-func optionsOf(message *jidokav1.AgentOptions) contract.AgentOptions {
+func optionsOf(message *tsunev1.AgentOptions) contract.AgentOptions {
 	return optionChangesOf(message).Apply(contract.AgentOptions{})
 }
 
-func optionChangesOf(message *jidokav1.AgentOptions) contract.AgentOptionChanges {
+func optionChangesOf(message *tsunev1.AgentOptions) contract.AgentOptionChanges {
 	if message == nil {
 		return contract.AgentOptionChanges{}
 	}

@@ -1,6 +1,6 @@
 import { createContext, useContext, useState } from "react";
 import { equals } from "@bufbuild/protobuf";
-import { HarnessSchema, type Harness } from "@/gen/jidoka/v1/runners_pb";
+import { HarnessSchema, type Harness } from "@/gen/tsune/v1/runners_pb";
 
 export type Harnesses = readonly Harness[];
 

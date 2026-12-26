@@ -115,7 +115,7 @@ func TestCheckpointRunsNoProgramTheWorkspaceConfigures(t *testing.T) {
 	writeFile("side.txt", "side\n")
 	runTestGit(t, source, "add", "side.txt")
 	runTestGit(t, source, "commit", "-qm", "Side")
-	runTestGit(t, source, "switch", "-qc", "jidoka/j_1", "main")
+	runTestGit(t, source, "switch", "-qc", "tsune/j_1", "main")
 	writeFile("feature.txt", "feature\n")
 	runTestGit(t, source, "add", "feature.txt")
 	runTestGit(t, source, "commit", "-qm", "Feature")
@@ -129,7 +129,7 @@ func TestCheckpointRunsNoProgramTheWorkspaceConfigures(t *testing.T) {
 	plantGitTraps(t, target, marker)
 	env := append(os.Environ(), "HOME="+t.TempDir())
 
-	cp, err := captureCheckpoint(Workspace{Directory: source, Control: t.TempDir(), Environment: env}, "jidoka/j_1", "main", "review")
+	cp, err := captureCheckpoint(Workspace{Directory: source, Control: t.TempDir(), Environment: env}, "tsune/j_1", "main", "review")
 	if err != nil {
 		t.Fatalf("captureCheckpoint: %v", err)
 	}
@@ -158,7 +158,7 @@ func TestCheckpointRunsNoProgramASubmoduleConfigures(t *testing.T) {
 	bare := initBareRemote(t)
 	source := t.TempDir()
 	runTestGit(t, source, "clone", "--quiet", bare, ".")
-	runTestGit(t, source, "switch", "-qc", "jidoka/j_1")
+	runTestGit(t, source, "switch", "-qc", "tsune/j_1")
 	sub := t.TempDir()
 	runTestGit(t, sub, "init", "--quiet", "--initial-branch=main")
 	if err := os.WriteFile(filepath.Join(sub, "f.txt"), []byte("hi\n"), 0o644); err != nil {
@@ -195,7 +195,7 @@ func TestCheckpointRunsNoProgramASubmoduleConfigures(t *testing.T) {
 	}
 
 	env := append(os.Environ(), "HOME="+t.TempDir())
-	if _, err := captureCheckpoint(Workspace{Directory: source, Control: t.TempDir(), Environment: env}, "jidoka/j_1", "main", "review"); err != nil {
+	if _, err := captureCheckpoint(Workspace{Directory: source, Control: t.TempDir(), Environment: env}, "tsune/j_1", "main", "review"); err != nil {
 		t.Fatalf("captureCheckpoint: %v", err)
 	}
 	if got := readMarker(t, marker); got != "" {
@@ -228,8 +228,8 @@ func TestNamedGitOverridesTurnOffEveryNamedProgram(t *testing.T) {
 }
 
 var stepSideGit = []string{
-	"internal/cli/ship.go",                 // jidoka ship, run by a step
-	"internal/forge/forgejo/step.go",       // jidoka forge clone, run by a step
+	"internal/cli/ship.go",                 // tsune ship, run by a step
+	"internal/forge/forgejo/step.go",       // tsune forge clone, run by a step
 	"internal/fakeforgejo/fakeforgejo.go",  // a test server's own bare repositories
 	"internal/forge/forgetest/contract.go", // the Forge contract's own test repositories
 	"internal/tools/prose/main.go",         // a check that a developer or CI runs on this repository

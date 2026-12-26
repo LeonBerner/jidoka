@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // Codex has no separate system prompt, so the instructions come first in the
@@ -62,7 +62,7 @@ type codexEvent struct {
 var codexEvents = map[string]bool{"thread.started": true, "turn.started": true, "turn.completed": true, "turn.failed": true, "item.started": true, "item.updated": true, "item.completed": true, "error": true}
 
 // Codex reports tokens but not cost, so the usage has no cost until
-// jidoka agent prices it.
+// tsune agent prices it.
 func (Codex) Format(r io.Reader, w io.Writer, cwd string, meter Meter) (*Usage, error) {
 	return formatCodex(r, w, cwd, meter, time.Now)
 }

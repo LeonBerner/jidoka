@@ -9,39 +9,39 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const githubAnswerLasts = 30 * time.Second
 
-func getSetup(t *testing.T, p *planetest.Plane, refresh bool) *jidokav1.Setup {
+func getSetup(t *testing.T, p *planetest.Plane, refresh bool) *tsunev1.Setup {
 	t.Helper()
-	return planetest.Must(t, p.Operator.Setup.GetSetup, &jidokav1.GetSetupRequest{Refresh: refresh}).Setup
+	return planetest.Must(t, p.Operator.Setup.GetSetup, &tsunev1.GetSetupRequest{Refresh: refresh}).Setup
 }
 
-func add(t *testing.T, p *planetest.Plane, repository string) (*jidokav1.Setup, error) {
+func add(t *testing.T, p *planetest.Plane, repository string) (*tsunev1.Setup, error) {
 	t.Helper()
-	return setupOf(planetest.Call(t, p.Operator.Setup.AddProject, &jidokav1.AddProjectRequest{Repository: repository}))
+	return setupOf(planetest.Call(t, p.Operator.Setup.AddProject, &tsunev1.AddProjectRequest{Repository: repository}))
 }
 
-func remove(t *testing.T, p *planetest.Plane, repository string) (*jidokav1.Setup, error) {
+func remove(t *testing.T, p *planetest.Plane, repository string) (*tsunev1.Setup, error) {
 	t.Helper()
-	return setupOf(planetest.Call(t, p.Operator.Setup.RemoveProject, &jidokav1.RemoveProjectRequest{Repository: repository}))
+	return setupOf(planetest.Call(t, p.Operator.Setup.RemoveProject, &tsunev1.RemoveProjectRequest{Repository: repository}))
 }
 
-func check(setup *jidokav1.Setup, name string) *jidokav1.SetupCheck {
+func check(setup *tsunev1.Setup, name string) *tsunev1.SetupCheck {
 	for _, check := range setup.Checks {
 		if check.Name == name {
 			return check
 		}
 	}
-	return &jidokav1.SetupCheck{}
+	return &tsunev1.SetupCheck{}
 }
 
 func withApp(app *config.GitHubApp, repositories ...string) func(*config.Config) {
@@ -71,7 +71,7 @@ func TestSetupListsWhatIsMissingUntilEveryRequiredCheckPasses(t *testing.T) {
 	if setup.Ready || !check(setup, "GitHub").Ok || check(setup, "Runner").Ok || check(setup, "Projects").Ok || check(setup, "Linear").Required {
 		t.Fatalf("setup = %+v", setup)
 	}
-	if setup.InstallUrl != "https://github.com/apps/jidokaagent/installations/new" || !strings.Contains(check(setup, "GitHub").Detail, "jidokaagent[bot]") {
+	if setup.InstallUrl != "https://github.com/apps/tsuneagent/installations/new" || !strings.Contains(check(setup, "GitHub").Detail, "tsuneagent[bot]") {
 		t.Fatalf("setup = %+v", setup)
 	}
 	isOnline(t, p.NewRunner(t, "vm"), laptop())
@@ -79,10 +79,10 @@ func TestSetupListsWhatIsMissingUntilEveryRequiredCheckPasses(t *testing.T) {
 	if err != nil || !added.Ready || len(added.Projects) != 1 {
 		t.Fatalf("setup = %v, err = %v", added, err)
 	}
-	if project := added.Projects[0]; project.Repository != "owner/repo" || project.Source != jidokav1.ProjectSource_PROJECT_SOURCE_APP || project.AddedBy != planetest.OperatorName || project.Problem != "" {
+	if project := added.Projects[0]; project.Repository != "owner/repo" || project.Source != tsunev1.ProjectSource_PROJECT_SOURCE_APP || project.AddedBy != planetest.OperatorName || project.Problem != "" {
 		t.Fatalf("project = %v", project)
 	}
-	if listed := planetest.Must(t, p.Operator.Setup.ListRepositories, &jidokav1.ListRepositoriesRequest{}); !slices.Contains(listed.Repositories, "owner/repo") {
+	if listed := planetest.Must(t, p.Operator.Setup.ListRepositories, &tsunev1.ListRepositoriesRequest{}); !slices.Contains(listed.Repositories, "owner/repo") {
 		t.Fatalf("repositories = %v", listed.Repositories)
 	}
 	removed, err := remove(t, p, "owner/repo")
@@ -120,7 +120,7 @@ func TestSetupFlagsConfigReposTheAppCannotReach(t *testing.T) {
 	p, _ := startWithApp(t, nil, []string{"owner/repo"})
 	setup := getSetup(t, p, false)
 	projects := check(setup, "Projects")
-	if projects.Ok || setup.Projects[0].Source != jidokav1.ProjectSource_PROJECT_SOURCE_CONFIG || !strings.Contains(setup.Projects[0].Problem, "not installed") || setup.InstallUrl == "" || projects.Link != setup.InstallUrl {
+	if projects.Ok || setup.Projects[0].Source != tsunev1.ProjectSource_PROJECT_SOURCE_CONFIG || !strings.Contains(setup.Projects[0].Problem, "not installed") || setup.InstallUrl == "" || projects.Link != setup.InstallUrl {
 		t.Fatalf("setup = %+v", setup)
 	}
 	if _, err := remove(t, p, "owner/repo"); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
@@ -166,7 +166,7 @@ func TestSetupSaysWhenTheAppIsBrokenOrMissing(t *testing.T) {
 func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {
 	clock := planetest.NewClock(time.Now().UTC())
 	p := planetest.Start(t, planetest.Options{Clock: clock})
-	const hint = "jidoka runner check --repo <owner/name>"
+	const hint = "tsune runner check --repo <owner/name>"
 	if rc := check(getSetup(t, p, false), "Runner"); rc.Ok || !strings.Contains(rc.Fix, hint) {
 		t.Fatalf("no runners: runner check = %+v", rc)
 	}
@@ -182,7 +182,7 @@ func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {
 
 func TestSetupFlagsAPipelineNoOnlineRunnerCanRun(t *testing.T) {
 	agents := func(pipelines ...factory.Pipeline) *factory.Factory {
-		loaded := planetest.Pipelines(append(pipelines, factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}})...)
+		loaded := planetest.Pipelines(append(pipelines, factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "tsune agent implement"}, {Name: "review", Run: "tsune agent review"}}})...)
 		loaded.Agents = map[string]contract.Agent{"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}}, "review": {Name: "review", AgentOptions: contract.AgentOptions{Harness: "agy"}}}
 		return loaded
 	}
@@ -235,8 +235,8 @@ func TestSetupAndPipelinesReportOutdatedFactoryFiles(t *testing.T) {
 	if !setup.Ready || check(setup, "Factory").Name != "" || len(setup.FactoryUpdates) != 0 {
 		t.Fatalf("setup = %+v", setup)
 	}
-	pipelines := func() []*jidokav1.FactoryUpdate {
-		return planetest.Must(t, p.Operator.Pipelines.ListPipelines, &jidokav1.ListPipelinesRequest{}).FactoryUpdates
+	pipelines := func() []*tsunev1.FactoryUpdate {
+		return planetest.Must(t, p.Operator.Pipelines.ListPipelines, &tsunev1.ListPipelinesRequest{}).FactoryUpdates
 	}
 	if updates := pipelines(); len(updates) != 0 {
 		t.Fatalf("unexpected factory updates in pipelines: %v", updates)
@@ -259,13 +259,13 @@ func TestSetupAndPipelinesReportOutdatedFactoryFiles(t *testing.T) {
 			t.Fatalf("detail = %q, want %q", factoryCheck.Detail, want)
 		}
 	}
-	if !strings.Contains(factoryCheck.Fix, "jidoka factory upgrade") || !strings.Contains(factoryCheck.Fix, "jidoka reload") || strings.Contains(factoryCheck.Fix, "restart") {
+	if !strings.Contains(factoryCheck.Fix, "tsune factory upgrade") || !strings.Contains(factoryCheck.Fix, "tsune reload") || strings.Contains(factoryCheck.Fix, "restart") {
 		t.Fatalf("fix = %q", factoryCheck.Fix)
 	}
-	want := []*jidokav1.FactoryUpdate{
-		{Path: "agents/publish.md", Status: jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_EDITED},
-		{Path: "scripts/publish.sh", Status: jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_OUTDATED},
-		{Path: "scripts/revise.sh", Status: jidokav1.FactoryFileStatus_FACTORY_FILE_STATUS_MISSING},
+	want := []*tsunev1.FactoryUpdate{
+		{Path: "agents/publish.md", Status: tsunev1.FactoryFileStatus_FACTORY_FILE_STATUS_EDITED},
+		{Path: "scripts/publish.sh", Status: tsunev1.FactoryFileStatus_FACTORY_FILE_STATUS_OUTDATED},
+		{Path: "scripts/revise.sh", Status: tsunev1.FactoryFileStatus_FACTORY_FILE_STATUS_MISSING},
 	}
 	sameMessages(t, want, setup.FactoryUpdates)
 	sameMessages(t, want, pipelines())
@@ -294,7 +294,7 @@ func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 		issues       config.GitHubIssues
 		label, count string
 	}{
-		{[]string{"owner/repo"}, config.GitHubIssues{}, `"jidoka"`, "1 watched repository"},
+		{[]string{"owner/repo"}, config.GitHubIssues{}, `"tsune"`, "1 watched repository"},
 		{[]string{"owner/repo", "owner/docs"}, config.GitHubIssues{Label: "agent-work", Repositories: []string{"owner/repo", "owner/docs"}}, `"agent-work"`, "2 watched repositories"},
 	} {
 		watching := p.Beside(t, planetest.Options{Config: func(settings *config.Config) {
@@ -324,7 +324,7 @@ func TestSetupChecksInstallationsInParallel(t *testing.T) {
 	met := github.Meet(len(repos))
 	setup := getSetup(t, p, false)
 	if !met() {
-		t.Fatal("Jidoka did not look at the installations at the same time")
+		t.Fatal("Tsune did not look at the installations at the same time")
 	}
 	if len(setup.Projects) != 3 {
 		t.Fatalf("projects = %+v", setup.Projects)
@@ -416,14 +416,14 @@ func TestSetupAndSettingsCacheRaceFree(t *testing.T) {
 			for j := range 5 {
 				switch (i + j) % 4 {
 				case 0:
-					_, _ = setup.GetSetup(ctx, connect.NewRequest(&jidokav1.GetSetupRequest{}))
+					_, _ = setup.GetSetup(ctx, connect.NewRequest(&tsunev1.GetSetupRequest{}))
 				case 1:
-					_, _ = setup.GetSetup(ctx, connect.NewRequest(&jidokav1.GetSetupRequest{Refresh: true}))
+					_, _ = setup.GetSetup(ctx, connect.NewRequest(&tsunev1.GetSetupRequest{Refresh: true}))
 				case 2:
-					_, _ = setup.GetGitHubSettings(ctx, connect.NewRequest(&jidokav1.GetGitHubSettingsRequest{}))
+					_, _ = setup.GetGitHubSettings(ctx, connect.NewRequest(&tsunev1.GetGitHubSettingsRequest{}))
 				case 3:
-					_, _ = setup.AddProject(ctx, connect.NewRequest(&jidokav1.AddProjectRequest{Repository: "owner/extra"}))
-					_, _ = setup.RemoveProject(ctx, connect.NewRequest(&jidokav1.RemoveProjectRequest{Repository: "owner/extra"}))
+					_, _ = setup.AddProject(ctx, connect.NewRequest(&tsunev1.AddProjectRequest{Repository: "owner/extra"}))
+					_, _ = setup.RemoveProject(ctx, connect.NewRequest(&tsunev1.RemoveProjectRequest{Repository: "owner/extra"}))
 				}
 			}
 		})

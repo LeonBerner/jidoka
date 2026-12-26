@@ -1,4 +1,4 @@
-import type { GetFactoryChangesResponse } from "@/gen/jidoka/v1/pipelines_pb";
+import type { GetFactoryChangesResponse } from "@/gen/tsune/v1/pipelines_pb";
 
 export function factoryFilesLine(files: number): string {
   return files === 1 ? "1 factory file changed since the last reload" : `${files} factory files changed since the last reload`;

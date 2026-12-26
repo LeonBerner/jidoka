@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // effects lists what a run does to the world around it, in order: each event of
@@ -87,7 +87,7 @@ func (test effectsTest) run(t *testing.T) (runnerv1.Completion, string) {
 	workspace, err := PrepareWorkspace(WorkspaceOptions{
 		Request: test.request, Root: root, Home: filepath.Join(root, "home"),
 		GitHubToken: "token", ReadTokens: slices.Repeat([]string{"token"}, len(test.request.Read)),
-		Environment: []string{"PATH=" + os.Getenv("PATH")}, Jidoka: jidokaHandingOver(t, `{"verdict":"accepted"}`),
+		Environment: []string{"PATH=" + os.Getenv("PATH")}, Tsune: tsuneHandingOver(t, `{"verdict":"accepted"}`),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -121,8 +121,8 @@ func (test effectsTest) run(t *testing.T) (runnerv1.Completion, string) {
 
 func TestTheEffectsOfARunKeepTheirOrder(t *testing.T) {
 	bare := initBareRemote(t)
-	checkout := runnerv1.Step{Name: "checkout", Run: "(" + checkoutScript(bare) + `) >/dev/null 2>&1; mkdir -p "$JIDOKA_DIR/repositories/owner/docs"`}
-	held := runnerv1.Step{Name: "publish", Run: `echo '{"findings":["a token"]}' > "$JIDOKA_DIR/push-held.json"; exit 1`}
+	checkout := runnerv1.Step{Name: "checkout", Run: "(" + checkoutScript(bare) + `) >/dev/null 2>&1; mkdir -p "$TSUNE_DIR/repositories/owner/docs"`}
+	held := runnerv1.Step{Name: "publish", Run: `echo '{"findings":["a token"]}' > "$TSUNE_DIR/push-held.json"; exit 1`}
 	deploy := runnerv1.Step{Name: "deploy", Trigger: &runnerv1.Trigger{Pipeline: "deploy", Vars: map[string]string{"b": "2", "a": "1"}}}
 	approve := runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Go on?"}}
 	never := runnerv1.Step{Name: "never", Run: "exit 99"}
@@ -134,7 +134,7 @@ func TestTheEffectsOfARunKeepTheirOrder(t *testing.T) {
 	failed, _ := effectsTest{request: reading(checkout, held)}.run(t)
 	resumed := reading(checkout, never, runnerv1.Step{Name: "publish", Run: "true"}, runnerv1.Step{Name: "report", Run: "true"})
 	resumed.ResumeFromStep, resumed.Checkpoint = "publish", failed.Checkpoint
-	noRepository := reading(runnerv1.Step{Name: "checkout", Run: `mkdir -p "$JIDOKA_DIR/repositories/owner/docs"`}, never, held)
+	noRepository := reading(runnerv1.Step{Name: "checkout", Run: `mkdir -p "$TSUNE_DIR/repositories/owner/docs"`}, never, held)
 	noRepository.ResumeFromStep, noRepository.Checkpoint = "publish", failed.Checkpoint
 	noCheckout := reading(never, held)
 	noCheckout.ResumeFromStep, noCheckout.Checkpoint = "publish", failed.Checkpoint
@@ -155,9 +155,9 @@ func TestTheEffectsOfARunKeepTheirOrder(t *testing.T) {
 		"each kind of step": {
 			request: reading(
 				checkout,
-				runnerv1.Step{Name: "build", Run: `cd "$JIDOKA_DIR"; echo x > push-held.json; echo x > retry-at; echo '{"tokens":7}' > usage.json`},
+				runnerv1.Step{Name: "build", Run: `cd "$TSUNE_DIR"; echo x > push-held.json; echo x > retry-at; echo '{"tokens":7}' > usage.json`},
 				deploy,
-				runnerv1.Step{Name: "merge", Run: "jidoka merge"},
+				runnerv1.Step{Name: "merge", Run: "tsune merge"},
 				approve,
 				never,
 			),

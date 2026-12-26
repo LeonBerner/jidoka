@@ -8,17 +8,17 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
 )
 
 func TestTheProxysHeadersNeverReachAHandler(t *testing.T) {
 	secret := strings.Repeat("p", config.MinProxySecretLength)
 	var settings config.Config
-	settings.GitHub.Handle, settings.Server.DefaultPipeline, settings.Server.Listen = "jidoka-bot", "default", "127.0.0.1:0"
+	settings.GitHub.Handle, settings.Server.DefaultPipeline, settings.Server.Listen = "tsune-bot", "default", "127.0.0.1:0"
 	settings.Server.TrustedProxies = config.Proxies{netip.MustParsePrefix("10.0.0.2/32")}
 	settings.Auth.Proxy = config.ProxySignIn{Header: "X-Forwarded-Email", Match: config.MatchEmail, Secret: secret}
 	loaded := &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}}}}

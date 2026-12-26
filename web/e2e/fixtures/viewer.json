@@ -2,7 +2,7 @@
   "description": "The working install seen by a viewer, who can read jobs but not start, approve or change anything.",
   "extends": "factory",
   "responses": {
-    "GET /api/jidoka.v1.IdentityService/GetMe": {
+    "GET /api/tsune.v1.IdentityService/GetMe": {
       "body": {
         "authMethod": "AUTH_METHOD_GITHUB",
         "role": "USER_ROLE_VIEWER",
@@ -19,7 +19,7 @@
         }
       }
     },
-    "GET /api/jidoka.v1.IdentityService/ListMySessions": {
+    "GET /api/tsune.v1.IdentityService/ListMySessions": {
       "body": {
         "sessions": [
           {

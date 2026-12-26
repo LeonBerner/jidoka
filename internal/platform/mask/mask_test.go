@@ -10,13 +10,13 @@ const (
 	// The format is ghs_APPID_JWT. A real token has about 520 characters.
 	statelessToken = "ghs_1234567_eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJnaXRodWIifQ_-0123456789abcdefABCDEF0123456789abcdefABCDEF.c2lnbmF0dXJl-X2JpdHM_c2lnbmF0dXJl"
 	anthropicKey   = "sk-ant-api03-0123456789abcdefghijklmnopqrstuv"
-	jidokaToken    = "mch_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	tsuneToken     = "mch_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 )
 
 func TestMaskSecretsHidesTheValuesAndTokensItKnows(t *testing.T) {
-	text := "key=very-secret-value token=" + githubToken + " " + anthropicKey + " " + jidokaToken + " short=abc1234 AKIAABCDEFGHIJKLMNOP"
+	text := "key=very-secret-value token=" + githubToken + " " + anthropicKey + " " + tsuneToken + " short=abc1234 AKIAABCDEFGHIJKLMNOP"
 	got := MaskSecrets(text, "very-secret-value", "abc1234", "")
-	for _, secret := range []string{"very-secret-value", githubToken, anthropicKey, jidokaToken, "AKIAABCDEFGHIJKLMNOP"} {
+	for _, secret := range []string{"very-secret-value", githubToken, anthropicKey, tsuneToken, "AKIAABCDEFGHIJKLMNOP"} {
 		if strings.Contains(got, secret) {
 			t.Errorf("%q still shows %q", got, secret)
 		}
@@ -128,7 +128,7 @@ func TestMaskAndFindAgree(t *testing.T) {
 		{"a refresh token", "ghr_" + long, "a GitHub token"},
 		{"a fine-grained token", "github_pat_" + long, "a GitHub token"},
 		{"a model provider's key", anthropicKey, "an Anthropic or OpenAI key"},
-		{"a Jidoka token", jidokaToken, "a Jidoka token"},
+		{"a Tsune token", tsuneToken, "a Tsune token"},
 		{"an AWS key ID", "AKIAABCDEFGHIJKLMNOP", "an AWS access key ID"},
 		{"a private key", "-----BEGIN EC PRIVATE KEY-----\nMIIE\n-----END EC PRIVATE KEY-----", "a private key"},
 		{"a value", value, ""},

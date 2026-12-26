@@ -13,10 +13,10 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/agentrunner"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/agentrunner"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func TestAnAgentUsesAModelKeyItNeverHolds(t *testing.T) {
@@ -52,7 +52,7 @@ echo '{"type":"result","subtype":"success","num_turns":1,"duration_ms":1,"total_
 `, shared, api.URL)
 		},
 		factory: func(t *testing.T, directory string) {
-			writeFile(t, filepath.Join(directory, "pipelines/ask.yaml"), "description: Ask.\nsteps:\n  - name: ask\n    run: jidoka agent implement\n", 0o600)
+			writeFile(t, filepath.Join(directory, "pipelines/ask.yaml"), "description: Ask.\nsteps:\n  - name: ask\n    run: tsune agent implement\n", 0o600)
 		},
 		runner: fmt.Sprintf("credentials:\n  - name: MODEL_KEY\n    hosts: [%q]\nsandbox:\n  enabled: true\n  write: [%q]\n", strings.TrimPrefix(api.URL, "https://"), shared),
 	})
@@ -69,7 +69,7 @@ echo '{"type":"result","subtype":"success","num_turns":1,"duration_ms":1,"total_
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(environment), "MODEL_KEY=jidoka-placeholder-") {
+	if !strings.Contains(string(environment), "MODEL_KEY=tsune-placeholder-") {
 		t.Fatalf("the agent holds no placeholder:\n%s", environment)
 	}
 	history, err := s.store.RunsOf(t.Context(), job.ID)
@@ -92,7 +92,7 @@ echo '{"type":"result","subtype":"success","num_turns":1,"duration_ms":1,"total_
 		}
 		fmt.Fprintf(&log, "%s %s\n", event.Message, output)
 	}
-	if !strings.Contains(log.String(), "jidoka-placeholder-") {
+	if !strings.Contains(log.String(), "tsune-placeholder-") {
 		t.Fatalf("the log misses what the agent said:\n%s", log.String())
 	}
 	if strings.Contains(string(environment)+log.String()+s.log.String()+s.runnerLog.String(), key) {

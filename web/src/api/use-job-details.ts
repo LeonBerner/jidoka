@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { callUnaryMethod, createQueryOptions, useTransport } from "@connectrpc/connect-query";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
-import { JobService, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
+import { JobService, type GetJobResponse } from "@/gen/tsune/v1/jobs_pb";
 
 type JobDetails = { details: Map<string, GetJobResponse>; loading: Set<string> };
 

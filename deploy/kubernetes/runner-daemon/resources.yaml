@@ -1,15 +1,15 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: jidoka-runner
-  namespace: jidoka-system
+  name: tsune-runner
+  namespace: tsune-system
 automountServiceAccountToken: true
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: jidoka-runner
-  namespace: jidoka-runners
+  name: tsune-runner
+  namespace: tsune-runners
 rules:
   - apiGroups: [batch]
     resources: [jobs]
@@ -28,11 +28,11 @@ rules:
   # which a Job it creates could mount anyway.
   - apiGroups: [""]
     resources: [secrets]
-    resourceNames: [jidoka-agent]
+    resourceNames: [tsune-agent]
     verbs: [get]
   - apiGroups: [apps]
     resources: [deployments]
-    resourceNames: [jidoka-egress]
+    resourceNames: [tsune-egress]
     verbs: [get]
   - apiGroups: [networking.k8s.io]
     resources: [networkpolicies]
@@ -42,21 +42,21 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: jidoka-runner
-  namespace: jidoka-runners
+  name: tsune-runner
+  namespace: tsune-runners
 subjects:
   - kind: ServiceAccount
-    name: jidoka-runner
-    namespace: jidoka-system
+    name: tsune-runner
+    namespace: tsune-system
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: jidoka-runner
+  name: tsune-runner
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: jidoka-runtime-reader
+  name: tsune-runtime-reader
 rules:
   - apiGroups: [node.k8s.io]
     resources: [runtimeclasses]
@@ -66,21 +66,21 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: jidoka-runtime-reader
+  name: tsune-runtime-reader
 subjects:
   - kind: ServiceAccount
-    name: jidoka-runner
-    namespace: jidoka-system
+    name: tsune-runner
+    namespace: tsune-system
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: jidoka-runtime-reader
+  name: tsune-runtime-reader
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: jidoka-cluster-access
-  namespace: jidoka-system
+  name: tsune-cluster-access
+  namespace: tsune-system
 data:
   kubeconfig: |
     apiVersion: v1
@@ -99,32 +99,32 @@ data:
         context:
           cluster: in-cluster
           user: runner
-          namespace: jidoka-runners
+          namespace: tsune-runners
     current-context: in-cluster
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: jidoka-runner-config
-  namespace: jidoka-system
+  name: tsune-runner-config
+  namespace: tsune-system
 data:
   # deploy.py replaces image with the release's runner digest. The Secret
-  # jidoka-agent in jidoka-runners must hold GH_TOKEN and a key for each name in
+  # tsune-agent in tsune-runners must hold GH_TOKEN and a key for each name in
   # credentials. Steps never get those: the egress proxy fills them in. Run
-  # jidoka kubernetes install with the same credentials.
+  # tsune kubernetes install with the same credentials.
   runner.yaml: |
-    control_plane: http://jidoka-control-plane.jidoka-system.svc:7341
-    token_file: /etc/jidoka/token/token
-    data_directory: /var/lib/jidoka-runner
+    control_plane: http://tsune-control-plane.tsune-system.svc:7341
+    token_file: /etc/tsune/token/token
+    data_directory: /var/lib/tsune-runner
     slots: 4
 
     kubernetes:
       context: in-cluster
-      kubeconfig: /etc/jidoka/cluster/kubeconfig
-      namespace: jidoka-runners
-      image: "jidoka-runner@sha256:0000000000000000000000000000000000000000000000000000000000000000"
-      secret: jidoka-agent
-      proxy_url: http://jidoka-egress:3128
+      kubeconfig: /etc/tsune/cluster/kubeconfig
+      namespace: tsune-runners
+      image: "tsune-runner@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+      secret: tsune-agent
+      proxy_url: http://tsune-egress:3128
 
     credentials:
       - name: ANTHROPIC_API_KEY
@@ -133,21 +133,21 @@ data:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: jidoka-runner
-  namespace: jidoka-system
+  name: tsune-runner
+  namespace: tsune-system
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: jidoka-runner
+      app: tsune-runner
   template:
     metadata:
       labels:
-        app: jidoka-runner
+        app: tsune-runner
     spec:
-      serviceAccountName: jidoka-runner
+      serviceAccountName: tsune-runner
       # Time to report running work, so the jobs continue on the next runner.
       terminationGracePeriodSeconds: 90
       securityContext:
@@ -159,8 +159,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: runner
-          image: jidoka-control-plane
-          args: [runner, start, --config=/etc/jidoka/config/runner.yaml]
+          image: tsune-control-plane
+          args: [runner, start, --config=/etc/tsune/config/runner.yaml]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -177,28 +177,28 @@ spec:
               ephemeral-storage: 1Gi
           volumeMounts:
             - name: config
-              mountPath: /etc/jidoka/config
+              mountPath: /etc/tsune/config
               readOnly: true
             - name: cluster-access
-              mountPath: /etc/jidoka/cluster
+              mountPath: /etc/tsune/cluster
               readOnly: true
             - name: token
-              mountPath: /etc/jidoka/token
+              mountPath: /etc/tsune/token
               readOnly: true
             - name: data
-              mountPath: /var/lib/jidoka-runner
+              mountPath: /var/lib/tsune-runner
             - name: tmp
               mountPath: /tmp
       volumes:
         - name: config
           configMap:
-            name: jidoka-runner-config
+            name: tsune-runner-config
         - name: cluster-access
           configMap:
-            name: jidoka-cluster-access
+            name: tsune-cluster-access
         - name: token
           secret:
-            secretName: jidoka-runner-token
+            secretName: tsune-runner-token
             defaultMode: 0440
         - name: data
           emptyDir:

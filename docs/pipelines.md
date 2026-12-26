@@ -15,7 +15,7 @@ review by a second model, a separate test, an approval gate or a deploy.
    Give each step a `name` and one of `run`, `agent`, `gate` or `trigger`.
 4. Add the [pipeline settings](#pipeline-settings) that the jobs need, such as `timeout` or
    `runs_on`.
-5. Run `jidoka factory check`, then `jidoka reload`.
+5. Run `tsune factory check`, then `tsune reload`.
    [Factory files](factory.md#check-the-factory) says what to do when the check fails.
 
 ```yaml
@@ -49,7 +49,7 @@ agent prompt and no script.
 1. Create a pipeline file, and set `extends` to the name of the base pipeline.
 2. Set `harness` and `model`. Set `effort` and [`advisor`](agents-and-skills.md#effort-and-advisor) the same
    way, if you need them.
-3. Run `jidoka factory check`, then `jidoka reload`.
+3. Run `tsune factory check`, then `tsune reload`.
 
 ```yaml
 # pipelines/neon.yaml
@@ -118,7 +118,7 @@ steps:
     model: opus
     run: review.sh
   - name: merge
-    run: jidoka merge --require-gate
+    run: tsune merge --require-gate
 ```
 
 [Extends](#extends) lists what a pipeline inherits and the placement rules.
@@ -131,7 +131,7 @@ pipeline can declare more.
 1. Under `inputs:`, add an entry for each input, with a `description`.
 2. If the input is optional, give it a `default`.
    An input with no `default` is required.
-3. In the steps, read each input as `JIDOKA_INPUT_<NAME>`, such as `$JIDOKA_INPUT_ENVIRONMENT`.
+3. In the steps, read each input as `TSUNE_INPUT_<NAME>`, such as `$TSUNE_INPUT_ENVIRONMENT`.
 
 ```yaml
 # pipelines/deploy.yaml
@@ -183,7 +183,7 @@ retry:
 | `inputs` | The [inputs](#pipeline-inputs) that a job supplies | `repo` only |
 | `on_merge` | The pipelines to start when the pull request merges. See [Linked jobs](linked-jobs.md#triggers-and-on_merge) | none |
 | `retry` | How the job retries after each kind of failure. See [Retries](#retries) | the defaults |
-| `push_guard` | What `jidoka push` holds. See [Push guard](push-guard.md) | the defaults |
+| `push_guard` | What `tsune push` holds. See [Push guard](push-guard.md) | the defaults |
 | `merge_gate_run` | The step where the [merge gate run](merging.md#merge-gate) starts | none |
 | `budget` | What a run can spend. See [Budgets](budgets.md) | no limit |
 | `steps` | The list of steps | none |
@@ -194,11 +194,11 @@ retry:
 | --- | --- |
 | `name` | Letters, digits, hyphens and underscores. Unique in the pipeline |
 | `run` | Shell commands. Use `run: \|` for more than one line |
-| `agent` | The name of a file in `agents/`. The step runs `jidoka agent <name>` |
+| `agent` | The name of a file in `agents/`. The step runs `tsune agent <name>` |
 | `gate` | A question that pauses the job for a person. See [Gates](gates.md) |
 | `trigger` | A pipeline to start as a linked job. See [Linked jobs](linked-jobs.md) |
 | `timeout` | The longest time that this step takes, such as `5m` |
-| `idle_timeout` | How long the step can print nothing before Jidoka stops it. The default is 15 minutes |
+| `idle_timeout` | How long the step can print nothing before Tsune stops it. The default is 15 minutes |
 | `harness`, `model`, `effort`, `advisor` | The values for an agent in this step. See [Overrides](#overrides) |
 | `before`, `after` | Where a new step goes in an inherited pipeline. See [Extends](#extends) |
 | `budget` | What this step can spend. See [Budgets](budgets.md) |
@@ -259,8 +259,8 @@ pipeline, and the pipeline wins over the front matter of `agents/<name>.md`.
 | Job or automation | Every step, except the steps of the merge gate run |
 | `agents/<name>.md` | That agent, when nothing above sets a value |
 
-- The runner gives each step its values as `JIDOKA_HARNESS`, `JIDOKA_MODEL`, `JIDOKA_EFFORT` and
-  `JIDOKA_ADVISOR`, and `jidoka agent` reads them.
+- The runner gives each step its values as `TSUNE_HARNESS`, `TSUNE_MODEL`, `TSUNE_EFFORT` and
+  `TSUNE_ADVISOR`, and `tsune agent` reads them.
 - A new `harness` drops the inherited model, effort and advisor, and any `command:` in the agent
   file, unless the same place names them too. A value for one harness never goes to another.
 - An effort or advisor that the harness of an agent does not take stops the factory from loading.
@@ -277,7 +277,7 @@ pipeline, and the pipeline wins over the front matter of `agents/<name>.md`.
 | Optional input | An input with a `default:`, even `default: ""`. A job that gives no value gets the default |
 | Unknown input | A request that gives an input the pipeline does not declare fails with `400 Bad Request` |
 | Value | Each default and each value must be valid UTF-8, with no NUL bytes, and at most `1024` bytes (`1 KiB`) |
-| Environment | Each step gets each input as `JIDOKA_INPUT_<UPPER(NAME)>`. `environment` becomes `JIDOKA_INPUT_ENVIRONMENT`. The prefix keeps inputs apart from the other `JIDOKA_*` variables |
+| Environment | Each step gets each input as `TSUNE_INPUT_<UPPER(NAME)>`. `environment` becomes `TSUNE_INPUT_ENVIRONMENT`. The prefix keeps inputs apart from the other `TSUNE_*` variables |
 | `extends` | A child pipeline inherits the inputs of its base. It can add inputs and change the `description` or `default` of an inherited input |
 
 Every input of the pipelines in `server.default_pipeline`, `linear.pipeline` and
@@ -289,7 +289,7 @@ Every input of the pipelines in `server.default_pipeline`, `linear.pipeline` and
 | Web app | The **New job** form shows one field for each input of the selected pipeline, with its default, and marks the required ones. The job page shows each input that is not empty |
 | Run API | `inputs` on `JobService/CreateJob`. The repository is a field of its own |
 | File automation | An optional `vars:` map in the front matter of `factory/automations/*.md`. The control plane checks it at load and reload |
-| Automation in the web app or the database | The `vars` that the automation stores. A run that starts from the web app or from `jidoka.v1.AutomationService/RunAutomation` can override them |
+| Automation in the web app or the database | The `vars` that the automation stores. A run that starts from the web app or from `tsune.v1.AutomationService/RunAutomation` can override them |
 | Trigger | A `trigger:` step or `on_merge:` passes the parent's inputs that the child declares, and its own `vars:` |
 
 ## Retries
@@ -313,7 +313,7 @@ job whose runner keeps getting lost runs three times in all.
 
 ## Shipped pipelines
 
-`jidoka init` installs three pipelines:
+`tsune init` installs three pipelines:
 
 | Pipeline | Steps |
 | --- | --- |
@@ -324,14 +324,14 @@ The factory carries these shipped files for the pipelines:
 
 - `prompts/rules.md` holds the rules for every agent: run headless, record guesses in
   `assumptions.md`, and follow the instructions of the repository.
-- `scripts/checkout.sh` clones the repository with `jidoka checkout` and switches to the branch of
+- `scripts/checkout.sh` clones the repository with `tsune checkout` and switches to the branch of
   the job.
 
 ## How a run works
 
 Each command step runs with `sh -e`, in one workspace on one runner. The workspace starts empty, so a
 clone of the repository is a step like any other. The steps run in order. The first command that fails
-ends its step and the job, and Jidoka skips the steps after it.
+ends its step and the job, and Tsune skips the steps after it.
 
 Each step is a new process, so steps hand work on through files in the workspace. The
 [step reference](step-reference.md) lists the commands, the variables and the control files that a
@@ -344,7 +344,7 @@ Steps run headless, and nothing can answer a question in the middle of a step. `
 tells the agent to make the smallest reasonable choice, and to list each choice in `assumptions.md`
 in the control directory. To pause between steps for a person, use a [gate](gates.md).
 
-After a job ends, Jidoka looks for an open pull request on `JIDOKA_BRANCH`, and records its number on
+After a job ends, Tsune looks for an open pull request on `TSUNE_BRANCH`, and records its number on
 the job.
 
 ### Timeouts
@@ -361,11 +361,11 @@ A run has three timeouts:
 Each of these timeouts, and the `timeout` of a step or a gate, must be `1s` or more. The factory does
 not load with a shorter one.
 
-A step that hits a timeout gets SIGTERM and five seconds to exit cleanly, then Jidoka kills it.
-Jidoka keeps the usage that a harness reported before then. A harness that reports its cost only when
+A step that hits a timeout gets SIGTERM and five seconds to exit cleanly, then Tsune kills it.
+Tsune keeps the usage that a harness reported before then. A harness that reports its cost only when
 it finishes, such as Claude Code, shows none.
 
-When a queue timeout passes, Jidoka cancels the run and the job fails. The error names what no online
+When a queue timeout passes, Tsune cancels the run and the job fails. The error names what no online
 runner had, such as a label, a harness or the isolation. The job does not retry, because its run would
 only wait again. The queue timeout holds for every run of a job, and a reload does not change it for a
 run that is queued already.
@@ -378,7 +378,7 @@ shows a tool call that the agent keeps making with the same input and the same r
 - 3 failures in a row
 - 10 successes in a row, because to read a file again or to poll is often fine
 
-Other calls in between do not count, so a loop of several calls shows too. Jidoka stops nothing.
+Other calls in between do not count, so a loop of several calls shows too. Tsune stops nothing.
 
 ### How retries work
 
@@ -405,12 +405,12 @@ These runs never retry:
 ### Usage limits
 
 A Claude Code or Codex subscription can run out of its session or weekly allowance in the middle of a
-job. Jidoka then keeps the work, waits until the limit resets, and resumes at the step that hit the
+job. Tsune then keeps the work, waits until the limit resets, and resumes at the step that hit the
 limit.
 
 - **While it waits.** The job stays `working` and holds no runner. The job page says what it waits
   for, and nobody is notified. The next run starts a minute after the limit resets, at the step that
-  hit it, with the run timeout that was left. When the harness names no time, Jidoka tries again 15
+  hit it, with the run timeout that was left. When the harness names no time, Tsune tries again 15
   minutes later.
 - **A limit at checkout.** A limit at or before `checkout` saved no checkpoint, so the run that
   ended runs again, as a retry does.

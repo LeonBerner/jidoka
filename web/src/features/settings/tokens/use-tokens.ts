@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { create } from "@bufbuild/protobuf";
 import { useQuery } from "@connectrpc/connect-query";
-import { ListTokensResponseSchema, TokenService, type Token, type TokenRole, type TokenScope } from "@/gen/jidoka/v1/tokens_pb";
+import { ListTokensResponseSchema, TokenService, type Token, type TokenRole, type TokenScope } from "@/gen/tsune/v1/tokens_pb";
 import { errorText, useAction, useEndSession, useRetry, useRevalidating, useSeed, useWrite } from "@/api/query";
 import { sentence } from "@/shared/sentence";
 

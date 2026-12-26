@@ -2,7 +2,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Panel, PanelSection } from "@/components/ui/panel";
-import { IdentityService, type BrowserSession, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
+import { IdentityService, type BrowserSession, type GetMeResponse } from "@/gen/tsune/v1/identity_pb";
 import { errorText, keyOf, useAction, useEndSession, useRetry, useRevalidating, useWrite } from "@/api/query";
 import { SettingsHead } from "../head";
 import { accountLine } from "../people";

@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 type listenNotifier struct {
@@ -46,19 +46,19 @@ func (n *listenNotifier) Write(p []byte) (int, error) {
 }
 
 func TestReloadCLIGoodBadAndRestartRequired(t *testing.T) {
-	fakegh.Install(t, "jidoka-bot")
+	fakegh.Install(t, "tsune-bot")
 	directory := inTempDirectory(t)
 
 	writeConfigFile(t, directory, "factory/agents/implement.md", "---\nharness: claude\n---\nImplement v1.\n")
 	writeConfigFile(t, directory, "factory/pipelines/default.yaml", "description: Default.\nsteps:\n  - name: work\n    agent: implement\n")
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
+  database: .tsune/jobs.db
   factory: factory
   default_pipeline: default
 
 github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories:
     - owner/one
 `)
@@ -82,12 +82,12 @@ github:
 
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:0
-  database: .jidoka/jobs.db
+  database: .tsune/jobs.db
   factory: factory
   default_pipeline: default
 
 github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories:
     - owner/one
     - owner/two
@@ -135,7 +135,7 @@ github:
 
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:9999
-  database: .jidoka/other.db
+  database: .tsune/other.db
   factory: factory
   default_pipeline: default
 
@@ -152,7 +152,7 @@ github:
 	}
 	for _, want := range []string{
 		"Reloaded:",
-		"github.handle: jidoka-bot -> updated-bot",
+		"github.handle: tsune-bot -> updated-bot",
 		"Restart required to apply:",
 		"server.listen",
 		"server.database",
@@ -162,7 +162,7 @@ github:
 		}
 	}
 
-	db, err := database.Open(filepath.Join(directory, ".jidoka", "jobs.db"))
+	db, err := database.Open(filepath.Join(directory, ".tsune", "jobs.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ github:
 	if code := <-startDone; code != 0 {
 		t.Fatalf("start exit code = %d, stderr = %s", code, notifier.body.String())
 	}
-	if _, err := os.Stat(filepath.Join(directory, ".jidoka", controlPlaneStateFile)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(directory, ".tsune", controlPlaneStateFile)); !os.IsNotExist(err) {
 		t.Fatalf("control-plane state file was not cleaned up: err = %v", err)
 	}
 
@@ -198,8 +198,8 @@ github:
 }
 
 func TestATokenACommandMakesGoesOnlyToThisMachineAndExpires(t *testing.T) {
-	t.Setenv("JIDOKA_URL", "")
-	t.Setenv("JIDOKA_TOKEN", "")
+	t.Setenv("TSUNE_URL", "")
+	t.Setenv("TSUNE_TOKEN", "")
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "jobs.db")
 	options := &commandOptions{configPath: filepath.Join(dir, "config.yaml")}
@@ -207,7 +207,7 @@ func TestATokenACommandMakesGoesOnlyToThisMachineAndExpires(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, remote := range []string{"http://jidoka.example.com:8080", "https://10.0.0.5:8080", "http://[2001:db8::1]:8080"} {
+	for _, remote := range []string{"http://tsune.example.com:8080", "https://10.0.0.5:8080", "http://[2001:db8::1]:8080"} {
 		if _, err := dialControlPlane(t.Context(), options, remote, "", "reload"); err == nil || !strings.Contains(err.Error(), "not on this machine") {
 			t.Fatalf("dial %s with a token of its own: err = %v, want a refusal", remote, err)
 		}
@@ -251,7 +251,7 @@ func TestReloadThatTimesOutNamesTheControlPlane(t *testing.T) {
 func TestWriteControlPlaneStateOmitsPostgresURL(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.yaml")
-	if err := os.WriteFile(cfgPath, []byte("server:\n  database: postgres://user:supersecret@db.example.com:5432/jidoka\ngithub:\n  handle: bot\n"), 0o600); err != nil {
+	if err := os.WriteFile(cfgPath, []byte("server:\n  database: postgres://user:supersecret@db.example.com:5432/tsune\ngithub:\n  handle: bot\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := config.LoadConfig(cfgPath)

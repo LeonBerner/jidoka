@@ -1,10 +1,14 @@
-# Run Jidoka in one container
+# Run Tsune in one container
 
 One `docker run` starts the control plane and a runner in one container on your machine. Agents
 work inside the container, so they never see your home folder, your files or your logins. You
 need Docker and nothing else: no cluster, and no Docker socket.
 
-## Start Jidoka
+## Start Tsune
+
+> **Note:** No release of Tsune exists yet, so the image `ghcr.io/leonberner/tsune` does not exist.
+
+Until the first release, [build the image yourself](#build-the-image-yourself).
 
 1. Get a credential for the agents. If you have a Claude subscription, run `claude setup-token`
    once and export the token it prints as `CLAUDE_CODE_OAUTH_TOKEN`.
@@ -13,38 +17,38 @@ need Docker and nothing else: no cluster, and no Docker socket.
 3. Start the container:
 
    ```sh
-   docker run -d --name jidoka \
+   docker run -d --name tsune \
      -p 127.0.0.1:7331:7331 \
-     -v jidoka-data:/data \
+     -v tsune-data:/data \
      -e GH_TOKEN="$(gh auth token)" \
      -e CLAUDE_CODE_OAUTH_TOKEN \
      --stop-timeout 90 --restart unless-stopped \
-     ghcr.io/leonberner/jidoka
+     ghcr.io/leonberner/tsune
    ```
 
    Docker publishes the port on `127.0.0.1` only, so nothing else on your network reaches it.
 4. Create a token to sign in with. The command prints the token once, so copy it:
 
    ```sh
-   docker exec jidoka jidoka token create me
+   docker exec tsune tsune token create me
    ```
 
 5. Open `http://localhost:7331` and sign in with the token.
 6. Set the bot's GitHub login and the repositories that jobs can work on, as in
    [Change the configuration](#change-the-configuration).
 
-To open Jidoka from your phone or another computer, read
-[Reach Jidoka from another device](remote-access.md#run-it-in-a-container).
+To open Tsune from your phone or another computer, read
+[Reach Tsune from another device](remote-access.md#run-it-in-a-container).
 
 ## Build the image yourself
 
 1. In a checkout of the repository, build the image:
 
    ```sh
-   docker build -f deploy/docker/Dockerfile -t jidoka .
+   docker build -f deploy/docker/Dockerfile -t tsune .
    ```
 
-2. In the `docker run` command, write `jidoka` in place of `ghcr.io/leonberner/jidoka`.
+2. In the `docker run` command, write `tsune` in place of `ghcr.io/leonberner/tsune`.
 
 ## Change the configuration
 
@@ -55,15 +59,15 @@ the file sharing of Docker Desktop, and the database can be damaged.
 user. Copy `config.yaml` out, edit it, copy it back and reload:
 
 ```sh
-docker exec jidoka cat /data/config.yaml > config.yaml
+docker exec tsune cat /data/config.yaml > config.yaml
 # Set github.handle and github.repositories, then:
-docker exec -i -u jidoka jidoka sh -c 'cat > /data/config.yaml' < config.yaml
-docker exec jidoka jidoka reload
+docker exec -i -u tsune tsune sh -c 'cat > /data/config.yaml' < config.yaml
+docker exec tsune tsune reload
 ```
 
 You can also add repositories on the Settings → Projects page of the web app.
 
-A bind mount such as `-v "$PWD/jidoka:/data"` works in place of the volume. On Linux its files
+A bind mount such as `-v "$PWD/tsune:/data"` works in place of the volume. On Linux its files
 end up owned by UID 7331, so edit them through `docker exec` too.
 
 ## Check that steps reach a repository
@@ -71,7 +75,7 @@ end up owned by UID 7331, so edit them through `docker exec` too.
 1. Run the runner's check as root, with the repository that you want to check:
 
    ```sh
-   docker exec jidoka /usr/local/bin/jidoka runner check --repo owner/name --config /etc/jidoka/runner.yaml
+   docker exec tsune /usr/local/bin/tsune runner check --repo owner/name --config /etc/tsune/runner.yaml
    ```
 
    The check uses `GH_TOKEN`, as a step does.
@@ -89,24 +93,24 @@ measurements.
    new one:
 
    ```sh
-   docker exec jidoka rm /data/.jidoka/runner.token
+   docker exec tsune rm /data/.tsune/runner.token
    ```
 
-2. Stop and remove the old container, as in [Upgrade Jidoka](#upgrade-jidoka).
-3. Start the container with the three options and `JIDOKA_SANDBOX=true`:
+2. Stop and remove the old container, as in [Upgrade Tsune](#upgrade-tsune).
+3. Start the container with the three options and `TSUNE_SANDBOX=true`:
 
    ```sh
-   docker run -d --name jidoka \
+   docker run -d --name tsune \
      -p 127.0.0.1:7331:7331 \
-     -v jidoka-data:/data \
+     -v tsune-data:/data \
      -e GH_TOKEN="$(gh auth token)" \
      -e CLAUDE_CODE_OAUTH_TOKEN \
-     -e JIDOKA_SANDBOX=true \
+     -e TSUNE_SANDBOX=true \
      --security-opt seccomp=unconfined \
      --security-opt apparmor=unconfined \
      --security-opt systempaths=unconfined \
      --stop-timeout 90 --restart unless-stopped \
-     ghcr.io/leonberner/jidoka
+     ghcr.io/leonberner/tsune
    ```
 
 4. Open the Runners page. It shows the runner as `local (bubblewrap)`, with `process` isolation.
@@ -114,13 +118,13 @@ measurements.
 A sandboxed step finds no `/data` at all. [Sandboxing local runs](sandbox.md) lists what a
 sandboxed step can read and write.
 
-## Upgrade Jidoka
+## Upgrade Tsune
 
 1. Pull the new image, and stop and remove the old container:
 
    ```sh
-   docker pull ghcr.io/leonberner/jidoka
-   docker stop jidoka && docker rm jidoka
+   docker pull ghcr.io/leonberner/tsune
+   docker stop tsune && docker rm tsune
    ```
 
 2. Run the `docker run` command again. The new container uses the same volume.
@@ -137,39 +141,39 @@ runner's `runner.yaml` from the container's environment, so there is no `runner.
 | Variable | Who gets it | What it does |
 | --- | --- | --- |
 | `GH_TOKEN` | The control plane and the runner | The bot's GitHub token. Steps hold a placeholder for it, scoped to the job's repository. Not needed with a [GitHub App](github-app.md) |
-| `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | The runner, each one that is set | The agents' credentials. Steps hold a placeholder. The runner [fills in the value](credentials.md#keep-keys-out-of-steps) only for `api.anthropic.com`, or for `api.openai.com` and `chatgpt.com`. To send one to another host, such as a gateway, name it in `JIDOKA_RUNNER_ENV` too. Steps then get the value |
-| `JIDOKA_RUNNER_ENV` | Steps, which can read them | More variables for steps, named and separated by commas, such as `LINEAR_API_KEY,NPM_TOKEN`. Each one must be set. If one is not set, the container stops at start and names it |
-| `JIDOKA_RUNNER_ACP` | The runner | The programs that speak the Agent Client Protocol that the runner offers, separated by commas, such as `opencode,gemini`. This image has none, so build an image on it that installs them. See [Any agent that speaks ACP](agents-and-skills.md#run-any-agent-that-speaks-acp) |
-| `JIDOKA_SLOTS` | The runner | How many runs at once. The default is 2. See [Slots](#slots) |
-| `JIDOKA_SANDBOX` | The runner | `true` also runs each step under bubblewrap. It needs three more Docker options. See [Turn on the sandbox](#turn-on-the-sandbox) |
+| `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | The runner, each one that is set | The agents' credentials. Steps hold a placeholder. The runner [fills in the value](credentials.md#keep-keys-out-of-steps) only for `api.anthropic.com`, or for `api.openai.com` and `chatgpt.com`. To send one to another host, such as a gateway, name it in `TSUNE_RUNNER_ENV` too. Steps then get the value |
+| `TSUNE_RUNNER_ENV` | Steps, which can read them | More variables for steps, named and separated by commas, such as `LINEAR_API_KEY,NPM_TOKEN`. Each one must be set. If one is not set, the container stops at start and names it |
+| `TSUNE_RUNNER_ACP` | The runner | The programs that speak the Agent Client Protocol that the runner offers, separated by commas, such as `opencode,gemini`. This image has none, so build an image on it that installs them. See [Any agent that speaks ACP](agents-and-skills.md#run-any-agent-that-speaks-acp) |
+| `TSUNE_SLOTS` | The runner | How many runs at once. The default is 2. See [Slots](#slots) |
+| `TSUNE_SANDBOX` | The runner | `true` also runs each step under bubblewrap. It needs three more Docker options. See [Turn on the sandbox](#turn-on-the-sandbox) |
 | `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET` | The control plane | [Start jobs from Linear](linear.md) |
-| `JIDOKA_PUBLIC_URL`, `JIDOKA_TRUSTED_PROXIES`, `JIDOKA_LISTEN`, `JIDOKA_GITHUB_SIGNIN`, `JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC` | The control plane | How people reach the control plane through what runs in front of it, and how they sign in. They take the place of `server.public_url`, `server.trusted_proxies`, `server.listen`, `auth.github.enabled` and `auth.allow_token_only_public`. See [Reach Jidoka from another device](remote-access.md) |
-| `JIDOKA_PROXY_HEADER`, `JIDOKA_PROXY_MATCH`, `JIDOKA_PROXY_SECRET` | The control plane | Sign people in from a header that the proxy in front sets, with the secret that the proxy sends. They take the place of `auth.proxy.header` and `auth.proxy.match`. See [Sign people in at the proxy](remote-access.md#sign-people-in-at-the-proxy) |
+| `TSUNE_PUBLIC_URL`, `TSUNE_TRUSTED_PROXIES`, `TSUNE_LISTEN`, `TSUNE_GITHUB_SIGNIN`, `TSUNE_ALLOW_TOKEN_ONLY_PUBLIC` | The control plane | How people reach the control plane through what runs in front of it, and how they sign in. They take the place of `server.public_url`, `server.trusted_proxies`, `server.listen`, `auth.github.enabled` and `auth.allow_token_only_public`. See [Reach Tsune from another device](remote-access.md) |
+| `TSUNE_PROXY_HEADER`, `TSUNE_PROXY_MATCH`, `TSUNE_PROXY_SECRET` | The control plane | Sign people in from a header that the proxy in front sets, with the secret that the proxy sends. They take the place of `auth.proxy.header` and `auth.proxy.match`. See [Sign people in at the proxy](remote-access.md#sign-people-in-at-the-proxy) |
 
-The control plane never gets the agent credentials or the variables that `JIDOKA_RUNNER_ENV`
-names. The runner never gets `JIDOKA_PROXY_SECRET`, and `JIDOKA_RUNNER_ENV` cannot name it.
+The control plane never gets the agent credentials or the variables that `TSUNE_RUNNER_ENV`
+names. The runner never gets `TSUNE_PROXY_SECRET`, and `TSUNE_RUNNER_ENV` cannot name it.
 
 ## Users in the container
 
 | User | UID | Runs | Can read |
 | --- | --- | --- | --- |
-| `jidoka` | 7331 | The control plane, and `docker exec jidoka jidoka ...` | `/data`: the configuration, the factory, the database and every token |
+| `tsune` | 7331 | The control plane, and `docker exec tsune tsune ...` | `/data`: the configuration, the factory, the database and every token |
 | `root` | 0 | The runner | Everything, including its token in `/data` |
-| `jidoka-step-1` to `jidoka-step-N`, one for each slot | 2001 to 2000+N | The steps of one run at a time, and every agent that they start | Its own run, the system and the programs on its `PATH` |
+| `tsune-step-1` to `tsune-step-N`, one for each slot | 2001 to 2000+N | The steps of one run at a time, and every agent that they start | Its own run, the system and the programs on its `PATH` |
 
-`docker exec jidoka jidoka ...` runs `jidoka` as the user `jidoka` in `/data`, so the database
-and its WAL keep their owner. The binary itself is `/usr/local/bin/jidoka`.
+`docker exec tsune tsune ...` runs `tsune` as the user `tsune` in `/data`, so the database
+and its WAL keep their owner. The binary itself is `/usr/local/bin/tsune`.
 
 ## Slots
 
-`JIDOKA_SLOTS` sets how many runs the runner takes at once. The default is 2. Each slot runs an
-agent and whatever the agent builds, so raise `JIDOKA_SLOTS` only on a machine with room for more.
+`TSUNE_SLOTS` sets how many runs the runner takes at once. The default is 2. Each slot runs an
+agent and whatever the agent builds, so raise `TSUNE_SLOTS` only on a machine with room for more.
 
 Measured in this image with two jobs queued together. Each job ran two runs of 20 seconds, with a
 gate between them that was approved the moment the job reached it. A merge gate run is queued in
 the same way, the moment its implement run ends.
 
-| `JIDOKA_SLOTS` | The later first run waited | Each second run waited | First run's start to last run's end |
+| `TSUNE_SLOTS` | The later first run waited | Each second run waited | First run's start to last run's end |
 | --- | --- | --- | --- |
 | 2 | 0 s | 1 s | 42 s |
 | 1 | 20 s, for the other job's first run | 19 s and 21 s, for the other job's run | 81 s |
@@ -178,11 +182,11 @@ the same way, the moment its implement run ends.
 
 ### What the container runs
 
-The first start runs `jidoka init` in `/data`, with `listen: 0.0.0.0:7331` and
+The first start runs `tsune init` in `/data`, with `listen: 0.0.0.0:7331` and
 `public_url: http://localhost:7331`. A request that names any other host gets 421. A browser goes
 on to `localhost` instead, so the protection against DNS rebinding stays on.
 
-The control plane runs as `jidoka` and the runner runs as root. If either process exits on its
+The control plane runs as `tsune` and the runner runs as root. If either process exits on its
 own, the container stops the other and exits. The restart policy then starts both again.
 
 ### Why two slots
@@ -195,8 +199,8 @@ implement run. With two slots, two jobs never wait on each other, so the default
 
 ### Step users
 
-The container creates the step users when it starts: `jidoka-step-1` to `jidoka-step-N` for
-`JIDOKA_SLOTS=N`. A run takes a step user that no other running run holds, and its steps run as
+The container creates the step users when it starts: `tsune-step-1` to `tsune-step-N` for
+`TSUNE_SLOTS=N`. A run takes a step user that no other running run holds, and its steps run as
 that user. The runner kills every process of that user before the run starts and again when it
 ends. Nothing that a run leaves behind then runs beside the next run on that user.
 
@@ -220,7 +224,7 @@ A step can:
 - share the container's network with the other runs and the control plane, and reach any host
 - reach the control plane's API on `127.0.0.1:7331`, which still asks for a token
 - connect to the control plane from `127.0.0.1` and from the container's own address, so
-  `JIDOKA_TRUSTED_PROXIES` must name neither
+  `TSUNE_TRUSTED_PROXIES` must name neither
   ([Trust only your proxy](remote-access.md#trust-only-your-proxy))
 - see the command line of every process, and use all of the container's CPU and memory
 - read a file that another run left in `/tmp`, when a tool wrote it there and not to `TMPDIR`,
@@ -253,9 +257,9 @@ you remove the token before you turn the sandbox on.
 
 ### Stop and restart
 
-`docker stop jidoka` stops the runner first, which stops its steps, and then the control plane.
+`docker stop tsune` stops the runner first, which stops its steps, and then the control plane.
 With a run in progress, the stop took one second in a test. `--stop-timeout 90` leaves room
-before Docker kills what is left. When the container starts again, Jidoka marks a run that was in
+before Docker kills what is left. When the container starts again, Tsune marks a run that was in
 progress as interrupted. Its job starts again from the first step.
 
 ## Limits
@@ -266,8 +270,8 @@ the control plane and every run. Steps share the container while they run. A pip
 for a team, use a [Docker runner](runners.md#add-a-docker-runner) with gVisor or a
 [Kubernetes runner](runners.md#add-a-kubernetes-runner). They give each run its own container or pod.
 
-If bubblewrap cannot run with `JIDOKA_SANDBOX=true`, the runner refuses to start and the
-container stops. `docker logs jidoka` says why.
+If bubblewrap cannot run with `TSUNE_SANDBOX=true`, the runner refuses to start and the
+container stops. `docker logs tsune` says why.
 
 | Compared with | One container gains | One container gives up |
 | --- | --- | --- |

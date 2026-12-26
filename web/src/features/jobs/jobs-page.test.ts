@@ -107,7 +107,7 @@ test("Save view keeps the view and filters under a name in this browser, and Rem
   await act(async () => { query<HTMLFormElement>("[data-job-views] form").requestSubmit(); });
   expect(tab("API failures").getAttribute("aria-pressed")).toBe("true");
   expect(count("API failures")).toBe("1");
-  expect(JSON.parse(localStorage.getItem("jidoka-jobs-views") ?? "[]")).toMatchObject([{ label: "API failures", view: "failed", filters: { project: "acme/api" } }]);
+  expect(JSON.parse(localStorage.getItem("tsune-jobs-views") ?? "[]")).toMatchObject([{ label: "API failures", view: "failed", filters: { project: "acme/api" } }]);
 
   await unmount();
   sessionStorage.clear();
@@ -119,7 +119,7 @@ test("Save view keeps the view and filters under a name in this browser, and Rem
 
   await click(buttonNamed("Remove view"));
   expect(queryAll('[aria-label="Views"] button').map(button => button.firstChild?.textContent)).not.toContain("API failures");
-  expect(localStorage.getItem("jidoka-jobs-views")).toBe("[]");
+  expect(localStorage.getItem("tsune-jobs-views")).toBe("[]");
 });
 
 test("J and K move the selection and the preview follows it, and Enter opens the job selected", async () => {
@@ -246,7 +246,7 @@ test("with a Project filter, the note and Show older jobs are about that project
 });
 
 test("with a Project filter, a saved view of another project keeps its count", async () => {
-  localStorage.setItem("jidoka-jobs-views", JSON.stringify([{ id: "v1", label: "Web jobs", view: "all", filters: { project: "acme/web" } }]));
+  localStorage.setItem("tsune-jobs-views", JSON.stringify([{ id: "v1", label: "Web jobs", view: "all", filters: { project: "acme/web" } }]));
   const api = serve();
   await showJobs();
   expect(count("Web jobs")).toBe("2");
@@ -332,7 +332,7 @@ test("before the first job, the list draws its conveyor, says where jobs come fr
     await render(page({ role }));
     await eventually(() => expect(query('[data-slot="empty-state"] h2').textContent).toBe("No jobs yet"));
     await eventually(() => query('[data-slot="empty-state"] [data-hairline="line"] svg'));
-    expect(query('[data-slot="empty-state"]').textContent).toMatch(/POST \/jidoka\/run/);
+    expect(query('[data-slot="empty-state"]').textContent).toMatch(/POST \/tsune\/run/);
     expect(Boolean(document.querySelector('[data-slot="empty-state"] a[href="#/new"]')), `${role} may start a job`).toBe(role !== UserRole.VIEWER);
     expect(query('[data-slot="empty-state"]').textContent.includes("your own forge account may read"), `${role} may have jobs hidden`).toBe(role !== UserRole.ADMIN);
     await unmount();

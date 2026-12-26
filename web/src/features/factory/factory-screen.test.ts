@@ -44,7 +44,7 @@ const step = (name: string) => query<HTMLButtonElement>(`[data-step="${name}"] b
 
 test("every kind of step is named and drawn from one table, and none takes a hue", () => {
   const steps: Record<StepKind, StepDefinition> = {
-    agent: create(StepDefinitionSchema, { name: "implement", run: "jidoka agent implement", scripts: [], agents: [{ name: "implement", options: { harness: "claude" } }] }),
+    agent: create(StepDefinitionSchema, { name: "implement", run: "tsune agent implement", scripts: [], agents: [{ name: "implement", options: { harness: "claude" } }] }),
     script_agent: create(StepDefinitionSchema, { name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "" }], agents: [{ name: "review", options: { harness: "claude" } }] }),
     shell: create(StepDefinitionSchema, { name: "checkout", run: "checkout.sh", scripts: [], agents: [] }),
     gate: create(StepDefinitionSchema, { name: "approve", run: "", gate: { message: "Ship it?" }, scripts: [], agents: [] }),
@@ -99,7 +99,7 @@ test("factory files that are out of date are a notice above the pipelines that s
   const notice = query("[data-factory-warning]");
   expect(notice.dataset.slot).toBe("notice");
   expect(notice.dataset.andon).toBe("attention");
-  expect(notice.textContent).toMatch(/2 factory files are out of date\. Run jidoka factory upgrade, then jidoka reload\./);
+  expect(notice.textContent).toMatch(/2 factory files are out of date\. Run tsune factory upgrade, then tsune reload\./);
   expect(notice.textContent).toMatch(/agents\/publish\.md \(edited locally\)/);
   expect(notice.textContent).toMatch(/scripts\/checkout\.sh/);
   expect(notice.textContent).not.toMatch(/\(outdated\)/);
@@ -252,7 +252,7 @@ test("with nothing in the factory each page says what belongs there, and offers 
   await mount(pipelines(), "no-factory");
   await eventually(() => expect(document.querySelector("[data-slot=empty-state]")).toBeTruthy());
   expect(query("[data-slot=empty-state] h2").textContent).toBe("No pipelines yet");
-  expect(query("[data-slot=empty-state]").textContent).toMatch(/factory\/pipelines\/.*jidoka reload/);
+  expect(query("[data-slot=empty-state]").textContent).toMatch(/factory\/pipelines\/.*tsune reload/);
   await mount(agents(), "no-factory");
   await eventually(() => expect(query("[data-slot=empty-state] h2").textContent).toBe("No agents yet"));
   expect(document.querySelector("[data-hairline]")).toBe(null);

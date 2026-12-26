@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Code } from "@/components/ui/code";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Textarea } from "@/components/ui/input";
-import { DiffSide, FileChangeKind, type DiffHunk, type FileChange, type GetGateChangeResponse, type LineCommentSchema } from "@/gen/jidoka/v1/jobs_pb";
+import { DiffSide, FileChangeKind, type DiffHunk, type FileChange, type GetGateChangeResponse, type LineCommentSchema } from "@/gen/tsune/v1/jobs_pb";
 import { cn, focusRing } from "@/components/class-names";
 import { shortSha } from "./run-words";
 

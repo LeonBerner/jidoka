@@ -8,7 +8,7 @@ package postgresdb
 import (
 	"context"
 
-	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/factory/internal/sqlitedb"
 )
 
 const deleteAutomation = `-- name: DeleteAutomation :execrows

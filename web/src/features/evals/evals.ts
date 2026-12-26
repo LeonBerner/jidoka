@@ -1,7 +1,7 @@
 import type { Duration } from "@bufbuild/protobuf/wkt";
 import type { AndonState } from "@/components/ui/status";
-import type { Eval, EvalComparison, EvalOutcome, EvalTotals } from "@/gen/jidoka/v1/evals_pb";
-import { JobState } from "@/gen/jidoka/v1/jobs_pb";
+import type { Eval, EvalComparison, EvalOutcome, EvalTotals } from "@/gen/tsune/v1/evals_pb";
+import { JobState } from "@/gen/tsune/v1/jobs_pb";
 import { durationMillis } from "@/shared/timestamp";
 import { formatDuration } from "@/shared/jobs";
 import { formatUSD } from "@/shared/stats";

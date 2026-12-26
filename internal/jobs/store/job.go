@@ -8,13 +8,13 @@ import (
 	"fmt"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func splitLabels(raw string) []string {

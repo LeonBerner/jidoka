@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forgeauth"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forgeauth"
 )
 
 func TestExecuteUsesOnlyTheGivenEnvironment(t *testing.T) {
-	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
+	t.Setenv("TSUNE_PARENT_SECRET", "must-not-leak")
 	var stdout bytes.Buffer
 	_, err := Execute(t.Context(), Options{
 		Environment:   []string{"PATH=" + os.Getenv("PATH"), "GH_TOKEN=for-the-agent", "GIT_CONFIG_COUNT=1"},
@@ -32,7 +32,7 @@ func TestExecuteUsesOnlyTheGivenEnvironment(t *testing.T) {
 	if strings.Contains(output, "must-not-leak") {
 		t.Fatalf("parent environment leaked: %s", output)
 	}
-	for _, want := range []string{"GH_TOKEN=for-the-agent", "GIT_CONFIG_COUNT=1", "JIDOKA_RUN_ID="} {
+	for _, want := range []string{"GH_TOKEN=for-the-agent", "GIT_CONFIG_COUNT=1", "TSUNE_RUN_ID="} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("missing %s in: %s", want, output)
 		}
@@ -40,18 +40,18 @@ func TestExecuteUsesOnlyTheGivenEnvironment(t *testing.T) {
 }
 
 func TestAnEvalJobsAgentStepRunsWithoutTheForgeToken(t *testing.T) {
-	jidoka := filepath.Join(t.TempDir(), "jidoka")
-	if err := os.WriteFile(jidoka, []byte("#!/bin/sh\nenv > \"$JIDOKA_DIR/$1-$2.env\"\n"), 0o700); err != nil {
+	tsune := filepath.Join(t.TempDir(), "tsune")
+	if err := os.WriteFile(tsune, []byte("#!/bin/sh\nenv > \"$TSUNE_DIR/$1-$2.env\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for base, agentGetsToken := range map[string]bool{strings.Repeat("a", 40): false, "": true} {
 		request := stepsRequest(
-			runnerv1.Step{Name: "implement", Run: "jidoka agent implement"},
-			runnerv1.Step{Name: "publish", Run: "jidoka push && jidoka agent publish"},
+			runnerv1.Step{Name: "implement", Run: "tsune agent implement"},
+			runnerv1.Step{Name: "publish", Run: "tsune push && tsune agent publish"},
 		)
 		request.BaseSHA = base
 		root := t.TempDir()
-		workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "the-token", Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home"), Jidoka: jidoka})
+		workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "the-token", Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home"), Tsune: tsune})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,18 +73,18 @@ func TestAnEvalJobsAgentStepRunsWithoutTheForgeToken(t *testing.T) {
 }
 
 func TestAnAgentStepGetsTheTokenThatOnlyReads(t *testing.T) {
-	jidoka := filepath.Join(t.TempDir(), "jidoka")
-	if err := os.WriteFile(jidoka, []byte("#!/bin/sh\nenv > \"$JIDOKA_DIR/$1-$2.env\"\n"), 0o700); err != nil {
+	tsune := filepath.Join(t.TempDir(), "tsune")
+	if err := os.WriteFile(tsune, []byte("#!/bin/sh\nenv > \"$TSUNE_DIR/$1-$2.env\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for _, base := range []string{"", strings.Repeat("a", 40)} {
 		request := stepsRequest(
-			runnerv1.Step{Name: "implement", Run: "jidoka agent implement"},
-			runnerv1.Step{Name: "publish", Run: "jidoka push && jidoka agent publish"},
+			runnerv1.Step{Name: "implement", Run: "tsune agent implement"},
+			runnerv1.Step{Name: "publish", Run: "tsune push && tsune agent publish"},
 		)
 		request.BaseSHA = base
 		root := t.TempDir()
-		workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "write-token", AgentToken: "read-token", Environment: []string{"PATH=" + os.Getenv("PATH"), forgeauth.AgentTokenEnv + "=runners-own"}, Home: filepath.Join(root, "home"), Jidoka: jidoka})
+		workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "write-token", AgentToken: "read-token", Environment: []string{"PATH=" + os.Getenv("PATH"), forgeauth.AgentTokenEnv + "=runners-own"}, Home: filepath.Join(root, "home"), Tsune: tsune})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -131,14 +131,14 @@ func TestSanitizedEnvironmentRemovesRepositoryOverrides(t *testing.T) {
 }
 
 func TestAStepGetsTheIssueItsJobWorksOn(t *testing.T) {
-	for issue, want := range map[string]string{"#12": "JIDOKA_ISSUE=#12", "ENG-123": "JIDOKA_ISSUE=ENG-123", "": ""} {
+	for issue, want := range map[string]string{"#12": "TSUNE_ISSUE=#12", "ENG-123": "TSUNE_ISSUE=ENG-123", "": ""} {
 		environment, err := stepEnvironment(WorkspaceOptions{Request: runnerv1.RunRequest{JobID: "j_1", Issue: issue}, Home: t.TempDir()}, t.TempDir())
 		if err != nil {
 			t.Fatal(err)
 		}
 		var got string
 		for _, entry := range environment {
-			if strings.HasPrefix(entry, "JIDOKA_ISSUE=") {
+			if strings.HasPrefix(entry, "TSUNE_ISSUE=") {
 				got = entry
 			}
 		}
@@ -149,12 +149,12 @@ func TestAStepGetsTheIssueItsJobWorksOn(t *testing.T) {
 }
 
 func TestAStepGetsTheIssueItsWorkIsPartOfAndItsParentJob(t *testing.T) {
-	request := runnerv1.RunRequest{JobID: "j_1", PartOf: "acme/home#12", JobURL: "https://jidoka.example.com/#/jobs/j_1", ParentJobURL: "https://jidoka.example.com/#/jobs/j_0"}
+	request := runnerv1.RunRequest{JobID: "j_1", PartOf: "acme/home#12", JobURL: "https://tsune.example.com/#/jobs/j_1", ParentJobURL: "https://tsune.example.com/#/jobs/j_0"}
 	environment, err := stepEnvironment(WorkspaceOptions{Request: request, Home: t.TempDir()}, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"JIDOKA_PART_OF=acme/home#12", "JIDOKA_JOB_URL=https://jidoka.example.com/#/jobs/j_1", "JIDOKA_PARENT_JOB_URL=https://jidoka.example.com/#/jobs/j_0"} {
+	for _, want := range []string{"TSUNE_PART_OF=acme/home#12", "TSUNE_JOB_URL=https://tsune.example.com/#/jobs/j_1", "TSUNE_PARENT_JOB_URL=https://tsune.example.com/#/jobs/j_0"} {
 		if !slices.Contains(environment, want) {
 			t.Fatalf("environment lacks %q: %q", want, environment)
 		}
@@ -164,21 +164,21 @@ func TestAStepGetsTheIssueItsWorkIsPartOfAndItsParentJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range environment {
-		if strings.HasPrefix(entry, "JIDOKA_PART_OF=") || strings.HasPrefix(entry, "JIDOKA_JOB_URL=") || strings.HasPrefix(entry, "JIDOKA_PARENT_JOB_URL=") {
+		if strings.HasPrefix(entry, "TSUNE_PART_OF=") || strings.HasPrefix(entry, "TSUNE_JOB_URL=") || strings.HasPrefix(entry, "TSUNE_PARENT_JOB_URL=") {
 			t.Fatalf("a job with neither got %q", entry)
 		}
 	}
 }
 
 func TestAStepGetsThePullRequestOfItsJobOnlyWhenTheJobRecordedOne(t *testing.T) {
-	for number, want := range map[int]string{42: "JIDOKA_PR=42", 0: ""} {
+	for number, want := range map[int]string{42: "TSUNE_PR=42", 0: ""} {
 		environment, err := stepEnvironment(WorkspaceOptions{Request: runnerv1.RunRequest{JobID: "j_1", PullRequest: number}, Home: t.TempDir()}, t.TempDir())
 		if err != nil {
 			t.Fatal(err)
 		}
 		var got string
 		for _, entry := range environment {
-			if strings.HasPrefix(entry, "JIDOKA_PR=") {
+			if strings.HasPrefix(entry, "TSUNE_PR=") {
 				got = entry
 			}
 		}
@@ -189,14 +189,14 @@ func TestAStepGetsThePullRequestOfItsJobOnlyWhenTheJobRecordedOne(t *testing.T) 
 }
 
 func TestAStepGetsThePullRequestItsEvalJobReplaysOnlyWhenItsRunHasOne(t *testing.T) {
-	for number, want := range map[int]string{7: "JIDOKA_REPLAY_PR=7", 0: ""} {
+	for number, want := range map[int]string{7: "TSUNE_REPLAY_PR=7", 0: ""} {
 		environment, err := stepEnvironment(WorkspaceOptions{Request: runnerv1.RunRequest{JobID: "j_1", ReplayPR: number}, Home: t.TempDir()}, t.TempDir())
 		if err != nil {
 			t.Fatal(err)
 		}
 		var got string
 		for _, entry := range environment {
-			if strings.HasPrefix(entry, "JIDOKA_REPLAY_PR=") {
+			if strings.HasPrefix(entry, "TSUNE_REPLAY_PR=") {
 				got = entry
 			}
 		}
@@ -213,13 +213,13 @@ func TestAStepGetsWhoStartedItsJobOnlyWhenTheRunSays(t *testing.T) {
 	}{
 		{nil, nil},
 		{&runnerv1.StartedBy{Login: "ana", Email: "5+ana@users.noreply.github.com", From: "from the web app"},
-			[]string{"JIDOKA_STARTED_BY=ana", "JIDOKA_STARTED_BY_EMAIL=5+ana@users.noreply.github.com", "JIDOKA_STARTED_FROM=from the web app"}},
+			[]string{"TSUNE_STARTED_BY=ana", "TSUNE_STARTED_BY_EMAIL=5+ana@users.noreply.github.com", "TSUNE_STARTED_FROM=from the web app"}},
 	} {
 		environment, err := stepEnvironment(WorkspaceOptions{Request: runnerv1.RunRequest{JobID: "j_1", StartedBy: test.by}, Home: t.TempDir()}, t.TempDir())
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := slices.DeleteFunc(environment, func(entry string) bool { return !strings.HasPrefix(entry, "JIDOKA_STARTED_") })
+		got := slices.DeleteFunc(environment, func(entry string) bool { return !strings.HasPrefix(entry, "TSUNE_STARTED_") })
 		if !slices.Equal(got, test.want) {
 			t.Fatalf("environment = %q, want %q", got, test.want)
 		}
@@ -234,7 +234,7 @@ func TestAForkedJobsStepsGetTheCommitToStartFromAndKeepTheirBaseBranch(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(environment, "JIDOKA_START_SHA="+start) || !slices.Contains(environment, "JIDOKA_BASE_REF=origin/HEAD") {
+	if !slices.Contains(environment, "TSUNE_START_SHA="+start) || !slices.Contains(environment, "TSUNE_BASE_REF=origin/HEAD") {
 		t.Errorf("environment = %q", environment)
 	}
 	request.StartSHA = "main"

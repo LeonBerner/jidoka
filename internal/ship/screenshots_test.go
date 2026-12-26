@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const jobsRoute = `{"playbook":"frontend","reason":"The board needs a retry count.","screens":[{"name":"Jobs board","light":"jobs-light.png","dark":"jobs-dark.png"}]}`
@@ -37,7 +37,7 @@ func screenshotJobIn(t *testing.T, format, route string, files ...string) (origi
 	origin, workspace, control = filepath.Join(root, "origin.git"), filepath.Join(root, "workspace"), filepath.Join(root, "control")
 	run(t, root, "init", "--quiet", "--bare", "--object-format="+format, origin)
 	run(t, root, "clone", "--quiet", origin, workspace)
-	run(t, workspace, "checkout", "--quiet", "-b", "jidoka/j_1")
+	run(t, workspace, "checkout", "--quiet", "-b", "tsune/j_1")
 	write(t, filepath.Join(workspace, "app.css"), "body {}\n")
 	run(t, workspace, "add", ".")
 	run(t, workspace, "commit", "--quiet", "-m", "Show retry counts")
@@ -68,7 +68,7 @@ func TestAPullRequestShowsTheScreenshotsTheRouteLists(t *testing.T) {
 	origin, workspace, control := screenshotJob(t, jobsRoute, "jobs-light.png", "jobs-dark.png")
 	body := addScreenshots(t, workspace, control, io.Discard)
 
-	commit := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
+	commit := run(t, origin, "rev-parse", "refs/tsune/screenshots/j_1")
 	want := "## Summary\n\nShows retry counts.\n\n## Screenshots\n\n| Screen | Before | After |\n| --- | --- | --- |\n" +
 		"| Jobs board, light | New screen | ![Jobs board after, in light](https://forge.test/raw/" + commit + "/jobs-light.png) |\n" +
 		"| Jobs board, dark | New screen | ![Jobs board after, in dark](https://forge.test/raw/" + commit + "/jobs-dark.png) |\n"
@@ -106,7 +106,7 @@ func TestScreenshotsReachASHA256Repository(t *testing.T) {
 		t.Fatalf("log = %q", log.String())
 	}
 
-	commit := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
+	commit := run(t, origin, "rev-parse", "refs/tsune/screenshots/j_1")
 	if len(commit) != 64 || !strings.Contains(body, "https://forge.test/raw/"+commit+"/jobs-light.png") {
 		t.Fatalf("commit = %q, log = %q, body =\n%s", commit, log.String(), body)
 	}
@@ -115,11 +115,11 @@ func TestScreenshotsReachASHA256Repository(t *testing.T) {
 func TestScreenshotsReplaceTheOnesAnEarlierRunPushed(t *testing.T) {
 	origin, workspace, control := screenshotJob(t, jobsRoute, "jobs-light.png", "jobs-dark.png")
 	addScreenshots(t, workspace, control, io.Discard)
-	first := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
+	first := run(t, origin, "rev-parse", "refs/tsune/screenshots/j_1")
 	write(t, filepath.Join(control, contract.ScreenshotsDir, "jobs-dark.png"), string(pngSignature)+"darker")
 
 	body := addScreenshots(t, workspace, control, io.Discard)
-	second := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
+	second := run(t, origin, "rev-parse", "refs/tsune/screenshots/j_1")
 	if second == first || !strings.Contains(body, second+"/jobs-dark.png") {
 		t.Fatalf("first = %s, second = %s, body:\n%s", first, second, body)
 	}
@@ -157,7 +157,7 @@ func TestScreenshotsThatCannotBeShownSayWhy(t *testing.T) {
 			if err := os.WriteFile(hook, []byte("#!/bin/sh\necho 'no screenshots here' >&2\nexit 1\n"), 0o700); err != nil {
 				t.Fatal(err)
 			}
-		}, want: "they could not be pushed to refs/jidoka/screenshots/j_1"},
+		}, want: "they could not be pushed to refs/tsune/screenshots/j_1"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			origin, workspace, control := screenshotJob(t, jobsRoute, "jobs-light.png", "jobs-dark.png")
@@ -177,7 +177,7 @@ func TestScreenshotsThatCannotBeShownSayWhy(t *testing.T) {
 			if body != want {
 				t.Fatalf("body =\n%s\nwant\n%s", body, want)
 			}
-			if refs := run(t, origin, "for-each-ref", "refs/jidoka"); refs != "" {
+			if refs := run(t, origin, "for-each-ref", "refs/tsune"); refs != "" {
 				t.Fatalf("pushed %q", refs)
 			}
 			if test.name == "rejected" && !strings.Contains(log.String(), "no screenshots here") {
@@ -227,7 +227,7 @@ func TestAPullRequestPairsEachScreenBeforeAndAfter(t *testing.T) {
 	origin, workspace, control := screenshotJob(t, pairedRoute, pairedFiles...)
 	body := addScreenshots(t, workspace, control, io.Discard)
 
-	commit := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
+	commit := run(t, origin, "rev-parse", "refs/tsune/screenshots/j_1")
 	u := "https://forge.test/raw/" + commit + "/"
 	want := "## Summary\n\nShows retry counts.\n\n## Screenshots\n\n| Screen | Before | After |\n| --- | --- | --- |\n" +
 		"| Jobs board, light | ![Jobs board before, in light](" + u + "jobs-before-light.png) | ![Jobs board after, in light](" + u + "jobs-light.png) |\n" +
@@ -256,7 +256,7 @@ func TestABeforeThatCannotBeShownSaysWhy(t *testing.T) {
 			test.setup(control)
 			body := addScreenshots(t, workspace, control, io.Discard)
 
-			commit := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
+			commit := run(t, origin, "rev-parse", "refs/tsune/screenshots/j_1")
 			row := "| Jobs board, light | " + test.want + " | ![Jobs board after, in light](https://forge.test/raw/" + commit + "/jobs-light.png) |\n"
 			if !strings.Contains(body, row) || strings.Contains(body, "before, in") {
 				t.Fatalf("body =\n%s\nwant the row\n%s", body, row)
@@ -284,7 +284,7 @@ func TestALaterRunKeepsTheBeforeOfAnEarlierOne(t *testing.T) {
 	}
 	body := addScreenshots(t, workspace, later, io.Discard)
 
-	commit := run(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
+	commit := run(t, origin, "rev-parse", "refs/tsune/screenshots/j_1")
 	if !strings.Contains(body, "| Jobs board, dark | ![Jobs board before, in dark](https://forge.test/raw/"+commit+"/jobs-before-dark.png) |") ||
 		!strings.Contains(body, "| Retries, light | New screen |") {
 		t.Fatalf("body =\n%s", body)

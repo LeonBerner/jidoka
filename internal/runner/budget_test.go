@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func spend(tokens int, usd string) string {
-	return `printf '{"tokens":` + strconv.Itoa(tokens) + `,"cost":` + usd + `}' > "$JIDOKA_DIR/usage.json"`
+	return `printf '{"tokens":` + strconv.Itoa(tokens) + `,"cost":` + usd + `}' > "$TSUNE_DIR/usage.json"`
 }
 
 func tokensBudget(tokens int64) *runnerv1.Budget { return &runnerv1.Budget{Tokens: &tokens} }
@@ -23,7 +23,7 @@ func TestAStepPastItsBudgetFailsTheRunWithACheckpoint(t *testing.T) {
 	request := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 		runnerv1.Step{Name: "implement", Run: "echo work > work.txt; " + spend(600, "0.1"), Budget: tokensBudget(500)},
-		runnerv1.Step{Name: "publish", Run: `touch "$JIDOKA_DIR/../published"`},
+		runnerv1.Step{Name: "publish", Run: `touch "$TSUNE_DIR/../published"`},
 	)
 	result, workspace := run(t, request)
 	want := &runnerv1.OverBudget{Scope: runnerv1.ScopeStep, Unit: runnerv1.UnitTokens, Limit: 500, Spent: 600, Step: "implement"}
@@ -63,8 +63,8 @@ func TestARunWithinItsBudgetIsUntouched(t *testing.T) {
 	}
 }
 
-func TestJidokaBudgetIsTheSmallerOfTheTwoCaps(t *testing.T) {
-	const record = `echo "$JIDOKA_BUDGET" >> "$JIDOKA_DIR/../seen"; `
+func TestTsuneBudgetIsTheSmallerOfTheTwoCaps(t *testing.T) {
+	const record = `echo "$TSUNE_BUDGET" >> "$TSUNE_DIR/../seen"; `
 	request := stepsRequest(
 		runnerv1.Step{Name: "plan", Run: record + spend(300, "0")},
 		runnerv1.Step{Name: "implement", Run: record, Budget: tokensBudget(500)},

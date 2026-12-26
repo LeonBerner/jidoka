@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
 )
 
 // IngestEvents stores a running run's activity in order and returns the highest

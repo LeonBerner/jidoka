@@ -3,7 +3,7 @@ package jobs
 import (
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/runs"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func TestAJobSentBackWorksOnItsOwnChangeWithAFreshTurn(t *testing.T) {

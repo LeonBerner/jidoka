@@ -2,7 +2,7 @@ import React, { type ReactNode } from "react";
 import { StatusBadge } from "@/components/ui/badge";
 import { Code } from "@/components/ui/code";
 import { CopyButton } from "@/components/ui/copy-button";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
+import type { Job } from "@/gen/tsune/v1/jobs_pb";
 import type { JobStateName } from "@/shared/jobs";
 import { jobAndon } from "@/components/job-states";
 

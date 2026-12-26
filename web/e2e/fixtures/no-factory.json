@@ -2,12 +2,12 @@
   "description": "A factory with no pipelines and no agents yet.",
   "extends": "factory",
   "responses": {
-    "GET /api/jidoka.v1.PipelineService/ListPipelines": {
+    "GET /api/tsune.v1.PipelineService/ListPipelines": {
       "body": {
         "pipelines": []
       }
     },
-    "GET /api/jidoka.v1.AgentService/ListAgents": {
+    "GET /api/tsune.v1.AgentService/ListAgents": {
       "body": {
         "agents": []
       }

@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 type Agent struct {
 	contract.Agent
-	// No agent file sets Prices or Budget: jidoka agent takes them from the run.
+	// No agent file sets Prices or Budget: tsune agent takes them from the run.
 	Prices []runnerv1.Price
 	Budget *runnerv1.Budget
 }

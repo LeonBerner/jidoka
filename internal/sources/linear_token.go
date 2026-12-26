@@ -18,7 +18,7 @@ const LinearTokenEndpoint = "https://api.linear.app/oauth/token"
 // Without app:assignable and app:mentionable, Linear refuses to give the app an issue.
 const linearScope = "read,write,app:assignable,app:mentionable"
 
-// maxRenewMargin is how long before a token expires Jidoka gets a new one.
+// maxRenewMargin is how long before a token expires Tsune gets a new one.
 // A short-lived token is renewed at half its life instead.
 const maxRenewMargin = time.Hour
 

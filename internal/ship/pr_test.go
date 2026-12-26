@@ -7,11 +7,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
 )
 
-var change = forge.PRChange{Head: "jidoka/j_1", Base: "release", Title: "Use Postgres", Body: "## Summary\n\nUses Postgres."}
+var change = forge.PRChange{Head: "tsune/j_1", Base: "release", Title: "Use Postgres", Body: "## Summary\n\nUses Postgres."}
 
 func TestOpenPRCreatesThePullRequest(t *testing.T) {
 	host := &forgetest.Step{NextNumber: 7}
@@ -44,7 +44,7 @@ func TestOpenPRUpdatesTheOpenPullRequestInsteadOfOpeningAnother(t *testing.T) {
 	if len(host.Created) != 1 || !slices.Equal(host.Edited, []forge.PRChange{again}) {
 		t.Fatalf("created = %+v, edited = %+v", host.Created, host.Edited)
 	}
-	if want := []string{"find jidoka/j_1 into release", "create jidoka/j_1", "find jidoka/j_1 into release", "edit 7"}; !slices.Equal(host.Calls, want) {
+	if want := []string{"find tsune/j_1 into release", "create tsune/j_1", "find tsune/j_1 into release", "edit 7"}; !slices.Equal(host.Calls, want) {
 		t.Fatalf("calls = %q, want %q", host.Calls, want)
 	}
 }
@@ -63,7 +63,7 @@ func TestOpenPROpensANewPullRequestWhenTheOldOneIsSettled(t *testing.T) {
 }
 
 func TestOpenPRSaysWhatTheForgeRefused(t *testing.T) {
-	refusal := errors.New("No commits between main and jidoka/j_1")
+	refusal := errors.New("No commits between main and tsune/j_1")
 	host := &forgetest.Step{CreateErr: refusal}
 	_, err := OpenPR(t.Context(), host, testRepo, change, 0, Starter{}, io.Discard)
 	if !errors.Is(err, refusal) || err.Error() != refusal.Error() {
@@ -72,7 +72,7 @@ func TestOpenPRSaysWhatTheForgeRefused(t *testing.T) {
 }
 
 func TestOpenPRNeedsABranchAndATitle(t *testing.T) {
-	for _, bad := range []forge.PRChange{{Title: "x"}, {Head: "jidoka/j_1"}} {
+	for _, bad := range []forge.PRChange{{Title: "x"}, {Head: "tsune/j_1"}} {
 		host := &forgetest.Step{}
 		if _, err := OpenPR(t.Context(), host, testRepo, bad, 0, Starter{}, io.Discard); err == nil || len(host.Calls) != 0 {
 			t.Fatalf("OpenPR(%+v) = %v, calls = %q", bad, err, host.Calls)
@@ -88,7 +88,7 @@ func TestOpenPRAssignsWhoStartedTheJobOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if want := []string{"find jidoka/j_1 into release", "create jidoka/j_1", "find jidoka/j_1 into release", "assign 7 ana", "find jidoka/j_1 into release", "edit 7"}; !slices.Equal(host.Calls, want) {
+	if want := []string{"find tsune/j_1 into release", "create tsune/j_1", "find tsune/j_1 into release", "assign 7 ana", "find tsune/j_1 into release", "edit 7"}; !slices.Equal(host.Calls, want) {
 		t.Fatalf("calls = %q, want %q", host.Calls, want)
 	}
 
@@ -97,7 +97,7 @@ func TestOpenPRAssignsWhoStartedTheJobOnce(t *testing.T) {
 	if url, err := OpenPR(t.Context(), refusing, testRepo, change, 0, ana, &log); err != nil || url != "https://github.com/o/r/pull/7" {
 		t.Fatalf("OpenPR = %q, %v; want the pull request open all the same", url, err)
 	}
-	if want := "jidoka: the pull request is not assigned to ana: ana cannot be assigned\n"; log.String() != want {
+	if want := "tsune: the pull request is not assigned to ana: ana cannot be assigned\n"; log.String() != want {
 		t.Fatalf("log = %q, want %q", log.String(), want)
 	}
 }
@@ -128,7 +128,7 @@ func TestOpenPRKeepsTheRecordedPullRequestWhoseBaseAPersonChanged(t *testing.T) 
 }
 
 func TestJobPRTakesTheRecordedPullRequestOnlyWithTheJobsBranch(t *testing.T) {
-	const branch = "jidoka/j_1"
+	const branch = "tsune/j_1"
 	pull := func(number int, head string, state forge.PRState) *forge.BranchPR {
 		return &forge.BranchPR{Number: number, Head: head, State: state}
 	}

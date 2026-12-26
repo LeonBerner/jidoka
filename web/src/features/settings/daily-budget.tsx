@@ -2,8 +2,8 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import { LoaderCircle, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { Budget } from "@/gen/jidoka/v1/jobs_pb";
-import { ProjectSource, type Project } from "@/gen/jidoka/v1/setup_pb";
+import type { Budget } from "@/gen/tsune/v1/jobs_pb";
+import { ProjectSource, type Project } from "@/gen/tsune/v1/setup_pb";
 import { budgetAmount, budgetFields, readOptionalBudget, type BudgetInit } from "@/shared/budget";
 
 export function dailyBudgetLine(budget?: Budget): string {

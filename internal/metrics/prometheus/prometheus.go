@@ -16,7 +16,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/LeonBerner/jidoka/internal/metrics"
+	"github.com/LeonBerner/tsune/internal/metrics"
 )
 
 const ContentType = "text/plain; version=0.0.4; charset=utf-8"

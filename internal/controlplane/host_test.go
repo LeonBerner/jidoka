@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 )
 
 func newServer(t *testing.T, change func(*config.Config), log io.Writer) (*controlplane.Server, controlplane.Stores) {
@@ -75,7 +75,7 @@ func TestLoopbackListenRejectsOtherHosts(t *testing.T) {
 		"127.0.0.2",
 	}
 	for _, host := range hosts {
-		for _, path := range []string{"/healthz", "/api/jidoka.v1.JobService/ListJobs", "/"} {
+		for _, path := range []string{"/healthz", "/api/tsune.v1.JobService/ListJobs", "/"} {
 			response := serveWithHost(handler, path, host)
 			if response.Code != http.StatusMisdirectedRequest {
 				t.Errorf("Host %q, %s = %d, want 421", host, path, response.Code)
@@ -105,7 +105,7 @@ func TestNonLoopbackListenWithTheOptInServesAnyHost(t *testing.T) {
 		handler := handlerOf(t, func(settings *config.Config) {
 			settings.Server.Listen, settings.Auth.AllowTokenOnlyPublic = listen, true
 		})
-		for _, host := range []string{"evil.example", "10.0.0.5:7331", "jidoka.internal"} {
+		for _, host := range []string{"evil.example", "10.0.0.5:7331", "tsune.internal"} {
 			if response := serveWithHost(handler, "/healthz", host); response.Code != http.StatusOK {
 				t.Errorf("listen %s, Host %q = %d: %s", listen, host, response.Code, response.Body)
 			}
@@ -121,7 +121,7 @@ func (lookup resolverFunc) LookupNetIP(ctx context.Context, _, host string) ([]n
 
 func resolvesTo(addresses ...string) resolverFunc {
 	return func(_ context.Context, host string) ([]netip.Addr, error) {
-		if host != "jidoka.example.net" {
+		if host != "tsune.example.net" {
 			return nil, fmt.Errorf("lookup %s: no such host", host)
 		}
 		var answer []netip.Addr
@@ -134,7 +134,7 @@ func resolvesTo(addresses ...string) resolverFunc {
 
 func tokenOnlyConfig() config.Config {
 	loaded := planetest.Config()
-	loaded.Server.PublicURL = "https://jidoka.example.net:8443"
+	loaded.Server.PublicURL = "https://tsune.example.net:8443"
 	loaded.Auth.AllowTokenOnlyPublic = true
 	return loaded
 }
@@ -166,7 +166,7 @@ func TestTokenSignInWarnsWhenPublicURLResolvesToAPublicAddress(t *testing.T) {
 				}
 				return
 			}
-			for _, want := range []string{"jidoka.example.net", c.public, "GitHub sign-in"} {
+			for _, want := range []string{"tsune.example.net", c.public, "GitHub sign-in"} {
 				if !strings.Contains(warning, want) {
 					t.Errorf("warning for %v = %q, want it to name %q", c.addresses, warning, want)
 				}
@@ -177,7 +177,7 @@ func TestTokenSignInWarnsWhenPublicURLResolvesToAPublicAddress(t *testing.T) {
 
 func TestTokenSignInWarningStaysQuietWhenTheLookupFails(t *testing.T) {
 	failed := resolverFunc(func(context.Context, string) ([]netip.Addr, error) {
-		return nil, errors.New("lookup jidoka.example.net: no such host")
+		return nil, errors.New("lookup tsune.example.net: no such host")
 	})
 	if warning := controlplane.PublicTokenSignInWarning(t.Context(), tokenOnlyConfig(), failed); warning != "" {
 		t.Fatalf("a failed lookup warned: %s", warning)

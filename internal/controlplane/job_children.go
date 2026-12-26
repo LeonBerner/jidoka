@@ -5,18 +5,18 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/insights"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/insights"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 type jobViews struct {
@@ -28,7 +28,7 @@ type jobViews struct {
 	engine   *engine.Engine
 }
 
-func (v jobViews) childJobs(ctx context.Context, parentID string) ([]*jidokav1.ChildJob, error) {
+func (v jobViews) childJobs(ctx context.Context, parentID string) ([]*tsunev1.ChildJob, error) {
 	linked, err := engine.LinkedJobs{Jobs: v.store}.Below(ctx, parentID, v.callers.Readable)
 	if err != nil {
 		return nil, err
@@ -41,7 +41,7 @@ func (v jobViews) childJobs(ctx context.Context, parentID string) ([]*jidokav1.C
 	if err != nil {
 		return nil, err
 	}
-	var views []*jidokav1.ChildJob
+	var views []*tsunev1.ChildJob
 	for _, child := range linked {
 		history, err := v.store.RunsOf(ctx, child.ID)
 		if err != nil {
@@ -74,7 +74,7 @@ func (v jobViews) childJobs(ctx context.Context, parentID string) ([]*jidokav1.C
 			gateMessage = strings.TrimSpace(child.Gate.Message)
 		}
 		waitsForChecks := engine.WaitsForChecks(child.Job)
-		view := &jidokav1.ChildJob{
+		view := &tsunev1.ChildJob{
 			Id:             child.ID,
 			Pipeline:       child.Agent,
 			State:          jobStateOf(child.State, anyRunning(history)),
@@ -90,14 +90,14 @@ func (v jobViews) childJobs(ctx context.Context, parentID string) ([]*jidokav1.C
 			PullRequest:    v.pullRequestMessage(child.Job, members),
 		}
 		for _, later := range child.LaterJobs {
-			view.Later = append(view.Later, &jidokav1.LaterJob{Repo: later.Repo, Title: later.Title, When: later.When, WillNotStart: later.WillNotStart})
+			view.Later = append(view.Later, &tsunev1.LaterJob{Repo: later.Repo, Title: later.Title, When: later.When, WillNotStart: later.WillNotStart})
 		}
 		for _, step := range engine.StepStates(v.pipelineStepNames(ctx, child.Job, history), child.Job, history, startedSteps) {
-			view.Steps = append(view.Steps, &jidokav1.ChildStep{Name: step.Name, State: stepState(step.State), Duration: millis(step.DurationMillis), Error: step.Error})
+			view.Steps = append(view.Steps, &tsunev1.ChildStep{Name: step.Name, State: stepState(step.State), Duration: millis(step.DurationMillis), Error: step.Error})
 		}
 		views = append(views, view)
 	}
-	v.readChecks(ctx, children, func(index int, checks *jidokav1.ChecksSummary) { views[index].Checks = checks })
+	v.readChecks(ctx, children, func(index int, checks *tsunev1.ChecksSummary) { views[index].Checks = checks })
 	return views, nil
 }
 

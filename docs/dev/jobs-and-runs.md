@@ -16,7 +16,7 @@ write what they return, and the engine only turns what runners and forges report
 - `testdata/decide.golden` lists each state against each event. Rewrite it with
   `go test ./internal/jobs -update` or `go test ./internal/runs -update`. Then read the diff, because
   each changed line is a change in behavior.
-- An eval job makes the moves that any job makes, but nothing that it does reaches outside Jidoka.
+- An eval job makes the moves that any job makes, but nothing that it does reaches outside Tsune.
 - `Job.ActsFor` moves to whoever last ran the job. `Store.StartedBy` gives who started it. Do not take
   one for the other.
 
@@ -31,7 +31,7 @@ job goes through `sources.Intake`, with a source key. A repeated key gives the j
 - `Engine.Complete`, `Engine.Heartbeat` and `Store.IngestEvents`: that the run belongs to the runner.
 
 `engine.New` refuses an engine with no `Access`. With no `Writer`, nobody reads a comment that says
-stop, so Jidoka merges no pull request by itself.
+stop, so Tsune merges no pull request by itself.
 
 ## One transaction for each event
 
@@ -41,7 +41,7 @@ The jobs store does all of this for one event, in one transaction:
 2. It calls `Decide`.
 3. It saves the job, and the run that the event is about.
 4. It appends one event to `job_events`.
-5. It writes a row to the `outbox` for each thing that Jidoka must tell the world outside.
+5. It writes a row to the `outbox` for each thing that Tsune must tell the world outside.
 
 The `jobs` row and `human_touches` are the truth. The event log is their history, and nothing builds a
 job from it ([ADR 0034](../adr/0034-the-jobs-row-is-the-truth.md)). Each write to one of them needs an
@@ -106,7 +106,7 @@ There are three kinds of lease:
   first, because a reported job can run again at once.
 - An unreachable control plane does not stop a run. A Cancel does.
 
-The [`run-leases`](../../.jidoka/verify/run-leases/SKILL.md) check models these rules.
+The [`run-leases`](../../.tsune/verify/run-leases/SKILL.md) check models these rules.
 
 ## The workflow
 
@@ -129,7 +129,7 @@ Each job is one DBOS workflow ([ADR 0013](../adr/0013-durable-execution-with-dbo
 ## What a run keeps
 
 A run keeps the factory, the settings and the project overlay that it was queued with. A reload changes
-only the runs that Jidoka queues after it. These stay live, because an old value could do harm:
+only the runs that Tsune queues after it. These stay live, because an old value could do harm:
 
 - the forges and their tokens
 - the answer to who can write
@@ -162,7 +162,7 @@ repositories is done. The delivery of a `work` row owes it, under a key of its o
 - **Order.** The `tracker` rows of a job go in order, so a merge never overtakes a start that failed.
   Each kind of row has its own pass, so one slow target delays no other kind.
 
-The [`outbox-delivery`](../../.jidoka/verify/outbox-delivery/SKILL.md) check models the claims.
+The [`outbox-delivery`](../../.tsune/verify/outbox-delivery/SKILL.md) check models the claims.
 
 ## Change notices
 

@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 // Forgejo cannot say that an answer is unchanged.
@@ -193,7 +193,7 @@ func (f *Forge) askPermission(ctx context.Context, repo forge.RepoRef, account f
 
 // assignableForCode reports whether account, which issues can be assigned to,
 // may write code. Someone in a team that explains it without the code counts
-// only when Jidoka also sees them in a team that writes code.
+// only when Tsune also sees them in a team that writes code.
 func (f *Forge) assignableForCode(ctx context.Context, repo forge.RepoRef, account forge.Account) (bool, error) {
 	var teams []team
 	err := f.client.do(ctx, http.MethodGet, repoPath(repo)+"/teams", nil, nil, &teams)

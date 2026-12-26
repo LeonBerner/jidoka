@@ -17,16 +17,16 @@ frontend:
 
 build: frontend
     mkdir -p bin
-    go build -tags webapp -o bin/jidoka ./cmd/jidoka
+    go build -tags webapp -o bin/tsune ./cmd/tsune
 
 # Start the local control plane.
 control-plane: build
-    ./bin/jidoka init "${JIDOKA_DIR:-../jidoka-dev}" > /dev/null
-    cd "${JIDOKA_DIR:-../jidoka-dev}" && "$OLDPWD/bin/jidoka" start
+    ./bin/tsune init "${TSUNE_DIR:-../tsune-dev}" > /dev/null
+    cd "${TSUNE_DIR:-../tsune-dev}" && "$OLDPWD/bin/tsune" start
 
 # Start a local runner.
 runner: build
-    cd "${JIDOKA_DIR:-../jidoka-dev}" && "$OLDPWD/bin/jidoka" runner start
+    cd "${TSUNE_DIR:-../tsune-dev}" && "$OLDPWD/bin/tsune" runner start
 
 # Start the local control plane and a runner together.
 local: build
@@ -43,14 +43,14 @@ local: build
     trap cleanup EXIT
     trap 'exit 130' INT TERM
 
-    # Jidoka runs from its config directory. init keeps files that exist.
-    directory=${JIDOKA_DIR:-../jidoka-dev}
-    jidoka="$PWD/bin/jidoka"
-    "$jidoka" init "$directory" >/dev/null
+    # Tsune runs from its config directory. init keeps files that exist.
+    directory=${TSUNE_DIR:-../tsune-dev}
+    tsune="$PWD/bin/tsune"
+    "$tsune" init "$directory" >/dev/null
     cd "$directory"
-    "$jidoka" start &
+    "$tsune" start &
     control_plane_pid=$!
-    "$jidoka" runner start &
+    "$tsune" runner start &
     runner_pid=$!
 
     status=0
@@ -85,7 +85,7 @@ test-contract:
 test-e2e:
     GOFLAGS="{{race_flags}}" go test -race $(awk '$1 == "e2e" { print "./" $2 }' scripts/test-tiers.txt)
 
-# The formal checks of Jidoka's own core. Each is a skill in .jidoka/verify/<name>/SKILL.md whose
+# The formal checks of Tsune's own core. Each is a skill in .tsune/verify/<name>/SKILL.md whose
 # command runs it. A Go check's recipe fails when its test did not run at all.
 
 # Search event sequences against the real jobs.Decide.

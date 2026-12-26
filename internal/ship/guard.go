@@ -13,12 +13,12 @@ import (
 	"strings"
 	"unicode"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/platform/mask"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/platform/mask"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
-// DefaultPushGuard is what jidoka push checks a change against where the
+// DefaultPushGuard is what tsune push checks a change against where the
 // pipeline's push_guard: block says nothing. The byte limit stays below what a
 // checkpoint keeps (runnerv1.MaxPatchBytes). So the person who allows a change
 // held for its size can still push it.
@@ -29,7 +29,7 @@ func DefaultPushGuard() runnerv1.PushGuard {
 	return runnerv1.PushGuard{
 		Protect: []string{
 			// Every top-level dot-directory: CI workflows, agent settings, git hooks
-			// and Jidoka's own .jidoka/.
+			// and Tsune's own .tsune/.
 			".*/**",
 			".mcp.json", ".npmrc", ".yarnrc.yml", ".gitlab-ci.yml",
 			"**/AGENTS.md", "**/CLAUDE.md",

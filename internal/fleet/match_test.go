@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func TestLackingNamesWhatTheClosestRunnerLacks(t *testing.T) {

@@ -73,7 +73,7 @@ export class PageBoundary extends Component<Props, State> {
     if (error === undefined) return this.props.children;
     if (!(error instanceof PageNotLoaded)) throw error;
     return <div className="mx-auto w-full max-w-(--size-page) px-4 pt-6 pb-12 md:px-8">
-      <ErrorBanner message="Couldn’t load this page. Jidoka may have a newer version, or your connection dropped. Retry to load it again." onRetry={() => window.location.reload()} />
+      <ErrorBanner message="Couldn’t load this page. Tsune may have a newer version, or your connection dropped. Retry to load it again." onRetry={() => window.location.reload()} />
     </div>;
   }
 }

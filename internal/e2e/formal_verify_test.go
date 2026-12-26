@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func seedFormalCheck(t *testing.T, remote string) {
@@ -16,7 +16,7 @@ func seedFormalCheck(t *testing.T, remote string) {
 	git(t, seed, "add", ".")
 	git(t, seed, "commit", "--quiet", "-m", "Add the state")
 	synced := git(t, seed, "rev-parse", "HEAD")
-	writeFile(t, filepath.Join(seed, ".jidoka", "verify", "state", "SKILL.md"), "---\nname: state\ndescription: Use when changing state.txt.\n"+
+	writeFile(t, filepath.Join(seed, ".tsune", "verify", "state", "SKILL.md"), "---\nname: state\ndescription: Use when changing state.txt.\n"+
 		"tool: grep\ncommand: grep -qx safe state.txt\ncovers:\n  - state.txt\nsync_commit: "+synced+"\n---\nProperty: the state is safe.\n", 0o644)
 	git(t, seed, "add", ".")
 	git(t, seed, "commit", "--quiet", "-m", "Check the state")
@@ -26,7 +26,7 @@ func seedFormalCheck(t *testing.T, remote string) {
 func stateClaude(change string) func(output string) string {
 	return func(output string) string {
 		return "#!/bin/sh\n" + fakeLaterSteps(output) + `cat > /dev/null
-echo '- Changed the state, because the request asked.' > "$JIDOKA_DIR/assumptions.md"
+echo '- Changed the state, because the request asked.' > "$TSUNE_DIR/assumptions.md"
 ` + change + `
 git add --all
 git commit --quiet -m 'change the state'
@@ -39,7 +39,7 @@ func TestFormalChecksHoldAPullRequestThatBreaksAProperty(t *testing.T) {
 		name, change, hold string
 	}{
 		{"a change that breaks the property", "echo unsafe > state.txt", "Left open: formal check state failed: grep -qx safe state.txt failed: exit status 1."},
-		{"a change to the check", "echo 'Checked again.' >> .jidoka/verify/state/SKILL.md", "Left open: merge gate requires human review (high risk): Tripwire: modifies formal check .jidoka/verify/state/SKILL.md."},
+		{"a change to the check", "echo 'Checked again.' >> .tsune/verify/state/SKILL.md", "Left open: merge gate requires human review (high risk): Tripwire: modifies formal check .tsune/verify/state/SKILL.md."},
 		{"a change the check does not cover", "echo hello > other.txt", ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {

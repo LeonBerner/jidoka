@@ -1,8 +1,8 @@
 /bin/
 /.factory/
-/.jidoka/*
-!/.jidoka/merge-policy.md
-!/.jidoka/verify/
+/.tsune/*
+!/.tsune/merge-policy.md
+!/.tsune/verify/
 *.tmp
 __pycache__/
 *.py[cod]

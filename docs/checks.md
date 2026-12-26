@@ -8,10 +8,10 @@ stops the push, and a formal check that fails holds the [merge](merging.md).
 ## Add repository checks
 
 A repository declares the checks that every change must pass, such as its linter and its unit
-tests. Jidoka runs them after `implement` and before the push, so a change that fails one never
+tests. Tsune runs them after `implement` and before the push, so a change that fails one never
 reaches the forge.
 
-1. Write `.jidoka/checks.yaml` in the repository, with the keys from
+1. Write `.tsune/checks.yaml` in the repository, with the keys from
    [Repository check keys](#repository-check-keys):
 
    ```yaml
@@ -34,10 +34,10 @@ A formal check covers every case in a stated scope, such as every order of steps
 test covers only the cases that someone wrote down. Agents write and maintain the checks, with the
 router's formal verification playbook.
 
-1. Make the folder `.jidoka/verify/<name>/` in the repository.
+1. Make the folder `.tsune/verify/<name>/` in the repository.
 2. Put what the check depends on in the folder: the model, its constants, and a script for
    `command` to run. The tripwire covers this folder only.
-3. Write `.jidoka/verify/<name>/SKILL.md`, with front matter that has the keys from
+3. Write `.tsune/verify/<name>/SKILL.md`, with front matter that has the keys from
    [Formal check keys](#formal-check-keys):
 
    ```markdown
@@ -57,7 +57,7 @@ router's formal verification playbook.
 
 4. Commit the folder to the base branch.
 5. Set `default_pipeline: formal-verify` in `config.yaml`, or name `formal-verify` in a job. Only a
-   pipeline that runs `jidoka verify` runs the checks.
+   pipeline that runs `tsune verify` runs the checks.
 
 `init` installs `pipelines/formal-verify.yaml`. It is the `default` pipeline with a `verify` step in
 its merge gate run, after `merge-gate` and last before `merge`. No agent runs between the checks and
@@ -97,7 +97,7 @@ the step, so a broken file never passes as no file. A repository without the fil
 
 ### Repository checks
 
-`jidoka check` reads `.jidoka/checks.yaml` from `$JIDOKA_BASE_REF` (or `--base`), never from the
+`tsune check` reads `.tsune/checks.yaml` from `$TSUNE_BASE_REF` (or `--base`), never from the
 change, so a change cannot turn off the checks that run on it. It runs every check in order, even
 after one fails. It runs them without the step's forge token, because a check runs the change's own
 code. It writes [`checks.json`](step-reference.md#control-files) and fails when a check failed. Its last
@@ -115,21 +115,21 @@ because only commits are pushed. It runs nothing for a branch with no commits. A
 ### Formal checks
 
 A [repository check](#repository-checks) runs on every change and fails the job before the push. A
-formal check runs only when a change touches the code that it covers, and it holds the merge. Jidoka
+formal check runs only when a change touches the code that it covers, and it holds the merge. Tsune
 runs the checks, and Go code decides whether a result holds the merge.
 
-`jidoka verify` reads the checks from `$JIDOKA_BASE_REF` (or `--base`), never from the change. A
+`tsune verify` reads the checks from `$TSUNE_BASE_REF` (or `--base`), never from the change. A
 change cannot remove a check that is meant to run on it. For each check whose covered code the
 change touches since the merge base, it runs `command` and records one result. The results go to
 `verify.json` in the control directory, with the head commit that they are for. Each command runs
 without the step's forge token, because it runs the change's own code.
 
 The step fails only when it cannot read the repository. A failed check holds the pull request and
-does not fail the job. `jidoka merge` reads `verify.json` when there is one. A check that failed or
+does not fail the job. `tsune merge` reads `verify.json` when there is one. A check that failed or
 drifted leaves the pull request open, and the merge gate's comment says why.
 
-The tripwire sends any change under `.jidoka/verify/` to a person. It does this in
-`jidoka gate --tripwire` and again in the control plane's check of the forge's diff. No change
+The tripwire sends any change under `.tsune/verify/` to a person. It does this in
+`tsune gate --tripwire` and again in the control plane's check of the forge's diff. No change
 weakens a check without a person seeing it. Together these rules send every change to covered code
 to a person. Such a change drifts unless it updates its check, and an update to the check trips the
 tripwire.

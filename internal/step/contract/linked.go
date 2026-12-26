@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // CountLinkedJobs counts entries and the entries under them, which is what a

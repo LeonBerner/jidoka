@@ -6,11 +6,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
 )
 
-func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[jidokav1.MergePullRequestRequest]) (*connect.Response[jidokav1.MergePullRequestResponse], error) {
+func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[tsunev1.MergePullRequestRequest]) (*connect.Response[tsunev1.MergePullRequestResponse], error) {
 	caller, _ := apicall.CallerFrom(ctx)
 	id := request.Msg.GetJobId()
 	actsFor, err := a.callers.ActsFor(ctx)
@@ -26,5 +26,5 @@ func (a jobAPI) MergePullRequest(ctx context.Context, request *connect.Request[j
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return connect.NewResponse(&jidokav1.MergePullRequestResponse{Job: job}), nil
+	return connect.NewResponse(&tsunev1.MergePullRequestResponse{Job: job}), nil
 }

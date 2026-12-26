@@ -9,16 +9,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
-	"github.com/LeonBerner/jidoka/internal/forge/labeltracker"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	trackerport "github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/fakeforgejo"
+	"github.com/LeonBerner/tsune/internal/forge/labeltracker"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	trackerport "github.com/LeonBerner/tsune/internal/tracker"
 )
 
 const (
-	trigger    = "jidoka"
-	inProgress = "jidoka: working"
+	trigger    = "tsune"
+	inProgress = "tsune: working"
 	watched    = "forgejo.test/owner/app"
 )
 
@@ -41,7 +41,7 @@ func newTracking(t *testing.T) *tracking {
 	})
 	db := databasetest.OpenSQLite(t)
 	log := &bytes.Buffer{}
-	options := Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: token, Handle: "jidoka"}
+	options := Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: token, Handle: "tsune"}
 	tracker, err := NewIssues(options, jobstore.New(db), labeltracker.Options{Repositories: []string{watched}, Label: trigger, InProgressLabel: inProgress, Log: log})
 	if err != nil {
 		t.Fatal(err)
@@ -94,15 +94,15 @@ func TestForgejoIssuesReadWhoLabelledAnIssue(t *testing.T) {
 	p.server.Update(func() {
 		stale.Events = append(stale.Events, fakeforgejo.LabelEvent{Login: "alice", Label: trigger, Removed: true, At: p.at(5)})
 		stale.UpdatedAt = p.at(5)
-		p.app.Issues[99] = &fakeforgejo.Issue{Title: "Not for Jidoka", Labels: []string{"bug"}, UpdatedAt: p.at(6)}
+		p.app.Issues[99] = &fakeforgejo.Issue{Title: "Not for Tsune", Labels: []string{"bug"}, UpdatedAt: p.at(6)}
 	})
 	p.labelled("Gone account", "", 7)
 
 	want := map[string]string{
-		"Fix the toasts": userID("alice"), "Fix the toasts jidoka": userID("alice"), "Fix the toasts pipeline:fast": userID("eve"),
-		"Relabelled": userID("eve"), "Relabelled jidoka": userID("eve"),
-		"Stale label": "", "Stale label jidoka": "",
-		"Gone account": "", "Gone account jidoka": "",
+		"Fix the toasts": userID("alice"), "Fix the toasts tsune": userID("alice"), "Fix the toasts pipeline:fast": userID("eve"),
+		"Relabelled": userID("eve"), "Relabelled tsune": userID("eve"),
+		"Stale label": "", "Stale label tsune": "",
+		"Gone account": "", "Gone account tsune": "",
 	}
 	if got := p.actors(t); !maps.Equal(got, want) {
 		t.Fatalf("actors = %q\nwant %q", got, want)
@@ -121,7 +121,7 @@ func TestForgejoIssuesReadABaseLabelAsItIsNamed(t *testing.T) {
 	p := newTracking(t)
 	given, _ := p.labelled("Fix it", "alice", 1)
 	p.server.Label(given, "eve", "base:Release/1.2", false, p.at(1))
-	want := map[string]string{"Fix it": userID("alice"), "Fix it jidoka": userID("alice"), "Fix it base:Release/1.2": userID("eve")}
+	want := map[string]string{"Fix it": userID("alice"), "Fix it tsune": userID("alice"), "Fix it base:Release/1.2": userID("eve")}
 	if got := p.actors(t); !maps.Equal(got, want) {
 		t.Fatalf("actors = %q\nwant %q", got, want)
 	}
@@ -180,10 +180,10 @@ func TestForgejoIssuesFollowAJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	labels, closed, comments, assignees := p.read(issue)
-	if closed || !slices.Equal(labels, []string{trigger, inProgress}) || !slices.Equal(assignees, []string{"alice", "jidoka"}) {
+	if closed || !slices.Equal(labels, []string{trigger, inProgress}) || !slices.Equal(assignees, []string{"alice", "tsune"}) {
 		t.Fatalf("after the start: closed = %v, labels = %q, assignees = %q", closed, labels, assignees)
 	}
-	if len(comments) != 1 || comments[0].Login != "jidoka" || !strings.HasPrefix(comments[0].Body, "Jidoka started a job") || !strings.HasSuffix(comments[0].Body, "<!-- jidoka -->") {
+	if len(comments) != 1 || comments[0].Login != "tsune" || !strings.HasPrefix(comments[0].Body, "Tsune started a job") || !strings.HasSuffix(comments[0].Body, "<!-- tsune -->") {
 		t.Fatalf("comments = %+v", comments)
 	}
 	if states, err := p.tracker.States(ctx, []string{reference}); err != nil || states[reference] != (trackerport.IssueState{Assigned: true, Active: true}) {
@@ -208,7 +208,7 @@ func TestForgejoIssuesFollowAJob(t *testing.T) {
 	if err := p.tracker.Finish(ctx, reference, ""); err != nil {
 		t.Fatal(err)
 	}
-	if labels, closed, comments, assignees = p.read(issue); !closed || len(labels) != 0 || !strings.HasPrefix(comments[len(comments)-1].Body, "Jidoka's pull request was merged") || !slices.Equal(assignees, []string{"alice", "jidoka"}) {
+	if labels, closed, comments, assignees = p.read(issue); !closed || len(labels) != 0 || !strings.HasPrefix(comments[len(comments)-1].Body, "Tsune's pull request was merged") || !slices.Equal(assignees, []string{"alice", "tsune"}) {
 		t.Fatalf("after the merge: closed = %v, labels = %q, assignees = %q, comments = %+v", closed, labels, assignees, comments)
 	}
 	p.server.Update(func() { delete(p.app.Issues, 1) })
@@ -236,7 +236,7 @@ func TestForgejoIssuesABotForgejoCannotAssignIsLoggedOnce(t *testing.T) {
 			t.Fatalf("assignees = %q, labels = %q, comments = %+v", assignees, labels, comments)
 		}
 	}
-	if got := strings.Count(p.log.String(), "cannot assign jidoka"); got != 1 {
+	if got := strings.Count(p.log.String(), "cannot assign tsune"); got != 1 {
 		t.Fatalf("logged %d times:\n%s", got, p.log)
 	}
 }

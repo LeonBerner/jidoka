@@ -84,7 +84,7 @@ func (p *Proxy) credentialOf(registered Registered) (Credential, error) {
 	if registered.Value != "" {
 		credential.Value = func() (string, error) { return registered.Value, nil }
 	} else if credential.Value = p.options.Held[registered.Name]; credential.Value == nil {
-		return Credential{}, fmt.Errorf("the egress proxy holds no %s; run jidoka kubernetes install again", registered.Name)
+		return Credential{}, fmt.Errorf("the egress proxy holds no %s; run tsune kubernetes install again", registered.Name)
 	}
 	if _, err := resolve([]Credential{credential}); err != nil {
 		return Credential{}, err

@@ -12,7 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 const maxAnswering = 16
@@ -80,7 +80,7 @@ func (p *runnerProtocol) connectRunner(ctx context.Context, stream *connect.Bidi
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-p.feed.closed:
-			return connect.NewError(connect.CodeUnavailable, errors.New("jidoka is shutting down"))
+			return connect.NewError(connect.CodeUnavailable, errors.New("tsune is shutting down"))
 		case err := <-ended:
 			if errors.Is(err, io.EOF) {
 				return nil
@@ -192,7 +192,7 @@ func (h *runHandout) serve(ctx context.Context, w *watcher) error {
 			// Each look records the runner again, so a runner whose stream is
 			// open stays online, and comes back if it was removed meanwhile.
 			if err := p.fleet.RecordRunner(ctx, name, h.session.hello); err != nil {
-				fmt.Fprintf(p.log, "jidoka: could not record runner %s: %v\n", name, err)
+				fmt.Fprintf(p.log, "tsune: could not record runner %s: %v\n", name, err)
 			}
 			if err := h.assign(ctx); err != nil {
 				return err
@@ -221,7 +221,7 @@ func (h *runHandout) assign(ctx context.Context) error {
 			return sent
 		}
 		if err != nil {
-			fmt.Fprintf(h.protocol.log, "jidoka: could not give runner %s a run: %v\n", h.session.name, err)
+			fmt.Fprintf(h.protocol.log, "tsune: could not give runner %s a run: %v\n", h.session.name, err)
 			return nil
 		}
 		if given == 0 {

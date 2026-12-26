@@ -1,7 +1,7 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { GateDecision, HistoryKind, JobState, RunState, StepKind, StepState, type GetJobResponse, type HistoryEntry, type Job, type PipelineStep, type Run, type StepResult } from "@/gen/jidoka/v1/jobs_pb";
-import type { AgentRef, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
-import type { RunEvent } from "@/gen/jidoka/v1/runs_pb";
+import { GateDecision, HistoryKind, JobState, RunState, StepKind, StepState, type GetJobResponse, type HistoryEntry, type Job, type PipelineStep, type Run, type StepResult } from "@/gen/tsune/v1/jobs_pb";
+import type { AgentRef, RunnerJob } from "@/gen/tsune/v1/runners_pb";
+import type { RunEvent } from "@/gen/tsune/v1/runs_pb";
 import { durationMillis, timestampMillis } from "./timestamp";
 import { formatTokens } from "./stats";
 import { formatDuration, isFinished, jobState } from "./jobs";

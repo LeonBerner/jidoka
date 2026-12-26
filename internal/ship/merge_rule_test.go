@@ -12,16 +12,16 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // The merge rule, searched against the real NewWatch and LookOnce. Every hand-off
 // starts a watch. Then the search looks at a fake pull request in every state it
 // can reach. It tries every answer that the forge can give to each call that a
 // look makes.
-// .jidoka/verify/merge-rule/SKILL.md states the properties and the bounds.
+// .tsune/verify/merge-rule/SKILL.md states the properties and the bounds.
 
 const (
 	mergeRule   = "a merge needs auto-merge, a low-risk gate and passing checks at the head"
@@ -561,7 +561,7 @@ func TestMergeRuleMergesOnlyAnApprovedHeadWithPassingChecks(t *testing.T) {
 	t.Logf("%d hand-offs, %d watches, %d looks", len(handOffs()), len(keys), looks)
 }
 
-func TestMergeRuleOffersPRStewardOnlyAHeadJidokaMayMerge(t *testing.T) {
+func TestMergeRuleOffersPRStewardOnlyAHeadTsuneMayMerge(t *testing.T) {
 	keys, _ := roots(handOffs())
 	found := witnesses{
 		"a fix run for a failed check":                          false,

@@ -8,7 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
 )
 
 type AuditLog struct {

@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 func fakeHome(t *testing.T) string {

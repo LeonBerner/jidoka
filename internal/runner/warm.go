@@ -17,9 +17,9 @@ import (
 	"syscall"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/egress"
-	"github.com/LeonBerner/jidoka/internal/platform/mask"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/egress"
+	"github.com/LeonBerner/tsune/internal/platform/mask"
 )
 
 const (

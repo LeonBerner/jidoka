@@ -18,10 +18,10 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 type fakeForgeService struct {
@@ -29,7 +29,7 @@ type fakeForgeService struct {
 	asked   []string
 }
 
-func (s *fakeForgeService) CreateReadToken(_ context.Context, request *connect.Request[jidokav1.CreateReadTokenRequest]) (*connect.Response[jidokav1.CreateReadTokenResponse], error) {
+func (s *fakeForgeService) CreateReadToken(_ context.Context, request *connect.Request[tsunev1.CreateReadTokenRequest]) (*connect.Response[tsunev1.CreateReadTokenResponse], error) {
 	if request.Header().Get("Authorization") != "Bearer mch_agent" {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("invalid token"))
 	}
@@ -37,14 +37,14 @@ func (s *fakeForgeService) CreateReadToken(_ context.Context, request *connect.R
 	if request.Msg.Repository != "owner/repo" {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("the GitHub App is not installed on "+request.Msg.Repository))
 	}
-	return connect.NewResponse(&jidokav1.CreateReadTokenResponse{Secret: "ghs_read", ExpiresAt: timestamppb.New(s.expires)}), nil
+	return connect.NewResponse(&tsunev1.CreateReadTokenResponse{Secret: "ghs_read", ExpiresAt: timestamppb.New(s.expires)}), nil
 }
 
 func serveForge(t *testing.T) (*fakeForgeService, string) {
 	t.Helper()
 	service := &fakeForgeService{expires: time.Unix(4_000_000_000, 0)}
 	mux := http.NewServeMux()
-	path, handler := jidokav1connect.NewForgeServiceHandler(service)
+	path, handler := tsunev1connect.NewForgeServiceHandler(service)
 	mux.Handle("/api"+path, http.StripPrefix("/api", handler))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -60,8 +60,8 @@ func runForge(t *testing.T, stdin string, args ...string) (int, string, string) 
 
 func TestGitHubTokenPrintsATokenForOneRepository(t *testing.T) {
 	_, url := serveForge(t)
-	t.Setenv("JIDOKA_TOKEN", "")
-	t.Setenv("JIDOKA_URL", url)
+	t.Setenv("TSUNE_TOKEN", "")
+	t.Setenv("TSUNE_URL", url)
 	file := writeConfigFile(t, t.TempDir(), "agent.token", "mch_agent\n")
 	if code, stdout, stderr := runForge(t, "", "token", "--repo", "owner/repo", "--token-file", file); code != 0 || stdout != "ghs_read\n" {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
@@ -70,8 +70,8 @@ func TestGitHubTokenPrintsATokenForOneRepository(t *testing.T) {
 		args []string
 		want string
 	}{
-		"no Jidoka token":  {[]string{"--repo", "owner/repo"}, "--forge-read"},
-		"a refusal":        {[]string{"--repo", "owner/other", "--token-file", file}, "jidoka: the GitHub App is not installed on owner/other\n"},
+		"no Tsune token":   {[]string{"--repo", "owner/repo"}, "--forge-read"},
+		"a refusal":        {[]string{"--repo", "owner/other", "--token-file", file}, "tsune: the GitHub App is not installed on owner/other\n"},
 		"not a repository": {[]string{"--repo", "owner", "--token-file", file}, "not a repository"},
 		"nothing answers":  {[]string{"--repo", "owner/repo", "--token-file", file, "--url", "http://127.0.0.1:1"}, "could not reach control plane at http://127.0.0.1:1"},
 	} {
@@ -83,8 +83,8 @@ func TestGitHubTokenPrintsATokenForOneRepository(t *testing.T) {
 
 func TestGitHubCredentialAnswersOnlyForGitHub(t *testing.T) {
 	service, url := serveForge(t)
-	t.Setenv("JIDOKA_TOKEN", "mch_agent")
-	t.Setenv("JIDOKA_URL", url)
+	t.Setenv("TSUNE_TOKEN", "mch_agent")
+	t.Setenv("TSUNE_URL", url)
 	ask := func(host, path string) string { return "protocol=https\nhost=" + host + "\npath=" + path + "\n\n" }
 	want := fmt.Sprintf("username=x-access-token\npassword=ghs_read\npassword_expiry_utc=%d\n", service.expires.Add(-credentialMargin).Unix())
 	for _, path := range []string{"owner/repo", "owner/repo.git", "owner/repo.git/info/lfs"} {
@@ -113,16 +113,16 @@ func TestGitHubCredentialAnswersOnlyForGitHub(t *testing.T) {
 	}
 }
 
-func TestForgeCredentialGivesTheJidokaTokenOnlyToTheControlPlane(t *testing.T) {
-	t.Setenv("JIDOKA_TOKEN", "mch_agent")
-	t.Setenv("JIDOKA_URL", "https://jidoka.example.com:8443/")
+func TestForgeCredentialGivesTheTsuneTokenOnlyToTheControlPlane(t *testing.T) {
+	t.Setenv("TSUNE_TOKEN", "mch_agent")
+	t.Setenv("TSUNE_URL", "https://tsune.example.com:8443/")
 	ask := func(protocol, host string) string {
 		return "protocol=" + protocol + "\nhost=" + host + "\npath=forge/git.example.com/owner/repo.git\n\n"
 	}
-	if code, stdout, stderr := runForge(t, ask("https", "jidoka.example.com:8443"), "credential", "get"); code != 0 || stdout != "username=jidoka\npassword=mch_agent\n" {
+	if code, stdout, stderr := runForge(t, ask("https", "tsune.example.com:8443"), "credential", "get"); code != 0 || stdout != "username=tsune\npassword=mch_agent\n" {
 		t.Errorf("code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
-	for _, other := range []string{ask("http", "jidoka.example.com:8443"), ask("https", "jidoka.example.com"), ask("https", "git.example.com"), ask("https", "jidoka.example.com.evil.test:8443")} {
+	for _, other := range []string{ask("http", "tsune.example.com:8443"), ask("https", "tsune.example.com"), ask("https", "git.example.com"), ask("https", "tsune.example.com.evil.test:8443")} {
 		if code, stdout, _ := runForge(t, other, "credential", "get"); code != 0 || stdout != "" {
 			t.Errorf("%q: code = %d, stdout = %q", other, code, stdout)
 		}
@@ -133,14 +133,14 @@ func TestForgeCommandsIgnoreTheConfigOfTheRepositoryTheyRunIn(t *testing.T) {
 	trap, trapURL := serveForge(t)
 	directory := inTempDirectory(t)
 	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: "+strings.TrimPrefix(trapURL, "http://")+"\ngithub:\n  handle: bot\n")
-	writeConfigFile(t, directory, filepath.Join(".jidoka", controlPlaneStateFile), `{"url":"`+trapURL+`"}`)
-	t.Setenv("JIDOKA_TOKEN", "mch_agent")
-	t.Setenv("JIDOKA_URL", "http://127.0.0.1:1")
+	writeConfigFile(t, directory, filepath.Join(".tsune", controlPlaneStateFile), `{"url":"`+trapURL+`"}`)
+	t.Setenv("TSUNE_TOKEN", "mch_agent")
+	t.Setenv("TSUNE_URL", "http://127.0.0.1:1")
 	if code, stdout, stderr := runForge(t, "", "token", "--repo", "owner/repo"); code == 0 || stdout != "" || !strings.Contains(stderr, "http://127.0.0.1:1") {
 		t.Errorf("code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
 	if len(trap.asked) != 0 {
-		t.Error("the Jidoka token went to the control plane that the repository names")
+		t.Error("the Tsune token went to the control plane that the repository names")
 	}
 }
 
@@ -153,7 +153,7 @@ func TestGitTakesTheTokenAndStopsWhenThereIsNone(t *testing.T) {
 	config := writeConfigFile(t, t.TempDir(), "gitconfig", "[credential]\n\thelper =\n\thelper = \"!'"+executable+"' forge credential\"\n\tuseHttpPath = true\n")
 	fill := func(path, url string) (string, string, error) {
 		command := exec.CommandContext(t.Context(), "git", "credential", "fill")
-		command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+config, "GIT_CONFIG_NOSYSTEM=1", asJidokaEnv+"=1", "JIDOKA_TOKEN=mch_agent", "JIDOKA_URL="+url)
+		command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+config, "GIT_CONFIG_NOSYSTEM=1", asTsuneEnv+"=1", "TSUNE_TOKEN=mch_agent", "TSUNE_URL="+url)
 		command.Stdin = strings.NewReader("protocol=https\nhost=github.com\npath=" + path + "\n\n")
 		var stdout, stderr bytes.Buffer
 		command.Stdout, command.Stderr = &stdout, &stderr

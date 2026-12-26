@@ -1,22 +1,22 @@
 # Writing
 
-Write everything in Jidoka about 80% of the way to
+Write everything in Tsune about 80% of the way to
 [ASD-STE100 Simplified Technical English](https://www.asd-ste100.org/), the controlled
 English of aircraft maintenance manuals. In October 2026 Andrej Karpathy suggested this level
 for text that language models write, because the full standard is strict.
 
-Two kinds of reader read Jidoka's text: people, and agents that load it into their context.
+Two kinds of reader read Tsune's text: people, and agents that load it into their context.
 Short sentences with one meaning each help both. A person reads a sentence once. An agent spends
 fewer tokens on it and finds no second meaning.
 
 ## What the rules cover
 
-The rules apply to all text that a person or an agent writes in Jidoka:
+The rules apply to all text that a person or an agent writes in Tsune:
 
 - Markdown files: docs, guides, ADRs, skills, agent prompts and merge policies
 - comments in Go, proto, TypeScript, shell and Python files
 - the help text of the CLI
-- the text that Jidoka posts, such as its comments on issues and pull requests
+- the text that Tsune posts, such as its comments on issues and pull requests
 - commit messages, pull requests and issues
 
 Text in the web app also follows the [voice rules](design-system.md#voice). `CHANGELOG.md` is
@@ -103,7 +103,7 @@ leaves out a part that it does not need:
 - **What it is**: the first paragraph, with no heading.
 - **Set it up**, or a heading that names the task, such as "Add a runner": numbered steps.
 - **Reference**: tables of settings, fields, commands or values.
-- **How it works**: the description of what Jidoka does, and why.
+- **How it works**: the description of what Tsune does, and why.
 - **Limits**: what it does not do, and what to do when it fails.
 
 Name a procedure's heading with the task, in the imperative: "Install the app". Name any other
@@ -115,13 +115,13 @@ Keep a page short. If a page grows past about 2,500 words of prose, ask who need
 | --- | --- |
 | A person who does the task | Keep it with the task |
 | A person who looks up a value | Put it in a table under the reference |
-| A person who must predict what Jidoka does | Keep it in "How it works", in fewer words |
+| A person who must predict what Tsune does | Keep it in "How it works", in fewer words |
 | Only a person who changes the code | If a test, the code or an ADR already says it, delete it. If it explains one function, write one sentence beside that function. Move only a rule across modules to a page in `docs/dev/` |
 | A reader of another guide | Keep it in one guide, and link to it |
 
 If the page is still too long, split it by topic, and list the new page in
 [the index of the docs](README.md). Keep every caution, every limit and every statement about what
-Jidoka does not protect. If you move a heading, change every link to it.
+Tsune does not protect. If you move a heading, change every link to it.
 
 Some files have a fixed shape. Keep it, and write its prose by these rules:
 
@@ -151,11 +151,11 @@ instructions, and some file systems ignore case.
 ## The 80%
 
 The full standard has a dictionary of about 900 approved words, and each word has one approved
-meaning. Jidoka does not use the dictionary. Use the plain, common word, and the words in the
-glossary. The full standard also bans "may", "should" and phrasal verbs. Jidoka keeps "should"
+meaning. Tsune does not use the dictionary. Use the plain, common word, and the words in the
+glossary. The full standard also bans "may", "should" and phrasal verbs. Tsune keeps "should"
 for advice and "may" for real doubt. It prefers a one-word verb, but it does not ban the others.
 
-Jidoka adds three rules of its own to the standard:
+Tsune adds three rules of its own to the standard:
 
 - Do not use an em dash or an en dash. Use a full stop, a comma, a colon or parentheses.
 - Do not write contractions. Text in the web app can use them.
@@ -169,7 +169,7 @@ Before: one sentence of 65 words, with an em dash.
 ```text
 Extends the single-agent `default` pipeline with `extends: default`, inserts `review` (running
 the shipped `review.sh` on a second model family: `harness: codex`, `model: gpt-5-codex`) and
-`revise` (`revise.sh`) after `implement`, and overrides `merge` to `jidoka merge --require-gate`
+`revise` (`revise.sh`) after `implement`, and overrides `merge` to `tsune merge --require-gate`
 so `review.json` is enforced — without duplicating any scripts or agent prompts.
 ```
 
@@ -207,5 +207,5 @@ heading can be fragments, so the check does not count their words. It skips text
 verb forms and contractions, because that text is what a program prints or a person types.
 
 The check cannot see the other verb rules, the voice, the meaning of a word or the shape of a
-page. It does not read the help text of the CLI or the text that Jidoka posts. A reviewer checks
+page. It does not read the help text of the CLI or the text that Tsune posts. A reviewer checks
 those rules against this page.

@@ -9,22 +9,22 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/insights"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/factory/live/livetest"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/insights"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func fakeForge(e *engine.Engine) *forgetest.Forge {
@@ -52,7 +52,7 @@ func newEngine(t *testing.T) *engine.Engine {
 		Store:     store,
 		Snapshots: factory.NewStore(db, store),
 		Fleet:     fleet.New(db, store),
-		Live:      livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
+		Live:      livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "tsune-bot"}),
 	})
 }
 
@@ -140,7 +140,7 @@ func testPipeline() factory.Pipeline {
 func mergingPipeline() factory.Pipeline {
 	pipeline := testPipeline()
 	pipeline.MergeGateRun = "merge"
-	pipeline.Steps = append(pipeline.Steps, runnerv1.Step{Name: "merge", Run: "jidoka merge"})
+	pipeline.Steps = append(pipeline.Steps, runnerv1.Step{Name: "merge", Run: "tsune merge"})
 	return pipeline
 }
 
@@ -189,10 +189,10 @@ func TestAssignBuildsTheRunRequest(t *testing.T) {
 	e := newEngine(t)
 	job := newJob(t, e, record.NewJob{})
 	request := assignRun(t, e)
-	if request.JobID != job.ID || request.Pipeline != "default" || request.Repository != "owner/repo" || request.Branch != "jidoka/"+job.ID || request.Vars["repo"] != "owner/repo" || request.Vars["auto_merge"] != "false" {
+	if request.JobID != job.ID || request.Pipeline != "default" || request.Repository != "owner/repo" || request.Branch != "tsune/"+job.ID || request.Vars["repo"] != "owner/repo" || request.Vars["auto_merge"] != "false" {
 		t.Fatalf("request = %+v", request)
 	}
-	if request.TimeoutMillis != time.Hour.Milliseconds() || request.GitName != "jidoka-bot" || request.GitEmail != "jidoka-bot@users.noreply.github.com" {
+	if request.TimeoutMillis != time.Hour.Milliseconds() || request.GitName != "tsune-bot" || request.GitEmail != "tsune-bot@users.noreply.github.com" {
 		t.Fatalf("request = %+v", request)
 	}
 	if len(request.Steps) != 2 || request.Steps[0] != testPipeline().Steps[0] || request.HeadSHA != "" {
@@ -305,7 +305,7 @@ func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 			long.Steps[1].TimeoutMillis = (2 * time.Hour).Milliseconds()
 			fake := fakeForge(e)
 			fake.Steps = forge.Endpoint{Kind: forge.KindForgejo, TokenLifetime: test.lifetime}
-			reload(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": long}}, 3*time.Hour, "jidoka-bot")
+			reload(e, &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": long}}, 3*time.Hour, "tsune-bot")
 			job := newJob(t, e, record.NewJob{})
 			queueRuns(t, e)
 			request, err := e.Assign(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"steps"}})
@@ -324,10 +324,10 @@ func TestAssignRefusesAStepLongerThanAnExpiringToken(t *testing.T) {
 func TestAssignCommitsAsTheAppsBotAccount(t *testing.T) {
 	e := newEngine(t)
 	fakeForge(e).IdentityFunc = func(context.Context) (forge.Identity, error) {
-		return forge.Identity{Name: "jidokaagent[bot]", Email: "1+jidokaagent[bot]@users.noreply.github.com"}, nil
+		return forge.Identity{Name: "tsuneagent[bot]", Email: "1+tsuneagent[bot]@users.noreply.github.com"}, nil
 	}
 	newJob(t, e, record.NewJob{})
-	if request := assignRun(t, e); request.GitName != "jidokaagent[bot]" || request.GitEmail != "1+jidokaagent[bot]@users.noreply.github.com" {
+	if request := assignRun(t, e); request.GitName != "tsuneagent[bot]" || request.GitEmail != "1+tsuneagent[bot]@users.noreply.github.com" {
 		t.Fatalf("git author = %q <%s>", request.GitName, request.GitEmail)
 	}
 }
@@ -681,7 +681,7 @@ func TestServingStopsAtContextEnd(t *testing.T) {
 func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 	e := newEngine(t)
 	setFactory(e, &factory.Factory{
-		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}}},
+		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "tsune agent implement"}, {Name: "review", Run: "tsune agent review"}}}},
 		Agents: map[string]contract.Agent{
 			"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}},
 			"review":    {Name: "review", AgentOptions: contract.AgentOptions{Harness: "agy"}},
@@ -706,7 +706,7 @@ func TestAJobGoesOnlyToARunnerWithItsHarnesses(t *testing.T) {
 func TestJobHarnessAndModelOverrideRoutesAndAppliesToSteps(t *testing.T) {
 	e := newEngine(t)
 	setFactory(e, &factory.Factory{
-		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}}}},
+		Pipelines: map[string]factory.Pipeline{"default": {Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "tsune agent implement"}}}},
 		Agents:    map[string]contract.Agent{"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude", Model: "sonnet"}}},
 	})
 	newJob(t, e, record.NewJob{

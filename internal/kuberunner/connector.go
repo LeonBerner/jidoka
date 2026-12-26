@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 const (
@@ -145,7 +145,7 @@ func (c Connector) startJob(ctx context.Context, name string, manifest map[strin
 	if err != nil {
 		return "", err
 	}
-	_, err = c.command(ctx, bytes.NewReader(body), 1<<20, "exec", "-i", pod, "-c", "prepare", "--", "jidoka", "inside", "receive")
+	_, err = c.command(ctx, bytes.NewReader(body), 1<<20, "exec", "-i", pod, "-c", "prepare", "--", "tsune", "inside", "receive")
 	return pod, err
 }
 
@@ -262,7 +262,7 @@ func (c Connector) ready(ctx context.Context) error {
 				if item[0] == "runtimeclass" {
 					return fmt.Errorf("the gvisor RuntimeClass is missing; configure gVisor on the cluster: %w", err)
 				}
-				return fmt.Errorf("runner policy %s is missing; run jidoka kubernetes install: %w", item[1], err)
+				return fmt.Errorf("runner policy %s is missing; run tsune kubernetes install: %w", item[1], err)
 			}
 			return fmt.Errorf("could not verify Kubernetes %s %s: %w", item[0], item[1], err)
 		}
@@ -274,10 +274,10 @@ func (c Connector) ready(ctx context.Context) error {
 		}
 		return fmt.Errorf("could not verify the agent Secret: %w", err)
 	}
-	proxy, err := c.get(ctx, "deployment", "jidoka-egress")
+	proxy, err := c.get(ctx, "deployment", "tsune-egress")
 	if err != nil {
 		if resourceMissing(err) {
-			return fmt.Errorf("the sandbox egress proxy is missing; run jidoka kubernetes install: %w", err)
+			return fmt.Errorf("the sandbox egress proxy is missing; run tsune kubernetes install: %w", err)
 		}
 		return fmt.Errorf("could not verify the sandbox egress proxy: %w", err)
 	}
@@ -415,7 +415,7 @@ func (c Connector) container(name, subcommand string) map[string]any {
 	// Room for a full workspace and a full home, and for the rest.
 	storage := fmt.Sprintf("%dMi", 2*c.Config.VolumeMebibytes()+4096)
 	resources := map[string]any{"requests": map[string]string{"cpu": "1", "memory": "4Gi", "ephemeral-storage": storage}, "limits": map[string]string{"cpu": "2", "memory": "4Gi", "ephemeral-storage": storage}}
-	return map[string]any{"name": name, "image": c.Config.Image, "command": []string{"jidoka", "inside", subcommand}, "securityContext": security, "resources": resources, "env": containerEnvironment(), "volumeMounts": []any{map[string]any{"name": "exchange", "mountPath": "/exchange"}, map[string]any{"name": "source", "mountPath": filepath.Dir(SourceDirectory)}, map[string]any{"name": "home", "mountPath": HomeDirectory}, map[string]any{"name": "tmp", "mountPath": "/tmp"}}}
+	return map[string]any{"name": name, "image": c.Config.Image, "command": []string{"tsune", "inside", subcommand}, "securityContext": security, "resources": resources, "env": containerEnvironment(), "volumeMounts": []any{map[string]any{"name": "exchange", "mountPath": "/exchange"}, map[string]any{"name": "source", "mountPath": filepath.Dir(SourceDirectory)}, map[string]any{"name": "home", "mountPath": HomeDirectory}, map[string]any{"name": "tmp", "mountPath": "/tmp"}}}
 }
 
 func (c Connector) job(name string, deadline int64, init, container map[string]any) map[string]any {
@@ -424,5 +424,5 @@ func (c Connector) job(name string, deadline int64, init, container map[string]a
 		volumes = append(volumes, map[string]any{"name": volume, "emptyDir": map[string]string{"sizeLimit": fmt.Sprintf("%dMi", c.Config.VolumeMebibytes())}})
 	}
 	pod := map[string]any{"runtimeClassName": "gvisor", "automountServiceAccountToken": false, "restartPolicy": "Never", "securityContext": map[string]any{"fsGroup": 1000}, "initContainers": []any{init}, "containers": []any{container}, "volumes": volumes}
-	return map[string]any{"apiVersion": "batch/v1", "kind": "Job", "metadata": map[string]any{"name": name, "labels": map[string]string{"app.kubernetes.io/managed-by": "jidoka"}}, "spec": map[string]any{"backoffLimit": 0, "podReplacementPolicy": "Failed", "activeDeadlineSeconds": deadline, "ttlSecondsAfterFinished": 86400, "template": map[string]any{"metadata": map[string]any{"labels": map[string]string{"app": "jidoka-agent"}}, "spec": pod}}}
+	return map[string]any{"apiVersion": "batch/v1", "kind": "Job", "metadata": map[string]any{"name": name, "labels": map[string]string{"app.kubernetes.io/managed-by": "tsune"}}, "spec": map[string]any{"backoffLimit": 0, "podReplacementPolicy": "Failed", "activeDeadlineSeconds": deadline, "ttlSecondsAfterFinished": 86400, "template": map[string]any{"metadata": map[string]any{"labels": map[string]string{"app": "tsune-agent"}}, "spec": pod}}}
 }

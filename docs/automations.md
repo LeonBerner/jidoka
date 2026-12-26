@@ -30,12 +30,12 @@ plane database. You can also check it into the factory, as `factory/automations/
    Quote `schedule`, because a cron line can start with `*`.
 
 2. For an automation that runs only when someone runs it, leave out `schedule` and `timezone`.
-3. Run `jidoka reload`.
+3. Run `tsune reload`.
 
 ## Run an automation now
 
 Open Automations in the web app and run the automation there. A program can call
-`jidoka.v1.AutomationService/RunAutomation` with a token and the `name` of the automation. The
+`tsune.v1.AutomationService/RunAutomation` with a token and the `name` of the automation. The
 call can also give any of the fields in [Run overrides](#run-overrides). Each run appears as a
 normal job on the Jobs page.
 

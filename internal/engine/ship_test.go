@@ -10,22 +10,22 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/insights"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/factory/live/livetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/insights"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/ship"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func handedOver(t *testing.T, autoMerge bool, request *runnerv1.Ship) (*engine.Engine, *forgetest.Pull, record.Job) {
@@ -201,11 +201,11 @@ func TestThePipelinesMergeStepSetsTheMergeRules(t *testing.T) {
 		request runnerv1.Ship
 		hold    string
 	}{
-		"review required":    {"jidoka merge --require-gate", runnerv1.Ship{WithoutReview: true, Head: "sha1", MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskLow}, contract.ErrNoReview.Error()},
-		"gate required":      {"jidoka merge --without-review --require-gate", runnerv1.Ship{WithoutReview: true, Head: "sha1"}, contract.ErrNoGate.Error()},
-		"observe mode":       {"JIDOKA_AUTO_MERGE=false jidoka merge --without-review", runnerv1.Ship{WithoutReview: true, Head: "sha1"}, "auto-merge is off"},
-		"no head":            {"jidoka merge --without-review", runnerv1.Ship{WithoutReview: true}, ship.ErrNoHead.Error()},
-		"merges when it may": {"jidoka merge --without-review", runnerv1.Ship{Head: "sha1"}, ""},
+		"review required":    {"tsune merge --require-gate", runnerv1.Ship{WithoutReview: true, Head: "sha1", MergeGateDecision: contract.GateApprove, MergeGateRisk: contract.RiskLow}, contract.ErrNoReview.Error()},
+		"gate required":      {"tsune merge --without-review --require-gate", runnerv1.Ship{WithoutReview: true, Head: "sha1"}, contract.ErrNoGate.Error()},
+		"observe mode":       {"TSUNE_AUTO_MERGE=false tsune merge --without-review", runnerv1.Ship{WithoutReview: true, Head: "sha1"}, "auto-merge is off"},
+		"no head":            {"tsune merge --without-review", runnerv1.Ship{WithoutReview: true}, ship.ErrNoHead.Error()},
+		"merges when it may": {"tsune merge --without-review", runnerv1.Ship{Head: "sha1"}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := enginePipelineSteps(t, runnerv1.Step{Name: "checkout", Run: "checkout.sh"}, runnerv1.Step{Name: "work", Run: "claude -p"}, runnerv1.Step{Name: "merge", Run: tc.run})
@@ -497,7 +497,7 @@ func TestPRStewardRequeuesFailedCheckAndMergesWithoutCountingHumanReruns(t *test
 	if notified := notices(t, e, job.ID); len(notified) != 0 {
 		t.Fatalf("steward requeue should not notify a person: %+v", notified)
 	}
-	if !strings.Contains(log.String(), "jidoka: job "+job.ID+": pull request #42: steward attempt 1/2:") {
+	if !strings.Contains(log.String(), "tsune: job "+job.ID+": pull request #42: steward attempt 1/2:") {
 		t.Fatalf("log = %q", log.String())
 	}
 
@@ -707,7 +707,7 @@ func TestPRStewardPreservesRetryCapAcrossControlPlaneRestart(t *testing.T) {
 	makeEngine := func(store *jobstore.Store) *engine.Engine {
 		e := enginetest.New(t, engine.Options{
 			Store: store,
-			Live:  livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": mergingPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot", Projects: mergingProjects(), StewardRetries: 2, Forges: github.Forges()}),
+			Live:  livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": mergingPipeline()}}, RunTimeout: time.Hour, Handle: "tsune-bot", Projects: mergingProjects(), StewardRetries: 2, Forges: github.Forges()}),
 		})
 		return e
 	}

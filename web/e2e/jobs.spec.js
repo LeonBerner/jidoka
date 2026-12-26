@@ -106,12 +106,12 @@ test("the Project filter shows an older job that ended, behind more than 200 of 
   };
   const jobs = [...Array.from({ length: 210 }, (_, index) => ended(`j_api_${index}`, "acme/api", index)), ended("j_infra", "git.example.com/acme/infra", 5000)];
   await open(page, "#/jobs");
-  await page.route("**/jidoka.v1.JobService/ListJobs?**", async route => {
+  await page.route("**/tsune.v1.JobService/ListJobs?**", async route => {
     const { repository, doneLimit = 20 } = JSON.parse(new URL(route.request().url()).searchParams.get("message") ?? "{}");
     const matching = jobs.filter(job => !repository || job.repository === repository);
     await route.fulfill({ json: { jobs: matching.slice(0, doneLimit), total: matching.length, hasMore: matching.length > doneLimit, doneTotal: matching.length, doneLimit, sources: ["web"] } });
   });
-  await page.route("**/jidoka.v1.SetupService/ListRepositories?**", route => route.fulfill({ json: { repositories: ["acme/api", "git.example.com/acme/infra"] } }));
+  await page.route("**/tsune.v1.SetupService/ListRepositories?**", route => route.fulfill({ json: { repositories: ["acme/api", "git.example.com/acme/infra"] } }));
   await page.reload();
   await expect(page.locator("[data-older-jobs]")).toContainText("Showing the 50 latest of 211 jobs that ended");
   await expect(row(page, "j_infra")).toHaveCount(0);

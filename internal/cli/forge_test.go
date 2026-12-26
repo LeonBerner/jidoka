@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/fakeforgejo"
+	"github.com/LeonBerner/tsune/internal/fakegh"
 )
 
 func stepOnBranch(t *testing.T) {
 	t.Helper()
 	directory := t.TempDir()
-	for _, args := range [][]string{{"init", "--quiet", "--initial-branch=jidoka/j_1"}} {
+	for _, args := range [][]string{{"init", "--quiet", "--initial-branch=tsune/j_1"}} {
 		command := exec.Command("git", args...)
 		command.Dir = directory
 		if output, err := command.CombinedOutput(); err != nil {
@@ -23,18 +23,18 @@ func stepOnBranch(t *testing.T) {
 		}
 	}
 	t.Chdir(directory)
-	t.Setenv("JIDOKA_REPO", "owner/repo")
-	t.Setenv("JIDOKA_FORGE_KIND", "github")
-	t.Setenv("JIDOKA_FORGE_TOKEN", "step-token")
-	t.Setenv("JIDOKA_FORGE_API_URL", "")
-	t.Setenv("JIDOKA_BASE_BRANCH", "")
-	t.Setenv("JIDOKA_PR", "")
-	t.Setenv("JIDOKA_ISSUE", "")
-	t.Setenv("JIDOKA_STARTED_BY", "")
-	t.Setenv("JIDOKA_JOB_ID", "")
-	t.Setenv("JIDOKA_JOB_URL", "")
-	t.Setenv("JIDOKA_DIR", "")
-	t.Setenv("JIDOKA_BASE_SHA", "")
+	t.Setenv("TSUNE_REPO", "owner/repo")
+	t.Setenv("TSUNE_FORGE_KIND", "github")
+	t.Setenv("TSUNE_FORGE_TOKEN", "step-token")
+	t.Setenv("TSUNE_FORGE_API_URL", "")
+	t.Setenv("TSUNE_BASE_BRANCH", "")
+	t.Setenv("TSUNE_PR", "")
+	t.Setenv("TSUNE_ISSUE", "")
+	t.Setenv("TSUNE_STARTED_BY", "")
+	t.Setenv("TSUNE_JOB_ID", "")
+	t.Setenv("TSUNE_JOB_URL", "")
+	t.Setenv("TSUNE_DIR", "")
+	t.Setenv("TSUNE_BASE_SHA", "")
 }
 
 func openPR(t *testing.T) string {
@@ -48,9 +48,9 @@ func openPR(t *testing.T) string {
 
 // A person can open a pull request from the job's branch into another base.
 func TestPROpenLeavesAPullRequestIntoAnotherBaseAlone(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	stepOnBranch(t)
-	github.AddBranchPR("jidoka/j_1", "release-2", 3, "OPEN")
+	github.AddBranchPR("tsune/j_1", "release-2", 3, "OPEN")
 	if url := openPR(t); url != "https://github.com/owner/repo/pull/7" {
 		t.Fatalf("pr open printed %q, want a pull request of the job's own", url)
 	}
@@ -63,10 +63,10 @@ func TestPROpenLeavesAPullRequestIntoAnotherBaseAlone(t *testing.T) {
 
 // A person can change the base of the job's pull request on the forge.
 func TestPROpenKeepsTheRecordedPullRequestWhoseBaseAPersonChanged(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	stepOnBranch(t)
-	github.AddBranchPR("jidoka/j_1", "release-2", 3, "OPEN")
-	t.Setenv("JIDOKA_PR", "3")
+	github.AddBranchPR("tsune/j_1", "release-2", 3, "OPEN")
+	t.Setenv("TSUNE_PR", "3")
 	if url := openPR(t); url != "https://github.com/owner/repo/pull/3" {
 		t.Fatalf("pr open printed %q, want the pull request that the job recorded", url)
 	}
@@ -81,7 +81,7 @@ func TestPROpenKeepsTheRecordedPullRequestWhoseBaseAPersonChanged(t *testing.T) 
 
 	// The number is the job's only while the head is the job's branch.
 	github.AddBranchPR("feature", "main", 5, "OPEN")
-	t.Setenv("JIDOKA_PR", "5")
+	t.Setenv("TSUNE_PR", "5")
 	openPR(t)
 	if title := github.PRTitle(5); title != "" {
 		t.Fatalf("pr open edited the pull request of another branch: title = %q", title)
@@ -89,7 +89,7 @@ func TestPROpenKeepsTheRecordedPullRequestWhoseBaseAPersonChanged(t *testing.T) 
 }
 
 func TestPROpenOpensThenUpdatesTheBranchsPullRequest(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	stepOnBranch(t)
 	for _, title := range []string{"Use Postgres", "Use Postgres 17"} {
 		var stdout, stderr bytes.Buffer
@@ -126,12 +126,12 @@ func TestPROpenEndsTheBodyWithTheRoute(t *testing.T) {
 		{name: "an eval job's route", route: route, baseSHA: strings.Repeat("d", 40), want: "## Summary\n\nFixes the export.\n"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			github := fakegh.Install(t, "jidoka-bot")
+			github := fakegh.Install(t, "tsune-bot")
 			stepOnBranch(t)
 			control := t.TempDir()
-			t.Setenv("JIDOKA_DIR", control)
-			t.Setenv("JIDOKA_BASE_SHA", test.baseSHA)
-			t.Setenv("JIDOKA_JOB_ID", "j_1")
+			t.Setenv("TSUNE_DIR", control)
+			t.Setenv("TSUNE_BASE_SHA", test.baseSHA)
+			t.Setenv("TSUNE_JOB_ID", "j_1")
 			if test.route != "" {
 				if err := os.WriteFile(filepath.Join(control, "route.json"), []byte(test.route), 0o600); err != nil {
 					t.Fatal(err)
@@ -159,7 +159,7 @@ func TestPROpenLinksTheJobsIssue(t *testing.T) {
 		{name: "no issue", body: "Fixes the export.\n", want: "Fixes the export." + route},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			github := fakegh.Install(t, "jidoka-bot")
+			github := fakegh.Install(t, "tsune-bot")
 			root := t.TempDir()
 			origin, workspace, control := filepath.Join(root, "origin.git"), filepath.Join(root, "workspace"), filepath.Join(root, "control")
 			runGitCLI(t, root, "init", "--quiet", "--bare", "--initial-branch=main", origin)
@@ -167,12 +167,12 @@ func TestPROpenLinksTheJobsIssue(t *testing.T) {
 			runGitCLI(t, workspace, "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "Start")
 			runGitCLI(t, workspace, "push", "--quiet", "origin", "HEAD:main")
 			runGitCLI(t, workspace, "remote", "set-head", "origin", "--auto")
-			runGitCLI(t, workspace, "switch", "--quiet", "-c", "jidoka/j_1")
+			runGitCLI(t, workspace, "switch", "--quiet", "-c", "tsune/j_1")
 			stepOnBranch(t)
 			t.Chdir(workspace)
-			t.Setenv("JIDOKA_ISSUE", test.issue)
-			t.Setenv("JIDOKA_BASE_BRANCH", test.base)
-			t.Setenv("JIDOKA_DIR", control)
+			t.Setenv("TSUNE_ISSUE", test.issue)
+			t.Setenv("TSUNE_BASE_BRANCH", test.base)
+			t.Setenv("TSUNE_DIR", control)
 			if err := os.MkdirAll(control, 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -191,17 +191,17 @@ func TestPROpenLinksTheJobsIssue(t *testing.T) {
 }
 
 func TestPROpenShowsTheScreenshotsBeforeTheRoute(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	root := t.TempDir()
 	origin, workspace, control := filepath.Join(root, "origin.git"), filepath.Join(root, "workspace"), filepath.Join(root, "control")
 	runGitCLI(t, root, "init", "--quiet", "--bare", origin)
 	runGitCLI(t, root, "clone", "--quiet", origin, workspace)
-	runGitCLI(t, workspace, "switch", "--quiet", "-c", "jidoka/j_1")
+	runGitCLI(t, workspace, "switch", "--quiet", "-c", "tsune/j_1")
 	runGitCLI(t, workspace, "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "Show retry counts")
 	stepOnBranch(t)
 	t.Chdir(workspace)
-	t.Setenv("JIDOKA_DIR", control)
-	t.Setenv("JIDOKA_JOB_ID", "j_1")
+	t.Setenv("TSUNE_DIR", control)
+	t.Setenv("TSUNE_JOB_ID", "j_1")
 	if err := os.MkdirAll(filepath.Join(control, "screenshots"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestPROpenShowsTheScreenshotsBeforeTheRoute(t *testing.T) {
 	if code := Execute(t.Context(), []string{"pr", "open", "--title", "Show retry counts", "--body-file", "-"}, strings.NewReader("Shows retry counts.\n"), &stdout, &stderr, "test"); code != 0 || stdout.String() != "https://github.com/owner/repo/pull/7\n" {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
 	}
-	commit := runGitCLI(t, origin, "rev-parse", "refs/jidoka/screenshots/j_1")
+	commit := runGitCLI(t, origin, "rev-parse", "refs/tsune/screenshots/j_1")
 	raw := "https://github.com/owner/repo/raw/" + commit + "/"
 	want := "Shows retry counts.\n\n## Screenshots\n\n| Screen | Before | After |\n| --- | --- | --- |\n" +
 		"| Jobs board, light | New screen | ![Jobs board after, in light](" + raw + "jobs-light.png) |\n" +
@@ -228,23 +228,23 @@ func TestPROpenShowsTheScreenshotsBeforeTheRoute(t *testing.T) {
 }
 
 func TestPROpenSaysWhatTheForgeRefused(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
-	github.FailOn("pr create", "pull request create failed: GraphQL: No commits between main and jidoka/j_1")
+	github := fakegh.Install(t, "tsune-bot")
+	github.FailOn("pr create", "pull request create failed: GraphQL: No commits between main and tsune/j_1")
 	stepOnBranch(t)
 	var stdout, stderr bytes.Buffer
 	code := Execute(t.Context(), []string{"pr", "open", "--title", "T", "--body-file", "-"}, strings.NewReader("B"), &stdout, &stderr, "test")
-	if code == 0 || stderr.String() != "jidoka: open the pull request: pull request create failed: GraphQL: No commits between main and jidoka/j_1\n" {
+	if code == 0 || stderr.String() != "tsune: open the pull request: pull request create failed: GraphQL: No commits between main and tsune/j_1\n" {
 		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
 	}
 }
 
 func TestPROpenOnForgejo(t *testing.T) {
-	server := fakeforgejo.New(t, "step-token", fakeforgejo.User{Login: "jidoka"})
+	server := fakeforgejo.New(t, "step-token", fakeforgejo.User{Login: "tsune"})
 	app := server.AddRepo("owner", "app")
 	stepOnBranch(t)
-	t.Setenv("JIDOKA_REPO", "forgejo.test/owner/app")
-	t.Setenv("JIDOKA_FORGE_KIND", "forgejo")
-	t.Setenv("JIDOKA_FORGE_API_URL", server.APIURL())
+	t.Setenv("TSUNE_REPO", "forgejo.test/owner/app")
+	t.Setenv("TSUNE_FORGE_KIND", "forgejo")
+	t.Setenv("TSUNE_FORGE_API_URL", server.APIURL())
 	for _, title := range []string{"Use Postgres", "Use Postgres 17"} {
 		var stdout, stderr bytes.Buffer
 		code := Execute(t.Context(), []string{"pr", "open", "--title", title, "--body-file", "-"}, strings.NewReader("Body for "+title), &stdout, &stderr, "test")
@@ -253,21 +253,21 @@ func TestPROpenOnForgejo(t *testing.T) {
 		}
 	}
 	server.Read(func() {
-		if len(app.Pulls) != 1 || app.Pulls[0].Title != "Use Postgres 17" || app.Pulls[0].Body != "Body for Use Postgres 17" || app.Pulls[0].Head != "jidoka/j_1" {
+		if len(app.Pulls) != 1 || app.Pulls[0].Title != "Use Postgres 17" || app.Pulls[0].Body != "Body for Use Postgres 17" || app.Pulls[0].Head != "tsune/j_1" {
 			t.Fatalf("pulls = %+v", app.Pulls)
 		}
 	})
 }
 
 func TestStepCommandsNeedAForgeTheyCanReach(t *testing.T) {
-	fakegh.Install(t, "jidoka-bot")
+	fakegh.Install(t, "tsune-bot")
 	for _, test := range []struct {
 		name, variable, value, want string
 	}{
-		{"no repository", "JIDOKA_REPO", "", "runs inside a step"},
-		{"no token", "JIDOKA_FORGE_TOKEN", "", "needs the step's forge token"},
-		{"unknown kind", "JIDOKA_FORGE_KIND", "gitlab", `of kind "gitlab"`},
-		{"Forgejo without its API", "JIDOKA_FORGE_KIND", "forgejo", "needs the forge's API root in JIDOKA_FORGE_API_URL"},
+		{"no repository", "TSUNE_REPO", "", "runs inside a step"},
+		{"no token", "TSUNE_FORGE_TOKEN", "", "needs the step's forge token"},
+		{"unknown kind", "TSUNE_FORGE_KIND", "gitlab", `of kind "gitlab"`},
+		{"Forgejo without its API", "TSUNE_FORGE_KIND", "forgejo", "needs the forge's API root in TSUNE_FORGE_API_URL"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			stepOnBranch(t)
@@ -283,18 +283,18 @@ func TestStepCommandsNeedAForgeTheyCanReach(t *testing.T) {
 }
 
 func TestPROpenNamesAndAssignsWhoStartedTheJob(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	stepOnBranch(t)
-	t.Setenv("JIDOKA_JOB_ID", "j_1")
-	t.Setenv("JIDOKA_STARTED_BY", "ana")
-	t.Setenv("JIDOKA_STARTED_BY_EMAIL", "5+ana@users.noreply.github.com")
-	t.Setenv("JIDOKA_STARTED_FROM", "from the web app")
-	t.Setenv("JIDOKA_JOB_URL", "https://jidoka.example.com/#/jobs/j_1")
+	t.Setenv("TSUNE_JOB_ID", "j_1")
+	t.Setenv("TSUNE_STARTED_BY", "ana")
+	t.Setenv("TSUNE_STARTED_BY_EMAIL", "5+ana@users.noreply.github.com")
+	t.Setenv("TSUNE_STARTED_FROM", "from the web app")
+	t.Setenv("TSUNE_JOB_URL", "https://tsune.example.com/#/jobs/j_1")
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"pr", "open", "--title", "T", "--body-file", "-"}, strings.NewReader("Body"), &stdout, &stderr, "test"); code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
 	}
-	if body, want := github.PRBody(7), "Body\n\nStarted by @ana from the web app · Job [j_1](https://jidoka.example.com/#/jobs/j_1)\n"; body != want {
+	if body, want := github.PRBody(7), "Body\n\nStarted by @ana from the web app · Job [j_1](https://tsune.example.com/#/jobs/j_1)\n"; body != want {
 		t.Fatalf("body = %q, want %q", body, want)
 	}
 	if got := github.Assignees(7); len(got) != 1 || got[0] != "ana" {

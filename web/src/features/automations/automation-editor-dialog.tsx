@@ -3,7 +3,7 @@ import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { AutomationService, type Automation } from "@/gen/jidoka/v1/automations_pb";
+import { AutomationService, type Automation } from "@/gen/tsune/v1/automations_pb";
 import { automationSpec } from "@/shared/automations";
 import { canSaveAutomation } from "./automation-form";
 import { useWrite } from "@/api/query";

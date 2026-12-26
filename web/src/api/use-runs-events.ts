@@ -3,8 +3,8 @@ import { callUnaryMethod, createConnectQueryKey, useTransport } from "@connectrp
 import { useCallback } from "react";
 import { useQueries, useQueryClient, type QueryFunctionContext, type UseQueryResult } from "@tanstack/react-query";
 import type { Transport } from "@connectrpc/connect";
-import type { Run } from "@/gen/jidoka/v1/jobs_pb";
-import { ListRunEventsResponseSchema, RunService, type ListRunEventsResponse, type RunEvent } from "@/gen/jidoka/v1/runs_pb";
+import type { Run } from "@/gen/tsune/v1/jobs_pb";
+import { ListRunEventsResponseSchema, RunService, type ListRunEventsResponse, type RunEvent } from "@/gen/tsune/v1/runs_pb";
 import { errorText } from "./query";
 
 const eventPage = 128;

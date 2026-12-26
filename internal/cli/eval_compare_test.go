@@ -8,28 +8,28 @@ import (
 
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 )
 
 func TestTheEvalComparisonPrintsEachTrialAndTheVerdicts(t *testing.T) {
 	cost := func(amount float64) *float64 { return &amount }
 	router, baseline := strings.Repeat("a", 64), strings.Repeat("b", 64)
-	compared := &jidokav1.CompareEvalsResponse{
+	compared := &tsunev1.CompareEvalsResponse{
 		JobIds: []string{"j_1", "j_2", "j_3", "j_4", "j_5"},
-		Evals: []*jidokav1.EvalSummary{
+		Evals: []*tsunev1.EvalSummary{
 			{
 				Name: router, SpendPerJob: cost(2.1), CostPerAllowedJob: cost(3.15), MedianRunTime: durationpb.New(12*time.Minute + 30*time.Second),
-				Trials: []*jidokav1.EvalTrial{
+				Trials: []*tsunev1.EvalTrial{
 					{Trial: 1, Jobs: 5, Ended: 5, Succeeded: 5, MergeGateAllows: 4, HoldoutPassed: 3, HoldoutCounted: 4},
 					{Trial: 2, Jobs: 5, Ended: 5, Succeeded: 4, MergeGateAllows: 3, HoldoutPassed: 4, HoldoutCounted: 4},
 				},
 			},
 			{
 				Name: baseline, SpendPerJob: cost(1.2), MedianRunTime: durationpb.New(9 * time.Minute),
-				Trials: []*jidokav1.EvalTrial{{Trial: 1, Jobs: 5, Ended: 5, Succeeded: 3, MergeGateAllows: 1, HoldoutPassed: 1, HoldoutCounted: 4}, {Trial: 2, Jobs: 5, Ended: 0}},
+				Trials: []*tsunev1.EvalTrial{{Trial: 1, Jobs: 5, Ended: 5, Succeeded: 3, MergeGateAllows: 1, HoldoutPassed: 1, HoldoutCounted: 4}, {Trial: 2, Jobs: 5, Ended: 0}},
 			},
 		},
-		Verdicts: []*jidokav1.EvalVerdict{{A: router, B: baseline, Better: router, JudgedBy: jidokav1.EvalJudgedBy_EVAL_JUDGED_BY_HOLDOUT}},
+		Verdicts: []*tsunev1.EvalVerdict{{A: router, B: baseline, Better: router, JudgedBy: tsunev1.EvalJudgedBy_EVAL_JUDGED_BY_HOLDOUT}},
 	}
 	columns, err := parseEvalColumns([]string{"router=" + router, baseline})
 	if err != nil {
@@ -55,7 +55,7 @@ func TestTheEvalComparisonPrintsEachTrialAndTheVerdicts(t *testing.T) {
 		}
 	}
 
-	compared.Verdicts[0].Better, compared.Verdicts[0].JudgedBy = "", jidokav1.EvalJudgedBy_EVAL_JUDGED_BY_MERGE_GATE
+	compared.Verdicts[0].Better, compared.Verdicts[0].JudgedBy = "", tsunev1.EvalJudgedBy_EVAL_JUDGED_BY_MERGE_GATE
 	out.Reset()
 	printEvalComparison(&out, compared, columns)
 	if want := "router vs bbbbbbbbbbbb: they tie on the merge gate. Merge gate allows a trial 60%–80% against 20%;"; !strings.Contains(out.String(), want) {

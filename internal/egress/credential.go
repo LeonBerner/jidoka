@@ -26,11 +26,11 @@ type Credential struct {
 	Value func() (string, error)
 }
 
-var placeholderShape = regexp.MustCompile(`jidoka-placeholder-[0-9a-f]{32}`)
+var placeholderShape = regexp.MustCompile(`tsune-placeholder-[0-9a-f]{32}`)
 
 // No tool checks a key's shape before it sends it (docs/credentials.md, "Spike
 // results"), so the placeholder says what it is.
-func NewPlaceholder() string { return "jidoka-placeholder-" + randomHex() }
+func NewPlaceholder() string { return "tsune-placeholder-" + randomHex() }
 
 func randomHex() string {
 	random := make([]byte, 16)

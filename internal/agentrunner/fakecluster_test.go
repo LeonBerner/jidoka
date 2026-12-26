@@ -18,14 +18,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/egress"
-	"github.com/LeonBerner/jidoka/internal/kuberunner"
+	"github.com/LeonBerner/tsune/internal/egress"
+	"github.com/LeonBerner/tsune/internal/kuberunner"
 )
 
 func jobPath(state, job string) string { return filepath.Join(state, "jobs", job) }
 
 // The fake has no DNS, so a Pod gets the proxy's address in place of this name.
-const fakeEgressHost = "jidoka-egress:3128"
+const fakeEgressHost = "tsune-egress:3128"
 
 func fakeEgress(t *testing.T, state string) {
 	t.Helper()
@@ -78,7 +78,7 @@ func fakeKubectl(args []string) int {
 		return fail(err.Error())
 	}
 	registrations, steps, _ := strings.Cut(string(addresses), "\n")
-	if strings.HasPrefix(line, "exec -i deploy/jidoka-egress -c proxy -- jidoka kubernetes ") {
+	if strings.HasPrefix(line, "exec -i deploy/tsune-egress -c proxy -- tsune kubernetes ") {
 		body, err := io.ReadAll(os.Stdin)
 		if err != nil {
 			return fail(err.Error())
@@ -86,7 +86,7 @@ func fakeKubectl(args []string) int {
 		method := map[string]string{"register": http.MethodPut, "unregister": http.MethodDelete}[args[len(args)-1]]
 		answer, err := egress.SendRegistration(context.Background(), registrations, method, body)
 		if errors.Is(err, egress.ErrUnknownRun) {
-			return fail("jidoka: the egress proxy does not know the run")
+			return fail("tsune: the egress proxy does not know the run")
 		}
 		if err != nil {
 			return fail(err.Error())
@@ -129,7 +129,7 @@ func fakeKubectl(args []string) int {
 	case strings.HasPrefix(line, "get pod "):
 		fmt.Print(`{"status":{"phase":"Running"}}`)
 	case args[0] == "logs":
-	case strings.HasSuffix(line, "-c prepare -- jidoka inside receive"):
+	case strings.HasSuffix(line, "-c prepare -- tsune inside receive"):
 		body, err := io.ReadAll(os.Stdin)
 		if err != nil {
 			return fail(err.Error())
@@ -251,7 +251,7 @@ func startFakeJob(state string) error {
 		return err
 	}
 	pod := exec.Command(binary)
-	pod.Env = []string{"JIDOKA_TEST_ROLE=pod", "FAKE_KUBE_STATE=" + state, "FAKE_KUBE_JOB=" + directory, "PATH=" + os.Getenv("PATH")}
+	pod.Env = []string{"TSUNE_TEST_ROLE=pod", "FAKE_KUBE_STATE=" + state, "FAKE_KUBE_JOB=" + directory, "PATH=" + os.Getenv("PATH")}
 	pod.Stdout, pod.Stderr = log, log
 	pod.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := pod.Start(); err != nil {
@@ -317,7 +317,7 @@ func runFakePod(ctx context.Context, state, directory string) error {
 		}
 		container := exec.CommandContext(ctx, binary)
 		container.Cancel = func() error { return container.Process.Signal(syscall.SIGTERM) }
-		container.Env = append([]string{"JIDOKA_TEST_ROLE=container", "FAKE_KUBE_COMMAND=" + strings.Join(each.Command, " "), "FAKE_KUBE_JOB=" + directory, "PATH=" + os.Getenv("PATH")}, credentials...)
+		container.Env = append([]string{"TSUNE_TEST_ROLE=container", "FAKE_KUBE_COMMAND=" + strings.Join(each.Command, " "), "FAKE_KUBE_JOB=" + directory, "PATH=" + os.Getenv("PATH")}, credentials...)
 		container.Stdout, container.Stderr = os.Stdout, os.Stderr
 		if err := container.Run(); err != nil {
 			return fmt.Errorf("container %s: %w", each.Name, err)
@@ -333,7 +333,7 @@ func fakeContainer() int {
 	exchange, source, home := filepath.Join(directory, "exchange"), filepath.Join(directory, kuberunner.SourceDirectory), filepath.Join(directory, kuberunner.HomeDirectory)
 	var err error
 	switch command := os.Getenv("FAKE_KUBE_COMMAND"); command {
-	case "jidoka inside run":
+	case "tsune inside run":
 		err = kuberunner.Inside(ctx, exchange, source, home)
 	default:
 		err = fmt.Errorf("unknown command %q", command)

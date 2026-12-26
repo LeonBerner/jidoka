@@ -48,7 +48,7 @@ test("Admin Settings -> Team lists members, guards sole admin, and creates one-t
     .on(c.TeamService.method.createInvite, ({ githubLogin }) => {
       const invite = c.teamInvite({ id: "inv_1", role: c.UserRole.MEMBER, githubLogin, createdBy: "usr_1", expiresAt: "2026-12-03T00:00:00Z", createdAt: "2026-11-26T12:00:00Z" });
       invites = [invite];
-      return { invite, inviteUrl: "https://jidoka.example.com/#/invite#minv_onetime" };
+      return { invite, inviteUrl: "https://tsune.example.com/#/invite#minv_onetime" };
     });
   await openApp("#/settings/team");
 

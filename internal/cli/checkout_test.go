@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func warmClone(t *testing.T) (string, string) {
@@ -37,16 +37,16 @@ func warmClone(t *testing.T) (string, string) {
 		t.Fatal(err)
 	}
 	runGitCLI(t, source, "commit", "--quiet", "--allow-empty", "-m", "second")
-	runGitCLI(t, source, "push", "--quiet", remote, "main", "main:jidoka/j_1")
+	runGitCLI(t, source, "push", "--quiet", remote, "main", "main:tsune/j_1")
 	t.Chdir(clone)
-	t.Setenv("JIDOKA_REPO", "owner/repo")
-	t.Setenv("JIDOKA_FORGE_KIND", "github")
-	t.Setenv("JIDOKA_FORGE_TOKEN", "step-token")
+	t.Setenv("TSUNE_REPO", "owner/repo")
+	t.Setenv("TSUNE_FORGE_KIND", "github")
+	t.Setenv("TSUNE_FORGE_TOKEN", "step-token")
 	return clone, remote
 }
 
 func TestCheckoutFetchesIntoTheCloneAWarmWorkspaceHolds(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	clone, remote := warmClone(t)
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"checkout"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
@@ -55,7 +55,7 @@ func TestCheckoutFetchesIntoTheCloneAWarmWorkspaceHolds(t *testing.T) {
 	if head, tip := runGitCLI(t, clone, "rev-parse", "HEAD"), runGitCLI(t, remote, "rev-parse", "main"); head != tip {
 		t.Fatalf("HEAD = %s, want origin's main %s", head, tip)
 	}
-	runGitCLI(t, clone, "switch", "--quiet", "jidoka/j_1")
+	runGitCLI(t, clone, "switch", "--quiet", "tsune/j_1")
 	if body, err := os.ReadFile(filepath.Join(clone, "node_modules", "x")); err != nil || string(body) != "installed" {
 		t.Fatalf("node_modules/x = %q, err = %v", body, err)
 	}
@@ -81,22 +81,22 @@ func laterRemote(t *testing.T) (remote, base, own, later string) {
 	}
 	commit("first")
 	base = commit("base")
-	runGitCLI(t, source, "switch", "--quiet", "-c", "jidoka/j_eval")
+	runGitCLI(t, source, "switch", "--quiet", "-c", "tsune/j_eval")
 	own = commit("own")
 	runGitCLI(t, source, "switch", "--quiet", "-c", "release", base)
 	commit("release-fix")
 	runGitCLI(t, source, "switch", "--quiet", "main")
 	later = commit("the-fix")
 	runGitCLI(t, source, "tag", "-a", "-m", "v1", "v1")
-	runGitCLI(t, source, "push", "--quiet", remote, "main", "release", "jidoka/j_eval", "main:jidoka/j_original", "v1")
+	runGitCLI(t, source, "push", "--quiet", remote, "main", "release", "tsune/j_eval", "main:tsune/j_original", "v1")
 	return remote, base, own, later
 }
 
 func checkoutWith(t *testing.T, remote string, environment ...string) string {
 	t.Helper()
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	github.SetRemote(remote)
-	for _, entry := range append([]string{"JIDOKA_REPO=owner/repo", "JIDOKA_FORGE_KIND=github", "JIDOKA_FORGE_TOKEN=step-token", "JIDOKA_BRANCH=jidoka/j_eval"}, environment...) {
+	for _, entry := range append([]string{"TSUNE_REPO=owner/repo", "TSUNE_FORGE_KIND=github", "TSUNE_FORGE_TOKEN=step-token", "TSUNE_BRANCH=tsune/j_eval"}, environment...) {
 		name, value, _ := strings.Cut(entry, "=")
 		t.Setenv(name, value)
 	}
@@ -117,10 +117,10 @@ func sortedLines(text string) []string {
 
 func TestCheckoutEndsAnEvalJobsCloneAtItsBase(t *testing.T) {
 	remote, base, own, later := laterRemote(t)
-	clone := checkoutWith(t, remote, "JIDOKA_BASE_SHA="+base, "JIDOKA_BASE_BRANCH=release")
+	clone := checkoutWith(t, remote, "TSUNE_BASE_SHA="+base, "TSUNE_BASE_BRANCH=release")
 
 	refs := sortedLines(runGitCLI(t, clone, "for-each-ref", "--format=%(refname) %(objectname)"))
-	want := []string{"refs/heads/main " + base, "refs/remotes/origin/HEAD " + base, "refs/remotes/origin/jidoka/j_eval " + own, "refs/remotes/origin/main " + base, "refs/remotes/origin/release " + base}
+	want := []string{"refs/heads/main " + base, "refs/remotes/origin/HEAD " + base, "refs/remotes/origin/main " + base, "refs/remotes/origin/release " + base, "refs/remotes/origin/tsune/j_eval " + own}
 	if !slices.Equal(refs, want) {
 		t.Errorf("refs = %q, want %q", refs, want)
 	}
@@ -146,7 +146,7 @@ func TestCheckoutEndsAnEvalJobsCloneAtItsBase(t *testing.T) {
 func TestCheckoutKeepsTheWholeCloneForAJobWithNoBase(t *testing.T) {
 	remote, _, own, later := laterRemote(t)
 	clone := checkoutWith(t, remote)
-	for ref, want := range map[string]string{"HEAD": later, "origin/HEAD": later, "origin/jidoka/j_original": later, "origin/jidoka/j_eval": own, "v1^{commit}": later} {
+	for ref, want := range map[string]string{"HEAD": later, "origin/HEAD": later, "origin/tsune/j_original": later, "origin/tsune/j_eval": own, "v1^{commit}": later} {
 		if got := runGitCLI(t, clone, "rev-parse", ref); got != want {
 			t.Errorf("%s = %s, want %s", ref, got, want)
 		}
@@ -158,18 +158,18 @@ func TestCheckoutFetchesAnEvalJobsBaseThatNoBranchReaches(t *testing.T) {
 	runGitCLI(t, remote, "update-ref", "refs/keep/base", base)
 	first := runGitCLI(t, remote, "rev-parse", base+"^")
 	runGitCLI(t, remote, "update-ref", "refs/heads/main", first)
-	for _, ref := range []string{"refs/heads/release", "refs/heads/jidoka/j_eval", "refs/heads/jidoka/j_original", "refs/tags/v1"} {
+	for _, ref := range []string{"refs/heads/release", "refs/heads/tsune/j_eval", "refs/heads/tsune/j_original", "refs/tags/v1"} {
 		runGitCLI(t, remote, "update-ref", "-d", ref)
 	}
 	runGitCLI(t, remote, "config", "uploadpack.allowAnySHA1InWant", "true")
-	clone := checkoutWith(t, remote, "JIDOKA_BASE_SHA="+base)
+	clone := checkoutWith(t, remote, "TSUNE_BASE_SHA="+base)
 	if head := runGitCLI(t, clone, "rev-parse", "HEAD"); head != base {
 		t.Fatalf("HEAD = %s, want %s", head, base)
 	}
 }
 
 func TestCheckoutFetchesOnlyIntoACloneOfTheJobsRepository(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	clone, remote := warmClone(t)
 	github.SetRemote(remote)
 	runGitCLI(t, clone, "remote", "set-url", "origin", "https://github.com/owner/other.git")
@@ -188,7 +188,7 @@ func TestCheckoutClonesTheHomeRepositoryAtItsCommit(t *testing.T) {
 	t.Setenv("GIT_CONFIG_KEY_0", "url."+home+".insteadOf")
 	t.Setenv("GIT_CONFIG_VALUE_0", "https://github.com/owner/home.git")
 	runGitCLI(t, home, "config", "uploadpack.allowAnySHA1InWant", "true")
-	environment := []string{"JIDOKA_HOME_REPO=owner/home", "JIDOKA_HOME_REPO_DIR=" + directory, "JIDOKA_HOME_REPO_SHA=" + commit}
+	environment := []string{"TSUNE_HOME_REPO=owner/home", "TSUNE_HOME_REPO_DIR=" + directory, "TSUNE_HOME_REPO_SHA=" + commit}
 	for range 2 {
 		checkoutWith(t, remote, environment...)
 		if head := runGitCLI(t, directory, "rev-parse", "HEAD"); head != commit {
@@ -205,12 +205,12 @@ func TestCheckoutClonesTheHomeRepositoryAtItsCommit(t *testing.T) {
 
 func TestCheckoutFailsWithTheNameOfAHomeItCannotRead(t *testing.T) {
 	remote, commit, _, _ := laterRemote(t)
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	github.SetRemote(remote)
 	directory := contract.ReadDirectory(t.TempDir(), "owner/home")
 	for name, value := range map[string]string{
-		"JIDOKA_REPO": "owner/repo", "JIDOKA_FORGE_KIND": "github", "JIDOKA_FORGE_TOKEN": "step-token", "JIDOKA_BRANCH": "jidoka/j_1",
-		"JIDOKA_HOME_REPO": "owner/home", "JIDOKA_HOME_REPO_DIR": directory, "JIDOKA_HOME_REPO_SHA": commit,
+		"TSUNE_REPO": "owner/repo", "TSUNE_FORGE_KIND": "github", "TSUNE_FORGE_TOKEN": "step-token", "TSUNE_BRANCH": "tsune/j_1",
+		"TSUNE_HOME_REPO": "owner/home", "TSUNE_HOME_REPO_DIR": directory, "TSUNE_HOME_REPO_SHA": commit,
 		"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "url." + t.TempDir() + "/none.insteadOf", "GIT_CONFIG_VALUE_0": "https://github.com/owner/home.git",
 	} {
 		t.Setenv(name, value)

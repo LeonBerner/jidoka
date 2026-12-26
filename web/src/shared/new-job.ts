@@ -1,6 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { CreateJobRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
-import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
+import type { CreateJobRequestSchema } from "@/gen/tsune/v1/jobs_pb";
+import type { Pipeline } from "@/gen/tsune/v1/pipelines_pb";
 import { noOptions, optionNames, optionsMessage, type AgentOptions } from "./agent-options";
 import type { Harnesses } from "./harnesses";
 

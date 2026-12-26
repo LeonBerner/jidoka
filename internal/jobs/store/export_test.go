@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func TestExportEventsWritesTheWholeLogOfAJob(t *testing.T) {

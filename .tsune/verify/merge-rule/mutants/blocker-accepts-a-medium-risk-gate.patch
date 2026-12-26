@@ -1,0 +1,13 @@
+Breaks: MergeGateAllows lets a merge gate that approves at medium risk through, so Blocker and NewWatch leave such a hand-off unheld.
+Expect: a merge needs auto-merge, a low-risk gate and passing checks at the head: broken
+
+diff --git a/api/runner/v1/merge.go b/api/runner/v1/merge.go
+--- a/api/runner/v1/merge.go
++++ b/api/runner/v1/merge.go
+@@ -8,5 +8,5 @@ const (
+ // MergeGateAllows reports whether a merge gate's verdict lets Tsune merge without a person. Only
+ // these exact words do, so a verdict in any other spelling holds the pull request.
+ func MergeGateAllows(decision, risk string) bool {
+-	return decision == MergeGateApprove && risk == MergeGateLowRisk
++	return decision == MergeGateApprove && (risk == MergeGateLowRisk || risk == "medium")
+ }

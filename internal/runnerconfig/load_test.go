@@ -21,7 +21,7 @@ func TestAPathInTheFileStartsAtItsFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	folder := filepath.Join(here, filepath.Base(directory))
-	if settings.DataDirectory != filepath.Join(folder, "data") || settings.TokenFile != filepath.Join(folder, ".jidoka", "runner.token") {
+	if settings.DataDirectory != filepath.Join(folder, "data") || settings.TokenFile != filepath.Join(folder, ".tsune", "runner.token") {
 		t.Errorf("data_directory %q and token_file %q, want them in %s", settings.DataDirectory, settings.TokenFile, folder)
 	}
 }

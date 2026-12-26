@@ -88,11 +88,11 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
         required: false,
         warning: true,
         detail: `${factoryUpdates.length} factory files are out of date: ${factoryUpdates.map(file => file.path).join(", ")}.`,
-        fix: "Run jidoka factory upgrade, then jidoka reload.",
+        fix: "Run tsune factory upgrade, then tsune reload.",
       }] : []),
     ],
     projects,
-    installUrl: "https://github.com/apps/jidokaagent/installations/new",
+    installUrl: "https://github.com/apps/tsuneagent/installations/new",
     ...(factoryUpdates.length ? { factoryUpdates: updatesOf(factoryUpdates) } : {}),
   });
   const now = new Date().toISOString();
@@ -114,7 +114,7 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
       return { setup: setup() };
     })
     .on(SetupService.method.getGitHubSettings, () => c.githubSettings({
-      handle: "jidoka-bot", app: { id: 42n, name: "jidokaagent[bot]", installUrl: "https://github.com/apps/jidokaagent/installations/new" },
+      handle: "tsune-bot", app: { id: 42n, name: "tsuneagent[bot]", installUrl: "https://github.com/apps/tsuneagent/installations/new" },
       repositories: [
         { repository: "owner/web", defaultBranch: "main", protected: true, admin: false, warnings: [] },
         { repository: "owner/api", defaultBranch: "trunk", protected: false, admin: true, warnings: ["trunk has no branch protection, and auto-merge is on.", "The login is an admin here."] },
@@ -205,10 +205,10 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   expect(window.location.hash).toBe("#/settings/integrations/github");
   expect(marked(), "a page under Integrations keeps it current").toBe("Integrations");
   const connection = () => query("[data-github-connection]").textContent;
-  await eventually(() => expect(connection()).toMatch(/jidokaagent\[bot\]/));
+  await eventually(() => expect(connection()).toMatch(/tsuneagent\[bot\]/));
   expect(query("[data-settings-sub]").textContent).toMatch(/1 repository needs a look/);
   const install = found(queryAll("header a").find(link => /Install the GitHub App/.test(link.textContent ?? "")), "a link to install the GitHub App");
-  expect(install.getAttribute("href")).toBe("https://github.com/apps/jidokaagent/installations/new");
+  expect(install.getAttribute("href")).toBe("https://github.com/apps/tsuneagent/installations/new");
   expect(queryAll("[data-branch]").map(row => query("[data-slot=status-badge]", row)).map(badge => [badge.textContent, badge.dataset.andon])).toStrictEqual([["Protected", "done"], ["Not protected", "attention"]]);
   const problems = queryAll('[data-branch="owner/api"] [data-slot=problem]');
   expect(problems.map(problem => (query("a", problem).textContent ?? "").replace(" (opens in a new tab)", ""))).toStrictEqual(["Protect the branch", "Use a login with write access"]);
@@ -243,7 +243,7 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   ];
   await navigate("#/home");
   await returnToWindow();
-  await eventually(() => expect(query('[data-inbox-setup="Factory"]').textContent).toMatch(/Needs a look.*jidoka factory upgrade/));
+  await eventually(() => expect(query('[data-inbox-setup="Factory"]').textContent).toMatch(/Needs a look.*tsune factory upgrade/));
   expect(query('[data-inbox-setup="Factory"] a[href="#/pipelines"]').textContent).toBe("Open Pipelines");
   factoryUpdates = [];
 
@@ -383,7 +383,7 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
 
 test("Settings: cold loads show layout-matched skeletons, cached tab switches render immediately while revalidating, errors show cleanly, and sign-out clears the cache", async () => {
   const session: Session = { signedIn: true };
-  let githubHandle = "jidoka-bot";
+  let githubHandle = "tsune-bot";
   let setupVersion = 1;
   let githubFailure = "";
   let linearFailure = "";
@@ -396,7 +396,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
         ready: true,
         checks: [check("GitHub", true), check("Runner", true), check("Projects", true)],
         projects: [{ repository: `owner/web-v${setupVersion}`, source: c.ProjectSource.APP, addedBy: "alice" }],
-        installUrl: "https://github.com/apps/jidokaagent/installations/new",
+        installUrl: "https://github.com/apps/tsuneagent/installations/new",
       });
     })
     .on(SetupService.method.getGitHubSettings, async () => {
@@ -404,7 +404,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
       if (githubFailure) return connectFailure("internal", githubFailure);
       return c.githubSettings({
         handle: githubHandle,
-        app: { id: 42n, name: "jidokaagent[bot]", installUrl: "https://github.com/apps/jidokaagent/installations/new" },
+        app: { id: 42n, name: "tsuneagent[bot]", installUrl: "https://github.com/apps/tsuneagent/installations/new" },
         repositories: [{ repository: "owner/web", defaultBranch: "main", protected: true, admin: false, warnings: [] }],
       });
     })
@@ -470,7 +470,7 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await navigate("#/settings/integrations");
   await eventually(() => expect(query("[data-settings-sub]").textContent).toBe("1 of 4 connected"));
   await navigate("#/settings/integrations/github");
-  await eventually(() => expect(query("[data-github-connection]").textContent).toMatch(/jidoka-bot/));
+  await eventually(() => expect(query("[data-github-connection]").textContent).toMatch(/tsune-bot/));
   await navigate("#/settings/integrations/linear");
   await eventually(() => expect(query("[data-linear-howto]").textContent).toMatch(/LINEAR_CLIENT_ID/));
   await navigate("#/settings/tokens");
@@ -488,14 +488,14 @@ test("Settings: cold loads show layout-matched skeletons, cached tab switches re
   await eventually(() => expect(query("[data-project]").textContent).toMatch(/owner\/web-v2/));
   await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
-  githubHandle = "jidoka-bot-v2";
+  githubHandle = "tsune-bot-v2";
   await navigate("#/settings/integrations/github");
   expect(heading()).toBe("GitHub");
   expect(document.querySelector("[data-settings-skeleton]"), "GitHub renders cached data immediately").toBe(null);
-  expect(query("[data-github-connection]").textContent).toMatch(/jidoka-bot/);
+  expect(query("[data-github-connection]").textContent).toMatch(/tsune-bot/);
   expect(document.querySelector('[data-settings-refresh][aria-label="Refreshing GitHub"]')).toBeTruthy();
   await holds.github.release();
-  await eventually(() => expect(query("[data-github-connection]").textContent).toMatch(/jidoka-bot-v2/));
+  await eventually(() => expect(query("[data-github-connection]").textContent).toMatch(/tsune-bot-v2/));
   await eventually(() => expect(document.querySelector("[data-settings-refresh]")).toBe(null));
 
   linearFailure = "linear api unavailable";
@@ -538,12 +538,12 @@ test("Settings: mutations on cached Projects and Tokens tabs are not overwritten
     ready: projects.length > 0,
     checks: [check("GitHub", true), check("Runner", true), check("Projects", projects.length > 0)],
     projects: projects.map(project => ({ ...project })),
-    installUrl: "https://github.com/apps/jidokaagent/installations/new",
+    installUrl: "https://github.com/apps/tsuneagent/installations/new",
   });
   const tokenList = () => tokens.map(token => c.apiToken(token));
 
   appApi(session)
-    .on(SetupService.method.getGitHubSettings, () => c.githubSettings({ handle: "jidoka-bot", app: { id: 42n, name: "jidokaagent[bot]" }, repositories: [] }))
+    .on(SetupService.method.getGitHubSettings, () => c.githubSettings({ handle: "tsune-bot", app: { id: 42n, name: "tsuneagent[bot]" }, repositories: [] }))
     // Reads answer as the server was when they started, no matter how long they wait.
     .on(SetupService.method.getSetup, async () => {
       const snapshot = { setup: makeSetup() };
@@ -874,19 +874,19 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
         check("GitHub", true),
         check("Runner", true),
         check("Projects", true),
-        { name: "Linear", ok: true, required: false, detail: "On. Issues assigned to the Jidoka app start jobs." },
+        { name: "Linear", ok: true, required: false, detail: "On. Issues assigned to the Tsune app start jobs." },
         githubIssuesEnabled
-          ? { name: "GitHub Issues", ok: true, required: false, detail: 'On. Open issues labeled "jidoka" in 2 watched repositories start jobs.' }
+          ? { name: "GitHub Issues", ok: true, required: false, detail: 'On. Open issues labeled "tsune" in 2 watched repositories start jobs.' }
           : { name: "GitHub Issues", ok: false, required: false, detail: "Off. This is optional.", fix: "Add a github_issues section to config.yaml to start jobs from labeled GitHub issues.", link: "https://example.com/github-issues.md#set-it-up" },
       ],
       projects: [{ repository: "owner/app", source: c.ProjectSource.CONFIG }],
     }))
     .on(SetupService.method.getGitHubSettings, () => c.githubSettings({
-      handle: "jidoka-bot",
+      handle: "tsune-bot",
       issues: githubIssuesEnabled
         ? {
             enabled: true,
-            label: "jidoka",
+            label: "tsune",
             inProgressLabel: "in-progress",
             allowedApps: ["41898282"],
             repositories: ["owner/app", "owner/docs"],
@@ -903,7 +903,7 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
       appUserId: "app-1",
       allowedUsers: ["alice-id"],
       pipeline: "default",
-      projects: [{ project: "Jidoka", repository: "owner/app" }],
+      projects: [{ project: "Tsune", repository: "owner/app" }],
       teams: linearMode === "projects_only" ? [] : [{ team: "ENG", repository: "owner/eng" }],
       pollInterval: 60000,
       maxJobsPerHour: 20,
@@ -946,7 +946,7 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
   await eventually(() => expect(document.querySelector('[aria-labelledby="github-issues-title"]')).toBeTruthy());
   const issuesSection = () => query('[aria-labelledby="github-issues-title"]').textContent;
   expect(issuesSection()).toMatch(/GitHub Issues.*On/);
-  expect(issuesSection()).toMatch(/Trigger label.*jidoka/);
+  expect(issuesSection()).toMatch(/Trigger label.*tsune/);
   expect(issuesSection()).toMatch(/In-progress label.*in-progress/);
   expect(issuesSection()).toMatch(/Watched repositories.*owner\/app.*owner\/docs/);
   expect(issuesSection()).toMatch(/Who may start jobs.*write access/);
@@ -960,12 +960,12 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
   await eventually(() => expect(heading()).toBe("Integrations"));
   await navigate("#/settings/integrations/github");
   await eventually(() => expect(issuesSection()).toMatch(/GitHub Issues.*Off/));
-  expect(issuesSection()).toMatch(/github_issues.*jidoka reload/);
+  expect(issuesSection()).toMatch(/github_issues.*tsune reload/);
 
   await navigate("#/settings/integrations/linear");
   await eventually(() => expect(heading()).toBe("Linear"));
   await eventually(() => expect(document.querySelector('[aria-labelledby="linear-projects-title"]')).toBeTruthy());
-  expect(query('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/Jidoka.*owner\/app/);
+  expect(query('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/Tsune.*owner\/app/);
   expect(document.querySelector('[aria-labelledby="teams-title"]'), "project-only config hides empty teams section").toBe(null);
   expect(query('[data-settings-page="integrations/linear"]').textContent).not.toMatch(/No teams are mapped/);
 
@@ -975,7 +975,7 @@ test("Settings surfaces linear.projects, github_issues and reload copy", async (
   await navigate("#/settings/integrations/linear");
   await eventually(() => expect(document.querySelector('[aria-labelledby="teams-title"]')).toBeTruthy());
   expect(query('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/take precedence over team mappings/);
-  expect(query('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/Jidoka.*owner\/app/);
+  expect(query('[aria-labelledby="linear-projects-title"]').textContent).toMatch(/Tsune.*owner\/app/);
   expect(query('[aria-labelledby="teams-title"]').textContent).toMatch(/ENG.*owner\/eng/);
 });
 

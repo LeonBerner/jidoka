@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func ParseHoldout(body []byte) (runnerv1.Holdout, error) {

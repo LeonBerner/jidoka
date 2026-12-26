@@ -7,8 +7,8 @@ import (
 )
 
 func TestACredentialsValueComesFromItsVariableOrItsFile(t *testing.T) {
-	_, _, err := completeBody(t, runnerBase+"credentials:\n  - {name: JIDOKA_TEST, hosts: [a.example.com]}\n")
-	if err == nil || !strings.Contains(err.Error(), "Jidoka sets JIDOKA_TEST itself") {
+	_, _, err := completeBody(t, runnerBase+"credentials:\n  - {name: TSUNE_TEST, hosts: [a.example.com]}\n")
+	if err == nil || !strings.Contains(err.Error(), "Tsune sets TSUNE_TEST itself") {
 		t.Fatalf("error = %v", err)
 	}
 	runner, directory, err := completeBody(t, runnerBase+"credentials:\n  - {name: A_KEY, hosts: [API.example.com, \"b.example.com:8443\"]}\n  - {name: B_KEY, hosts: [b.example.com], file: b.key}\n")

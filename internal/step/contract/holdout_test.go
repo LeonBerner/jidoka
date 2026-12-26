@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
-func TestReadHoldoutTakesOnlyWhatJidokaHoldoutWrites(t *testing.T) {
+func TestReadHoldoutTakesOnlyWhatTsuneHoldoutWrites(t *testing.T) {
 	for _, test := range []struct {
 		name, body string
 		ok         bool

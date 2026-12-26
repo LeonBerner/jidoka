@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func TestAMergeOnTheForgeSettlesTheMergeGatesVerdict(t *testing.T) {
@@ -32,7 +32,7 @@ func TestAMergeOnTheForgeSettlesTheMergeGatesVerdict(t *testing.T) {
 		{"nobody committed", nil, nil, nil, jobs.Agreement{Agreed: 1}},
 		{"a person committed before the verdict", []func(time.Time) forge.Commit{by("ana", -time.Minute)}, nil, nil, jobs.Agreement{Agreed: 1}},
 		{"a person committed after it", []func(time.Time) forge.Commit{by("ana", time.Minute)}, nil, nil, jobs.Agreement{TooLoose: 1}},
-		{"Jidoka updated the branch", []func(time.Time) forge.Commit{by("jidoka-bot", time.Minute)}, nil, nil, jobs.Agreement{Agreed: 1}},
+		{"Tsune updated the branch", []func(time.Time) forge.Commit{by("tsune-bot", time.Minute)}, nil, nil, jobs.Agreement{Agreed: 1}},
 		{"a bot committed", []func(time.Time) forge.Commit{bot}, nil, nil, jobs.Agreement{Agreed: 1}},
 		{"somebody else committed", []func(time.Time) forge.Commit{by("mallory", time.Minute)}, nil, nil, jobs.Agreement{}},
 		{"somebody the forge does not name committed", []func(time.Time) forge.Commit{by("", time.Minute)}, nil, nil, jobs.Agreement{}},

@@ -7,12 +7,12 @@ import (
 	"slices"
 	"sync/atomic"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/sources"
 )
 
 // serverState never changes after current has it. A reload makes a new one.

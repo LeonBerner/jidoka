@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // gateBlocker says why the merge gate stops an automatic merge, or "" when it
@@ -18,7 +18,7 @@ func gateBlocker(gate contract.Gate) string {
 }
 
 const (
-	gateHeadingPrefix       = "### Jidoka Merge Gate — "
+	gateHeadingPrefix       = "### Tsune Merge Gate — "
 	gateHeadingAutoMerge    = gateHeadingPrefix + "Approved for auto-merge"
 	gateHeadingApprovedOpen = gateHeadingPrefix + "Approved (left open)"
 	gateHeadingHumanReview  = gateHeadingPrefix + "Human review required"
@@ -109,7 +109,7 @@ func shouldCommentGate(comments []forge.PRComment, nextComment, head string) boo
 	return latestBody != postedBody(nextComment)
 }
 
-// postedBody is body as a forge keeps it once Jidoka posted it, whatever line
+// postedBody is body as a forge keeps it once Tsune posted it, whatever line
 // endings the forge answers with.
 func postedBody(body string) string {
 	return strings.TrimSpace(forge.Mark(strings.ReplaceAll(strings.TrimSpace(body), "\r\n", "\n")))

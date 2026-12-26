@@ -1,6 +1,6 @@
 # Quick start
 
-Run the control plane and one local runner on your machine, and give Jidoka its first job. The
+Run the control plane and one local runner on your machine, and give Tsune its first job. The
 result is a pull request in your repository.
 
 To build from source instead, see [Set up and contribute](dev/setup.md). To keep agents away from your home
@@ -12,48 +12,53 @@ You need these:
 - the GitHub CLI, signed in with `gh auth login`
 - a supported coding agent CLI on your `PATH`: `claude`, `codex`, `pi` or `agy`
 
-## Install Jidoka
+## Install Tsune
+
+> **Note:** No release of Tsune exists yet, so the install script cannot install one.
+
+Until the first release, build Tsune from source, as
+[Set up and contribute](dev/setup.md#build-and-run-tsune) says.
 
 Install the latest stable release for Linux or macOS (`amd64` or `arm64`):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/LeonBerner/tsune/main/install.sh | sh
 ```
 
 [Install](../README.md#install) in the README says how to check a download and how to upgrade.
 
 ## Run your first job
 
-1. Give the GitHub CLI the `workflow` scope, make a directory for Jidoka's configuration, and run
-   `jidoka init` in it. Replace `owner/name` with a repository that you control.
+1. Give the GitHub CLI the `workflow` scope, make a directory for Tsune's configuration, and run
+   `tsune init` in it. Replace `owner/name` with a repository that you control.
 
    ```sh
    gh auth refresh -s workflow
-   mkdir my-jidoka && cd my-jidoka
+   mkdir my-tsune && cd my-tsune
    git init
-   jidoka init --repo owner/name --handle "$(gh api user --jq .login)" --login
+   tsune init --repo owner/name --handle "$(gh api user --jq .login)" --login
    ```
 
-   `jidoka init` writes the files in [What `jidoka init` writes](#what-jidoka-init-writes).
+   `tsune init` writes the files in [What `tsune init` writes](#what-tsune-init-writes).
 2. Commit the files. Run every later command from this directory, or pass `--config`.
 3. Create an operator token and print it. You use it to sign in to the web app, and as `$TOKEN`
    in the shell.
 
    ```sh
-   TOKEN=$(jidoka token create "$USER")
+   TOKEN=$(tsune token create "$USER")
    echo "$TOKEN"
    ```
 
 4. Start the control plane in one terminal. It prints its URL, `http://127.0.0.1:7331`.
 
    ```sh
-   GH_TOKEN=$(gh auth token) jidoka start
+   GH_TOKEN=$(gh auth token) tsune start
    ```
 
 5. Start the local runner in another terminal. It logs the harnesses that it found on `PATH`.
 
    ```sh
-   GH_TOKEN=$(gh auth token) jidoka runner start
+   GH_TOKEN=$(gh auth token) tsune runner start
    ```
 
 6. Open `http://127.0.0.1:7331`, paste the token to sign in, and select **New job**.
@@ -63,7 +68,7 @@ curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh |
 To start the same job with `curl`, call the [run API](run-api.md):
 
 ```sh
-curl -sS -X POST http://127.0.0.1:7331/api/jidoka.v1.JobService/CreateJob \
+curl -sS -X POST http://127.0.0.1:7331/api/tsune.v1.JobService/CreateJob \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"key":"fix-1","repository":"owner/name","prompt":"Fix the toast position"}'
 ```
@@ -77,11 +82,11 @@ curl -sS -X POST http://127.0.0.1:7331/api/jidoka.v1.JobService/CreateJob \
   [Forgejo](forgejo.md).
 - **Issues.** To start jobs by labeling GitHub issues, follow the
   [GitHub Issues guide](github-issues.md#set-it-up). To start jobs by assigning Linear issues
-  to Jidoka, follow the [Linear setup guide](linear.md#set-it-up).
+  to Tsune, follow the [Linear setup guide](linear.md#set-it-up).
 
-## What `jidoka init` writes
+## What `tsune init` writes
 
-`jidoka init` writes these files, and you commit all of them:
+`tsune init` writes these files, and you commit all of them:
 
 ```text
 config.yaml          the control plane
@@ -92,8 +97,8 @@ factory/prompts/     rules every agent follows
 factory/scripts/     the shell those steps run
 ```
 
-It also creates `.jidoka/`, which holds the database and a token for the local runner, and adds
-it to `.gitignore`. Jidoka runs from the directory that holds its configuration, so keep that
+It also creates `.tsune/`, which holds the database and a token for the local runner, and adds
+it to `.gitignore`. Tsune runs from the directory that holds its configuration, so keep that
 directory in git.
 
 | Flag | What it does |
@@ -114,4 +119,4 @@ directory in git.
   `claude-agent-acp` is on `PATH`, Claude Code runs through the Agent Client Protocol. See
   [Agents](agents-and-skills.md).
 - **Workflow changes.** The `workflow` scope lets jobs push changes to `.github/workflows/`.
-  Jidoka holds each of those changes until a person [allows it](push-guard.md).
+  Tsune holds each of those changes until a person [allows it](push-guard.md).

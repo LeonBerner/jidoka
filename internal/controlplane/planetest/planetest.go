@@ -9,18 +9,18 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 const (
 	Version    = "v1.2.3"
-	Handle     = "jidoka-bot"
+	Handle     = "tsune-bot"
 	Repository = "owner/repo"
 	// OperatorName names the token of Plane.Operator.
 	OperatorName = "operator"
@@ -218,7 +218,7 @@ func (p *Plane) serve(t testing.TB) {
 }
 
 // TakeLease makes this control plane lose the lead, as when another process
-// takes it. Its clock moves on past the lease. The metric jidoka_leader says when
+// takes it. Its clock moves on past the lease. The metric tsune_leader says when
 // its work ended.
 func (p *Plane) TakeLease(t testing.TB) (release func()) {
 	t.Helper()

@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 var codexPrice = runnerv1.Price{Model: "gpt-5.2-codex", Input: 2, CachedInput: new(0.5), Output: 10}

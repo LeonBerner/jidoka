@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // startWarm starts the runner, and skips the case unless its hello says

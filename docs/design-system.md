@@ -1,6 +1,6 @@
-# Jidoka design system
+# Tsune design system
 
-The design system is the look of Jidoka's web app, which we call Ledger, and the rules that keep it.
+The design system is the look of Tsune's web app, which we call Ledger, and the rules that keep it.
 Every frontend change in `web` builds against it. In Ledger only state has
 colour, so a failed job is the first thing that an operator sees.
 
@@ -47,9 +47,9 @@ dark. The public site has a look of its own, and
   reader.
 - **Nothing animates except a running job.**
 
-Jidoka is the Toyota rule that a machine stops itself when something goes wrong, and a person comes
-to look. The andon is the lamp that tells the floor which line stopped. So a colour on screen always
-means that a job or a step is in a state. The layout is dense, because an operator scans forty jobs
+On a Toyota line, a machine stops itself when something goes wrong, and a person comes to look. The
+andon is the lamp that tells the floor which line stopped. So a colour on screen always means that a
+job or a step is in a state. The layout is dense, because an operator scans forty jobs
 and does not read a page.
 
 ## Colour
@@ -245,7 +245,7 @@ Motion shows a change of state and nothing else.
 
 ## Icons
 
-Jidoka uses [lucide](https://lucide.dev). The provider sets the stroke width once, at 1.75, because
+Tsune uses [lucide](https://lucide.dev). The provider sets the stroke width once, at 1.75, because
 icons at the default of 2 look heavy beside Geist. `--size-icon-sm` is for badges and table rows,
 `-md` for buttons, nav and inputs, and `-lg` for empty states and page heads.
 
@@ -264,7 +264,7 @@ and lockup in both themes.
 - **Source.** `BrandMark` in `components/ui/brand.tsx` is the source. The favicon of the app and
   the two marks in `.github/assets/` are copies, because each follows a theme in another way.
   `src/components/ui/brand.test.ts` fails when a copy differs.
-- **Lockup.** The mark is 20px beside "Jidoka" in Geist semibold, with a gap of 8px. The smallest size
+- **Lockup.** The mark is 20px beside "Tsune" in Geist semibold, with a gap of 8px. The smallest size
   is 16px.
 - **State.** Only the favicon of the app can show state on the cord. The handle then takes the colour of
   the worst job: stopped, then attention, then running.
@@ -285,10 +285,10 @@ on you is the news that Home exists to give.
 
 | Moment | Figure | Why |
 | --- | --- | --- |
-| Nothing waits on you (Home's Needs you) | Andon, Jidoka's own | A signal tower with every lamp dark |
-| No jobs yet | Line, Jidoka's own | A bare conveyor |
-| No runners connected | Rack, Jidoka's own | An empty rack |
-| No evals yet | Balance, Jidoka's own | Two empty pans, live and staged |
+| Nothing waits on you (Home's Needs you) | Andon, Tsune's own | A signal tower with every lamp dark |
+| No jobs yet | Line, Tsune's own | A bare conveyor |
+| No runners connected | Rack, Tsune's own | An empty rack |
+| No evals yet | Balance, Tsune's own | Two empty pans, live and staged |
 | No automations yet | Relay | A hub that passes a signal down its branches: work that starts itself |
 | No repositories connected | Branches | A commit graph: the repository that a job works on |
 | No projects yet | Drawer | A filing cabinet whose drawer holds nothing yet |
@@ -301,7 +301,7 @@ on you is the news that Home exists to give.
   fails to load, the empty state keeps its words.
 - **Ground.** The plate of a figure must be the colour that the figure sits on. Sign-in sits on the
   page, so it passes `ground="body"`.
-- **Jidoka's own figures.** They are in `components/hairline/`. The package does not export its
+- **Tsune's own figures.** They are in `components/hairline/`. The package does not export its
   drawing kernel, so `kernel.js` is an unchanged copy, and its first line is the hash of the copy.
   `LICENSE` there is the notice of the library.
 
@@ -316,7 +316,7 @@ components look alike:
 | Banner | The line stopped and a person must act, as when runs are queued and no runner is online |
 | Notice | News that does not stop the page, such as a job that no runner can take |
 | ErrorBanner | A load or an action that failed |
-| Problem | One thing set up wrong, said where it shows, with a link to the guide that fixes it. `attention` is for a branch that no check guards, and `stopped` for a repository that Jidoka cannot read |
+| Problem | One thing set up wrong, said where it shows, with a link to the guide that fixes it. `attention` is for a branch that no check guards, and `stopped` for a repository that Tsune cannot read |
 | Disclosure | With a `title`, a section of the page that opens. Without one, its summary is the whole line |
 | DescriptionList | `inline` for the facts under a title. `rows` for a page of facts, each with its hint |
 | StatusIcon | The icon of a state beside a word that says the state |
@@ -345,7 +345,7 @@ These rules apply to the text of the web app. Text in the web app can use contra
 
 ## Information architecture
 
-Jidoka promises two things: you can see what runs, and you can see what waits on a person. Both are
+Tsune promises two things: you can see what runs, and you can see what waits on a person. Both are
 one click or one keystroke from any page. For each screen, one module works out every row, such as
 `src/features/home/home.ts` for Home. The components only render them.
 
@@ -435,7 +435,7 @@ A job reads as runs, then steps, then what the picked step did.
 - The page of an eval shows a better or worse figure in neutral ink, because it is not a state.
 - While the factory directory differs from the live factory, the four pages open on a panel of the
   changes. The panel has a dashed hairline and no hue, because nothing in it runs yet.
-- **Run eval** says that each replay opens a real pull request, which Jidoka closes when the replay
+- **Run eval** says that each replay opens a real pull request, which Tsune closes when the replay
   ends.
 - A control plane split into roles cannot reload, so the panel says to restart it instead.
 - Settings has no factory page.
@@ -463,9 +463,9 @@ Floor rules that are only for pages: a hero above the fold, about 80 words a scr
 container. Beyond the rules above, a screen also needs `overflow-x: clip` on `html` and `body`,
 `:focus-visible` on every control, and no invented figures.
 
-Jidoka overrules these Reflex rules and Hallmark defaults, on the record:
+Tsune overrules these Reflex rules and Hallmark defaults, on the record:
 
-| What Hallmark says | What Jidoka does, and why |
+| What Hallmark says | What Tsune does, and why |
 | --- | --- |
 | Body text is 16px or more (`craft.md` § 1) | Body is 14px and table cells 13px. An operator console shows forty rows at once. At 16px the jobs list loses a third of its rows above the fold. Line heights stay at 20px, so that the text stays legible. |
 | Labels are never in mono (rule 64) | Step names, model IDs and pipeline IDs stay in mono. They are identifiers that people type in config and match in logs. Real labels are in Geist. Waive each selector with this reason. |

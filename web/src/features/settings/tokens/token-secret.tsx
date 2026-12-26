@@ -23,7 +23,7 @@ export function TokenSecret({ secret, onDone }: { secret: Secret; onDone: () => 
   const title = secret.action === "regenerated" ? `Copy the new token for ${secret.name} now` : `Copy the token for ${secret.name} now`;
   return <section data-token-secret aria-label="New token value">
     <Banner state="attention" title={title}>
-      <p>It won’t be shown again. Jidoka keeps only its hash, so a lost token has to be regenerated.</p>
+      <p>It won’t be shown again. Tsune keeps only its hash, so a lost token has to be regenerated.</p>
       <div className="flex min-w-0 items-center gap-2 pt-2">
         <Input ref={field} readOnly value={secret.token} aria-label={`Token for ${secret.name}`} onFocus={selectAll} className="font-mono text-sm" />
         <CopyButton value={secret.token} label="Copy token" size="md" />

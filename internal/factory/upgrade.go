@@ -13,16 +13,16 @@ import (
 	"strings"
 	"testing/fstest"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	jidokaexamples "github.com/LeonBerner/jidoka/examples"
-	"github.com/LeonBerner/jidoka/internal/strictyaml"
-	jidokaskills "github.com/LeonBerner/jidoka/skills"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsuneexamples "github.com/LeonBerner/tsune/examples"
+	"github.com/LeonBerner/tsune/internal/strictyaml"
+	tsuneskills "github.com/LeonBerner/tsune/skills"
 	"go.yaml.in/yaml/v3"
 )
 
 const ManifestName = "manifest.yaml"
 
-const manifestHeader = "# Written by jidoka init and jidoka factory upgrade.\n" +
+const manifestHeader = "# Written by tsune init and tsune factory upgrade.\n" +
 	"# Hashes of shipped factory files as last installed, used to tell edited files from out-of-date ones.\n"
 
 type FileStatus string
@@ -67,7 +67,7 @@ type UpgradeResult struct {
 }
 
 func Shipped() fs.FS {
-	starter, err := fs.Sub(jidokaexamples.Files, "factory")
+	starter, err := fs.Sub(tsuneexamples.Files, "factory")
 	if err != nil {
 		panic(err)
 	}
@@ -86,7 +86,7 @@ func Shipped() fs.FS {
 		}
 	}
 	add(starter, "", func(string) bool { return true })
-	add(jidokaskills.Files, skillsKind.directory+"/", runnerv1.FilePath.MatchString)
+	add(tsuneskills.Files, skillsKind.directory+"/", runnerv1.FilePath.MatchString)
 	return shipped
 }
 
@@ -360,7 +360,7 @@ func WarningLine(updates []FileUpdate) string {
 	if len(updates) == 1 {
 		noun = "factory file is"
 	}
-	return fmt.Sprintf("%s out of date (%s); run jidoka factory upgrade", noun, strings.Join(names, ", "))
+	return fmt.Sprintf("%s out of date (%s); run tsune factory upgrade", noun, strings.Join(names, ", "))
 }
 
 func classifyFile(directory, rel string, shippedBody []byte, manifestHash string) (FileStatus, []byte, error) {
@@ -424,7 +424,7 @@ func writeShippedFile(target, rel string, body []byte) error {
 }
 
 func writeFileAtomic(path string, body []byte, mode fs.FileMode) error {
-	temp, err := os.CreateTemp(filepath.Dir(path), ".jidoka-tmp-*")
+	temp, err := os.CreateTemp(filepath.Dir(path), ".tsune-tmp-*")
 	if err != nil {
 		return fmt.Errorf("create temp file for %s: %w", path, err)
 	}

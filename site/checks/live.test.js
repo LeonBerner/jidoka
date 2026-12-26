@@ -30,7 +30,7 @@ const broken = {
   "no landing page": [{ "/base/": 404 }, /\/base\/ answers 404, not 200/],
   "a landing page that redirects": [{ "/base/": 301 }, /\/base\/ answers 301, not 200/],
   "a stylesheet that is gone": [{ "/base/_astro/index.a1.css": 404 }, /index\.a1\.css answers 404, not 200/],
-  "the old landing page": [{ "/base/": LANDING.replace("Tsune", "Jidoka") }, /does not have the heading Tsune/],
+  "a landing page with another heading": [{ "/base/": LANDING.replace("Tsune", "Another name") }, /does not have the heading Tsune/],
   "a landing page with no stylesheet": [{ "/base/": `<pre>${INSTALL}</pre>` }, /loads no stylesheet/],
   "an answer for a page that does not exist": [{ "/base/no-such-page/": "Hello" }, /no-such-page\/ answers 200, not 404/],
   "a changed install command": [{ "/base/": LANDING.replace("code.test", "evil.test") }, /not the one in README\.md: curl -fsSL https:\/\/evil\.test/],

@@ -16,12 +16,12 @@ import (
 	"syscall"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forgeauth"
-	"github.com/LeonBerner/jidoka/internal/platform/mask"
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forgeauth"
+	"github.com/LeonBerner/tsune/internal/platform/mask"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/ship"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 	"github.com/spf13/cobra"
 )
 
@@ -31,7 +31,7 @@ func newMergeCommand(options *commandOptions) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "merge",
 		Short: "Have the control plane merge the job's pull request once its checks pass, inside a step",
-		Long: "Hand the job's open pull request, from $JIDOKA_BRANCH into $JIDOKA_BASE_BRANCH, to the control plane, with the verdict in review.json and the " +
+		Long: "Hand the job's open pull request, from $TSUNE_BRANCH into $TSUNE_BASE_BRANCH, to the control plane, with the verdict in review.json and the " +
 			"optional merge-gate.json. Then end at once, so the runner does not wait on CI. The control plane merges the pull " +
 			"request when all of these are true:\n" +
 			"  - its project's auto-merge is on\n" +
@@ -94,8 +94,8 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 		Use:   "push",
 		Short: "Check the change and push the job's branch to origin, inside a step",
 		Long: "Push the job's branch in these steps:\n" +
-			"  1. Name $JIDOKA_STARTED_BY as co-author on the job's commits that are not on origin yet.\n" +
-			"  2. Check what the branch changes beyond $JIDOKA_BASE_REF (or origin/HEAD) against the pipeline's push guard.\n" +
+			"  1. Name $TSUNE_STARTED_BY as co-author on the job's commits that are not on origin yet.\n" +
+			"  2. Check what the branch changes beyond $TSUNE_BASE_REF (or origin/HEAD) against the pipeline's push guard.\n" +
 			"  3. Push HEAD to origin and track it.\n" +
 			"  4. If the branch moved on origin during the run, fetch it, rebase the job's new commits onto it, check the " +
 			"change again and push once more.\n\n" +
@@ -105,7 +105,7 @@ func newPushCommand(options *commandOptions) *cobra.Command {
 			"does not pass the pipeline's scanner. Then the command pushes nothing, and the step fails with the findings. A " +
 			"person can run the job again from the step and allow the push. When the push fails, the step fails and says what " +
 			"GitHub answered.\n\n" +
-			"Either way the command saves the commits beyond $JIDOKA_BASE_REF (or origin/HEAD) as " + contract.PatchFile +
+			"Either way the command saves the commits beyond $TSUNE_BASE_REF (or origin/HEAD) as " + contract.PatchFile +
 			" in the control directory, for git am. The job page links to this file. The command saves a branch with merge " +
 			"commits as one commit of everything it changed, so it keeps a merge's conflict resolution.",
 		Args: cobra.NoArgs,
@@ -272,7 +272,7 @@ func newCheckCommand(options *commandOptions) *cobra.Command {
 			}
 			var root bytes.Buffer
 			if stderr, err := runGit(command.Context(), &root, "rev-parse", "--show-toplevel"); err != nil {
-				return fmt.Errorf("jidoka check runs in a repository: %s", strings.TrimSpace(stderr))
+				return fmt.Errorf("tsune check runs in a repository: %s", strings.TrimSpace(stderr))
 			}
 			checks, err := ship.RunChecks(command.Context(), ship.ChecksOptions{
 				Git:     runGit,
@@ -330,7 +330,7 @@ func newVerifyCommand(options *commandOptions) *cobra.Command {
 		Long: "Read the formal checks in " + ship.VerifyDir + "/ from the base branch, never from the change. Run each one " +
 			"whose covers the change touches. Then write " + contract.VerifyFile + " with a pass, fail or drift result for each. " +
 			"A check drifts when code that it covers changed after its sync_commit and the change does not update the check. " +
-			"jidoka merge holds the pull request unless every check passed. Each command runs from the repository's root " +
+			"tsune merge holds the pull request unless every check passed. Each command runs from the repository's root " +
 			"without the step's forge token. The step fails only when it cannot look at the repository.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
@@ -345,7 +345,7 @@ func newVerifyCommand(options *commandOptions) *cobra.Command {
 			}
 			var root bytes.Buffer
 			if stderr, err := runGit(command.Context(), &root, "rev-parse", "--show-toplevel"); err != nil {
-				return fmt.Errorf("jidoka verify runs in a repository: %s", strings.TrimSpace(stderr))
+				return fmt.Errorf("tsune verify runs in a repository: %s", strings.TrimSpace(stderr))
 			}
 			verification, err := ship.Verify(command.Context(), ship.VerifyOptions{
 				Git:     runGit,
@@ -410,7 +410,7 @@ func withoutForgeToken(environment []string) []string {
 func controlDirectory(command string) (string, error) {
 	control := os.Getenv(contract.DirectoryEnv)
 	if control == "" {
-		return "", errors.New("jidoka " + command + " runs inside a step, where JIDOKA_DIR is set")
+		return "", errors.New("tsune " + command + " runs inside a step, where TSUNE_DIR is set")
 	}
 	return control, nil
 }

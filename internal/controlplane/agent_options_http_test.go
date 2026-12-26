@@ -5,51 +5,51 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 type sentOptions struct{ harness, model, effort, advisor *string }
 
 type gotOptions struct{ harness, model, effort, advisor string }
 
-func (o sentOptions) message() *jidokav1.AgentOptions {
-	return &jidokav1.AgentOptions{Harness: o.harness, Model: o.model, Effort: o.effort, Advisor: o.advisor}
+func (o sentOptions) message() *tsunev1.AgentOptions {
+	return &tsunev1.AgentOptions{Harness: o.harness, Model: o.model, Effort: o.effort, Advisor: o.advisor}
 }
 
-func (o gotOptions) message() *jidokav1.AgentOptions {
+func (o gotOptions) message() *tsunev1.AgentOptions {
 	return sentOptions{&o.harness, &o.model, &o.effort, &o.advisor}.message()
 }
 
-func got(options *jidokav1.AgentOptions) gotOptions {
+func got(options *tsunev1.AgentOptions) gotOptions {
 	return gotOptions{options.GetHarness(), options.GetModel(), options.GetEffort(), options.GetAdvisor()}
 }
 
-func savedWith(options gotOptions) *jidokav1.AutomationSpec {
+func savedWith(options gotOptions) *tsunev1.AutomationSpec {
 	spec := onDefault("Audit.")
 	spec.Options = options.message()
 	return spec
 }
 
-func runWith(name string, options sentOptions) *jidokav1.RunAutomationRequest {
-	return &jidokav1.RunAutomationRequest{Name: name, Options: options.message()}
+func runWith(name string, options sentOptions) *tsunev1.RunAutomationRequest {
+	return &tsunev1.RunAutomationRequest{Name: name, Options: options.message()}
 }
 
-func forkWith(key, job string, options gotOptions) *jidokav1.ForkJobRequest {
-	return &jidokav1.ForkJobRequest{Key: key, JobId: job, Options: options.message()}
+func forkWith(key, job string, options gotOptions) *tsunev1.ForkJobRequest {
+	return &tsunev1.ForkJobRequest{Key: key, JobId: job, Options: options.message()}
 }
 
-func jobWith(key string, options gotOptions) *jidokav1.CreateJobRequest {
+func jobWith(key string, options gotOptions) *tsunev1.CreateJobRequest {
 	request := planetest.NewJob(key)
 	request.Options = options.message()
 	return request
 }
 
-func optionsOf(job *jidokav1.Job) gotOptions { return got(job.GetOptions()) }
+func optionsOf(job *tsunev1.Job) gotOptions { return got(job.GetOptions()) }
 
-func savedOptions(spec *jidokav1.AutomationSpec) gotOptions { return got(spec.GetOptions()) }
+func savedOptions(spec *tsunev1.AutomationSpec) gotOptions { return got(spec.GetOptions()) }
 
 func TestARunOfAnAutomationChangesOnlyTheOptionsThatItSends(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
@@ -110,7 +110,7 @@ func TestAForkKeepsTheOptionsThatItDoesNotName(t *testing.T) {
 	runner.Complete(t, run.RunID, runnerv1.Completion{
 		State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."}, Change: &runnerv1.Change{BaseSHA: forkBase},
 	})
-	p.WaitForState(t, first, jidokav1.JobState_JOB_STATE_DONE)
+	p.WaitForState(t, first, tsunev1.JobState_JOB_STATE_DONE)
 	for _, test := range []struct {
 		name       string
 		sent, want gotOptions

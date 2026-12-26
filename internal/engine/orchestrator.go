@@ -5,9 +5,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/orchestrator"
 )
 
 func (e *Engine) Start(ctx context.Context, job record.NewJob) (record.Job, bool, error) {

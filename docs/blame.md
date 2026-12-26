@@ -1,23 +1,23 @@
 # Find the job behind a line
 
-`jidoka blame` says which job each line of a file came from, and why that job ran. It works for
+`tsune blame` says which job each line of a file came from, and why that job ran. It works for
 code that merged through a job's pull request, with a merge commit, a squash or a rebase.
 
 ## Ask about a file
 
 1. Go to a clone of the repository that has its full history. In a shallow clone, run
    `git fetch --unshallow` first.
-2. Set `JIDOKA_URL` and `JIDOKA_TOKEN`. A token with the `read` scope is enough. On the machine of
+2. Set `TSUNE_URL` and `TSUNE_TOKEN`. A token with the `read` scope is enough. On the machine of
    the control plane, the command needs neither.
 3. Run the command:
 
    ```console
-   $ jidoka blame -L 40,60 internal/upload/retry.go
+   $ tsune blame -L 40,60 internal/upload/retry.go
    40-52  j_cc205867de0efc0e  #31  Retry a failed upload
    53-60  no job found
 
    j_cc205867de0efc0e
-     Link:         https://jidoka.example.com/#/jobs/j_cc205867de0efc0e
+     Link:         https://tsune.example.com/#/jobs/j_cc205867de0efc0e
      Pull request: https://github.com/owner/name/pull/31
      Started by:   ana on 2026-11-22
      Pipeline:     default
@@ -32,7 +32,7 @@ code that merged through a job's pull request, with a merge commit, a squash or 
 
 - **A job.** The pull request of that job brought the line in. People can push to that pull request
   too, so the answer does not say that an agent wrote the line.
-- **No job found.** Jidoka knows no job for the commit. That does not say that a person wrote the
+- **No job found.** Tsune knows no job for the commit. That does not say that a person wrote the
   line. [Lines with no job](#lines-with-no-job) gives the reasons.
 - **Not committed yet.** The line is a change in your clone.
 
@@ -40,7 +40,7 @@ If the control plane or the forge does not answer, the command fails. It never s
 for that reason. It also fails when the repository has no job that you can read.
 
 An old job still shows its request, agents, route and cost. [Retention](configuration.md#retention)
-says when Jidoka deletes the output and the activity of its runs.
+says when Tsune deletes the output and the activity of its runs.
 
 ## Flags
 
@@ -49,8 +49,8 @@ says when Jidoka deletes the output and the activity of its runs.
 | `-L`, `--lines` | every line | Only these lines, in a form that `git blame -L` takes, such as `40,60`. You can repeat it |
 | `--json` | off | Print the answer as JSON |
 | `--repo` | the repository that `origin` names | The repository, as `owner/name`, or `host/owner/name` on a forge other than GitHub. In the clone of a fork, name the repository that has the jobs |
-| `--url` | `$JIDOKA_URL`, or `config.yaml` | The URL of the control plane |
-| `--token` | `$JIDOKA_TOKEN`, or the local database | The token for the control plane |
+| `--url` | `$TSUNE_URL`, or `config.yaml` | The URL of the control plane |
+| `--token` | `$TSUNE_TOKEN`, or the local database | The token for the control plane |
 
 The JSON has these fields:
 
@@ -74,7 +74,7 @@ The command finds no job in these cases:
 - Someone pushed the commit to the branch with no pull request.
 - No job opened the pull request.
 - Someone deleted the job.
-- The job ran again later, and a later pull request of it merged or closed too. Jidoka keeps only
+- The job ran again later, and a later pull request of it merged or closed too. Tsune keeps only
   the numbers of the last two pull requests of a job.
 - The commit is on Forgejo and is hard to find there, as the next section says.
 
@@ -84,11 +84,11 @@ The command finds no job in these cases:
 forge for the merged pull requests of each commit, then finds the jobs that recorded them.
 
 GitHub knows the pull request of each commit. Forgejo knows only the last commit of each merge. For
-another commit, Jidoka reads the newest 1,000 commits of the default branch and searches them for
-the merge that brought the commit in. On Forgejo, Jidoka therefore finds no job for these commits:
+another commit, Tsune reads the newest 1,000 commits of the default branch and searches them for
+the merge that brought the commit in. On Forgejo, Tsune therefore finds no job for these commits:
 
 - an older commit inside a merged branch, or one from the middle of a rebase
 - such a commit on a branch other than the default one
 - a commit that is more than 50 commits before the end of its rebase
 
-A Forgejo server can set `MAX_RESPONSE_ITEMS` below 50. Jidoka then reads fewer commits.
+A Forgejo server can set `MAX_RESPONSE_ITEMS` below 50. Tsune then reads fewer commits.

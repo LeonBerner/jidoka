@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { JobService } from "@/gen/jidoka/v1/jobs_pb";
+import { JobService } from "@/gen/tsune/v1/jobs_pb";
 import { onlineHarnessSet } from "@/shared/runners";
 import { canStart, createJobRequest, fieldErrors, formStart, initialInputValues, keyFor, pipelineInputs, type DraftFields } from "@/shared/new-job";
 import { withHarness } from "@/shared/agent-options";

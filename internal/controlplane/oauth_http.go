@@ -17,12 +17,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 const (
-	oauthCookie = "jidoka_oauth"
+	oauthCookie = "tsune_oauth"
 
 	defaultGitHubOAuthBase = "https://github.com"
 	defaultGitHubAPIBase   = "https://api.github.com"
@@ -197,7 +197,7 @@ func githubCallbackURL(cfg config.Config) string {
 // githubJSON decodes the answer into out only when its status is 200.
 func (s *Server) githubJSON(request *http.Request, accept string, limit int64, out any) (status int, err error) {
 	request.Header.Set("Accept", accept)
-	request.Header.Set("User-Agent", "jidoka")
+	request.Header.Set("User-Agent", "tsune")
 	response, err := s.oauthHTTPClient.Do(request)
 	if err != nil {
 		return 0, err

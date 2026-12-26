@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // StartGrace is how long checks have to appear, on a new pull request or on
@@ -68,12 +68,12 @@ type Watch struct {
 	// new result shows.
 	Rerun  *Rerun `json:"rerun,omitempty"`
 	Reruns int    `json:"reruns,omitempty"`
-	// Queued is the head that waits in the merge queue, since Jidoka put it
+	// Queued is the head that waits in the merge queue, since Tsune put it
 	// there or found it there once every check passed. When the queue merges
-	// the pull request at that head, the merge is Jidoka's.
+	// the pull request at that head, the merge is Tsune's.
 	Queued string `json:"queued,omitempty"`
-	// MergeSent is the head of a merge that Jidoka sent and got no answer
-	// to. A pull request merged at that head is Jidoka's merge.
+	// MergeSent is the head of a merge that Tsune sent and got no answer
+	// to. A pull request merged at that head is Tsune's merge.
 	MergeSent string `json:"merge_sent,omitempty"`
 	// Pending has a clock for each check that the last look saw pending.
 	Pending []PendingCheck `json:"pending,omitempty"`
@@ -143,7 +143,7 @@ type Look struct {
 // nothing to fix. A new run would wait for the same missing runner.
 //
 // The merge names the head commit whose checks passed, so the forge refuses any
-// other. Only the head the review saw, or the one Jidoka's own branch update
+// other. Only the head the review saw, or the one Tsune's own branch update
 // made from it, may merge.
 //
 // The first new head after a branch update counts as the update's only on two
@@ -151,7 +151,7 @@ type Look struct {
 // The pull request's diff must also make the edits that it made at the old
 // head.
 //
-// A pull request in the merge queue waits, and Jidoka never sends its merge
+// A pull request in the merge queue waits, and Tsune never sends its merge
 // again. When the queue merges it, the look is Merged with the queue's merge
 // commit, and LookOnce deletes the branch. When the queue removes it, it is
 // left open.
@@ -200,7 +200,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 			return leaveOpen(pr, "the commit the branch update made could not be read: "+err.Error()), nil
 		}
 		if !updated {
-			return leaveOpen(pr, "the branch has commits pushed after Jidoka updated it"), nil
+			return leaveOpen(pr, "the branch has commits pushed after Tsune updated it"), nil
 		}
 		diff, err := pull.Diff(ctx)
 		if err != nil {
@@ -210,7 +210,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 			return leaveOpen(pr, "the pull request's diff could not be read after the branch update: "+err.Error()), nil
 		}
 		if editsOf(diff) != watch.OldEdits {
-			return leaveOpen(pr, "the pull request's diff changed after Jidoka updated the branch"), nil
+			return leaveOpen(pr, "the pull request's diff changed after Tsune updated the branch"), nil
 		}
 		watch.OldHead, watch.OldEdits, watch.Since, watch.Head, watch.UnknownSince = "", "", now, pr.HeadSHA, time.Time{}
 	}
@@ -325,7 +325,7 @@ func LookOnce(ctx context.Context, pull forge.Pull, watch Watch, now time.Time) 
 		return leaveOpen(pr, "Tripwire: "+strings.Join(findings, "; ")), nil
 	}
 	if pr.Queued {
-		// Someone put the head in the queue before Jidoka did.
+		// Someone put the head in the queue before Tsune did.
 		watch.Queued = pr.HeadSHA
 		return Look{Outcome: Waiting, Watch: watch, Log: "waits in the merge queue"}, nil
 	}

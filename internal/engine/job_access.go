@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 var ErrReadUnanswered = errors.New("the forge did not say whether you may read this; try again in a minute")

@@ -5,17 +5,17 @@ import (
 	"strings"
 	"testing"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
 )
 
 func onLinear(projects, teams map[string]string) func(*config.Config) {
 	return func(settings *config.Config) {
-		settings.GitHub.Repositories = []string{"owner/jidoka", "owner/airtime"}
+		settings.GitHub.Repositories = []string{"owner/tsune", "owner/airtime"}
 		settings.Linear = config.Linear{AppUserID: "app-user", AllowedUsers: []string{"octo"}, Projects: projects, Teams: teams, Token: "lin_api_key"}
 	}
 }
@@ -31,22 +31,22 @@ func refusesToStart(t *testing.T, stores controlplane.Stores, loaded *factory.Fa
 	}
 }
 
-func linearSettings(t *testing.T, p *planetest.Plane) *jidokav1.GetLinearSettingsResponse {
+func linearSettings(t *testing.T, p *planetest.Plane) *tsunev1.GetLinearSettingsResponse {
 	t.Helper()
-	return planetest.Must(t, p.Operator.Setup.GetLinearSettings, &jidokav1.GetLinearSettingsRequest{})
+	return planetest.Must(t, p.Operator.Setup.GetLinearSettings, &tsunev1.GetLinearSettingsRequest{})
 }
 
 func TestLinearProjectsAndTeamsMustNameConnectedRepositories(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	both := linearSettings(t, p.Beside(t, planetest.Options{Config: onLinear(map[string]string{"Airtime": "Owner/Airtime"}, map[string]string{"ENG": "owner/jidoka"})}))
-	if !both.Enabled || len(both.Projects) != 1 || both.Projects[0].Repository != "Owner/Airtime" || len(both.Teams) != 1 || both.Teams[0].Repository != "owner/jidoka" {
+	both := linearSettings(t, p.Beside(t, planetest.Options{Config: onLinear(map[string]string{"Airtime": "Owner/Airtime"}, map[string]string{"ENG": "owner/tsune"})}))
+	if !both.Enabled || len(both.Projects) != 1 || both.Projects[0].Repository != "Owner/Airtime" || len(both.Teams) != 1 || both.Teams[0].Repository != "owner/tsune" {
 		t.Fatalf("settings = %v", both)
 	}
 	if alone := linearSettings(t, p.Beside(t, planetest.Options{Config: onLinear(map[string]string{"Airtime": "owner/airtime"}, nil)})); !alone.Enabled {
 		t.Fatalf("projects alone: settings = %v", alone)
 	}
 	refusesToStart(t, planetest.OpenStores(t), planetest.Steps(runnerv1.Step{Name: "work", Run: "true"}), "linear.projects.Slip: owner/slip is not a connected repository",
-		onLinear(map[string]string{"Slip": "owner/slip"}, map[string]string{"ENG": "owner/jidoka"}))
+		onLinear(map[string]string{"Slip": "owner/slip"}, map[string]string{"ENG": "owner/tsune"}))
 }
 
 func TestLinearMayNameARepositoryAddedInTheWebApp(t *testing.T) {
@@ -64,7 +64,7 @@ func TestLinearRejectsPipelineWithRequiredInputs(t *testing.T) {
 		factory.Pipeline{Name: "default", Inputs: map[string]factory.Input{"notes": {Default: &empty}}, Steps: work},
 		factory.Pipeline{Name: "deploy", Inputs: map[string]factory.Input{"environment": {Description: "Target env"}}, Steps: work},
 	)
-	linear := onLinear(nil, map[string]string{"ENG": "owner/jidoka"})
+	linear := onLinear(nil, map[string]string{"ENG": "owner/tsune"})
 	p := planetest.Start(t, planetest.Options{Factory: loaded})
 	if settings := linearSettings(t, p.Beside(t, planetest.Options{Factory: loaded, Config: linear})); !settings.Enabled {
 		t.Fatalf("optional-input pipeline refused: settings = %v", settings)
@@ -76,7 +76,7 @@ func TestLinearRejectsPipelineWithRequiredInputs(t *testing.T) {
 
 func TestLinearNeedsCredentialsToStart(t *testing.T) {
 	stores, loaded := planetest.OpenStores(t), planetest.Steps(runnerv1.Step{Name: "work", Run: "true"})
-	linear := onLinear(nil, map[string]string{"ENG": "owner/jidoka"})
+	linear := onLinear(nil, map[string]string{"ENG": "owner/tsune"})
 	refusesToStart(t, stores, loaded, config.LinearClientIDEnv, linear, func(settings *config.Config) { settings.Linear.Token = "" })
 	refusesToStart(t, stores, loaded, "set both", linear, func(settings *config.Config) { settings.Linear.Token, settings.Linear.ClientID = "", "client-id" })
 }

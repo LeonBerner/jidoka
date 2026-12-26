@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/jobstest"
 )
 
 func trials(hash string, ended int, allows ...int) EvalSummary {

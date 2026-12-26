@@ -42,7 +42,7 @@ test("queued runs with no runner online put a warning above everything else on t
   expect(banner.getAttribute("role")).toBe("status");
   expect(query("p", banner).textContent).toBe("No runner is online, so waiting runs cannot start");
   expect(banner.textContent).toMatch(/2 runs are waiting for a runner, the oldest for 5m 0s\./);
-  expect(banner.textContent).toMatch(/start one with jidoka runner start/);
+  expect(banner.textContent).toMatch(/start one with tsune runner start/);
   expect(banner.compareDocumentPosition(query('ul[aria-label="Runners"]', stalled)) & 4, "the warning comes before the runners").toBeTruthy();
   expect(query("[data-runners-sub]", stalled).textContent, "the summary leaves the wait to the warning").not.toMatch(/waiting/);
 

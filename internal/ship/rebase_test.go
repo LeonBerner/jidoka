@@ -29,11 +29,11 @@ func buildMovedBranch(t *testing.T, root string) {
 	seed := filepath.Join(root, "seed")
 	run(t, root, "clone", "--quiet", origin, seed)
 	commitFiles(t, seed, map[string]string{"notes.txt": "one\n"})
-	run(t, seed, "push", "--quiet", "origin", "HEAD:main", "HEAD:jidoka/j_1")
+	run(t, seed, "push", "--quiet", "origin", "HEAD:main", "HEAD:tsune/j_1")
 	repo, person := filepath.Join(root, "work"), filepath.Join(root, "person")
 	for _, clone := range []string{repo, person} {
 		run(t, root, "clone", "--quiet", origin, clone)
-		run(t, clone, "switch", "--quiet", "jidoka/j_1")
+		run(t, clone, "switch", "--quiet", "tsune/j_1")
 	}
 	commitFiles(t, repo, map[string]string{"job.txt": "the job\n"})
 }
@@ -100,7 +100,7 @@ func TestPushRebasesOnceWhenTheBranchMoved(t *testing.T) {
 		t.Fatalf("err = %v, calls = %v\n%s", push.err, push.calls, push.log)
 	}
 	head := run(t, repo, "rev-parse", "HEAD")
-	if on := run(t, repo, "ls-remote", "origin", "refs/heads/jidoka/j_1"); !strings.HasPrefix(on, head) {
+	if on := run(t, repo, "ls-remote", "origin", "refs/heads/tsune/j_1"); !strings.HasPrefix(on, head) {
 		t.Fatalf("origin has %q, want %s", on, head)
 	}
 	if parent := run(t, repo, "rev-parse", "HEAD^"); parent != theirs {
@@ -109,7 +109,7 @@ func TestPushRebasesOnceWhenTheBranchMoved(t *testing.T) {
 	if by := run(t, repo, "log", "-1", "--format=%cn %ce", "HEAD"); by != "Job job@example.com" {
 		t.Errorf("committer = %s", by)
 	}
-	if on := run(t, repo, "symbolic-ref", "HEAD"); on != "refs/heads/jidoka/j_1" {
+	if on := run(t, repo, "symbolic-ref", "HEAD"); on != "refs/heads/tsune/j_1" {
 		t.Errorf("HEAD is on %s", on)
 	}
 	for _, said := range []string{"[rejected]", "Fetch the branch", "Rebase the job's work", "Rebased 1 commit onto " + shortSHA(theirs)} {
@@ -125,7 +125,7 @@ func TestTheGuardDoesNotTakeTheBaseBranchForTheJobsChange(t *testing.T) {
 	run(t, person, "switch", "--quiet", "main")
 	commitFiles(t, person, map[string]string{"go.mod": "module x\n"})
 	run(t, person, "push", "--quiet", "origin", "main")
-	run(t, person, "switch", "--quiet", "jidoka/j_1")
+	run(t, person, "switch", "--quiet", "tsune/j_1")
 	run(t, person, "merge", "--quiet", "--no-ff", "--no-edit", "main")
 	run(t, person, "push", "--quiet", "origin", "HEAD")
 	run(t, repo, "remote", "set-head", "origin", "main")
@@ -166,7 +166,7 @@ func TestAConflictKeepsTheJobsWorkAsItWas(t *testing.T) {
 	if now := run(t, repo, "rev-parse", "HEAD"); now != head {
 		t.Errorf("HEAD = %s, want %s", now, head)
 	}
-	if status := run(t, repo, "status", "--porcelain=v2", "--branch"); !strings.Contains(status, "branch.head jidoka/j_1") || strings.Contains(status, "\nu ") {
+	if status := run(t, repo, "status", "--porcelain=v2", "--branch"); !strings.Contains(status, "branch.head tsune/j_1") || strings.Contains(status, "\nu ") {
 		t.Errorf("status = %s", status)
 	}
 	if !strings.Contains(push.log, "CONFLICT") || !strings.Contains(push.log, "was not rebased") {
@@ -182,7 +182,7 @@ func TestPushDoesNotRebaseWhatItCannotChange(t *testing.T) {
 		{"a merge", "is a merge", func(t *testing.T, repo string) {
 			run(t, repo, "switch", "--quiet", "-c", "other", "HEAD^")
 			commitFiles(t, repo, map[string]string{"other.txt": "other\n"})
-			run(t, repo, "switch", "--quiet", "jidoka/j_1")
+			run(t, repo, "switch", "--quiet", "tsune/j_1")
 			run(t, repo, "merge", "--quiet", "--no-edit", "other")
 		}},
 		{"a signed commit", "is signed", func(t *testing.T, repo string) {
@@ -195,7 +195,7 @@ func TestPushDoesNotRebaseWhatItCannotChange(t *testing.T) {
 			run(t, repo, "-c", "user.email=somebody@example.com", "commit", "--quiet", "--allow-empty", "-m", "Theirs")
 		}},
 		{"a branch the job did not start from", "did not start from", func(t *testing.T, repo string) {
-			run(t, repo, "update-ref", "-d", "refs/remotes/origin/jidoka/j_1")
+			run(t, repo, "update-ref", "-d", "refs/remotes/origin/tsune/j_1")
 		}},
 		{"a pushed commit that the job changed", "is not on top of", func(t *testing.T, repo string) {
 			run(t, repo, "reset", "--quiet", "--soft", "HEAD^")
@@ -230,7 +230,7 @@ func TestARebaseThatCannotStartLeavesTheWorkspaceAlone(t *testing.T) {
 			head := run(t, repo, "rev-parse", "HEAD")
 			push := pushMoved(t, repo, nil)
 			wantRejected(t, push, "[rejected]")
-			if now := run(t, repo, "rev-parse", "HEAD"); now != head || run(t, repo, "symbolic-ref", "HEAD") != "refs/heads/jidoka/j_1" {
+			if now := run(t, repo, "rev-parse", "HEAD"); now != head || run(t, repo, "symbolic-ref", "HEAD") != "refs/heads/tsune/j_1" {
 				t.Errorf("HEAD = %s, want %s on the job's branch", now, head)
 			}
 			if body, err := os.ReadFile(filepath.Join(repo, file)); err != nil || string(body) != "not committed\n" {
@@ -245,9 +245,9 @@ func TestARebaseThatCannotStartLeavesTheWorkspaceAlone(t *testing.T) {
 
 func TestOnlyAMovedBranchIsFetched(t *testing.T) {
 	for _, answer := range []string{
-		" ! [remote rejected] HEAD -> jidoka/j_1 (pre-receive hook declined)\n",
-		" ! [rejected]        HEAD -> jidoka/j_1 (stale info)\n",
-		"remote: ! [rejected] HEAD -> jidoka/j_1 (fetch first)\n ! [remote rejected] HEAD -> jidoka/j_1 (no)\n",
+		" ! [remote rejected] HEAD -> tsune/j_1 (pre-receive hook declined)\n",
+		" ! [rejected]        HEAD -> tsune/j_1 (stale info)\n",
+		"remote: ! [rejected] HEAD -> tsune/j_1 (fetch first)\n ! [remote rejected] HEAD -> tsune/j_1 (no)\n",
 		"fatal: unable to access 'https://github.com/o/r.git/'\n",
 	} {
 		repo, _ := movedBranch(t)
@@ -276,8 +276,8 @@ func answerPushes(git Git, answers ...string) Git {
 func TestPushTriesNoThirdTime(t *testing.T) {
 	repo, person := movedBranch(t)
 	personPushes(t, person, map[string]string{"person.txt": "a person\n"})
-	first := " ! [rejected]        HEAD -> jidoka/j_1 (fetch first)\n"
-	second := " ! [rejected]        HEAD -> jidoka/j_1 (non-fast-forward)\n"
+	first := " ! [rejected]        HEAD -> tsune/j_1 (fetch first)\n"
+	second := " ! [rejected]        HEAD -> tsune/j_1 (non-fast-forward)\n"
 	push := pushMoved(t, repo, func(options *PushOptions) { options.Git = answerPushes(options.Git, first, second) })
 	wantRejected(t, push, "(non-fast-forward)")
 	if push.count("push") != 2 || push.count("fetch") != 1 || push.count("rebase") != 1 {

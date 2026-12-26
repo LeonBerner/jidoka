@@ -22,7 +22,7 @@ inputs:
     default: "2"
   branch_prefix:
     description: Read only pull requests whose branch starts with this. Empty reads every pull request
-    default: jidoka/
+    default: tsune/
 
 steps:
   - name: checkout

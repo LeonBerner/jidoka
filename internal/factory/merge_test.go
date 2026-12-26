@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func TestMergePolicyComesFromThePipelinesMergeStep(t *testing.T) {
@@ -16,16 +16,16 @@ func TestMergePolicyComesFromThePipelinesMergeStep(t *testing.T) {
 		want contract.MergePolicy
 		ok   bool
 	}{
-		{"default pipeline", "jidoka merge --without-review --require-gate", contract.MergePolicy{WithoutReview: true, RequireGate: true}, true},
-		{"review pipeline", "jidoka merge --require-gate", contract.MergePolicy{RequireGate: true}, true},
-		{"bare", "jidoka merge", contract.MergePolicy{}, true},
-		{"explicit values", "jidoka merge --without-review=true --require-gate=false", contract.MergePolicy{WithoutReview: true}, true},
-		{"observe mode", "JIDOKA_AUTO_MERGE=false jidoka merge --without-review --require-gate", contract.MergePolicy{WithoutReview: true, RequireGate: true, Observe: true}, true},
-		{"other assignment", "FOO=bar jidoka merge", contract.MergePolicy{}, true},
-		{"chained command", "jidoka merge && true", contract.MergePolicy{}, false},
+		{"default pipeline", "tsune merge --without-review --require-gate", contract.MergePolicy{WithoutReview: true, RequireGate: true}, true},
+		{"review pipeline", "tsune merge --require-gate", contract.MergePolicy{RequireGate: true}, true},
+		{"bare", "tsune merge", contract.MergePolicy{}, true},
+		{"explicit values", "tsune merge --without-review=true --require-gate=false", contract.MergePolicy{WithoutReview: true}, true},
+		{"observe mode", "TSUNE_AUTO_MERGE=false tsune merge --without-review --require-gate", contract.MergePolicy{WithoutReview: true, RequireGate: true, Observe: true}, true},
+		{"other assignment", "FOO=bar tsune merge", contract.MergePolicy{}, true},
+		{"chained command", "tsune merge && true", contract.MergePolicy{}, false},
 		{"script", "merge.sh", contract.MergePolicy{}, false},
-		{"other subcommand", "jidoka push", contract.MergePolicy{}, false},
-		{"unknown flag", "jidoka merge --force", contract.MergePolicy{}, false},
+		{"other subcommand", "tsune push", contract.MergePolicy{}, false},
+		{"unknown flag", "tsune merge --force", contract.MergePolicy{}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -69,7 +69,7 @@ steps:
   - name: merge-gate
     agent: merge-gate
   - name: merge
-    run: jidoka merge --without-review --require-gate
+    run: tsune merge --without-review --require-gate
 `
 
 func stepNames(pipeline Pipeline) string {

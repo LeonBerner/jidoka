@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func startSteps(t *testing.T, test string) (*system, record.Job) {
@@ -18,13 +18,13 @@ func startSteps(t *testing.T, test string) (*system, record.Job) {
 		pipeline := fmt.Sprintf(`description: Test.
 steps:
   - name: checkout
-    run: gh repo clone "$JIDOKA_REPO" . -- --quiet
+    run: gh repo clone "$TSUNE_REPO" . -- --quiet
   - name: build
     run: echo built > built.txt
   - name: test
     run: %q
   - name: check
-    run: cat tested.txt > "$JIDOKA_DIR/result.md"
+    run: cat tested.txt > "$TSUNE_DIR/result.md"
 `, test)
 		writeFile(t, filepath.Join(directory, "pipelines/ship.yaml"), pipeline, 0o600)
 	}})
@@ -59,7 +59,7 @@ func TestTheLocalRunnerTalksToTheControlPlaneOverAStream(t *testing.T) {
 	s, job := startSteps(t, "echo tested > tested.txt")
 	s.waitForState(t, job.ID, jobs.Done)
 	log := s.runnerLog.String()
-	if !strings.Contains(log, "jidoka: connected to the control plane at http://"+s.address+" over a stream\n") || strings.Contains(log, "long poll") {
+	if !strings.Contains(log, "tsune: connected to the control plane at http://"+s.address+" over a stream\n") || strings.Contains(log, "long poll") {
 		t.Fatalf("runner log:\n%s", log)
 	}
 }

@@ -1,11 +1,11 @@
 # Examples
 
 These files are a working control plane, runner and factory to start from.
-`jidoka init [directory]` copies them to the current directory, or to the directory that you
+`tsune init [directory]` copies them to the current directory, or to the directory that you
 name. The `merge-policies/` and `pipelines/` folders hold templates and recipes that you copy by
 hand.
 
-## Files that `jidoka init` installs
+## Files that `tsune init` installs
 
 | Path | What it holds |
 | --- | --- |
@@ -25,11 +25,11 @@ to use them, such as `pipelines/cross-model-review.yaml`.
 | Path | What it holds |
 | --- | --- |
 | `automations/review-lessons.md` | An automation that runs the `review-lessons` recipe monthly, once you set its `repo` and `repositories`. |
-| `merge-policies/` | Starter `.jidoka/merge-policy.md` templates: `conservative`, `balanced`, `fast-startup`, and `strict-fintech`. See [Merge policies](../docs/merging.md#choose-a-merge-policy). |
+| `merge-policies/` | Starter `.tsune/merge-policy.md` templates: `conservative`, `balanced`, `fast-startup`, and `strict-fintech`. See [Merge policies](../docs/merging.md#choose-a-merge-policy). |
 | `pipelines/` | Pipeline recipes to copy: cross-model review, spec with approval gate, `on_merge` staged deploy, parameterized `inputs` with `trigger`, PR-only observe mode, and lessons from review comments. See [Pipeline recipes](../docs/recipes.md). |
 
-`jidoka init` does not install the recipes in `pipelines/`. Copy the ones that you want into
-`factory/pipelines/`, and run `jidoka reload`.
+`tsune init` does not install the recipes in `pipelines/`. Copy the ones that you want into
+`factory/pipelines/`, and run `tsune reload`.
 
 ## Run the default steps on another harness
 
@@ -46,9 +46,9 @@ model: gemini-4-neon-high
 ## How the shipped pipelines work
 
 - **`default`**: The `check` step runs the [repository checks](../docs/checks.md#repository-checks)
-  in `.jidoka/checks.yaml` before the pipeline pushes anything. When the project's `auto_merge` is
+  in `.tsune/checks.yaml` before the pipeline pushes anything. When the project's `auto_merge` is
   on, approved pull requests of low risk merge once their checks pass.
 - **`formal-verify`**: The `verify` step runs the repository's
-  [formal checks](../docs/checks.md#formal-checks) in `.jidoka/verify/` that the change touches.
+  [formal checks](../docs/checks.md#formal-checks) in `.tsune/verify/` that the change touches.
   When one fails or drifted, the pipeline leaves the pull request open for a person. In a
   repository with no formal checks, the pipeline merges as `default` does.

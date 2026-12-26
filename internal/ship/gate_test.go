@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func writeGate(t *testing.T, directory, body string) {
@@ -24,7 +24,7 @@ func TestMergeWithLowRiskApprovedGateCommentsAndAllowsAutoMerge(t *testing.T) {
 	reason := "Small unit test addition with no production logic changes."
 	writeGate(t, directory, `{"decision":"approve","risk":"low","reason":"`+reason+`"}`)
 	gh := stepForge(forge.PROpen, "")
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	wantShip := runnerv1.Ship{
@@ -41,7 +41,7 @@ func TestMergeWithLowRiskApprovedGateCommentsAndAllowsAutoMerge(t *testing.T) {
 	if result := readFile(t, directory, "result.md"); result != "Merges once its checks pass: https://github.com/o/r/pull/7" {
 		t.Fatalf("result.md = %q", result)
 	}
-	want = []string{"find jidoka/j_1", "comment 7", "ensure-label merge-gate:auto-merge 0e8a16", "add-label 7 merge-gate:auto-merge"}
+	want = []string{"find tsune/j_1", "comment 7", "ensure-label merge-gate:auto-merge 0e8a16", "add-label 7 merge-gate:auto-merge"}
 	if !slices.Equal(gh.Calls, want) || !strings.Contains(gh.PR.Comments[0].Body, "Approved for auto-merge") {
 		t.Fatalf("calls = %q, comments = %+v", gh.Calls, gh.PR.Comments)
 	}
@@ -52,7 +52,7 @@ func TestMergeWithHighRiskGateCommentsAndBlocksAutoMerge(t *testing.T) {
 	reason := "Adds a destructive SQL migration dropping legacy_tokens."
 	writeGate(t, directory, `{"decision":"human_review","risk":"high","reason":"`+reason+`"}`)
 	gh := stepForge(forge.PROpen, "")
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	request := handedOver(t, directory)
@@ -71,7 +71,7 @@ func TestMergeWithHighRiskGateCommentsAndBlocksAutoMerge(t *testing.T) {
 	if result := readFile(t, directory, "result.md"); !strings.Contains(result, "Left open: "+wantHold) {
 		t.Fatalf("result.md = %q", result)
 	}
-	wantCalls := []string{"find jidoka/j_1", "comment 7", "ensure-label merge-gate:human-review d93f0b", "add-label 7 merge-gate:human-review"}
+	wantCalls := []string{"find tsune/j_1", "comment 7", "ensure-label merge-gate:human-review d93f0b", "add-label 7 merge-gate:human-review"}
 	if !slices.Equal(gh.Calls, wantCalls) {
 		t.Fatalf("calls = %q, want %q", gh.Calls, wantCalls)
 	}
@@ -85,7 +85,7 @@ func TestMergeFailsClosedOnMediumRiskOrMissingRequiredGate(t *testing.T) {
 	dir := control(t, accepted)
 	writeGate(t, dir, `{"decision":"approve","risk":"medium","reason":"Changes API response schema."}`)
 	gh := stepForge(forge.PROpen, "")
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	if req := handedOver(t, dir); req == nil || !strings.Contains(req.Hold, "medium risk") || req.MergeGateDecision != contract.GateApprove || req.MergeGateRisk != contract.RiskMedium || req.MergeGateReason != "Changes API response schema." {
@@ -94,7 +94,7 @@ func TestMergeFailsClosedOnMediumRiskOrMissingRequiredGate(t *testing.T) {
 
 	dir2 := control(t, accepted)
 	gh2 := stepForge(forge.PROpen, "")
-	if err := Merge(t.Context(), MergeOptions{Control: dir2, Handoff: handoffIn(t, dir2), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh2, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir2, Handoff: handoffIn(t, dir2), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh2, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	if req := handedOver(t, dir2); req == nil || req.Hold != contract.ErrNoGate.Error() || req.MergeGateDecision != "" || req.MergeGateRisk != "" || req.MergeGateReason != "" {
@@ -142,7 +142,7 @@ func TestMergeStopsCommentingAfterApproval(t *testing.T) {
 	writeGate(t, dir, `{"decision":"approve","risk":"low","reason":"Scoped hardening with unit tests."}`)
 	gh := stepForge(forge.PROpen, "8f5a0ab123456")
 
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	if len(gh.PR.Comments) != 1 || !strings.Contains(gh.PR.Comments[0].Body, "Approved for auto-merge") {
@@ -153,13 +153,13 @@ func TestMergeStopsCommentingAfterApproval(t *testing.T) {
 	gh.PR.HeadSHA = "e976d43567890"
 	gh.Calls = nil
 	writeGate(t, dir, `{"decision":"approve","risk":"low","reason":"Clean merge conflict resolution with tests passing."}`)
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	if req := handedOver(t, dir); req == nil || req.Head != "e976d43567890" || req.MergeGateDecision != contract.GateApprove {
 		t.Fatalf("handed over %+v, want updated head e976d43567890", req)
 	}
-	if !slices.Equal(gh.Calls, []string{"find jidoka/j_1"}) {
+	if !slices.Equal(gh.Calls, []string{"find tsune/j_1"}) {
 		t.Fatalf("expected no duplicate pr comment after approval, calls = %q", gh.Calls)
 	}
 	if len(gh.PR.Comments) != 2 {
@@ -172,7 +172,7 @@ func TestMergeObserveModeStopsCommentingAfterApproval(t *testing.T) {
 	writeGate(t, dir, `{"decision":"approve","risk":"low","reason":"Safe refactor."}`)
 	gh := stepForge(forge.PROpen, "1111111aaa")
 
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: false, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: false, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	if len(gh.PR.Comments) != 1 || !strings.Contains(gh.PR.Comments[0].Body, "Approved (left open)") {
@@ -181,10 +181,10 @@ func TestMergeObserveModeStopsCommentingAfterApproval(t *testing.T) {
 
 	gh.PR.HeadSHA = "2222222bbb"
 	gh.Calls = nil
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: false, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: false, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(gh.Calls, []string{"find jidoka/j_1"}) || !slices.Equal(gh.PR.Labels, []string{"merge-gate:observe"}) {
+	if !slices.Equal(gh.Calls, []string{"find tsune/j_1"}) || !slices.Equal(gh.PR.Labels, []string{"merge-gate:observe"}) {
 		t.Fatalf("expected no duplicate observe-mode approval comment, calls = %q", gh.Calls)
 	}
 }
@@ -196,7 +196,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 			Body: FormatGateComment(contract.Gate{Decision: contract.GateApprove, Risk: contract.RiskLow, Reason: "Safe."}, "8f5a0ab", true, ""),
 		})
 		writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Tripwire: modifies workflow file .github/workflows/ci.yml","tripwire":true}`)
-		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 			t.Fatal(err)
 		}
 		if len(gh.PR.Comments) != 2 || !strings.Contains(gh.PR.Comments[1].Body, "Human review required (tripwire)") {
@@ -210,7 +210,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 			Body: FormatGateComment(contract.Gate{Decision: contract.GateHumanReview, Risk: contract.RiskHigh, Reason: "Touches auth."}, "8f5a0ab", false, ""),
 		})
 		writeGate(t, dir, `{"decision":"approve","risk":"low","reason":"Reverted auth changes."}`)
-		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 			t.Fatal(err)
 		}
 		if len(gh.PR.Comments) != 2 || !strings.Contains(gh.PR.Comments[1].Body, "Approved for auto-merge") {
@@ -218,7 +218,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 		}
 
 		gh.PR.HeadSHA = "faecd2f"
-		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 			t.Fatal(err)
 		}
 		if len(gh.PR.Comments) != 2 {
@@ -232,7 +232,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 		gh := stepForge(forge.PROpen, "8f5a0ab", forge.PRComment{
 			Body: FormatGateComment(contract.Gate{Decision: contract.GateHumanReview, Risk: contract.RiskHigh, Reason: "Touches auth."}, "8f5a0ab", false, ""),
 		})
-		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 			t.Fatal(err)
 		}
 		if len(gh.PR.Comments) != 1 {
@@ -241,7 +241,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 
 		gh.PR.HeadSHA = "e976d43"
 		writeGate(t, dir, `{"decision":"human_review","risk":"medium","reason":"Still modifies session parsing."}`)
-		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 			t.Fatal(err)
 		}
 		if len(gh.PR.Comments) != 2 || !strings.Contains(gh.PR.Comments[1].Body, "`e976d43`") {
@@ -256,7 +256,7 @@ func TestMergeCommentsWhenOutcomeChangesOrHeldPRUpdates(t *testing.T) {
 			Body:   FormatGateComment(contract.Gate{Decision: contract.GateApprove, Risk: contract.RiskLow, Reason: "Old."}, "8f5a0ab", true, ""),
 			Hidden: true,
 		})
-		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 			t.Fatal(err)
 		}
 		if len(gh.PR.Comments) != 2 {

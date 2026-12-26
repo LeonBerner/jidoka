@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/jobstest"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func TestAPRResultFromBeforeARerunIsIgnored(t *testing.T) {
@@ -241,7 +241,7 @@ func TestStewardRequeuePersistsCountAcrossRestartsAndSkipsHumanTouches(t *testin
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
 	last := entries[len(entries)-1]
-	if last.Kind != record.EntryCI || last.Author != "jidoka" || last.Body != `PR Steward (attempt 1/2): check "test" failed.` {
+	if last.Kind != record.EntryCI || last.Author != "tsune" || last.Body != `PR Steward (attempt 1/2): check "test" failed.` {
 		t.Fatalf("last entry = %+v", last)
 	}
 

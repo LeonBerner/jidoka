@@ -71,7 +71,7 @@ EVERYTHING = {
 # The runner side, which starts the macOS job of a pull request: processes, sandboxes, the network of a
 # step and the update of the binary.
 MACOS = (
-    "api/runner/sdk/", "cmd/jidoka/", "internal/agentrunner/", "internal/dockerrunner/", "internal/egress/",
+    "api/runner/sdk/", "cmd/tsune/", "internal/agentrunner/", "internal/dockerrunner/", "internal/egress/",
     "internal/metrics/prometheus/", "internal/runner/", "internal/runnerconfig/", "internal/sandbox/", "internal/updater/",
 )
 
@@ -136,7 +136,7 @@ FORMAL_TOOLS = {"Justfile", "scripts/tlc.sh", "scripts/verify-mutants.sh"}
 
 def searches(check):
     """The test files that hold the search of a formal check in Go, from the recipe that runs it. `covers`
-    cannot list them, because `jidoka verify` would then hold each change of a test for a person."""
+    cannot list them, because `tsune verify` would then hold each change of a test for a person."""
     recipe = re.search(rf"^verify-{check}:\n    go test (.+?) -run '([^']+)'", (ROOT / "Justfile").read_text(encoding="utf-8"), re.M)
     if not recipe:
         return set()
@@ -151,7 +151,7 @@ def formal_checks():
     """The files and folders that start each formal check: what the front matter of its skill covers, and
     the search itself."""
     covers = {}
-    for skill in sorted(ROOT.glob(".jidoka/verify/*/SKILL.md")):
+    for skill in sorted(ROOT.glob(".tsune/verify/*/SKILL.md")):
         front = skill.read_text(encoding="utf-8").split("\n---\n")[0]
         listed = front.split("\ncovers:\n")[1]
         covers[skill.parent.name] = set(re.findall(r"^  - ([^#\n]+)", listed, re.M)) | searches(skill.parent.name)
@@ -164,7 +164,7 @@ def changes_formal(paths):
         return list(checks)
     return [
         name for name, covers in checks.items()
-        if any(f"{path}/".startswith(f"{cover.rstrip('/')}/") for path in paths for cover in covers | {f".jidoka/verify/{name}"})
+        if any(f"{path}/".startswith(f"{cover.rstrip('/')}/") for path in paths for cover in covers | {f".tsune/verify/{name}"})
     ]
 
 
@@ -184,7 +184,7 @@ MOVES = ("internal/", "api/")
 # The places of code where the rules above say all that a change needs. A file in any other place runs
 # every check, so a new kind of file gets too many checks at first and never too few.
 PLACES = (
-    ".devcontainer/", ".github/ISSUE_TEMPLATE/", ".github/assets/", ".github/workflows/", ".jidoka/", "api/", "cmd/",
+    ".devcontainer/", ".github/ISSUE_TEMPLATE/", ".github/assets/", ".github/workflows/", ".tsune/", "api/", "cmd/",
     "deploy/", "examples/", "internal/", "scripts/", "skills/", "web/",
 )
 FILES = {

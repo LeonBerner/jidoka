@@ -3,8 +3,8 @@ package controlplane
 import (
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func TestAPullRequestSaysWhoMergedIt(t *testing.T) {
@@ -16,7 +16,7 @@ func TestAPullRequestSaysWhoMergedIt(t *testing.T) {
 		job  jobs.Job
 		want string
 	}{
-		{jobs.Job{MergedBy: jobs.MergedByJidoka}, "jidoka"},
+		{jobs.Job{MergedBy: jobs.MergedByTsune}, "tsune"},
 		{jobs.Job{MergedBy: jobs.MergedByPerson, MergedByUser: "u-ana"}, "ana"},
 		{jobs.Job{MergedBy: jobs.MergedByPerson, MergedByUser: "u-bo"}, "bo@example.com"},
 		{jobs.Job{MergedBy: jobs.MergedByPerson}, ""},

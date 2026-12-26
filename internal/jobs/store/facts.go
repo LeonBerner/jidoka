@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
 )
 
 // A read that takes repos leaves out every job of another repository.

@@ -1,5 +1,5 @@
 import { useQuery } from "@connectrpc/connect-query";
-import { SetupService } from "@/gen/jidoka/v1/setup_pb";
+import { SetupService } from "@/gen/tsune/v1/setup_pb";
 import { errorText, pollEvery, useRetry, useRevalidating } from "@/api/query";
 import { sentence } from "@/shared/sentence";
 import { setupOf } from "@/shared/setup";

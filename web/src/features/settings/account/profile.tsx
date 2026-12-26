@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Code } from "@/components/ui/code";
 import { Description, DescriptionList } from "@/components/ui/description-list";
 import { Panel, PanelSection } from "@/components/ui/panel";
-import type { GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
+import type { GetMeResponse } from "@/gen/tsune/v1/identity_pb";
 import { displayRole, forgeName, signedInProfile, signedInToken } from "../people";
 
 export function Profile({ me }: { me?: GetMeResponse }) {

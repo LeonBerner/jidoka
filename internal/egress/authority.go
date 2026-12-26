@@ -37,7 +37,7 @@ func newAuthority() (*authority, error) {
 		return nil, err
 	}
 	template := &x509.Certificate{
-		Subject:               pkix.Name{CommonName: "Jidoka runner authority"},
+		Subject:               pkix.Name{CommonName: "Tsune runner authority"},
 		NotBefore:             time.Now().Add(-clockSkew),
 		NotAfter:              time.Now().Add(authorityLifetime),
 		IsCA:                  true,
@@ -78,7 +78,7 @@ func (a *authority) leaf(host string) (*tls.Certificate, error) {
 	template := &x509.Certificate{
 		// OpenSSL takes a certificate whose issuer has its own name for a
 		// self-signed one, so this name is not the authority's.
-		Subject:     pkix.Name{CommonName: "Jidoka runner egress proxy"},
+		Subject:     pkix.Name{CommonName: "Tsune runner egress proxy"},
 		NotBefore:   time.Now().Add(-clockSkew),
 		NotAfter:    time.Now().Add(leafLifetime),
 		KeyUsage:    x509.KeyUsageDigitalSignature,

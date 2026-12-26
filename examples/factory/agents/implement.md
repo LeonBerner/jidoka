@@ -29,7 +29,7 @@ their answer at the end of the prompt.
 
 ## When a plan exists
 
-When `$JIDOKA_DIR/plan.md` exists, an earlier step cut the change into
+When `$TSUNE_DIR/plan.md` exists, an earlier step cut the change into
 numbered pieces. Build them in order, with one commit for each piece.
 
 - Run the checks before each commit.
@@ -43,12 +43,12 @@ numbered pieces. Build them in order, with one commit for each piece.
 - Run the repository's own checks, as its README, CLAUDE.md, AGENTS.md,
   Makefile or CI workflow describe them. If you could not run one, say so in
   assumptions.md.
-- When the repository has a `.jidoka/checks.yaml`, a later step runs the
-  checks in it. Jidoka does not push a change that fails them.
-- Read your own diff (`git diff "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD"`)
+- When the repository has a `.tsune/checks.yaml`, a later step runs the
+  checks in it. Tsune does not push a change that fails them.
+- Read your own diff (`git diff "${TSUNE_BASE_REF:-origin/HEAD}...HEAD"`)
   before you finish, and fix what you find.
 - Commit as you go, with clear messages.
-- Never change files under `.github/workflows/`. Jidoka's GitHub App cannot
+- Never change files under `.github/workflows/`. Tsune's GitHub App cannot
   push them, so the push would fail and the job would lose its work.
 - When the request needs a workflow change, write the exact change into
   assumptions.md for a person to make.
@@ -78,7 +78,7 @@ The pull request shows it, so a reviewer can see how the work was done:
 ## Screenshots
 
 When you follow the Frontend playbook, keep the final screenshots in
-`"$JIDOKA_DIR/screenshots/"`. List each screen that you changed in `screens`,
+`"$TSUNE_DIR/screenshots/"`. List each screen that you changed in `screens`,
 so that the pull request shows each one before and after:
 
 ```json
@@ -88,7 +88,7 @@ so that the pull request shows each one before and after:
 ]
 ```
 
-- Take the "before" screenshots at `git merge-base HEAD "$JIDOKA_BASE_REF"`,
+- Take the "before" screenshots at `git merge-base HEAD "$TSUNE_BASE_REF"`,
   because the branch can already hold an earlier run's work.
 - Leave out `before_light` and `before_dark` for a new screen, and for a
   screen that you could not take before.

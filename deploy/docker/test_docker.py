@@ -54,54 +54,54 @@ class RunnerConfigTests(unittest.TestCase):
         self.assertEqual(self.env_line(result), "")
         self.assertNotIn("credentials", result.stdout)
 
-    def test_jidoka_runner_env_adds_names_once(self):
-        result = self.runner_yaml(ANTHROPIC_API_KEY="a", LINEAR_API_KEY="b", NPM_TOKEN="c", JIDOKA_RUNNER_ENV="LINEAR_API_KEY, NPM_TOKEN,,ANTHROPIC_API_KEY")
+    def test_tsune_runner_env_adds_names_once(self):
+        result = self.runner_yaml(ANTHROPIC_API_KEY="a", LINEAR_API_KEY="b", NPM_TOKEN="c", TSUNE_RUNNER_ENV="LINEAR_API_KEY, NPM_TOKEN,,ANTHROPIC_API_KEY")
         self.assertEqual(self.env_line(result), "LINEAR_API_KEY,NPM_TOKEN,ANTHROPIC_API_KEY")
         self.assertNotIn("credentials", result.stdout)
 
-    def test_a_name_in_jidoka_runner_env_that_is_not_set_stops_the_start(self):
-        result = self.runner_yaml(LINEAR_API_KEY="b", JIDOKA_RUNNER_ENV="LINEAR_API_KEY,NPM_TOKEN")
+    def test_a_name_in_tsune_runner_env_that_is_not_set_stops_the_start(self):
+        result = self.runner_yaml(LINEAR_API_KEY="b", TSUNE_RUNNER_ENV="LINEAR_API_KEY,NPM_TOKEN")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("JIDOKA_RUNNER_ENV names NPM_TOKEN, which is not set", result.stderr)
+        self.assertIn("TSUNE_RUNNER_ENV names NPM_TOKEN, which is not set", result.stderr)
         self.assertEqual(result.stdout, "")
 
     def test_a_name_that_is_not_a_variable_stops_the_start(self):
-        result = self.runner_yaml(JIDOKA_RUNNER_ENV="*")
+        result = self.runner_yaml(TSUNE_RUNNER_ENV="*")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("JIDOKA_RUNNER_ENV: * is not a variable name", result.stderr)
+        self.assertIn("TSUNE_RUNNER_ENV: * is not a variable name", result.stderr)
 
     def test_the_runner_has_two_slots_each_with_a_step_user_of_its_own(self):
         result = self.runner_yaml()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("control_plane: http://127.0.0.1:7331\n", result.stdout)
-        self.assertIn("token_file: /data/.jidoka/runner.token\n", result.stdout)
+        self.assertIn("token_file: /data/.tsune/runner.token\n", result.stdout)
         self.assertIn("slots: 2\n", result.stdout)
-        self.assertIn("step_users: [jidoka-step-1,jidoka-step-2]\n", result.stdout)
+        self.assertIn("step_users: [tsune-step-1,tsune-step-2]\n", result.stdout)
         self.assertNotIn("sandbox", result.stdout)
 
     def test_slots_and_the_sandbox_follow_their_variables(self):
-        result = self.runner_yaml(JIDOKA_SLOTS="3", JIDOKA_SANDBOX="true")
+        result = self.runner_yaml(TSUNE_SLOTS="3", TSUNE_SANDBOX="true")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("slots: 3\n", result.stdout)
-        self.assertIn("step_users: [jidoka-step-1,jidoka-step-2,jidoka-step-3]\n", result.stdout)
+        self.assertIn("step_users: [tsune-step-1,tsune-step-2,tsune-step-3]\n", result.stdout)
         self.assertIn("sandbox:\n  enabled: true\n", result.stdout)
 
-    def test_the_runner_offers_the_acp_programs_jidoka_runner_acp_names(self):
+    def test_the_runner_offers_the_acp_programs_tsune_runner_acp_names(self):
         result = self.runner_yaml()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("acp:", result.stdout)
-        result = self.runner_yaml(JIDOKA_RUNNER_ACP="opencode, gemini,,cursor-agent")
+        result = self.runner_yaml(TSUNE_RUNNER_ACP="opencode, gemini,,cursor-agent")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("acp: [opencode,gemini,cursor-agent]\n", result.stdout)
 
-    def test_a_name_in_jidoka_runner_acp_that_is_not_a_program_stops_the_start(self):
-        result = self.runner_yaml(JIDOKA_RUNNER_ACP="opencode,/opt/bin/gemini")
+    def test_a_name_in_tsune_runner_acp_that_is_not_a_program_stops_the_start(self):
+        result = self.runner_yaml(TSUNE_RUNNER_ACP="opencode,/opt/bin/gemini")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("JIDOKA_RUNNER_ACP: /opt/bin/gemini is not a program name", result.stderr)
+        self.assertIn("TSUNE_RUNNER_ACP: /opt/bin/gemini is not a program name", result.stderr)
         self.assertEqual(result.stdout, "")
 
     def test_bad_slots_or_sandbox_values_stop_the_start(self):
-        for env, message in [({"JIDOKA_SLOTS": "0"}, "JIDOKA_SLOTS"), ({"JIDOKA_SLOTS": "two"}, "JIDOKA_SLOTS"), ({"JIDOKA_SANDBOX": "yes"}, "JIDOKA_SANDBOX")]:
+        for env, message in [({"TSUNE_SLOTS": "0"}, "TSUNE_SLOTS"), ({"TSUNE_SLOTS": "two"}, "TSUNE_SLOTS"), ({"TSUNE_SANDBOX": "yes"}, "TSUNE_SANDBOX")]:
             result = self.runner_yaml(**env)
             self.assertEqual(result.returncode, 1, env)
             self.assertIn(message, result.stderr)
@@ -113,14 +113,14 @@ class RunnerProcessTests(unittest.TestCase):
 
     def test_the_runner_never_holds_the_proxys_secret(self):
         result = subprocess.run(
-            [BASH, "-c", 'source "$1"; jidoka=/usr/bin/env; runner_command; "${as_runner[@]}"', "_", str(ENTRYPOINT)],
-            env={"PATH": "/usr/bin:/bin", "JIDOKA_PROXY_SECRET": "s" * 32, "ANTHROPIC_API_KEY": "a"},
+            [BASH, "-c", 'source "$1"; tsune=/usr/bin/env; runner_command; "${as_runner[@]}"', "_", str(ENTRYPOINT)],
+            env={"PATH": "/usr/bin:/bin", "TSUNE_PROXY_SECRET": "s" * 32, "ANTHROPIC_API_KEY": "a"},
             capture_output=True,
             text=True,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         environment = dict(line.split("=", 1) for line in result.stdout.splitlines())
-        self.assertNotIn("JIDOKA_PROXY_SECRET", environment)
+        self.assertNotIn("TSUNE_PROXY_SECRET", environment)
         self.assertEqual(environment.get("ANTHROPIC_API_KEY"), "a")
         self.assertEqual(environment.get("HOME"), "/root")
 
@@ -149,7 +149,7 @@ class StepUserTests(unittest.TestCase):
     def create_step_users(self, slots):
         result = subprocess.run(
             [BASH, "-c", 'source "$1"; step_users; create_step_users', "_", str(ENTRYPOINT)],
-            env={"PATH": f"{self.bin}:/usr/bin:/bin", "JIDOKA_SLOTS": slots, "ACCOUNTS": str(self.accounts), "CALLS": str(self.calls)},
+            env={"PATH": f"{self.bin}:/usr/bin:/bin", "TSUNE_SLOTS": slots, "ACCOUNTS": str(self.accounts), "CALLS": str(self.calls)},
             capture_output=True,
             text=True,
         )
@@ -159,22 +159,22 @@ class StepUserTests(unittest.TestCase):
         return calls
 
     def test_each_missing_step_user_gets_a_group_and_a_uid_of_its_own(self):
-        # A start that stopped between groupadd and useradd left jidoka-step-2 half made.
-        self.accounts.write_text("group jidoka-step-1\npasswd jidoka-step-1\ngroup jidoka-step-2\n", encoding="utf-8")
+        # A start that stopped between groupadd and useradd left tsune-step-2 half made.
+        self.accounts.write_text("group tsune-step-1\npasswd tsune-step-1\ngroup tsune-step-2\n", encoding="utf-8")
         user = "--no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin"
         self.assertEqual(
             self.create_step_users("3"),
             [
-                f"useradd --uid 2002 --gid 2002 {user} jidoka-step-2",
-                "groupadd --gid 2003 jidoka-step-3",
-                f"useradd --uid 2003 --gid 2003 {user} jidoka-step-3",
+                f"useradd --uid 2002 --gid 2002 {user} tsune-step-2",
+                "groupadd --gid 2003 tsune-step-3",
+                f"useradd --uid 2003 --gid 2003 {user} tsune-step-3",
             ],
         )
         self.assertEqual(self.create_step_users("3"), [])
 
 
 class ImageTests(unittest.TestCase):
-    def test_the_release_publishes_jidoka_and_both_runners_from_this_dockerfile(self):
+    def test_the_release_publishes_tsune_and_both_runners_from_this_dockerfile(self):
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertRegex(workflow, r'suffix: ""\n\s+file: deploy/docker/Dockerfile\n')
         self.assertRegex(workflow, r"suffix: -runner\n\s+file: deploy/docker/Dockerfile\n\s+target: runner\n")

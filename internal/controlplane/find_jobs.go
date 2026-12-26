@@ -9,11 +9,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 const (
@@ -21,7 +21,7 @@ const (
 	maxFoundRequestSize = 4096
 )
 
-func (a jobAPI) FindJobsByCommit(ctx context.Context, request *connect.Request[jidokav1.FindJobsByCommitRequest]) (*connect.Response[jidokav1.FindJobsByCommitResponse], error) {
+func (a jobAPI) FindJobsByCommit(ctx context.Context, request *connect.Request[tsunev1.FindJobsByCommitRequest]) (*connect.Response[tsunev1.FindJobsByCommitResponse], error) {
 	repo, err := forge.ParseRepo(request.Msg.Repository)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("repository: %w", err))
@@ -55,13 +55,13 @@ func (a jobAPI) FindJobsByCommit(ctx context.Context, request *connect.Request[j
 		return nil, apicall.Error(err)
 	}
 
-	response := &jidokav1.FindJobsByCommitResponse{}
+	response := &tsunev1.FindJobsByCommitResponse{}
 	for _, commit := range commits {
-		jobs := &jidokav1.CommitJobs{Commit: commit}
+		jobs := &tsunev1.CommitJobs{Commit: commit}
 		for _, number := range merged[commit] {
 			for _, record := range records {
 				if record.PRNumber == number || record.PreviousPRNumber == number {
-					jobs.PullRequests = append(jobs.PullRequests, &jidokav1.JobPullRequest{JobId: record.ID, Number: int32(number), Url: a.current.Settings().Forges.PRURL(record.Repo, number)})
+					jobs.PullRequests = append(jobs.PullRequests, &tsunev1.JobPullRequest{JobId: record.ID, Number: int32(number), Url: a.current.Settings().Forges.PRURL(record.Repo, number)})
 				}
 			}
 		}
@@ -113,7 +113,7 @@ func (a jobAPI) mergedPRs(ctx context.Context, repo forge.RepoRef, commits []str
 	return merged, nil
 }
 
-func (v jobViews) foundJob(ctx context.Context, record record.Job) (*jidokav1.FoundJob, error) {
+func (v jobViews) foundJob(ctx context.Context, record record.Job) (*tsunev1.FoundJob, error) {
 	history, err := v.store.RunsOf(ctx, record.ID)
 	if err != nil {
 		return nil, err
@@ -126,7 +126,7 @@ func (v jobViews) foundJob(ctx context.Context, record record.Job) (*jidokav1.Fo
 	if err != nil {
 		return nil, err
 	}
-	found := &jidokav1.FoundJob{
+	found := &tsunev1.FoundJob{
 		Job:     v.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(v.current.Settings().Factory, record), members),
 		Request: truncateUTF8(v.store.Request(ctx, record), maxFoundRequestSize),
 		Agents:  agentRefs(agentsOf(history)),

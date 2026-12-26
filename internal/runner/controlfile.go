@@ -10,9 +10,9 @@ import (
 	"strings"
 	"syscall"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/harness"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // The runner works in the control directory outside any sandbox, and as root
@@ -283,7 +283,7 @@ func (r *causeReader) after(control string, log *eventLog) *runnerv1.CheckCause 
 	if err != nil {
 		if !r.noted {
 			r.noted = true
-			_ = log.appendOutput("stderr", []byte("jidoka: "+err.Error()+"; the run goes on to fix the check\n"))
+			_ = log.appendOutput("stderr", []byte("tsune: "+err.Error()+"; the run goes on to fix the check\n"))
 		}
 		return nil
 	}

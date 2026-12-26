@@ -1,4 +1,4 @@
-import { JobState, type Job } from "@/gen/jidoka/v1/jobs_pb";
+import { JobState, type Job } from "@/gen/tsune/v1/jobs_pb";
 import { timestampMillis } from "@/shared/timestamp";
 import { jobState, sourceLabel, stateLabels, sourceLabels, type JobStateName } from "@/shared/jobs";
 

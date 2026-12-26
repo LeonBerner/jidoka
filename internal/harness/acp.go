@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 	"golang.org/x/mod/semver"
 )
 
@@ -137,7 +137,7 @@ func runACP(ctx context.Context, adapter acpAdapter, program, executable string,
 		return contract.ExitUsageLimit, nil
 	}
 	if len(session.refused) > 0 {
-		asked := fmt.Sprintf("it asked for %s, which Jidoka does not offer", strings.Join(session.refused, " and "))
+		asked := fmt.Sprintf("it asked for %s, which Tsune does not offer", strings.Join(session.refused, " and "))
 		if turnErr == nil {
 			turnErr = errors.New(asked)
 		} else {
@@ -387,7 +387,7 @@ func (s *acpSession) call(method string, params, result any) error {
 	}
 }
 
-// handle refuses every request but a permission request, since Jidoka offers
+// handle refuses every request but a permission request, since Tsune offers
 // the agent no files or terminals of its own.
 func (s *acpSession) handle(message rpcMessage) error {
 	if len(message.ID) == 0 || string(message.ID) == "null" {

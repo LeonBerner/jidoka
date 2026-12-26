@@ -8,7 +8,7 @@ package postgresdb
 import (
 	"context"
 
-	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/identity/internal/sqlitedb"
 )
 
 const lockActiveTokenNamed = `-- name: LockActiveTokenNamed :one

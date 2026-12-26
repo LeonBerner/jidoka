@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/factory/internal/sqlitedb"
 )
 
 const SnapshotGrace = time.Hour

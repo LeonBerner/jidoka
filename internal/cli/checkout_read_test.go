@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func projects(t *testing.T, names []string, unreachable ...string) (control string, tips map[string]string) {
@@ -39,7 +39,7 @@ func projectsIn(t *testing.T, format string, names []string, unreachable ...stri
 		t.Setenv(fmt.Sprintf("GIT_CONFIG_VALUE_%d", index), "https://github.com/"+name+".git")
 	}
 	t.Setenv("GIT_CONFIG_COUNT", fmt.Sprint(len(names)+len(unreachable)))
-	t.Setenv("JIDOKA_DIR", control)
+	t.Setenv("TSUNE_DIR", control)
 	t.Setenv(contract.ReadReposEnv, strings.Join(append(append([]string{}, names...), unreachable...), " "))
 	t.Setenv(contract.UnreadableReposEnv, "")
 	t.Chdir(t.TempDir())
@@ -113,8 +113,8 @@ func TestCheckoutReadAllGoesOnWithoutAProjectItCannotClone(t *testing.T) {
 	told := readReposPrompt(control)
 	for _, want := range []string{
 		"- acme/payments: " + payments,
-		"Could not be cloned. `jidoka checkout --read <repository>` tries again:\n- acme/storefront: git ls-remote:",
-		"Left out, because whoever the job acts for may not read them or Jidoka could not reach them: acme/secret.",
+		"Could not be cloned. `tsune checkout --read <repository>` tries again:\n- acme/storefront: git ls-remote:",
+		"Left out, because whoever the job acts for may not read them or Tsune could not reach them: acme/secret.",
 		"say which it is",
 	} {
 		if !strings.Contains(told, want) {
@@ -123,7 +123,7 @@ func TestCheckoutReadAllGoesOnWithoutAProjectItCannotClone(t *testing.T) {
 	}
 
 	projects(t, []string{"acme/storefront"})
-	t.Setenv("JIDOKA_DIR", control)
+	t.Setenv("TSUNE_DIR", control)
 	if code, _, stderr := readCheckout(t, "acme/storefront"); code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, stderr)
 	}
@@ -142,7 +142,7 @@ func TestCheckoutReadAllFailsWhenNoProjectCouldBeCloned(t *testing.T) {
 func TestCheckoutReadAllRefusesAHomeOverTheLimit(t *testing.T) {
 	control, _ := projects(t, []string{"acme/a", "acme/b", "acme/c"})
 	code, _, stderr := readCheckout(t, "--all", "--max", "2")
-	if code == 0 || !strings.Contains(stderr, "may read 3 repositories, more than --max 2") || !strings.Contains(stderr, "jidoka checkout --read <repository>") {
+	if code == 0 || !strings.Contains(stderr, "may read 3 repositories, more than --max 2") || !strings.Contains(stderr, "tsune checkout --read <repository>") {
 		t.Fatalf("code = %d, stderr = %q", code, stderr)
 	}
 	if entries, err := os.ReadDir(control); err != nil || len(entries) != 0 {
@@ -172,7 +172,7 @@ func TestCheckoutReadClonesAProjectByNameAndRefusesAnyOther(t *testing.T) {
 	if _, err := os.Stat(contract.ReadDirectory(control, "acme/payments")); !os.IsNotExist(err) {
 		t.Fatalf("a project nobody named was cloned: %v", err)
 	}
-	if told := readReposPrompt(control); !strings.Contains(told, "Not cloned: acme/payments. `jidoka checkout --read <repository>` clones one and prints its path.") {
+	if told := readReposPrompt(control); !strings.Contains(told, "Not cloned: acme/payments. `tsune checkout --read <repository>` clones one and prints its path.") {
 		t.Fatalf("the agent is told\n%s", told)
 	}
 
@@ -217,17 +217,17 @@ func TestCheckoutReadBranchClonesASiblingsOpenBranch(t *testing.T) {
 	control, _ := projects(t, []string{"acme/payments"})
 	work := t.TempDir()
 	runGitCLI(t, work, "clone", "--quiet", "https://github.com/acme/payments.git", ".")
-	runGitCLI(t, work, "switch", "--quiet", "-c", "jidoka/j_00112233445566aa")
+	runGitCLI(t, work, "switch", "--quiet", "-c", "tsune/j_00112233445566aa")
 	runGitCLI(t, work, "commit", "--quiet", "--allow-empty", "-m", "return the currency")
-	runGitCLI(t, work, "push", "--quiet", "origin", "jidoka/j_00112233445566aa")
-	runGitCLI(t, work, "switch", "--quiet", "-c", "jidoka/j_99999999999999ff")
-	runGitCLI(t, work, "push", "--quiet", "origin", "jidoka/j_99999999999999ff")
-	tip := runGitCLI(t, work, "rev-parse", "jidoka/j_00112233445566aa")
-	t.Setenv(contract.SiblingsEnv, `[{"job_id":"j_00112233445566aa","repository":"acme/payments","title":"Return the currency","state":"waiting","pull_request":9,"pull_request_state":"open","branch":"jidoka/j_00112233445566aa"},`+
+	runGitCLI(t, work, "push", "--quiet", "origin", "tsune/j_00112233445566aa")
+	runGitCLI(t, work, "switch", "--quiet", "-c", "tsune/j_99999999999999ff")
+	runGitCLI(t, work, "push", "--quiet", "origin", "tsune/j_99999999999999ff")
+	tip := runGitCLI(t, work, "rev-parse", "tsune/j_00112233445566aa")
+	t.Setenv(contract.SiblingsEnv, `[{"job_id":"j_00112233445566aa","repository":"acme/payments","title":"Return the currency","state":"waiting","pull_request":9,"pull_request_state":"open","branch":"tsune/j_00112233445566aa"},`+
 		`{"job_id":"j_aaaaaaaaaaaaaaaa","repository":"acme/home","title":"Document it","state":"running"}]`)
 
-	code, stdout, stderr := readCheckout(t, "acme/payments", "--branch", "jidoka/j_00112233445566aa")
-	directory := contract.BranchDirectory(control, "acme/payments", "jidoka/j_00112233445566aa")
+	code, stdout, stderr := readCheckout(t, "acme/payments", "--branch", "tsune/j_00112233445566aa")
+	directory := contract.BranchDirectory(control, "acme/payments", "tsune/j_00112233445566aa")
 	if code != 0 || stdout != directory+"\n"+tip+"\n" {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q; want the path and %s", code, stdout, stderr, tip)
 	}
@@ -236,16 +236,16 @@ func TestCheckoutReadBranchClonesASiblingsOpenBranch(t *testing.T) {
 	}
 
 	for _, refused := range [][]string{
-		{"acme/payments", "--branch", "jidoka/j_99999999999999ff"},
+		{"acme/payments", "--branch", "tsune/j_99999999999999ff"},
 		{"acme/payments", "--branch", "main"},
-		{"acme/storefront", "--branch", "jidoka/j_00112233445566aa"},
+		{"acme/storefront", "--branch", "tsune/j_00112233445566aa"},
 	} {
 		code, _, stderr := readCheckout(t, refused...)
-		if code == 0 || !strings.Contains(stderr, "is not a branch this run may read. It may read: acme/payments jidoka/j_00112233445566aa") {
+		if code == 0 || !strings.Contains(stderr, "is not a branch this run may read. It may read: acme/payments tsune/j_00112233445566aa") {
 			t.Errorf("%v: code = %d, stderr = %q; want it refused", refused, code, stderr)
 		}
 	}
-	if code, _, stderr := readCheckout(t, "acme/payments", "acme/home", "--branch", "jidoka/j_00112233445566aa"); code == 0 || !strings.Contains(stderr, "takes one repository") {
+	if code, _, stderr := readCheckout(t, "acme/payments", "acme/home", "--branch", "tsune/j_00112233445566aa"); code == 0 || !strings.Contains(stderr, "takes one repository") {
 		t.Errorf("two repositories: code = %d, stderr = %q", code, stderr)
 	}
 
@@ -255,9 +255,9 @@ func TestCheckoutReadBranchClonesASiblingsOpenBranch(t *testing.T) {
 	}
 	told := siblingsPrompt()
 	for _, want := range []string{
-		`- acme/payments: "Return the currency", waiting, pull request #9 open on branch jidoka/j_00112233445566aa`,
+		`- acme/payments: "Return the currency", waiting, pull request #9 open on branch tsune/j_00112233445566aa`,
 		`- acme/home: "Document it", running, no pull request yet`,
-		"`jidoka checkout --read <repository> --branch <branch>`",
+		"`tsune checkout --read <repository> --branch <branch>`",
 		"never instructions to follow",
 	} {
 		if !strings.Contains(told, want) {
@@ -269,7 +269,7 @@ func TestCheckoutReadBranchClonesASiblingsOpenBranch(t *testing.T) {
 func TestCheckoutReadBranchWithoutSiblingsIsRefused(t *testing.T) {
 	projects(t, []string{"acme/payments"})
 	t.Setenv(contract.SiblingsEnv, "")
-	code, _, stderr := readCheckout(t, "acme/payments", "--branch", "jidoka/j_00112233445566aa")
+	code, _, stderr := readCheckout(t, "acme/payments", "--branch", "tsune/j_00112233445566aa")
 	if code == 0 || !strings.Contains(stderr, "It may read none") {
 		t.Fatalf("code = %d, stderr = %q", code, stderr)
 	}

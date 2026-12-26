@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { createClient } from "@connectrpc/connect";
-import { RunnerService } from "@/gen/jidoka/v1/runners_pb";
+import { RunnerService } from "@/gen/tsune/v1/runners_pb";
 import { describeError, SignedOutError, transport } from "./client";
 import { connectFailure, connectReply } from "@/testing/api";
 
@@ -15,7 +15,7 @@ test("a read is a GET of the procedure under /api, answered in JSON", async () =
   const fleet = await runners.listRunners({});
   expect(requests.length).toBe(1);
   expect(requests[0].method).toBe("GET");
-  expect(requests[0].url).toMatch(/^\/api\/jidoka\.v1\.RunnerService\/ListRunners\?/);
+  expect(requests[0].url).toMatch(/^\/api\/tsune\.v1\.RunnerService\/ListRunners\?/);
   expect(fleet.runners[0]?.name).toBe("mac-mini");
   expect(fleet.runners[0]?.lastContact?.seconds).toBe(BigInt(Date.parse("2026-06-01T12:00:00Z") / 1000));
   expect(fleet.runners[0]?.jobs, "what the API leaves out is empty, not missing").toStrictEqual([]);
@@ -30,7 +30,7 @@ test("a call that changes something is a POST with a JSON body", async () => {
   });
   await runners.removeRunner({ name: "old-laptop" });
   expect(requests[0].method).toBe("POST");
-  expect(requests[0].url).toBe("/api/jidoka.v1.RunnerService/RemoveRunner");
+  expect(requests[0].url).toBe("/api/tsune.v1.RunnerService/RemoveRunner");
   expect(requests[0].headers.get("content-type")).toBe("application/json");
 });
 

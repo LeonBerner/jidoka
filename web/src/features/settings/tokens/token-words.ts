@@ -1,4 +1,4 @@
-import { TokenRole, TokenScope, type Token } from "@/gen/jidoka/v1/tokens_pb";
+import { TokenRole, TokenScope, type Token } from "@/gen/tsune/v1/tokens_pb";
 
 export type TokenKind = { value: string; label: string; role: TokenRole; scope: TokenScope; hint: string };
 
@@ -40,7 +40,7 @@ export function tokenKind(value: string): TokenKind {
 const roles: Partial<Record<TokenRole, [string, string]>> = {
   [TokenRole.OPERATOR]: ["Person", "Signs in to the web app and uses the API and the CLI."],
   [TokenRole.RUNNER]: ["Runner", "Polls for runs and reports on them."],
-  [TokenRole.FORGE]: ["Forge access", "Reads repositories on their forge as its owner, for a coding agent outside Jidoka."],
+  [TokenRole.FORGE]: ["Forge access", "Reads repositories on their forge as its owner, for a coding agent outside Tsune."],
   [TokenRole.ANY]: ["Person and runner", "Made before roles, so it can do both. Replace it with one of each."],
 };
 

@@ -3,7 +3,7 @@ package jobstore
 import (
 	"context"
 
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func (s *Store) WaitsForPlace(ctx context.Context, job record.Job, caps record.ProjectCaps) (*record.PlaceWait, error) {

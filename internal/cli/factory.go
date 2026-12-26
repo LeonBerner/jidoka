@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/runner"
 	"github.com/spf13/cobra"
 )
 
@@ -21,11 +21,11 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 		Short: "Upgrade shipped factory files without overwriting your edits",
 		Args:  cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			jidokaConfig, err := loadConfig(options)
+			tsuneConfig, err := loadConfig(options)
 			if err != nil {
 				return err
 			}
-			return upgradeFactory(jidokaConfig.Server.Factory, force, options.stdout)
+			return upgradeFactory(tsuneConfig.Server.Factory, force, options.stdout)
 		},
 	}
 	upgrade.Flags().BoolVar(&force, "force", false, "overwrite edited files with the shipped versions")
@@ -34,18 +34,18 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 	check := &cobra.Command{
 		Use:   "check",
 		Short: "Check that the factory loads against config.yaml, with no server and no database",
-		Long: "Run the checks that jidoka start and jidoka reload run on the factory directory and config.yaml,\n" +
+		Long: "Run the checks that tsune start and tsune reload run on the factory directory and config.yaml,\n" +
 			"and print every problem that they find. Run it before a restart or a reload, and in CI.",
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
-			jidokaConfig, err := loadConfig(options)
+			tsuneConfig, err := loadConfig(options)
 			if err != nil {
 				return err
 			}
 			if directory == "" {
-				directory = jidokaConfig.Server.Factory
+				directory = tsuneConfig.Server.Factory
 			}
-			return checkFactory(directory, jidokaConfig, options.stdout)
+			return checkFactory(directory, tsuneConfig, options.stdout)
 		},
 	}
 	check.Flags().StringVar(&directory, "dir", "", "check this factory directory instead of server.factory in config.yaml")
@@ -53,8 +53,8 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 	return root
 }
 
-func checkFactory(directory string, jidokaConfig config.Config, output io.Writer) error {
-	loaded, err := factory.LoadFor(directory, jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.Repositories())
+func checkFactory(directory string, tsuneConfig config.Config, output io.Writer) error {
+	loaded, err := factory.LoadFor(directory, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
 	if err != nil {
 		return &runner.RuntimeError{Cause: fmt.Errorf("the factory does not load:\n%s", factory.WithoutDirectory(err, directory))}
 	}
@@ -90,14 +90,14 @@ func upgradeFactory(directory string, force bool, output io.Writer) error {
 		}
 	}
 	if changed > 0 {
-		fmt.Fprintln(output, "Run jidoka reload to load the updated factory.")
+		fmt.Fprintln(output, "Run tsune reload to load the updated factory.")
 	}
 	if skipped > 0 {
 		noun := "edited files were"
 		if skipped == 1 {
 			noun = "edited file was"
 		}
-		fmt.Fprintf(output, "%d %s kept; review the diff above or run jidoka factory upgrade --force to overwrite.\n", skipped, noun)
+		fmt.Fprintf(output, "%d %s kept; review the diff above or run tsune factory upgrade --force to overwrite.\n", skipped, noun)
 	}
 	return nil
 }

@@ -10,13 +10,13 @@ step ends before this agent. Your forge token only reads, so you cannot push,
 comment or open the pull request yourself. The merge step after this one
 decides whether the pull request merges, so do not merge here.
 
-Write the pull request's title, on one line, to `"$JIDOKA_DIR/pr-title.txt"`.
-Write its body to `"$JIDOKA_DIR/pr-body.md"`. When you are done, the step opens
+Write the pull request's title, on one line, to `"$TSUNE_DIR/pr-title.txt"`.
+Write its body to `"$TSUNE_DIR/pr-body.md"`. When you are done, the step opens
 the pull request with what you wrote:
 
-- It opens the pull request with `jidoka pr open`, as ready for review, not
+- It opens the pull request with `tsune pr open`, as ready for review, not
   as a draft.
-- It targets `$JIDOKA_BASE_BRANCH`, or the repository's default branch when
+- It targets `$TSUNE_BASE_BRANCH`, or the repository's default branch when
   that is empty.
 - If the branch already has an open pull request, it updates that pull
   request's title and body instead.
@@ -33,7 +33,7 @@ Before you write the title, look for the rule in these places:
 - the agent and contributing guides (AGENTS.md, CLAUDE.md, CONTRIBUTING.md)
 - any workflow under `.github/workflows/` that checks pull request titles
 - the subjects of the last commits on the base branch
-  (`git log --format=%s -20 "origin/$JIDOKA_BASE_BRANCH"`, or the default
+  (`git log --format=%s -20 "origin/$TSUNE_BASE_BRANCH"`, or the default
   branch).
 
 If they use Conventional Commits, write one, such as
@@ -61,10 +61,10 @@ Otherwise write these sections:
 This command lists the pieces with their short SHAs:
 
 ```sh
-git log --format='%h %(trailers:key=Piece,valueonly)' "${JIDOKA_BASE_REF:-origin/HEAD}..HEAD"
+git log --format='%h %(trailers:key=Piece,valueonly)' "${TSUNE_BASE_REF:-origin/HEAD}..HEAD"
 ```
 
-End the body after these sections. `jidoka pr open` adds the rest, so do not
+End the body after these sections. `tsune pr open` adds the rest, so do not
 write it yourself:
 
 - the line that links and closes the job's issue (`Closes #12`, or

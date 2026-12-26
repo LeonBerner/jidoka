@@ -37,7 +37,7 @@ starts. bwrap needs unprivileged user namespaces, and it mounts a fresh `/proc` 
    such profile for bwrap.
 4. On Ubuntu, load the profile with `apparmor_parser -r /etc/apparmor.d/bwrap`.
 5. If you run the runner under a systemd unit of your own, leave out `ProtectKernelTunables`,
-   `ProtectKernelLogs` and `ProtectHostname`. `deploy/systemd/jidoka-runner.service` leaves all
+   `ProtectKernelLogs` and `ProtectHostname`. `deploy/systemd/tsune-runner.service` leaves all
    three out.
 
 bwrap cannot mount `/proc` when parts of the runner's own `/proc` are covered. An unprivileged
@@ -50,8 +50,8 @@ container covers them, and so does each of the three systemd settings.
 
    ```yaml
    control_plane: http://10.0.0.5:7331
-   token_file: .jidoka/runner.token
-   data_directory: .jidoka/runner
+   token_file: .tsune/runner.token
+   data_directory: .tsune/runner
    slots: 2
    credentials:
      - name: ANTHROPIC_API_KEY
@@ -67,9 +67,9 @@ container covers them, and so does each of the three systemd settings.
    `credentials`. A step with a private `HOME` does not find your keychain login.
 4. On macOS, open an ordinary terminal for the runner, not one inside another sandbox. Seatbelt
    profiles do not nest.
-5. Run `jidoka runner check`. If the check fails, read
+5. Run `tsune runner check`. If the check fails, read
    [The startup check](#the-startup-check).
-6. Run `jidoka runner start`. The Runners page shows the runner as `local (seatbelt)` on macOS and
+6. Run `tsune runner start`. The Runners page shows the runner as `local (seatbelt)` on macOS and
    as `local (bubblewrap)` on Linux.
 
 The sandbox is off by default. To run steps without it, set `sandbox.enabled: false`.
@@ -89,7 +89,7 @@ When a step fails or times out on macOS, the runner appends what the sandbox den
 output:
 
 ```text
-jidoka: sandbox denied 2 operations during this step:
+tsune: sandbox denied 2 operations during this step:
   file-read-data /Users/me/.npmrc (node)
   file-write-create /Users/me/.cache/tool/index (tool)
 Allow paths with sandbox.read / sandbox.write in runner.yaml.
@@ -107,7 +107,7 @@ The block names at most 17 denials and counts the rest.
 To watch every sandboxed step on the runner, run:
 
 ```sh
-log stream --style compact --predicate 'senderImagePath ENDSWITH "/Sandbox" AND eventMessage CONTAINS "jidoka-"'
+log stream --style compact --predicate 'senderImagePath ENDSWITH "/Sandbox" AND eventMessage CONTAINS "tsune-"'
 ```
 
 macOS reports Seatbelt denials only to a live log stream, not to `log show`. If the runner cannot
@@ -160,7 +160,7 @@ a step user runs.
 
    ```yaml
    slots: 2
-   step_users: [jidoka-step-1, jidoka-step-2]
+   step_users: [tsune-step-1, tsune-step-2]
    ```
 
 5. Start the runner as root. The runner looks the users up when it starts.
@@ -194,7 +194,7 @@ weakest first:
 | `process` | Local with `sandbox.enabled: true` | The Seatbelt profile on macOS, or bubblewrap's namespaces on Linux, around each step |
 | `container` | Docker with the default runtime, or any `runtime` but `runsc` | A hardened container on the host's kernel |
 | `gvisor` | Docker with `runtime: runsc`, and every Kubernetes runner | A container under gVisor, whose own kernel handles the run's system calls |
-| `microvm` | None of Jidoka's own. A [runner of your own](runner-protocol.md) may report it | A virtual machine for each run |
+| `microvm` | None of Tsune's own. A [runner of your own](runner-protocol.md) may report it | A virtual machine for each run |
 
 `step_users` does not change a runner's level. A local runner with step users and no sandbox is
 `none`.
@@ -225,7 +225,7 @@ The runner reads each path in `sandbox.read` and `sandbox.write` by these rules:
 - every directory on its `PATH`, and the install directory of each program linked from one. The
   exception is a directory that contains your home directory, the run, or the runner's token or
   data.
-- the `jidoka` binary, and on macOS the active Xcode or Command Line Tools directory
+- the `tsune` binary, and on macOS the active Xcode or Command Line Tools directory
 - the paths in `sandbox.read`
 
 ### What a sandboxed step can read and write
@@ -234,7 +234,7 @@ The runner reads each path in `sandbox.read` and `sandbox.write` by these rules:
 - the paths in `sandbox.write`
 
 The step cannot change `bin/`, `agents/`, `prompts/`, `scripts/`, `skills/` and `certificates/` in
-the control directory. A step that could change them could stand in for `jidoka merge`, or tell a
+the control directory. A step that could change them could stand in for `tsune merge`, or tell a
 later agent what to do.
 
 ### What a sandboxed step cannot read
@@ -295,13 +295,13 @@ what a token refresh inside a run costs.
 
 ### The agents' own sandboxes
 
-Jidoka starts Claude Code, Codex and Antigravity with their own permission checks and sandboxes
-off. With `sandbox.enabled: true`, the Jidoka sandbox is the one sandbox around the agent. On macOS
+Tsune starts Claude Code, Codex and Antigravity with their own permission checks and sandboxes
+off. With `sandbox.enabled: true`, the Tsune sandbox is the one sandbox around the agent. On macOS
 an agent's own sandbox could not run inside it anyway, because Seatbelt profiles do not nest.
 
 ### The startup check
 
-`jidoka runner check` and `jidoka runner start` run a trivial command in the sandbox before they
+`tsune runner check` and `tsune runner start` run a trivial command in the sandbox before they
 take any work. If the command fails, the runner refuses to start and gives the reason. It never runs
 steps without the sandbox instead.
 
@@ -383,5 +383,5 @@ runner that gives the level, or lower the pipeline's `isolation:`.
 - **`/tmp` with step users**: without the sandbox, a tool that writes to `/tmp` itself, and not to
   `TMPDIR`, leaves files there that outlive the run. Other runs can read them unless the tool makes
   them private.
-- **Browsers on macOS**: Jidoka never loosens the Seatbelt profile so that a browser can start in
+- **Browsers on macOS**: Tsune never loosens the Seatbelt profile so that a browser can start in
   it. See [Runners with a browser](runners.md#runners-with-a-browser).

@@ -16,12 +16,12 @@ import (
 	"strconv"
 	"strings"
 
-	jidokaexamples "github.com/LeonBerner/jidoka/examples"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	tsuneexamples "github.com/LeonBerner/tsune/examples"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/identity"
 	"github.com/spf13/cobra"
 	"go.yaml.in/yaml/v3"
 )
@@ -55,7 +55,7 @@ func newInitCommand(options *commandOptions) *cobra.Command {
 	var initOpts initOptions
 	command := &cobra.Command{
 		Use:   "init [directory]",
-		Short: "Create the default Jidoka configuration in a directory, the current one by default",
+		Short: "Create the default Tsune configuration in a directory, the current one by default",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			directory := "."
@@ -66,13 +66,13 @@ func newInitCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return initializeJidoka(command.Context(), directory, validated, options.stdout)
+			return initializeTsune(command.Context(), directory, validated, options.stdout)
 		},
 	}
 	command.Flags().StringSliceVar(&initOpts.repos, "repo", nil, "GitHub repository to allow, as owner/name (repeatable)")
 	command.Flags().StringVar(&initOpts.handle, "handle", "", "GitHub login that commits and comments are made under")
 	command.Flags().StringVar(&initOpts.listen, "listen", "", "address the control plane listens on, as host:port (default 127.0.0.1:7331)")
-	command.Flags().StringVar(&initOpts.publicURL, "public-url", "", "URL people and runners reach the control plane at, such as https://jidoka.example.com")
+	command.Flags().StringVar(&initOpts.publicURL, "public-url", "", "URL people and runners reach the control plane at, such as https://tsune.example.com")
 	command.Flags().BoolVar(&initOpts.login, "login", false, "configure runner.yaml with credentials: [] and login: true to use this machine's CLI logins (with the sandbox, copied into each run's private home)")
 	command.Flags().BoolVar(&initOpts.sandbox, "sandbox", false, "configure runner.yaml to run every step in the sandbox: Seatbelt on macOS, bubblewrap on Linux")
 	return command
@@ -119,7 +119,7 @@ func validateInitOptions(opts initOptions, handleChanged bool) (initOptions, err
 	return cleaned, nil
 }
 
-func initializeJidoka(ctx context.Context, rawDirectory string, initOpts initOptions, output io.Writer) error {
+func initializeTsune(ctx context.Context, rawDirectory string, initOpts initOptions, output io.Writer) error {
 	directory, err := filepath.Abs(rawDirectory)
 	if err != nil {
 		return fmt.Errorf("resolve %s: %w", rawDirectory, err)
@@ -135,7 +135,7 @@ func initializeJidoka(ctx context.Context, rawDirectory string, initOpts initOpt
 	}
 
 	for _, name := range initialFiles {
-		body, err := jidokaexamples.Files.ReadFile(name)
+		body, err := tsuneexamples.Files.ReadFile(name)
 		if err != nil {
 			return fmt.Errorf("read default %s: %w", name, err)
 		}
@@ -153,7 +153,7 @@ func initializeJidoka(ctx context.Context, rawDirectory string, initOpts initOpt
 	if err := installRunnerToken(ctx, directory, output); err != nil {
 		return err
 	}
-	fmt.Fprintf(output, "Jidoka configuration is ready in %s\n", directory)
+	fmt.Fprintf(output, "Tsune configuration is ready in %s\n", directory)
 	fmt.Fprintf(output, "Commit config.yaml, runner.yaml and factory/. %s/ holds the database and tokens and stays out of git.\n", config.StateDir)
 	printInitNextSteps(output, rawDirectory, initOpts)
 	return nil
@@ -173,7 +173,7 @@ func customizeInitialFile(name string, body []byte, opts initOptions) ([]byte, e
 func customizeInitConfig(body []byte, opts initOptions) ([]byte, error) {
 	for _, setting := range []struct{ placeholder, key, value string }{
 		{"\n  listen: 127.0.0.1:7331\n", "listen", opts.listen},
-		{"\n  # public_url: https://jidoka.example.com\n", "public_url", opts.publicURL},
+		{"\n  # public_url: https://tsune.example.com\n", "public_url", opts.publicURL},
 	} {
 		if setting.value == "" {
 			continue
@@ -189,7 +189,7 @@ func customizeInitConfig(body []byte, opts initOptions) ([]byte, error) {
 		body = bytes.Replace(body, []byte(setting.placeholder), []byte("\n  "+setting.key+": "+strings.TrimSpace(string(value))+"\n"), 1)
 	}
 	if opts.handle != "" {
-		target := []byte("\n  handle: jidoka-bot\n")
+		target := []byte("\n  handle: tsune-bot\n")
 		if !bytes.Contains(body, target) {
 			return nil, errors.New("customize config.yaml: default github.handle placeholder not found")
 		}
@@ -244,11 +244,11 @@ func printInitNextSteps(output io.Writer, rawDirectory string, opts initOptions)
 		fmt.Fprintf(output, "  %d. %s\n", step, note)
 		step++
 	}
-	fmt.Fprintf(output, "  %d. Create an operator token to sign in:\n       jidoka token create \"$USER\"\n", step)
+	fmt.Fprintf(output, "  %d. Create an operator token to sign in:\n       tsune token create \"$USER\"\n", step)
 	step++
-	fmt.Fprintf(output, "  %d. Start the control plane:\n       GH_TOKEN=$(gh auth token) jidoka start\n", step)
+	fmt.Fprintf(output, "  %d. Start the control plane:\n       GH_TOKEN=$(gh auth token) tsune start\n", step)
 	step++
-	fmt.Fprintf(output, "  %d. In another terminal, start the local runner:\n       GH_TOKEN=$(gh auth token) jidoka runner start\n", step)
+	fmt.Fprintf(output, "  %d. In another terminal, start the local runner:\n       GH_TOKEN=$(gh auth token) tsune runner start\n", step)
 }
 
 func initConfigStepNote(opts initOptions) string {
@@ -355,11 +355,11 @@ func installRunnerToken(ctx context.Context, directory string, output io.Writer)
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("inspect existing %s: %w", runnerTokenFile, err)
 	}
-	jidokaConfig, err := config.LoadConfig(filepath.Join(directory, "config.yaml"))
+	tsuneConfig, err := config.LoadConfig(filepath.Join(directory, "config.yaml"))
 	if err != nil {
 		return err
 	}
-	db, err := database.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(tsuneConfig.Server.Database)
 	if err != nil {
 		return err
 	}

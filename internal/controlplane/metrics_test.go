@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 )
 
 func withMetrics(token string) func(*config.Config) {
@@ -58,7 +58,7 @@ func TestNoMetricsListenerOpensUnlessAnAddressIsSet(t *testing.T) {
 	if names := p.Server.MetricNames(); len(names) != 0 {
 		t.Fatalf("metrics are off, but the process keeps %v", names)
 	}
-	if answer := p.Anyone().Get(t, "/metrics"); answer.Status == http.StatusOK || strings.Contains(answer.Body, "jidoka_") {
+	if answer := p.Anyone().Get(t, "/metrics"); answer.Status == http.StatusOK || strings.Contains(answer.Body, "tsune_") {
 		t.Errorf("/metrics on the main listener answered %d: %s", answer.Status, answer.Body)
 	}
 }
@@ -70,13 +70,13 @@ func TestTheMetricsListenerServesMetricsAndTheMainOneNever(t *testing.T) {
 			t.Errorf("a scrape %s got %d, want 401", name, answer.Status)
 		}
 	}
-	if answer := p.Metrics("s3cret").Get(t, "/metrics"); answer.Status != http.StatusOK || !strings.Contains(answer.Body, "jidoka_run_claim_seconds_count 0") {
+	if answer := p.Metrics("s3cret").Get(t, "/metrics"); answer.Status != http.StatusOK || !strings.Contains(answer.Body, "tsune_run_claim_seconds_count 0") {
 		t.Errorf("a scrape with the token got %d: %s", answer.Status, answer.Body)
 	}
 	if answer := p.Metrics("s3cret").Get(t, "/healthz"); answer.Status != http.StatusNotFound {
 		t.Errorf("/healthz on the metrics listener got %d, want 404", answer.Status)
 	}
-	if answer := p.WithToken("s3cret").Get(t, "/metrics"); answer.Status == http.StatusOK || strings.Contains(answer.Body, "jidoka_") {
+	if answer := p.WithToken("s3cret").Get(t, "/metrics"); answer.Status == http.StatusOK || strings.Contains(answer.Body, "tsune_") {
 		t.Errorf("/metrics on the main listener answered %d: %s", answer.Status, answer.Body)
 	}
 	if strings.Contains(p.Log.String(), config.MetricsTokenEnv) {
@@ -98,14 +98,14 @@ func TestTheLeaderReportsTheQueueAndTheFleet(t *testing.T) {
 	p.NewRunner(t, "runner-1").Next(t)
 	p.Queued(t, p.StartJob(t, planetest.NewJob("waiting")).Id)
 	scrapes(t, p,
-		"jidoka_run_claim_seconds_count 1\n",
-		"jidoka_runs_queued 1\n",
-		"jidoka_runs_running 1\n",
-		`jidoka_runners_online{isolation="none"} 1`+"\n",
-		`jidoka_runners_online{isolation="gvisor"} 0`+"\n",
-		"jidoka_runner_slots 1\n",
-		"jidoka_runner_slots_used 1\n",
-		"jidoka_oldest_queued_run_age_seconds ",
+		"tsune_run_claim_seconds_count 1\n",
+		"tsune_runs_queued 1\n",
+		"tsune_runs_running 1\n",
+		`tsune_runners_online{isolation="none"} 1`+"\n",
+		`tsune_runners_online{isolation="gvisor"} 0`+"\n",
+		"tsune_runner_slots 1\n",
+		"tsune_runner_slots_used 1\n",
+		"tsune_oldest_queued_run_age_seconds ",
 	)
 }
 
@@ -113,18 +113,18 @@ func TestOnlyTheLeaseHolderReportsTheQueue(t *testing.T) {
 	options := measured()
 	options.Intervals.Lease = 20 * time.Millisecond
 	first := planetest.Start(t, options)
-	scrapes(t, first, "jidoka_runs_queued 0\n", "jidoka_leader 1\n")
+	scrapes(t, first, "tsune_runs_queued 0\n", "tsune_leader 1\n")
 
 	second := first.Standby(t, options)
 	time.Sleep(200 * time.Millisecond)
-	if body := scraped(t, second); strings.Contains(body, "jidoka_runs_queued 0\n") || !strings.Contains(body, "jidoka_leader 0\n") {
+	if body := scraped(t, second); strings.Contains(body, "tsune_runs_queued 0\n") || !strings.Contains(body, "tsune_leader 0\n") {
 		t.Fatalf("the second reports the queue while the first holds the lease:\n%s", body)
 	}
 
 	if err := first.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	scrapes(t, second, "jidoka_runs_queued 0\n", "jidoka_leader 1\n")
+	scrapes(t, second, "tsune_runs_queued 0\n", "tsune_leader 1\n")
 }
 
 func TestJobsAreTracedOnlyWhenAnEndpointIsConfigured(t *testing.T) {
@@ -148,7 +148,7 @@ func TestJobsAreTracedOnlyWhenAnEndpointIsConfigured(t *testing.T) {
 			}
 			runner := p.NewRunner(t, "runner-1")
 			runner.Complete(t, runner.Next(t).RunID, planetest.Succeeded("Done."))
-			p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_DONE)
+			p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_DONE)
 			if test.endpoint == "" {
 				return
 			}

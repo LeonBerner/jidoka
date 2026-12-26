@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func TestAStepThatHitAUsageLimitSaysWhenToTryAgain(t *testing.T) {
@@ -15,15 +15,15 @@ func TestAStepThatHitAUsageLimitSaysWhenToTryAgain(t *testing.T) {
 		name, step string
 		want       *runnerv1.UsageLimit
 	}{
-		{"an agent's limit", fmt.Sprintf(`printf '{"usage_limit":{"harness":"claude","kind":"five_hour","resets_at":%q,"source":"event"}}' > "$JIDOKA_DIR/usage.json"; exit 75`, resets.Format(time.RFC3339)),
+		{"an agent's limit", fmt.Sprintf(`printf '{"usage_limit":{"harness":"claude","kind":"five_hour","resets_at":%q,"source":"event"}}' > "$TSUNE_DIR/usage.json"; exit 75`, resets.Format(time.RFC3339)),
 			&runnerv1.UsageLimit{Harness: "claude", Kind: "five_hour", ResetsAt: resets, Source: runnerv1.LimitFromEvent}},
-		{"a step's retry-at", fmt.Sprintf(`echo %s > "$JIDOKA_DIR/retry-at"; exit 75`, resets.Format(time.RFC3339)),
+		{"a step's retry-at", fmt.Sprintf(`echo %s > "$TSUNE_DIR/retry-at"; exit 75`, resets.Format(time.RFC3339)),
 			&runnerv1.UsageLimit{ResetsAt: resets, Source: runnerv1.LimitFromStep}},
 		{"no time", `exit 75`, nil},
-		{"a time that is not one", `echo soon > "$JIDOKA_DIR/retry-at"; exit 75`, nil},
-		{"a time that has passed", fmt.Sprintf(`echo %s > "$JIDOKA_DIR/retry-at"; exit 75`, past), nil},
-		{"another exit", fmt.Sprintf(`echo %s > "$JIDOKA_DIR/retry-at"; exit 1`, resets.Format(time.RFC3339)), nil},
-		{"a harness that is no word", fmt.Sprintf(`printf '{"usage_limit":{"harness":"$(rm -rf)","resets_at":%q}}' > "$JIDOKA_DIR/usage.json"; exit 75`, resets.Format(time.RFC3339)), nil},
+		{"a time that is not one", `echo soon > "$TSUNE_DIR/retry-at"; exit 75`, nil},
+		{"a time that has passed", fmt.Sprintf(`echo %s > "$TSUNE_DIR/retry-at"; exit 75`, past), nil},
+		{"another exit", fmt.Sprintf(`echo %s > "$TSUNE_DIR/retry-at"; exit 1`, resets.Format(time.RFC3339)), nil},
+		{"a harness that is no word", fmt.Sprintf(`printf '{"usage_limit":{"harness":"$(rm -rf)","resets_at":%q}}' > "$TSUNE_DIR/usage.json"; exit 75`, resets.Format(time.RFC3339)), nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			bare := initBareRemote(t)

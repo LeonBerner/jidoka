@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 // deadlineGrace is how long before the test binary's deadline a wait gives up.

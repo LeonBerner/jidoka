@@ -5,13 +5,13 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func TestNeedsListsTheHarnessesAPipelinesAgentsRun(t *testing.T) {
 	factory := &Factory{
-		Files: map[string]string{"scripts/review.sh": "rm -f review.json\njidoka agent review\njidoka verdict\n"},
+		Files: map[string]string{"scripts/review.sh": "rm -f review.json\ntsune agent review\ntsune verdict\n"},
 		Agents: map[string]contract.Agent{
 			"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}},
 			"review":    {Name: "review", AgentOptions: contract.AgentOptions{Harness: "agy"}},
@@ -21,15 +21,15 @@ func TestNeedsListsTheHarnessesAPipelinesAgentsRun(t *testing.T) {
 	}
 	pipeline := Pipeline{Steps: []runnerv1.Step{
 		{Name: "checkout", Run: "gh repo clone"},
-		{Name: "implement", Run: "jidoka agent implement"},
+		{Name: "implement", Run: "tsune agent implement"},
 		{Name: "review", Run: "review.sh"},
-		{Name: "custom", Run: "jidoka agent custom"},
-		{Name: "again", Run: "jidoka agent implement"},
+		{Name: "custom", Run: "tsune agent custom"},
+		{Name: "again", Run: "tsune agent implement"},
 	}}
 	if got := factory.Needs(pipeline); !slices.Equal(got, []string{"agy", "claude"}) {
 		t.Fatalf("needs = %v", got)
 	}
-	open := Pipeline{Steps: []runnerv1.Step{{Name: "open", Run: "jidoka agent open"}}}
+	open := Pipeline{Steps: []runnerv1.Step{{Name: "open", Run: "tsune agent open"}}}
 	if got := factory.Needs(open); !slices.Equal(got, []string{"acp:opencode"}) {
 		t.Fatalf("needs = %v", got)
 	}
@@ -43,7 +43,7 @@ func TestNeedsListsTheHarnessesAPipelinesAgentsRun(t *testing.T) {
 
 func TestStepAgentsIgnoresShellComments(t *testing.T) {
 	factory := &Factory{
-		Files: map[string]string{"scripts/review.sh": "#!/bin/sh\n# jidoka agent codex, once it can review\n  # jidoka agent codex\njidoka agent review # not jidoka agent codex\necho 'jidoka agent implement # quoted'\n"},
+		Files: map[string]string{"scripts/review.sh": "#!/bin/sh\n# tsune agent codex, once it can review\n  # tsune agent codex\ntsune agent review # not tsune agent codex\necho 'tsune agent implement # quoted'\n"},
 		Agents: map[string]contract.Agent{
 			"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}},
 			"review":    {Name: "review", AgentOptions: contract.AgentOptions{Harness: "agy"}},
@@ -60,16 +60,16 @@ func TestStepAgentsIgnoresShellComments(t *testing.T) {
 	if got := names("review.sh"); !slices.Equal(got, []string{"review", "implement"}) {
 		t.Fatalf("agents = %v", got)
 	}
-	if got := names("jidoka agent implement\n# jidoka agent codex"); !slices.Equal(got, []string{"implement"}) {
+	if got := names("tsune agent implement\n# tsune agent codex"); !slices.Equal(got, []string{"implement"}) {
 		t.Fatalf("agents = %v", got)
 	}
-	if got := names("echo issue#jidoka agent codex\necho \\ #jidoka agent implement"); !slices.Equal(got, []string{"codex", "implement"}) {
+	if got := names("echo issue#tsune agent codex\necho \\ #tsune agent implement"); !slices.Equal(got, []string{"codex", "implement"}) {
 		t.Fatalf("a # inside a word, or after an escaped space, is not a comment: agents = %v", got)
 	}
-	if got := names("jidoka agent implement # then review.sh"); !slices.Equal(got, []string{"implement"}) {
+	if got := names("tsune agent implement # then review.sh"); !slices.Equal(got, []string{"implement"}) {
 		t.Fatalf("a script named only in a comment is not read: agents = %v", got)
 	}
-	pipeline := Pipeline{Steps: []runnerv1.Step{{Name: "review", Run: "review.sh"}, {Name: "later", Run: "# jidoka agent codex"}}}
+	pipeline := Pipeline{Steps: []runnerv1.Step{{Name: "review", Run: "review.sh"}, {Name: "later", Run: "# tsune agent codex"}}}
 	if got := factory.Needs(pipeline); !slices.Equal(got, []string{"agy", "claude"}) {
 		t.Fatalf("needs = %v", got)
 	}
@@ -78,8 +78,8 @@ func TestStepAgentsIgnoresShellComments(t *testing.T) {
 func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 	loaded := &Factory{
 		Files: map[string]string{
-			"scripts/review.sh": "#!/bin/sh\njidoka agent review\n",
-			"scripts/revise.sh": "#!/bin/sh\njidoka agent revise\njidoka agent review\n",
+			"scripts/review.sh": "#!/bin/sh\ntsune agent review\n",
+			"scripts/revise.sh": "#!/bin/sh\ntsune agent revise\ntsune agent review\n",
 		},
 		Agents: map[string]contract.Agent{
 			"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude", Model: "sonnet"}},
@@ -92,10 +92,10 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 	neon := Pipeline{
 		AgentOptions: contract.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"},
 		Steps: []runnerv1.Step{
-			{Name: "implement", Run: "jidoka agent implement"},
+			{Name: "implement", Run: "tsune agent implement"},
 			{Name: "review", Run: "review.sh"},
 			{Name: "revise", Run: "revise.sh"},
-			{Name: "custom", Run: "jidoka agent custom"},
+			{Name: "custom", Run: "tsune agent custom"},
 		},
 	}
 	if got := loaded.Needs(neon); !slices.Equal(got, []string{"agy"}) {
@@ -113,7 +113,7 @@ func TestStepAgentsAndNeedsRespectOverrides(t *testing.T) {
 	cross := Pipeline{
 		AgentOptions: contract.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"},
 		Steps: []runnerv1.Step{
-			{Name: "implement", Run: "jidoka agent implement"},
+			{Name: "implement", Run: "tsune agent implement"},
 			{Name: "review", Run: "review.sh", AgentOptions: runnerv1.AgentOptions{Harness: "claude", Model: "opus"}},
 			{Name: "default-claude", Run: "review.sh", AgentOptions: runnerv1.AgentOptions{Harness: "claude"}},
 			{Name: "default-codex", Run: "review.sh", AgentOptions: runnerv1.AgentOptions{Harness: "codex"}},
@@ -137,19 +137,19 @@ func TestStepScriptsReturnsReferencedScriptsInOrderWithoutCommentsOrDuplicates(t
 	loaded := &Factory{
 		Files: map[string]string{
 			"scripts/checkout.sh": "#!/bin/sh\ngit clone repo\n",
-			"scripts/review.sh":   "#!/bin/sh\njidoka agent review\n",
+			"scripts/review.sh":   "#!/bin/sh\ntsune agent review\n",
 			"scripts/unused.sh":   "#!/bin/sh\necho unused\n",
 		},
 	}
 	got := loaded.StepScripts(runnerv1.Step{Run: "./checkout.sh && review.sh && checkout.sh # unused.sh"})
 	want := []StepScript{
 		{Path: "scripts/checkout.sh", Content: "#!/bin/sh\ngit clone repo\n"},
-		{Path: "scripts/review.sh", Content: "#!/bin/sh\njidoka agent review\n"},
+		{Path: "scripts/review.sh", Content: "#!/bin/sh\ntsune agent review\n"},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("scripts = %+v, want %+v", got, want)
 	}
-	if none := loaded.StepScripts(runnerv1.Step{Run: "jidoka merge"}); len(none) != 0 {
+	if none := loaded.StepScripts(runnerv1.Step{Run: "tsune merge"}); len(none) != 0 {
 		t.Fatalf("none = %+v", none)
 	}
 }
@@ -159,7 +159,7 @@ func TestAnOptionItsAgentsHarnessDoesNotTakeIsRefused(t *testing.T) {
 		files := map[string]string{
 			"agents/implement.md":    "---\nharness: claude\nmodel: sonnet\neffort: high\nadvisor: opus\n---\nImplement.\n",
 			"agents/review.md":       "---\nharness: agy\n---\nReview.\n",
-			"scripts/review.sh":      "#!/bin/sh\njidoka agent review\n",
+			"scripts/review.sh":      "#!/bin/sh\ntsune agent review\n",
 			"pipelines/default.yaml": pipeline,
 		}
 		if automation != "" {

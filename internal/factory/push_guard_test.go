@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/ship"
 )
 
 func TestAPipelineSaysWhatItsPushGuardHolds(t *testing.T) {

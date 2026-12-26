@@ -30,7 +30,7 @@ test("GitHub OAuth mode hides token input and prepares fragment invites", async 
   expect(api.calls(c.IdentityService.method.prepareInvite).map(call => call.request.token)).toStrictEqual(["minv_secret123"]);
   expect(window.location.hash).toBe("#/sign-in");
   expect(document.querySelector("#token"), "token input hidden when token sign-in is off").toBe(null);
-  expect(document.body.textContent, "token helper hint hidden when token sign-in is off").not.toMatch(/jidoka token create/);
+  expect(document.body.textContent, "token helper hint hidden when token sign-in is off").not.toMatch(/tsune token create/);
   const oauthLink = githubLink();
   expect(oauthLink).toBeTruthy();
   expect(found(oauthLink).getAttribute("href")).toBe("/auth/github/start");
@@ -48,7 +48,7 @@ test("SignIn shows token creation helper hint immediately when token sign-in is 
   const hint = query(`#${input.getAttribute("aria-describedby")}`);
   expect(input).toBeTruthy();
   expect(hint, "expected token helper hint before any error occurs").toBeTruthy();
-  expect(hint.textContent).toMatch(/jidoka token create <name>/);
+  expect(hint.textContent).toMatch(/tsune token create <name>/);
   expect(document.querySelector('[role="alert"]')).toBe(null);
 });
 
@@ -99,10 +99,10 @@ test("App passes boot sign-in status fetch errors to SignIn and recovers on retr
   expect(document.querySelector('[data-sign-in] [role="alert"]'), "boot error clears after successful retry").toBe(null);
 });
 
-test("SignIn carries the identity: the mark, what Jidoka is, the padlock on the page and the way in", async () => {
+test("SignIn carries the identity: the mark, what Tsune is, the padlock on the page and the way in", async () => {
   await showSignIn("#/sign-in", githubAndToken);
   const main = query("main[data-sign-in]");
-  expect(query('[data-slot="brand"]', main).textContent).toBe("Jidoka");
+  expect(query('[data-slot="brand"]', main).textContent).toBe("Tsune");
   expect(query("h1", main).textContent).toBe("A job runner for coding agents");
   expect(main.textContent).toMatch(/what is waiting on a person/);
   expect(query('[data-slot="figure"]', main).dataset.ground, "the padlock's plate is the page it sits on").toBe("body");
@@ -147,7 +147,7 @@ test("SignIn shows the empty state when the control plane has every way in turne
 });
 
 test("App says why the person the proxy named is refused, keeps GitHub and hides the token form", async () => {
-  const refusal = "The proxy in front of Jidoka signed you in as mallory@example.com, and no member of this Jidoka has that email.";
+  const refusal = "The proxy in front of Tsune signed you in as mallory@example.com, and no member of this Tsune has that email.";
   let refused = true;
   mockApi().on(c.IdentityService.method.getAuthStatus, () => c.authStatus({ authenticated: false, methods: [AuthMethod.GITHUB, AuthMethod.TOKEN, AuthMethod.PROXY], proxyRefusal: refused ? refusal : "" }));
   await openApp("#/");
@@ -165,7 +165,7 @@ test("App says why the person the proxy named is refused, keeps GitHub and hides
 });
 
 test("SignIn does not claim no way in is on when the proxy's person is refused", async () => {
-  await showSignIn("#/sign-in", { methods: [AuthMethod.PROXY] }, { proxyRefusal: "Your Jidoka account is turned off." });
+  await showSignIn("#/sign-in", { methods: [AuthMethod.PROXY] }, { proxyRefusal: "Your Tsune account is turned off." });
   expect(query('[role="alert"]').textContent).toMatch(/turned off/);
   expect(document.body.textContent).not.toMatch(/No way to sign in is turned on/);
 });

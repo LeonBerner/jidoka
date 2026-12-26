@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // A nil Default makes the input required. Any other Default, "" too, makes it
@@ -53,7 +53,7 @@ type Pipeline struct {
 	// Empty matches any runner.
 	RunsOn    []string
 	Isolation runnerv1.Isolation
-	// Steps get each input as JIDOKA_INPUT_<UPPER(NAME)>.
+	// Steps get each input as TSUNE_INPUT_<UPPER(NAME)>.
 	Inputs       map[string]Input
 	OnMerge      []TriggerSpec
 	Retry        Retry

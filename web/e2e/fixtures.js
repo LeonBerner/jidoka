@@ -28,7 +28,7 @@ function borrow(key, from) {
 }
 
 // A stream's framed body is not JSON, so it is never read as a fixture's message.
-export const isStream = pathname => /\/jidoka\.v1\.JobService\/Watch(Jobs|Job)$/.test(pathname);
+export const isStream = pathname => /\/tsune\.v1\.JobService\/Watch(Jobs|Job)$/.test(pathname);
 
 export function parseKey(key) {
   const [method, target, ...message] = key.split(" ");

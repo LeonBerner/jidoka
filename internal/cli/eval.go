@@ -15,9 +15,9 @@ import (
 	"github.com/spf13/cobra"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/factory"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/factory"
 )
 
 var evalPollInterval = 10 * time.Second
@@ -29,13 +29,13 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "eval",
 		Short: "Replay past jobs with a candidate factory and compare what they did",
-		Long: "Try a change to the factory on real past work before it reaches every job. jidoka eval start replays " +
+		Long: "Try a change to the factory on real past work before it reaches every job. tsune eval start replays " +
 			"jobs with the factory directory as it is on disk now, each from the commit it started from. It replays them " +
-			"as eval jobs. Jidoka never merges an eval job, and an eval job starts no linked job and tells no tracker or " +
-			"webhook. jidoka eval report compares each job with its replay.",
+			"as eval jobs. Tsune never merges an eval job, and an eval job starts no linked job and tells no tracker or " +
+			"webhook. tsune eval report compares each job with its replay.",
 	}
-	command.PersistentFlags().StringVar(&serverURL, "url", "", "control plane URL (default $JIDOKA_URL or from config.yaml)")
-	command.PersistentFlags().StringVar(&token, "token", "", "operator API token (default $JIDOKA_TOKEN or local database)")
+	command.PersistentFlags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or from config.yaml)")
+	command.PersistentFlags().StringVar(&token, "token", "", "operator API token (default $TSUNE_TOKEN or local database)")
 
 	var factoryDir string
 	var count, trials int32
@@ -48,7 +48,7 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 			"candidate changes. It picks jobs that are done, have a pull request ready or failed. With --trials, it replays " +
 			"each job that many times, each replay a trial of its own. The command checks the candidate's files here first, " +
 			"and the control plane checks every job before it starts any. If you start the same eval again, it starts only " +
-			"the trials that it lacks. The command prints the eval's name, for jidoka eval report. With --dry-run it only " +
+			"the trials that it lacks. The command prints the eval's name, for tsune eval report. With --dry-run it only " +
 			"checks that the candidate loads, and reaches no control plane.",
 		RunE: func(cmd *cobra.Command, jobIDs []string) error {
 			directory, candidate, err := loadCandidate(options, factoryDir)
@@ -59,8 +59,8 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 				printCandidate(options.stdout, directory, candidate)
 				return nil
 			}
-			return withEvalService(cmd.Context(), options, serverURL, token, func(client jidokav1connect.EvalServiceClient, plane controlPlane) error {
-				request := connect.NewRequest(&jidokav1.StartEvalRequest{FactoryFiles: candidate.Sources, JobIds: jobIDs, Count: count, Trials: trials})
+			return withEvalService(cmd.Context(), options, serverURL, token, func(client tsunev1connect.EvalServiceClient, plane controlPlane) error {
+				request := connect.NewRequest(&tsunev1.StartEvalRequest{FactoryFiles: candidate.Sources, JobIds: jobIDs, Count: count, Trials: trials})
 				plane.authorize(request)
 				response, err := client.StartEval(cmd.Context(), request)
 				if err != nil {
@@ -124,9 +124,9 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 			if _, err := lookAtEvals(cmd.Context(), options, serverURL, token, names, waitAll); err != nil {
 				return err
 			}
-			var compared *jidokav1.CompareEvalsResponse
-			err = withEvalService(cmd.Context(), options, serverURL, token, func(client jidokav1connect.EvalServiceClient, plane controlPlane) error {
-				request := connect.NewRequest(&jidokav1.CompareEvalsRequest{Evals: names})
+			var compared *tsunev1.CompareEvalsResponse
+			err = withEvalService(cmd.Context(), options, serverURL, token, func(client tsunev1connect.EvalServiceClient, plane controlPlane) error {
+				request := connect.NewRequest(&tsunev1.CompareEvalsRequest{Evals: names})
 				plane.authorize(request)
 				response, err := client.CompareEvals(cmd.Context(), request)
 				if err != nil {
@@ -153,13 +153,13 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 
 // Each look dials again, so a token that the command makes for itself lives for one call. A first
 // look that fails ends the wait, since that is more often a wrong URL than a busy server.
-func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token string, names []string, wait bool) ([]*jidokav1.GetEvalResponse, error) {
+func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token string, names []string, wait bool) ([]*tsunev1.GetEvalResponse, error) {
 	answered := false
 	for {
-		reports := make([]*jidokav1.GetEvalResponse, 0, len(names))
-		err := withEvalService(ctx, options, serverURL, token, func(client jidokav1connect.EvalServiceClient, plane controlPlane) error {
+		reports := make([]*tsunev1.GetEvalResponse, 0, len(names))
+		err := withEvalService(ctx, options, serverURL, token, func(client tsunev1connect.EvalServiceClient, plane controlPlane) error {
 			for _, name := range names {
-				request := connect.NewRequest(&jidokav1.GetEvalRequest{Eval: name})
+				request := connect.NewRequest(&tsunev1.GetEvalRequest{Eval: name})
 				plane.authorize(request)
 				response, err := client.GetEval(ctx, request)
 				if err != nil {
@@ -178,7 +178,7 @@ func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token 
 			}
 		case wait && answered && errors.As(err, &failure) &&
 			(failure.Code() == connect.CodeUnavailable || failure.Code() == connect.CodeDeadlineExceeded):
-			fmt.Fprintf(options.stderr, "jidoka: the control plane did not answer, so asking again in %s: %v\n", evalPollInterval, err)
+			fmt.Fprintf(options.stderr, "tsune: the control plane did not answer, so asking again in %s: %v\n", evalPollInterval, err)
 		default:
 			return nil, err
 		}
@@ -217,34 +217,34 @@ func printCandidate(out io.Writer, directory string, candidate *factory.Factory)
 		evalCount(skills, "file in skills/", "files in skills/"))
 }
 
-func withEvalService(ctx context.Context, options *commandOptions, flagURL, flagToken string, call func(jidokav1connect.EvalServiceClient, controlPlane) error) error {
+func withEvalService(ctx context.Context, options *commandOptions, flagURL, flagToken string, call func(tsunev1connect.EvalServiceClient, controlPlane) error) error {
 	plane, err := dialControlPlane(ctx, options, flagURL, flagToken, "eval")
 	if err != nil {
 		return err
 	}
 	defer plane.close()
-	return call(jidokav1connect.NewEvalServiceClient(&http.Client{Timeout: operatorCallTimeout}, plane.url+"/api"), plane)
+	return call(tsunev1connect.NewEvalServiceClient(&http.Client{Timeout: operatorCallTimeout}, plane.url+"/api"), plane)
 }
 
-func printEvalStarted(out io.Writer, started *jidokav1.StartEvalResponse) {
+func printEvalStarted(out io.Writer, started *tsunev1.StartEvalResponse) {
 	fmt.Fprintf(out, "Started eval %s with %s:\n", started.Eval, evalCount(len(started.Jobs), "eval job", "eval jobs"))
 	for _, pair := range started.Jobs {
 		fmt.Fprintf(out, "  %s → %s, trial %d\n", pair.OriginalJobId, pair.EvalJobId, pair.Trial)
 	}
-	fmt.Fprintf(out, "Compare them with: jidoka eval report --wait %s\n", started.Eval)
+	fmt.Fprintf(out, "Compare them with: tsune eval report --wait %s\n", started.Eval)
 }
 
-func evalGoing(report *jidokav1.GetEvalResponse) bool {
+func evalGoing(report *tsunev1.GetEvalResponse) bool {
 	for _, row := range report.Rows {
 		switch row.Eval.GetState() {
-		case jidokav1.JobState_JOB_STATE_QUEUED, jidokav1.JobState_JOB_STATE_RUNNING:
+		case tsunev1.JobState_JOB_STATE_QUEUED, tsunev1.JobState_JOB_STATE_RUNNING:
 			return true
 		}
 	}
 	return false
 }
 
-func printEvalReport(out io.Writer, report *jidokav1.GetEvalResponse) {
+func printEvalReport(out io.Writer, report *tsunev1.GetEvalResponse) {
 	eval := report.GetEval()
 	fmt.Fprintf(out, "Eval %s: %s, %d ended\n\n", eval.GetName(), evalCount(int(eval.GetJobs()), "eval job", "eval jobs"), eval.GetEnded())
 	table := tabwriter.NewWriter(out, 0, 0, 3, ' ', 0)
@@ -271,11 +271,11 @@ func printEvalReport(out io.Writer, report *jidokav1.GetEvalResponse) {
 	_ = totals.Flush()
 }
 
-func evalHoldout(outcome *jidokav1.EvalOutcome) string {
+func evalHoldout(outcome *tsunev1.EvalOutcome) string {
 	switch outcome.GetHoldout() {
-	case jidokav1.EvalHoldout_EVAL_HOLDOUT_PASSED:
+	case tsunev1.EvalHoldout_EVAL_HOLDOUT_PASSED:
 		return "passed"
-	case jidokav1.EvalHoldout_EVAL_HOLDOUT_FAILED:
+	case tsunev1.EvalHoldout_EVAL_HOLDOUT_FAILED:
 		return "failed"
 	}
 	return "-"
@@ -285,8 +285,8 @@ func evalCompared(before, after string) string { return before + " → " + after
 
 func evalOutOf(count, jobs int32) string { return fmt.Sprintf("%d/%d", count, jobs) }
 
-func evalState(outcome *jidokav1.EvalOutcome) string {
-	if outcome.GetState() == jidokav1.JobState_JOB_STATE_UNSPECIFIED {
+func evalState(outcome *tsunev1.EvalOutcome) string {
+	if outcome.GetState() == tsunev1.JobState_JOB_STATE_UNSPECIFIED {
 		return "deleted"
 	}
 	return strings.ToLower(strings.TrimPrefix(outcome.GetState().String(), "JOB_STATE_"))
@@ -306,7 +306,7 @@ func evalDuration(length *durationpb.Duration) string {
 	return length.AsDuration().Round(time.Second).String()
 }
 
-func evalDiff(change *jidokav1.EvalChange) string {
+func evalDiff(change *tsunev1.EvalChange) string {
 	if change == nil {
 		return "-"
 	}

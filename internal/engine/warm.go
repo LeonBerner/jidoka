@@ -13,14 +13,14 @@ import (
 	"sync"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/strictyaml"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/strictyaml"
 )
 
-// Jidoka reads setupPath only at the tip of the default branch, so no job's
+// Tsune reads setupPath only at the tip of the default branch, so no job's
 // branch chooses the setup its run starts from.
-const setupPath = ".jidoka/setup.yaml"
+const setupPath = ".tsune/setup.yaml"
 
 const warmReadTimeout = 5 * time.Second
 
@@ -113,7 +113,7 @@ func (e *Engine) warmFor(ctx context.Context, runID, repo string) *runnerv1.Warm
 	defer cancel()
 	warm, err := e.readWarm(ctx, forges, repo)
 	if err != nil {
-		fmt.Fprintf(e.Log, "jidoka: run %s starts without a warm workspace: %v\n", runID, err)
+		fmt.Fprintf(e.Log, "tsune: run %s starts without a warm workspace: %v\n", runID, err)
 	}
 	return warm
 }
@@ -166,5 +166,5 @@ func (e *Engine) logWarm(runID string, outcome runnerv1.WarmOutcome) {
 	if !ok {
 		how = fmt.Sprintf("with a warm workspace its runner calls %q", outcome)
 	}
-	fmt.Fprintf(e.Log, "jidoka: run %s started %s\n", runID, how)
+	fmt.Fprintf(e.Log, "tsune: run %s started %s\n", runID, how)
 }

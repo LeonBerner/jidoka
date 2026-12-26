@@ -4,7 +4,7 @@ import { Notice } from "@/components/ui/notice";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { TextLink } from "@/components/ui/text-link";
-import { PullRequestState, type ComparedJob, type Job, type PullRequest } from "@/gen/jidoka/v1/jobs_pb";
+import { PullRequestState, type ComparedJob, type Job, type PullRequest } from "@/gen/tsune/v1/jobs_pb";
 import { durationMillis } from "@/shared/timestamp";
 import type { AgentChoice } from "@/shared/agents";
 import { harnessLabel, useHarnesses, type Harnesses } from "@/shared/harnesses";

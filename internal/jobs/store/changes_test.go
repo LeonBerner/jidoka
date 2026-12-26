@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func changes(store *Store) *[]string {

@@ -10,10 +10,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
 )
 
 const (
@@ -27,7 +27,7 @@ type runAPI struct {
 	store   *jobstore.Store
 }
 
-func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jidokav1.ListRunEventsRequest]) (*connect.Response[jidokav1.ListRunEventsResponse], error) {
+func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[tsunev1.ListRunEventsRequest]) (*connect.Response[tsunev1.ListRunEventsResponse], error) {
 	id, after := request.Msg.GetRunId(), request.Msg.GetAfterCursor()
 	if after < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("after_cursor must not be negative"))
@@ -39,7 +39,7 @@ func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jido
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	response := &jidokav1.ListRunEventsResponse{NextCursor: page.Cursor}
+	response := &tsunev1.ListRunEventsResponse{NextCursor: page.Cursor}
 	for _, raw := range page.Events {
 		var event runnerv1.RunEvent
 		if err := json.Unmarshal(raw, &event); err != nil {
@@ -50,7 +50,7 @@ func (a runAPI) ListRunEvents(ctx context.Context, request *connect.Request[jido
 	return connect.NewResponse(response), nil
 }
 
-func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[jidokav1.GetRunOutputRequest]) (*connect.Response[jidokav1.GetRunOutputResponse], error) {
+func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[tsunev1.GetRunOutputRequest]) (*connect.Response[tsunev1.GetRunOutputResponse], error) {
 	msg := request.Msg
 	after := msg.GetAfterCursor()
 	if after < 0 {
@@ -87,8 +87,8 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[jidok
 			reader.hasMore = true
 		}
 	}
-	return connect.NewResponse(&jidokav1.GetRunOutputResponse{
-		RunState:   runStates.value(run.Status, jidokav1.RunState_RUN_STATE_UNSPECIFIED),
+	return connect.NewResponse(&tsunev1.GetRunOutputResponse{
+		RunState:   runStates.value(run.Status, tsunev1.RunState_RUN_STATE_UNSPECIFIED),
 		Output:     reader.text.String(),
 		Steps:      reader.steps,
 		NextCursor: reader.cursor,
@@ -104,7 +104,7 @@ type outputReader struct {
 	cursor int64
 
 	text      strings.Builder
-	steps     []*jidokav1.StepOutput
+	steps     []*tsunev1.StepOutput
 	hasMore   bool
 	truncated bool
 }
@@ -147,7 +147,7 @@ func (r *outputReader) add(text string) {
 		return
 	}
 	if len(r.steps) == 0 || r.steps[len(r.steps)-1].Name != r.step {
-		r.steps = append(r.steps, &jidokav1.StepOutput{Name: r.step})
+		r.steps = append(r.steps, &tsunev1.StepOutput{Name: r.step})
 	}
 	r.steps[len(r.steps)-1].Output += text
 }
@@ -168,7 +168,7 @@ func outputText(event runnerv1.RunEvent) string {
 	return ""
 }
 
-func (a runAPI) GetRunPatch(ctx context.Context, request *connect.Request[jidokav1.GetRunPatchRequest]) (*connect.Response[jidokav1.GetRunPatchResponse], error) {
+func (a runAPI) GetRunPatch(ctx context.Context, request *connect.Request[tsunev1.GetRunPatchRequest]) (*connect.Response[tsunev1.GetRunPatchResponse], error) {
 	run, err := a.callers.ReadableRun(ctx, request.Msg.GetRunId())
 	if err != nil {
 		return nil, err
@@ -177,11 +177,11 @@ func (a runAPI) GetRunPatch(ctx context.Context, request *connect.Request[jidoka
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return connect.NewResponse(&jidokav1.GetRunPatchResponse{Patch: patch, FileName: patchName(run.JobID)}), nil
+	return connect.NewResponse(&tsunev1.GetRunPatchResponse{Patch: patch, FileName: patchName(run.JobID)}), nil
 }
 
-func runEventMessage(event runnerv1.RunEvent) *jidokav1.RunEvent {
-	message := &jidokav1.RunEvent{
+func runEventMessage(event runnerv1.RunEvent) *tsunev1.RunEvent {
+	message := &tsunev1.RunEvent{
 		Sequence: event.Sequence,
 		Type:     event.Type,
 		Stream:   event.Stream,

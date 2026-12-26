@@ -33,14 +33,14 @@ func TestDecodeFileRefusesAFileThatIsTooLarge(t *testing.T) {
 func TestPathStartsAtTheFolderOfTheFileOrAtHome(t *testing.T) {
 	t.Setenv("HOME", "/home/ada")
 	for written, want := range map[string]string{
-		"data":        "/etc/jidoka/data",
+		"data":        "/etc/tsune/data",
 		"../data":     "/etc/data",
 		"/srv/data":   "/srv/data",
 		"~":           "/home/ada",
 		"~/data":      "/home/ada/data",
-		"~other/data": "/etc/jidoka/~other/data",
+		"~other/data": "/etc/tsune/~other/data",
 	} {
-		if got, err := Path(written, "/etc/jidoka"); err != nil || got != want {
+		if got, err := Path(written, "/etc/tsune"); err != nil || got != want {
 			t.Errorf("Path(%q) = %q, %v, want %q", written, got, err, want)
 		}
 	}

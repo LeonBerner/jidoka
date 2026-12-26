@@ -9,12 +9,12 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 )
 
-var setupCalls = regexp.MustCompile(`jidoka_api_request_seconds_count\{method="jidoka.v1.SetupService/GetSetup",code="[a-z_]+"\}`)
+var setupCalls = regexp.MustCompile(`tsune_api_request_seconds_count\{method="tsune.v1.SetupService/GetSetup",code="[a-z_]+"\}`)
 
 func TestACachedLookupAnswersAndAnAbandonedOneAsksNothingWhileGitHubIsBusy(t *testing.T) {
 	const atOnce = 4
@@ -43,7 +43,7 @@ func TestACachedLookupAnswersAndAnAbandonedOneAsksNothingWhileGitHubIsBusy(t *te
 	defer release()
 	busy := make(chan error, 1)
 	go func() {
-		_, err := p.Operator.Setup.GetSetup(t.Context(), connect.NewRequest(&jidokav1.GetSetupRequest{Refresh: true}))
+		_, err := p.Operator.Setup.GetSetup(t.Context(), connect.NewRequest(&tsunev1.GetSetupRequest{Refresh: true}))
 		busy <- err
 	}()
 	for deadline := time.Now().Add(soon); total() < before+atOnce; time.Sleep(time.Millisecond) {
@@ -53,12 +53,12 @@ func TestACachedLookupAnswersAndAnAbandonedOneAsksNothingWhileGitHubIsBusy(t *te
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), soon)
 	defer cancel()
-	if _, err := p.Operator.Setup.GetSetup(ctx, connect.NewRequest(&jidokav1.GetSetupRequest{})); err != nil {
+	if _, err := p.Operator.Setup.GetSetup(ctx, connect.NewRequest(&tsunev1.GetSetupRequest{})); err != nil {
 		t.Fatalf("a cached answer while GitHub is busy: %v", err)
 	}
 	ctx, cancel = context.WithTimeout(t.Context(), 40*time.Millisecond)
 	defer cancel()
-	if _, err := p.Operator.Setup.GetSetup(ctx, connect.NewRequest(&jidokav1.GetSetupRequest{Refresh: true})); err == nil || !strings.Contains(err.Error(), context.DeadlineExceeded.Error()) {
+	if _, err := p.Operator.Setup.GetSetup(ctx, connect.NewRequest(&tsunev1.GetSetupRequest{Refresh: true})); err == nil || !strings.Contains(err.Error(), context.DeadlineExceeded.Error()) {
 		t.Fatalf("a refresh while GitHub is busy = %v, want it to end at its deadline", err)
 	}
 	for deadline := time.Now().Add(soon); ended() == 1; time.Sleep(5 * time.Millisecond) {

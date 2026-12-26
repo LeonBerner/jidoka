@@ -21,7 +21,7 @@ func TestConfigPipelines(t *testing.T) {
   default_pipeline: fast
 
 github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories:
     - owner/repo
 

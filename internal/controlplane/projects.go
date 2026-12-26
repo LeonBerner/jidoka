@@ -7,10 +7,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 type connectedProjects struct {
@@ -23,7 +23,7 @@ func (p connectedProjects) projects(ctx context.Context) (factory.Projects, erro
 	return p.current.Settings().AllProjects(ctx, p.factoryStore)
 }
 
-func (a setupAPI) UpdateProject(ctx context.Context, request *connect.Request[jidokav1.UpdateProjectRequest]) (*connect.Response[jidokav1.UpdateProjectResponse], error) {
+func (a setupAPI) UpdateProject(ctx context.Context, request *connect.Request[tsunev1.UpdateProjectRequest]) (*connect.Response[tsunev1.UpdateProjectResponse], error) {
 	if err := a.updateProject(ctx, request.Msg.Project, request.Msg.UpdateMask.GetPaths()); err != nil {
 		return nil, apicall.Error(err)
 	}
@@ -31,10 +31,10 @@ func (a setupAPI) UpdateProject(ctx context.Context, request *connect.Request[ji
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return connect.NewResponse(&jidokav1.UpdateProjectResponse{Setup: setup}), nil
+	return connect.NewResponse(&tsunev1.UpdateProjectResponse{Setup: setup}), nil
 }
 
-func (a setupAPI) updateProject(ctx context.Context, given *jidokav1.Project, settings []string) error {
+func (a setupAPI) updateProject(ctx context.Context, given *tsunev1.Project, settings []string) error {
 	repository := given.GetRepository()
 	var next factory.ProjectSettings
 	if err := changeSettings(&next, given, settings); err != nil {
@@ -73,8 +73,8 @@ func (a setupAPI) updateProject(ctx context.Context, given *jidokav1.Project, se
 
 // projectSettings has each setting of a project that the web app changes, by
 // its name in the contract and in config.yaml.
-var projectSettings = map[string]func(project *factory.ProjectSettings, given *jidokav1.Project) error{
-	"max_running_jobs": func(project *factory.ProjectSettings, given *jidokav1.Project) error {
+var projectSettings = map[string]func(project *factory.ProjectSettings, given *tsunev1.Project) error{
+	"max_running_jobs": func(project *factory.ProjectSettings, given *tsunev1.Project) error {
 		project.MaxRunningJobs = nil
 		if given.MaxRunningJobs == nil {
 			return nil
@@ -86,7 +86,7 @@ var projectSettings = map[string]func(project *factory.ProjectSettings, given *j
 		project.MaxRunningJobs = &limit
 		return nil
 	},
-	"home": func(project *factory.ProjectSettings, given *jidokav1.Project) error {
+	"home": func(project *factory.ProjectSettings, given *tsunev1.Project) error {
 		project.Home = ""
 		if given.Home == "" {
 			return nil
@@ -98,17 +98,17 @@ var projectSettings = map[string]func(project *factory.ProjectSettings, given *j
 		project.Home = home.String()
 		return nil
 	},
-	"auto_merge": func(project *factory.ProjectSettings, given *jidokav1.Project) error {
+	"auto_merge": func(project *factory.ProjectSettings, given *tsunev1.Project) error {
 		project.AutoMerge = given.AutoMerge
 		return nil
 	},
-	"daily_budget": func(project *factory.ProjectSettings, given *jidokav1.Project) (err error) {
+	"daily_budget": func(project *factory.ProjectSettings, given *tsunev1.Project) (err error) {
 		project.DailyBudget, err = budgetFromAPI("daily_budget", given.DailyBudget)
 		return err
 	},
 }
 
-func changeSettings(project *factory.ProjectSettings, given *jidokav1.Project, settings []string) error {
+func changeSettings(project *factory.ProjectSettings, given *tsunev1.Project, settings []string) error {
 	if given == nil || len(settings) == 0 {
 		return apicall.Invalid("give the project, and name each setting to change in update_mask")
 	}

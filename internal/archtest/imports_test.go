@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const module = "github.com/LeonBerner/jidoka/"
+const module = "github.com/LeonBerner/tsune/"
 
 var shared = []string{
 	"api/runner/v1",
@@ -74,7 +74,7 @@ var rules = []rule{
 	{
 		from:    []string{"api/..."},
 		mayOnly: []string{"api/..."},
-		why:     "the contract depends on nothing else in Jidoka",
+		why:     "the contract depends on nothing else in Tsune",
 	},
 	{
 		from:    []string{runnerSDK, "api/runner/conformance"},
@@ -84,7 +84,7 @@ var rules = []rule{
 	{
 		from:    []string{runnerSDK + "/example"},
 		mayOnly: []string{"api/runner/v1", runnerSDK},
-		why:     "the example runner shows what a runner outside Jidoka needs: the protocol and the SDK",
+		why:     "the example runner shows what a runner outside Tsune needs: the protocol and the SDK",
 	},
 	{
 		from: []string{"web"},
@@ -98,7 +98,7 @@ var rules = []rule{
 	},
 	{
 		from: []string{"internal/forge", "internal/tracker", "internal/metrics"},
-		why:  "a port depends on nothing else in Jidoka",
+		why:  "a port depends on nothing else in Tsune",
 	},
 	{
 		from: []string{"internal/database/dsn", "internal/egress/...", "internal/platform/...", "internal/sandbox/...", "internal/strictyaml", "internal/triggers/...", "internal/updater/..."},
@@ -200,7 +200,7 @@ var rules = []rule{
 	{
 		from:    []string{"internal/jobs/access"},
 		mayOnly: []string{"internal/forge", "internal/jobs"},
-		why:     "the permission check asks the forge through its port and the team through an interface of its own, so every path that makes Jidoka act can use it",
+		why:     "the permission check asks the forge through its port and the team through an interface of its own, so every path that makes Tsune act can use it",
 	},
 	{
 		from:    []string{"internal/orchestrator"},
@@ -237,7 +237,7 @@ var rules = []rule{
 		from:    []string{"internal/..."},
 		except:  []string{"internal/cli/..."},
 		mustNot: []string{"internal/cli/..."},
-		why:     "only cmd/jidoka wires the commands together",
+		why:     "only cmd/tsune wires the commands together",
 	},
 }
 

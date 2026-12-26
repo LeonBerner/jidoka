@@ -9,11 +9,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 // snapshotVersion is the layout of an encoded snapshot. Raise it when a
@@ -197,7 +197,7 @@ func (e *Engine) Candidate(files map[string]string) (Candidate, error) {
 func (e *Engine) configForRun(ctx context.Context, run record.Run) *runConfig {
 	cfg, err := e.resolveConfig(ctx, run)
 	if err != nil {
-		fmt.Fprintf(e.Log, "jidoka: run %s uses the current factory: %v\n", run.ID, err)
+		fmt.Fprintf(e.Log, "tsune: run %s uses the current factory: %v\n", run.ID, err)
 	}
 	return cfg
 }

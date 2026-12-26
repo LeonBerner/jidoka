@@ -6,7 +6,7 @@ write it into this factory. The workspace is the factory's repository.
 
 ## The input
 
-Read `"$JIDOKA_DIR/corrections.json"`. Each entry is one comment on a merged
+Read `"$TSUNE_DIR/corrections.json"`. Each entry is one comment on a merged
 pull request: its `url`, `author`, `repository`, `pull_request`, `text`, and the
 `path` and `diff` that it is on. A commit followed each comment, so its author
 probably got what they asked for.
@@ -22,7 +22,7 @@ A lesson is one rule that makes such comments unnecessary next time. Group only
 comments that ask for the same thing, and leave out the ones that teach nothing
 general. Then keep a group only if all of these are true:
 
-- Its comments come from `$JIDOKA_INPUT_THRESHOLD` pull requests or more. Two
+- Its comments come from `$TSUNE_INPUT_THRESHOLD` pull requests or more. Two
   comments on one pull request count once.
 - No rule and no skill says it yet. Read `factory/prompts/rules.md`, the skills
   in `factory/skills/`, and the same files in the project's folder,
@@ -56,7 +56,7 @@ because the next step does that.
 
 ## List the lessons
 
-Write `"$JIDOKA_DIR/lessons.json"`, a JSON array with one entry for each lesson:
+Write `"$TSUNE_DIR/lessons.json"`, a JSON array with one entry for each lesson:
 
 ```json
 [

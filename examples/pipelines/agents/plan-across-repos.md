@@ -5,10 +5,10 @@ harness: claude
 model: fable
 ---
 Your step is to plan a change across the projects of this home repository,
-not to make it. The workspace is the home repository. Jidoka cloned the
+not to make it. The workspace is the home repository. Tsune cloned the
 projects that name it as their home beside it, for you to read, and the system
 prompt lists them. Change no file in any of them. Write two files in
-`$JIDOKA_DIR`:
+`$TSUNE_DIR`:
 
 - `jobs.json`: the jobs to start, one for each repository that the change
   touches.

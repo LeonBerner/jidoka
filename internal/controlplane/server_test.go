@@ -12,15 +12,15 @@ import (
 	"testing"
 	"time"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func TestHealthzIsOpenAndReturnsVersion(t *testing.T) {
@@ -38,7 +38,7 @@ func TestNewRejectsMissingHandleAndUnknownDefaultPipeline(t *testing.T) {
 
 func TestStaticUIIsOpenAndHasSecurityHeaders(t *testing.T) {
 	answer := planetest.Start(t, planetest.Options{}).Anyone().Get(t, "/")
-	if answer.Status != http.StatusOK || !strings.Contains(answer.Body, "<title>Jidoka") {
+	if answer.Status != http.StatusOK || !strings.Contains(answer.Body, "<title>Tsune") {
 		t.Fatalf("status = %d: %s", answer.Status, answer.Body)
 	}
 	if !strings.Contains(answer.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'") || answer.Header.Get("X-Content-Type-Options") != "nosniff" {
@@ -48,7 +48,7 @@ func TestStaticUIIsOpenAndHasSecurityHeaders(t *testing.T) {
 
 func TestAPIAnswersAreNeverStored(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	const list = "/api/jidoka.v1.JobService/ListJobs"
+	const list = "/api/tsune.v1.JobService/ListJobs"
 	for _, test := range []struct {
 		name, path string
 		by         *planetest.Client
@@ -81,7 +81,7 @@ func TestHeartbeatKeepsABusyRunnerInTheList(t *testing.T) {
 	p.StartJob(t, planetest.NewJob("k"))
 	runner := p.NewRunner(t, "runner-1")
 	run := runner.Next(t)
-	contact := func() *jidokav1.Runner {
+	contact := func() *tsunev1.Runner {
 		t.Helper()
 		runners := theFleet(t, p).Runners
 		if len(runners) != 1 {
@@ -114,7 +114,7 @@ func TestServeStopsOnCancellation(t *testing.T) {
 }
 
 func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
-	loaded := planetest.Steps(runnerv1.Step{Name: "work", Run: "jidoka agent review"})
+	loaded := planetest.Steps(runnerv1.Step{Name: "work", Run: "tsune agent review"})
 	loaded.Agents = map[string]contract.Agent{"review": {Name: "review", AgentOptions: contract.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}}}
 	p := planetest.Start(t, planetest.Options{Factory: loaded})
 	p.StartJob(t, planetest.NewJob("k"))
@@ -141,7 +141,7 @@ func TestNewLogsFactoryWarningWhenOutdated(t *testing.T) {
 	if _, err := controlplane.New(planetest.Config(), planetest.OpenStores(t), loaded, planetest.Version, &log); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"jidoka: warning:", "pipelines/default.yaml", "scripts/publish.sh (edited)", "jidoka factory upgrade"} {
+	for _, want := range []string{"tsune: warning:", "pipelines/default.yaml", "scripts/publish.sh (edited)", "tsune factory upgrade"} {
 		if !strings.Contains(log.String(), want) {
 			t.Fatalf("log missing %q: %q", want, log.String())
 		}
@@ -157,7 +157,7 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 	}))
 	t.Cleanup(webhook.Close)
 	p := planetest.Start(t, planetest.Options{Config: func(settings *config.Config) {
-		settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = "https://jidoka.example.com", true
+		settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = "https://tsune.example.com", true
 		settings.Notify.Webhook = webhook.URL
 	}})
 	job := p.StartJob(t, planetest.NewJob("k"))
@@ -165,7 +165,7 @@ func TestControlPlanePostsWebhookNotificationOnFailure(t *testing.T) {
 	runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{State: string(runs.Failed), Error: "private failure details"})
 	select {
 	case payload := <-received:
-		wantURL := "https://jidoka.example.com/#/jobs/" + job.Id
+		wantURL := "https://tsune.example.com/#/jobs/" + job.Id
 		if payload["job_id"] != job.Id || payload["title"] != job.Title || payload["repo"] != planetest.Repository || payload["state"] != "failed" || payload["created_by"] != job.CreatedBy || payload["url"] != wantURL {
 			t.Fatalf("payload = %+v, want job %v", payload, job)
 		}

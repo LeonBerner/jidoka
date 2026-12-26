@@ -9,16 +9,16 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
-// MaxReruns is how many times Jidoka runs checks of one head again, flaky and
+// MaxReruns is how many times Tsune runs checks of one head again, flaky and
 // cancelled ones together. A branch update makes a new head, which starts the
 // count afresh.
 const MaxReruns = 2
 
-// Jidoka runs a cancelled check again before any agent looks at it. It runs a
+// Tsune runs a cancelled check again before any agent looks at it. It runs a
 // failed one again only once a PR Steward run's agent said it is flaky.
 type Rerun struct {
 	Check string `json:"check"`

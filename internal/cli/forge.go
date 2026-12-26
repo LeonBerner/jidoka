@@ -10,21 +10,21 @@ import (
 	"strconv"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/egress"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgejo"
-	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
-	"github.com/LeonBerner/jidoka/internal/forgeauth"
-	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/egress"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgejo"
+	githubforge "github.com/LeonBerner/tsune/internal/forge/github"
+	"github.com/LeonBerner/tsune/internal/forgeauth"
+	"github.com/LeonBerner/tsune/internal/ship"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 	"github.com/spf13/cobra"
 )
 
 func stepForge(command string) (forge.Step, forge.RepoRef, error) {
 	text := os.Getenv(contract.RepoEnv)
 	if text == "" {
-		return nil, forge.RepoRef{}, errors.New("jidoka " + command + " runs inside a step, where JIDOKA_REPO is set")
+		return nil, forge.RepoRef{}, errors.New("tsune " + command + " runs inside a step, where TSUNE_REPO is set")
 	}
 	repo, err := forge.ParseRepo(text)
 	if err != nil {
@@ -32,7 +32,7 @@ func stepForge(command string) (forge.Step, forge.RepoRef, error) {
 	}
 	token := os.Getenv(forgeauth.TokenEnv)
 	if token == "" {
-		return nil, forge.RepoRef{}, fmt.Errorf("jidoka %s needs the step's forge token in %s", command, forgeauth.TokenEnv)
+		return nil, forge.RepoRef{}, fmt.Errorf("tsune %s needs the step's forge token in %s", command, forgeauth.TokenEnv)
 	}
 	switch kind := os.Getenv(forgeauth.KindEnv); kind {
 	case forge.KindGitHub:
@@ -40,7 +40,7 @@ func stepForge(command string) (forge.Step, forge.RepoRef, error) {
 	case forge.KindForgejo:
 		api := os.Getenv(forgeauth.APIURLEnv)
 		if api == "" {
-			return nil, forge.RepoRef{}, fmt.Errorf("jidoka %s on %s needs the forge's API root in %s", command, repo.Host, forgeauth.APIURLEnv)
+			return nil, forge.RepoRef{}, fmt.Errorf("tsune %s on %s needs the forge's API root in %s", command, repo.Host, forgeauth.APIURLEnv)
 		}
 		transport, err := egress.StepTransport()
 		if err != nil {
@@ -48,7 +48,7 @@ func stepForge(command string) (forge.Step, forge.RepoRef, error) {
 		}
 		return forgejo.NewStep(api, token, transport), repo, nil
 	default:
-		return nil, forge.RepoRef{}, fmt.Errorf("%s: Jidoka cannot reach a forge of kind %q from a step", repo, kind)
+		return nil, forge.RepoRef{}, fmt.Errorf("%s: Tsune cannot reach a forge of kind %q from a step", repo, kind)
 	}
 }
 
@@ -59,39 +59,39 @@ func newCheckoutCommand(options *commandOptions) *cobra.Command {
 	checkout := &cobra.Command{
 		Use:   "checkout [--read <repository>... | --read --all | --read <repository> --branch <branch>]",
 		Short: "Clone the job's repository into the current directory, inside a step",
-		Long: "Clone $JIDOKA_REPO from its forge into the current directory with the step's own forge token. The " +
-			"directory must be empty, unless it holds a clone of $JIDOKA_REPO already, as in a run that starts from a warm " +
+		Long: "Clone $TSUNE_REPO from its forge into the current directory with the step's own forge token. The " +
+			"directory must be empty, unless it holds a clone of $TSUNE_REPO already, as in a run that starts from a warm " +
 			"workspace. Then the command fetches from origin and moves the branch it is on to origin's, as a fresh clone " +
 			"leaves it. The step must switch to the job's branch itself.\n\n" +
-			"An eval job is the only job that starts from a fixed commit ($JIDOKA_BASE_SHA). It gets a clone that ends at " +
-			"that commit. The branch it is on, origin's, origin/HEAD and $JIDOKA_BASE_BRANCH on origin point at that commit. " +
+			"An eval job is the only job that starts from a fixed commit ($TSUNE_BASE_SHA). It gets a clone that ends at " +
+			"that commit. The branch it is on, origin's, origin/HEAD and $TSUNE_BASE_BRANCH on origin point at that commit. " +
 			"The job's own branch on origin stays. No other branch, tag, reflog or object is left, so its agent cannot find " +
 			"what the job it replays changed.\n\n" +
-			"When the project has a home repository, $JIDOKA_HOME_REPO, the command clones it too, to $JIDOKA_HOME_REPO_DIR, " +
-			"outside the workspace. It clones the one commit $JIDOKA_HOME_REPO_SHA, without its history. Where the forge can " +
+			"When the project has a home repository, $TSUNE_HOME_REPO, the command clones it too, to $TSUNE_HOME_REPO_DIR, " +
+			"outside the workspace. It clones the one commit $TSUNE_HOME_REPO_SHA, without its history. Where the forge can " +
 			"narrow a token, the token for the home repository only reads.\n\n" +
-			"A run in a home repository may read the projects that name it, $JIDOKA_READ_REPOS. Plain jidoka checkout clones " +
+			"A run in a home repository may read the projects that name it, $TSUNE_READ_REPOS. Plain tsune checkout clones " +
 			"none of them. With --read and the names of some, the command clones those and nothing else. It clones each under " +
-			"$JIDOKA_DIR at the tip of its default branch without history, and prints the path of each. It does not clone one " +
+			"$TSUNE_DIR at the tip of its default branch without history, and prints the path of each. It does not clone one " +
 			"that is there already again. It refuses a repository that the run may not read, with the names of those it may.\n\n" +
 			"With --read --all the command clones every one, several at a time. One that fails does not stop the others. The " +
-			"command prints the missing ones, and jidoka agent tells its agent of them. The command fails only when it could " +
+			"command prints the missing ones, and tsune agent tells its agent of them. The command fails only when it could " +
 			"clone none, or when there are more than --max.\n\n" +
 			"A linked job of work planned in a home repository reads the home's other projects the same way. It knows the " +
-			"other linked jobs of that work, $JIDOKA_SIBLINGS. With --read <repository> --branch <branch> the command clones " +
+			"other linked jobs of that work, $TSUNE_SIBLINGS. With --read <repository> --branch <branch> the command clones " +
 			"the branch of one of them whose pull request is open, which holds the work that is not merged yet. It clones the " +
-			"branch under $JIDOKA_DIR without history, and prints its path and then the commit it is at. It refuses any other " +
+			"branch under $TSUNE_DIR without history, and prints its path and then the commit it is at. It refuses any other " +
 			"branch. It does not clone one that is there already again.",
 		Args: func(command *cobra.Command, args []string) error {
 			switch {
 			case !read && (all || len(args) > 0 || command.Flags().Changed("max") || command.Flags().Changed("branch")):
-				return errors.New("jidoka checkout takes repositories, --all, --max and --branch only with --read")
+				return errors.New("tsune checkout takes repositories, --all, --max and --branch only with --read")
 			case read && all == (len(args) > 0):
-				return errors.New("jidoka checkout --read takes the repositories to clone, or --all")
+				return errors.New("tsune checkout --read takes the repositories to clone, or --all")
 			case command.Flags().Changed("branch") && len(args) != 1:
-				return errors.New("jidoka checkout --read --branch takes one repository")
+				return errors.New("tsune checkout --read --branch takes one repository")
 			case command.Flags().Changed("branch") && branch == "":
-				return errors.New("jidoka checkout --read --branch takes the branch to clone")
+				return errors.New("tsune checkout --read --branch takes the branch to clone")
 			case limit < 1:
 				return errors.New("--max is at least 1")
 			}
@@ -325,24 +325,24 @@ func newPRCommand(options *commandOptions) *cobra.Command {
 	open := &cobra.Command{
 		Use:   "open",
 		Short: "Open or update the pull request for the current branch and print its URL",
-		Long: "Open a ready-for-review pull request from the current branch into $JIDOKA_BASE_BRANCH, or into the " +
+		Long: "Open a ready-for-review pull request from the current branch into $TSUNE_BASE_BRANCH, or into the " +
 			"repository's default branch when that is empty. Then print its URL. When the branch already has an open pull " +
 			"request into that base, the command updates its title and body instead. So a second run never opens a second one. " +
 			"The command leaves a pull request from the same branch into another base as it is. Only the pull request in " +
-			"$JIDOKA_PR, which the job recorded, is the job's whatever its base is now, and the command sets its base again.\n\n" +
-			"When the agent wrote $JIDOKA_DIR/route.json, the body ends with that route: the playbook that the agent followed, " +
+			"$TSUNE_PR, which the job recorded, is the job's whatever its base is now, and the command sets its base again.\n\n" +
+			"When the agent wrote $TSUNE_DIR/route.json, the body ends with that route: the playbook that the agent followed, " +
 			"why, the principles that changed a decision and the checks it ran. When the route lists screens, the command first " +
-			"force-pushes their screenshots in $JIDOKA_DIR/" + contract.ScreenshotsDir + "/ to the ref " + ship.ScreenshotsRef("$JIDOKA_JOB_ID") +
+			"force-pushes their screenshots in $TSUNE_DIR/" + contract.ScreenshotsDir + "/ to the ref " + ship.ScreenshotsRef("$TSUNE_JOB_ID") +
 			". A Screenshots section before the route then shows each screen in light and dark, before and after.\n\n" +
-			"When $JIDOKA_ISSUE names the job's issue and the body does not close it yet, a line before them links it. The " +
+			"When $TSUNE_ISSUE names the job's issue and the body does not close it yet, a line before them links it. The " +
 			"line is Closes #12, or Fixes ENG-123 for a tracker's issue, so the issue closes when the pull request merges. " +
 			"Into a base that is not the default branch, the forge ignores a closing keyword. So an issue on the forge gets " +
-			"Part of #12 instead. When $JIDOKA_PART_OF names the issue that the job's work is one part of, the line is Part of " +
+			"Part of #12 instead. When $TSUNE_PART_OF names the issue that the job's work is one part of, the line is Part of " +
 			"acme/home#12. A closing keyword that the body puts before that issue becomes Part of too, so no single part closes it.\n\n" +
-			"A line then names the job, and links it when $JIDOKA_JOB_URL is set. When $JIDOKA_STARTED_BY names who started " +
+			"A line then names the job, and links it when $TSUNE_JOB_URL is set. When $TSUNE_STARTED_BY names who started " +
 			"the job, the line says so too, and the command assigns a pull request that it opens to them. When " +
-			"$JIDOKA_PARENT_JOB_URL links the job that started a linked job, the body's last line links it.\n\n" +
-			"An eval job is the only job that starts from a fixed commit ($JIDOKA_BASE_SHA). It gets no screenshots, " +
+			"$TSUNE_PARENT_JOB_URL links the job that started a linked job, the body's last line links it.\n\n" +
+			"An eval job is the only job that starts from a fixed commit ($TSUNE_BASE_SHA). It gets no screenshots, " +
 			"no route and no line that names the job, so a review or a merge gate that reads its pull request cannot tell " +
 			"which factory made the change.",
 		Args: cobra.NoArgs,

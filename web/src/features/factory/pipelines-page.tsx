@@ -6,8 +6,8 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UnlitLamp } from "@/components/ui/step-lamp";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
-import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { PipelineService, type Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
+import { UserRole } from "@/gen/tsune/v1/identity_pb";
+import { PipelineService, type Pipeline } from "@/gen/tsune/v1/pipelines_pb";
 import { cn, focusRing } from "@/components/class-names";
 import { errorText, useRetry } from "@/api/query";
 import { pipelineHref } from "@/routes";
@@ -68,7 +68,7 @@ function PipelinesSkeleton() {
 
 function NoPipelines() {
   return <EmptyState title="No pipelines yet">
-    <p>A pipeline is a YAML file that lists a job’s steps. Add one under <Code>factory/pipelines/</Code>, then run <Code>jidoka reload</Code>.</p>
+    <p>A pipeline is a YAML file that lists a job’s steps. Add one under <Code>factory/pipelines/</Code>, then run <Code>tsune reload</Code>.</p>
   </EmptyState>;
 }
 
@@ -83,7 +83,7 @@ export function PipelinesPage({ role = UserRole.ADMIN }: { role?: UserRole }) {
   return <FactoryPage
     page="pipelines"
     title="Pipelines"
-    sub={<p>The steps a job runs, from <Code>factory/pipelines/</Code>. To change one, edit its file in git and run <Code>jidoka reload</Code>. Figures cover the last {factoryDays} days.</p>}
+    sub={<p>The steps a job runs, from <Code>factory/pipelines/</Code>. To change one, edit its file in git and run <Code>tsune reload</Code>. Figures cover the last {factoryDays} days.</p>}
   >
     <FactoryChanges role={role} />
     {updates.length > 0 && <FactoryNotice updates={updates} />}

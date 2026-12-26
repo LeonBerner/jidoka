@@ -8,10 +8,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 )
 
 func TestEachRoleServesItsOwnRoutes(t *testing.T) {
@@ -24,8 +24,8 @@ func TestEachRoleServesItsOwnRoutes(t *testing.T) {
 		controlplane.RoleScheduler: {health: true},
 	} {
 		p := all.As(t, role)
-		_, listErr := planetest.Call(t, p.Operator.Jobs.ListJobs, &jidokav1.ListJobsRequest{})
-		stream, err := p.Operator.Jobs.WatchJobs(t.Context(), connect.NewRequest(&jidokav1.WatchJobsRequest{}))
+		_, listErr := planetest.Call(t, p.Operator.Jobs.ListJobs, &tsunev1.ListJobsRequest{})
+		stream, err := p.Operator.Jobs.WatchJobs(t.Context(), connect.NewRequest(&tsunev1.WatchJobsRequest{}))
 		if err != nil {
 			t.Fatal(err)
 		}

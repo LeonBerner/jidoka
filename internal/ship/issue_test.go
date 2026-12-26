@@ -58,7 +58,7 @@ func TestAPullRequestThatIsPartOfAnIssueNeverClosesIt(t *testing.T) {
 }
 
 func TestALinkedJobsPullRequestLinksTheJobThatStartedIt(t *testing.T) {
-	link := "https://jidoka.example.com/#/jobs/j_0123456789abcdef"
+	link := "https://tsune.example.com/#/jobs/j_0123456789abcdef"
 	want := "Body\n\nLinked job of [j_0123456789abcdef](" + link + "), which lists every pull request of this work.\n"
 	if got := AddParentJob("Body\n", "j_0123456789abcdef", link); got != want {
 		t.Fatalf("body = %q, want %q", got, want)

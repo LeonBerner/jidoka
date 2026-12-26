@@ -1,5 +1,5 @@
-import { AuthMethod, UserRole, type ForgeAccount, type GetMeResponse, type Profile } from "@/gen/jidoka/v1/identity_pb";
-import type { Invite, Member } from "@/gen/jidoka/v1/team_pb";
+import { AuthMethod, UserRole, type ForgeAccount, type GetMeResponse, type Profile } from "@/gen/tsune/v1/identity_pb";
+import type { Invite, Member } from "@/gen/tsune/v1/team_pb";
 
 export const roles: [UserRole, string][] = [
   [UserRole.ADMIN, "Admin"],
@@ -31,7 +31,7 @@ export function signedInToken(me: GetMeResponse | undefined): string {
 
 export function accountLine(me: GetMeResponse | undefined): string {
   const user = signedInProfile(me);
-  if (user && me?.authMethod === AuthMethod.PROXY) return `Signed in as @${user.githubLogin} by the proxy in front of Jidoka, where you sign out`;
+  if (user && me?.authMethod === AuthMethod.PROXY) return `Signed in as @${user.githubLogin} by the proxy in front of Tsune, where you sign out`;
   if (user) return `Signed in with GitHub as @${user.githubLogin}`;
   const token = signedInToken(me);
   return token ? `Signed in with the ${token} token` : "";

@@ -11,7 +11,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/tsune/internal/database"
 )
 
 var ErrNotFound = errors.New("not found")

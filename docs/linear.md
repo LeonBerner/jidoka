@@ -1,7 +1,7 @@
 # Start jobs from Linear
 
-Jidoka can start a job from a Linear issue. Jidoka is a user in Linear. An allowed person
-delegates an issue to the Jidoka app. Jidoka then starts a job in the repository that the issue's
+Tsune can start a job from a Linear issue. Tsune is a user in Linear. An allowed person
+delegates an issue to the Tsune app. Tsune then starts a job in the repository that the issue's
 project or team maps to. Linear records the app as the issue's delegate, and keeps the person as its
 assignee. An issue assigned to the app directly starts a job too.
 
@@ -12,9 +12,9 @@ each issue, replies, a pipeline for each issue, and polling.
 
 Setup takes about ten minutes. You must be a Linear workspace admin. You must also be able to set
 environment variables where the control plane runs, for the first credentials. Later changes to the
-`linear` section of `config.yaml` apply with `jidoka reload`.
+`linear` section of `config.yaml` apply with `tsune reload`.
 
-Jidoka signs in to Linear as its own app, with the app's client ID and secret. Nobody has to renew a
+Tsune signs in to Linear as its own app, with the app's client ID and secret. Nobody has to renew a
 token by hand ([Linear's tokens](#linears-tokens)).
 
 ### Make the Linear app
@@ -26,23 +26,23 @@ token by hand ([Linear's tokens](#linears-tokens)).
 
 | Field | Value |
 | --- | --- |
-| Application name | `Jidoka`. People see this name when they assign it an issue |
+| Application name | `Tsune`. People see this name when they assign it an issue |
 | Developer name | Your name or your team's |
-| Developer URL | Any page about your Jidoka, such as your repository's URL |
-| Redirect URIs | Leave blank. Jidoka does not use the OAuth redirect flow |
+| Developer URL | Any page about your Tsune, such as your repository's URL |
+| Redirect URIs | Leave blank. Tsune does not use the OAuth redirect flow |
 | Public | Off. Only your workspace uses the app |
-| Client credentials | On. This is how Jidoka gets its own tokens |
-| Webhooks | Off. Jidoka polls Linear, so nothing calls it from outside |
+| Client credentials | On. This is how Tsune gets its own tokens |
+| Webhooks | Off. Tsune polls Linear, so nothing calls it from outside |
 
 ### Give the control plane the client ID and secret
 
-Treat the secret like a password. Anyone with it can act as Jidoka in your Linear workspace.
+Treat the secret like a password. Anyone with it can act as Tsune in your Linear workspace.
 `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET` never go in `config.yaml`, which can live in git.
 Startup fails if you put them there.
 
 On a VM, do this step:
 
-1. Add the two variables to `/etc/jidoka/control-plane.env`, next to `GH_TOKEN`. The systemd unit
+1. Add the two variables to `/etc/tsune/control-plane.env`, next to `GH_TOKEN`. The systemd unit
    reads that file ([VM deployment](vm-deployment.md)).
 
    ```sh
@@ -52,20 +52,20 @@ On a VM, do this step:
 
 On your own machine, do these steps instead:
 
-1. In the directory that you run `jidoka start` from, add `.env` to `.gitignore`, before you write
+1. In the directory that you run `tsune start` from, add `.env` to `.gitignore`, before you write
    the secret.
 2. Put the same two lines in a `.env` file in that directory.
-3. Load `.env` into the shell, and start Jidoka. Jidoka does not read `.env` itself.
+3. Load `.env` into the shell, and start Tsune. Tsune does not read `.env` itself.
 
    ```sh
    echo .env >> .gitignore
    set -a; . ./.env; set +a
-   jidoka start
+   tsune start
    ```
 
 ### Find the user IDs
 
-Jidoka needs two kinds of Linear user ID: the app's own ID, and the IDs of the people who may send it
+Tsune needs two kinds of Linear user ID: the app's own ID, and the IDs of the people who may send it
 work.
 
 Getting a token this way revokes the app's previous token. A control plane that already runs with
@@ -94,7 +94,7 @@ and secret keeps taking the token from the first. Give each control plane its ow
      -d '{"query": "{ users { nodes { id name email } } }"}'
    ```
 
-3. Write down the `id` of each person who may send Jidoka work. These go in `allowed_users`.
+3. Write down the `id` of each person who may send Tsune work. These go in `allowed_users`.
 
 ### Add the `linear` section
 
@@ -108,7 +108,7 @@ and secret keeps taking the token from the first. Give each control plane its ow
      allowed_users:
        - <your Linear user ID>
      projects:
-       Jidoka: owner/jidoka
+       Tsune: owner/tsune
        Airtime: owner/airtime
      teams:
        ENG: owner/name
@@ -117,12 +117,12 @@ and secret keeps taking the token from the first. Give each control plane its ow
 ### Check that it works
 
 1. If you added or changed `LINEAR_CLIENT_ID` and `LINEAR_CLIENT_SECRET`, restart the control plane,
-   so that it reads them. Otherwise run `jidoka reload`.
+   so that it reads them. Otherwise run `tsune reload`.
 2. Open **Settings → Integrations → Linear** in the web app. It must say **On**, and list your teams.
 3. In Linear, make a small test issue in a connected team. Give it a title such as "Add a sentence
    to the README saying hello".
-4. Delegate or assign the issue to Jidoka. Within a minute, the issue moves to **In Progress**, and
-   Jidoka comments that it works on it.
+4. Delegate or assign the issue to Tsune. Within a minute, the issue moves to **In Progress**, and
+   Tsune comments that it works on it.
 5. Open the web app's Jobs page. The job shows there.
 
 If nothing happens, read the control plane's log:
@@ -134,7 +134,7 @@ If nothing happens, read the control plane's log:
 
 ## Use a fixed token instead
 
-`LINEAR_API_TOKEN` works in place of the client ID and secret. Jidoka uses the token as it is and
+`LINEAR_API_TOKEN` works in place of the client ID and secret. Tsune uses the token as it is and
 cannot renew it. When the token expires, polling stops until you set a new one. If both are set, the
 client ID and secret win.
 
@@ -145,12 +145,12 @@ client ID and secret win.
 ## Settings
 
 The `linear` section is off unless `linear.projects` or `linear.teams` is set. Once the credentials
-are loaded, `jidoka reload` applies changes to every key with no restart.
+are loaded, `tsune reload` applies changes to every key with no restart.
 
 | Key | Meaning |
 | --- | --- |
-| `app_user_id` | The Jidoka app's Linear user. An issue delegated or assigned to it starts a job |
-| `allowed_users` | The Linear user IDs who may start jobs. Jidoka ignores a delegation or an assignment by anyone else |
+| `app_user_id` | The Tsune app's Linear user. An issue delegated or assigned to it starts a job |
+| `allowed_users` | The Linear user IDs who may start jobs. Tsune ignores a delegation or an assignment by anyone else |
 | `pipeline` | The default pipeline for Linear jobs. Defaults to `server.default_pipeline`. It cannot declare required [pipeline inputs](pipelines.md#pipeline-inputs), which are inputs with no `default:`. A `pipeline:<name>` label [overrides it](trackers.md#choose-a-pipeline-per-issue) for one issue |
 | `projects` | A Linear project, by name or ID, to a repository. Names match in any case. Each repository must be in `github.repositories` or on **Settings → Projects** |
 | `teams` | A Linear team key to a repository, for issues whose project is not in `projects`. Each repository must be in `github.repositories` or on **Settings → Projects** |
@@ -167,45 +167,45 @@ Startup stops in each of these cases:
 
 ## Which repository a job runs in
 
-Jidoka takes the first rule that matches the issue:
+Tsune takes the first rule that matches the issue:
 
 | Order | Rule |
 | --- | --- |
 | First | The issue's project, if `projects` names it by ID or by name |
 | Second | The issue's team, if `teams` names it |
-| Last | No job starts. Jidoka logs why, and comments on the issue that its project and team map to no repository |
+| Last | No job starts. Tsune logs why, and comments on the issue that its project and team map to no repository |
 
-Jidoka posts that comment once each time that the issue is handed to it, not at every edit.
+Tsune posts that comment once each time that the issue is handed to it, not at every edit.
 
 ## How it works
 
 ### Linear's tokens
 
-Jidoka gets an access token with the client ID and secret when it starts. Linear's tokens last 30
-days. Jidoka keeps the token in memory, and writes nothing to disk. It gets a new token an hour
+Tsune gets an access token with the client ID and secret when it starts. Linear's tokens last 30
+days. Tsune keeps the token in memory, and writes nothing to disk. It gets a new token an hour
 before the old one expires, and each time that it restarts. If Linear refuses a token before then,
-with a 401, Jidoka gets a new one once and sends the request again.
+with a 401, Tsune gets a new one once and sends the request again.
 
 ### Who handed over the issue
 
-Jidoka reads who delegated or assigned the issue from the issue's history. It ignores, and logs, a
+Tsune reads who delegated or assigned the issue from the issue's history. It ignores, and logs, a
 handover by anyone outside `allowed_users` or by someone it cannot find. A delegation that an
 integration or a Linear automation made names no person, so it starts nothing. Delegate the issue
 yourself.
 
-### What Jidoka does in Linear
+### What Tsune does in Linear
 
 - **Pickup.** The issue moves to **In Progress**, or to the team's first started state if it has no
-  state of that name. Jidoka comments that it works on the issue. An issue in a started state
+  state of that name. Tsune comments that it works on the issue. An issue in a started state
   already stays where it is, such as **In Review** when a reply runs the job again. The app is
-  already the issue's delegate or assignee, which is how Linear shows that the issue is Jidoka's.
+  already the issue's delegate or assignee, which is how Linear shows that the issue is Tsune's.
 - **Pull request.** The issue moves to the team's started state named **In Review**, if it has one,
-  and Jidoka comments the pull request's link on it. A team with no such state keeps the issue
-  where it is. `jidoka pr open` ends the pull request's body with `Fixes ENG-123`. Where the
+  and Tsune comments the pull request's link on it. A team with no such state keeps the issue
+  where it is. `tsune pr open` ends the pull request's body with `Fixes ENG-123`. Where the
   repository is connected to Linear's GitHub integration, the issue links the pull request and
   moves on merge.
 - **Merge.** The issue moves to **Done**, or to the team's first completed state.
-- **Closed.** When the pull request closes without a merge, Jidoka comments on the issue and leaves
+- **Closed.** When the pull request closes without a merge, Tsune comments on the issue and leaves
   its state alone.
 - **No pull request.** The job can end with nothing to change, such as for an issue that is missing
   what the agent needs. The issue moves back to **Todo**, with the job's result as a comment. The
@@ -213,7 +213,7 @@ yourself.
   what it needs, and does not guess.
 - **Failure.** The issue moves back to **Todo**, or to the team's first unstarted state, with a
   comment that gives the reason.
-- **Cancel.** Jidoka cancels the job at the next poll if someone removes Jidoka as the issue's
+- **Cancel.** Tsune cancels the job at the next poll if someone removes Tsune as the issue's
   delegate when it is not the assignee either. It also cancels the job when someone moves the issue
   out of every started state. A move to another started state, such as **In Review**, does not
   cancel. This holds whether the job runs or waits at a gate.

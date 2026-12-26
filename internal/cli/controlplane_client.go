@@ -14,15 +14,15 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 // The variables of an operator's command that name a control plane and hold its
 // token.
 const (
-	urlEnv   = "JIDOKA_URL"
-	tokenEnv = "JIDOKA_TOKEN"
+	urlEnv   = "TSUNE_URL"
+	tokenEnv = "TSUNE_TOKEN"
 )
 
 var operatorCallTimeout = 30 * time.Second
@@ -95,7 +95,7 @@ func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, fla
 		return plane, nil
 	}
 	if !isLoopbackHost(parsed.Hostname()) {
-		return controlPlane{}, fmt.Errorf("the control plane at %s is not on this machine; pass --url and --token (or set JIDOKA_URL and JIDOKA_TOKEN) to reach it", plane.url)
+		return controlPlane{}, fmt.Errorf("the control plane at %s is not on this machine; pass --url and --token (or set TSUNE_URL and TSUNE_TOKEN) to reach it", plane.url)
 	}
 	db, err := database.Open(dbPath)
 	if err != nil {

@@ -1,5 +1,5 @@
 import { cn, focusRing } from "@/components/class-names";
-import type { Automation } from "@/gen/jidoka/v1/automations_pb";
+import type { Automation } from "@/gen/tsune/v1/automations_pb";
 import { timestampISO } from "@/shared/timestamp";
 import { relativeTime } from "@/shared/relative-time";
 import { jobState } from "@/shared/jobs";

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/platform/mask"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/platform/mask"
 )
 
 const (
@@ -45,20 +45,20 @@ const (
 )
 
 // Command is the command that a comment with that body gives. The command is
-// the first line: /jidoka fix, with or without a note, /jidoka stop or /jidoka
+// the first line: /tsune fix, with or without a note, /tsune stop or /tsune
 // retry. A quoted line or one in a code fence is not the first line, so it
 // gives none.
 func Command(body string) (Act, bool) {
 	line, _, _ := strings.Cut(strings.TrimLeft(body, "\r\n"), "\n")
 	words := strings.Fields(line)
-	if !strings.HasPrefix(line, "/jidoka") || len(words) < 2 || words[0] != "/jidoka" {
+	if !strings.HasPrefix(line, "/tsune") || len(words) < 2 || words[0] != "/tsune" {
 		return "", false
 	}
 	switch act := Act(words[1]); act {
 	case ActFix:
 		return act, true
 	case ActStop, ActRetry:
-		// More words make it a sentence, such as "/jidoka stop using tabs".
+		// More words make it a sentence, such as "/tsune stop using tabs".
 		return act, len(words) == 2
 	}
 	return "", false
@@ -71,7 +71,7 @@ func (c Comment) Command() (Act, bool) {
 	return Command(c.Body)
 }
 
-// counts reports whether a comment is read at all. Jidoka's own never is,
+// counts reports whether a comment is read at all. Tsune's own never is,
 // whichever account posted it, and neither is a bot's small talk.
 func (c Comment) counts() bool {
 	return c.Writer.By != "" && !forge.Marked(c.Body) && !(c.Writer.Bot && c.Kind == forge.CommentConversation)

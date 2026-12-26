@@ -51,7 +51,7 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   // The whole value, up to the next line, so an origin that only starts like this one does not pass.
   const controlPlane = `control_plane: ${window.location.origin}\ntoken_file:`;
   expect(panel.textContent).toContain(controlPlane);
-  expect(panel.textContent).toMatch(/jidoka runner start/);
+  expect(panel.textContent).toMatch(/tsune runner start/);
 
   const copyYamlBtn = query('button[aria-label="Copy runner.yaml"]', panel);
   const copyStartBtn = query('button[aria-label="Copy start command"]', panel);
@@ -61,7 +61,7 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   await click(copyStartBtn);
   expect(copied.length).toBe(2);
   expect(copied[0]).toContain(controlPlane);
-  expect(copied[1]).toBe("jidoka runner start");
+  expect(copied[1]).toBe("tsune runner start");
   expect(copyYamlBtn.getAttribute("aria-label")).toBe("Copied");
   expect(copyStartBtn.getAttribute("aria-label")).toBe("Copied");
 

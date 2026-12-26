@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 func TestCheckRunsOneStepThatReachesTheRepository(t *testing.T) {
@@ -31,7 +31,7 @@ func TestCheckRunsOneStepThatReachesTheRepository(t *testing.T) {
 		t.Fatalf("requests = %+v", requests)
 	}
 	request := requests[0]
-	if !runnerv1.ValidRunID(request.RunID) || request.Repository != "owner/repo" || request.Vars["repo"] != "owner/repo" || !strings.HasPrefix(request.Branch, "jidoka/check-") {
+	if !runnerv1.ValidRunID(request.RunID) || request.Repository != "owner/repo" || request.Vars["repo"] != "owner/repo" || !strings.HasPrefix(request.Branch, "tsune/check-") {
 		t.Fatalf("request = %+v", request)
 	}
 	if len(request.Steps) != 1 || request.Steps[0].Run != "git ls-remote 'https://github.com/owner/repo.git' HEAD > /dev/null" {

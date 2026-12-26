@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
 )
 
 // Storage carries out each Effect in the transaction that saves the job.

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 type State string
@@ -34,7 +34,7 @@ func (s State) InTurn() bool { return s == Working || s == Waiting }
 type MergedBy string
 
 const (
-	MergedByJidoka MergedBy = "jidoka"
+	MergedByTsune  MergedBy = "tsune"
 	MergedByPerson MergedBy = "person"
 )
 
@@ -110,13 +110,13 @@ type Job struct {
 	// Automation says the job came from a schedule, so it never waits for a person.
 	Automation bool `json:"-"`
 	// Eval says the job replays another job with a candidate factory. So it
-	// reaches nothing outside Jidoka, and the engine never merges it.
+	// reaches nothing outside Tsune, and the engine never merges it.
 	Eval bool `json:"-"`
 	// A job with no TraceID is never traced (ADR 0011).
 	TraceID string `json:"-"`
 	// ActsFor is who the job acts for: who started it, or who last ran it
 	// again. The forge says what they may do, when a run starts and again
-	// before Jidoka pushes or merges.
+	// before Tsune pushes or merges.
 	ActsFor ActsFor `json:"-"`
 
 	PRNumber int `json:"pr_number,omitempty"`
@@ -177,7 +177,7 @@ type Job struct {
 	// checks passed and that job did not merge yet. Only a job in review that
 	// waits to merge has it, so the wait holds no runner.
 	AwaitsMerge string `json:"-"`
-	// SentMerge is a merge that a person sent from Jidoka, until Jidoka knows
+	// SentMerge is a merge that a person sent from Tsune, until Tsune knows
 	// it landed. The forge can merge and lose its answer, so the merge still
 	// counts as theirs. Only a job in review or done keeps it.
 	SentMerge *SentMerge `json:"-"`

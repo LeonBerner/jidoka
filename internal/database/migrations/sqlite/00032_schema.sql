@@ -17,7 +17,7 @@
 -- waiting at a gate, and 0 otherwise.
 -- replied is 1 from when a person replies to the job until a run that reads the reply starts,
 -- or the job's turn ends, and 0 otherwise.
--- merged_by is who merged the job's pull request: jidoka for Jidoka's own merge, person for a
+-- merged_by is who merged the job's pull request: tsune for Tsune's own merge, person for a
 -- person merging from the web app, and empty for any other merge, such as one on the forge.
 -- merged_by_user is the ID of the team member who merged it when merged_by is person: the one
 -- signed in, or the owner of the token used. It is empty for a token that acts for no one.
@@ -124,7 +124,7 @@ CREATE INDEX job_entries_job ON job_entries(job_id, id);
 -- changes, so a restart of the control plane neither resets nor loses it.
 -- route is the route.json the run's agent left, as the runner reported it when the run ended:
 -- JSON of runnerv1.Route, or NULL when the run left none.
--- holdout is the holdout.json jidoka holdout left, as the runner reported it when the run ended:
+-- holdout is the holdout.json tsune holdout left, as the runner reported it when the run ended:
 -- JSON of runnerv1.Holdout. Only an eval job's merge gate run keeps one; any other run has NULL.
 CREATE TABLE runs (
   id TEXT PRIMARY KEY,
@@ -280,11 +280,11 @@ CREATE TABLE leader_leases (
   lease_expires_at TEXT NOT NULL);
 
 -- expires_at is when the token stops working. A token a command makes for itself, such as
--- jidoka reload, ends on its own even if the command never deletes it. NULL means the token
+-- tsune reload, ends on its own even if the command never deletes it. NULL means the token
 -- lasts until revoked.
 -- created_by is the user the token belongs to: the person who was shown its secret, or the
 -- owner of the token they used to make it. Disabling that user revokes it. NULL is a token made
--- on the host, such as with jidoka token create.
+-- on the host, such as with tsune token create.
 CREATE TABLE tokens (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -385,7 +385,7 @@ CREATE TABLE job_events (
 -- whole log.
 CREATE INDEX job_events_with_snapshot ON job_events(at) WHERE job <> '';
 
--- The outbox: one row for every message Jidoka sends outside itself, written in the
+-- The outbox: one row for every message Tsune sends outside itself, written in the
 -- transaction of the event that causes it. One worker delivers the rows. key is the
 -- same on every write of the same effect, so a retried transaction adds no second row.
 -- payload is JSON text whose shape belongs to the kind. A row ends when delivered_at

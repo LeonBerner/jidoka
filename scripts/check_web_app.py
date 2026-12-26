@@ -1,6 +1,6 @@
-"""Checks that a jidoka binary serves the real web app, and not the page that says how to build it.
+"""Checks that a tsune binary serves the real web app, and not the page that says how to build it.
 
-    python3 scripts/check_web_app.py bin/jidoka
+    python3 scripts/check_web_app.py bin/tsune
 
 It starts a control plane in a new folder, loads the page, and loads each script and style that the page
 names. The binary must run on this machine.
@@ -75,7 +75,7 @@ def check(binary):
 
 def main():
     if len(sys.argv) != 2:
-        raise SystemExit("usage: check_web_app.py <jidoka binary>")
+        raise SystemExit("usage: check_web_app.py <tsune binary>")
     binary = str(pathlib.Path(sys.argv[1]).resolve())
     if problem := check(binary):
         raise SystemExit(f"{binary}: {problem}")

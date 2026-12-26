@@ -106,7 +106,7 @@ func TestAnAccountWithNoIDHasNoPermission(t *testing.T) {
 	}
 }
 
-func TestAPermissionJidokaDoesNotKnowIsAnError(t *testing.T) {
+func TestAPermissionTsuneDoesNotKnowIsAnError(t *testing.T) {
 	f := newPermissionForge()
 	f.may = "maintain"
 	if got, err := f.permissions(time.Minute).Of(t.Context(), permissionRepo, alice); err == nil || got != "" {

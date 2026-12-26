@@ -1,4 +1,4 @@
-import type { Run } from "@/gen/jidoka/v1/jobs_pb";
+import type { Run } from "@/gen/tsune/v1/jobs_pb";
 import { timestampMillis } from "@/shared/timestamp";
 import { formatTokens } from "@/shared/stats";
 import { formatDuration } from "@/shared/jobs";
@@ -54,4 +54,4 @@ export function noStepsNote(status: RunOutcome, loaded: boolean): string {
   return status === "running" ? "No step has started." : "No steps ran.";
 }
 
-export const contextTitle = "What Jidoka gives each agent before its task: its instructions with the factory’s rules and skills index, the router skill, and the repository’s CLAUDE.md and AGENTS.md. Estimated at 4 bytes a token.";
+export const contextTitle = "What Tsune gives each agent before its task: its instructions with the factory’s rules and skills index, the router skill, and the repository’s CLAUDE.md and AGENTS.md. Estimated at 4 bytes a token.";

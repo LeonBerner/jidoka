@@ -5,7 +5,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Panel } from "@/components/ui/panel";
-import type { Token } from "@/gen/jidoka/v1/tokens_pb";
+import type { Token } from "@/gen/tsune/v1/tokens_pb";
 import { tokenLine } from "./token-words";
 import { SettingsHead } from "../head";
 import { TableSkeleton } from "../table-skeleton";
@@ -71,7 +71,7 @@ export function TokensPage() {
       refreshing={tokens.refreshing}
       actions={loaded && !creating && <Button ref={newToken} variant="primary" onClick={open} disabled={Boolean(tokens.busy)}><Plus aria-hidden="true" />New token</Button>}
     />
-    <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">People, bots and runners sign in with tokens. Jidoka keeps only a token’s hash and its first few characters, so the full token shows once, when it is made.</p>
+    <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">People, bots and runners sign in with tokens. Tsune keeps only a token’s hash and its first few characters, so the full token shows once, when it is made.</p>
     {tokens.secret && <TokenSecret secret={tokens.secret} onDone={done} />}
     {tokens.actionError && <ErrorBanner message={tokens.actionError} />}
     {creating && <Panel title="New token">

@@ -1,7 +1,7 @@
 import { clone } from "@bufbuild/protobuf";
 import { createElement, useEffect } from "react";
 import { expect, test } from "vitest";
-import { HarnessSchema } from "@/gen/jidoka/v1/runners_pb";
+import { HarnessSchema } from "@/gen/tsune/v1/runners_pb";
 import { effortLevels, harnessLabel, harnessList, harnessOptions, modelPlaceholder, takesAdvisor, useLoadedHarnesses, type Harnesses } from "./harnesses";
 import { render } from "@/testing/dom";
 import { knownHarnesses } from "@/testing/fixtures";

@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/ship"
 )
 
 // A forge tells times to the second, so a change in the same second as the last
@@ -96,14 +96,14 @@ func (e *Engine) actOnComments(ctx context.Context, job record.Job, pr forge.PR)
 	event.Retry = policy
 	_, moved, err := e.Store.ActOnPRComments(ctx, job, event)
 	if errors.Is(err, jobs.ErrStillWorking) || errors.Is(err, jobs.ErrIssueTaken) {
-		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: comments wait: %v\n", job.ID, pr.Number, err)
+		fmt.Fprintf(e.Log, "tsune: job %s: pull request #%d: comments wait: %v\n", job.ID, pr.Number, err)
 		return true, nil
 	}
 	if err != nil {
 		return false, err
 	}
 	if moved {
-		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: %s asked to %s\n", job.ID, pr.Number, batch.By, batch.Act)
+		fmt.Fprintf(e.Log, "tsune: job %s: pull request #%d: %s asked to %s\n", job.ID, pr.Number, batch.By, batch.Act)
 	}
 	return true, nil
 }
@@ -125,7 +125,7 @@ func (e *Engine) unread(ctx context.Context, job record.Job, repo forge.RepoRef,
 		if !known {
 			var err error
 			if writer, err = e.Writer(ctx, repo, each.Account, job.ID, commands); err != nil {
-				return nil, fmt.Errorf("may %s give Jidoka work: %w", each.Account.Login, err)
+				return nil, fmt.Errorf("may %s give Tsune work: %w", each.Account.Login, err)
 			}
 			writers[from] = writer
 		}

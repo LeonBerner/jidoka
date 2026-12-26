@@ -75,7 +75,7 @@ func TestPatternsMatchAPackageOrEverythingBelowIt(t *testing.T) {
 		{"internal/forge/github/...", "internal/forge/github/internal/ghclient", true},
 		{"internal/forge/github/...", "internal/forge/githubx", false},
 		{"internal/...", "internal/cli", true},
-		{"internal/...", "cmd/jidoka", false},
+		{"internal/...", "cmd/tsune", false},
 	}
 	for _, c := range cases {
 		if got := matches(c.pattern, c.path); got != c.want {
@@ -86,7 +86,7 @@ func TestPatternsMatchAPackageOrEverythingBelowIt(t *testing.T) {
 
 func TestARuleCanExemptPackagesItsPatternCovers(t *testing.T) {
 	graph := map[string][]string{
-		"cmd/jidoka":       {"internal/cli"},
+		"cmd/tsune":        {"internal/cli"},
 		"internal/cli":     {"internal/cli/sub"},
 		"internal/cli/sub": nil,
 		"internal/engine":  {"internal/cli"},

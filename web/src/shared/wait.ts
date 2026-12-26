@@ -1,5 +1,5 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import type { QueueWait, WaitReason } from "@/gen/jidoka/v1/jobs_pb";
+import type { QueueWait, WaitReason } from "@/gen/tsune/v1/jobs_pb";
 import { timestampMillis } from "./timestamp";
 import { isolationNeed, labelList, runnerNeeds } from "./runner-needs";
 import { harnessList, type Harnesses } from "./harnesses";
@@ -50,7 +50,7 @@ function rowOf({ reason }: WaitReason, known: Harnesses, now: number): WaitRow |
     case "retryBackoff":
       return { kind: reason.case, says: `It retries at ${clockTime(reason.value.retryAt, now)}, once its backoff has passed`, fix: "", act: false };
     case "candidateUnread":
-      return { kind: reason.case, says: "Jidoka could not read this eval’s candidate factory yet", fix: "It reads it again when a runner asks for work", act: false };
+      return { kind: reason.case, says: "Tsune could not read this eval’s candidate factory yet", fix: "It reads it again when a runner asks for work", act: false };
     case "usageLimit":
       return { kind: reason.case, says: `Waits for ${usageLimitOf(reason.value.harness)} to reset at ${clockTime(reason.value.retryAt, now)}`, fix: "It resumes at the step that hit it, holding no runner meanwhile", act: false };
     default:

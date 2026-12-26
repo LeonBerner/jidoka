@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
-// pageSize is how many items Jidoka asks for in one page: Forgejo's default
+// pageSize is how many items Tsune asks for in one page: Forgejo's default
 // MAX_RESPONSE_ITEMS, the most one page holds unless a server sets it lower.
 const pageSize = 50
 
@@ -140,14 +140,14 @@ func classify(status int, answer []byte) error {
 }
 
 // list returns errLongList with the items it read.
-var errLongList = errors.New("the list is longer than Jidoka reads")
+var errLongList = errors.New("the list is longer than Tsune reads")
 
 // maxListPages bounds a list that has no bound of its own. A server that
 // ignores page sends the same page again, so every list needs a bound.
 const maxListPages = 20
 
 // list reads at most maxPages pages. A short page does not end the list, for
-// two reasons. A Forgejo may hold fewer items to a page than Jidoka asks for
+// two reasons. A Forgejo may hold fewer items to a page than Tsune asks for
 // (its MAX_RESPONSE_ITEMS). Forgejo v11 leaves entries out of a timeline page
 // after it cuts the page.
 func list[T any](ctx context.Context, c *client, path string, query url.Values, maxPages int, done func(T) bool) ([]T, error) {

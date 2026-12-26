@@ -39,14 +39,14 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await remove.focus();
       await page.keyboard.press("Enter");
       const question = page.getByRole("group", { name: "Remove acme/docs?" });
-      await expect(question).toContainText("Jidoka stops working on it");
+      await expect(question).toContainText("Tsune stops working on it");
       await expect(question.getByRole("button", { name: "Keep" })).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(question).toHaveCount(0);
       await expect(remove).toBeFocused();
 
       await remove.click();
-      const removed = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.SetupService/RemoveProject");
+      const removed = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/tsune.v1.SetupService/RemoveProject");
       await page.getByRole("group", { name: "Remove acme/docs?" }).getByRole("button", { name: "Remove repository" }).click();
       expect((await removed).postDataJSON()).toEqual({ repository: "acme/docs" });
     });
@@ -91,7 +91,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await expect(field).toHaveAccessibleDescription(/^Type it as owner\/name/);
       await expect(page.getByRole("button", { name: "Add repository" })).toBeDisabled();
       await field.fill("https://github.com/acme/billing");
-      const added = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.SetupService/AddProject");
+      const added = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/tsune.v1.SetupService/AddProject");
       await field.press("Enter");
       expect((await added).postDataJSON()).toEqual({ repository: "acme/billing" });
     });
@@ -101,7 +101,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       const field = page.getByRole("textbox", { name: "Cap for acme/docs" });
       await expect(field).toHaveValue("1");
       await expect(page.getByRole("button", { name: "Save cap for acme/docs" })).toBeDisabled();
-      const capSet = () => page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.SetupService/UpdateProject");
+      const capSet = () => page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/tsune.v1.SetupService/UpdateProject");
       await field.fill("3");
       let saved = capSet();
       await field.press("Enter");
@@ -120,7 +120,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await expect(toggle).not.toBeChecked();
       await toggle.focus();
       expect(await ring(toggle)).toBe("solid");
-      const saved = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.SetupService/UpdateProject");
+      const saved = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/tsune.v1.SetupService/UpdateProject");
       await page.keyboard.press("Space");
       expect((await saved).postDataJSON()).toEqual({ project: { repository: "acme/docs", autoMerge: true }, updateMask: "autoMerge" });
     });
@@ -140,22 +140,22 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await expect(role.locator("option:checked")).toHaveText("Member");
 
       await role.selectOption({ label: "Viewer" });
-      const changed = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.TeamService/UpdateMember");
+      const changed = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/tsune.v1.TeamService/UpdateMember");
       await page.getByRole("group", { name: "Change the role for jchen?" }).getByRole("button", { name: "Change role" }).click();
       expect((await changed).postDataJSON()).toEqual({ id: "usr_9e1d7c4b2a08", role: "USER_ROLE_VIEWER" });
     });
 
     test("an invite is made from the keyboard, and its one-time link shows once", async ({ page }) => {
       await open(page, "#/settings/team");
-      await page.route("**/api/jidoka.v1.TeamService/CreateInvite", route => route.fulfill({
-        json: { invite: { id: "inv_new", role: "USER_ROLE_MEMBER", githubLogin: "ana" }, inviteUrl: "https://jidoka.acme.dev/#/invite#minv_fixture" },
+      await page.route("**/api/tsune.v1.TeamService/CreateInvite", route => route.fulfill({
+        json: { invite: { id: "inv_new", role: "USER_ROLE_MEMBER", githubLogin: "ana" }, inviteUrl: "https://tsune.acme.dev/#/invite#minv_fixture" },
       }));
       const field = page.getByRole("textbox", { name: "GitHub username" });
       await field.fill("ana");
-      const made = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.TeamService/CreateInvite");
+      const made = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/tsune.v1.TeamService/CreateInvite");
       await field.press("Enter");
       expect((await made).postDataJSON()).toEqual({ role: "USER_ROLE_MEMBER", githubLogin: "ana" });
-      await expect(page.getByRole("textbox", { name: "Invite link" })).toHaveValue("https://jidoka.acme.dev/#/invite#minv_fixture");
+      await expect(page.getByRole("textbox", { name: "Invite link" })).toHaveValue("https://tsune.acme.dev/#/invite#minv_fixture");
       await expect(page.getByRole("heading", { name: "Invite link for @ana" })).toBeVisible();
     });
 
@@ -191,7 +191,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await open(page, "#/settings/tokens");
       const secret = `mch_7c2e${"f1x7ure0".repeat(7)}`;
       const created = { name: "mac-mini", role: "TOKEN_ROLE_RUNNER", prefix: "mch_7c2e", createdAt: "2026-06-01T12:00:00Z" };
-      await page.route("**/api/jidoka.v1.TokenService/CreateToken", route => route.fulfill({ json: { secret, token: created, tokens: [created] } }));
+      await page.route("**/api/tsune.v1.TokenService/CreateToken", route => route.fulfill({ json: { secret, token: created, tokens: [created] } }));
       const newToken = page.getByRole("button", { name: "New token" });
       await newToken.focus();
       expect(await ring(newToken)).toBe("solid");
@@ -207,7 +207,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await page.keyboard.press("Tab");
       await expect(page.getByRole("combobox", { name: "Kind" })).toBeFocused();
       await page.getByRole("combobox", { name: "Kind" }).selectOption("runner");
-      const made = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.TokenService/CreateToken");
+      const made = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/tsune.v1.TokenService/CreateToken");
       await name.press("Enter");
       expect((await made).postDataJSON()).toEqual({ name: "mac-mini", role: "TOKEN_ROLE_RUNNER" });
       const field = page.getByRole("textbox", { name: "Token for mac-mini" });

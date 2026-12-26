@@ -17,11 +17,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/egress"
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/sandbox"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/egress"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/sandbox"
 )
 
 var environmentAllowlist = []string{"PATH", "LANG", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "PLAYWRIGHT_BROWSERS_PATH"}
@@ -29,9 +29,9 @@ var environmentAllowlist = []string{"PATH", "LANG", "TMPDIR", "HTTP_PROXY", "HTT
 var loginAllowlist = []string{"USER", "LOGNAME"}
 
 type Local struct {
-	// Jidoka is the program steps run as jidoka. Empty is this process's
+	// Tsune is the program steps run as tsune. Empty is this process's
 	// own executable.
-	Jidoka      string
+	Tsune       string
 	config      Settings
 	getenv      func(string) string
 	shared      seat
@@ -227,7 +227,7 @@ func (l *Local) openCredentials(request runnerv1.RunRequest) (*runner.RunCredent
 }
 
 func (l *Local) workspaceOptions(request runnerv1.RunRequest, root string, credentials *runner.RunCredentials) (runner.WorkspaceOptions, error) {
-	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: credentials.Token, AgentToken: credentials.Agent, ReadTokens: credentials.Read, Access: &credentials.Access, Home: filepath.Join(root, "home"), Jidoka: l.Jidoka}
+	options := runner.WorkspaceOptions{Request: request, Root: root, GitHubToken: credentials.Token, AgentToken: credentials.Agent, ReadTokens: credentials.Read, Access: &credentials.Access, Home: filepath.Join(root, "home"), Tsune: l.Tsune}
 	options.Environment = slices.Concat(l.environment(environmentAllowlist), l.environment(l.config.Env), credentials.Environment)
 	options.SecretNames = l.config.Env
 	if !l.config.Login.Enabled {
@@ -339,7 +339,7 @@ func (l *Local) setup(ctx context.Context, held seat, owners *runner.OwnerRecord
 		Root:        root,
 		Environment: l.environment(environmentAllowlist),
 		Home:        filepath.Join(root, "home"),
-		Jidoka:      l.Jidoka,
+		Tsune:       l.Tsune,
 	})
 	if err != nil {
 		return runner.Ended(ctx, err)

@@ -9,48 +9,48 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
-func onDefault(prompt string) *jidokav1.AutomationSpec {
-	return &jidokav1.AutomationSpec{Repository: planetest.Repository, Pipeline: "default", Prompt: prompt}
+func onDefault(prompt string) *tsunev1.AutomationSpec {
+	return &tsunev1.AutomationSpec{Repository: planetest.Repository, Pipeline: "default", Prompt: prompt}
 }
 
-func automationsOf(t *testing.T, p *planetest.Plane) []*jidokav1.Automation {
+func automationsOf(t *testing.T, p *planetest.Plane) []*tsunev1.Automation {
 	t.Helper()
-	return planetest.Must(t, p.Operator.Automations.ListAutomations, &jidokav1.ListAutomationsRequest{}).Automations
+	return planetest.Must(t, p.Operator.Automations.ListAutomations, &tsunev1.ListAutomationsRequest{}).Automations
 }
 
-func createAutomation(t *testing.T, p *planetest.Plane, name string, spec *jidokav1.AutomationSpec) (*jidokav1.Automation, error) {
+func createAutomation(t *testing.T, p *planetest.Plane, name string, spec *tsunev1.AutomationSpec) (*tsunev1.Automation, error) {
 	t.Helper()
-	created, err := planetest.Call(t, p.Operator.Automations.CreateAutomation, &jidokav1.CreateAutomationRequest{Name: name, Spec: spec})
+	created, err := planetest.Call(t, p.Operator.Automations.CreateAutomation, &tsunev1.CreateAutomationRequest{Name: name, Spec: spec})
 	return created.GetAutomation(), err
 }
 
-func updateAutomation(t *testing.T, p *planetest.Plane, name string, spec *jidokav1.AutomationSpec) (*jidokav1.Automation, error) {
+func updateAutomation(t *testing.T, p *planetest.Plane, name string, spec *tsunev1.AutomationSpec) (*tsunev1.Automation, error) {
 	t.Helper()
-	updated, err := planetest.Call(t, p.Operator.Automations.UpdateAutomation, &jidokav1.UpdateAutomationRequest{Name: name, Spec: spec})
+	updated, err := planetest.Call(t, p.Operator.Automations.UpdateAutomation, &tsunev1.UpdateAutomationRequest{Name: name, Spec: spec})
 	return updated.GetAutomation(), err
 }
 
 func deleteAutomation(t *testing.T, p *planetest.Plane, name string) error {
 	t.Helper()
-	_, err := planetest.Call(t, p.Operator.Automations.DeleteAutomation, &jidokav1.DeleteAutomationRequest{Name: name})
+	_, err := planetest.Call(t, p.Operator.Automations.DeleteAutomation, &tsunev1.DeleteAutomationRequest{Name: name})
 	return err
 }
 
-func runAutomation(t *testing.T, p *planetest.Plane, request *jidokav1.RunAutomationRequest) (*jidokav1.RunAutomationResponse, error) {
+func runAutomation(t *testing.T, p *planetest.Plane, request *tsunev1.RunAutomationRequest) (*tsunev1.RunAutomationResponse, error) {
 	t.Helper()
 	return planetest.Call(t, p.Operator.Automations.RunAutomation, request)
 }
 
-func pipelinesOf(t *testing.T, p *planetest.Plane) *jidokav1.ListPipelinesResponse {
+func pipelinesOf(t *testing.T, p *planetest.Plane) *tsunev1.ListPipelinesResponse {
 	t.Helper()
-	return planetest.Must(t, p.Operator.Pipelines.ListPipelines, &jidokav1.ListPipelinesRequest{})
+	return planetest.Must(t, p.Operator.Pipelines.ListPipelines, &tsunev1.ListPipelinesRequest{})
 }
 
 func onSchedule(automation factory.Automation) *factory.Factory {
@@ -69,7 +69,7 @@ func startWithNightly(t *testing.T) (*planetest.Plane, *planetest.Runner) {
 func requestOf(t *testing.T, p *planetest.Plane, id string) string {
 	t.Helper()
 	for _, entry := range p.Job(t, id).History {
-		if entry.Kind == jidokav1.HistoryKind_HISTORY_KIND_REQUEST {
+		if entry.Kind == tsunev1.HistoryKind_HISTORY_KIND_REQUEST {
 			return entry.Body
 		}
 	}
@@ -86,7 +86,7 @@ func TestAutomationRoutes(t *testing.T) {
 		t.Fatalf("automation = %v", got)
 	}
 
-	first, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "nightly"})
+	first, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "nightly"})
 	if err != nil || !first.Created {
 		t.Fatalf("run: created = %v, err = %v", first.GetCreated(), err)
 	}
@@ -96,22 +96,22 @@ func TestAutomationRoutes(t *testing.T) {
 	if request := requestOf(t, p, first.Job.Id); request != "Do the nightly work" {
 		t.Fatalf("the job was asked %q", request)
 	}
-	again, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "nightly"})
+	again, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "nightly"})
 	if err != nil || again.Created || again.Job.Id != first.Job.Id {
 		t.Fatalf("second run = %v, err = %v", again, err)
 	}
-	if _, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "missing"}); planetest.CodeOf(err) != connect.CodeNotFound {
+	if _, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "missing"}); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing automation: err = %v", err)
 	}
 	runner.Complete(t, runner.Next(t).RunID, planetest.Succeeded("Checked 3 PRs"))
-	p.WaitForState(t, first.Job.Id, jidokav1.JobState_JOB_STATE_DONE)
+	p.WaitForState(t, first.Job.Id, tsunev1.JobState_JOB_STATE_DONE)
 	listed = automationsOf(t, p)
-	if len(listed) != 1 || listed[0].LastJob == nil || listed[0].LastJob.Job.Id != first.Job.Id || listed[0].LastJob.Job.State != jidokav1.JobState_JOB_STATE_DONE || listed[0].LastJob.Outcome != "Checked 3 PRs" {
+	if len(listed) != 1 || listed[0].LastJob == nil || listed[0].LastJob.Job.Id != first.Job.Id || listed[0].LastJob.Job.State != tsunev1.JobState_JOB_STATE_DONE || listed[0].LastJob.Outcome != "Checked 3 PRs" {
 		t.Fatalf("automations = %v", listed)
 	}
 
 	prompt := "  Focus only on flaky tests  "
-	edited, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "nightly", Prompt: &prompt})
+	edited, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "nightly", Prompt: &prompt})
 	if err != nil || !edited.Created {
 		t.Fatalf("edited run: created = %v, err = %v", edited.GetCreated(), err)
 	}
@@ -128,7 +128,7 @@ func TestAutomationRoutes(t *testing.T) {
 	if _, err := cancel(t, p, edited.Job.Id); err != nil {
 		t.Fatal(err)
 	}
-	fallback, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "nightly"})
+	fallback, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "nightly"})
 	if err != nil || !fallback.Created {
 		t.Fatalf("no-override run: created = %v, err = %v", fallback.GetCreated(), err)
 	}
@@ -137,7 +137,7 @@ func TestAutomationRoutes(t *testing.T) {
 	}
 
 	blank := "   "
-	if _, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "nightly", Prompt: &blank}); planetest.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "nightly", Prompt: &blank}); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("blank prompt: err = %v", err)
 	}
 }
@@ -155,13 +155,13 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 		t.Fatalf("timezone without schedule: err = %v", err)
 	}
 	badHarness := onDefault("Go")
-	badHarness.Options = &jidokav1.AgentOptions{Harness: new("unknown")}
+	badHarness.Options = &tsunev1.AgentOptions{Harness: new("unknown")}
 	if _, err := createAutomation(t, p, "bad-harness", badHarness); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad harness: err = %v", err)
 	}
 
 	audit := onDefault("Audit the repo.")
-	audit.Options = &jidokav1.AgentOptions{Harness: new("codex"), Model: new("gpt-5-codex")}
+	audit.Options = &tsunev1.AgentOptions{Harness: new("codex"), Model: new("gpt-5-codex")}
 	created, err := createAutomation(t, p, "codex-audit", audit)
 	if err != nil {
 		t.Fatal(err)
@@ -186,7 +186,7 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	}
 
 	next := onDefault("Updated audit prompt.")
-	next.Options = &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus"), Effort: new("high"), Advisor: new("fable")}
+	next.Options = &tsunev1.AgentOptions{Harness: new("claude"), Model: new("opus"), Effort: new("high"), Advisor: new("fable")}
 	next.Repository, next.Schedule, next.Timezone = "owner/other", "0 8 * * 1-5", "UTC"
 	updated, err := updateAutomation(t, p, "codex-audit", next)
 	if err != nil || updated.Spec.Timezone != "UTC" || updated.Spec.Repository != "owner/other" || updated.Spec.Options.GetEffort() != "high" || updated.Spec.Options.GetAdvisor() != "fable" {
@@ -203,7 +203,7 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	}
 
 	repository, harness, model, prompt := "owner/repo", "codex", "gpt-5.3-codex", "One-off Codex run."
-	started, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "codex-audit", Repository: &repository, Options: &jidokav1.AgentOptions{Harness: &harness, Model: &model}, Prompt: &prompt})
+	started, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "codex-audit", Repository: &repository, Options: &tsunev1.AgentOptions{Harness: &harness, Model: &model}, Prompt: &prompt})
 	if err != nil || !started.Created {
 		t.Fatalf("run override: created = %v, err = %v", started.GetCreated(), err)
 	}
@@ -219,14 +219,14 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	if _, err := createAutomation(t, p, "gpu-nightly", gpu); err != nil {
 		t.Fatalf("create automation: %v", err)
 	}
-	inherited, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "gpu-nightly"})
+	inherited, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "gpu-nightly"})
 	if err != nil || !slices.Equal(inherited.Job.RunsOn, []string{"gpu", "vpc"}) {
 		t.Fatalf("a run with the saved labels = %v, err = %v", inherited, err)
 	}
 	if _, err := cancel(t, p, inherited.Job.Id); err != nil {
 		t.Fatal(err)
 	}
-	overridden, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "gpu-nightly", RunsOn: &jidokav1.HostLabels{Labels: []string{"MacOS"}}})
+	overridden, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "gpu-nightly", RunsOn: &tsunev1.HostLabels{Labels: []string{"MacOS"}}})
 	if err != nil || !slices.Equal(overridden.Job.RunsOn, []string{"macos"}) {
 		t.Fatalf("a run with other labels = %v, err = %v", overridden, err)
 	}
@@ -234,7 +234,7 @@ func TestAutomationCRUDAndRunOverrides(t *testing.T) {
 	if _, err := remove(t, p, "owner/other"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "codex-audit"}); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "not connected") {
+	if _, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "codex-audit"}); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "not connected") {
 		t.Fatalf("run disconnected: err = %v", err)
 	}
 
@@ -256,7 +256,7 @@ func TestListPipelinesDescribesEachPipeline(t *testing.T) {
 				Timeout:     60 * time.Minute,
 				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds()},
-					{Name: "implement", Run: "jidoka agent implement"},
+					{Name: "implement", Run: "tsune agent implement"},
 					{Name: "review", Run: "review.sh"},
 				},
 			},
@@ -268,7 +268,7 @@ func TestListPipelinesDescribesEachPipeline(t *testing.T) {
 				AgentOptions: contract.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"},
 				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "checkout.sh", TimeoutMillis: (5 * time.Minute).Milliseconds(), AgentOptions: runnerv1.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}},
-					{Name: "implement", Run: "jidoka agent implement", AgentOptions: runnerv1.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}},
+					{Name: "implement", Run: "tsune agent implement", AgentOptions: runnerv1.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}},
 					{Name: "review", Run: "review.sh", AgentOptions: runnerv1.AgentOptions{Harness: "claude", Model: "opus"}},
 				},
 			},
@@ -291,33 +291,33 @@ func TestListPipelinesDescribesEachPipeline(t *testing.T) {
 			"revise":    {Name: "revise", AgentOptions: contract.AgentOptions{Harness: "codex"}},
 		},
 		Files: map[string]string{
-			"scripts/review.sh": "#!/bin/sh\njidoka agent review\n",
-			"scripts/audit.sh":  "#!/bin/sh\njidoka agent audit\njidoka   agent revise\njidoka agent ghost\n",
+			"scripts/review.sh": "#!/bin/sh\ntsune agent review\n",
+			"scripts/audit.sh":  "#!/bin/sh\ntsune agent audit\ntsune   agent revise\ntsune agent ghost\n",
 		},
 	}
-	script := []*jidokav1.StepScript{{Path: "scripts/review.sh", Content: "#!/bin/sh\njidoka agent review\n"}}
+	script := []*tsunev1.StepScript{{Path: "scripts/review.sh", Content: "#!/bin/sh\ntsune agent review\n"}}
 	hour, checkout := durationpb.New(time.Hour), durationpb.New(5*time.Minute)
-	want := []*jidokav1.Pipeline{
-		{Name: "audit", Description: "Audit the work.", Steps: []*jidokav1.StepDefinition{{
+	want := []*tsunev1.Pipeline{
+		{Name: "audit", Description: "Audit the work.", Steps: []*tsunev1.StepDefinition{{
 			Name:    "work",
 			Run:     "audit.sh",
-			Scripts: []*jidokav1.StepScript{{Path: "scripts/audit.sh", Content: "#!/bin/sh\njidoka agent audit\njidoka   agent revise\njidoka agent ghost\n"}},
-			Agents:  []*jidokav1.AgentRef{{Name: "audit", Options: &jidokav1.AgentOptions{Harness: new("agy"), Model: new("gemini-4-neon-high")}}, {Name: "revise", Options: &jidokav1.AgentOptions{Harness: new("codex")}}},
+			Scripts: []*tsunev1.StepScript{{Path: "scripts/audit.sh", Content: "#!/bin/sh\ntsune agent audit\ntsune   agent revise\ntsune agent ghost\n"}},
+			Agents:  []*tsunev1.AgentRef{{Name: "audit", Options: &tsunev1.AgentOptions{Harness: new("agy"), Model: new("gemini-4-neon-high")}}, {Name: "revise", Options: &tsunev1.AgentOptions{Harness: new("codex")}}},
 		}}},
-		{Name: "default", Description: "Default pipeline.", Timeout: hour, Steps: []*jidokav1.StepDefinition{
-			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*jidokav1.AgentRef{}},
-			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Options: &jidokav1.AgentOptions{Harness: new("claude")}}}},
-			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("sonnet")}}}},
+		{Name: "default", Description: "Default pipeline.", Timeout: hour, Steps: []*tsunev1.StepDefinition{
+			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*tsunev1.AgentRef{}},
+			{Name: "implement", Run: "tsune agent implement", Agents: []*tsunev1.AgentRef{{Name: "implement", Options: &tsunev1.AgentOptions{Harness: new("claude")}}}},
+			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*tsunev1.AgentRef{{Name: "review", Options: &tsunev1.AgentOptions{Harness: new("claude"), Model: new("sonnet")}}}},
 		}},
-		{Name: "deploy", Description: "Deploy service.", Inputs: []*jidokav1.PipelineInput{
+		{Name: "deploy", Description: "Deploy service.", Inputs: []*tsunev1.PipelineInput{
 			{Name: "environment", Description: "Target environment", DefaultValue: &staging},
 			{Name: "notes", Description: "Optional notes", DefaultValue: &empty},
 			{Name: "ref", Description: "Git ref to deploy"},
-		}, Steps: []*jidokav1.StepDefinition{{Name: "deploy", Run: "true", Agents: []*jidokav1.AgentRef{}}}},
-		{Name: "neon", Description: "Default pipeline on Antigravity (Gemini 4 Neon).", Extends: "default", Options: &jidokav1.AgentOptions{Harness: new("agy"), Model: new("gemini-4-neon-high")}, Timeout: hour, Steps: []*jidokav1.StepDefinition{
-			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*jidokav1.AgentRef{}},
-			{Name: "implement", Run: "jidoka agent implement", Agents: []*jidokav1.AgentRef{{Name: "implement", Options: &jidokav1.AgentOptions{Harness: new("agy"), Model: new("gemini-4-neon-high")}}}},
-			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*jidokav1.AgentRef{{Name: "review", Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus")}}}},
+		}, Steps: []*tsunev1.StepDefinition{{Name: "deploy", Run: "true", Agents: []*tsunev1.AgentRef{}}}},
+		{Name: "neon", Description: "Default pipeline on Antigravity (Gemini 4 Neon).", Extends: "default", Options: &tsunev1.AgentOptions{Harness: new("agy"), Model: new("gemini-4-neon-high")}, Timeout: hour, Steps: []*tsunev1.StepDefinition{
+			{Name: "checkout", Run: "checkout.sh", Timeout: checkout, Agents: []*tsunev1.AgentRef{}},
+			{Name: "implement", Run: "tsune agent implement", Agents: []*tsunev1.AgentRef{{Name: "implement", Options: &tsunev1.AgentOptions{Harness: new("agy"), Model: new("gemini-4-neon-high")}}}},
+			{Name: "review", Run: "review.sh", Scripts: script, Agents: []*tsunev1.AgentRef{{Name: "review", Options: &tsunev1.AgentOptions{Harness: new("claude"), Model: new("opus")}}}},
 		}},
 	}
 	listed := pipelinesOf(t, planetest.Start(t, planetest.Options{Factory: loaded}))

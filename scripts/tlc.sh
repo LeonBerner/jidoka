@@ -16,7 +16,7 @@ if [[ "$spec" != *.tla || ! -f "$spec" ]]; then
 fi
 config=${spec%.tla}.cfg
 
-jar=${TLA2TOOLS_JAR:-${XDG_CACHE_HOME:-$HOME/.cache}/jidoka/tla2tools-$version.jar}
+jar=${TLA2TOOLS_JAR:-${XDG_CACHE_HOME:-$HOME/.cache}/tsune/tla2tools-$version.jar}
 if [[ ! -f "$jar" ]]; then
   mkdir -p "$(dirname "$jar")"
   curl -fsSL --retry 3 -o "$jar.tmp" "https://github.com/tlaplus/tlaplus/releases/download/v$version/tla2tools.jar"

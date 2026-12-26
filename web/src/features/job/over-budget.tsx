@@ -1,6 +1,6 @@
 import { PanelSection } from "@/components/ui/panel";
 import { StatusIcon } from "@/components/ui/status-icon";
-import type { Job, OverBudget } from "@/gen/jidoka/v1/jobs_pb";
+import type { Job, OverBudget } from "@/gen/tsune/v1/jobs_pb";
 import { overBudgetLine } from "@/shared/budget";
 import { RaiseBudgetButton } from "@/components/job/raise-budget";
 

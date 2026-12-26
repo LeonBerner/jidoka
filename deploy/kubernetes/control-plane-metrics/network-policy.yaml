@@ -1,23 +1,23 @@
-# Policies add up: jidoka-private-access still admits only the runner on 7341,
+# Policies add up: tsune-private-access still admits only the runner on 7341,
 # and this admits a labelled scraper on the metrics port alone.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: jidoka-metrics-scrape
-  namespace: jidoka-system
+  name: tsune-metrics-scrape
+  namespace: tsune-system
 spec:
   podSelector:
     matchLabels:
-      app: jidoka-control-plane
+      app: tsune-control-plane
   policyTypes: [Ingress]
   ingress:
     - from:
         - namespaceSelector:
             matchLabels:
-              jidoka.dev/metrics-scraper: "true"
+              tsune.dev/metrics-scraper: "true"
           podSelector:
             matchLabels:
-              jidoka.dev/metrics-scraper: "true"
+              tsune.dev/metrics-scraper: "true"
       ports:
         - protocol: TCP
           port: 9464

@@ -19,16 +19,16 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/egress"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/egress"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 const fixtureRun = "run_0123456789abcdef01234567"
 
 func fixtureConfig() Settings {
 	return Settings{
-		Image: "ghcr.io/leonberner/jidoka-runner:latest",
+		Image: "ghcr.io/leonberner/tsune-runner:latest",
 	}.WithDefaults()
 }
 
@@ -52,7 +52,7 @@ func fixtureRequest() runnerv1.RunRequest {
 		JobID:         "j_1",
 		Pipeline:      "default",
 		Repository:    "owner/repo",
-		Branch:        "jidoka/j_1",
+		Branch:        "tsune/j_1",
 		Prompt:        "Do the work",
 		Steps:         []runnerv1.Step{{Name: "work", Run: "true"}},
 		TimeoutMillis: time.Minute.Milliseconds(),
@@ -85,7 +85,7 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 
 	for _, want := range []string{
 		"--rm",
-		"--name jidoka-" + fixtureRun,
+		"--name tsune-" + fixtureRun,
 		"--user 1001:1001",
 		"--read-only",
 		"--cap-drop=ALL",
@@ -101,12 +101,12 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		"-v /data/work/" + fixtureRun + "/exchange:/exchange:rw",
 		"-w /work/workspace",
 		"-e HOME=/home/agent -e CODEX_HOME=/home/agent/.codex -e TMPDIR=/tmp -e GIT_CONFIG_GLOBAL=/dev/null -e GIT_CONFIG_NOSYSTEM=1 -e GIT_TERMINAL_PROMPT=0 -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 -e DISABLE_AUTOUPDATER=1",
-		"-e JIDOKA_EGRESS",
+		"-e TSUNE_EGRESS",
 		"-e GH_TOKEN",
 		"-e LINEAR_API_KEY",
 		"-e ANTHROPIC_API_KEY",
 		"-e OPENAI_API_KEY",
-		"--entrypoint jidoka ghcr.io/leonberner/jidoka-runner:latest inside docker",
+		"--entrypoint tsune ghcr.io/leonberner/tsune-runner:latest inside docker",
 	} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("missing %q in args:\n%s", want, joined)
@@ -120,7 +120,7 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		"-placeholder",
 		"sk-secret-anth",
 		"sk-secret-oai",
-		"/home/jidoka",
+		"/home/tsune",
 		"HOST_ONLY_SECRET",
 	} {
 		if strings.Contains(joined, forbidden) {
@@ -133,16 +133,16 @@ func TestBuildRunArgsHardenedDefaults(t *testing.T) {
 		k, v, _ := strings.Cut(entry, "=")
 		envMap[k] = v
 	}
-	if envMap["GH_TOKEN"] != "run-placeholder" || envMap["LINEAR_API_KEY"] != "linear-placeholder" || !strings.Contains(envMap["JIDOKA_EGRESS"], "proxysecret") || envMap["ANTHROPIC_API_KEY"] != "sk-secret-anth" || envMap["OPENAI_API_KEY"] != "sk-secret-oai" || envMap["DOCKER_HOST"] != "unix:///var/run/docker.sock" {
+	if envMap["GH_TOKEN"] != "run-placeholder" || envMap["LINEAR_API_KEY"] != "linear-placeholder" || !strings.Contains(envMap["TSUNE_EGRESS"], "proxysecret") || envMap["ANTHROPIC_API_KEY"] != "sk-secret-anth" || envMap["OPENAI_API_KEY"] != "sk-secret-oai" || envMap["DOCKER_HOST"] != "unix:///var/run/docker.sock" {
 		t.Fatalf("env = %+v", envMap)
 	}
 }
 
 func TestBuildRunArgsWithGVisorLimitsAndNetwork(t *testing.T) {
 	cfg := Settings{
-		Image:     "ghcr.io/leonberner/jidoka-runner:v1",
+		Image:     "ghcr.io/leonberner/tsune-runner:v1",
 		Runtime:   "runsc",
-		Network:   "jidoka-internal",
+		Network:   "tsune-internal",
 		Memory:    "8g",
 		CPUs:      3.5,
 		PIDsLimit: 1024,
@@ -152,12 +152,12 @@ func TestBuildRunArgsWithGVisorLimitsAndNetwork(t *testing.T) {
 		hostEnv: func() []string { return nil },
 	}
 	dirs := RunDirs{Workspace: "/w", Control: "/c", Home: "/h", Tmp: "/t", Exchange: "/e"}
-	args, _ := c.BuildRunArgs("jidoka-test", dirs, &runner.RunCredentials{}, "1000:1000", "")
+	args, _ := c.BuildRunArgs("tsune-test", dirs, &runner.RunCredentials{}, "1000:1000", "")
 	joined := strings.Join(args, " ")
 
 	for _, want := range []string{
 		"--runtime=runsc",
-		"--network=jidoka-internal",
+		"--network=tsune-internal",
 		"--memory=8g",
 		"--cpus=3.5",
 		"--pids-limit=1024",
@@ -192,7 +192,7 @@ func TestCheckRuntimeValidatesInstalledRuntimesAndLogsLinuxNote(t *testing.T) {
 	t.Run("vanilla docker does not log linux note on darwin", func(t *testing.T) {
 		var log bytes.Buffer
 		cfg := fixtureConfig()
-		cfg.Network = "jidoka-egress"
+		cfg.Network = "tsune-egress"
 		c := Connector{
 			Config: cfg,
 			goos:   "darwin",
@@ -211,7 +211,7 @@ func TestCheckRuntimeValidatesInstalledRuntimesAndLogsLinuxNote(t *testing.T) {
 	t.Run("configured runsc succeeds when installed", func(t *testing.T) {
 		var log bytes.Buffer
 		cfg := fixtureConfig()
-		cfg.Runtime, cfg.Network = "runsc", "jidoka-egress"
+		cfg.Runtime, cfg.Network = "runsc", "tsune-egress"
 		c := Connector{
 			Config: cfg,
 			goos:   "linux",
@@ -228,7 +228,7 @@ func TestCheckRuntimeValidatesInstalledRuntimesAndLogsLinuxNote(t *testing.T) {
 	})
 
 	t.Run("an unset network warns that steps reach the metadata address", func(t *testing.T) {
-		for network, warns := range map[string]bool{"": true, "jidoka-egress": false} {
+		for network, warns := range map[string]bool{"": true, "tsune-egress": false} {
 			var log bytes.Buffer
 			cfg := fixtureConfig()
 			cfg.Runtime, cfg.Network = "runsc", network
@@ -415,7 +415,7 @@ func TestSandboxRunsStepsAndWritesResult(t *testing.T) {
 	}
 	req := fixtureRequest()
 	req.Steps = []runnerv1.Step{
-		{Name: "work", Run: `test ! -e "` + filepath.Join(exchange, resultKeyFile) + `" && echo "All good" > "$JIDOKA_DIR/result.md"`},
+		{Name: "work", Run: `test ! -e "` + filepath.Join(exchange, resultKeyFile) + `" && echo "All good" > "$TSUNE_DIR/result.md"`},
 	}
 	body, err := json.Marshal(req)
 	if err != nil {
@@ -832,7 +832,7 @@ func TestRunnerIDIsDeterministicAndDistinctPerDataDirectory(t *testing.T) {
 }
 
 func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
-	t.Run("BuildRunArgs includes jidoka.runner-id when set", func(t *testing.T) {
+	t.Run("BuildRunArgs includes tsune.runner-id when set", func(t *testing.T) {
 		c := Connector{
 			Config:   fixtureConfig(),
 			RunnerID: "abc123runner",
@@ -842,9 +842,9 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 		args, _ := c.BuildRunArgs(ContainerName(fixtureRun), dirs, &runner.RunCredentials{}, "1000:1000", "")
 		joined := strings.Join(args, " ")
 		for _, want := range []string{
-			"--label jidoka.managed-by=jidoka",
-			"--label jidoka.run-id=" + fixtureRun,
-			"--label jidoka.runner-id=abc123runner",
+			"--label tsune.managed-by=tsune",
+			"--label tsune.run-id=" + fixtureRun,
+			"--label tsune.runner-id=abc123runner",
 		} {
 			if !strings.Contains(joined, want) {
 				t.Fatalf("missing %q in args:\n%s", want, joined)
@@ -852,7 +852,7 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 		}
 	})
 
-	t.Run("Execute derives jidoka.runner-id from dataDirectory when Connector.RunnerID is unset", func(t *testing.T) {
+	t.Run("Execute derives tsune.runner-id from dataDirectory when Connector.RunnerID is unset", func(t *testing.T) {
 		dataDir := t.TempDir()
 		var gotArgs []string
 		c := Connector{
@@ -882,7 +882,7 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 		if res.State != runner.StateSucceeded {
 			t.Fatalf("result = %+v", res)
 		}
-		want := "--label jidoka.runner-id=" + RunnerID(dataDir)
+		want := "--label tsune.runner-id=" + RunnerID(dataDir)
 		if !strings.Contains(strings.Join(gotArgs, " "), want) {
 			t.Fatalf("missing %q in docker run args:\n%v", want, gotArgs)
 		}
@@ -890,7 +890,7 @@ func TestBuildRunArgsAndExecuteEmitRunnerIDLabel(t *testing.T) {
 }
 
 func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
-	t.Run("removes matching jidoka containers and ignores unexpected names", func(t *testing.T) {
+	t.Run("removes matching tsune containers and ignores unexpected names", func(t *testing.T) {
 		const id = "runner-scope-a"
 		var calls [][]string
 		var log bytes.Buffer
@@ -900,7 +900,7 @@ func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
 			runCmd: func(_ context.Context, _ []string, _ int, args ...string) ([]byte, error) {
 				calls = append(calls, append([]string(nil), args...))
 				if len(args) > 0 && args[0] == "ps" {
-					return []byte("/jidoka-run_111111111111111111111111\nunrelated-db\njidoka-run_222222222222222222222222\njidoka-run_111111111111111111111111\n"), nil
+					return []byte("/tsune-run_111111111111111111111111\nunrelated-db\ntsune-run_222222222222222222222222\ntsune-run_111111111111111111111111\n"), nil
 				}
 				if len(args) == 3 && args[0] == "rm" && args[1] == "-f" {
 					return []byte(args[2] + "\n"), nil
@@ -914,8 +914,8 @@ func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
 			t.Fatalf("SweepOrphans error = %v", err)
 		}
 		wantRemoved := []string{
-			"jidoka-run_111111111111111111111111",
-			"jidoka-run_222222222222222222222222",
+			"tsune-run_111111111111111111111111",
+			"tsune-run_222222222222222222222222",
 		}
 		if !slices.Equal(removed, wantRemoved) {
 			t.Fatalf("removed = %v, want %v", removed, wantRemoved)
@@ -926,16 +926,16 @@ func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
 		psLine := strings.Join(calls[0], " ")
 		for _, want := range []string{
 			"ps -a",
-			"--filter label=jidoka.managed-by=jidoka",
-			"--filter label=jidoka.runner-id=" + id,
+			"--filter label=tsune.managed-by=tsune",
+			"--filter label=tsune.runner-id=" + id,
 			"--format {{.Names}}",
 		} {
 			if !strings.Contains(psLine, want) {
 				t.Fatalf("ps args missing %q: %s", want, psLine)
 			}
 		}
-		if strings.Join(calls[1], " ") != "rm -f jidoka-run_111111111111111111111111" ||
-			strings.Join(calls[2], " ") != "rm -f jidoka-run_222222222222222222222222" {
+		if strings.Join(calls[1], " ") != "rm -f tsune-run_111111111111111111111111" ||
+			strings.Join(calls[2], " ") != "rm -f tsune-run_222222222222222222222222" {
 			t.Fatalf("rm calls = %v", calls[1:])
 		}
 		for _, name := range wantRemoved {
@@ -952,9 +952,9 @@ func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
 			RunnerID: "runner-scope-a",
 			runCmd: func(_ context.Context, _ []string, _ int, args ...string) ([]byte, error) {
 				if args[0] == "ps" {
-					return []byte("jidoka-run_gone\n"), nil
+					return []byte("tsune-run_gone\n"), nil
 				}
-				return nil, errors.New("Error response from daemon: No such container: jidoka-run_gone")
+				return nil, errors.New("Error response from daemon: No such container: tsune-run_gone")
 			},
 		}
 		removed, err := c.SweepOrphans(t.Context(), &log)
@@ -973,20 +973,20 @@ func TestSweepOrphansRemovesOnlyScopedManagedContainers(t *testing.T) {
 			RunnerID: "runner-scope-a",
 			runCmd: func(_ context.Context, _ []string, _ int, args ...string) ([]byte, error) {
 				if args[0] == "ps" {
-					return []byte("jidoka-run_fail\njidoka-run_ok\n"), nil
+					return []byte("tsune-run_fail\ntsune-run_ok\n"), nil
 				}
-				if args[2] == "jidoka-run_fail" {
+				if args[2] == "tsune-run_fail" {
 					return nil, errors.New("permission denied")
 				}
 				return nil, nil
 			},
 		}
 		removed, err := c.SweepOrphans(t.Context(), &log)
-		if err == nil || !strings.Contains(err.Error(), "jidoka-run_fail") {
-			t.Fatalf("expected error for jidoka-run_fail, got %v", err)
+		if err == nil || !strings.Contains(err.Error(), "tsune-run_fail") {
+			t.Fatalf("expected error for tsune-run_fail, got %v", err)
 		}
-		if !slices.Equal(removed, []string{"jidoka-run_ok"}) {
-			t.Fatalf("removed = %v, want [jidoka-run_ok]", removed)
+		if !slices.Equal(removed, []string{"tsune-run_ok"}) {
+			t.Fatalf("removed = %v, want [tsune-run_ok]", removed)
 		}
 	})
 

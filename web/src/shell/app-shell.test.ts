@@ -56,14 +56,14 @@ test("App boot renders a layout-matched shell skeleton instead of a blank screen
   await openApp("#/jobs");
 
   const booting = () => document.querySelector('[role="status"][aria-busy="true"]');
-  await eventually(() => expect(booting()?.textContent || "").toMatch(/Loading Jidoka/));
+  await eventually(() => expect(booting()?.textContent || "").toMatch(/Loading Tsune/));
   expect(document.querySelector('[data-slot="brand"]'), "the shell's mark shows while booting").toBeTruthy();
   expect(document.querySelectorAll('[data-slot="skeleton"]').length > 5).toBeTruthy();
   expect(document.querySelector("#token")).toBe(null);
 
   await act(async () => authStatus.resolve(c.authStatus()));
   await eventually(() => expect(api.calls(IdentityService.method.getMe), "who it is is asked for").toHaveLength(1));
-  expect(booting()?.textContent || "").toMatch(/Loading Jidoka/);
+  expect(booting()?.textContent || "").toMatch(/Loading Tsune/);
   expect(document.querySelector("[data-sign-in]"), "the sign-in screen does not flash by").toBe(null);
 
   await act(async () => who.resolve(c.me()));

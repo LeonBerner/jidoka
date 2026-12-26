@@ -2,14 +2,14 @@
   "description": "The working install while the control plane cannot answer for its integrations: every other page answers, GitHub and Linear settings fail with a 500.",
   "extends": "factory",
   "responses": {
-    "GET /api/jidoka.v1.SetupService/GetGitHubSettings": {
+    "GET /api/tsune.v1.SetupService/GetGitHubSettings": {
       "status": 500,
       "body": {
         "code": "internal",
         "message": "Couldn’t ask GitHub about the projects: the API rate limit is used up until 12:42. Wait for it to reset, then retry."
       }
     },
-    "GET /api/jidoka.v1.SetupService/GetLinearSettings": {
+    "GET /api/tsune.v1.SetupService/GetLinearSettings": {
       "status": 500,
       "body": {
         "code": "internal",

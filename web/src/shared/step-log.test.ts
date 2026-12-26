@@ -251,7 +251,7 @@ test("a run that carried on after a gate holds the steps it ran, and the gate be
   });
   const eventsByRun = {
     run_1: [started("checkout"), output("original clone\n"), started("plan"), output("wrote spec\n")],
-    run_2: [started("checkout"), output("Switched to a new branch 'jidoka/j_1'\n"), started("implement"), output("implemented feature\n"), started("publish"), output("opened PR\n")],
+    run_2: [started("checkout"), output("Switched to a new branch 'tsune/j_1'\n"), started("implement"), output("implemented feature\n"), started("publish"), output("opened PR\n")],
   };
   const approved = job({ state: JobState.DONE, gate: { decision: GateDecision.APPROVED, decidedBy: "alice", reason: "Looks solid" } });
   const history = [historyEntry({ kind: HistoryKind.COMMENT, author: "alice", body: 'Approved gate "approve-plan": Looks solid', createdAt: "2026-11-29T11:59:55Z" })];
@@ -264,7 +264,7 @@ test("a run that carried on after a gate holds the steps it ran, and the gate be
   expect(first.gate).toBe("approve-plan");
   expect(gateDecisionNote(first.steps[2])).toBe("by alice: Looks solid");
   expect([first.steps[0].output, first.steps[1].output], "the first run keeps what it printed").toStrictEqual(["original clone\n", "wrote spec\n"]);
-  expect(second.steps[0].output, "the run that carried on keeps its own checkout").toBe("Switched to a new branch 'jidoka/j_1'\n");
+  expect(second.steps[0].output, "the run that carried on keeps its own checkout").toBe("Switched to a new branch 'tsune/j_1'\n");
   expect([runDuration(run1), runDuration(run2)], "each run counts its own time, not the wait at the gate").toStrictEqual(["34s", "1m 2s"]);
 });
 
@@ -374,7 +374,7 @@ test("a gate the latest run stopped at waits, is about to carry on, or was denie
 });
 
 test("an earlier run's gate is decided by what its history says between its end and the next run's start", () => {
-  const message = (body: string, createdAt: string) => historyEntry({ kind: HistoryKind.MESSAGE, author: "jidoka", body, createdAt });
+  const message = (body: string, createdAt: string) => historyEntry({ kind: HistoryKind.MESSAGE, author: "tsune", body, createdAt });
   const next = run({ id: "run_2", state: RunState.SUCCEEDED, startedAt: "2026-11-29T10:05:00Z" });
   const first = (history: ReturnType<typeof message>[], state = JobState.DONE, gate: NonNullable<Parameters<typeof job>[0]>["gate"] = {}) => runViews([atGate, next], {}, { job: job({ state, gate }), history })[0];
 

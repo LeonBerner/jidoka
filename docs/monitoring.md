@@ -1,8 +1,8 @@
 # Monitoring
 
-Jidoka tells you what its jobs and its control plane do in two ways. Each job can be one
+Tsune tells you what its jobs and its control plane do in two ways. Each job can be one
 OpenTelemetry trace in your trace collector. Each control plane process can serve metrics in the
-Prometheus text format. Jidoka also keeps an event log for each job, which you can export for an
+Prometheus text format. Tsune also keeps an event log for each job, which you can export for an
 audit.
 
 ## Turn on job traces
@@ -22,7 +22,7 @@ audit.
 1. Set `telemetry.metrics_listen` in `config.yaml` to an address of its own, such as
    `127.0.0.1:9464`.
    It must differ from `server.listen`.
-2. Set `JIDOKA_METRICS_TOKEN` in the control plane's environment, such as from
+2. Set `TSUNE_METRICS_TOKEN` in the control plane's environment, such as from
    `openssl rand -hex 32`.
    Without it, anything that reaches the address can read the metrics, and the control plane
    warns at start.
@@ -30,7 +30,7 @@ audit.
 4. Check that a scrape works:
 
    ```sh
-   curl -H "Authorization: Bearer $JIDOKA_METRICS_TOKEN" http://127.0.0.1:9464/metrics
+   curl -H "Authorization: Bearer $TSUNE_METRICS_TOKEN" http://127.0.0.1:9464/metrics
    ```
 
 5. Add each control plane process to your scraper on its own address, not through a load
@@ -38,9 +38,9 @@ audit.
 
    ```yaml
    scrape_configs:
-     - job_name: jidoka
+     - job_name: tsune
        authorization:
-         credentials_file: /etc/prometheus/jidoka-metrics-token
+         credentials_file: /etc/prometheus/tsune-metrics-token
        static_configs:
          - targets: ["127.0.0.1:9464"]
    ```
@@ -51,15 +51,15 @@ read the format.
 ### Scrape the metrics on Kubernetes
 
 1. Add the `deploy/kubernetes/control-plane-metrics` component.
-   It opens the port, and admits pods labelled `jidoka.dev/metrics-scraper: "true"` in a namespace
+   It opens the port, and admits pods labelled `tsune.dev/metrics-scraper: "true"` in a namespace
    labelled the same.
 2. Set `metrics_listen: 0.0.0.0:9464` in `config.yaml`.
-3. Create the `jidoka-metrics` Secret with a `JIDOKA_METRICS_TOKEN` key.
+3. Create the `tsune-metrics` Secret with a `TSUNE_METRICS_TOKEN` key.
 
 ### Use the example dashboard and alerts
 
-[`deploy/monitoring`](../deploy/monitoring) has examples to adapt. Nothing in Jidoka depends on
-Grafana or Prometheus. A test fails when either example names a metric that Jidoka does not export.
+[`deploy/monitoring`](../deploy/monitoring) has examples to adapt. Nothing in Tsune depends on
+Grafana or Prometheus. A test fails when either example names a metric that Tsune does not export.
 
 - `grafana-dashboard.json`: a Grafana dashboard with the queue and the runners, the work, the
   control plane, and the services that it calls.
@@ -72,7 +72,7 @@ Grafana or Prometheus. A test fails when either example names a metric that Jido
 1. Write the event logs of one or more jobs to a file:
 
    ```sh
-   jidoka admin export-events <job-id>... > events.jsonl
+   tsune admin export-events <job-id>... > events.jsonl
    ```
 
    The command opens the database directly, as the [token and user commands](people.md) do.
@@ -90,7 +90,7 @@ job                                   created → done, failed or cancelled
 Spans carry names, IDs, states, times, models, and token and tool-call counts:
 
 - `gen_ai.*` attributes, as the OpenTelemetry GenAI conventions define them.
-- `jidoka.*` attributes for the repository, pipeline, step and states.
+- `tsune.*` attributes for the repository, pipeline, step and states.
 
 A tool whose name is not made of letters, digits and `_ . : / -` (at most 128) shows as `other`. A
 span never carries a prompt, a report, agent output, or a tool's input or output. It never carries a
@@ -121,14 +121,14 @@ The leader reports the gauges. The process that does the work records the rest.
 
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
-| `jidoka_runs_queued` | gauge | | Runs waiting for a runner. The leader reports it |
-| `jidoka_runs_running` | gauge | | Runs a runner holds. The leader reports it |
-| `jidoka_oldest_queued_run_age_seconds` | gauge | | How long the oldest queued run waited, `0` when none waits. The leader reports it |
-| `jidoka_runners_online` | gauge | `isolation`: `none`, `process`, `container`, `gvisor`, `microvm` | Runners that made contact in the last 90 seconds. The leader reports it |
-| `jidoka_runner_slots` | gauge | | Runs the online runners can hold at once. The leader reports it |
-| `jidoka_runner_slots_used` | gauge | | Runs the online runners hold. The leader reports it |
-| `jidoka_run_claim_seconds` | histogram | | Seconds from a run's `queued_at` to a runner's claim of it, recorded by the process that commits the claim |
-| `jidoka_runs_lost_total` | counter | | Runs ended as lost because their runner stopped renewing the lease, counted by the process that ends them |
+| `tsune_runs_queued` | gauge | | Runs waiting for a runner. The leader reports it |
+| `tsune_runs_running` | gauge | | Runs a runner holds. The leader reports it |
+| `tsune_oldest_queued_run_age_seconds` | gauge | | How long the oldest queued run waited, `0` when none waits. The leader reports it |
+| `tsune_runners_online` | gauge | `isolation`: `none`, `process`, `container`, `gvisor`, `microvm` | Runners that made contact in the last 90 seconds. The leader reports it |
+| `tsune_runner_slots` | gauge | | Runs the online runners can hold at once. The leader reports it |
+| `tsune_runner_slots_used` | gauge | | Runs the online runners hold. The leader reports it |
+| `tsune_run_claim_seconds` | histogram | | Seconds from a run's `queued_at` to a runner's claim of it, recorded by the process that commits the claim |
+| `tsune_runs_lost_total` | counter | | Runs ended as lost because their runner stopped renewing the lease, counted by the process that ends them |
 
 ### The work
 
@@ -136,13 +136,13 @@ The process that commits a fact records it, once its transaction commits.
 
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
-| `jidoka_runs_ended_total` | counter | `pipeline`, `repository`, `outcome` (`succeeded`, `failed`, `timed_out`, `waiting` at a gate, `cancelled`, `interrupted` when the runner was lost) | Runs a runner held that ended. A queued run that never started is not counted |
-| `jidoka_run_duration_seconds` | histogram | `pipeline`, `outcome` | Seconds from a runner's claim of a run to the commit of its end |
-| `jidoka_step_duration_seconds` | histogram | `pipeline`, `step`, `outcome` (`succeeded`, `failed`, `timed_out`, `cancelled`, `waiting`, or `other`) | Seconds a step that ran took, as its runner reported when the run ended. A step that never ran is left out. `_count` with `outcome="failed"` counts failed steps |
-| `jidoka_run_retries_total` | counter | `pipeline`, `reason` (`runner_lost`, `run_failed`, `usage_limit`) | Times a job ran again, or waited to, by its pipeline's retry policy after a run ended |
-| `jidoka_steward_runs_total` | counter | `pipeline`, `reason` (`failed_check`, `conflict`, `review` when a review bot asked for changes) | Times PR Steward sent a job to work on its pull request again |
-| `jidoka_gate_wait_seconds` | histogram | `pipeline`, `outcome` (`approved`, `denied`, `timed_out`, `cancelled`, `other`) | Seconds a job waited at a gate, observed when the wait ends |
-| `jidoka_tokens_total` | counter | `harness`, `model` (`default` when the agent left it to its harness), `kind` (`input` with cached input included, `output`) | Tokens the agents of the runs that ended used, as their runners reported |
+| `tsune_runs_ended_total` | counter | `pipeline`, `repository`, `outcome` (`succeeded`, `failed`, `timed_out`, `waiting` at a gate, `cancelled`, `interrupted` when the runner was lost) | Runs a runner held that ended. A queued run that never started is not counted |
+| `tsune_run_duration_seconds` | histogram | `pipeline`, `outcome` | Seconds from a runner's claim of a run to the commit of its end |
+| `tsune_step_duration_seconds` | histogram | `pipeline`, `step`, `outcome` (`succeeded`, `failed`, `timed_out`, `cancelled`, `waiting`, or `other`) | Seconds a step that ran took, as its runner reported when the run ended. A step that never ran is left out. `_count` with `outcome="failed"` counts failed steps |
+| `tsune_run_retries_total` | counter | `pipeline`, `reason` (`runner_lost`, `run_failed`, `usage_limit`) | Times a job ran again, or waited to, by its pipeline's retry policy after a run ended |
+| `tsune_steward_runs_total` | counter | `pipeline`, `reason` (`failed_check`, `conflict`, `review` when a review bot asked for changes) | Times PR Steward sent a job to work on its pull request again |
+| `tsune_gate_wait_seconds` | histogram | `pipeline`, `outcome` (`approved`, `denied`, `timed_out`, `cancelled`, `other`) | Seconds a job waited at a gate, observed when the wait ends |
+| `tsune_tokens_total` | counter | `harness`, `model` (`default` when the agent left it to its harness), `kind` (`input` with cached input included, `output`) | Tokens the agents of the runs that ended used, as their runners reported |
 
 ### The API and the streams
 
@@ -150,10 +150,10 @@ Each process reports its own.
 
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
-| `jidoka_api_request_seconds` | histogram | `method` (a procedure, such as `jidoka.v1.JobService/ListJobs`), `code` (its Connect code, such as `ok`, `not_found` or `unauthenticated`) | Seconds this process took to answer a unary call of the API or the runner protocol, a refused one included. `unknown` is a call Connect refused before its handler ran, such as one whose body does not parse. `jidoka.runner.v1.RunnerProtocol/Exchange` waits up to 25 seconds for a run, so leave it out of a latency alert |
-| `jidoka_streams_open` | gauge | `kind`: `watch` (`WatchJobs`, `WatchJob`), `runner` | Streams this process holds open. A stream is counted, never timed |
-| `jidoka_run_event_batch_seconds` | histogram | `outcome`: `stored`, `refused` | Seconds from this process taking a batch of a run's events from its runner's stream to having stored it |
-| `jidoka_leader` | gauge | | `1` while this process holds the `control-plane` lease and runs the leader's work, `0` otherwise |
+| `tsune_api_request_seconds` | histogram | `method` (a procedure, such as `tsune.v1.JobService/ListJobs`), `code` (its Connect code, such as `ok`, `not_found` or `unauthenticated`) | Seconds this process took to answer a unary call of the API or the runner protocol, a refused one included. `unknown` is a call Connect refused before its handler ran, such as one whose body does not parse. `tsune.runner.v1.RunnerProtocol/Exchange` waits up to 25 seconds for a run, so leave it out of a latency alert |
+| `tsune_streams_open` | gauge | `kind`: `watch` (`WatchJobs`, `WatchJob`), `runner` | Streams this process holds open. A stream is counted, never timed |
+| `tsune_run_event_batch_seconds` | histogram | `outcome`: `stored`, `refused` | Seconds from this process taking a batch of a run's events from its runner's stream to having stored it |
+| `tsune_leader` | gauge | | `1` while this process holds the `control-plane` lease and runs the leader's work, `0` otherwise |
 
 ### The outbox
 
@@ -161,20 +161,20 @@ The leader reports the gauges. The process that sends counts the attempts.
 
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
-| `jidoka_outbox_undelivered` | gauge | `kind`: `trigger`, `message`, `webhook`, `tracker`, `trace` | Rows not yet delivered or dropped, those waiting to be retried included. The leader reports it |
-| `jidoka_outbox_oldest_due_seconds` | gauge | `kind` | How long ago the row that waited longest for a worker became due, `0` when none is due. A row a worker holds, or one waiting for its retry, is not due. The leader reports it |
-| `jidoka_outbox_attempts_total` | counter | `kind`, `outcome` (`delivered`, `failed` when tried again later, `dropped` when undeliverable) | Attempts to deliver a row |
+| `tsune_outbox_undelivered` | gauge | `kind`: `trigger`, `message`, `webhook`, `tracker`, `trace` | Rows not yet delivered or dropped, those waiting to be retried included. The leader reports it |
+| `tsune_outbox_oldest_due_seconds` | gauge | `kind` | How long ago the row that waited longest for a worker became due, `0` when none is due. A row a worker holds, or one waiting for its retry, is not due. The leader reports it |
+| `tsune_outbox_attempts_total` | counter | `kind`, `outcome` (`delivered`, `failed` when tried again later, `dropped` when undeliverable) | Attempts to deliver a row |
 
-### The services that Jidoka calls
+### The services that Tsune calls
 
-Each process times the calls that it makes. Jidoka measures a new forge or tracker under the same
+Each process times the calls that it makes. Tsune measures a new forge or tracker under the same
 names.
 
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
-| `jidoka_forge_call_seconds` | histogram | `service` (the forge's kind, `github` or `forgejo`), `operation` (the call, such as `find_pr`, `merge` or `comment`), `outcome` | Seconds a call to a forge took |
-| `jidoka_tracker_call_seconds` | histogram | `service` (the tracker, `linear`, `github` or `forgejo`), `operation` (such as `assignments` or `finish`), `outcome` | Seconds a call to an issue tracker took |
-| `jidoka_collector_call_seconds` | histogram | `service` (`otlp`), `operation` (`export`), `outcome` | Seconds a post of spans to the OTLP collector took |
+| `tsune_forge_call_seconds` | histogram | `service` (the forge's kind, `github` or `forgejo`), `operation` (the call, such as `find_pr`, `merge` or `comment`), `outcome` | Seconds a call to a forge took |
+| `tsune_tracker_call_seconds` | histogram | `service` (the tracker, `linear`, `github` or `forgejo`), `operation` (such as `assignments` or `finish`), `outcome` | Seconds a call to an issue tracker took |
+| `tsune_collector_call_seconds` | histogram | `service` (`otlp`), `operation` (`export`), `outcome` | Seconds a post of spans to the OTLP collector took |
 
 The `outcome` of a call is one of these values:
 
@@ -182,8 +182,8 @@ The `outcome` of a call is one of these values:
 | --- | --- |
 | `ok` | The call succeeded |
 | `canceled` | The call was cancelled |
-| `not_found` | The object does not exist, or the service hides it from Jidoka |
-| `rate_limited` | The service asked Jidoka to slow down |
+| `not_found` | The object does not exist, or the service hides it from Tsune |
+| `rate_limited` | The service asked Tsune to slow down |
 | `transient` | A retry can succeed, such as after a timeout, a network failure, an outage or an expired credential |
 | `permanent` | The service refused the call and will refuse it again |
 | `conflict` | The call conflicted with the state of the object |
@@ -195,12 +195,12 @@ Each process reports its own.
 
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
-| `jidoka_db_connections_open` | gauge | | Connections to the database this process has open |
-| `jidoka_db_connections_in_use` | gauge | | Of them, the ones in use |
-| `jidoka_db_connections_idle` | gauge | | Of them, the idle ones |
-| `jidoka_db_connections_max` | gauge | | The most connections this process may open, `0` for no limit. It is `1` on SQLite |
-| `jidoka_db_connection_waits_total` | counter | | Times this process waited for a free connection |
-| `jidoka_db_connection_wait_seconds_total` | counter | | Seconds this process waited for a free connection, in all |
+| `tsune_db_connections_open` | gauge | | Connections to the database this process has open |
+| `tsune_db_connections_in_use` | gauge | | Of them, the ones in use |
+| `tsune_db_connections_idle` | gauge | | Of them, the idle ones |
+| `tsune_db_connections_max` | gauge | | The most connections this process may open, `0` for no limit. It is `1` on SQLite |
+| `tsune_db_connection_waits_total` | counter | | Times this process waited for a free connection |
+| `tsune_db_connection_wait_seconds_total` | counter | | Seconds this process waited for a free connection, in all |
 | `go_goroutines`, `go_threads`, `go_info`, `go_memstats_heap_alloc_bytes`, `go_memstats_next_gc_bytes`, `go_memstats_sys_bytes` | gauge | `go_info` has `version` | The Go runtime, under the names the Prometheus Go client gives them |
 | `process_cpu_seconds_total` | counter | | CPU time this process has spent |
 | `process_start_time_seconds`, `process_max_fds` | gauge | | When the process started, and how many files it may open |
@@ -213,44 +213,44 @@ of their own.
 
 When work is slow, these metrics say where the cause is:
 
-- A high `jidoka_api_request_seconds`, with `jidoka_db_connection_waits_total` rising, is the
+- A high `tsune_api_request_seconds`, with `tsune_db_connection_waits_total` rising, is the
   database.
-- A high or failing `jidoka_forge_call_seconds` or `jidoka_tracker_call_seconds` is the service.
-  A rise in `rate_limited` is the service asking Jidoka to slow down.
-- A growing `jidoka_outbox_oldest_due_seconds` with neither is the leader, which does not keep up.
-- When runs wait for runners, `jidoka_oldest_queued_run_age_seconds`, and
-  `jidoka_runner_slots_used` against `jidoka_runner_slots`, say why.
+- A high or failing `tsune_forge_call_seconds` or `tsune_tracker_call_seconds` is the service.
+  A rise in `rate_limited` is the service asking Tsune to slow down.
+- A growing `tsune_outbox_oldest_due_seconds` with neither is the leader, which does not keep up.
+- When runs wait for runners, `tsune_oldest_queued_run_age_seconds`, and
+  `tsune_runner_slots_used` against `tsune_runner_slots`, say why.
 
 ## How it works
 
 ### Traces
 
-Jidoka posts spans to `<endpoint>/v1/traces`, or to the endpoint as written when its path already
-ends in `/v1/traces`. Jidoka builds the spans after the fact from what it stored, and sends them
+Tsune posts spans to `<endpoint>/v1/traces`, or to the endpoint as written when its path already
+ends in `/v1/traces`. Tsune builds the spans after the fact from what it stored, and sends them
 through the outbox. A collector that is down delays spans and loses none, and a control plane
 restart does not cut a trace.
 
-- Jidoka sends a run's spans when the run ends. It sends the job's span when the job reaches
+- Tsune sends a run's spans when the run ends. It sends the job's span when the job reaches
   `done`, `failed` or `cancelled`.
 - It does not send a run that is cancelled while it runs.
 - Each step's environment has the step's span as `TRACEPARENT`, so a tool that traces itself joins
   the job's trace.
-- While no endpoint is set, a traced job's spans wait, and Jidoka sends them once one is set.
+- While no endpoint is set, a traced job's spans wait, and Tsune sends them once one is set.
 
-A request that takes longer than 10 seconds fails, and Jidoka retries it with a growing delay. A
+A request that takes longer than 10 seconds fails, and Tsune retries it with a growing delay. A
 failed export shows under **Not delivered** on the job page. A collector's 4xx answer other than
-408 and 429, such as a refused API key, ends the row and keeps the answer. Jidoka does not follow
+408 and 429, such as a refused API key, ends the row and keeps the answer. Tsune does not follow
 a redirect. [ADR 0011](adr/0011-job-traces-from-the-outbox.md) has the design.
 
 ### Metric labels and the leader
 
 Each control plane process serves `GET /metrics` on `telemetry.metrics_listen`, in every role. The
 listener serves nothing else, and `/metrics` on `server.listen` never serves metrics. With
-`JIDOKA_METRICS_TOKEN` set, a scrape needs `Authorization: Bearer <token>`, or it gets 401.
+`TSUNE_METRICS_TOKEN` set, a scrape needs `Authorization: Bearer <token>`, or it gets 401.
 [ADR 0029](adr/0029-metrics-are-scraped-from-a-listener-of-their-own.md) has the design.
 
 A label never holds a job ID, run ID, branch, host, user, error text or text that a model wrote.
-Jidoka's code fixes most values. Some names come from outside the code. A pipeline's or a step's
+Tsune's code fixes most values. Some names come from outside the code. A pipeline's or a step's
 name comes from the factory files. A harness, a model or a repository comes from a runner's report
 or a job. Each process takes the first of these that it sees, up to these numbers:
 
@@ -277,7 +277,7 @@ leader reads them every 15 seconds, so a scrape never touches the database. It s
 them when it loses the lease. Sum them across processes, or take `max`, because only one process
 has them at a time.
 
-`jidoka_run_claim_seconds` counts the time that a run waits for a free slot. The claim latency
+`tsune_run_claim_seconds` counts the time that a run waits for a free slot. The claim latency
 objective in [docs/slo.md](slo.md) ends when the runner's executor receives the run. The load
 harness always has a free slot, so in a busy deployment the metric is higher than the objective
 measures.
@@ -288,9 +288,9 @@ measures.
   they are on keeps its trace if you turn them off.
 - `export-events` fails on a job with no events, and then writes nothing.
 - A job's entries and runs are not in its log, so they are not in an export. The log is a history,
-  and Jidoka cannot build a job from it. To keep the jobs safe, back up the database.
+  and Tsune cannot build a job from it. To keep the jobs safe, back up the database.
 - Loopback is no boundary for metrics. Agent steps on a local runner, and in the Docker image,
   share the network with the control plane.
-- Jidoka does not report how much of a rate limit is left. `gh` prints no response headers unless
+- Tsune does not report how much of a rate limit is left. `gh` prints no response headers unless
   asked for them. Each GitHub App installation has a budget of its own. Forgejo sends no rate limit
   headers.

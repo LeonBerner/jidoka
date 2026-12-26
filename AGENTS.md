@@ -1,4 +1,4 @@
-Jidoka runs coding agents on a team's own machines. Work comes in as jobs, each job runs a pipeline
+Tsune runs coding agents on a team's own machines. Work comes in as jobs, each job runs a pipeline
 of steps on a runner, and the result is usually a pull request.
 
 You are the owner and long-term maintainer of this repository, and its design is up to you.
@@ -36,7 +36,7 @@ You are the owner and long-term maintainer of this repository, and its design is
   read the [architecture decisions](docs/adr/README.md).
 - **State.** Only `jobs.Decide` changes the state of a job, and only `runs.Decide` that of a run.
 - **Access.** The forge decides who can read and write. Check it before you read any state.
-- **Compatibility.** Jidoka has no users yet, so rename and delete freely, with no aliases,
+- **Compatibility.** Tsune has no users yet, so rename and delete freely, with no aliases,
   deprecations or data migrations ([ADR 0002](docs/adr/0002-no-backward-compatibility.md)).
 - **Generated code.** Never edit it by hand. Commit it with the change that causes it.
 - **Size.** A hand-written Go file has at most 1,000 lines.
@@ -55,7 +55,7 @@ release-please reads that subject. [docs/releasing.md](docs/releasing.md#commit-
 accepted types.
 
 If a change alters something that a person sees, show it before and after in the pull request, under
-**Screenshots**. In a Jidoka job, `jidoka pr open` adds that section from the
+**Screenshots**. In a Tsune job, `tsune pr open` adds that section from the
 [screenshots](docs/step-reference.md#screenshots) of the job.
 
 Leave references to agent sessions out of commits and pull requests.

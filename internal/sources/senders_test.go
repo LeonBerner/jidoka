@@ -8,15 +8,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/store/storetest"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 type linkedTeam []string
@@ -73,12 +73,12 @@ func TestALabelStartsAJobOnlyForWhoMayWrite(t *testing.T) {
 	}{
 		{"a member who may write", tracker.User{ID: writerID}, jobs.ActsForUser("u" + writerID), ""},
 		{"a member who may only read", tracker.User{ID: readerID}, "", "this needs write access"},
-		{"an account linked to no member", tracker.User{ID: strangerID}, "", "is linked to no member of Jidoka's team"},
+		{"an account linked to no member", tracker.User{ID: strangerID}, "", "is linked to no member of Tsune's team"},
 		{"nobody known", tracker.User{}, "", "who asked is not known"},
 		{"an app on the list", tracker.User{ID: allowedAppID, App: true}, jobs.ActsForApp(forge.GitHubHost, allowedAppID), ""},
 		{"an app that is not", tracker.User{ID: otherAppID, App: true}, "", "is not in allowed_apps"},
 		{"an app with a member's account ID", tracker.User{ID: writerID, App: true}, "", "is not in allowed_apps"},
-		{"a person with an allowed app's ID", tracker.User{ID: allowedAppID}, "", "is linked to no member of Jidoka's team"},
+		{"a person with an allowed app's ID", tracker.User{ID: allowedAppID}, "", "is linked to no member of Tsune's team"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			p, _, refusals := forgePolling(t)
@@ -130,7 +130,7 @@ func TestAnIssueWhoseTextMayHaveChangedStartsNothing(t *testing.T) {
 		told   string
 	}{
 		{"unchanged, by an outsider", stranger, tracker.TextSame, ""},
-		{"changed, by an outsider", stranger, tracker.TextChanged, "may have changed after it was handed to Jidoka"},
+		{"changed, by an outsider", stranger, tracker.TextChanged, "may have changed after it was handed to Tsune"},
 		{"not known, by an outsider", stranger, tracker.TextUnknown, "cannot tell whether its title or description changed"},
 		{"changed, by nobody known", tracker.User{}, tracker.TextChanged, "may have changed"},
 		{"changed, by an app", tracker.User{ID: allowedAppID, App: true}, tracker.TextChanged, "may have changed"},

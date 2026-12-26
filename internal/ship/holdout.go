@@ -13,12 +13,12 @@ import (
 	"strconv"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // HoldoutCommand gets the held-out files named one to a line in
-// JIDOKA_HOLDOUT_FILES. When the command did not run to an end of its own, it
+// TSUNE_HOLDOUT_FILES. When the command did not run to an end of its own, it
 // returns -1 and why.
 type HoldoutCommand func(ctx context.Context, files []string) (exitCode int, output string)
 
@@ -29,9 +29,9 @@ type HoldoutOptions struct {
 	Run     HoldoutCommand
 	Command []string
 	// Base is the commit the replayed job started from: the eval job's
-	// JIDOKA_BASE_SHA.
+	// TSUNE_BASE_SHA.
 	Base string
-	// PullRequest is the replayed job's merged pull request, JIDOKA_REPLAY_PR,
+	// PullRequest is the replayed job's merged pull request, TSUNE_REPLAY_PR,
 	// or 0 when it has none.
 	PullRequest int
 	Control     string

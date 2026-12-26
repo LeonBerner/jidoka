@@ -15,13 +15,13 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/fakeforgejo"
+	"github.com/LeonBerner/tsune/internal/fakegh"
 )
 
 type reloadable struct {
@@ -31,7 +31,7 @@ type reloadable struct {
 
 var onDiskSections = []string{
 	"server:\n  listen: 127.0.0.1:0\n  factory: factory\n  default_pipeline: default\n  run_timeout: 30m\n",
-	"github:\n  handle: jidoka-bot\n  repositories:\n    - owner/alpha\n",
+	"github:\n  handle: tsune-bot\n  repositories:\n    - owner/alpha\n",
 	"projects:\n  owner/alpha:\n    auto_merge: true\n    daily_budget: {usd: 50}\n",
 }
 
@@ -65,12 +65,12 @@ func (r *reloadable) configure(t *testing.T, sections ...string) {
 	r.files.configure(t, withSections(sections...))
 }
 
-func (r *reloadable) reload(t *testing.T) *jidokav1.ReloadResponse {
+func (r *reloadable) reload(t *testing.T) *tsunev1.ReloadResponse {
 	t.Helper()
-	return planetest.Must(t, r.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{})
+	return planetest.Must(t, r.Operator.Pipelines.Reload, &tsunev1.ReloadRequest{})
 }
 
-func (r *reloadable) changes(t *testing.T, want ...string) *jidokav1.ReloadResponse {
+func (r *reloadable) changes(t *testing.T, want ...string) *tsunev1.ReloadResponse {
 	t.Helper()
 	reloaded := r.reload(t)
 	for _, change := range want {
@@ -83,12 +83,12 @@ func (r *reloadable) changes(t *testing.T, want ...string) *jidokav1.ReloadRespo
 
 func (r *reloadable) refuses(t *testing.T, want string) {
 	t.Helper()
-	if _, err := planetest.Call(t, r.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{}); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), want) {
+	if _, err := planetest.Call(t, r.Operator.Pipelines.Reload, &tsunev1.ReloadRequest{}); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), want) {
 		t.Fatalf("reload = %v, want INVALID_ARGUMENT that says %q", err, want)
 	}
 }
 
-func (r *reloadable) start(t *testing.T, key, pipeline string) *jidokav1.Job {
+func (r *reloadable) start(t *testing.T, key, pipeline string) *tsunev1.Job {
 	t.Helper()
 	request := planetest.NewJob(key)
 	request.Repository, request.Pipeline = "owner/alpha", pipeline
@@ -97,7 +97,7 @@ func (r *reloadable) start(t *testing.T, key, pipeline string) *jidokav1.Job {
 	return job
 }
 
-func (r *reloadable) pipeline(t *testing.T, name string) *jidokav1.Pipeline {
+func (r *reloadable) pipeline(t *testing.T, name string) *tsunev1.Pipeline {
 	t.Helper()
 	for _, pipeline := range pipelinesOf(t, r.Plane).Pipelines {
 		if pipeline.Name == name {
@@ -109,7 +109,7 @@ func (r *reloadable) pipeline(t *testing.T, name string) *jidokav1.Pipeline {
 
 func repositoriesOf(t *testing.T, p *planetest.Plane) []string {
 	t.Helper()
-	return planetest.Must(t, p.Operator.Setup.ListRepositories, &jidokav1.ListRepositoriesRequest{}).Repositories
+	return planetest.Must(t, p.Operator.Setup.ListRepositories, &tsunev1.ListRepositoriesRequest{}).Repositories
 }
 
 func stepsOf(t *testing.T, p *planetest.Plane, id string) []string {
@@ -161,7 +161,7 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 		"server.default_pipeline: default -> fast",
 		"server.run_timeout: 30m0s -> 45m0s",
 		"server.queue_timeout: none -> 4h0m0s",
-		"github.handle: jidoka-bot -> new-bot",
+		"github.handle: tsune-bot -> new-bot",
 		"projects.owner/alpha.auto_merge: true -> false",
 		"projects.owner/alpha.daily_budget: $50.00 -> no budget",
 		"github.steward_retries: 2 -> 4",
@@ -187,7 +187,7 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 	if pipelines := pipelinesOf(t, r.Plane); pipelines.DefaultPipeline != "fast" || r.pipeline(t, "fast") == nil {
 		t.Fatalf("pipelines = %v", pipelines)
 	}
-	if agents := planetest.Must(t, r.Operator.Agents.ListAgents, &jidokav1.ListAgentsRequest{}).Agents; len(agents) != 2 || agents[0].Name != "implement" || agents[0].Options.GetHarness() != "codex" || agents[1].Name != "review" {
+	if agents := planetest.Must(t, r.Operator.Agents.ListAgents, &tsunev1.ListAgentsRequest{}).Agents; len(agents) != 2 || agents[0].Name != "implement" || agents[0].Options.GetHarness() != "codex" || agents[1].Name != "review" {
 		t.Fatalf("agents = %v", agents)
 	}
 	automationNamed(t, r.Plane, "nightly")
@@ -236,7 +236,7 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 		{name: "automation references removed repository", file: "automations/bad.md", content: "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/unknown\npipeline: default\n---\nCheck things.\n", want: "owner/unknown"},
 		{name: "missing github.handle", config: "server:\n  listen: 127.0.0.1:0\n  factory: factory\n", want: "github.handle"},
 		{name: "github app rejects step longer than token lifetime", config: withSections("server:\n  listen: 127.0.0.1:0\n  factory: factory\n  run_timeout: 2h\n",
-			"github:\n  handle: jidoka-bot\n  repositories:\n    - owner/alpha\n  app:\n    id: 7\n    private_key_file: "+planetest.NewGitHubAPI(t).App(t).PrivateKeyFile+"\n"), want: "GitHub App tokens last"},
+			"github:\n  handle: tsune-bot\n  repositories:\n    - owner/alpha\n  app:\n    id: 7\n    private_key_file: "+planetest.NewGitHubAPI(t).App(t).PrivateKeyFile+"\n"), want: "GitHub App tokens last"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if test.file != "" {
@@ -272,13 +272,13 @@ func TestReloadNamesRestartRequiredSettingsAndDoesNotApplyThem(t *testing.T) {
 	r := startReloadable(t, planetest.Options{})
 	r.configure(t, `server:
   listen: 127.0.0.1:9999
-  database: .jidoka/other.db
+  database: .tsune/other.db
   factory: factory
   default_pipeline: default
   tls_cert: cert.pem
   tls_key: key.pem
 `, `github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories:
     - owner/alpha
     - owner/gamma
@@ -319,7 +319,7 @@ func TestReloadKeepsAlreadyQueuedAndRunningJobsOnTheirOriginalJobDefinition(t *t
 		t.Fatalf("job-2 steps = %v, want [legacy-step]", names)
 	}
 	queued := runner.Next(t)
-	if queued.JobID != second.Id || len(queued.Steps) != 1 || queued.Steps[0].Run != "echo legacy-run" || queued.Files["prompts/rules.md"] != "Old rules v1.\n" || queued.GitName != "jidoka-bot" || queued.TimeoutMillis != (30*time.Minute).Milliseconds() {
+	if queued.JobID != second.Id || len(queued.Steps) != 1 || queued.Steps[0].Run != "echo legacy-run" || queued.Files["prompts/rules.md"] != "Old rules v1.\n" || queued.GitName != "tsune-bot" || queued.TimeoutMillis != (30*time.Minute).Milliseconds() {
 		t.Fatalf("job-2 got mutated definition: %+v", queued)
 	}
 	if running.Vars["auto_merge"] != "true" || queued.Vars["auto_merge"] != "false" {
@@ -356,11 +356,11 @@ func TestReloadConcurrentReadsAndServeLinearLifecycle(t *testing.T) {
 	var wg sync.WaitGroup
 	stopReaders := make(chan struct{})
 	for _, path := range []string{
-		"/api/jidoka.v1.PipelineService/ListPipelines",
-		"/api/jidoka.v1.AgentService/ListAgents",
-		"/api/jidoka.v1.AutomationService/ListAutomations",
-		"/api/jidoka.v1.SetupService/ListRepositories",
-		"/api/jidoka.v1.SetupService/GetLinearSettings",
+		"/api/tsune.v1.PipelineService/ListPipelines",
+		"/api/tsune.v1.AgentService/ListAgents",
+		"/api/tsune.v1.AutomationService/ListAutomations",
+		"/api/tsune.v1.SetupService/ListRepositories",
+		"/api/tsune.v1.SetupService/GetLinearSettings",
 	} {
 		wg.Go(func() {
 			for {
@@ -463,7 +463,7 @@ func TestReloadCancelledAndRerunQueuedJobUsesReloadedConfig(t *testing.T) {
 		runner := r.NewRunner(t, "runner-1")
 		job := r.start(t, "race-reply", "default")
 		runner.Complete(t, runner.Next(t).RunID, planetest.Succeeded("Done."))
-		r.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_DONE)
+		r.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_DONE)
 		reload(t, r)
 		if _, err := reply(t, r.Plane, job.Id, "Try again."); err != nil {
 			t.Fatal(err)
@@ -584,7 +584,7 @@ func TestReloadAppliesForges(t *testing.T) {
 	forges := func(handle string) string {
 		return "forges:\n  - host: " + forgejoHost + "\n    kind: forgejo\n    handle: " + handle + "\n    repositories: [owner/app]\n    api_url: " + forgejo.APIURL() + "\n    token_env: FORGEJO_TOKEN\n"
 	}
-	r.configure(t, forges("jidoka"))
+	r.configure(t, forges("tsune"))
 	r.changes(t, "forges: added "+forgejoHost, "forges.repositories: added "+forgejoHost+"/owner/app")
 	if repositories := repositoriesOf(t, r.Plane); !slices.Contains(repositories, forgejoHost+"/owner/app") || !slices.Contains(repositories, "owner/alpha") {
 		t.Fatalf("repositories = %v", repositories)
@@ -595,7 +595,7 @@ func TestReloadAppliesForges(t *testing.T) {
 	}
 
 	t.Setenv("FORGEJO_TOKEN", "second-token")
-	r.configure(t, forges("jidoka-two"))
+	r.configure(t, forges("tsune-two"))
 	if reloaded := r.changes(t, "forges: changed "+forgejoHost+" (handle, token)"); strings.Contains(strings.Join(reloaded.Changed, " "), "second-token") {
 		t.Fatalf("changed = %q", reloaded.Changed)
 	}

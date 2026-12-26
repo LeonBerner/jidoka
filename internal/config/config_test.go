@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 func writeTestFile(t *testing.T, path, body string) {
@@ -33,7 +33,7 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 	if server.Listen != "127.0.0.1:7331" || server.DefaultPipeline != "default" || server.RunDeadline() != time.Hour || server.QueueDeadline() != 0 {
 		t.Fatalf("server = %+v", server)
 	}
-	if server.Database != filepath.Join(directory, ".jidoka", "jobs.db") || server.Factory != filepath.Join(directory, "factory") {
+	if server.Database != filepath.Join(directory, ".tsune", "jobs.db") || server.Factory != filepath.Join(directory, "factory") {
 		t.Fatalf("paths = %q, %q", server.Database, server.Factory)
 	}
 	if loaded.Path() != path {
@@ -58,7 +58,7 @@ func TestLoadConfigReadsEveryKeyAndResolvesPaths(t *testing.T) {
 	path := filepath.Join(directory, "config.yaml")
 	writeTestFile(t, path, `server:
   listen: 10.0.0.5:7331
-  public_url: https://jidoka.example.com/
+  public_url: https://tsune.example.com/
   database: data/jobs.db
   factory: factory
   default_pipeline: maintainer
@@ -71,7 +71,7 @@ func TestLoadConfigReadsEveryKeyAndResolvesPaths(t *testing.T) {
   tls_key: tls.key
 
 github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories: [owner/one, owner/two]
   steward_retries: 3
 
@@ -83,7 +83,7 @@ notify:
 		t.Fatal(err)
 	}
 	server := loaded.Server
-	if server.Listen != "10.0.0.5:7331" || server.PublicURL != "https://jidoka.example.com" || server.DefaultPipeline != "maintainer" || server.RunDeadline() != 15*time.Minute || server.QueueDeadline() != 4*time.Hour {
+	if server.Listen != "10.0.0.5:7331" || server.PublicURL != "https://tsune.example.com" || server.DefaultPipeline != "maintainer" || server.RunDeadline() != 15*time.Minute || server.QueueDeadline() != 4*time.Hour {
 		t.Fatalf("server = %+v", server)
 	}
 	if server.EffectiveRetentionDays() != 14 || server.BlobRetention() != 14*24*time.Hour {
@@ -100,7 +100,7 @@ notify:
 			t.Fatalf("path = %q, want it under %q", got, directory)
 		}
 	}
-	if loaded.GitHub.Handle != "jidoka-bot" || strings.Join(loaded.GitHub.Repositories, ",") != "owner/one,owner/two" || loaded.GitHub.StewardRetryLimit() != 3 {
+	if loaded.GitHub.Handle != "tsune-bot" || strings.Join(loaded.GitHub.Repositories, ",") != "owner/one,owner/two" || loaded.GitHub.StewardRetryLimit() != 3 {
 		t.Fatalf("github = %+v", loaded.GitHub)
 	}
 	if loaded.Notify.Webhook != "https://hooks.slack.com/services/T000/B000/secret" {
@@ -147,15 +147,15 @@ func TestLoadConfigRejectsInvalidValues(t *testing.T) {
 		{"server:\n  checkpoint_retention_days: -1\n", "server.checkpoint_retention_days"},
 		{"server:\n  checkpoint_retention_days: 3651\n", "server.checkpoint_retention_days"},
 		{"server:\n  tls_cert: tls.crt\n", "tls_cert and tls_key"},
-		{"server:\n  public_url: jidoka.example.com\n", "public_url"},
-		{"server:\n  public_url: ftp://jidoka.example.com\n", "public_url"},
+		{"server:\n  public_url: tsune.example.com\n", "public_url"},
+		{"server:\n  public_url: ftp://tsune.example.com\n", "public_url"},
 		{"notify:\n  webhook: hooks.slack.com/services/a/b/c\n", "notify.webhook"},
 		{"notify:\n  webhook: ftp://hooks.example.com/hook\n", "notify.webhook"},
 		{"notify:\n  email: ops@example.com\n", "unknown key email"},
 		{"github:\n  steward_retries: -1\n", "github.steward_retries"},
 		{"github:\n  steward_retries: 6\n", "github.steward_retries"},
 		{"github:\n  review_bots: [\"*\"]\n", "github.review_bots"},
-		{"github:\n  handle: jidoka-bot\n  review_bots: [lint, Jidoka-Bot]\n", "github.review_bots: Jidoka-Bot is Jidoka's own account"},
+		{"github:\n  handle: tsune-bot\n  review_bots: [lint, Tsune-Bot]\n", "github.review_bots: Tsune-Bot is Tsune's own account"},
 		{"server: [", "parse config"},
 		{"server:\n  run_timeout: [1]\n", "parse config"},
 		{"github:\n  handle: one\n---\ngithub:\n  handle: two\n", "only one YAML document"},
@@ -243,7 +243,7 @@ func TestLoadConfigKeepsThePrivateKeyCommandAsItIsWritten(t *testing.T) {
 
 func TestLinearIsOffUntilTeamsAreSet(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n")
+	writeTestFile(t, path, "github:\n  handle: tsune-bot\n")
 	loaded, err := LoadConfig(path)
 	if err != nil || loaded.Linear.Enabled() {
 		t.Fatalf("linear = %+v, err = %v", loaded.Linear, err)
@@ -257,7 +257,7 @@ func TestLinearIsOffUntilTeamsAreSet(t *testing.T) {
 func TestLinearProjectsTurnLinearOn(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	t.Setenv(LinearTokenEnv, "lin_oauth_token")
-	writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [octo]\n  projects:\n    Jidoka: owner/jidoka\n    Airtime: owner/airtime\n")
+	writeTestFile(t, path, "linear:\n  app_user_id: app-user\n  allowed_users: [octo]\n  projects:\n    Tsune: owner/tsune\n    Airtime: owner/airtime\n")
 	loaded, err := LoadConfig(path)
 	if err != nil || !loaded.Linear.Enabled() || loaded.Linear.Projects["Airtime"] != "owner/airtime" || len(loaded.Linear.Teams) != 0 {
 		t.Fatalf("linear = %+v, err = %v", loaded.Linear, err)
@@ -383,9 +383,9 @@ func TestLoadConfigStewardRetriesBounds(t *testing.T) {
 func TestDatabaseURLEnvOverridesConfigAndSkipsPathResolution(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
-	writeTestFile(t, path, "server:\n  database: .jidoka/jobs.db\ngithub:\n  handle: bot\n")
+	writeTestFile(t, path, "server:\n  database: .tsune/jobs.db\ngithub:\n  handle: bot\n")
 
-	wantDSN := "postgres://jidoka:pass@/jidoka?host=/cloudsql/proj:region:inst"
+	wantDSN := "postgres://tsune:pass@/tsune?host=/cloudsql/proj:region:inst"
 	t.Setenv(DatabaseURLEnv, wantDSN)
 
 	loaded, err := LoadConfig(path)
@@ -424,7 +424,7 @@ github:
   handle: bot
 `)
 	t.Setenv(ListenEnv, "127.0.0.1:7331")
-	t.Setenv(PublicURLEnv, "https://jidoka.example.net/")
+	t.Setenv(PublicURLEnv, "https://tsune.example.net/")
 	t.Setenv(TrustedProxiesEnv, "10.0.0.2")
 	t.Setenv(AllowTokenOnlyPublicEnv, "true")
 	loaded, err := LoadConfig(path)
@@ -434,7 +434,7 @@ github:
 	if loaded.Server.Listen != "127.0.0.1:7331" {
 		t.Errorf("Listen = %q, want the environment's", loaded.Server.Listen)
 	}
-	if loaded.Server.PublicURL != "https://jidoka.example.net" {
+	if loaded.Server.PublicURL != "https://tsune.example.net" {
 		t.Errorf("PublicURL = %q, want the environment's, without the trailing slash", loaded.Server.PublicURL)
 	}
 	if want := (Proxies{netip.MustParsePrefix("10.0.0.2/32")}); !slices.Equal(loaded.Server.TrustedProxies, want) {
@@ -445,7 +445,7 @@ github:
 	}
 
 	for name, value := range map[string]string{
-		PublicURLEnv:            "ftp://jidoka.example.net",
+		PublicURLEnv:            "ftp://tsune.example.net",
 		TrustedProxiesEnv:       "0.0.0.0/1",
 		AllowTokenOnlyPublicEnv: "yes please",
 		GitHubSignInEnv:         "on",
@@ -463,7 +463,7 @@ github:
 func TestTheEnvironmentTurnsOnGitHubSignIn(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	writeTestFile(t, path, `server:
-  public_url: https://jidoka.example.net
+  public_url: https://tsune.example.net
 github:
   handle: bot
 `)
@@ -483,7 +483,7 @@ github:
 func TestTheEnvironmentCanTurnTokenOnlyPublicSignInOff(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	writeTestFile(t, path, `server:
-  public_url: https://jidoka.example.net
+  public_url: https://tsune.example.net
 auth:
   allow_token_only_public: true
 github:
@@ -502,20 +502,20 @@ github:
 func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 
-	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n  repositories: [owner/one, owner/two]\n")
+	writeTestFile(t, path, "github:\n  handle: tsune-bot\n  repositories: [owner/one, owner/two]\n")
 	loaded, err := LoadConfig(path)
 	if err != nil || loaded.GitHubIssues.Enabled() {
 		t.Fatalf("disabled github_issues = %+v, err = %v", loaded.GitHubIssues, err)
 	}
 
 	t.Setenv(forge.GitHubTokenEnv, " ghp_test_token ")
-	writeTestFile(t, path, "github:\n  handle: jidoka-bot\n  repositories: [owner/one, owner/two]\ngithub_issues: {}\n")
+	writeTestFile(t, path, "github:\n  handle: tsune-bot\n  repositories: [owner/one, owner/two]\ngithub_issues: {}\n")
 	loaded, err = LoadConfig(path)
 	if err != nil {
 		t.Fatalf("minimal github_issues: %v", err)
 	}
 	gi := loaded.GitHubIssues
-	if !gi.Enabled() || gi.Label != "jidoka" || gi.PollSeconds != 60 || gi.PollInterval() != 60*time.Second || gi.MaxJobsPerHour != 10 || gi.Token != "ghp_test_token" {
+	if !gi.Enabled() || gi.Label != "tsune" || gi.PollSeconds != 60 || gi.PollInterval() != 60*time.Second || gi.MaxJobsPerHour != 10 || gi.Token != "ghp_test_token" {
 		t.Fatalf("github_issues defaults = %+v", gi)
 	}
 	if len(gi.AllowedApps) != 0 || len(gi.Repositories) != 0 {
@@ -526,7 +526,7 @@ func TestGitHubIssuesDefaultsAndValidation(t *testing.T) {
 	}
 
 	writeTestFile(t, path, `github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories: [owner/one, owner/two]
 github_issues:
   label: auto-fix
@@ -576,7 +576,7 @@ github_issues:
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  repositories: [owner/other]\n", "must also be listed in github.repositories"},
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  repositories: [not-a-repo]\n", "invalid repository"},
 		{"github:\n  handle: bot\ngithub_issues: {}\n", "github.repositories"},
-		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  label: jidoka\n  in_progress_label: Jidoka\n", "in_progress_label"},
+		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  label: tsune\n  in_progress_label: Tsune\n", "in_progress_label"},
 		{"github:\n  repositories: [owner/one]\ngithub_issues:\n  token: secret\n", "unknown key token"},
 	} {
 		writeTestFile(t, path, tc.body)

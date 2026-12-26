@@ -23,9 +23,9 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 const (
@@ -54,9 +54,9 @@ func newBlameCommand(options *commandOptions) *cobra.Command {
 			"the answer does not say that an agent wrote the line. \"No job found\" does not say that a person wrote it.\n\n" +
 			"The command needs the full history of the clone, and it needs the commits to be on the forge. The repository " +
 			"is the one that origin names, or --repo. In the clone of a fork, name the repository that has the jobs.",
-		Example: "  jidoka blame internal/upload/retry.go\n" +
-			"  jidoka blame -L 40,60 internal/upload/retry.go\n" +
-			"  jidoka blame --json -L 40,60 internal/upload/retry.go",
+		Example: "  tsune blame internal/upload/retry.go\n" +
+			"  tsune blame -L 40,60 internal/upload/retry.go\n" +
+			"  tsune blame --json -L 40,60 internal/upload/retry.go",
 		Args: cobra.ExactArgs(1),
 		RunE: func(command *cobra.Command, args []string) error {
 			clone := blameClone{directory: filepath.Dir(args[0]), file: filepath.Base(args[0])}
@@ -82,8 +82,8 @@ func newBlameCommand(options *commandOptions) *cobra.Command {
 	command.Flags().StringArrayVarP(&ranges, "lines", "L", nil, "only these lines, in a form that git blame -L takes, such as 40,60. Can be repeated")
 	command.Flags().BoolVar(&asJSON, "json", false, "print the answer as JSON")
 	command.Flags().StringVar(&repository, "repo", "", "the repository as owner/name, or host/owner/name (default: the one that origin names)")
-	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $JIDOKA_URL or from config.yaml)")
-	command.Flags().StringVar(&token, "token", "", "API token that can read (default $JIDOKA_TOKEN or local database)")
+	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or from config.yaml)")
+	command.Flags().StringVar(&token, "token", "", "API token that can read (default $TSUNE_TOKEN or local database)")
 	return command
 }
 
@@ -199,12 +199,12 @@ func remoteRepo(remote string) (forge.RepoRef, error) {
 
 // blameAnswer has the jobs by ID and the pull requests by commit.
 type blameAnswer struct {
-	jobs  map[string]*jidokav1.FoundJob
-	pulls map[string][]*jidokav1.JobPullRequest
+	jobs  map[string]*tsunev1.FoundJob
+	pulls map[string][]*tsunev1.JobPullRequest
 }
 
 func findBlamedJobs(ctx context.Context, options *commandOptions, serverURL, token string, repo forge.RepoRef, lines []blamedLines) (blameAnswer, error) {
-	answer := blameAnswer{jobs: map[string]*jidokav1.FoundJob{}, pulls: map[string][]*jidokav1.JobPullRequest{}}
+	answer := blameAnswer{jobs: map[string]*tsunev1.FoundJob{}, pulls: map[string][]*tsunev1.JobPullRequest{}}
 	var commits []string
 	for _, each := range lines {
 		if each.commit != "" && !slices.Contains(commits, each.commit) {
@@ -219,9 +219,9 @@ func findBlamedJobs(ctx context.Context, options *commandOptions, serverURL, tok
 		return blameAnswer{}, err
 	}
 	defer plane.close()
-	client := jidokav1connect.NewJobServiceClient(&http.Client{Timeout: blameCallTimeout}, plane.url+"/api")
+	client := tsunev1connect.NewJobServiceClient(&http.Client{Timeout: blameCallTimeout}, plane.url+"/api")
 	for batch := range slices.Chunk(commits, maxBlameCommits) {
-		request := connect.NewRequest(&jidokav1.FindJobsByCommitRequest{Repository: repo.String(), Commits: batch})
+		request := connect.NewRequest(&tsunev1.FindJobsByCommitRequest{Repository: repo.String(), Commits: batch})
 		plane.authorize(request)
 		response, err := client.FindJobsByCommit(ctx, request)
 		if err != nil {
@@ -253,7 +253,7 @@ func (a blameAnswer) says(lines blamedLines) string {
 
 func printBlame(out io.Writer, lines []blamedLines, answer blameAnswer) {
 	table := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	var named []*jidokav1.JobPullRequest
+	var named []*tsunev1.JobPullRequest
 	for i := 0; i < len(lines); {
 		says, end := answer.says(lines[i]), i
 		for end+1 < len(lines) && lines[end+1].start == lines[end].end+1 && answer.says(lines[end+1]) == says {
@@ -266,7 +266,7 @@ func printBlame(out io.Writer, lines []blamedLines, answer blameAnswer) {
 		fmt.Fprintf(table, "%s\t%s\n", span, says)
 		for _, each := range lines[i : end+1] {
 			for _, pull := range answer.pulls[each.commit] {
-				if !slices.ContainsFunc(named, func(other *jidokav1.JobPullRequest) bool { return proto.Equal(other, pull) }) {
+				if !slices.ContainsFunc(named, func(other *tsunev1.JobPullRequest) bool { return proto.Equal(other, pull) }) {
 					named = append(named, pull)
 				}
 			}
@@ -281,7 +281,7 @@ func printBlame(out io.Writer, lines []blamedLines, answer blameAnswer) {
 	}
 }
 
-func printBlamedJob(out io.Writer, found *jidokav1.FoundJob, pull *jidokav1.JobPullRequest) {
+func printBlamedJob(out io.Writer, found *tsunev1.FoundJob, pull *tsunev1.JobPullRequest) {
 	job := found.Job
 	fmt.Fprintf(out, "\n%s\n", job.GetId())
 	field := func(name, value string) {

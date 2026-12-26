@@ -8,7 +8,7 @@ export const viewports = {
 
 export const themes = ["dark", "light"];
 
-const shell = new Set(["/api/jidoka.v1.IdentityService/GetAuthStatus", "/api/jidoka.v1.IdentityService/GetMe", "/api/jidoka.v1.SetupService/GetSetup"]);
+const shell = new Set(["/api/tsune.v1.IdentityService/GetAuthStatus", "/api/tsune.v1.IdentityService/GetMe", "/api/tsune.v1.SetupService/GetSetup"]);
 
 const scenarios = new Map();
 function scenario(name) {

@@ -17,8 +17,8 @@ test("BrandMark draws a rail, a cord and a handle", () => {
 
 test.each([
   "web/public/favicon.svg",
-  ".github/assets/jidoka-mark-light.svg",
-  ".github/assets/jidoka-mark-dark.svg",
+  ".github/assets/tsune-mark-light.svg",
+  ".github/assets/tsune-mark-dark.svg",
   "docs/design-system/mark.html",
 ])("%s draws the same mark as BrandMark", (path) => {
   expect(shapes(read(path)).slice(0, 3)).toEqual(mark);

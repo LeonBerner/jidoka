@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 type Options struct {
@@ -133,7 +133,7 @@ func (f *Forge) Checks(ctx context.Context, repo forge.RepoRef, number int) ([]f
 }
 
 // A warning neither holds a merge nor fails the job, like GitHub's neutral, and
-// a state Jidoka does not know reads as skipped.
+// a state Tsune does not know reads as skipped.
 func checkState(status string) forge.CheckState {
 	switch status {
 	case "success", "warning":
@@ -147,7 +147,7 @@ func checkState(status string) forge.CheckState {
 	}
 }
 
-// mergeStyles are in the order Jidoka prefers them.
+// mergeStyles are in the order Tsune prefers them.
 var mergeStyles = []struct {
 	name    string
 	allowed func(repository) bool
@@ -180,7 +180,7 @@ func (f *Forge) merge(ctx context.Context, repo forge.RepoRef, number int, head 
 		}
 	}
 	if style == "" {
-		return "", forge.Classify(forge.Permanent, fmt.Errorf("%s allows no merge style Jidoka can use", repo.Path()))
+		return "", forge.Classify(forge.Permanent, fmt.Errorf("%s allows no merge style Tsune can use", repo.Path()))
 	}
 	request := map[string]any{"Do": style, "head_commit_id": head, "delete_branch_after_merge": true}
 	err = f.client.do(ctx, http.MethodPost, fmt.Sprintf("%s/pulls/%d/merge", repoPath(repo), number), nil, request, nil)
@@ -349,7 +349,7 @@ func (f *Forge) PullDiff(ctx context.Context, repo forge.RepoRef, number int) (s
 	return string(diff), err
 }
 
-// Forgejo has no bot accounts, so only Jidoka's own reviews count as a bot's.
+// Forgejo has no bot accounts, so only Tsune's own reviews count as a bot's.
 func (f *Forge) Reviews(ctx context.Context, repo forge.RepoRef, number int) ([]forge.Review, error) {
 	found, err := list[review](ctx, f.client, fmt.Sprintf("%s/pulls/%d/reviews", repoPath(repo), number), nil, maxListPages, nil)
 	if err != nil {

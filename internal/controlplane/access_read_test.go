@@ -11,15 +11,15 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 type readAnswer struct {
@@ -45,66 +45,66 @@ type readCall struct {
 }
 
 var readCalls = map[string]func(*testing.T, *place) readCall{
-	"jidoka.v1.JobService.ListJobs": func(t *testing.T, at *place) readCall {
+	"tsune.v1.JobService.ListJobs": func(t *testing.T, at *place) readCall {
 		return readCall{sees: at.start(t, "read", "default").Id}
 	},
-	"jidoka.v1.JobService.GetJob": func(t *testing.T, at *place) readCall {
+	"tsune.v1.JobService.GetJob": func(t *testing.T, at *place) readCall {
 		return readCall{body: map[string]any{"jobId": at.start(t, "read", "default").Id}, sees: at.repository, one: true}
 	},
-	"jidoka.v1.JobService.GetGateChange": func(t *testing.T, at *place) readCall {
+	"tsune.v1.JobService.GetGateChange": func(t *testing.T, at *place) readCall {
 		return readCall{body: map[string]any{"jobId": at.waiting(t).Id}, sees: "runId", one: true}
 	},
-	"jidoka.v1.JobService.FindJobsByCommit": func(t *testing.T, at *place) readCall {
+	"tsune.v1.JobService.FindJobsByCommit": func(t *testing.T, at *place) readCall {
 		commit, job := strings.Repeat("a", 40), at.changed(t, true)
 		at.GitHub.SetCommitPRs(commit, fakegh.CommitPR{Repo: planetest.Repository, Number: 7, Merged: true})
 		return readCall{body: map[string]any{"repository": at.repository, "commits": []string{commit}}, sees: job.Id, one: true}
 	},
-	"jidoka.v1.JobService.CancelJob": func(t *testing.T, at *place) readCall {
+	"tsune.v1.JobService.CancelJob": func(t *testing.T, at *place) readCall {
 		return readCall{body: map[string]any{"jobId": at.start(t, "read", "default").Id}, sees: at.repository, one: true}
 	},
-	"jidoka.v1.RunService.ListRunEvents": func(t *testing.T, at *place) readCall {
+	"tsune.v1.RunService.ListRunEvents": func(t *testing.T, at *place) readCall {
 		_, runID := at.failed(t)
 		return readCall{body: map[string]any{"runId": runID}, sees: "{", one: true}
 	},
-	"jidoka.v1.RunService.GetRunOutput": func(t *testing.T, at *place) readCall {
+	"tsune.v1.RunService.GetRunOutput": func(t *testing.T, at *place) readCall {
 		_, runID := at.failed(t)
 		return readCall{body: map[string]any{"runId": runID}, sees: "runState", one: true}
 	},
-	"jidoka.v1.RunService.GetRunPatch": func(t *testing.T, at *place) readCall {
+	"tsune.v1.RunService.GetRunPatch": func(t *testing.T, at *place) readCall {
 		_, runID := at.failed(t)
 		return readCall{body: map[string]any{"runId": runID}, sees: "fileName", one: true}
 	},
-	"jidoka.v1.InsightsService.GetStats": func(t *testing.T, at *place) readCall {
+	"tsune.v1.InsightsService.GetStats": func(t *testing.T, at *place) readCall {
 		at.start(t, "read", "default")
 		return readCall{sees: at.repository}
 	},
-	"jidoka.v1.InsightsService.GetLedger": func(t *testing.T, at *place) readCall {
+	"tsune.v1.InsightsService.GetLedger": func(t *testing.T, at *place) readCall {
 		at.changed(t, true)
 		return readCall{sees: "mergedPullRequests"}
 	},
-	"jidoka.v1.EvalService.GetEval": func(t *testing.T, at *place) readCall {
+	"tsune.v1.EvalService.GetEval": func(t *testing.T, at *place) readCall {
 		return readCall{body: map[string]any{"eval": at.eval(t, at.changed(t, true), "One.")}, sees: "rows", one: true, listed: true}
 	},
-	"jidoka.v1.EvalService.ListEvals": func(t *testing.T, at *place) readCall {
+	"tsune.v1.EvalService.ListEvals": func(t *testing.T, at *place) readCall {
 		return readCall{sees: at.eval(t, at.changed(t, true), "One.")}
 	},
-	"jidoka.v1.EvalService.CompareEvals": func(t *testing.T, at *place) readCall {
+	"tsune.v1.EvalService.CompareEvals": func(t *testing.T, at *place) readCall {
 		job := at.changed(t, true)
 		return readCall{body: map[string]any{"evals": []string{at.eval(t, job, "One."), at.eval(t, job, "Two.")}}, sees: job.Id, one: true, listed: true}
 	},
-	"jidoka.v1.AutomationService.ListAutomations": func(t *testing.T, at *place) readCall {
+	"tsune.v1.AutomationService.ListAutomations": func(t *testing.T, at *place) readCall {
 		at.saveAutomation(t)
 		return readCall{sees: "nightly"}
 	},
-	"jidoka.v1.AutomationService.DeleteAutomation": func(t *testing.T, at *place) readCall {
+	"tsune.v1.AutomationService.DeleteAutomation": func(t *testing.T, at *place) readCall {
 		at.saveAutomation(t)
 		return readCall{body: map[string]any{"name": "nightly"}, sees: "{}", one: true, listed: true}
 	},
-	"jidoka.v1.RunnerService.ListRunners": func(t *testing.T, at *place) readCall {
+	"tsune.v1.RunnerService.ListRunners": func(t *testing.T, at *place) readCall {
 		job, _ := at.running(t)
 		return readCall{sees: job.Id}
 	},
-	"jidoka.v1.SetupService.ListRepositories": func(t *testing.T, at *place) readCall {
+	"tsune.v1.SetupService.ListRepositories": func(t *testing.T, at *place) readCall {
 		return readCall{sees: at.repository}
 	},
 }
@@ -112,7 +112,7 @@ var readCalls = map[string]func(*testing.T, *place) readCall{
 func TestEveryReadIsTestedWithoutReadAccessOnTheForge(t *testing.T) {
 	for _, method := range planetest.Methods() {
 		name := string(method.FullName())
-		reads := planetest.ForgePermissionOf(method) == jidokav1.ForgePermission_FORGE_PERMISSION_READ
+		reads := planetest.ForgePermissionOf(method) == tsunev1.ForgePermission_FORGE_PERMISSION_READ
 		if !reads && readCalls[name] != nil {
 			t.Errorf("%s reads, but does not declare it", name)
 		}
@@ -171,7 +171,7 @@ type twoRepos struct {
 	*planetest.Plane
 	github       *forgetest.Forge
 	dev          *planetest.Client
-	open, secret *jidokav1.Job
+	open, secret *tsunev1.Job
 }
 
 func newTwoRepos(t *testing.T) twoRepos {
@@ -184,7 +184,7 @@ func newTwoRepos(t *testing.T) twoRepos {
 		},
 		Forges: github.Forges(),
 	})
-	start := func(repository string) *jidokav1.Job {
+	start := func(repository string) *tsunev1.Job {
 		request := planetest.NewJob("in " + repository)
 		request.Repository = repository
 		return p.StartJob(t, request)
@@ -194,21 +194,21 @@ func newTwoRepos(t *testing.T) twoRepos {
 
 func (p twoRepos) saveSecretAutomation(t *testing.T) {
 	t.Helper()
-	planetest.Must(t, p.Operator.Automations.CreateAutomation, &jidokav1.CreateAutomationRequest{Name: "nightly", Spec: &jidokav1.AutomationSpec{Repository: secretRepo, Pipeline: "default", Prompt: "The secret prompt"}})
+	planetest.Must(t, p.Operator.Automations.CreateAutomation, &tsunev1.CreateAutomationRequest{Name: "nightly", Spec: &tsunev1.AutomationSpec{Repository: secretRepo, Pipeline: "default", Prompt: "The secret prompt"}})
 }
 
 func TestListsCountOnlyTheJobsAPersonMayRead(t *testing.T) {
 	p := newTwoRepos(t)
 	p.Queued(t, p.open.Id, p.secret.Id)
-	for _, view := range []jidokav1.JobListView{jidokav1.JobListView_JOB_LIST_VIEW_LIST, jidokav1.JobListView_JOB_LIST_VIEW_BOARD} {
-		list := planetest.Must(t, p.dev.Jobs.ListJobs, &jidokav1.ListJobsRequest{View: view})
+	for _, view := range []tsunev1.JobListView{tsunev1.JobListView_JOB_LIST_VIEW_LIST, tsunev1.JobListView_JOB_LIST_VIEW_BOARD} {
+		list := planetest.Must(t, p.dev.Jobs.ListJobs, &tsunev1.ListJobsRequest{View: view})
 		if len(list.Jobs) != 1 || list.Jobs[0].Id != p.open.Id || list.Total != 1 || list.Counts.Queued != 1 {
 			t.Fatalf("%v = %+v; want the one job", view, list)
 		}
-		if list = planetest.Must(t, p.dev.Jobs.ListJobs, &jidokav1.ListJobsRequest{View: view, Repository: secretRepo}); len(list.Jobs) != 0 || list.Total != 0 || len(list.Sources) != 0 {
+		if list = planetest.Must(t, p.dev.Jobs.ListJobs, &tsunev1.ListJobsRequest{View: view, Repository: secretRepo}); len(list.Jobs) != 0 || list.Total != 0 || len(list.Sources) != 0 {
 			t.Fatalf("%v of owner/secret = %+v; want nothing", view, list)
 		}
-		if all := planetest.Must(t, p.Operator.Jobs.ListJobs, &jidokav1.ListJobsRequest{View: view}); all.Total != 2 {
+		if all := planetest.Must(t, p.Operator.Jobs.ListJobs, &tsunev1.ListJobsRequest{View: view}); all.Total != 2 {
 			t.Fatalf("the operator's %v has %d jobs, want 2", view, all.Total)
 		}
 	}
@@ -225,7 +225,7 @@ func TestARepeatedKeyDoesNotShowAJobThePersonMayNotRead(t *testing.T) {
 func TestARunnerCountsTheJobsAPersonMayNotRead(t *testing.T) {
 	at := newPlace(t, planetest.Repository)
 	at.running(t)
-	answer := at.Member.Post(t, "/api/jidoka.v1.RunnerService/ListRunners", map[string]any{})
+	answer := at.Member.Post(t, "/api/tsune.v1.RunnerService/ListRunners", map[string]any{})
 	var fleet struct {
 		Runners []struct {
 			Jobs       []json.RawMessage
@@ -240,23 +240,23 @@ func TestARunnerCountsTheJobsAPersonMayNotRead(t *testing.T) {
 func TestStreamsShowOnlyTheJobsAPersonMayRead(t *testing.T) {
 	p := newTwoRepos(t)
 	p.Queued(t, p.open.Id, p.secret.Id)
-	if unread, err := planetest.Watch(t, p.dev.Jobs.WatchJob, &jidokav1.WatchJobRequest{JobId: p.secret.Id}).End(); planetest.CodeOf(err) != connect.CodeNotFound || len(unread) != 0 {
+	if unread, err := planetest.Watch(t, p.dev.Jobs.WatchJob, &tsunev1.WatchJobRequest{JobId: p.secret.Id}).End(); planetest.CodeOf(err) != connect.CodeNotFound || len(unread) != 0 {
 		t.Fatalf("watching the secret job = %v, %v, want not found", unread, err)
 	}
-	all := planetest.Watch(t, p.dev.Jobs.WatchJobs, &jidokav1.WatchJobsRequest{})
-	all.Next(func(message *jidokav1.WatchJobsResponse) bool { return message.JobId == "" })
-	one := planetest.Watch(t, p.dev.Jobs.WatchJob, &jidokav1.WatchJobRequest{JobId: p.open.Id})
-	one.Next(func(message *jidokav1.WatchJobResponse) bool { return message.Event == nil })
+	all := planetest.Watch(t, p.dev.Jobs.WatchJobs, &tsunev1.WatchJobsRequest{})
+	all.Next(func(message *tsunev1.WatchJobsResponse) bool { return message.JobId == "" })
+	one := planetest.Watch(t, p.dev.Jobs.WatchJob, &tsunev1.WatchJobRequest{JobId: p.open.Id})
+	one.Next(func(message *tsunev1.WatchJobResponse) bool { return message.Event == nil })
 	for _, id := range []string{p.secret.Id, p.open.Id} {
-		planetest.Must(t, p.Operator.Jobs.CancelJob, &jidokav1.CancelJobRequest{JobId: id})
+		planetest.Must(t, p.Operator.Jobs.CancelJob, &tsunev1.CancelJobRequest{JobId: id})
 	}
-	if named := all.Next(func(message *jidokav1.WatchJobsResponse) bool { return message.JobId != "" }).JobId; named != p.open.Id {
+	if named := all.Next(func(message *tsunev1.WatchJobsResponse) bool { return message.JobId != "" }).JobId; named != p.open.Id {
 		t.Fatalf("the stream names %s, want only %s", named, p.open.Id)
 	}
-	one.Next(func(message *jidokav1.WatchJobResponse) bool { return message.Event != nil })
+	one.Next(func(message *tsunev1.WatchJobResponse) bool { return message.Event != nil })
 
 	p.github.SetPermission(planetest.Repository, "2", forge.PermissionNone)
-	planetest.Must(t, p.Operator.Jobs.RerunJob, &jidokav1.RerunJobRequest{JobId: p.open.Id})
+	planetest.Must(t, p.Operator.Jobs.RerunJob, &tsunev1.RerunJobRequest{JobId: p.open.Id})
 	if _, err := one.End(); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("the stream ended with %v, want not found once access is lost", err)
 	}
@@ -268,7 +268,7 @@ func TestAWriteToAHiddenJobDoesNotTellItsState(t *testing.T) {
 		"RerunJob": {}, "ForkJob": {"key": "fork"}, "ReplyJob": {"message": "Hello"}, "ApproveGate": {}, "DenyGate": {}, "SendBackGate": {}, "MergePullRequest": {}, "CancelJob": {},
 	} {
 		body["jobId"] = p.secret.Id
-		if answer := p.dev.Post(t, "/api/jidoka.v1.JobService/"+method, body); answer.Field("code") != "not_found" {
+		if answer := p.dev.Post(t, "/api/tsune.v1.JobService/"+method, body); answer.Field("code") != "not_found" {
 			t.Errorf("%s = %s, want not_found", method, answer.Body)
 		}
 	}
@@ -298,13 +298,13 @@ func TestARefusedWriteSaysWhyWhileTheLastAnswerLetsThePersonRead(t *testing.T) {
 	runner := p.NewRunner(t, "runner-1")
 	runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{State: string(runs.Failed), Error: "it broke"})
 	call := func(method string) string {
-		return member.Post(t, "/api/jidoka.v1.JobService/"+method, map[string]any{"jobId": job.Id}).Body
+		return member.Post(t, "/api/tsune.v1.JobService/"+method, map[string]any{"jobId": job.Id}).Body
 	}
 	if answer := call("GetJob"); !strings.Contains(answer, planetest.Repository) {
 		t.Fatalf("GetJob = %s, want the job", answer)
 	}
 	github.down.Store(true)
-	if answer := call("RerunJob"); !strings.Contains(answer, "unavailable") || !strings.Contains(answer, "Jidoka will not run a job again in owner/repo") {
+	if answer := call("RerunJob"); !strings.Contains(answer, "unavailable") || !strings.Contains(answer, "Tsune will not run a job again in owner/repo") {
 		t.Fatalf("RerunJob = %s, want why", answer)
 	}
 }
@@ -334,9 +334,9 @@ func TestAnAutomationIsActedOnOnlyByWhoMayReadItsRepository(t *testing.T) {
 
 				var err error
 				if action == "run an automation" {
-					_, err = planetest.Call(t, p.dev.Automations.RunAutomation, &jidokav1.RunAutomationRequest{Name: "nightly", Repository: new(planetest.Repository)})
+					_, err = planetest.Call(t, p.dev.Automations.RunAutomation, &tsunev1.RunAutomationRequest{Name: "nightly", Repository: new(planetest.Repository)})
 				} else {
-					_, err = planetest.Call(t, p.dev.Automations.UpdateAutomation, &jidokav1.UpdateAutomationRequest{Name: "nightly", Spec: &jidokav1.AutomationSpec{Repository: planetest.Repository, Pipeline: "default", Prompt: "Mine now"}})
+					_, err = planetest.Call(t, p.dev.Automations.UpdateAutomation, &tsunev1.UpdateAutomationRequest{Name: "nightly", Spec: &tsunev1.AutomationSpec{Repository: planetest.Repository, Pipeline: "default", Prompt: "Mine now"}})
 				}
 				if planetest.CodeOf(err) != says.code || err != nil && strings.Contains(err.Error(), "secret") {
 					t.Fatalf("err = %v, want %v and nothing of owner/secret", err, says.code)
@@ -348,14 +348,14 @@ func TestAnAutomationIsActedOnOnlyByWhoMayReadItsRepository(t *testing.T) {
 				if refused != (says.code != 0) {
 					t.Fatalf("audit = %s, want the refusal %v", p.Log, says.code != 0)
 				}
-				saved := planetest.Must(t, p.Operator.Automations.ListAutomations, &jidokav1.ListAutomationsRequest{}).Automations
+				saved := planetest.Must(t, p.Operator.Automations.ListAutomations, &tsunev1.ListAutomationsRequest{}).Automations
 				if len(saved) != 1 {
 					t.Fatalf("automations = %v, want one", saved)
 				}
 				if moved := saved[0].Spec.Repository == planetest.Repository; moved != (says.code == 0 && action == "change an automation") {
 					t.Fatalf("the automation is of %s now", saved[0].Spec.Repository)
 				}
-				if started := planetest.Must(t, p.Operator.Jobs.ListJobs, &jidokav1.ListJobsRequest{}).Total == 3; started != (says.code == 0 && action == "run an automation") {
+				if started := planetest.Must(t, p.Operator.Jobs.ListJobs, &tsunev1.ListJobsRequest{}).Total == 3; started != (says.code == 0 && action == "run an automation") {
 					t.Fatalf("a job was started: %v", started)
 				}
 			})
@@ -366,10 +366,10 @@ func TestAnAutomationIsActedOnOnlyByWhoMayReadItsRepository(t *testing.T) {
 func TestRunningAnAutomationDoesNotShowAHiddenJob(t *testing.T) {
 	p := newTwoRepos(t)
 	p.saveSecretAutomation(t)
-	planetest.Must(t, p.Operator.Automations.RunAutomation, &jidokav1.RunAutomationRequest{Name: "nightly"})
-	planetest.Must(t, p.Operator.Automations.UpdateAutomation, &jidokav1.UpdateAutomationRequest{Name: "nightly", Spec: &jidokav1.AutomationSpec{Repository: planetest.Repository, Pipeline: "default", Prompt: "Look"}})
+	planetest.Must(t, p.Operator.Automations.RunAutomation, &tsunev1.RunAutomationRequest{Name: "nightly"})
+	planetest.Must(t, p.Operator.Automations.UpdateAutomation, &tsunev1.UpdateAutomationRequest{Name: "nightly", Spec: &tsunev1.AutomationSpec{Repository: planetest.Repository, Pipeline: "default", Prompt: "Look"}})
 	p.github.SetPermission(planetest.Repository, "2", forge.PermissionWrite)
-	if _, err := planetest.Call(t, p.dev.Automations.RunAutomation, &jidokav1.RunAutomationRequest{Name: "nightly"}); planetest.CodeOf(err) != connect.CodeNotFound || strings.Contains(err.Error(), "secret") {
+	if _, err := planetest.Call(t, p.dev.Automations.RunAutomation, &tsunev1.RunAutomationRequest{Name: "nightly"}); planetest.CodeOf(err) != connect.CodeNotFound || strings.Contains(err.Error(), "secret") {
 		t.Fatalf("err = %v, want not found", err)
 	}
 }

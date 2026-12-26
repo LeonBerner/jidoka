@@ -16,21 +16,21 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/LeonBerner/jidoka/internal/runnerconfig"
+	"github.com/LeonBerner/tsune/internal/runnerconfig"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/agentrunner"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/agentrunner"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 // latencyIdle is the longest random pause before the test creates each job. The pause puts each job
@@ -54,7 +54,7 @@ func (e recordingExecutor) Execute(_ context.Context, request runnerv1.RunReques
 func BenchmarkAssignLatency(b *testing.B) {
 	executor := make(recordingExecutor, 16)
 	address, token, pool := startLatencySystem(b, executor)
-	client := jidokav1connect.NewJobServiceClient(http.DefaultClient, "http://"+address+"/api")
+	client := tsunev1connect.NewJobServiceClient(http.DefaultClient, "http://"+address+"/api")
 
 	var claim, create, queue []time.Duration
 	b.ResetTimer()
@@ -63,9 +63,9 @@ func BenchmarkAssignLatency(b *testing.B) {
 		time.Sleep(rand.N(latencyIdle))
 		b.StartTimer()
 
-		response, err := client.CreateJob(b.Context(), withToken(connect.NewRequest(&jidokav1.CreateJobRequest{
+		response, err := client.CreateJob(b.Context(), withToken(connect.NewRequest(&tsunev1.CreateJobRequest{
 			Key: fmt.Sprintf("latency:%d", i), Repository: "owner/repo", Pipeline: "default",
-			Work: &jidokav1.CreateJobRequest_Prompt{Prompt: "Add a thing"},
+			Work: &tsunev1.CreateJobRequest_Prompt{Prompt: "Add a thing"},
 		}), token))
 		if err != nil || !response.Msg.Created {
 			b.Fatalf("CreateJob = %v, err = %v", response, err)
@@ -114,18 +114,18 @@ func runQueuedAt(b *testing.B, pool *sql.DB, runID string) time.Time {
 	return queued
 }
 
-func waitForJobDone(b *testing.B, client jidokav1connect.JobServiceClient, token, id string) {
+func waitForJobDone(b *testing.B, client tsunev1connect.JobServiceClient, token, id string) {
 	b.Helper()
 	deadline := time.Now().Add(time.Minute)
 	for {
-		response, err := client.GetJob(b.Context(), withToken(connect.NewRequest(&jidokav1.GetJobRequest{JobId: id}), token))
+		response, err := client.GetJob(b.Context(), withToken(connect.NewRequest(&tsunev1.GetJobRequest{JobId: id}), token))
 		if err != nil {
 			b.Fatal(err)
 		}
 		switch state := response.Msg.Job.State; state {
-		case jidokav1.JobState_JOB_STATE_DONE:
+		case tsunev1.JobState_JOB_STATE_DONE:
 			return
-		case jidokav1.JobState_JOB_STATE_FAILED, jidokav1.JobState_JOB_STATE_CANCELLED:
+		case tsunev1.JobState_JOB_STATE_FAILED, tsunev1.JobState_JOB_STATE_CANCELLED:
 			b.Fatalf("job %s ended %s", id, state)
 		}
 		if time.Now().After(deadline) {
@@ -174,7 +174,7 @@ func (s latencySummary) String() string {
 func startLatencySystem(b *testing.B, executor sdk.Executor) (string, string, *sql.DB) {
 	b.Helper()
 	root := b.TempDir()
-	fakegh.Install(b, "jidoka-bot")
+	fakegh.Install(b, "tsune-bot")
 	// A local runner offers the harnesses it finds on PATH, and the shipped
 	// pipeline's agent step needs claude.
 	bin := filepath.Join(root, "bin")
@@ -197,21 +197,21 @@ func startLatencySystem(b *testing.B, executor sdk.Executor) (string, string, *s
 		b.Fatal(err)
 	}
 	configPath := filepath.Join(root, "config.yaml")
-	latencyWrite(b, configPath, "server:\n  listen: 127.0.0.1:0\n  database: jobs.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n  repositories: [owner/repo]\n", 0o600)
-	jidokaConfig, err := config.LoadConfig(configPath)
+	latencyWrite(b, configPath, "server:\n  listen: 127.0.0.1:0\n  database: jobs.db\n  factory: factory\n\ngithub:\n  handle: tsune-bot\n  repositories: [owner/repo]\n", 0o600)
+	tsuneConfig, err := config.LoadConfig(configPath)
 	if err != nil {
 		b.Fatal(err)
 	}
-	loaded, err := factory.Load(jidokaConfig.Server.Factory)
+	loaded, err := factory.Load(tsuneConfig.Server.Factory)
 	if err != nil {
 		b.Fatal(err)
 	}
-	db, err := database.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(tsuneConfig.Server.Database)
 	if err != nil {
 		b.Fatal(err)
 	}
-	stores := planetest.StoresOn(db, jidokaConfig.Server.Database)
-	server, err := controlplane.New(jidokaConfig, stores, loaded, "bench", io.Discard)
+	stores := planetest.StoresOn(db, tsuneConfig.Server.Database)
+	server, err := controlplane.New(tsuneConfig, stores, loaded, "bench", io.Discard)
 	if err != nil {
 		b.Fatal(err)
 	}

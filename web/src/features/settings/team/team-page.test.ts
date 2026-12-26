@@ -48,7 +48,7 @@ test("deviceName reads a browser's User-Agent as the browser and the system, and
   expect(teamLine([], invites.slice(0, 1))).toBe("No members, 1 invite waiting");
   expect(accountLine(signedInAs({ user: { githubLogin: "boss" } }))).toBe("Signed in with GitHub as @boss");
   expect(accountLine(signedInAs({ tokenName: "admin" }))).toBe("Signed in with the admin token");
-  expect(accountLine({ ...signedInAs({ user: { githubLogin: "boss" } }), authMethod: AuthMethod.PROXY })).toBe("Signed in as @boss by the proxy in front of Jidoka, where you sign out");
+  expect(accountLine({ ...signedInAs({ user: { githubLogin: "boss" } }), authMethod: AuthMethod.PROXY })).toBe("Signed in as @boss by the proxy in front of Tsune, where you sign out");
   expect(inviteTarget(invites[0])).toStrictEqual({ name: "@newdev", kind: "GitHub" });
   expect(inviteTarget(invites[1])).toStrictEqual({ name: "ann@team.example", kind: "Email" });
   expect(displayRole(UserRole.VIEWER)).toBe("Viewer");
@@ -196,7 +196,7 @@ test("unlinking an account asks first, Keep puts the focus back, and Unlink acco
   await click(unlink());
   const question = query("[data-confirm-row] [data-slot=confirm-inline]");
   expect(question.getAttribute("aria-label")).toBe("Unlink @dev-fj on forgejo.test?");
-  expect(question.textContent).toMatch(/Jidoka no longer takes @dev-fj on forgejo\.test for Dev/);
+  expect(question.textContent).toMatch(/Tsune no longer takes @dev-fj on forgejo\.test for Dev/);
   await click(buttonNamed("Keep", question));
   expect(document.activeElement).toBe(unlink());
   expect(api.writes()).toStrictEqual([]);
@@ -211,22 +211,22 @@ test("a new link for an invite replaces the one shown, and a failed one keeps it
   let fail = false;
   teamApi().on(TeamService.method.regenerateInvite, () => (fail
     ? connectFailure("internal", "Couldn’t make a new link. Try again.")
-    : { invite: invites[0], inviteUrl: "https://jidoka.example/#/invite#minv_second" }));
+    : { invite: invites[0], inviteUrl: "https://tsune.example/#/invite#minv_second" }));
   await render(React.createElement(TeamPage));
   await eventually(() => expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy());
   const link = () => document.querySelector<HTMLInputElement>('[data-invite-link] input[aria-label="Invite link"]')?.value;
   await click(query('button[aria-label="New link for @newdev"]'));
-  await eventually(() => expect(link()).toBe("https://jidoka.example/#/invite#minv_second"));
+  await eventually(() => expect(link()).toBe("https://tsune.example/#/invite#minv_second"));
   expect(query("[data-invite-link] h3").textContent).toMatch(/for @newdev/);
 
   fail = true;
   await click(query('button[aria-label="New link for @newdev"]'));
   await eventually(() => expect(document.querySelector("[data-slot=error-banner]")?.textContent || "").toMatch(/Couldn’t make a new link/));
-  expect(link(), "the link already shown stays").toBe("https://jidoka.example/#/invite#minv_second");
+  expect(link(), "the link already shown stays").toBe("https://tsune.example/#/invite#minv_second");
 });
 
 test("revoking the invite whose link shows takes the link away, and revoking another keeps it", async () => {
-  teamApi().on(TeamService.method.regenerateInvite, () => ({ invite: invites[0], inviteUrl: "https://jidoka.example/#/invite#minv_second" }));
+  teamApi().on(TeamService.method.regenerateInvite, () => ({ invite: invites[0], inviteUrl: "https://tsune.example/#/invite#minv_second" }));
   await render(React.createElement(TeamPage));
   await eventually(() => expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy());
   await click(query('button[aria-label="New link for @newdev"]'));
@@ -406,14 +406,14 @@ test("TeamPage locks sibling controls while a change runs, scopes the spinner to
   const createdInvite = c.teamInvite({ id: "inv_1", role: c.UserRole.MEMBER, githubLogin: "newdev", expiresAt: "2026-12-03T00:00:00Z" });
   const secondInvite = c.teamInvite({ id: "inv_2", role: c.UserRole.VIEWER, email: "second@team.example", expiresAt: "2026-12-04T00:00:00Z" });
   invites = [createdInvite, secondInvite];
-  createInvite.resolve(c.create(c.CreateInviteResponseSchema, { invite: createdInvite, inviteUrl: "https://jidoka.example/#/invite#tok_1" }));
+  createInvite.resolve(c.create(c.CreateInviteResponseSchema, { invite: createdInvite, inviteUrl: "https://tsune.example/#/invite#tok_1" }));
   await eventually(() => expect(document.querySelector('tr[data-invite="inv_1"]')).toBeTruthy());
   expect(document.querySelector('[data-slot="table"] table[aria-label="Pending invites"]')).toBeTruthy();
   expect(query<HTMLInputElement>("#invite-target-value").value, "the form clears once the invite is made").toBe("");
 
   const link = query("[data-invite-link]");
   expect(query("h3", link).textContent).toMatch(/Invite link for @newdev/);
-  expect(query<HTMLInputElement>('input[aria-label="Invite link"]', link).value).toBe("https://jidoka.example/#/invite#tok_1");
+  expect(query<HTMLInputElement>('input[aria-label="Invite link"]', link).value).toBe("https://tsune.example/#/invite#tok_1");
   expect(query<HTMLInputElement>('input[aria-label="Invite link"]', link).readOnly).toBe(true);
   await click(query('button[aria-label="Copy invite link"]', link));
   expect(execCopied, "clipboard fallback should use document.execCommand('copy')").toBe(1);

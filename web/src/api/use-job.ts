@@ -1,5 +1,5 @@
 import { skipToken, useQuery } from "@connectrpc/connect-query";
-import { JobService } from "@/gen/jidoka/v1/jobs_pb";
+import { JobService } from "@/gen/tsune/v1/jobs_pb";
 import { jobState } from "@/shared/jobs";
 import { pollEvery } from "./query";
 

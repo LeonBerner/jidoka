@@ -4,7 +4,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { StatusIcon } from "@/components/ui/status-icon";
 import type { AndonState } from "@/components/ui/status";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { StepKind, type PullRequest } from "@/gen/jidoka/v1/jobs_pb";
+import { StepKind, type PullRequest } from "@/gen/tsune/v1/jobs_pb";
 import { cn } from "@/components/class-names";
 import { AgentBadges } from "@/components/agent-badge";
 import { spend, stepTime, type RunView, type StepView } from "@/shared/step-log";

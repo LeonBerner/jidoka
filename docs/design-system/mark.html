@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Jidoka mark</title>
-  <meta name="description" content="The Jidoka mark, an andon cord drawn as a J: its construction, sizes, lockup and state-lit favicon in light and dark.">
+  <title>Tsune mark</title>
+  <meta name="description" content="The Tsune mark, an andon cord drawn as a J: its construction, sizes, lockup and state-lit favicon in light and dark.">
   <link rel="icon" href="../../web/public/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,7 +52,7 @@
 </svg>
 
 <header class="doc-head">
-  <h1>Jidoka mark</h1>
+  <h1>Tsune mark</h1>
   <p>The andon cord any worker may pull to stop the line, hanging from its rail as a J. It is ink, like every other part of the interface that is not a state. Read with <a href="../design-system.md#mark">design-system.md</a>.</p>
 </header>
 
@@ -86,7 +86,7 @@
       <section class="panel">
         <h4>Lockup and favicon</h4>
         <div class="well" style="gap: var(--spacing-4)">
-          <div class="row"><span class="lockup">${mark(24)}Jidoka</span><span class="lockup small">${mark(20)}Jidoka</span></div>
+          <div class="row"><span class="lockup">${mark(24)}Tsune</span><span class="lockup small">${mark(20)}Tsune</span></div>
           <div class="tabs" aria-label="Favicon by dashboard state">
             <span class="tab">${mark(16)}Jobs</span>
             ${states.map(([s, label]) => `<span class="tab">${mark(16, s)}${label}</span>`).join("")}

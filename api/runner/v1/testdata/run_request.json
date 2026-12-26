@@ -5,7 +5,7 @@
   "merge_sha": "3333333333333333333333333333333333333333",
   "pipeline": "default",
   "repository": "github.com/owner/repo",
-  "branch": "jidoka/j_0123456789abcdef",
+  "branch": "tsune/j_0123456789abcdef",
   "base_branch": "main",
   "base_sha": "5555555555555555555555555555555555555555",
   "start_sha": "8888888888888888888888888888888888888888",
@@ -14,8 +14,8 @@
   "pull_request": 42,
   "issue": "#12",
   "part_of": "owner/home#3",
-  "parent_job_url": "https://jidoka.example.com/#/jobs/j_fedcba9876543210",
-  "job_url": "https://jidoka.example.com/#/jobs/j_0123456789abcdef",
+  "parent_job_url": "https://tsune.example.com/#/jobs/j_fedcba9876543210",
+  "job_url": "https://tsune.example.com/#/jobs/j_0123456789abcdef",
   "started_by": {
     "login": "ana",
     "email": "5+ana@users.noreply.github.com",
@@ -65,7 +65,7 @@
     }
   ],
   "timeout_millis": 3600000,
-  "git_name": "jidoka[bot]",
+  "git_name": "tsune[bot]",
   "git_email": "bot@example.test",
   "forge_kind": "github",
   "forge_api_url": "https://api.github.com",
@@ -92,7 +92,7 @@
       "state": "waiting",
       "pull_request": 9,
       "pull_request_state": "open",
-      "branch": "jidoka/j_00112233445566aa"
+      "branch": "tsune/j_00112233445566aa"
     }
   ],
   "failed_check": "ci / test",

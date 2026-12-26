@@ -5,7 +5,7 @@ import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
-import { JobService, type Job } from "@/gen/jidoka/v1/jobs_pb";
+import { JobService, type Job } from "@/gen/tsune/v1/jobs_pb";
 import { AgentOptionFields } from "@/components/agent-option-fields";
 import { noOptions, optionNames, optionsMessage, readOptions, type AgentOptions } from "@/shared/agent-options";
 import { harnessLabel, harnessOptions, useHarnesses, type Harnesses } from "@/shared/harnesses";
@@ -61,7 +61,7 @@ function ForkDialog({ job, prompt: first }: { job: Job; prompt: string }) {
         <Textarea id="fork-prompt" rows={6} value={prompt} onChange={event => setPrompt(event.target.value)} disabled={pending} />
       </Field>
       <AgentOptionFields id="fork" options={options} onOptions={setOptions} offered={harnessOptions(harnesses).filter(item => item.name !== kept.harness)} keptHarness={kept.harness} unset={emptyMeans(harnesses, kept, options.harness)} disabled={pending} />
-      <p className="text-sm text-pretty text-text-secondary">The fork has its own branch, budget and pull request. This job keeps its own. Jidoka never merges a fork’s pull request by itself.</p>
+      <p className="text-sm text-pretty text-text-secondary">The fork has its own branch, budget and pull request. This job keeps its own. Tsune never merges a fork’s pull request by itself.</p>
       {failure && <ErrorBanner message={`Couldn’t fork the job. ${sentence(failure)}`} />}
     </form>
   </DialogContent>;

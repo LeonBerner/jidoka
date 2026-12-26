@@ -21,9 +21,9 @@ func runCheckoutScript(t *testing.T, failCount int, leaveGarbage bool, env ...st
 	if leaveGarbage {
 		garbageLine = "mkdir -p .git && echo partial > .git/HEAD\n"
 	}
-	jidokaScript := "#!/bin/sh\n" +
+	tsuneScript := "#!/bin/sh\n" +
 		"set -e\n" +
-		"[ \"$1\" = checkout ] || { echo \"unexpected jidoka $*\" >&2; exit 2; }\n" +
+		"[ \"$1\" = checkout ] || { echo \"unexpected tsune $*\" >&2; exit 2; }\n" +
 		"n=0\n" +
 		"[ -f \"" + stateFile + "\" ] && n=$(cat \"" + stateFile + "\")\n" +
 		"n=$((n + 1))\n" +
@@ -39,7 +39,7 @@ func runCheckoutScript(t *testing.T, failCount int, leaveGarbage bool, env ...st
 		"fi\n" +
 		"mkdir -p .git\n" +
 		"echo cloned > README.md\n"
-	if err := os.WriteFile(filepath.Join(binDir, "jidoka"), []byte(jidokaScript), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(binDir, "tsune"), []byte(tsuneScript), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
@@ -62,9 +62,9 @@ func runCheckoutScript(t *testing.T, failCount int, leaveGarbage bool, env ...st
 	cmd.Dir = workDir
 	cmd.Env = append(os.Environ(),
 		"PATH="+binDir+":"+os.Getenv("PATH"),
-		"JIDOKA_REPO=owner/repo",
-		"JIDOKA_BRANCH=jidoka/j_1",
-		"JIDOKA_CLONE_RETRY_DELAY=0",
+		"TSUNE_REPO=owner/repo",
+		"TSUNE_BRANCH=tsune/j_1",
+		"TSUNE_CLONE_RETRY_DELAY=0",
 	)
 	cmd.Env = append(cmd.Env, env...)
 	output, runErr := cmd.CombinedOutput()
@@ -89,8 +89,8 @@ func TestCheckoutRetriesTransientCloneFailures(t *testing.T) {
 	if attempts != 3 {
 		t.Fatalf("attempts = %d, want 3\noutput:\n%s", attempts, output)
 	}
-	if branch != "jidoka/j_1" {
-		t.Fatalf("branch = %q, want jidoka/j_1", branch)
+	if branch != "tsune/j_1" {
+		t.Fatalf("branch = %q, want tsune/j_1", branch)
 	}
 }
 
@@ -109,52 +109,52 @@ func TestCheckoutSucceedsOnFirstAttempt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("checkout.sh failed: %v\noutput:\n%s", err, output)
 	}
-	if attempts != 1 || branch != "jidoka/j_1" {
+	if attempts != 1 || branch != "tsune/j_1" {
 		t.Fatalf("attempts = %d, branch = %q", attempts, branch)
 	}
 }
 
 func TestCheckoutBranchesFromTheJobsBaseCommit(t *testing.T) {
 	sha := strings.Repeat("a", 40)
-	branch, _, output, err := runCheckoutScript(t, 0, false, "JIDOKA_BASE_SHA="+sha, "JIDOKA_BASE_REF="+sha)
+	branch, _, output, err := runCheckoutScript(t, 0, false, "TSUNE_BASE_SHA="+sha, "TSUNE_BASE_REF="+sha)
 	if err != nil {
 		t.Fatalf("checkout.sh failed: %v\noutput:\n%s", err, output)
 	}
-	if branch != "jidoka/j_1 "+sha {
-		t.Fatalf("switched to %q, want jidoka/j_1 from %s", branch, sha)
+	if branch != "tsune/j_1 "+sha {
+		t.Fatalf("switched to %q, want tsune/j_1 from %s", branch, sha)
 	}
 }
 
 func TestAForkedJobBranchesFromItsStartCommit(t *testing.T) {
 	sha := strings.Repeat("a", 40)
-	branch, _, output, err := runCheckoutScript(t, 0, false, "JIDOKA_START_SHA="+sha, "JIDOKA_BASE_REF=origin/HEAD")
+	branch, _, output, err := runCheckoutScript(t, 0, false, "TSUNE_START_SHA="+sha, "TSUNE_BASE_REF=origin/HEAD")
 	if err != nil {
 		t.Fatalf("checkout.sh failed: %v\noutput:\n%s", err, output)
 	}
-	if branch != "jidoka/j_1 "+sha {
-		t.Fatalf("switched to %q, want jidoka/j_1 from %s", branch, sha)
+	if branch != "tsune/j_1 "+sha {
+		t.Fatalf("switched to %q, want tsune/j_1 from %s", branch, sha)
 	}
 }
 
 func TestAnEvalJobFetchesNoBaseBranch(t *testing.T) {
 	sha := strings.Repeat("a", 40)
-	branch, _, output, err := runCheckoutScript(t, 0, false, "JIDOKA_BASE_SHA="+sha, "JIDOKA_BASE_BRANCH=release")
+	branch, _, output, err := runCheckoutScript(t, 0, false, "TSUNE_BASE_SHA="+sha, "TSUNE_BASE_BRANCH=release")
 	if err != nil {
 		t.Fatalf("checkout.sh failed: %v\noutput:\n%s", err, output)
 	}
-	if branch != "jidoka/j_1 "+sha {
-		t.Fatalf("switched to %q, want jidoka/j_1 from %s", branch, sha)
+	if branch != "tsune/j_1 "+sha {
+		t.Fatalf("switched to %q, want tsune/j_1 from %s", branch, sha)
 	}
 }
 
 func TestAMergeGateRunChecksOutThePullRequestsHead(t *testing.T) {
 	head, base := strings.Repeat("b", 40), strings.Repeat("a", 40)
-	branch, _, output, err := runCheckoutScript(t, 0, false, "JIDOKA_HEAD_SHA="+head, "JIDOKA_BASE_SHA="+base)
+	branch, _, output, err := runCheckoutScript(t, 0, false, "TSUNE_HEAD_SHA="+head, "TSUNE_BASE_SHA="+base)
 	if err != nil {
 		t.Fatalf("checkout.sh failed: %v\noutput:\n%s", err, output)
 	}
-	if branch != "jidoka/j_1 "+head {
-		t.Fatalf("switched to %q, want jidoka/j_1 at the head %s", branch, head)
+	if branch != "tsune/j_1 "+head {
+		t.Fatalf("switched to %q, want tsune/j_1 at the head %s", branch, head)
 	}
 }
 

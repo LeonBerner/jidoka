@@ -1,7 +1,7 @@
 package conformance
 
 import (
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func (c *check) startTriggers() {
@@ -14,11 +14,11 @@ func (c *check) startTriggers() {
 
 var startWork = runnerv1.Step{Name: "start-work", Trigger: &runnerv1.Trigger{From: "jobs.json", Pipelines: []string{"default"}, Max: 2}}
 
-// "A trigger step with `from` reads that file in `$JIDOKA_DIR` and reports its
+// "A trigger step with `from` reads that file in `$TSUNE_DIR` and reports its
 // entries in `jobs`", and "An empty list passes and reports no jobs."
 func triggerFromAFile(c *check) {
 	c.startTriggers()
-	plan := step("plan", `printf '%s' '[{"repo":"acme/storefront","title":"Show the currency","prompt":"Show it.","pipeline":"default","vars":{"area":"web"}}]' > "$JIDOKA_DIR/jobs.json"`)
+	plan := step("plan", `printf '%s' '[{"repo":"acme/storefront","title":"Show the currency","prompt":"Show it.","pipeline":"default","vars":{"area":"web"}}]' > "$TSUNE_DIR/jobs.json"`)
 	steps := []runnerv1.Step{plan, startWork, step("after", "true")}
 	run := newRun(steps...)
 	done := c.complete(run)
@@ -31,7 +31,7 @@ func triggerFromAFile(c *check) {
 		c.Errorf("triggers %+v, want start-work with %+v", done.Triggers, want)
 	}
 
-	empty := newRun(step("plan", `echo '[]' > "$JIDOKA_DIR/jobs.json"`), startWork)
+	empty := newRun(step("plan", `echo '[]' > "$TSUNE_DIR/jobs.json"`), startWork)
 	done = c.complete(empty)
 	if done.State != "succeeded" || len(done.Triggers) != 1 || len(done.Triggers[0].Jobs) != 0 {
 		c.Errorf("an empty list completed in state %q with triggers %+v, want succeeded and start-work with no jobs", done.State, done.Triggers)
@@ -44,8 +44,8 @@ func triggerFromABadFile(c *check) {
 	c.startTriggers()
 	for _, plan := range []string{
 		"true",
-		`echo 'acme/storefront' > "$JIDOKA_DIR/jobs.json"`,
-		`echo '[{"repo":"a/a","prompt":"x"},{"repo":"a/b","prompt":"x"},{"repo":"a/c","prompt":"x"}]' > "$JIDOKA_DIR/jobs.json"`,
+		`echo 'acme/storefront' > "$TSUNE_DIR/jobs.json"`,
+		`echo '[{"repo":"a/a","prompt":"x"},{"repo":"a/b","prompt":"x"},{"repo":"a/c","prompt":"x"}]' > "$TSUNE_DIR/jobs.json"`,
 	} {
 		steps := []runnerv1.Step{step("plan", plan), startWork, step("after", "true")}
 		done := c.complete(newRun(steps...))

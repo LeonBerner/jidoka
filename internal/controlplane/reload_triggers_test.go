@@ -6,9 +6,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 )
 
 func TestReloadRejectsTriggerCycle(t *testing.T) {
@@ -121,7 +121,7 @@ steps:
 			t.Fatalf("%s with an empty environment: err = %v, want INVALID_ARGUMENT must not be empty", what, err)
 		}
 	}
-	withInputs := func(key, pipeline string, inputs map[string]string) *jidokav1.CreateJobRequest {
+	withInputs := func(key, pipeline string, inputs map[string]string) *tsunev1.CreateJobRequest {
 		request := planetest.NewJob(key)
 		request.Repository, request.Pipeline, request.Inputs = "owner/alpha", pipeline, inputs
 		return request
@@ -130,8 +130,8 @@ steps:
 		_, err := planetest.Call(t, r.Operator.Jobs.CreateJob, withInputs("empty-override-"+pipeline, pipeline, map[string]string{"environment": ""}))
 		empty("CreateJob "+pipeline, err)
 	}
-	deploys := func(inputs map[string]string) *jidokav1.AutomationSpec {
-		return &jidokav1.AutomationSpec{Repository: "owner/alpha", Pipeline: "default", Prompt: "Deploy nightly", Inputs: inputs}
+	deploys := func(inputs map[string]string) *tsunev1.AutomationSpec {
+		return &tsunev1.AutomationSpec{Repository: "owner/alpha", Pipeline: "default", Prompt: "Deploy nightly", Inputs: inputs}
 	}
 	nothing := map[string]string{"environment": ""}
 	_, err := createAutomation(t, r.Plane, "deploy-auto", deploys(nothing))
@@ -141,7 +141,7 @@ steps:
 	}
 	_, err = updateAutomation(t, r.Plane, "deploy-auto", deploys(nothing))
 	empty("UpdateAutomation", err)
-	_, err = runAutomation(t, r.Plane, &jidokav1.RunAutomationRequest{Name: "deploy-auto", Inputs: &jidokav1.PipelineInputValues{Values: nothing}})
+	_, err = runAutomation(t, r.Plane, &tsunev1.RunAutomationRequest{Name: "deploy-auto", Inputs: &tsunev1.PipelineInputValues{Values: nothing}})
 	empty("RunAutomation", err)
 
 	parent := r.StartJob(t, withInputs("valid-default-inherited", "default", map[string]string{"notes": ""}))
@@ -149,7 +149,7 @@ steps:
 	if inputs := startsADeploy(t, r, parent.Id, runner.Next(t).RunID, "kick-deploy", runner, nil); inputs["environment"] != "staging" {
 		t.Fatalf("inputs of the child = %v, want environment=staging", inputs)
 	}
-	started, err := runAutomation(t, r.Plane, &jidokav1.RunAutomationRequest{Name: "deploy-auto"})
+	started, err := runAutomation(t, r.Plane, &tsunev1.RunAutomationRequest{Name: "deploy-auto"})
 	if err != nil || !started.Created || started.Job.Inputs["environment"] != "staging" {
 		t.Fatalf("RunAutomation (default) = %v, err = %v, want a new job with environment=staging", started, err)
 	}

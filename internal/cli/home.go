@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const (
@@ -167,19 +167,19 @@ func homeSkills(taken []string, warn io.Writer) []listedSkill {
 			relative = filepath.ToSlash(relative)
 			body, err := os.ReadFile(full)
 			if err != nil {
-				fmt.Fprintf(warn, "jidoka: left out the home repository's skill in %s: %v\n", relative, err)
+				fmt.Fprintf(warn, "tsune: left out the home repository's skill in %s: %v\n", relative, err)
 				continue
 			}
 			skill, err := factory.ParseSkill(string(body))
 			switch {
 			case err != nil:
-				fmt.Fprintf(warn, "jidoka: left out the home repository's skill in %s: SKILL.md: %v\n", relative, err)
+				fmt.Fprintf(warn, "tsune: left out the home repository's skill in %s: SKILL.md: %v\n", relative, err)
 			case skill.Name != filepath.Base(relative):
-				fmt.Fprintf(warn, "jidoka: left out the home repository's skill in %s: SKILL.md names the skill %q, not its folder's\n", relative, skill.Name)
+				fmt.Fprintf(warn, "tsune: left out the home repository's skill in %s: SKILL.md names the skill %q, not its folder's\n", relative, skill.Name)
 			case slices.Contains(taken, skill.Name):
-				fmt.Fprintf(warn, "jidoka: left out the home repository's skill in %s: the factory has a skill %s, which wins\n", relative, skill.Name)
+				fmt.Fprintf(warn, "tsune: left out the home repository's skill in %s: the factory has a skill %s, which wins\n", relative, skill.Name)
 			case slices.ContainsFunc(skills, func(listed listedSkill) bool { return listed.Name == skill.Name }):
-				fmt.Fprintf(warn, "jidoka: left out the home repository's skill in %s: the home has another skill %s, listed first\n", relative, skill.Name)
+				fmt.Fprintf(warn, "tsune: left out the home repository's skill in %s: the home has another skill %s, listed first\n", relative, skill.Name)
 			default:
 				skills = append(skills, listedSkill{Skill: skill, Path: full})
 			}

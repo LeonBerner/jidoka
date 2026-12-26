@@ -31,7 +31,7 @@ Each kind of runner keeps a run from its host differently:
 | Local | `none` | Nothing. A step reads and writes anything the runner's OS user can | Concurrent runs read each other's files and environments. The network is open |
 | Local with `step_users` (Linux) | `none` | Each concurrent run runs its steps as an OS user of its own, without the runner's token, data or logins, and cannot reach the other runs. The runner kills that user's processes before and after each run | Every process's command line, and files a tool leaves in `/tmp` rather than `TMPDIR`. The network is open |
 | Local with the sandbox | `process` | Seatbelt on macOS, bubblewrap on Linux, around each step. See [The local sandbox](#the-local-sandbox) | The gaps listed there. A kernel exploit |
-| [One container](docker.md) | `none`, or `process` with its sandbox | The container, and each concurrent run runs its steps as a `jidoka-step-N` user of its own, which cannot read `/data`, the runner's token, the control plane's environment or another run | Steps share one container while they run. The network is open |
+| [One container](docker.md) | `none`, or `process` with its sandbox | The container, and each concurrent run runs its steps as a `tsune-step-N` user of its own, which cannot read `/data`, the runner's token, the control plane's environment or another run | Steps share one container while they run. The network is open |
 | Docker | `container` | A hardened container for each run, on the host's kernel | A kernel exploit. The network is open, a cloud metadata address included, unless you set `docker.network` ([Network](runners.md#network)) |
 | Docker with `runtime: runsc` | `gvisor` | The same container under gVisor | The network is open, a cloud metadata address included, unless you set `docker.network` |
 | Kubernetes | `gvisor` | A gVisor Job for each run, behind an egress proxy | Data that leaves through an allowed host or the cluster's DNS |
@@ -51,12 +51,12 @@ network that is not internal can go around it ([Network](runners.md#network)).
 
 Run a local runner as a dedicated OS account. If a runner shares an OS user with the control
 plane, an agent can read and change its database. The [VM setup](vm-deployment.md) runs the
-runner as `jidoka-runner`, apart from the control plane's `jidoka`, and turns the sandbox on.
+runner as `tsune-runner`, apart from the control plane's `tsune`, and turns the sandbox on.
 
 ## Warm workspaces
 
 A project's setup runs at its default branch, without secrets. A runner that keeps warm workspaces
-runs a repository's [`.jidoka/setup.yaml`](warm-workspaces.md). It keeps what the setup leaves
+runs a repository's [`.tsune/setup.yaml`](warm-workspaces.md). It keeps what the setup leaves
 for the project's later runs.
 
 - The control plane reads the setup only at the tip of the default branch. So neither a pull
@@ -78,7 +78,7 @@ and installs the agents where no step can change them. See
 
 With the sandbox on, a step cannot do these things:
 
-- read other runs, `.jidoka/`, the runner's token or your home directory, apart from the home
+- read other runs, `.tsune/`, the runner's token or your home directory, apart from the home
   directories on its `PATH` and the paths that you allow
 - reach container engines
 - on macOS, reach a Unix socket, such as an ssh agent, outside its run and its `sandbox.write`
@@ -93,7 +93,7 @@ The sandbox has these gaps:
   where it cannot read the contents. On Linux, a step sees only its own processes, and a path
   outside the sandbox is missing.
 - **Environments on macOS.** A step can read the environment that any process of the same user
-  started with, and no Seatbelt rule stops it. `jidoka start` and `jidoka runner` hide their own:
+  started with, and no Seatbelt rule stops it. `tsune start` and `tsune runner` hide their own:
   they take it through a pipe and start over without it. The shell, the service manager or another
   program that started them with a secret in its environment still shows it. On macOS, name a
   file with `file:` in `credentials` instead of exporting the key. Run the control plane as another
@@ -123,7 +123,7 @@ protect against a kernel exploit.
 
 ## The runner in a container
 
-In a Docker or Kubernetes run, `jidoka inside` runs the steps in the container, and the steps run
+In a Docker or Kubernetes run, `tsune inside` runs the steps in the container, and the steps run
 as the same user. So these protections keep the run's result from the steps:
 
 - **A signed result.** The connector makes a new key for each run. The runner in the container
@@ -131,8 +131,8 @@ as the same user. So these protections keep the run's result from the steps:
   connector refuses a result that the key did not sign.
 - **A hidden runner.** The runner is the container's first process, and it is not dumpable. A
   step cannot trace it, kill it, or read its memory, descriptors or environment through `/proc`.
-- **The merge step.** Before a `jidoka merge` step, the runner ends every other process in the
-  container. Then it runs its own `jidoka` with no shell. The step's `PATH` leaves out `bin/` and
+- **The merge step.** Before a `tsune merge` step, the runner ends every other process in the
+  container. Then it runs its own `tsune` with no shell. The step's `PATH` leaves out `bin/` and
   `scripts/`. So no program that an earlier step wrote or left running gets the hand-off pipe.
 
 These protections have gaps:

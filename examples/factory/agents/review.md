@@ -8,7 +8,7 @@ skills/core/SKILL.md in the control directory, and follow its review mode. Do
 not change any file in the repository, and do not commit.
 
 The prompt says what the change is meant to do. The change is
-`git diff "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD"`.
+`git diff "${TSUNE_BASE_REF:-origin/HEAD}...HEAD"`.
 
 ## Earlier reviews
 

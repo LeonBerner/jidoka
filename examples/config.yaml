@@ -1,9 +1,9 @@
 server:
   listen: 127.0.0.1:7331
-  # public_url: https://jidoka.example.com
-  # Relative paths are read from this file's directory. Jidoka writes its
-  # state under .jidoka/, which init adds to .gitignore.
-  database: .jidoka/jobs.db
+  # public_url: https://tsune.example.com
+  # Relative paths are read from this file's directory. Tsune writes its
+  # state under .tsune/, which init adds to .gitignore.
+  database: .tsune/jobs.db
   # durable runs each job as a DBOS workflow in the same database, so a crash
   # mid-wait loses nothing. See docs/configuration.md.
   # orchestrator: builtin
@@ -13,21 +13,21 @@ server:
   # How long a run may wait for a runner before its job fails. No limit unless
   # set here or in a pipeline's queue_timeout.
   # queue_timeout: 4h
-  # tls_cert: /etc/jidoka/tls.crt
-  # tls_key: /etc/jidoka/tls.key
+  # tls_cert: /etc/tsune/tls.crt
+  # tls_key: /etc/tsune/tls.key
 
 # The control plane reads its GitHub token from GH_TOKEN, unless a GitHub App is
 # set. With an app, each run gets a token for its own repository that lasts an
 # hour, and no runner needs GH_TOKEN. See docs/github-app.md.
 github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories: []
   # Automatic PR Steward retries when a pull request fails CI or hits a merge
   # conflict (0 disables, max 5).
   steward_retries: 2
   # app:
   #   id: 123456
-  #   private_key_file: .jidoka/github-app.pem
+  #   private_key_file: .tsune/github-app.pem
   #   # Or read the key from a password manager:
   #   # private_key_command: [op, read, "op://vault/item/github-app.pem"]
 
@@ -36,7 +36,7 @@ github:
 # write to the repository. Uses github.app installation tokens when configured, or GH_TOKEN. See
 # docs/github-issues.md.
 # github_issues:
-#   label: jidoka
+#   label: tsune
 #   # repositories: [owner/name]   # optional subset of github.repositories
 #   # pipeline: default            # optional; defaults to server.default_pipeline
 #   # in_progress_label: in-progress
@@ -46,12 +46,12 @@ github:
 
 # Start jobs from Linear. Off until projects or teams is set. The app signs in
 # with LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET from the environment, never
-# this file. Jidoka polls every poll_interval. See docs/linear.md.
+# this file. Tsune polls every poll_interval. See docs/linear.md.
 # linear:
-#   app_user_id: <the Jidoka app's Linear user ID>
+#   app_user_id: <the Tsune app's Linear user ID>
 #   allowed_users: [<your Linear user ID>]
 #   projects:            # project name or ID to repository; wins over teams
-#     Jidoka: owner/name
+#     Tsune: owner/name
 #   teams:               # team key to repository, for other projects
 #     ENG: owner/name
 #   # pipeline: default  # optional; defaults to server.default_pipeline
@@ -61,7 +61,7 @@ github:
 # Settings of a project, by the name of a repository listed above. A project
 # added in the web app has these in Settings.
 # auto_merge is off unless set: a person merges every pull request, and
-# merge-gate comments its verdict on each. Set true to let Jidoka merge the
+# merge-gate comments its verdict on each. Set true to let Tsune merge the
 # project's pull requests once checks pass, review accepts and merge-gate
 # approves them at low risk. Require a review in branch protection if you want a
 # person on every change anyway.

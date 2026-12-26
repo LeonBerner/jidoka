@@ -1,4 +1,4 @@
-import { Isolation } from "@/gen/jidoka/v1/runners_pb";
+import { Isolation } from "@/gen/tsune/v1/runners_pb";
 import { harnessList, type Harnesses } from "./harnesses";
 
 export function labelList(labels: readonly string[] = []): string {

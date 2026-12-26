@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func TestTheProcessTableMatchesPs(t *testing.T) {
@@ -73,7 +73,7 @@ func psTable(t *testing.T) map[int]processEntry {
 func TestCleanupSurvivesSIGTERMToTheRunnersGroup(t *testing.T) {
 	toolPath := filepath.Join(t.TempDir(), "tool.pid")
 	runner := exec.Command(os.Args[0], "-test.run=^TestTerminatedGroupHelper$")
-	runner.Env = append(os.Environ(), "JIDOKA_GROUP_HELPER=runner", "JIDOKA_GROUP_TOOL="+toolPath)
+	runner.Env = append(os.Environ(), "TSUNE_GROUP_HELPER=runner", "TSUNE_GROUP_TOOL="+toolPath)
 	// The helper signals its whole group, so it must not share the group of go test.
 	runner.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	output, err := runner.CombinedOutput()
@@ -205,17 +205,17 @@ func TestAStepIsKilledBeforeTheOwnerScan(t *testing.T) {
 // The helper plays three roles: the runner, a step, and a tool PTY of the step.
 // The tool leads a process group of its own.
 func TestTerminatedGroupHelper(t *testing.T) {
-	switch os.Getenv("JIDOKA_GROUP_HELPER") {
+	switch os.Getenv("TSUNE_GROUP_HELPER") {
 	case "runner":
 		os.Exit(runTerminatedGroup())
 	case "step":
 		tool := exec.Command(os.Args[0], "-test.run=^TestTerminatedGroupHelper$")
-		tool.Env = append(os.Environ(), "JIDOKA_GROUP_HELPER=tool")
+		tool.Env = append(os.Environ(), "TSUNE_GROUP_HELPER=tool")
 		tool.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		if err := tool.Start(); err != nil {
 			os.Exit(2)
 		}
-		_ = os.WriteFile(os.Getenv("JIDOKA_GROUP_TOOL"), []byte(strconv.Itoa(tool.Process.Pid)), 0o600)
+		_ = os.WriteFile(os.Getenv("TSUNE_GROUP_TOOL"), []byte(strconv.Itoa(tool.Process.Pid)), 0o600)
 		os.Stdout.WriteString("ready\n")
 		_ = tool.Wait()
 		os.Exit(0)
@@ -230,7 +230,7 @@ func runTerminatedGroup() int {
 	signal.Notify(terminated, syscall.SIGTERM)
 	marker := "owner-sigterm-test"
 	step := exec.Command(os.Args[0], "-test.run=^TestTerminatedGroupHelper$")
-	step.Env = append(os.Environ(), "JIDOKA_GROUP_HELPER=step", contract.ProcessOwnerEnv+"="+marker)
+	step.Env = append(os.Environ(), "TSUNE_GROUP_HELPER=step", contract.ProcessOwnerEnv+"="+marker)
 	configureProcess(step, nil)
 	stdout, err := step.StdoutPipe()
 	if err != nil {

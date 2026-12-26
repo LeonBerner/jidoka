@@ -6,20 +6,20 @@
 # A branch with no commits beyond the base branch needed no change, so nothing
 # is pushed.
 set -e
-base_ref="${JIDOKA_BASE_REF:-origin/HEAD}"
+base_ref="${TSUNE_BASE_REF:-origin/HEAD}"
 ahead=$(git rev-list --count "$base_ref..HEAD")
 if [ "$ahead" = 0 ]; then
-  [ -s "$JIDOKA_DIR/result.md" ] || echo "The work needed no change." > "$JIDOKA_DIR/result.md"
+  [ -s "$TSUNE_DIR/result.md" ] || echo "The work needed no change." > "$TSUNE_DIR/result.md"
   exit 0
 fi
-jidoka push
-rm -f "$JIDOKA_DIR/pr-title.txt" "$JIDOKA_DIR/pr-body.md"
-jidoka agent publish
+tsune push
+rm -f "$TSUNE_DIR/pr-title.txt" "$TSUNE_DIR/pr-body.md"
+tsune agent publish
 for file in pr-title.txt pr-body.md; do
-  if [ ! -s "$JIDOKA_DIR/$file" ]; then
+  if [ ! -s "$TSUNE_DIR/$file" ]; then
     echo "publish: the agent wrote no $file" >&2
     exit 1
   fi
 done
-url=$(jidoka pr open --title "$(head -n 1 "$JIDOKA_DIR/pr-title.txt")" --body-file "$JIDOKA_DIR/pr-body.md")
-echo "Opened: $url" > "$JIDOKA_DIR/result.md"
+url=$(tsune pr open --title "$(head -n 1 "$TSUNE_DIR/pr-title.txt")" --body-file "$TSUNE_DIR/pr-body.md")
+echo "Opened: $url" > "$TSUNE_DIR/result.md"

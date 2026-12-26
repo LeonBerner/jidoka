@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 var (
@@ -38,7 +38,7 @@ func TestWhatAPersonDoesWithAPullRequestSettlesItsVerdict(t *testing.T) {
 		allowed, held Agreement
 		waits         bool
 	}{
-		{"merged from Jidoka", func(Job) Event { return Merged{By: "ana", Number: 7, Head: "abc123"} }, agreed, tooStrict, false},
+		{"merged from Tsune", func(Job) Event { return Merged{By: "ana", Number: 7, Head: "abc123"} }, agreed, tooStrict, false},
 		{"merged with no person's commit", merged(new(0)), agreed, tooStrict, false},
 		{"merged with a person's commit", merged(new(1)), tooLoose, agreed, false},
 		{"merged, and nobody can tell who committed", merged(nil), Agreement{}, Agreement{}, false},
@@ -50,7 +50,7 @@ func TestWhatAPersonDoesWithAPullRequestSettlesItsVerdict(t *testing.T) {
 		{"closed", func(job Job) Event {
 			return PRSeen{Listed: job.Generation(), Number: 7, State: PRClosed, At: later}
 		}, tooLoose, agreed, false},
-		{"merged by Jidoka", func(job Job) Event {
+		{"merged by Tsune", func(job Job) Event {
 			return ChecksSeen{Listed: job.Generation(), Merged: true, At: later}
 		}, Agreement{}, Agreement{}, false},
 		{"fixed by PR Steward", func(job Job) Event {
@@ -94,7 +94,7 @@ func needsShipping(event Event) bool {
 	return false
 }
 
-func TestAMergeFromJidokaCountsOnce(t *testing.T) {
+func TestAMergeFromTsuneCountsOnce(t *testing.T) {
 	job := judged(t, Job{State: Working, UpdatedAt: t0}, allows)
 	job, _ = decide(t, job, Merged{By: "ana", Number: 7, Head: "abc123"}, now)
 	job, _ = decide(t, job, merged(new(0))(job), now)

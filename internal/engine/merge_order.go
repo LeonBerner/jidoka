@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 // mergeOrder is what a linked job that another one started on_pr waits for
@@ -62,7 +62,7 @@ func (e *Engine) mergeOrder(ctx context.Context, job record.Job) (mergeOrder, er
 func (e *Engine) wakeAwaiting(ctx context.Context, parentID string) {
 	children, err := e.Store.ChildJobs(ctx, parentID)
 	if err != nil {
-		fmt.Fprintf(e.Log, "jidoka: job %s: find the jobs whose merge waits for it: %v\n", parentID, err)
+		fmt.Fprintf(e.Log, "tsune: job %s: find the jobs whose merge waits for it: %v\n", parentID, err)
 		return
 	}
 	for _, child := range children {

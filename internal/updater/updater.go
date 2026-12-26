@@ -26,8 +26,8 @@ import (
 )
 
 const (
-	defaultAPIBase     = "https://api.github.com/repos/LeonBerner/jidoka"
-	defaultReleaseBase = "https://github.com/LeonBerner/jidoka/releases/download"
+	defaultAPIBase     = "https://api.github.com/repos/LeonBerner/tsune"
+	defaultReleaseBase = "https://github.com/LeonBerner/tsune/releases/download"
 	maxMetadataSize    = 1 << 20
 	maxChecksumsSize   = 1 << 20
 	maxArchiveSize     = 100 << 20
@@ -46,7 +46,7 @@ type Options struct {
 	APIBase     string
 	ReleaseBase string
 	// ReleaseKey is the Ed25519 key a release's checksums.txt must be signed
-	// with. Without one it is Jidoka's release key, release-key.pem.
+	// with. Without one it is Tsune's release key, release-key.pem.
 	ReleaseKey     ed25519.PublicKey
 	AllowDowngrade bool
 }
@@ -137,7 +137,7 @@ func Update(ctx context.Context, options Options) (Result, error) {
 
 	releaseName := strings.TrimPrefix(version, "v")
 	// scripts/release.sh and the Release workflow write files with these names.
-	archiveName := fmt.Sprintf("jidoka_%s_%s_%s.tar.gz", releaseName, options.GOOS, options.GOARCH)
+	archiveName := fmt.Sprintf("tsune_%s_%s_%s.tar.gz", releaseName, options.GOOS, options.GOARCH)
 	baseURL := strings.TrimRight(options.ReleaseBase, "/") + "/" + version
 	checksums, err := download(ctx, options.Client, baseURL+"/checksums.txt", maxChecksumsSize)
 	if err != nil {
@@ -200,7 +200,7 @@ func download(ctx context.Context, client *http.Client, endpoint string, limit i
 		return nil, err
 	}
 	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("User-Agent", "jidoka-updater")
+	request.Header.Set("User-Agent", "tsune-updater")
 	response, err := client.Do(request)
 	if err != nil {
 		return nil, err
@@ -249,19 +249,19 @@ func extractBinary(archive []byte) ([]byte, error) {
 		if err != nil {
 			return nil, fmt.Errorf("read release archive: %w", err)
 		}
-		if header.Name != "jidoka" || !header.FileInfo().Mode().IsRegular() {
+		if header.Name != "tsune" || !header.FileInfo().Mode().IsRegular() {
 			continue
 		}
 		if header.Size < 1 || header.Size > maxBinarySize {
-			return nil, errors.New("release archive contains an invalid jidoka binary size")
+			return nil, errors.New("release archive contains an invalid tsune binary size")
 		}
 		binary, err := io.ReadAll(io.LimitReader(tarReader, maxBinarySize+1))
 		if err != nil {
-			return nil, fmt.Errorf("read jidoka binary: %w", err)
+			return nil, fmt.Errorf("read tsune binary: %w", err)
 		}
 		return binary, nil
 	}
-	return nil, errors.New("release archive does not contain jidoka")
+	return nil, errors.New("release archive does not contain tsune")
 }
 
 func replaceExecutable(path string, binary []byte) error {
@@ -277,7 +277,7 @@ func replaceExecutable(path string, binary []byte) error {
 		return fmt.Errorf("inspect current executable: %w", err)
 	}
 	directory := filepath.Dir(path)
-	temporary, err := os.CreateTemp(directory, ".jidoka-update-*")
+	temporary, err := os.CreateTemp(directory, ".tsune-update-*")
 	if err != nil {
 		return fmt.Errorf("create update beside %s: %w", path, err)
 	}

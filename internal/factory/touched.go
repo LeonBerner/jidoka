@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // Any agent may read prompts/, skills/ and projects/, so Touched counts a

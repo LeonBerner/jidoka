@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// PushGuard is what jidoka push checks a change against before it pushes it.
+// PushGuard is what tsune push checks a change against before it pushes it.
 // Protect and Allow are git pathspecs read from the repository's root as if
 // each began with :(glob,icase). Secrets of a known shape always hold a push,
 // so no field turns that off.
@@ -30,13 +30,13 @@ const (
 	MaxPushFindingBytes = 400
 )
 
-// PushHeld is why jidoka push pushed nothing: what it found in the change.
+// PushHeld is why tsune push pushed nothing: what it found in the change.
 // A finding names a path or a line, never a secret's value.
 type PushHeld struct {
 	Findings []string `json:"findings"`
 }
 
-// Validate reports a PushHeld that jidoka push could not write.
+// Validate reports a PushHeld that tsune push could not write.
 func (h PushHeld) Validate() error {
 	if len(h.Findings) == 0 {
 		return errors.New("a held push needs a finding")

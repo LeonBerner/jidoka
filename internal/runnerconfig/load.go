@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/LeonBerner/jidoka/internal/agentrunner"
-	"github.com/LeonBerner/jidoka/internal/strictyaml"
+	"github.com/LeonBerner/tsune/internal/agentrunner"
+	"github.com/LeonBerner/tsune/internal/strictyaml"
 )
 
 func Load(path string) (agentrunner.Settings, error) {

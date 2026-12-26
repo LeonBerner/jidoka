@@ -7,13 +7,13 @@ import (
 )
 
 // MergePolicy is how a pipeline lets its pull request merge, read from its
-// `jidoka merge` step.
+// `tsune merge` step.
 type MergePolicy struct {
 	// WithoutReview merges with no review verdict (--without-review).
 	WithoutReview bool
 	// RequireGate needs the merge gate's approval (--require-gate).
 	RequireGate bool
-	// Observe means the step runs with JIDOKA_AUTO_MERGE=false, so it
+	// Observe means the step runs with TSUNE_AUTO_MERGE=false, so it
 	// comments the gate's judgment and never merges.
 	Observe bool
 }
@@ -21,8 +21,8 @@ type MergePolicy struct {
 var envAssignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 
 // ParseMergeStep reads the policy of a step whose whole command is
-// `jidoka merge`, after any variable assignments. Any other command, such as
-// one that chains jidoka merge with something else, is not a merge step.
+// `tsune merge`, after any variable assignments. Any other command, such as
+// one that chains tsune merge with something else, is not a merge step.
 func ParseMergeStep(run string) (MergePolicy, bool) {
 	var policy MergePolicy
 	words := strings.Fields(run)
@@ -33,7 +33,7 @@ func ParseMergeStep(run string) (MergePolicy, bool) {
 		}
 		words = words[1:]
 	}
-	if len(words) < 2 || words[0] != "jidoka" || words[1] != "merge" {
+	if len(words) < 2 || words[0] != "tsune" || words[1] != "merge" {
 		return MergePolicy{}, false
 	}
 	for _, word := range words[2:] {

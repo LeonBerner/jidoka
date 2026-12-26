@@ -3,7 +3,7 @@ import { Description, DescriptionList } from "@/components/ui/description-list";
 import { Panel } from "@/components/ui/panel";
 import { Problem } from "@/components/ui/problem";
 import { TextLink } from "@/components/ui/text-link";
-import type { GetGitHubSettingsResponse, GitHubApp } from "@/gen/jidoka/v1/setup_pb";
+import type { GetGitHubSettingsResponse, GitHubApp } from "@/gen/tsune/v1/setup_pb";
 import { sentence } from "@/shared/sentence";
 import { OnOff } from "../facts";
 import { fixes } from "../integrations";
@@ -32,7 +32,7 @@ function App({ app }: { app: GitHubApp | undefined }) {
   }
   if (app.error) {
     return <Description term="GitHub App" hint={app.id ? <><Code>github.app.id</Code> {String(app.id)}</> : null}>
-      <Problem state="stopped" href={fixes.appCheck} fix="Check the app">{sentence(`Jidoka cannot reach the GitHub App: ${app.error}`)}</Problem>
+      <Problem state="stopped" href={fixes.appCheck} fix="Check the app">{sentence(`Tsune cannot reach the GitHub App: ${app.error}`)}</Problem>
     </Description>;
   }
   return <Description term="GitHub App" hint={<><Code>github.app.id</Code> {String(app.id)}. The private key stays in its file.</>}>

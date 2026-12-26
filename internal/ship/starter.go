@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 // The zero Starter is nobody, whom nothing names.
@@ -28,7 +28,7 @@ func (s Starter) Known() bool {
 }
 
 // AddJob ends the body with the job, and with who started it when that is known.
-// The job is a link when Jidoka has a public URL.
+// The job is a link when Tsune has a public URL.
 func AddJob(body string, starter Starter, jobID, link string) string {
 	if jobID == "" {
 		return body
@@ -66,7 +66,7 @@ func creditStarter(ctx context.Context, options PushOptions, log io.Writer) erro
 	if err != nil {
 		return err
 	}
-	stage, err := os.MkdirTemp("", "jidoka-credit-")
+	stage, err := os.MkdirTemp("", "tsune-credit-")
 	if err != nil {
 		return err
 	}
@@ -96,7 +96,7 @@ func creditStarter(ctx context.Context, options PushOptions, log io.Writer) erro
 	if rewritten[head] == "" {
 		return nil
 	}
-	if _, err := gitOutput(ctx, git, "update-ref", "-m", "jidoka push: credit "+options.Starter.Login, "HEAD", rewritten[head], head); err != nil {
+	if _, err := gitOutput(ctx, git, "update-ref", "-m", "tsune push: credit "+options.Starter.Login, "HEAD", rewritten[head], head); err != nil {
 		return err
 	}
 	fmt.Fprintf(log, "Credited %s on %s.\n", options.Starter.Login, plural(len(rewritten), "commit"))

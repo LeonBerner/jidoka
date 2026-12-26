@@ -23,7 +23,7 @@ type Harness struct {
 	effortFromAgent bool
 }
 
-// harnesses are the harnesses Jidoka runs, sorted by name.
+// harnesses are the harnesses Tsune runs, sorted by name.
 var harnesses = []Harness{
 	{Name: "acp", CommandRequired: true, effortFromAgent: true},
 	{Name: "agy", Title: "Antigravity", ModelExamples: []string{"gemini-4-neon-high"}},

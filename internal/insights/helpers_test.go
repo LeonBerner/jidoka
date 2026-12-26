@@ -4,11 +4,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
 )
 
 type fixture struct {
@@ -52,10 +52,10 @@ func mergeBy(t *testing.T, store fixture, job record.Job, who jobs.MergedBy, at 
 		if _, err := store.RecordMerge(ctx, job.ID, "alice", "u-alice", "alice", openJob(t, store, job.ID).PRNumber, "abc123"); err != nil {
 			t.Fatal(err)
 		}
-	case jobs.MergedByJidoka:
+	case jobs.MergedByTsune:
 		listed := openJob(t, store, job.ID)
 		if _, taken, err := store.SetShipping(ctx, listed, record.Shipped{Merged: true, At: at}); err != nil || !taken {
-			t.Fatalf("Jidoka's merge taken = %v, err = %v", taken, err)
+			t.Fatalf("Tsune's merge taken = %v, err = %v", taken, err)
 		}
 		return
 	}

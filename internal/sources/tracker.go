@@ -10,13 +10,13 @@ import (
 	"sync"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/orchestrator"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 const maxBackoff = 5 * time.Minute
@@ -153,7 +153,7 @@ func (p *Poller) Run(ctx context.Context) {
 			return
 		case err != nil:
 			wait = min(max(wait*2, p.Interval), maxBackoff)
-			fmt.Fprintf(p.log(), "jidoka: %s: %v; next poll in %s\n", p.Tracker.Name(), err, wait)
+			fmt.Fprintf(p.log(), "tsune: %s: %v; next poll in %s\n", p.Tracker.Name(), err, wait)
 		default:
 			wait = p.Interval
 		}
@@ -235,7 +235,7 @@ func (p *Poller) Poll(ctx context.Context) error {
 			}
 		}
 	}
-	fmt.Fprintf(p.log(), "jidoka: %s: %d assignments, %d jobs started\n", name, len(assignments), started)
+	fmt.Fprintf(p.log(), "tsune: %s: %d assignments, %d jobs started\n", name, len(assignments), started)
 	// A tracker that will not answer about replies must not stop the check that
 	// cancels the jobs whose issues moved.
 	return errors.Join(p.replies(ctx), p.watch(ctx))
@@ -294,11 +294,11 @@ func (p *Poller) replies(ctx context.Context) error {
 		sender, refused, err := p.maySend(ctx, reply.Author, access.Request{Repo: job.Repo, Action: "take a reply to a job", Target: job.ID})
 		switch {
 		case err != nil:
-			fmt.Fprintf(p.log(), "jidoka: %s reply on job %s waits: %v\n", name, job.ID, err)
+			fmt.Fprintf(p.log(), "tsune: %s reply on job %s waits: %v\n", name, job.ID, err)
 			cursor = minTime(cursor, reply.CreatedAt.Add(-time.Nanosecond))
 			return p.runReplies(ctx, order, batches, first, actsFor, cursor)
 		case refused != "":
-			fmt.Fprintf(p.log(), "jidoka: %s reply on job %s ignored: %s\n", name, job.ID, refused)
+			fmt.Fprintf(p.log(), "tsune: %s reply on job %s ignored: %s\n", name, job.ID, refused)
 		case job.State == jobs.Working || job.State == jobs.Waiting:
 			cursor = minTime(cursor, reply.CreatedAt.Add(-time.Nanosecond))
 			return p.runReplies(ctx, order, batches, first, actsFor, cursor)
@@ -320,7 +320,7 @@ func (p *Poller) runReplies(ctx context.Context, order []string, batches map[str
 	for _, jobID := range order {
 		wait := func(reason string) {
 			cursor = minTime(cursor, first[jobID].Add(-time.Nanosecond))
-			fmt.Fprintf(p.log(), "jidoka: %s replies on job %s wait: %s\n", name, jobID, reason)
+			fmt.Fprintf(p.log(), "tsune: %s replies on job %s wait: %s\n", name, jobID, reason)
 		}
 		if !p.allow(p.clock()) {
 			wait(fmt.Sprintf("%d jobs started in the last hour", p.MaxJobsPerHour))
@@ -336,11 +336,11 @@ func (p *Poller) runReplies(ctx context.Context, order []string, batches map[str
 			wait(err.Error())
 		case access.Permanent(err):
 			p.unallow()
-			fmt.Fprintf(p.log(), "jidoka: %s replies on job %s ignored: %v\n", name, jobID, err)
+			fmt.Fprintf(p.log(), "tsune: %s replies on job %s ignored: %v\n", name, jobID, err)
 		case err != nil:
 			return err
 		default:
-			fmt.Fprintf(p.log(), "jidoka: %s replies ran job %s again\n", name, jobID)
+			fmt.Fprintf(p.log(), "tsune: %s replies ran job %s again\n", name, jobID)
 		}
 	}
 	return p.Store.SetCursor(ctx, name, p.repliesKey(), cursor)
@@ -378,7 +378,7 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 		return handledLater, err
 	}
 	ignore := func(reason string) {
-		fmt.Fprintf(p.log(), "jidoka: %s issue %s ignored: %s\n", name, assignment.Identifier, reason)
+		fmt.Fprintf(p.log(), "tsune: %s issue %s ignored: %s\n", name, assignment.Identifier, reason)
 	}
 	repository, routeReason := p.Rules.Route(assignment)
 	request := access.Request{Repo: repository, Action: "start a job", Target: assignment.Key}
@@ -395,7 +395,7 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 	}
 	if routeReason != "" {
 		// Only someone who may send work hears that an issue maps to no
-		// repository. So anyone else who can hand Jidoka an issue learns nothing
+		// repository. So anyone else who can hand Tsune an issue learns nothing
 		// of its config.
 		ignore(routeReason)
 		return handledSkipped, p.unrouted(ctx, assignment, routeReason)
@@ -406,7 +406,7 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 	}
 	if unread != "" {
 		ignore("its text may have changed since it was handed over")
-		return handledSkipped, p.tellOnce(ctx, assignment, unreadCursor, "Jidoka did not start a job for this issue: "+unread+".")
+		return handledSkipped, p.tellOnce(ctx, assignment, unreadCursor, "Tsune did not start a job for this issue: "+unread+".")
 	}
 	may := func(by tracker.User) (bool, error) {
 		_, refused, err := p.maySend(ctx, by, request)
@@ -431,11 +431,11 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 	}
 	if baseReason != "" {
 		ignore(baseReason)
-		return handledSkipped, p.tellOnce(ctx, assignment, invalidBaseBranchCursor, "Jidoka cannot start a job for this issue: "+baseReason+".\n\n"+
-			"Update or remove the `base:<branch>` label so it names one branch of "+repository+", and Jidoka will pick the issue up again.")
+		return handledSkipped, p.tellOnce(ctx, assignment, invalidBaseBranchCursor, "Tsune cannot start a job for this issue: "+baseReason+".\n\n"+
+			"Update or remove the `base:<branch>` label so it names one branch of "+repository+", and Tsune will pick the issue up again.")
 	}
 	if !p.allow(p.clock()) {
-		fmt.Fprintf(p.log(), "jidoka: %s issue %s waits: %d jobs started in the last hour\n", name, assignment.Identifier, p.MaxJobsPerHour)
+		fmt.Fprintf(p.log(), "tsune: %s issue %s waits: %d jobs started in the last hour\n", name, assignment.Identifier, p.MaxJobsPerHour)
 		return handledLater, nil
 	}
 	job := start{
@@ -466,7 +466,7 @@ func (p *Poller) handle(ctx context.Context, assignment tracker.Assignment) (han
 		p.unallow()
 		return handledSkipped, nil
 	}
-	fmt.Fprintf(p.log(), "jidoka: %s issue %s started job %s\n", name, assignment.Identifier, record.ID)
+	fmt.Fprintf(p.log(), "tsune: %s issue %s started job %s\n", name, assignment.Identifier, record.ID)
 	return handledStarted, nil
 }
 
@@ -492,11 +492,11 @@ func (p *Poller) validatePipeline(selected string) (string, map[string]string, s
 const invalidPipelineCursor = "#invalid-pipeline:"
 
 func (p *Poller) invalidPipeline(ctx context.Context, assignment tracker.Assignment, reason string, fromLabel bool) error {
-	comment := "Jidoka cannot start a job for this issue: " + reason + ".\n\n" +
-		"Update the pipeline configuration in Jidoka, then hand the issue to Jidoka again."
+	comment := "Tsune cannot start a job for this issue: " + reason + ".\n\n" +
+		"Update the pipeline configuration in Tsune, then hand the issue to Tsune again."
 	if fromLabel {
-		comment = "Jidoka cannot start a job for this issue: " + reason + ".\n\n" +
-			"Update or remove the `pipeline:<name>` label so it names a valid pipeline with no required inputs, and Jidoka will pick the issue up again."
+		comment = "Tsune cannot start a job for this issue: " + reason + ".\n\n" +
+			"Update or remove the `pipeline:<name>` label so it names a valid pipeline with no required inputs, and Tsune will pick the issue up again."
 	}
 	return p.tellOnce(ctx, assignment, invalidPipelineCursor, comment)
 }
@@ -545,7 +545,7 @@ func (p *Poller) tellOnce(ctx context.Context, assignment tracker.Assignment, cu
 		return nil
 	}
 	if err := p.Tracker.Comment(ctx, assignment.Issue, comment, ""); err != nil {
-		fmt.Fprintf(p.log(), "jidoka: %s issue %s: comment failed: %v\n", name, assignment.Identifier, err)
+		fmt.Fprintf(p.log(), "tsune: %s issue %s: comment failed: %v\n", name, assignment.Identifier, err)
 		return nil
 	}
 	return p.Store.SetCursor(ctx, name, cursor+assignment.Issue, assignment.GivenAt)
@@ -590,7 +590,7 @@ func (p *Poller) watch(ctx context.Context) error {
 		if !ok || !p.owns(issue) {
 			continue
 		}
-		// The poller watches only a job whose issue Jidoka moved to In Progress on
+		// The poller watches only a job whose issue Tsune moved to In Progress on
 		// an earlier poll. So it never reads a slow write as a move.
 		if job.Started {
 			watched[issue] = job
@@ -628,7 +628,7 @@ func (p *Poller) cancelMoved(ctx context.Context, watched map[string]record.Trac
 		if _, err := p.Intake.Orchestrator.Cancel(ctx, job.JobID, name); err != nil && !errors.Is(err, jobs.ErrEnded) {
 			return err
 		}
-		fmt.Fprintf(p.log(), "jidoka: %s issue %s left In Progress or Jidoka; cancelled job %s\n", name, issue, job.JobID)
+		fmt.Fprintf(p.log(), "tsune: %s issue %s left In Progress or Tsune; cancelled job %s\n", name, issue, job.JobID)
 	}
 	return nil
 }

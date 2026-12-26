@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func TestPipelineExtendsAndOverrides(t *testing.T) {
@@ -14,8 +14,8 @@ func TestPipelineExtendsAndOverrides(t *testing.T) {
 		"agents/implement.md": "---\nharness: claude\n---\nImplement.\n",
 		"agents/review.md":    "---\nharness: claude\nmodel: sonnet\n---\nReview.\n",
 		"agents/publish.md":   "---\nharness: claude\n---\nPublish.\n",
-		"scripts/review.sh":   "#!/bin/sh\njidoka agent review\n",
-		"scripts/publish.sh":  "#!/bin/sh\njidoka agent publish\n",
+		"scripts/review.sh":   "#!/bin/sh\ntsune agent review\n",
+		"scripts/publish.sh":  "#!/bin/sh\ntsune agent publish\n",
 		"pipelines/default.yaml": `description: Default pipeline.
 timeout: 60m
 queue_timeout: 4h
@@ -87,7 +87,7 @@ model: gemini-4-neon-high
 			t.Fatalf("neon step %s = %+v", step.Name, step)
 		}
 	}
-	if neon.Steps[0].TimeoutMillis != (5*time.Minute).Milliseconds() || neon.Steps[1].Run != "jidoka agent implement" || neon.Steps[2].TimeoutMillis != (15*time.Minute).Milliseconds() {
+	if neon.Steps[0].TimeoutMillis != (5*time.Minute).Milliseconds() || neon.Steps[1].Run != "tsune agent implement" || neon.Steps[2].TimeoutMillis != (15*time.Minute).Milliseconds() {
 		t.Fatalf("neon steps = %+v", neon.Steps)
 	}
 
@@ -126,8 +126,8 @@ model: gemini-4-neon-high
 func TestPipelineExtendsHarnessSwitchClearsInheritedModelOnlyStepOverride(t *testing.T) {
 	files := map[string]string{
 		"agents/implement.md": "---\nharness: claude\n---\nImplement.\n",
-		"scripts/review.sh":   "#!/bin/sh\njidoka agent review\n",
-		"scripts/publish.sh":  "#!/bin/sh\njidoka agent publish\n",
+		"scripts/review.sh":   "#!/bin/sh\ntsune agent review\n",
+		"scripts/publish.sh":  "#!/bin/sh\ntsune agent publish\n",
 		"pipelines/base.yaml": `description: Base with pipeline harness and model-only step override.
 harness: claude
 model: sonnet
@@ -221,8 +221,8 @@ func TestPipelineWithOverridePreservesClearedStepModel(t *testing.T) {
 		Name:         "mixed",
 		AgentOptions: contract.AgentOptions{Harness: "codex", Model: "gpt-5-codex"},
 		Steps: []runnerv1.Step{
-			{Name: "implement", Run: "jidoka agent implement"},
-			{Name: "review", Run: "jidoka agent review", AgentOptions: runnerv1.AgentOptions{Harness: "claude", Model: "opus"}},
+			{Name: "implement", Run: "tsune agent implement"},
+			{Name: "review", Run: "tsune agent review", AgentOptions: runnerv1.AgentOptions{Harness: "claude", Model: "opus"}},
 		},
 	}
 	overridden := pipeline.WithAgentOptions(contract.AgentOptions{Harness: "codex"})

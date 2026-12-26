@@ -10,11 +10,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func (s *system) holdForAPerson(t *testing.T) record.Job {
@@ -30,18 +30,18 @@ func (s *system) holdForAPerson(t *testing.T) record.Job {
 	return held
 }
 
-func (s *system) mergeFromJidoka(t *testing.T, id string) error {
+func (s *system) mergeFromTsune(t *testing.T, id string) error {
 	t.Helper()
-	_, err := s.jobClient().MergePullRequest(t.Context(), withToken(connect.NewRequest(&jidokav1.MergePullRequestRequest{JobId: id}), s.token))
+	_, err := s.jobClient().MergePullRequest(t.Context(), withToken(connect.NewRequest(&tsunev1.MergePullRequestRequest{JobId: id}), s.token))
 	return err
 }
 
-func TestAPersonMergesAPullRequestTheMergeGateHeldFromJidoka(t *testing.T) {
+func TestAPersonMergesAPullRequestTheMergeGateHeldFromTsune(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	held := s.holdForAPerson(t)
 
 	s.github.FailOn("pr merge", "GraphQL: At least 1 approving review is required by reviewers with write access. (mergePullRequest)")
-	err := s.mergeFromJidoka(t, held.ID)
+	err := s.mergeFromTsune(t, held.ID)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "GitHub refused to merge pull request #"+strconv.Itoa(held.PRNumber)+": GraphQL: At least 1 approving review") {
 		t.Fatalf("err = %v, want the forge's refusal", err)
 	}
@@ -50,15 +50,15 @@ func TestAPersonMergesAPullRequestTheMergeGateHeldFromJidoka(t *testing.T) {
 	}
 
 	s.github.Recover()
-	if err := s.mergeFromJidoka(t, held.ID); err != nil {
+	if err := s.mergeFromTsune(t, held.ID); err != nil {
 		t.Fatal(err)
 	}
 	done := s.waitForState(t, held.ID, jobs.Done)
 	if done.PRState != jobs.PRMerged || !slices.Equal(s.github.Merged(), []string{strconv.Itoa(held.PRNumber)}) {
 		t.Fatalf("job = %+v, merged = %v; want its pull request merged once", done, s.github.Merged())
 	}
-	eventually(t, "a comment on the pull request that says it was merged from Jidoka", func() bool {
-		return slices.Contains(s.github.Posted(), fakegh.Post{Number: held.PRNumber, Body: forge.Mark("Merged from Jidoka.")})
+	eventually(t, "a comment on the pull request that says it was merged from Tsune", func() bool {
+		return slices.Contains(s.github.Posted(), fakegh.Post{Number: held.PRNumber, Body: forge.Mark("Merged from Tsune.")})
 	})
 	entries, err := s.store.Entries(t.Context(), held.ID)
 	if err != nil || !slices.ContainsFunc(entries, func(entry record.Entry) bool {
@@ -68,7 +68,7 @@ func TestAPersonMergesAPullRequestTheMergeGateHeldFromJidoka(t *testing.T) {
 	}
 }
 
-func TestCommitsPushedAfterTheMergeGateKeepAPullRequestFromMergingFromJidoka(t *testing.T) {
+func TestCommitsPushedAfterTheMergeGateKeepAPullRequestFromMergingFromTsune(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
 	held := s.holdForAPerson(t)
 
@@ -77,7 +77,7 @@ func TestCommitsPushedAfterTheMergeGateKeepAPullRequestFromMergingFromJidoka(t *
 	git(t, work, "commit", "--quiet", "--allow-empty", "-m", "a person's own change")
 	git(t, work, "push", "--quiet", "origin", held.Branch())
 
-	err := s.mergeFromJidoka(t, held.ID)
+	err := s.mergeFromTsune(t, held.ID)
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "commits were pushed to pull request #"+strconv.Itoa(held.PRNumber)+" after the merge gate judged it") {
 		t.Fatalf("err = %v, want the pushed commits named", err)
 	}

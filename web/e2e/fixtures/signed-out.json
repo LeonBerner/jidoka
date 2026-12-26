@@ -1,7 +1,7 @@
 {
   "description": "Nobody is signed in. GitHub sign-in and token sign-in are both on.",
   "responses": {
-    "GET /api/jidoka.v1.IdentityService/GetAuthStatus": {
+    "GET /api/tsune.v1.IdentityService/GetAuthStatus": {
       "body": {
         "authenticated": false,
         "methods": [

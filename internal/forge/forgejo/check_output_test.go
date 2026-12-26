@@ -5,14 +5,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/fakeforgejo"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 func failedJob(t *testing.T, log string) (*fakeforgejo.Server, forge.Check) {
 	t.Helper()
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/j_1", "main")
+	pull := server.AddPull(app, "tsune/j_1", "main")
 	check := forge.Check{Name: "ci / test (push)", Link: "/owner/app/actions/runs/3/jobs/1"}
 	server.Update(func() {
 		pull.HeadSHA = "head"

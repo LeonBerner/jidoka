@@ -8,22 +8,22 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/identity"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
 	"github.com/spf13/cobra"
 )
 
 // The first token is made by opening the database directly, because every API
 // route needs one.
 func openDatabase(options *commandOptions) (*database.DB, error) {
-	jidokaConfig, err := loadConfig(options)
+	tsuneConfig, err := loadConfig(options)
 	if err != nil {
 		return nil, err
 	}
-	return database.Open(jidokaConfig.Server.Database)
+	return database.Open(tsuneConfig.Server.Database)
 }
 
 func identityOn(db *database.DB) *identity.Store {
@@ -33,7 +33,7 @@ func identityOn(db *database.DB) *identity.Store {
 func createForgeToken(ctx context.Context, store *identity.Store, name string, read []string, owner string) (string, error) {
 	user, err := store.FindUserByIDOrLogin(ctx, owner)
 	if errors.Is(err, identity.ErrNotFound) || err == nil && user.DisabledAt != nil {
-		return "", fmt.Errorf("no active team member matches %q; jidoka user list shows them", owner)
+		return "", fmt.Errorf("no active team member matches %q; tsune user list shows them", owner)
 	}
 	if err != nil {
 		return "", err
@@ -52,7 +52,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 		Short: "Create a token and print it once",
 		Long: "Create a token and print it once. By default a token has full operator access, to sign in and use the API " +
 			"and the CLI. Use --scope read or --scope run to limit it to reading or running jobs. Use --runner for a runner's " +
-			"token, which can only take runs and report on them. Use --forge-read and --for for a coding agent outside Jidoka. " +
+			"token, which can only take runs and report on them. Use --forge-read and --for for a coding agent outside Tsune. " +
 			"Its token can only read the repositories that you name, and only while the team member in --for may read them " +
 			"on their forge.",
 		Args: cobra.ExactArgs(1),

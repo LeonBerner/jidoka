@@ -2,7 +2,7 @@ import { Pencil, Play, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { IconButton } from "@/components/ui/icon-button";
-import type { Automation } from "@/gen/jidoka/v1/automations_pb";
+import type { Automation } from "@/gen/tsune/v1/automations_pb";
 import { useConfirmButton } from "@/components/use-confirm-button";
 
 const touchButton = "max-md:h-(--size-hit-target)";

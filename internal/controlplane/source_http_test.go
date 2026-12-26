@@ -3,13 +3,13 @@ package controlplane_test
 import (
 	"testing"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
-func startInTheWebApp(t *testing.T, p *planetest.Plane, key string) *jidokav1.Job {
+func startInTheWebApp(t *testing.T, p *planetest.Plane, key string) *tsunev1.Job {
 	t.Helper()
 	return planetest.Must(t, p.SignIn(t, p.Operator.Token).Jobs.CreateJob, planetest.NewJob(key)).Job
 }
@@ -48,13 +48,13 @@ func TestJobListsFilterBySource(t *testing.T) {
 	fromAPI := p.StartJob(t, planetest.NewJob("k1"))
 	fromWeb := startInTheWebApp(t, p, "ui-k2")
 
-	if jobs := listed(t, p, &jidokav1.ListJobsRequest{Source: "web"}).Jobs; len(jobs) != 1 || jobs[0].Id != fromWeb.Id {
+	if jobs := listed(t, p, &tsunev1.ListJobsRequest{Source: "web"}).Jobs; len(jobs) != 1 || jobs[0].Id != fromWeb.Id {
 		t.Fatalf("web jobs = %v", jobs)
 	}
-	if jobs := listed(t, p, &jidokav1.ListJobsRequest{Source: "api"}).Jobs; len(jobs) != 1 || jobs[0].Id != fromAPI.Id {
+	if jobs := listed(t, p, &tsunev1.ListJobsRequest{Source: "api"}).Jobs; len(jobs) != 1 || jobs[0].Id != fromAPI.Id {
 		t.Fatalf("api jobs = %v", jobs)
 	}
-	list := listed(t, p, &jidokav1.ListJobsRequest{})
+	list := listed(t, p, &tsunev1.ListJobsRequest{})
 	if len(list.Jobs) != 2 || len(list.Sources) != 2 {
 		t.Fatalf("jobs = %v, sources = %v", list.Jobs, list.Sources)
 	}

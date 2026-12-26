@@ -10,18 +10,18 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/factory/live/livetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
 )
 
 const candidatePipeline = `description: The candidate.
@@ -32,7 +32,7 @@ steps:
   - name: implement
     run: candidate.sh
   - name: merge
-    run: jidoka merge
+    run: tsune merge
 `
 
 var evalBase = strings.Repeat("d", 40)
@@ -100,7 +100,7 @@ func evalJobWithPR(t *testing.T, e *engine.Engine) (record.Job, *forgetest.Pull)
 
 func TestAnEvalJobsPullRequestIsClosedWithItsBranchAndNeverMerged(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(candidatePipeline, "rules")))
-	e.PublicURL = "https://jidoka.example.test/"
+	e.PublicURL = "https://tsune.example.test/"
 	job, pull := evalJobWithPR(t, e)
 	checkPRs(t, e)
 
@@ -112,7 +112,7 @@ func TestAnEvalJobsPullRequestIsClosedWithItsBranchAndNeverMerged(t *testing.T) 
 		t.Fatalf("deleted branches %q, want %q", deleted, job.Branch())
 	}
 	note := "Eval job `" + job.ID + "` replayed `j_replayed` for eval `" + job.FactorySnapshot +
-		"`. Jidoka closes eval pull requests; the change is on [the job page](https://jidoka.example.test/#/jobs/" + job.ID + ")."
+		"`. Tsune closes eval pull requests; the change is on [the job page](https://tsune.example.test/#/jobs/" + job.ID + ")."
 	if comments := fakeForge(e).Comments(); !slices.Equal(comments, []forgetest.Comment{{Repo: "owner/repo", Number: 42, Body: forge.Mark(note)}}) {
 		t.Fatalf("comments = %+v, want one that says why it closed", comments)
 	}

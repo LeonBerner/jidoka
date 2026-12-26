@@ -5,12 +5,12 @@ import (
 	"errors"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
-func TestAMergeByTheQueueThatJidokaQueuedIsJidokas(t *testing.T) {
+func TestAMergeByTheQueueThatTsuneQueuedIsTsunes(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted})
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 	pull.Queue = true
@@ -27,15 +27,15 @@ func TestAMergeByTheQueueThatJidokaQueuedIsJidokas(t *testing.T) {
 	}
 	checkPRs(t, e)
 	got := jobOf(t, e, job.ID)
-	if got.State != jobs.Done || got.PRState != jobs.PRMerged || got.MergedBy != jobs.MergedByJidoka {
-		t.Fatalf("job = %s, %s, merged by %q; want done and merged by Jidoka", got.State, got.PRState, got.MergedBy)
+	if got.State != jobs.Done || got.PRState != jobs.PRMerged || got.MergedBy != jobs.MergedByTsune {
+		t.Fatalf("job = %s, %s, merged by %q; want done and merged by Tsune", got.State, got.PRState, got.MergedBy)
 	}
 	if pull.BranchDeleted != 1 {
 		t.Fatalf("branch deleted %d times; want once, since the queue leaves it", pull.BranchDeleted)
 	}
 }
 
-func TestAMergeWhoseAnswerIsLostIsJidokas(t *testing.T) {
+func TestAMergeWhoseAnswerIsLostIsTsunes(t *testing.T) {
 	e, pull, job := handedOver(t, true, &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"})
 	pull.Checks = []forge.Check{{Name: "test", State: forge.CheckPass}}
 	pull.MergeErr = forge.Classify(forge.Transient, errors.New("HTTP 502"))
@@ -52,8 +52,8 @@ func TestAMergeWhoseAnswerIsLostIsJidokas(t *testing.T) {
 	}
 	checkPRs(t, e)
 	got := jobOf(t, e, job.ID)
-	if got.State != jobs.Done || got.PRState != jobs.PRMerged || got.MergedBy != jobs.MergedByJidoka {
-		t.Fatalf("job = %s, %s, merged by %q; want done and merged by Jidoka", got.State, got.PRState, got.MergedBy)
+	if got.State != jobs.Done || got.PRState != jobs.PRMerged || got.MergedBy != jobs.MergedByTsune {
+		t.Fatalf("job = %s, %s, merged by %q; want done and merged by Tsune", got.State, got.PRState, got.MergedBy)
 	}
 	if pull.BranchDeleted != 1 {
 		t.Fatalf("branch deleted %d times; want once, since a merge with no answer may leave it", pull.BranchDeleted)

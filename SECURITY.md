@@ -1,15 +1,15 @@
 # Security
 
-Report a vulnerability in Jidoka privately, as the next steps say. The
-[trust model](#trust-model) says what Jidoka enforces today, and what it leaves to you. Where
-Jidoka does not protect something, the trust model says so.
+Report a vulnerability in Tsune privately, as the next steps say. The
+[trust model](#trust-model) says what Tsune enforces today, and what it leaves to you. Where
+Tsune does not protect something, the trust model says so.
 
 ## Report a vulnerability
 
 Do not open a public issue for a vulnerability that is not patched.
 
 1. Open a
-   [private vulnerability report](https://github.com/LeonBerner/jidoka/security/advisories/new).
+   [private vulnerability report](https://github.com/LeonBerner/tsune/security/advisories/new).
 2. Give the affected revision, the impact, the steps to reproduce it, and any mitigation that you
    suggest. Do not include real credentials or private repository data.
 
@@ -18,17 +18,17 @@ and the disclosure after they understand the report.
 
 ## Supported versions
 
-Jidoka is under active development. Only the latest release and the latest commit on `main`
+Tsune is under active development. Only the latest release and the latest commit on `main`
 receive security fixes. The Go version in `go.mod` is the minimum supported toolchain. The
 minimum versions of dependencies and of the toolchain may increase when a security fix requires
 it.
 
 ## Trust model
 
-Jidoka enforces some protections today, and leaves others to you. Where Jidoka does not protect
+Tsune enforces some protections today, and leaves others to you. Where Tsune does not protect
 something, the part below says so. Two parts have pages of their own:
 
-- [Access](docs/access.md) says who can read and write what through Jidoka.
+- [Access](docs/access.md) says who can read and write what through Tsune.
 - [Runner security](docs/runner-security.md) says what a step can reach on each kind of runner.
 
 ### Who can do what
@@ -36,20 +36,20 @@ something, the part below says so. Two parts have pages of their own:
 | Who | Can | Cannot |
 | --- | --- | --- |
 | Admin | Everything a member can, plus settings, projects, tokens, the team, runners, evals and deleting jobs | Take runs |
-| Member | Everything a viewer can, plus cancel jobs. In a repository their own forge account may write to: start, rerun and reply to jobs, decide gates, merge held pull requests and save automations | Change settings, tokens or the team. Have Jidoka write where they may not |
+| Member | Everything a viewer can, plus cancel jobs. In a repository their own forge account may write to: start, rerun and reply to jobs, decide gates, merge held pull requests and save automations | Change settings, tokens or the team. Have Tsune write where they may not |
 | Viewer | In a repository their own forge account may read: read its jobs, with their prompts, output, events and saved patches, and its insights and automations. Also runners and pipelines | Start, stop or decide anything. Read settings, tokens or the team. Read what is of another repository |
 | Runner token | Take runs it matches and report on the runs it holds | Anything a person can do |
-| Forge access token | Read the repositories that it names on their forge, while its owner may read them there. It is for [an agent outside Jidoka](docs/other-agents.md) | Anything else |
+| Forge access token | Read the repositories that it names on their forge, while its owner may read them there. It is for [an agent outside Tsune](docs/other-agents.md) | Anything else |
 | Anyone who can write on a tracker or forge | Write issue text, comments and files that a step's agent reads | Start a job or reply to one, unless they are a team member who may write to the repository or, on Linear, in `linear.allowed_users` |
 
 ### Access through the forge
 
-Nobody gets more from Jidoka than from the forge. Jidoka asks the forge what a person's own linked
+Nobody gets more from Tsune than from the forge. Tsune asks the forge what a person's own linked
 account may read and write. [Access](docs/access.md) says when it asks, how long an answer counts, and
 what happens when the forge gives none. Read it before you do one of these things:
 
 - **Add a viewer or a member.** Whoever may read a repository reads everything that its steps printed.
-- **Make an admin, or a token with `jidoka token`.** Jidoka does not ask the forge about them. It also
+- **Make an admin, or a token with `tsune token`.** Tsune does not ask the forge about them. It also
   does not ask whether a Linear user in `linear.allowed_users` may write.
 - **Let an issue start a plan.** Text in an issue can steer a
   [plan that starts linked jobs](docs/access.md#plans-that-start-linked-jobs).
@@ -59,7 +59,7 @@ what happens when the forge gives none. Read it before you do one of these thing
 On a local, Docker or Kubernetes runner, steps hold placeholders. Outsiders can write issue text,
 comments and repository files, and that text can steer the agent in a step. So the runner keeps
 the forge token and every key in its `credentials` to itself. A step sees a random placeholder in
-each variable (`JIDOKA_FORGE_TOKEN`, `GH_TOKEN`, `ANTHROPIC_API_KEY`). The runner's egress proxy
+each variable (`TSUNE_FORGE_TOKEN`, `GH_TOKEN`, `ANTHROPIC_API_KEY`). The runner's egress proxy
 puts the value in a request only when the request goes to a host that the credential is bound to.
 The placeholders work for one run, as
 [Keep keys out of steps](docs/credentials.md#keep-keys-out-of-steps) says.
@@ -74,7 +74,7 @@ The placeholders work for one run, as
 #### What a step can still use
 
 A step can still use what it cannot read. While its run lasts, a step can spend on the model key.
-It can also do whatever its forge token allows, whatever the factory and Jidoka's merge rules say.
+It can also do whatever its forge token allows, whatever the factory and Tsune's merge rules say.
 It cannot take the credential away and use it later or elsewhere. The proxy hides a value that a
 host sends back, but only where the value appears as it is, not where the host encodes it.
 
@@ -89,15 +89,15 @@ Limit what each credential allows:
 
 An agent's token only reads, where the forge can make such a token. An agent gets a second token
 for the job's repository, and that token only reads. This holds for an `agent:` step, and for an
-agent that a script starts with `jidoka agent`. So the forge refuses a push, a comment or a merge
-that the agent makes itself. Only `run:` steps, such as the one that runs `jidoka push` and
-`jidoka pr open`, hold the token that writes.
+agent that a script starts with `tsune agent`. So the forge refuses a push, a comment or a merge
+that the agent makes itself. Only `run:` steps, such as the one that runs `tsune push` and
+`tsune pr open`, hold the token that writes.
 
 | Setup | The token that only reads |
 | --- | --- |
 | A [GitHub App](docs/github-app.md) | The control plane makes it |
-| No app, with `JIDOKA_READ_TOKEN` on the runner | The runner's `JIDOKA_READ_TOKEN` |
-| No app and no `JIDOKA_READ_TOKEN`, or Forgejo | None. Agents keep the token that writes |
+| No app, with `TSUNE_READ_TOKEN` on the runner | The runner's `TSUNE_READ_TOKEN` |
+| No app and no `TSUNE_READ_TOKEN`, or Forgejo | None. Agents keep the token that writes |
 
 A script holds the token that writes while its agent runs. A later step runs what an agent left in
 the workspace, so this makes a deliberate push harder, not impossible. See
@@ -112,10 +112,10 @@ A [GitHub App](docs/github-app.md) removes this. Each run's token reaches its ow
 alone, cannot change workflows or settings, and expires after an hour. The app's private key stays
 on the control plane.
 
-#### Tokens for agents outside Jidoka
+#### Tokens for agents outside Tsune
 
-An agent outside Jidoka reads as the owner of its forge access token, and never more than that person
-may read on the forge. Jidoka makes no exception for admins there. The agent holds its GitHub token
+An agent outside Tsune reads as the owner of its forge access token, and never more than that person
+may read on the forge. Tsune makes no exception for admins there. The agent holds its GitHub token
 itself, not a placeholder, and that token works for up to an hour wherever it goes. The limits hold
 only when the agent has an OS user of its own.
 [Repository access for other agents](docs/other-agents.md#limits) lists the gaps.
@@ -137,7 +137,7 @@ read it.
 
 Someone who merges into the home repository writes text that steers the agents of every project
 that uses it. Protect its default branch like code. An agent can also quote the home repository
-in a pull request. Jidoka warns when a public project has a private home repository, but it does
+in a pull request. Tsune warns when a public project has a private home repository, but it does
 not prevent this.
 
 A run of a job in a home repository can read the projects that name it. It reads each project when
@@ -153,12 +153,12 @@ repository. Such a job still writes only to the home repository.
 
 #### Masked output
 
-Jidoka masks output, but it does not seal it. Run output, a run's result and error, gate details
+Tsune masks output, but it does not seal it. Run output, a run's result and error, gate details
 and tracker comments show `***` in place of these values:
 
 - the forge token
 - the values in `credentials` and a local runner's `env`
-- tokens of a known shape: GitHub, Anthropic and OpenAI keys, Jidoka tokens, AWS key IDs and
+- tokens of a known shape: GitHub, Anthropic and OpenAI keys, Tsune tokens, AWS key IDs and
   private key blocks
 
 A Docker or Kubernetes runner masks the forge token and those shapes. It cannot tell which of its
@@ -181,7 +181,7 @@ The control plane decides a merge, and a run can only ask. The merge gate runs a
 own, in a fresh workspace at the head of the pull request that the job's earlier run opened. The
 control plane takes a hand-off only from that run. Then the control plane does these things:
 
-- It takes the merge rules from the factory's own `jidoka merge` step, not from what the run
+- It takes the merge rules from the factory's own `tsune merge` step, not from what the run
   reported.
 - It merges only the head that it gave the run. It can also merge the merge that its own branch
   update made from that head, when the pull request's diff still makes the same edits. A commit
@@ -197,15 +197,15 @@ The merge gate's approval and the review's verdict are what the run asks for. Th
 agents that read the change they judge, so treat them as judgment, not proof. The deterministic
 checks above and the forge's branch protection hold, whatever the agents say.
 
-#### Merges from Jidoka
+#### Merges from Tsune
 
-A person who merges from Jidoka gets no way around the base branch's rules. Jidoka's account makes
+A person who merges from Tsune gets no way around the base branch's rules. Tsune's account makes
 the merge. So GitHub must first say that the pull request can merge, that no required
-review is missing, and that every required check passed. Jidoka asks for the last two on their own.
+review is missing, and that every required check passed. Tsune asks for the last two on their own.
 GitHub does not document whether its merge state leaves out rules that the asking app can bypass.
 Forgejo checks its own rules when it merges.
 
-Never put Jidoka's app or login on
+Never put Tsune's app or login on
 [a ruleset's bypass list](docs/github-app.md#keep-the-app-off-every-bypass-list).
 
 #### Auto-merge
@@ -213,7 +213,7 @@ Never put Jidoka's app or login on
 Auto-merge is off for a project until you turn it on. With it off, a person merges every pull
 request. Only an admin can turn it on.
 
-Jidoka does not read whether branch protection requires a review. The setup checks on the Settings
+Tsune does not read whether branch protection requires a review. The setup checks on the Settings
 page warn when a default branch has no branch protection. They also warn when the bot's login is
 an admin and can get around it.
 
@@ -224,7 +224,7 @@ approved.
 
 ### The control plane on a network
 
-The control plane may face the internet. Jidoka supports these three deployments:
+The control plane may face the internet. Tsune supports these three deployments:
 
 - The [VM deploy](docs/vm-deployment.md) keeps it on `127.0.0.1`, and you reach it over SSH.
 - [One container](docs/docker.md) publishes it on the host's `127.0.0.1` only.
@@ -246,9 +246,9 @@ instead.
 Every route needs a session, a token or the proxy's header. The exceptions are `/healthz`, sign-in
 and the web app's own files, and `/healthz` then reports no version.
 
-- Jidoka limits sign-in attempts per address, across every replica.
+- Tsune limits sign-in attempts per address, across every replica.
 - Over HTTPS, session cookies are `Secure` and `__Host-`.
-- Jidoka takes the address from `X-Forwarded-For` only where an address in
+- Tsune takes the address from `X-Forwarded-For` only where an address in
   `server.trusted_proxies` wrote it. Anything that connects from a trusted address can name any
   address. Trust no address that an agent step can connect from
   ([Trust only your proxy](docs/remote-access.md#trust-only-your-proxy)).
@@ -257,34 +257,34 @@ A public control plane is as exposed as any sign-in page, so run the latest rele
 
 #### Linear
 
-Jidoka reads [Linear](docs/linear.md) by polling. Jidoka calls Linear, and Linear never calls
-Jidoka, so nothing about Linear needs a public route. The Linear app's client secret and its token
+Tsune reads [Linear](docs/linear.md) by polling. Tsune calls Linear, and Linear never calls
+Tsune, so nothing about Linear needs a public route. The Linear app's client secret and its token
 stay in the control plane's environment and memory. The agent never gets them, or any other way to
 write to Linear. Only the Linear users in `linear.allowed_users` can start a job, and the issue's
 text becomes its prompt.
 
 ### Releases
 
-The `Release` workflow signs each release's `checksums.txt` with an Ed25519 key. `jidoka update`
+The `Release` workflow signs each release's `checksums.txt` with an Ed25519 key. `tsune update`
 checks that signature against the public key built into the binary, before it downloads the
 archive. Then it checks the archive's SHA-256 against `checksums.txt`. It refuses a release older
 than the running one, unless you pass `--allow-downgrade`.
 
-Jidoka does not check these things:
+Tsune does not check these things:
 
 - **Old releases.** v0.2.0 and earlier came out before signing. Their `checksums.txt` has no
-  signature, and their `jidoka update` does not check one, so check your first update from them by
+  signature, and their `tsune update` does not check one, so check your first update from them by
   hand.
 - **The install script.** `install.sh` checks the archive's SHA-256 against `checksums.txt`, but
   not the signature. When the GitHub CLI is signed in, it also checks that this repository's
   release workflow built the archive. Without the GitHub CLI, `install.sh` skips that check and
   says so.
 - **Container images.** Container images carry build provenance in the registry, but nothing in
-  Jidoka checks it when you pull. Check it with
-  `gh attestation verify oci://<image> --repo LeonBerner/jidoka`.
+  Tsune checks it when you pull. Check it with
+  `gh attestation verify oci://<image> --repo LeonBerner/tsune`.
 
 ## Local data
 
-Jidoka keeps its state in `.jidoka/` beside its config by default. The directory holds the job
-database, the run history and the runner token. Protect it, and keep it out of git. `jidoka init`
+Tsune keeps its state in `.tsune/` beside its config by default. The directory holds the job
+database, the run history and the runner token. Protect it, and keep it out of git. `tsune init`
 does that with `.gitignore`.

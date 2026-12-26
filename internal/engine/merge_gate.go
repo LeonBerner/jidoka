@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/ship"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // runPart is the part of pipeline that run carries out. For a merge gate run,
@@ -41,12 +41,12 @@ func (e *Engine) mergeGateHead(ctx context.Context, fac *factory.Factory, job re
 		return "", fmt.Errorf("read the head of pull request #%d: %w", number, err)
 	}
 	if pull.HeadSHA == "" {
-		fmt.Fprintf(e.Log, "jidoka: job %s: the forge names no head of pull request #%d to judge, so it waits for a person\n", job.ID, number)
+		fmt.Fprintf(e.Log, "tsune: job %s: the forge names no head of pull request #%d to judge, so it waits for a person\n", job.ID, number)
 	}
 	return pull.HeadSHA, nil
 }
 
-// handedOverShip takes the merge rules from the pipeline's own `jidoka merge`
+// handedOverShip takes the merge rules from the pipeline's own `tsune merge`
 // step, because a container runner reports its own result. It names head, not
 // the head the run reported. So a commit pushed while the run ran gets neither
 // a merge nor a PR Steward run.

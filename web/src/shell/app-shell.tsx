@@ -4,7 +4,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Brand } from "@/components/ui/brand";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip } from "@/components/ui/tooltip";
-import { UserRole } from "@/gen/jidoka/v1/identity_pb";
+import { UserRole } from "@/gen/tsune/v1/identity_pb";
 import { cn, focusRing, pressable } from "@/components/class-names";
 import { groupHeadings, navHref, navigation, phoneBarPages, settingsHref, type Crumb, type NavGroup, type NavPage } from "@/routes";
 import { isSidebarShortcut, shortcutKeys } from "@/components/shortcuts";
@@ -279,7 +279,7 @@ export function AppShell({ active, role, crumbs, loading = false, inboxCount = 0
 
 export function PageSkeleton() {
   return <div role="status" aria-busy="true" className="flex flex-col gap-6 px-4 pt-6 md:px-8">
-    <span className="sr-only">Loading Jidoka</span>
+    <span className="sr-only">Loading Tsune</span>
     <Skeleton shape="title" />
     <div className="flex flex-col gap-2">
       {[0, 1, 2, 3, 4].map(row => <Skeleton key={row} shape="row" />)}

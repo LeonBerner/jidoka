@@ -2,6 +2,6 @@
   "description": "The working install before its first job: set up, with runners and repositories, and no jobs, runs or spend yet.",
   "extends": "factory",
   "responses": {
-    "GET /api/jidoka.v1.InsightsService/GetStats": { "from": "empty" }
+    "GET /api/tsune.v1.InsightsService/GetStats": { "from": "empty" }
   }
 }

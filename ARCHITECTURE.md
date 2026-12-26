@@ -1,8 +1,8 @@
 # Architecture
 
-Jidoka has one Go control plane and any number of runners. The control plane holds every job and
+Tsune has one Go control plane and any number of runners. The control plane holds every job and
 embeds a React web app written in TypeScript. The web app talks to the control plane through a
-TypeScript client generated from the public API contract in `api/jidoka/v1`
+TypeScript client generated from the public API contract in `api/tsune/v1`
 ([ADR 0003](docs/adr/0003-api-contract.md)). Runners dial out with the runner protocol in
 `api/runner/v1`.
 
@@ -46,7 +46,7 @@ flowchart LR
 - **Public site.** `site/` holds a static page, apart from the binary and the web app
   ([ADR 0030](docs/adr/0030-the-public-site-is-static-files.md)). GitHub Pages serves it at
   <https://tsune.dev/>.
-- **Live changes.** Edits to `config.yaml` or `factory/` apply live with `jidoka reload`.
+- **Live changes.** Edits to `config.yaml` or `factory/` apply live with `tsune reload`.
 
 ## A job's life
 
@@ -59,7 +59,7 @@ A job passes through six stages. Each stage has one owner.
 | Orchestrate | [`internal/engine`](internal/engine) | The job's workflow does what the job waits for |
 | Run | A runner | The runner executes the steps |
 | Ship | The merge gate run and the job's workflow | The merge gate run judges the pull request, and the workflow merges it |
-| Tell | The engine | Jidoka tells the world outside about the job |
+| Tell | The engine | Tsune tells the world outside about the job |
 
 ### Intake
 
@@ -107,7 +107,7 @@ request ([PR Steward](docs/pr-steward.md)).
 
 ### Tell
 
-Jidoka sends some things outside itself: a tracker update, an issue comment, the `notify.webhook`
+Tsune sends some things outside itself: a tracker update, an issue comment, the `notify.webhook`
 post, trace spans and child jobs. Each is an `outbox` row. The jobs store writes the row with the
 event that causes it, and the engine delivers it
 ([ADR 0010](docs/adr/0010-transactional-outbox.md)).
@@ -120,7 +120,7 @@ event that causes it, and the engine delivers it
 | `waiting` | Paused at a human approval gate, with a saved checkpoint. The runner slot is free until someone approves, denies or cancels the job, or the gate times out |
 | `pr_ready` | A pull request is open, and no run is active |
 | `done` | Finished, with no open pull request |
-| `failed` | One of these: a step failed after its retries, Jidoka could not save a gate checkpoint, an automation hit a gate without a timeout, or the pipeline is gone. Also when no runner took its run within the queue timeout, or the runner was lost more often than its retries allow |
+| `failed` | One of these: a step failed after its retries, Tsune could not save a gate checkpoint, an automation hit a gate without a timeout, or the pipeline is gone. Also when no runner took its run within the queue timeout, or the runner was lost more often than its retries allow |
 | `cancelled` | Someone cancelled or denied the job, or a gate timed out. Its pull request stays open |
 
 ## Forges
@@ -129,10 +129,10 @@ A forge is a code host, such as GitHub. The control plane reaches every forge ob
 `forge.Forge` interface in `internal/forge`. These objects are pull requests, checks, merges,
 reviews, comments, labels, issues, step tokens and web links.
 
-- **Repository names.** A `RepoRef` names a repository by host, owner and name. Jidoka stores it
+- **Repository names.** A `RepoRef` names a repository by host, owner and name. Tsune stores it
   as `owner/name` on github.com, and as `host/owner/name` elsewhere. `forge.Forges` finds the
   forge for its host.
-- **Steps.** Inside a run, steps reach the job's forge through `jidoka` commands: `checkout`,
+- **Steps.** Inside a run, steps reach the job's forge through `tsune` commands: `checkout`,
   `push`, `pr open` and `merge`. These commands use `forge.Step`, the part of a forge for one pull
   request, with the step's own token.
 - **Adapters.** GitHub's adapter is `internal/forge/github`, through `gh`. Forgejo's adapter is
@@ -155,12 +155,12 @@ The process that holds the `control-plane` lease in `leader_leases` runs these:
 - the pruning
 
 Every other process serves the API, and wakes workflows through a DBOS client.
-`jidoka start --role` runs one part of the control plane in a process
+`tsune start --role` runs one part of the control plane in a process
 ([ADR 0016](docs/adr/0016-control-plane-roles.md)).
 
 ## Where the code is
 
-`cmd/jidoka` is the one binary. `internal/` has one folder for each module. `api/` has the
+`cmd/tsune` is the one binary. `internal/` has one folder for each module. `api/` has the
 contracts that others can import: the public API, the runner protocol with its SDK, and the job events.
 [ADR 0032](docs/adr/0032-modules-around-one-job-core.md) gives the layout and its reasons. The
 dependency rule is data in [`internal/archtest`](internal/archtest/imports_test.go), which fails on an

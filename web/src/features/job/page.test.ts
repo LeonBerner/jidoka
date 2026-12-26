@@ -18,7 +18,7 @@ const baseJob = { id: "j_1", title: "Fix the toasts", repository: "owner/repo", 
 
 const detail = (jobInit: Parameters<typeof job>[0] = {}, rest: Parameters<typeof getJob>[0] = {}) => getJob({ job: job({ ...baseJob, ...jobInit }), ...rest });
 const pipelineOf = (...names: string[]) => names.map(name => pipelineStep({ name }));
-const entry = (id: number, kind: HistoryKind, body: string, author = "jidoka", createdAt = now) => historyEntry({ id: BigInt(id), kind, author, body, createdAt });
+const entry = (id: number, kind: HistoryKind, body: string, author = "tsune", createdAt = now) => historyEntry({ id: BigInt(id), kind, author, body, createdAt });
 const ok = (state: StepState, name: string, duration?: number, extra: Friendly<typeof StepResultSchema> = {}) => step({ name, state, duration, ...extra });
 const pullRequest = (number: number, init: Friendly<typeof PullRequestSchema> = {}) => ({ number, url: `https://github.com/owner/repo/pull/${number}`, state: PullRequestState.OPEN, stateChangedAt: now, ...init });
 
@@ -33,7 +33,7 @@ const panel = () => query("[data-step-panel]");
 
 test("a failed job says why first, before its runs, and a result's links can be clicked", async () => {
   const failed = staticView(detail({ state: JobState.FAILED }, {
-    history: [entry(1, HistoryKind.REQUEST, "Fix it", "alice"), entry(2, HistoryKind.MESSAGE, "Jidoka could not get a GitHub token from the GitHub App: not installed.")],
+    history: [entry(1, HistoryKind.REQUEST, "Fix it", "alice"), entry(2, HistoryKind.MESSAGE, "Tsune could not get a GitHub token from the GitHub App: not installed.")],
     runs: [run({ id: "run_1", state: RunState.FAILED, startedAt: now, endedAt: now })],
   }));
   const reason = /<section data-job-failure[^>]*>(.*?)<\/section>/.exec(failed);
@@ -67,7 +67,7 @@ test("a job with three runs shows all three, and the picked step's log and its r
     run_1: [stepStarted("checkout", now), processOutput("Cloned owner/repo\n"), stepStarted("test", now), processOutput("--- FAIL: TestPool\n")],
     run_2: [stepStarted("checkout", now), processOutput("Restored the workspace\n"), stepStarted("test", now), processOutput("ok\n"), stepStarted("publish", now), processOutput("remote: Permission denied\n")],
     run_3: [stepStarted("checkout", now), processOutput("Restored again\n"), stepStarted("publish", now), processOutput("Opened #12\n")],
-  }).on(RunService.method.getRunPatch, () => ({ patch: utf8(patch), fileName: "jidoka-j_1-run_2.patch" }));
+  }).on(RunService.method.getRunPatch, () => ({ patch: utf8(patch), fileName: "tsune-j_1-run_2.patch" }));
   const planned = pipelineOf("checkout", "test", "publish");
   const view = detail({ state: JobState.DONE, pullRequest: pullRequest(12, { state: PullRequestState.MERGED }) }, {
     steps: planned,
@@ -566,7 +566,7 @@ test("a waiting gate comes before the runs and the step panel, with its escaped 
 
   expect(asAdmin).toMatch(/<dt[^>]*>Run time<\/dt><dd[^>]*><span[^>]*>2m 5s<\/span><\/dd>/);
   expect(asAdmin).toMatch(/<dt[^>]*>Spend<\/dt><dd[^>]*><span>42k tokens · \$0\.35<\/span><\/dd>/);
-  expect(asAdmin).toMatch(/<span data-run-context="true"[^>]*title="What Jidoka gives each agent before its task:[^"]*Estimated at 4 bytes a token\."[^>]*>~6\.1k context tokens<\/span>/);
+  expect(asAdmin).toMatch(/<span data-run-context="true"[^>]*title="What Tsune gives each agent before its task:[^"]*Estimated at 4 bytes a token\."[^>]*>~6\.1k context tokens<\/span>/);
 
   const asMember = staticView(view, UserRole.MEMBER);
   expect(asMember).toMatch(/>Approve<\/button>/);
@@ -750,7 +750,7 @@ test("linked jobs sit under the runs: the job that started this one, and each jo
 test("a run that carried on after a gate is a run of its own, and the gate's run says who approved it", async () => {
   const api = jobApi({
     run_1: [stepStarted("checkout", "2026-11-29T10:00:00Z"), processOutput("Cloned origin/main\n"), stepStarted("spec", "2026-11-29T10:00:04Z"), processOutput("Wrote design spec\n")],
-    run_2: [stepStarted("checkout", "2026-11-29T10:20:00Z"), processOutput("Switched to a new branch 'jidoka/j_1'\n", "stderr"), stepStarted("implement", "2026-11-29T10:20:02Z"), processOutput("Implemented feature\n")],
+    run_2: [stepStarted("checkout", "2026-11-29T10:20:00Z"), processOutput("Switched to a new branch 'tsune/j_1'\n", "stderr"), stepStarted("implement", "2026-11-29T10:20:02Z"), processOutput("Implemented feature\n")],
   });
   const view = detail({ state: JobState.DONE, gate: { decision: GateDecision.APPROVED, decidedBy: "alice", reason: "Looks solid" } }, {
     history: [entry(1, HistoryKind.COMMENT, 'Approved gate "approve-spec": Looks solid', "alice", "2026-11-29T10:19:55Z")],
@@ -849,7 +849,7 @@ test("the change a run could not push shows under Changes from GetRunPatch, save
   let missing = false;
   const api = jobApi().on(RunService.method.getRunPatch, () => missing
     ? connectFailure("not_found", "run run_1 has no patch")
-    : { patch: utf8(text), fileName: "jidoka-j_1-run_1.patch" });
+    : { patch: utf8(text), fileName: "tsune-j_1-run_1.patch" });
 
   const failed = (hasPatch: boolean, pr?: number) => detail({ state: JobState.FAILED, pullRequest: pr ? pullRequest(pr) : undefined }, { runs: [run({ id: "run_1", state: RunState.FAILED, hasPatch, startedAt: now, endedAt: now })] });
   expect(staticView(failed(true))).toMatch(/data-run-patch[^>]*>It couldn’t push its work\. <button[^>]*>See its change<\/button>/);
@@ -869,7 +869,7 @@ test("the change a run could not push shows under Changes from GetRunPatch, save
   expect(api.calls(RunService.method.getRunPatch).map(call => [call.http, call.wire])).toStrictEqual([["GET", { runId: "run_1" }]]);
   expect(query("[data-step-panel]").textContent).toMatch(/This run couldn’t push its work\. Apply it with git am\./);
   await click(buttonNamed("Download the change as a patch", panel()));
-  expect(saved, "it is saved under the name the control plane gave it").toStrictEqual([{ download: "jidoka-j_1-run_1.patch", href: "blob:patch", connected: true }]);
+  expect(saved, "it is saved under the name the control plane gave it").toStrictEqual([{ download: "tsune-j_1-run_1.patch", href: "blob:patch", connected: true }]);
   expect(await blobs[0].text(), "with the patch's bytes").toBe(text);
   expect(document.querySelector("a[download]"), "the temporary link is removed").toBe(null);
   await selectTab("Log");

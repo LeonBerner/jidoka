@@ -33,7 +33,7 @@ func TestPrepareGivesTheRunItsOwnTemporaryDirectoryAndShim(t *testing.T) {
 	if shim, err := os.ReadFile(filepath.Join(root, "bin", "mktemp")); err != nil || string(shim) != string(mktempShim) {
 		t.Fatalf("mktemp shim: %v", err)
 	}
-	if !slices.Equal(policy.Write, []string{root, "/extra"}) || !slices.Equal(policy.Deny, []string{"/denied"}) || !slices.Contains(policy.Read, "/usr") || !strings.HasPrefix(policy.Tag, "jidoka-") {
+	if !slices.Equal(policy.Write, []string{root, "/extra"}) || !slices.Equal(policy.Deny, []string{"/denied"}) || !slices.Contains(policy.Read, "/usr") || !strings.HasPrefix(policy.Tag, "tsune-") {
 		t.Fatalf("policy = %+v", policy)
 	}
 }
@@ -77,8 +77,8 @@ func TestReadableAddsPathEntriesAndInstallRootsButNeverHome(t *testing.T) {
 func TestReadableNeverExposesTheRunnersTokenOrData(t *testing.T) {
 	base := canonical(t, t.TempDir())
 	project := filepath.Join(base, "project")
-	token := filepath.Join(project, ".jidoka", "runner.token")
-	data := filepath.Join(base, "var", "jidoka")
+	token := filepath.Join(project, ".tsune", "runner.token")
+	data := filepath.Join(base, "var", "tsune")
 	tools := filepath.Join(base, "tools")
 	for _, directory := range []string{filepath.Dir(token), data, tools} {
 		if err := os.MkdirAll(directory, 0o700); err != nil {
@@ -86,7 +86,7 @@ func TestReadableNeverExposesTheRunnersTokenOrData(t *testing.T) {
 		}
 	}
 	sandbox := &Sandbox{home: filepath.Join(base, "home"), protect: []string{token, data}}
-	got := sandbox.readable(filepath.Join(data, "work", "run"), []string{project, filepath.Join(project, ".jidoka"), filepath.Join(base, "var"), tools})
+	got := sandbox.readable(filepath.Join(data, "work", "run"), []string{project, filepath.Join(project, ".tsune"), filepath.Join(base, "var"), tools})
 	if !slices.Equal(got, []string{tools}) {
 		t.Fatalf("readable = %q, want only %q", got, tools)
 	}

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 )
 
 func TestReloadAppliesForgejoIssueSettingsLive(t *testing.T) {
@@ -14,7 +14,7 @@ func TestReloadAppliesForgejoIssueSettingsLive(t *testing.T) {
 	forgejo := newForgejo(t)
 	r := startReloadable(t, planetest.Options{})
 	write := func(issues string) {
-		r.configure(t, "forges:\n  - host: "+forgejoHost+"\n    kind: forgejo\n    handle: jidoka\n    repositories: [owner/app, owner/other]\n    api_url: "+forgejo.APIURL()+"\n    token_env: FORGEJO_TOKEN\n"+issues)
+		r.configure(t, "forges:\n  - host: "+forgejoHost+"\n    kind: forgejo\n    handle: tsune\n    repositories: [owner/app, owner/other]\n    api_url: "+forgejo.APIURL()+"\n    token_env: FORGEJO_TOKEN\n"+issues)
 	}
 	asked := func(repository string) (polls []string) {
 		return slices.DeleteFunc(forgejo.Calls(), func(call string) bool { return !strings.Contains(call, "/repos/"+repository+"/issues?") })

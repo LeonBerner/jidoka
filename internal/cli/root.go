@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/updater"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/updater"
 	"github.com/spf13/cobra"
 )
 
@@ -32,21 +32,21 @@ func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	}
 	var outcome *runner.OutcomeError
 	if errors.As(err, &outcome) {
-		fmt.Fprintf(stderr, "jidoka: %s\n", outcome.Error())
+		fmt.Fprintf(stderr, "tsune: %s\n", outcome.Error())
 		return outcome.ExitCode
 	}
 	var runtime *runner.RuntimeError
 	if errors.As(err, &runtime) {
-		fmt.Fprintf(stderr, "jidoka: %s\n", runtime.Error())
+		fmt.Fprintf(stderr, "tsune: %s\n", runtime.Error())
 		return 1
 	}
-	fmt.Fprintf(stderr, "jidoka: %s\n", err)
+	fmt.Fprintf(stderr, "tsune: %s\n", err)
 	return 2
 }
 
 func newRootCommand(options *commandOptions) *cobra.Command {
 	root := &cobra.Command{
-		Use:           "jidoka",
+		Use:           "tsune",
 		Short:         "Assign work to coding agents and track every run",
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -80,7 +80,7 @@ func newRootCommand(options *commandOptions) *cobra.Command {
 	root.AddCommand(newHoldoutCommand(options))
 	root.AddCommand(&cobra.Command{
 		Use:   "version",
-		Short: "Print the Jidoka version",
+		Short: "Print the Tsune version",
 		Args:  cobra.NoArgs,
 		Run: func(_ *cobra.Command, _ []string) {
 			fmt.Fprintln(options.stdout, options.version)
@@ -94,7 +94,7 @@ func newUpdateCommand(options *commandOptions) *cobra.Command {
 	var allowDowngrade bool
 	update := &cobra.Command{
 		Use:   "update",
-		Short: "Update Jidoka to the latest or a specific released version",
+		Short: "Update Tsune to the latest or a specific released version",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			result, err := updater.Update(command.Context(), updater.Options{
@@ -106,10 +106,10 @@ func newUpdateCommand(options *commandOptions) *cobra.Command {
 				return err
 			}
 			if result.AlreadyCurrent {
-				fmt.Fprintf(options.stdout, "jidoka %s is already installed\n", result.Version)
+				fmt.Fprintf(options.stdout, "tsune %s is already installed\n", result.Version)
 				return nil
 			}
-			fmt.Fprintf(options.stdout, "updated jidoka to %s\n", result.Version)
+			fmt.Fprintf(options.stdout, "updated tsune to %s\n", result.Version)
 			return nil
 		},
 	}

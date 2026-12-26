@@ -7,10 +7,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 const changeCommit = "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d"
@@ -67,13 +67,13 @@ func waitsWithAChange(t *testing.T, p *planetest.Plane, runner *planetest.Runner
 		State: string(runs.Waiting), GateStep: "approve-spec",
 		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: changeCommit, Patch: []byte(changePatch), Worktree: []byte(changeWorktree)},
 	})
-	return p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_WAITING).Job.Id, run.RunID
+	return p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_WAITING).Job.Id, run.RunID
 }
 
 func TestAGateShowsCommittedAndUncommittedChangesApart(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(gated())})
-	change := func(id string) (*jidokav1.GetGateChangeResponse, error) {
-		return planetest.Call(t, p.Operator.Jobs.GetGateChange, &jidokav1.GetGateChangeRequest{JobId: id})
+	change := func(id string) (*tsunev1.GetGateChangeResponse, error) {
+		return planetest.Call(t, p.Operator.Jobs.GetGateChange, &tsunev1.GetGateChangeRequest{JobId: id})
 	}
 	runner := p.NewRunner(t, "runner-1")
 	if _, err := change("j_missing"); planetest.CodeOf(err) != connect.CodeNotFound {
@@ -91,13 +91,13 @@ func TestAGateShowsCommittedAndUncommittedChangesApart(t *testing.T) {
 		t.Fatalf("change = %v", shown)
 	}
 	commit, notes := shown.Commits[0], shown.Uncommitted[0]
-	if commit.Sha != changeCommit || commit.Subject != "Load the config once" || len(commit.Files) != 1 || commit.Files[0].Kind != jidokav1.FileChangeKind_FILE_CHANGE_KIND_MODIFIED {
+	if commit.Sha != changeCommit || commit.Subject != "Load the config once" || len(commit.Files) != 1 || commit.Files[0].Kind != tsunev1.FileChangeKind_FILE_CHANGE_KIND_MODIFIED {
 		t.Fatalf("commit = %v", commit)
 	}
 	if hunk := commit.Files[0].Hunks[0]; hunk.OldStart != 10 || hunk.NewStart != 10 || len(hunk.Lines) != 4 || hunk.Lines[1] != "-\treturn err" {
 		t.Fatalf("hunk = %v", hunk)
 	}
-	if notes.Path != "notes.md" || notes.Kind != jidokav1.FileChangeKind_FILE_CHANGE_KIND_ADDED {
+	if notes.Path != "notes.md" || notes.Kind != tsunev1.FileChangeKind_FILE_CHANGE_KIND_ADDED {
 		t.Fatalf("uncommitted = %v", notes)
 	}
 	if got := p.Job(t, waiting).Job.Gate.GetSendBackTo(); got != "spec" {
@@ -109,12 +109,12 @@ func TestSendBackGateResumesTheJobWithItsCommentsInThePrompt(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(gated())})
 	runner := p.NewRunner(t, "runner-1")
 	waiting, run := waitsWithAChange(t, p, runner)
-	sent := planetest.Must(t, p.Operator.Jobs.SendBackGate, &jidokav1.SendBackGateRequest{JobId: waiting, Message: " Two things. ", RunId: run, Comments: []*jidokav1.LineComment{
+	sent := planetest.Must(t, p.Operator.Jobs.SendBackGate, &tsunev1.SendBackGateRequest{JobId: waiting, Message: " Two things. ", RunId: run, Comments: []*tsunev1.LineComment{
 		{Commit: changeCommit, Path: "config.go", Line: 11, Body: "Wrap the error."},
-		{Commit: changeCommit, Path: "config.go", Line: 11, Side: jidokav1.DiffSide_DIFF_SIDE_OLD, Body: "Why did this go?"},
-		{Path: "notes.md", Line: 1, Side: jidokav1.DiffSide_DIFF_SIDE_NEW, Body: "Drop this file."},
+		{Commit: changeCommit, Path: "config.go", Line: 11, Side: tsunev1.DiffSide_DIFF_SIDE_OLD, Body: "Why did this go?"},
+		{Path: "notes.md", Line: 1, Side: tsunev1.DiffSide_DIFF_SIDE_NEW, Body: "Drop this file."},
 	}}).Job
-	if sent.State != jidokav1.JobState_JOB_STATE_QUEUED || sent.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_SENT_BACK || sent.Gate.GetDecidedBy() != planetest.OperatorName || sent.Gate.GetReason() != "Two things." {
+	if sent.State != tsunev1.JobState_JOB_STATE_QUEUED || sent.Gate.GetDecision() != tsunev1.GateDecision_GATE_DECISION_SENT_BACK || sent.Gate.GetDecidedBy() != planetest.OperatorName || sent.Gate.GetReason() != "Two things." {
 		t.Fatalf("sent back = %v", sent)
 	}
 	if !audited(p, "gate.sent_back", waiting, planetest.OperatorName) {
@@ -155,46 +155,46 @@ func TestSendBackGateRefusesWhatItCannotPlace(t *testing.T) {
 	noWayBack.Name, noWayBack.SendBackTo = "no-way-back", nil
 	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(gated(), noWayBack)})
 	runner := p.NewRunner(t, "runner-1")
-	sendBack := func(request *jidokav1.SendBackGateRequest) error {
+	sendBack := func(request *tsunev1.SendBackGateRequest) error {
 		_, err := planetest.Call(t, p.Operator.Jobs.SendBackGate, request)
 		return err
 	}
-	if err := sendBack(&jidokav1.SendBackGateRequest{JobId: isWorkedOn(t, p, runner), Message: "Again."}); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
+	if err := sendBack(&tsunev1.SendBackGateRequest{JobId: isWorkedOn(t, p, runner), Message: "Again."}); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("a working job: %v, want FAILED_PRECONDITION", err)
 	}
-	if err := sendBack(&jidokav1.SendBackGateRequest{JobId: "j_missing", Message: "Again."}); planetest.CodeOf(err) != connect.CodeNotFound {
+	if err := sendBack(&tsunev1.SendBackGateRequest{JobId: "j_missing", Message: "Again."}); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a missing job: %v, want NOT_FOUND", err)
 	}
 	waiting, run := waitsWithAChange(t, p, runner)
-	on := func(change func(*jidokav1.LineComment)) []*jidokav1.LineComment {
-		comment := &jidokav1.LineComment{Commit: changeCommit, Path: "config.go", Line: 11, Body: "Wrap it."}
+	on := func(change func(*tsunev1.LineComment)) []*tsunev1.LineComment {
+		comment := &tsunev1.LineComment{Commit: changeCommit, Path: "config.go", Line: 11, Body: "Wrap it."}
 		change(comment)
-		return []*jidokav1.LineComment{comment}
+		return []*tsunev1.LineComment{comment}
 	}
-	fine := func(*jidokav1.LineComment) {}
-	long := func(c *jidokav1.LineComment) { c.Body = strings.Repeat("a", 4096) }
-	var many []*jidokav1.LineComment
+	fine := func(*tsunev1.LineComment) {}
+	long := func(c *tsunev1.LineComment) { c.Body = strings.Repeat("a", 4096) }
+	var many []*tsunev1.LineComment
 	for range 24576 / 4096 {
 		many = append(many, on(long)...)
 	}
 	for name, test := range map[string]struct {
-		request *jidokav1.SendBackGateRequest
+		request *tsunev1.SendBackGateRequest
 		code    connect.Code
 		says    string
 	}{
-		"nothing to change":    {&jidokav1.SendBackGateRequest{Message: " \n"}, connect.CodeInvalidArgument, "say what to change"},
-		"a long message":       {&jidokav1.SendBackGateRequest{Message: strings.Repeat("a", 4096+1)}, connect.CodeInvalidArgument, "at most 4096 bytes"},
-		"too many comments":    {&jidokav1.SendBackGateRequest{RunId: run, Comments: make([]*jidokav1.LineComment, 50+1)}, connect.CodeInvalidArgument, "at most 50 comments"},
-		"too much text":        {&jidokav1.SendBackGateRequest{RunId: run, Comments: many}, connect.CodeInvalidArgument, "at most 24576 bytes"},
-		"no run":               {&jidokav1.SendBackGateRequest{Comments: on(fine)}, connect.CodeInvalidArgument, "need the run_id"},
-		"another run":          {&jidokav1.SendBackGateRequest{RunId: "run_before", Comments: on(fine)}, connect.CodeFailedPrecondition, "read the change again"},
-		"an empty comment":     {&jidokav1.SendBackGateRequest{RunId: run, Comments: on(func(c *jidokav1.LineComment) { c.Body = " " })}, connect.CodeInvalidArgument, "is empty"},
-		"another commit":       {&jidokav1.SendBackGateRequest{RunId: run, Comments: on(func(c *jidokav1.LineComment) { c.Commit = "abc" })}, connect.CodeInvalidArgument, `no commit "abc"`},
-		"the wrong part":       {&jidokav1.SendBackGateRequest{RunId: run, Comments: on(func(c *jidokav1.LineComment) { c.Commit = "" })}, connect.CodeInvalidArgument, "does not show line 11"},
-		"a line not shown":     {&jidokav1.SendBackGateRequest{RunId: run, Comments: on(func(c *jidokav1.LineComment) { c.Line = 40 })}, connect.CodeInvalidArgument, "does not show line 40"},
-		"a line on that side":  {&jidokav1.SendBackGateRequest{RunId: run, Comments: on(func(c *jidokav1.LineComment) { c.Line, c.Side = 12, jidokav1.DiffSide_DIFF_SIDE_OLD })}, connect.CodeInvalidArgument, "does not show line 12"},
-		"a negative line":      {&jidokav1.SendBackGateRequest{RunId: run, Comments: on(func(c *jidokav1.LineComment) { c.Line = -1 })}, connect.CodeInvalidArgument, "does not show line -1"},
-		"a file not in change": {&jidokav1.SendBackGateRequest{RunId: run, Comments: on(func(c *jidokav1.LineComment) { c.Path = "main.go" })}, connect.CodeInvalidArgument, "main.go"},
+		"nothing to change":    {&tsunev1.SendBackGateRequest{Message: " \n"}, connect.CodeInvalidArgument, "say what to change"},
+		"a long message":       {&tsunev1.SendBackGateRequest{Message: strings.Repeat("a", 4096+1)}, connect.CodeInvalidArgument, "at most 4096 bytes"},
+		"too many comments":    {&tsunev1.SendBackGateRequest{RunId: run, Comments: make([]*tsunev1.LineComment, 50+1)}, connect.CodeInvalidArgument, "at most 50 comments"},
+		"too much text":        {&tsunev1.SendBackGateRequest{RunId: run, Comments: many}, connect.CodeInvalidArgument, "at most 24576 bytes"},
+		"no run":               {&tsunev1.SendBackGateRequest{Comments: on(fine)}, connect.CodeInvalidArgument, "need the run_id"},
+		"another run":          {&tsunev1.SendBackGateRequest{RunId: "run_before", Comments: on(fine)}, connect.CodeFailedPrecondition, "read the change again"},
+		"an empty comment":     {&tsunev1.SendBackGateRequest{RunId: run, Comments: on(func(c *tsunev1.LineComment) { c.Body = " " })}, connect.CodeInvalidArgument, "is empty"},
+		"another commit":       {&tsunev1.SendBackGateRequest{RunId: run, Comments: on(func(c *tsunev1.LineComment) { c.Commit = "abc" })}, connect.CodeInvalidArgument, `no commit "abc"`},
+		"the wrong part":       {&tsunev1.SendBackGateRequest{RunId: run, Comments: on(func(c *tsunev1.LineComment) { c.Commit = "" })}, connect.CodeInvalidArgument, "does not show line 11"},
+		"a line not shown":     {&tsunev1.SendBackGateRequest{RunId: run, Comments: on(func(c *tsunev1.LineComment) { c.Line = 40 })}, connect.CodeInvalidArgument, "does not show line 40"},
+		"a line on that side":  {&tsunev1.SendBackGateRequest{RunId: run, Comments: on(func(c *tsunev1.LineComment) { c.Line, c.Side = 12, tsunev1.DiffSide_DIFF_SIDE_OLD })}, connect.CodeInvalidArgument, "does not show line 12"},
+		"a negative line":      {&tsunev1.SendBackGateRequest{RunId: run, Comments: on(func(c *tsunev1.LineComment) { c.Line = -1 })}, connect.CodeInvalidArgument, "does not show line -1"},
+		"a file not in change": {&tsunev1.SendBackGateRequest{RunId: run, Comments: on(func(c *tsunev1.LineComment) { c.Path = "main.go" })}, connect.CodeInvalidArgument, "main.go"},
 	} {
 		test.request.JobId = waiting
 		if err := sendBack(test.request); planetest.CodeOf(err) != test.code || !strings.Contains(err.Error(), test.says) {
@@ -203,13 +203,13 @@ func TestSendBackGateRefusesWhatItCannotPlace(t *testing.T) {
 	}
 	request := planetest.NewJob("refuse-no-way-back")
 	request.Pipeline = "no-way-back"
-	if err := sendBack(&jidokav1.SendBackGateRequest{JobId: waitsAtTheSpec(t, p, runner, request, "spec"), Message: "Again."}); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "send_back_to") {
+	if err := sendBack(&tsunev1.SendBackGateRequest{JobId: waitsAtTheSpec(t, p, runner, request, "spec"), Message: "Again."}); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "send_back_to") {
 		t.Errorf("a gate with no step to go back to: %v, want FAILED_PRECONDITION", err)
 	}
-	if state := p.Job(t, waiting).Job.State; state != jidokav1.JobState_JOB_STATE_WAITING {
+	if state := p.Job(t, waiting).Job.State; state != tsunev1.JobState_JOB_STATE_WAITING {
 		t.Fatalf("job = %s; want it to wait still", state)
 	}
-	if answer := p.Operator.Post(t, "/api/jidoka.v1.JobService/SendBackGate", []byte("{bad")); answer.Status != http.StatusBadRequest {
+	if answer := p.Operator.Post(t, "/api/tsune.v1.JobService/SendBackGate", []byte("{bad")); answer.Status != http.StatusBadRequest {
 		t.Fatalf("malformed json = %d", answer.Status)
 	}
 }

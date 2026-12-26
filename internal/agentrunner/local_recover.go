@@ -11,8 +11,8 @@ import (
 	"sync"
 	"syscall"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 const (
@@ -23,7 +23,7 @@ const (
 	maxLostReports = 8
 )
 
-var errDataDirectoryInUse = errors.New("another local runner, or jidoka runner check, is using it")
+var errDataDirectoryInUse = errors.New("another local runner, or tsune runner check, is using it")
 
 // Every run found in the data directory at start counts as lost, so two runners
 // that share one would stop each other's runs.
@@ -51,7 +51,7 @@ func (l *Local) RecoverLost(ctx context.Context, report func(context.Context, ru
 	lines := &lineLog{out: log}
 	lost, err := runIDsIn(filepath.Join(l.config.DataDirectory, "runs"))
 	if err != nil {
-		lines.printf("jidoka: warning: could not look for lost runs: %v\n", err)
+		lines.printf("tsune: warning: could not look for lost runs: %v\n", err)
 		return
 	}
 	// The processes of every lost run stop before any is reported, so a slow
@@ -59,11 +59,11 @@ func (l *Local) RecoverLost(ctx context.Context, report func(context.Context, ru
 	var stopped []string
 	for i, runID := range lost {
 		if ctx.Err() != nil {
-			lines.printf("jidoka: warning: kept %d lost runs for the next start: %v\n", len(lost)-i, ctx.Err())
+			lines.printf("tsune: warning: kept %d lost runs for the next start: %v\n", len(lost)-i, ctx.Err())
 			break
 		}
 		if err := runner.OwnerRecordIn(l.runDirectory(runID)).Stop(ctx, l.users); err != nil {
-			lines.printf("jidoka: warning: kept lost run %s: could not stop its processes: %v\n", runID, err)
+			lines.printf("tsune: warning: kept lost run %s: could not stop its processes: %v\n", runID, err)
 			continue
 		}
 		stopped = append(stopped, runID)
@@ -75,7 +75,7 @@ func (l *Local) RecoverLost(ctx context.Context, report func(context.Context, ru
 		reports.Go(func() {
 			defer func() { <-slots }()
 			if err := report(ctx, runnerv1.Completion{RunID: runID, State: runner.StateCancelled, Error: lostRunError}); err != nil {
-				lines.printf("jidoka: warning: kept lost run %s: could not report it: %v\n", runID, err)
+				lines.printf("tsune: warning: kept lost run %s: could not report it: %v\n", runID, err)
 				return
 			}
 			// The run's own directory goes last: while it is there, the next
@@ -85,10 +85,10 @@ func (l *Local) RecoverLost(ctx context.Context, report func(context.Context, ru
 				err = runner.RemoveAll(l.runDirectory(runID))
 			}
 			if err != nil {
-				lines.printf("jidoka: warning: reported lost run %s, but could not remove its files: %v\n", runID, err)
+				lines.printf("tsune: warning: reported lost run %s, but could not remove its files: %v\n", runID, err)
 				return
 			}
-			lines.printf("jidoka: reported run %s, which an earlier runner lost, and removed its files\n", runID)
+			lines.printf("tsune: reported run %s, which an earlier runner lost, and removed its files\n", runID)
 		})
 	}
 	reports.Wait()
@@ -98,7 +98,7 @@ func (l *Local) RecoverLost(ctx context.Context, report func(context.Context, ru
 func (l *Local) sweepWork(log *lineLog) {
 	stray, err := runIDsIn(filepath.Join(l.config.DataDirectory, "work"))
 	if err != nil {
-		log.printf("jidoka: warning: could not look for stray workspaces: %v\n", err)
+		log.printf("tsune: warning: could not look for stray workspaces: %v\n", err)
 		return
 	}
 	for _, runID := range stray {
@@ -106,7 +106,7 @@ func (l *Local) sweepWork(log *lineLog) {
 			continue
 		}
 		if err := runner.RemoveAll(l.workDirectory(runID)); err != nil {
-			log.printf("jidoka: warning: could not remove the stray workspace of run %s: %v\n", runID, err)
+			log.printf("tsune: warning: could not remove the stray workspace of run %s: %v\n", runID, err)
 		}
 	}
 }

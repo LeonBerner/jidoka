@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func TestStepsGetTheRequestsPrices(t *testing.T) {
@@ -19,7 +19,7 @@ func TestStepsGetTheRequestsPrices(t *testing.T) {
 		{"none", nil, "prices=\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			request := stepsRequest(runnerv1.Step{Name: "record", Run: `echo "prices=$JIDOKA_PRICES" > "$JIDOKA_DIR/../seen"`})
+			request := stepsRequest(runnerv1.Step{Name: "record", Run: `echo "prices=$TSUNE_PRICES" > "$TSUNE_DIR/../seen"`})
 			request.Prices = tc.prices
 			root := t.TempDir()
 			workspace, err := PrepareWorkspace(WorkspaceOptions{

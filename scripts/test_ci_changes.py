@@ -45,7 +45,7 @@ class ChangesCodeTest(unittest.TestCase):
             ["docs/configuration.md", "internal/config/config.go"],
             ["docs/design-system/tokens.css"],
             ["examples/factory/agents/implement.md"],
-            [".jidoka/verify/merge/SKILL.md"],
+            [".tsune/verify/merge/SKILL.md"],
             [".github/workflows/ci.yml"],
             ["scripts/docs-tests.txt"],
             ["LICENSE"],
@@ -104,14 +104,14 @@ class PullRequestTest(unittest.TestCase):
             (["deploy/docker/Dockerfile"], code | {"images"}, []),
             ([".dockerignore"], code | {"images"}, []),
             (["internal/runner/warm.go"], code | {"macos"}, []),
-            (["cmd/jidoka/main.go"], code | {"macos"}, []),
+            (["cmd/tsune/main.go"], code | {"macos"}, []),
             (["internal/runnerconfig/paths_darwin.go"], code | {"macos"}, []),
             (["internal/fleet/store/fleet.go"], code | {"postgres"}, []),
             (["internal/fleet/lease.go"], code | {"postgres"}, []),
             (["internal/identity/migrations/00001_people.sql"], code | {"postgres"}, []),
             (["internal/jobs/decide.go"], code | {"postgres"}, ["jobs-decide", "merge-rule", "run-leases"]),
             (["internal/engine/outbox.go"], code | {"postgres"}, ["outbox-delivery"]),
-            ([".jidoka/verify/merge-rule/mutants/x.patch"], code, ["merge-rule"]),
+            ([".tsune/verify/merge-rule/mutants/x.patch"], code, ["merge-rule"]),
             (["internal/jobs/search_test.go"], code | {"postgres"}, ["jobs-decide"]),
             (["internal/ship/merge_rule_test.go"], code, ["merge-rule"]),
             (["Justfile"], code, list(formal_checks())),
@@ -135,7 +135,7 @@ class PullRequestTest(unittest.TestCase):
             with self.subTest(paths=paths):
                 self.assertEqual(pull_request(paths)["macos"], packages)
         self.assertEqual(full_run()["macos"], ["./..."])
-        for folder in ("api/runner/sdk", "cmd/jidoka", "internal/cli", "internal/egress", "internal/runner"):
+        for folder in ("api/runner/sdk", "cmd/tsune", "internal/cli", "internal/egress", "internal/runner"):
             self.assertIn(f"./{folder}/...", RUNNER_SIDE)
 
     def test_a_draft_skips_only_the_macos_checks(self):
@@ -224,7 +224,7 @@ class PullRequestTest(unittest.TestCase):
             {"internal/engine/merge_order_test.go", "internal/engine/merge_rule_test.go", "internal/ship/merge_rule_test.go"},
             checks["merge-rule"],
         )
-        for skill in ROOT.glob(".jidoka/verify/*/SKILL.md"):
+        for skill in ROOT.glob(".tsune/verify/*/SKILL.md"):
             if f"just verify-{skill.parent.name}" in skill.read_text(encoding="utf-8"):
                 with self.subTest(check=skill.parent.name):
                     self.assertTrue(any(path.endswith("_test.go") for path in checks[skill.parent.name]))
@@ -232,7 +232,7 @@ class PullRequestTest(unittest.TestCase):
     def test_a_full_run_leaves_nothing_out(self):
         needs = full_run()
         self.assertEqual({name for name, value in needs.items() if not value}, set())
-        self.assertEqual(needs["formal"], sorted(path.parent.name for path in ROOT.glob(".jidoka/verify/*/SKILL.md")))
+        self.assertEqual(needs["formal"], sorted(path.parent.name for path in ROOT.glob(".tsune/verify/*/SKILL.md")))
         self.assertEqual(output(needs["formal"]), "jobs-decide merge-rule outbox-delivery run-leases")
         self.assertEqual(output([]), "")
 

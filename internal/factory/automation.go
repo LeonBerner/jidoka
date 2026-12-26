@@ -6,10 +6,10 @@ import (
 	"slices"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
-	"github.com/LeonBerner/jidoka/internal/strictyaml"
-	"github.com/LeonBerner/jidoka/internal/triggers"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/strictyaml"
+	"github.com/LeonBerner/tsune/internal/triggers"
 )
 
 type Automation struct {
@@ -33,7 +33,7 @@ type Automation struct {
 	CreatedBy string `yaml:"-"`
 }
 
-// Check returns the automation in the form that Jidoka keeps, and leaves what
+// Check returns the automation in the form that Tsune keeps, and leaves what
 // depends on the factory and the projects to CheckAutomation.
 func (a Automation) Check() (Automation, error) {
 	if !ValidName(a.Name) {
@@ -90,7 +90,7 @@ func (f *Factory) CheckAutomation(a Automation, repositories []string) error {
 func (f *Factory) automationProblems(a Automation, repositories []string) []error {
 	var problems []error
 	if !slices.ContainsFunc(repositories, func(listed string) bool { return strings.EqualFold(listed, a.Repo) }) {
-		problems = append(problems, fmt.Errorf("repository %q is not connected. List it in config.yaml (github.repositories or forges), or add it in Settings for an automation that is saved in Jidoka", a.Repo))
+		problems = append(problems, fmt.Errorf("repository %q is not connected. List it in config.yaml (github.repositories or forges), or add it in Settings for an automation that is saved in Tsune", a.Repo))
 	}
 	pipeline, ok := f.Pipeline(a.Pipeline)
 	if !ok {

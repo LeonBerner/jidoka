@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Code, CodeBlock } from "@/components/ui/code";
 import { DialogContent } from "@/components/ui/dialog";
-import { FactoryFileChangeKind, type FactoryFileChange } from "@/gen/jidoka/v1/pipelines_pb";
+import { FactoryFileChangeKind, type FactoryFileChange } from "@/gen/tsune/v1/pipelines_pb";
 import { cn, focusRing } from "@/components/class-names";
 import { factoryFilesLine } from "./factory-files";
 

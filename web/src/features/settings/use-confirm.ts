@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { UserRole } from "@/gen/jidoka/v1/identity_pb";
+import type { UserRole } from "@/gen/tsune/v1/identity_pb";
 
 export type Question = { key: string; role?: UserRole; host?: string };
 

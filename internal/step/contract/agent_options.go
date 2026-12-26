@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 type AgentOptions = runnerv1.AgentOptions
@@ -110,7 +110,7 @@ func DecodeAgentOptions(column string) (AgentOptions, error) {
 
 type Variable struct{ Name, Value string }
 
-// AgentOptionEnvironment returns the variable of every option, such as JIDOKA_HARNESS. An empty one
+// AgentOptionEnvironment returns the variable of every option, such as TSUNE_HARNESS. An empty one
 // is there too, so that a step does not inherit the runner's own.
 func AgentOptionEnvironment(options AgentOptions) []Variable {
 	var environment []Variable

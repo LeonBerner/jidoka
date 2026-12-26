@@ -11,9 +11,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 func TestEveryAPIProcessStreamsEveryEventOfAJob(t *testing.T) {
@@ -28,10 +28,10 @@ func TestEveryAPIProcessStreamsEveryEventOfAJob(t *testing.T) {
 	created := s.createPromptJob(t, "replicated-1", "held", "Wait for it")
 	ctx, cancel := context.WithDeadline(t.Context(), waitDeadline(t))
 	defer cancel()
-	streams := make([]*connect.ServerStreamForClient[jidokav1.WatchJobResponse], len(s.replicas))
+	streams := make([]*connect.ServerStreamForClient[tsunev1.WatchJobResponse], len(s.replicas))
 	for i, replica := range s.replicas {
-		client := jidokav1connect.NewJobServiceClient(http.DefaultClient, "http://"+replica+"/api")
-		stream, err := client.WatchJob(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobRequest{JobId: created.Id}), s.token))
+		client := tsunev1connect.NewJobServiceClient(http.DefaultClient, "http://"+replica+"/api")
+		stream, err := client.WatchJob(ctx, withToken(connect.NewRequest(&tsunev1.WatchJobRequest{JobId: created.Id}), s.token))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -78,9 +78,9 @@ func TestEveryAPIProcessStreamsEveryEventOfAJob(t *testing.T) {
 
 func TestTheSignInLimitHoldsAcrossTheAPIProcesses(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript})
-	client := jidokav1connect.NewIdentityServiceClient(http.DefaultClient, "http://"+s.address+"/api")
+	client := tsunev1connect.NewIdentityServiceClient(http.DefaultClient, "http://"+s.address+"/api")
 	signIn := func() error {
-		_, err := client.SignIn(t.Context(), connect.NewRequest(&jidokav1.SignInRequest{Token: "mjv_wrong"}))
+		_, err := client.SignIn(t.Context(), connect.NewRequest(&tsunev1.SignInRequest{Token: "mjv_wrong"}))
 		return err
 	}
 	for attempt := range identity.DefaultSignInAttempts {

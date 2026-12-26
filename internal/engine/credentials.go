@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"maps"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 type runAccess struct {
@@ -28,25 +28,25 @@ func runCredentials(ctx context.Context, cfg *runConfig, forges forge.Forges, re
 	}
 	host, ref, err := forges.Resolve(repo)
 	if err != nil {
-		return runAccess{}, jobs.Sentence(fmt.Sprintf("Jidoka cannot reach the repository: %v", err))
+		return runAccess{}, jobs.Sentence(fmt.Sprintf("Tsune cannot reach the repository: %v", err))
 	}
 	access.endpoint = host.Endpoint()
 	token, err := host.StepToken(ctx, ref, forge.ScopeJob)
 	switch {
 	case errors.Is(err, forge.ErrNoStepToken):
 	case err != nil:
-		return runAccess{}, jobs.Sentence(fmt.Sprintf("Jidoka could not get a token for %s: %v", ref.Host, err))
+		return runAccess{}, jobs.Sentence(fmt.Sprintf("Tsune could not get a token for %s: %v", ref.Host, err))
 	default:
 		access.token = token
 	}
 	if access.agent, err = agentToken(ctx, host, ref); err != nil {
-		return runAccess{}, jobs.Sentence(fmt.Sprintf("Jidoka could not get a token for %s that only reads: %v", ref.Host, err))
+		return runAccess{}, jobs.Sentence(fmt.Sprintf("Tsune could not get a token for %s that only reads: %v", ref.Host, err))
 	}
 	found, err := host.Identity(ctx)
 	switch {
 	case errors.Is(err, forge.ErrNoIdentity):
 	case err != nil:
-		return runAccess{}, jobs.Sentence(fmt.Sprintf("Jidoka could not look up its bot account on %s: %v", ref.Host, err))
+		return runAccess{}, jobs.Sentence(fmt.Sprintf("Tsune could not look up its bot account on %s: %v", ref.Host, err))
 	default:
 		access.identity = found
 	}

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/dockerrunner"
-	"github.com/LeonBerner/jidoka/internal/kuberunner"
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/strictyaml"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/dockerrunner"
+	"github.com/LeonBerner/tsune/internal/kuberunner"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/strictyaml"
 )
 
 const runnerBase = "control_plane: http://10.0.0.5:7331\ntoken_file: runner.token\n"
@@ -94,13 +94,13 @@ func TestCompletedSettingsStayTheSameWhenTheRulesRunAgain(t *testing.T) {
 }
 
 func TestARunnerRefusesSettingsThatNoFileCouldGive(t *testing.T) {
-	t.Setenv("JIDOKA_PROXY_SECRET", "a secret")
+	t.Setenv("TSUNE_PROXY_SECRET", "a secret")
 	t.Setenv("A_KEY", "a key")
 	hosts := []string{"api.example.com"}
 	for want, settings := range map[string]Settings{
-		"JIDOKA_PROXY_SECRET proves a request came through the proxy": {Env: []string{"JIDOKA_PROXY_SECRET"}},
-		"credentials: Jidoka sets GH_TOKEN itself":                    {Credentials: []runner.Credential{{Name: "GH_TOKEN", Hosts: hosts}}},
-		"credentials: A_KEY is in env too":                            {Env: []string{"A_KEY"}, Credentials: []runner.Credential{{Name: "A_KEY", Hosts: hosts}}},
+		"TSUNE_PROXY_SECRET proves a request came through the proxy": {Env: []string{"TSUNE_PROXY_SECRET"}},
+		"credentials: Tsune sets GH_TOKEN itself":                    {Credentials: []runner.Credential{{Name: "GH_TOKEN", Hosts: hosts}}},
+		"credentials: A_KEY is in env too":                           {Env: []string{"A_KEY"}, Credentials: []runner.Credential{{Name: "A_KEY", Hosts: hosts}}},
 	} {
 		settings.DataDirectory, settings.Slots = t.TempDir(), 1
 		_, local := NewLocal(settings, io.Discard)
@@ -136,7 +136,7 @@ func TestARunnerLeavesTheSettingsOfItsCallerAlone(t *testing.T) {
 		}
 	}
 	settings := given()
-	if _, err := settings.completeSteps("/etc/jidoka"); err != nil {
+	if _, err := settings.completeSteps("/etc/tsune"); err != nil {
 		t.Fatal(err)
 	}
 	if want := given(); !reflect.DeepEqual(settings, want) {
@@ -149,7 +149,7 @@ func TestSettingsDefaultSlotsTokenAndDataDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if runner.Slots != 1 || runner.DataDirectory != filepath.Join(directory, ".jidoka", "runner") || runner.TokenFile != filepath.Join(directory, ".jidoka", "runner.token") {
+	if runner.Slots != 1 || runner.DataDirectory != filepath.Join(directory, ".tsune", "runner") || runner.TokenFile != filepath.Join(directory, ".tsune", "runner.token") {
 		t.Fatalf("runner = %+v", runner)
 	}
 }
@@ -185,15 +185,15 @@ func TestSettingsRejectInvalidConfiguration(t *testing.T) {
 	for _, test := range []struct{ body, want string }{
 		{"token_file: t\n", "control_plane"},
 		{"control_plane: 10.0.0.5:7331\ntoken_file: t\n", "control_plane"},
-		{"control_plane: https:///jidoka\ntoken_file: t\n", "control_plane"},
+		{"control_plane: https:///tsune\ntoken_file: t\n", "control_plane"},
 		{"control_plane: https://user@10.0.0.5:7331\ntoken_file: t\n", "control_plane"},
 		{runnerBase + "slots: -1\n", "slots"},
 		{runnerBase + "env: [BAD=NAME]\n", "invalid environment variable"},
 		{runnerBase + "login: true\nkubernetes:\n  secret: s\n", "do not support login"},
-		{runnerBase + "login: true\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "do not support login"},
-		{runnerBase + "kubernetes:\n  secret: s\ndocker:\n  image: ghcr.io/leonberner/jidoka-runner:latest\n", "configure only one of docker and kubernetes"},
-		{runnerBase + "env: [ANTHROPIC_API_KEY, JIDOKA_PROXY_SECRET]\n", "JIDOKA_PROXY_SECRET proves a request came through the proxy"},
-		{runnerBase + "env: [ANTHROPIC_API_KEY]\ndocker:\n  image: img:latest\n  env: [JIDOKA_PROXY_SECRET]\n", "JIDOKA_PROXY_SECRET proves a request came through the proxy"},
+		{runnerBase + "login: true\ndocker:\n  image: ghcr.io/leonberner/tsune-runner:latest\n", "do not support login"},
+		{runnerBase + "kubernetes:\n  secret: s\ndocker:\n  image: ghcr.io/leonberner/tsune-runner:latest\n", "configure only one of docker and kubernetes"},
+		{runnerBase + "env: [ANTHROPIC_API_KEY, TSUNE_PROXY_SECRET]\n", "TSUNE_PROXY_SECRET proves a request came through the proxy"},
+		{runnerBase + "env: [ANTHROPIC_API_KEY]\ndocker:\n  image: img:latest\n  env: [TSUNE_PROXY_SECRET]\n", "TSUNE_PROXY_SECRET proves a request came through the proxy"},
 		{runnerBase + "docker: {}\n", "image is required"},
 		{runnerBase + "docker:\n  image: --evil\n", "invalid image"},
 		{runnerBase + "docker:\n  image: img:latest\n  runtime: --bad\n", "invalid runtime"},
@@ -231,7 +231,7 @@ func TestSettingsRejectInvalidConfiguration(t *testing.T) {
 
 func TestSettingsDockerDefaultsAndOptions(t *testing.T) {
 	runner, _, err := completeBody(t, runnerBase+`docker:
-  image: ghcr.io/leonberner/jidoka-runner:latest
+  image: ghcr.io/leonberner/tsune-runner:latest
 `)
 	if err != nil {
 		t.Fatal(err)
@@ -245,9 +245,9 @@ func TestSettingsDockerDefaultsAndOptions(t *testing.T) {
 
 	gvisor, _, err := completeBody(t, runnerBase+`env: [ANTHROPIC_API_KEY]
 docker:
-  image: ghcr.io/leonberner/jidoka-runner:latest
+  image: ghcr.io/leonberner/tsune-runner:latest
   runtime: runsc
-  network: jidoka-egress
+  network: tsune-egress
   allowed_hosts: [registry.example.com]
   memory: 8g
   cpus: 4.5
@@ -261,7 +261,7 @@ docker:
 	if gvisor.Kind() != "docker (runsc)" {
 		t.Fatalf("kind = %q, want docker (runsc)", gvisor.Kind())
 	}
-	if gvisor.Docker.Memory != "8g" || gvisor.Docker.CPUs != 4.5 || gvisor.Docker.PIDsLimit != 1024 || gvisor.Docker.Network != "jidoka-egress" || !slices.Equal(gvisor.Docker.AllowedHosts, []string{"registry.example.com"}) {
+	if gvisor.Docker.Memory != "8g" || gvisor.Docker.CPUs != 4.5 || gvisor.Docker.PIDsLimit != 1024 || gvisor.Docker.Network != "tsune-egress" || !slices.Equal(gvisor.Docker.AllowedHosts, []string{"registry.example.com"}) {
 		t.Fatalf("docker = %+v", gvisor.Docker)
 	}
 	if got := strings.Join(gvisor.EffectiveEnv(), ","); got != "ANTHROPIC_API_KEY,OPENAI_API_KEY" {
@@ -427,7 +427,7 @@ func TestSettingsReadStepUsers(t *testing.T) {
 		isolation runnerv1.Isolation
 	}{
 		{"step_users: [nobody]\n", []string{"nobody"}, "local", runnerv1.IsolationNone},
-		{"slots: 2\nstep_users: [jidoka-step-1, jidoka-step-2, jidoka-step-3]\n", []string{"jidoka-step-1", "jidoka-step-2", "jidoka-step-3"}, "local", runnerv1.IsolationNone},
+		{"slots: 2\nstep_users: [tsune-step-1, tsune-step-2, tsune-step-3]\n", []string{"tsune-step-1", "tsune-step-2", "tsune-step-3"}, "local", runnerv1.IsolationNone},
 		{"step_users: [nobody]\nsandbox:\n  enabled: true\n", []string{"nobody"}, "local (bubblewrap)", runnerv1.IsolationProcess},
 	} {
 		runner, _, err := completeBody(t, runnerBase+test.body)

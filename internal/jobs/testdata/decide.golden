@@ -5,24 +5,24 @@
 working | run started | -> working
     set HoldsPlace = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
+    do  append run.started by tsune {"from":"working","to":"working","run":"run_1"}
 working | run ended: runner lost | -> working
     set Retried = {runner_lost:1}
     set RetryAt = 2026-01-02T12:00:10Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
 working | run ended: waiting at a gate with a timeout | -> waiting
     set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate "Check the plan."
 working | run ended: waiting at a gate without a timeout | -> waiting
     set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate
@@ -37,7 +37,7 @@ working | run ended: pull request ready and open | -> pr_ready
     set MergeGateReason = "small"
     set MergeGateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
+    do  append run.ended by tsune {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
@@ -47,14 +47,14 @@ working | run ended: pull request for the merge gate run | -> working
     set PROpenedAt = 2026-01-02T10:00:00Z
     set MergeGateHead = "abc123"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
     do  tell pr
 working | run ended: pull request ready but none open | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
     do  report "pr_ready: Opened a fix."
     do  post "Reported a PR but none is open for this branch."
     do  drop checkpoints
@@ -63,7 +63,7 @@ working | run ended: pull request ready but none open | -> failed
 working | run ended: no change | -> done
     set Spent = "{1000 0.25}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
+    do  append run.ended by tsune {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -74,7 +74,7 @@ working | run ended: no change, pull request left open | -> pr_ready
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "pr_ready: Left it for review."
     do  post "Left it for review."
     do  drop checkpoints
@@ -88,7 +88,7 @@ working | run ended: no change, pull request merged | -> done
     set MergedAt = 2026-01-02T11:00:00Z
     set Reviews = {Count:1 First:2026-01-02T10:30:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "merged: Merged it."
     do  post "Merged it."
     do  drop checkpoints
@@ -98,7 +98,7 @@ working | run ended: no change, pull request merged | -> done
     do  tell merged
 working | run ended: reported failed, patch saved | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
     do  report "failed: Tests fail"
     do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints
@@ -106,7 +106,7 @@ working | run ended: reported failed, patch saved | -> failed
     do  tell failed "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
 working | run ended: no report | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
     do  post "The run ended without a report: result.json is missing"
     do  drop checkpoints
     do  notify failed
@@ -115,13 +115,13 @@ working | run ended: step failed | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  report "failed: Lint failed."
     do  post "Lint failed. Retry 1 of 2 starts in 1m."
 working | run ended: push held, patch saved | -> failed
     set PushHeld = "{publish [changes protected path go.mod]}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
     do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints but this run's
     do  notify failed
@@ -134,19 +134,19 @@ working | run ended: usage limit | -> working
     set ResumeFromStep = "review"
     set ResumeCheckpointRun = "run_2"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
     do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
 working | run ended: timed out | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  post "The run ended without a report: timed_out. Retry 1 of 2 starts in 1m."
 working | run ended: over its step's budget | -> failed
     set Spent = "{600000 1.5}"
     set OverBudget = "{step tokens 500000 600000 implement}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
     do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -155,7 +155,7 @@ working | run ended: over the job's budget | -> failed
     set Spent = "{900 2.5}"
     set OverBudget = "{job usd 2 2.5 implement}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
     do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -163,27 +163,27 @@ working | run ended: over the job's budget | -> failed
 working | run ended: refused, budget spent | -> failed
     set OverBudget = "{job tokens 2e+06 2.1e+06 }"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
     do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
 working | run ended: refused | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
-    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Tsune could not load the saved checkpoint for this run."}
+    do  post "Tsune could not load the saved checkpoint for this run."
     do  drop checkpoints but this run's
     do  notify failed
-    do  tell failed "Jidoka could not load the saved checkpoint for this run."
+    do  tell failed "Tsune could not load the saved checkpoint for this run."
 working | cannot run | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
+    do  append job.cannot_run by tsune {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
 working | queue timed out | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  append queue.timed_out by tsune {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
@@ -248,23 +248,23 @@ working | merge sent, another pull request | illegal: the job is not in review
 working (automation) | run started | -> working
     set HoldsPlace = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
+    do  append run.started by tsune {"from":"working","to":"working","run":"run_1"}
 working (automation) | run ended: runner lost | -> working
     set Retried = {runner_lost:1}
     set RetryAt = 2026-01-02T12:00:10Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
 working (automation) | run ended: waiting at a gate with a timeout | -> waiting
     set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate "Check the plan."
 working (automation) | run ended: waiting at a gate without a timeout | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed"}
     do  fail the run at "approve"
     do  post "Gate \"approve\" has no timeout and cannot pause an automated job."
     do  drop checkpoints but this run's
@@ -281,7 +281,7 @@ working (automation) | run ended: pull request ready and open | -> pr_ready
     set MergeGateReason = "small"
     set MergeGateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
+    do  append run.ended by tsune {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
@@ -291,14 +291,14 @@ working (automation) | run ended: pull request for the merge gate run | -> worki
     set PROpenedAt = 2026-01-02T10:00:00Z
     set MergeGateHead = "abc123"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
     do  tell pr
 working (automation) | run ended: pull request ready but none open | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
     do  report "pr_ready: Opened a fix."
     do  post "Reported a PR but none is open for this branch."
     do  drop checkpoints
@@ -307,7 +307,7 @@ working (automation) | run ended: pull request ready but none open | -> failed
 working (automation) | run ended: no change | -> done
     set Spent = "{1000 0.25}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
+    do  append run.ended by tsune {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -318,7 +318,7 @@ working (automation) | run ended: no change, pull request left open | -> pr_read
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "pr_ready: Left it for review."
     do  post "Left it for review."
     do  drop checkpoints
@@ -332,7 +332,7 @@ working (automation) | run ended: no change, pull request merged | -> done
     set MergedAt = 2026-01-02T11:00:00Z
     set Reviews = {Count:1 First:2026-01-02T10:30:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "merged: Merged it."
     do  post "Merged it."
     do  drop checkpoints
@@ -342,7 +342,7 @@ working (automation) | run ended: no change, pull request merged | -> done
     do  tell merged
 working (automation) | run ended: reported failed, patch saved | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
     do  report "failed: Tests fail"
     do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints
@@ -350,7 +350,7 @@ working (automation) | run ended: reported failed, patch saved | -> failed
     do  tell failed "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
 working (automation) | run ended: no report | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
     do  post "The run ended without a report: result.json is missing"
     do  drop checkpoints
     do  notify failed
@@ -359,13 +359,13 @@ working (automation) | run ended: step failed | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  report "failed: Lint failed."
     do  post "Lint failed. Retry 1 of 2 starts in 1m."
 working (automation) | run ended: push held, patch saved | -> failed
     set PushHeld = "{publish [changes protected path go.mod]}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
     do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints but this run's
     do  notify failed
@@ -378,19 +378,19 @@ working (automation) | run ended: usage limit | -> working
     set ResumeFromStep = "review"
     set ResumeCheckpointRun = "run_2"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
     do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
 working (automation) | run ended: timed out | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  post "The run ended without a report: timed_out. Retry 1 of 2 starts in 1m."
 working (automation) | run ended: over its step's budget | -> failed
     set Spent = "{600000 1.5}"
     set OverBudget = "{step tokens 500000 600000 implement}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
     do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -399,7 +399,7 @@ working (automation) | run ended: over the job's budget | -> failed
     set Spent = "{900 2.5}"
     set OverBudget = "{job usd 2 2.5 implement}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
     do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -407,27 +407,27 @@ working (automation) | run ended: over the job's budget | -> failed
 working (automation) | run ended: refused, budget spent | -> failed
     set OverBudget = "{job tokens 2e+06 2.1e+06 }"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
     do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
     do  tell failed "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
 working (automation) | run ended: refused | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
-    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Tsune could not load the saved checkpoint for this run."}
+    do  post "Tsune could not load the saved checkpoint for this run."
     do  drop checkpoints but this run's
     do  notify failed
-    do  tell failed "Jidoka could not load the saved checkpoint for this run."
+    do  tell failed "Tsune could not load the saved checkpoint for this run."
 working (automation) | cannot run | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
+    do  append job.cannot_run by tsune {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
 working (automation) | queue timed out | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  append queue.timed_out by tsune {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
@@ -491,12 +491,12 @@ working (automation) | merge sent, another pull request | illegal: the job is no
 ## working (retries used up)
 working (retries used up) | run started | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
+    do  append run.started by tsune {"from":"working","to":"working","run":"run_1"}
 working (retries used up) | run ended: runner lost | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"interrupted"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"interrupted"}
     do  post "Stopped after 3 attempts, because the runner was lost each time."
     do  drop checkpoints
     do  notify failed
@@ -506,7 +506,7 @@ working (retries used up) | run ended: waiting at a gate with a timeout | -> wai
     set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate "Check the plan."
@@ -514,7 +514,7 @@ working (retries used up) | run ended: waiting at a gate without a timeout | -> 
     set RetryAt = nil
     set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate
@@ -531,7 +531,7 @@ working (retries used up) | run ended: pull request ready and open | -> pr_ready
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
+    do  append run.ended by tsune {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
@@ -542,7 +542,7 @@ working (retries used up) | run ended: pull request for the merge gate run | -> 
     set RetryAt = nil
     set MergeGateHead = "abc123"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
@@ -551,7 +551,7 @@ working (retries used up) | run ended: pull request ready but none open | -> fai
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
     do  report "pr_ready: Opened a fix."
     do  post "Reported a PR but none is open for this branch."
     do  drop checkpoints
@@ -562,7 +562,7 @@ working (retries used up) | run ended: no change | -> done
     set Spent = "{1000 0.25}"
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
+    do  append run.ended by tsune {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -575,7 +575,7 @@ working (retries used up) | run ended: no change, pull request left open | -> pr
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "pr_ready: Left it for review."
     do  post "Left it for review."
     do  drop checkpoints
@@ -591,7 +591,7 @@ working (retries used up) | run ended: no change, pull request merged | -> done
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "merged: Merged it."
     do  post "Merged it."
     do  drop checkpoints
@@ -603,7 +603,7 @@ working (retries used up) | run ended: reported failed, patch saved | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
     do  report "failed: Tests fail"
     do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints
@@ -613,7 +613,7 @@ working (retries used up) | run ended: no report | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
     do  post "The run ended without a report: result.json is missing"
     do  drop checkpoints
     do  notify failed
@@ -622,7 +622,7 @@ working (retries used up) | run ended: step failed | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","outcome":"failed"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","outcome":"failed"}
     do  report "failed: Lint failed."
     do  post "Lint failed."
     do  drop checkpoints but this run's
@@ -633,7 +633,7 @@ working (retries used up) | run ended: push held, patch saved | -> failed
     set PushHeld = "{publish [changes protected path go.mod]}"
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
     do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints but this run's
     do  notify failed
@@ -647,13 +647,13 @@ working (retries used up) | run ended: usage limit | -> working
     set ResumeCheckpointRun = "run_2"
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
     do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
 working (retries used up) | run ended: timed out | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"timed_out"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"timed_out"}
     do  post "The run ended without a report: timed_out"
     do  drop checkpoints but this run's
     do  notify failed
@@ -664,7 +664,7 @@ working (retries used up) | run ended: over its step's budget | -> failed
     set OverBudget = "{step tokens 500000 600000 implement}"
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
     do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -675,7 +675,7 @@ working (retries used up) | run ended: over the job's budget | -> failed
     set OverBudget = "{job usd 2 2.5 implement}"
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
     do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -685,7 +685,7 @@ working (retries used up) | run ended: refused, budget spent | -> failed
     set OverBudget = "{job tokens 2e+06 2.1e+06 }"
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
     do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -694,16 +694,16 @@ working (retries used up) | run ended: refused | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
-    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Tsune could not load the saved checkpoint for this run."}
+    do  post "Tsune could not load the saved checkpoint for this run."
     do  drop checkpoints but this run's
     do  notify failed
-    do  tell failed "Jidoka could not load the saved checkpoint for this run."
+    do  tell failed "Tsune could not load the saved checkpoint for this run."
 working (retries used up) | cannot run | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
+    do  append job.cannot_run by tsune {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
@@ -711,7 +711,7 @@ working (retries used up) | queue timed out | -> failed
     set RetryAt = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  append queue.timed_out by tsune {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
@@ -782,26 +782,26 @@ working (retries used up) | merge sent, another pull request | illegal: the job 
 working (replied) | run started | -> working
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
+    do  append run.started by tsune {"from":"working","to":"working","run":"run_1"}
 working (replied) | run ended: runner lost | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"interrupted"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"interrupted"}
     do  post "Stopped after 3 attempts, because the runner was lost each time."
     do  drop checkpoints
 working (replied) | run ended: waiting at a gate with a timeout | -> waiting
     set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate "Check the plan."
 working (replied) | run ended: waiting at a gate without a timeout | -> waiting
     set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate
@@ -811,7 +811,7 @@ working (replied) | run ended: pull request ready and open | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
@@ -822,7 +822,7 @@ working (replied) | run ended: pull request for the merge gate run | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
@@ -831,7 +831,7 @@ working (replied) | run ended: pull request ready but none open | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready"}
     do  report "pr_ready: Opened a fix."
     do  post "Reported a PR but none is open for this branch."
     do  drop checkpoints
@@ -840,7 +840,7 @@ working (replied) | run ended: no change | -> working
     set Spent = "{1000 0.25}"
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -850,7 +850,7 @@ working (replied) | run ended: no change, pull request left open | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "pr_ready: Left it for review."
     do  post "Left it for review."
     do  drop checkpoints
@@ -860,7 +860,7 @@ working (replied) | run ended: no change, pull request merged | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change"}
     do  report "merged: Merged it."
     do  post "Merged it."
     do  drop checkpoints
@@ -871,7 +871,7 @@ working (replied) | run ended: reported failed, patch saved | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"failed"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"failed"}
     do  report "failed: Tests fail"
     do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints
@@ -879,14 +879,14 @@ working (replied) | run ended: no report | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded"}
     do  post "The run ended without a report: result.json is missing"
     do  drop checkpoints
 working (replied) | run ended: step failed | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed"}
     do  report "failed: Lint failed."
     do  post "Lint failed."
     do  drop checkpoints but this run's
@@ -894,7 +894,7 @@ working (replied) | run ended: push held, patch saved | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
     do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints but this run's
 working (replied) | run ended: usage limit | -> working
@@ -906,13 +906,13 @@ working (replied) | run ended: usage limit | -> working
     set ResumeCheckpointRun = "run_2"
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
     do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
 working (replied) | run ended: timed out | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"timed_out"}
     do  post "The run ended without a report: timed_out"
     do  drop checkpoints but this run's
 working (replied) | run ended: over its step's budget | -> working
@@ -920,7 +920,7 @@ working (replied) | run ended: over its step's budget | -> working
     set Spent = "{600000 1.5}"
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
     do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
 working (replied) | run ended: over the job's budget | -> working
@@ -928,28 +928,28 @@ working (replied) | run ended: over the job's budget | -> working
     set Spent = "{900 2.5}"
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
     do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
 working (replied) | run ended: refused, budget spent | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
     do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
 working (replied) | run ended: refused | -> working
     set Retried = {}
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
-    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","refused":"Tsune could not load the saved checkpoint for this run."}
+    do  post "Tsune could not load the saved checkpoint for this run."
     do  drop checkpoints but this run's
 working (replied) | cannot run | -> failed
     set Replied = "false"
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
+    do  append job.cannot_run by tsune {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
@@ -957,7 +957,7 @@ working (replied) | queue timed out | -> failed
     set Replied = "false"
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  append queue.timed_out by tsune {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
@@ -1023,18 +1023,18 @@ working (replied) | merge sent, another pull request | illegal: the job is not i
 ## working (replied, merge gate run next)
 working (replied, merge gate run next) | run started | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
+    do  append run.started by tsune {"from":"working","to":"working","run":"run_1"}
 working (replied, merge gate run next) | run ended: runner lost | -> working
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"interrupted","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"interrupted","pr_number":7}
 working (replied, merge gate run next) | run ended: waiting at a gate with a timeout | -> waiting
     set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set MergeGateHead = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","pr_number":7,"gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","pr_number":7,"gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate "Check the plan."
@@ -1042,7 +1042,7 @@ working (replied, merge gate run next) | run ended: waiting at a gate without a 
     set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set MergeGateHead = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","pr_number":7,"gate":{"step":"approve"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","pr_number":7,"gate":{"step":"approve"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate
@@ -1050,21 +1050,21 @@ working (replied, merge gate run next) | run ended: pull request ready and open 
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
     do  report "pr_ready: Opened a fix."
     do  drop checkpoints
 working (replied, merge gate run next) | run ended: pull request for the merge gate run | -> working
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
     do  report "pr_ready: Opened a fix."
     do  drop checkpoints
 working (replied, merge gate run next) | run ended: pull request ready but none open | -> working
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7}
     do  report "pr_ready: Opened a fix."
     do  post "Reported a PR but none is open for this branch."
     do  drop checkpoints
@@ -1073,7 +1073,7 @@ working (replied, merge gate run next) | run ended: no change | -> working
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7,"spent_tokens":1000,"spent_usd":0.25}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7,"spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -1081,7 +1081,7 @@ working (replied, merge gate run next) | run ended: no change, pull request left
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "pr_ready: Left it for review."
     do  post "Left it for review."
     do  drop checkpoints
@@ -1092,7 +1092,7 @@ working (replied, merge gate run next) | run ended: no change, pull request merg
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"no_change"}
     do  report "merged: Merged it."
     do  post "Merged it."
     do  drop checkpoints
@@ -1103,7 +1103,7 @@ working (replied, merge gate run next) | run ended: reported failed, patch saved
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"failed","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"failed","pr_number":7}
     do  report "failed: Tests fail"
     do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints
@@ -1111,21 +1111,21 @@ working (replied, merge gate run next) | run ended: no report | -> working
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","pr_number":7}
     do  post "The run ended without a report: result.json is missing"
     do  drop checkpoints
 working (replied, merge gate run next) | run ended: step failed | -> working
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","pr_number":7}
     do  report "failed: Lint failed."
     do  post "Lint failed. Retry 1 of 2 starts in 1m."
 working (replied, merge gate run next) | run ended: push held, patch saved | -> working
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
     do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints but this run's
 working (replied, merge gate run next) | run ended: usage limit | -> working
@@ -1138,20 +1138,20 @@ working (replied, merge gate run next) | run ended: usage limit | -> working
     set MergeGateHead = ""
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
     do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
 working (replied, merge gate run next) | run ended: timed out | -> working
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"timed_out","pr_number":7}
     do  post "The run ended without a report: timed_out. Retry 1 of 2 starts in 1m."
 working (replied, merge gate run next) | run ended: over its step's budget | -> working
     set Spent = "{600000 1.5}"
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
     do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
 working (replied, merge gate run next) | run ended: over the job's budget | -> working
@@ -1159,29 +1159,29 @@ working (replied, merge gate run next) | run ended: over the job's budget | -> w
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","pr_number":7,"spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
     do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
 working (replied, merge gate run next) | run ended: refused, budget spent | -> working
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","refused":"Over budget.","pr_number":7,"over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","refused":"Over budget.","pr_number":7,"over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
     do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
 working (replied, merge gate run next) | run ended: refused | -> working
     set MergeGateHead = ""
     set Replied = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run.","pr_number":7}
-    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","refused":"Tsune could not load the saved checkpoint for this run.","pr_number":7}
+    do  post "Tsune could not load the saved checkpoint for this run."
     do  drop checkpoints but this run's
 working (replied, merge gate run next) | cannot run | -> failed
     set MergeGateHead = ""
     set Replied = "false"
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
+    do  append job.cannot_run by tsune {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
@@ -1190,7 +1190,7 @@ working (replied, merge gate run next) | queue timed out | -> failed
     set Replied = "false"
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  append queue.timed_out by tsune {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
@@ -1253,7 +1253,7 @@ working (replied, merge gate run next) | merged by a person | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"working","to":"working","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka."
+    do  comment on the pull request "Merged from Tsune."
 working (replied, merge gate run next) | merged by a person, another pull request | illegal: the pull request is not the job's
 working (replied, merge gate run next) | merge sent | illegal: the job is not in review
 working (replied, merge gate run next) | merge sent, another pull request | illegal: the job is not in review
@@ -1334,7 +1334,7 @@ waiting | gate timed out | -> cancelled
     set RemainingTimeoutMillis = nil
     set HoldsPlace = "false"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append gate.timed_out by jidoka {"from":"waiting","to":"cancelled","step":"approve","timeout_at":"2026-01-02T11:00:00Z"}
+    do  append gate.timed_out by tsune {"from":"waiting","to":"cancelled","step":"approve","timeout_at":"2026-01-02T11:00:00Z"}
     do  stop runs
     do  post "Gate timed out after 1h."
     do  drop checkpoints
@@ -1482,7 +1482,7 @@ pr_ready | pull request seen open | -> pr_ready
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
 pr_ready | pull request seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
@@ -1490,7 +1490,7 @@ pr_ready | pull request seen merged | -> done
     set Reviews = {Count:2 First:nil}
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  tell merged
@@ -1500,7 +1500,7 @@ pr_ready | pull request seen merged, with no person's commit | -> done
     set MergedAt = 2026-01-02T12:00:00Z
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
 pr_ready | pull request seen merged, with a person's commit | -> done
@@ -1509,7 +1509,7 @@ pr_ready | pull request seen merged, with a person's commit | -> done
     set MergedAt = 2026-01-02T12:00:00Z
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
 pr_ready | pull request seen closed | -> done
@@ -1517,7 +1517,7 @@ pr_ready | pull request seen closed | -> done
     set PRStateAt = 2026-01-02T12:00:00Z
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"closed"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"closed"}
     do  drop checkpoints
     do  tell closed
 pr_ready | pull request seen, job changed since listed | illegal: the job changed since it was listed
@@ -1525,10 +1525,10 @@ pr_ready | checks seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
-    set MergedBy = "jidoka"
+    set MergedBy = "tsune"
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"done","result":"merged"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"done","result":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  post "Merged."
@@ -1536,19 +1536,19 @@ pr_ready | checks seen merged | -> done
 pr_ready | checks seen failed | -> failed
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"failed","result":"failed"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"failed","result":"failed"}
     do  post "Check test failed."
     do  notify failed
     do  tell failed "Check test failed."
 pr_ready | checks seen still running | -> pr_ready
     set Shipping = "watch-2"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"pr_ready","result":"pending"}
 pr_ready | checks seen unchanged | illegal: nothing changes
 pr_ready | checks seen passed, merge awaits another job | -> pr_ready
     set AwaitsMerge = "j_parent"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending","awaits":"j_parent"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"pr_ready","result":"pending","awaits":"j_parent"}
     do  post "Checks passed. The merge waits for job j_parent."
 pr_ready | checks seen, the awaited job merged | illegal: nothing changes
 pr_ready | steward requeue | -> working
@@ -1561,7 +1561,7 @@ pr_ready | steward requeue | -> working
     set Retried = {checks_failed:2}
     set RetryAt = 2026-01-02T12:10:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":2,"retry_at":"2026-01-02T12:10:00Z"}
+    do  append steward.requeued by tsune {"from":"pr_ready","to":"working","retry":2,"retry_at":"2026-01-02T12:10:00Z"}
     do  prompt "Fix the failing check."
 pr_ready | steward requeue, retries used up | illegal: nothing changes
 pr_ready | pull request comments, a person's fix | -> working
@@ -1586,7 +1586,7 @@ pr_ready | pull request comments, a person's stop | -> cancelled
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.commented by ana {"from":"pr_ready","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
     do  stop runs
-    do  note from ana "/jidoka stop"
+    do  note from ana "/tsune stop"
     do  post "Cancelled by ana"
     do  drop checkpoints
     do  comment on the pull request "Stopped."
@@ -1616,7 +1616,7 @@ pr_ready | pull request comments, a bot's fix | -> working
     set Retried = {checks_failed:1 :1}
     set RetryAt = 2026-01-02T12:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.commented by jidoka {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append pr.commented by tsune {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  prompt "A bot found this."
     do  comment on the pull request "Working on it."
 pr_ready | pull request comments, a bot's fix with its retries used up | -> pr_ready
@@ -1624,7 +1624,7 @@ pr_ready | pull request comments, a bot's fix with its retries used up | -> pr_r
     set Shipping = ""
     set Retried = {checks_failed:1 :1}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.commented by jidoka {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
+    do  append pr.commented by tsune {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
     do  prompt "A bot found this."
     do  post "Review rounds used up (0 of 0). Left for a person."
     do  notify pr_ready
@@ -1634,7 +1634,7 @@ pr_ready | merged by a person | -> pr_ready
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka."
+    do  comment on the pull request "Merged from Tsune."
 pr_ready | merged by a person, another pull request | illegal: the pull request is not the job's
 pr_ready | merge sent | -> pr_ready
     set SentMerge = "{ana u-ana  abc123}"
@@ -1749,7 +1749,7 @@ pr_ready (verdict allows) | pull request seen open | -> pr_ready
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
 pr_ready (verdict allows) | pull request seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
@@ -1758,7 +1758,7 @@ pr_ready (verdict allows) | pull request seen merged | -> done
     set Shipping = ""
     set MergeGateAt = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  tell merged
@@ -1770,7 +1770,7 @@ pr_ready (verdict allows) | pull request seen merged, with no person's commit | 
     set MergeGateAt = nil
     set Agreement = "{1 0 0}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
 pr_ready (verdict allows) | pull request seen merged, with a person's commit | -> done
@@ -1781,7 +1781,7 @@ pr_ready (verdict allows) | pull request seen merged, with a person's commit | -
     set MergeGateAt = nil
     set Agreement = "{0 1 0}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
 pr_ready (verdict allows) | pull request seen closed | -> done
@@ -1791,7 +1791,7 @@ pr_ready (verdict allows) | pull request seen closed | -> done
     set MergeGateAt = nil
     set Agreement = "{0 1 0}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"closed"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"closed"}
     do  drop checkpoints
     do  tell closed
 pr_ready (verdict allows) | pull request seen, job changed since listed | illegal: the job changed since it was listed
@@ -1799,11 +1799,11 @@ pr_ready (verdict allows) | checks seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
-    set MergedBy = "jidoka"
+    set MergedBy = "tsune"
     set Shipping = ""
     set MergeGateAt = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"done","result":"merged"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"done","result":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  post "Merged."
@@ -1811,19 +1811,19 @@ pr_ready (verdict allows) | checks seen merged | -> done
 pr_ready (verdict allows) | checks seen failed | -> failed
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"failed","result":"failed"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"failed","result":"failed"}
     do  post "Check test failed."
     do  notify failed
     do  tell failed "Check test failed."
 pr_ready (verdict allows) | checks seen still running | -> pr_ready
     set Shipping = "watch-2"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"pr_ready","result":"pending"}
 pr_ready (verdict allows) | checks seen unchanged | illegal: nothing changes
 pr_ready (verdict allows) | checks seen passed, merge awaits another job | -> pr_ready
     set AwaitsMerge = "j_parent"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending","awaits":"j_parent"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"pr_ready","result":"pending","awaits":"j_parent"}
     do  post "Checks passed. The merge waits for job j_parent."
 pr_ready (verdict allows) | checks seen, the awaited job merged | illegal: nothing changes
 pr_ready (verdict allows) | steward requeue | -> working
@@ -1837,7 +1837,7 @@ pr_ready (verdict allows) | steward requeue | -> working
     set Retried = {checks_failed:1}
     set RetryAt = 2026-01-02T12:05:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1,"retry_at":"2026-01-02T12:05:00Z"}
+    do  append steward.requeued by tsune {"from":"pr_ready","to":"working","retry":1,"retry_at":"2026-01-02T12:05:00Z"}
     do  prompt "Fix the failing check."
 pr_ready (verdict allows) | steward requeue, retries used up | -> working
     set PRState = ""
@@ -1849,7 +1849,7 @@ pr_ready (verdict allows) | steward requeue, retries used up | -> working
     set MergeGateAt = nil
     set Retried = {checks_failed:1}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1}
+    do  append steward.requeued by tsune {"from":"pr_ready","to":"working","retry":1}
     do  prompt "Fix the failing check."
 pr_ready (verdict allows) | pull request comments, a person's fix | -> working
     set PRState = ""
@@ -1874,7 +1874,7 @@ pr_ready (verdict allows) | pull request comments, a person's stop | -> cancelle
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.commented by ana {"from":"pr_ready","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
     do  stop runs
-    do  note from ana "/jidoka stop"
+    do  note from ana "/tsune stop"
     do  post "Cancelled by ana"
     do  drop checkpoints
     do  comment on the pull request "Stopped."
@@ -1906,7 +1906,7 @@ pr_ready (verdict allows) | pull request comments, a bot's fix | -> working
     set Retried = {:1}
     set RetryAt = 2026-01-02T12:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.commented by jidoka {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append pr.commented by tsune {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  prompt "A bot found this."
     do  comment on the pull request "Working on it."
 pr_ready (verdict allows) | pull request comments, a bot's fix with its retries used up | -> pr_ready
@@ -1914,7 +1914,7 @@ pr_ready (verdict allows) | pull request comments, a bot's fix with its retries 
     set Shipping = ""
     set Retried = {:1}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.commented by jidoka {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
+    do  append pr.commented by tsune {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
     do  prompt "A bot found this."
     do  post "Review rounds used up (0 of 0). Left for a person."
     do  notify pr_ready
@@ -1926,7 +1926,7 @@ pr_ready (verdict allows) | merged by a person | -> pr_ready
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka."
+    do  comment on the pull request "Merged from Tsune."
 pr_ready (verdict allows) | merged by a person, another pull request | illegal: the pull request is not the job's
 pr_ready (verdict allows) | merge sent | -> pr_ready
     set SentMerge = "{ana u-ana  abc123}"
@@ -2041,7 +2041,7 @@ pr_ready (verdict holds) | pull request seen open | -> pr_ready
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
 pr_ready (verdict holds) | pull request seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
@@ -2050,7 +2050,7 @@ pr_ready (verdict holds) | pull request seen merged | -> done
     set Shipping = ""
     set MergeGateAt = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  tell merged
@@ -2062,7 +2062,7 @@ pr_ready (verdict holds) | pull request seen merged, with no person's commit | -
     set MergeGateAt = nil
     set Agreement = "{0 0 1}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
 pr_ready (verdict holds) | pull request seen merged, with a person's commit | -> done
@@ -2073,7 +2073,7 @@ pr_ready (verdict holds) | pull request seen merged, with a person's commit | ->
     set MergeGateAt = nil
     set Agreement = "{1 0 0}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
 pr_ready (verdict holds) | pull request seen closed | -> done
@@ -2083,7 +2083,7 @@ pr_ready (verdict holds) | pull request seen closed | -> done
     set MergeGateAt = nil
     set Agreement = "{1 0 0}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"closed"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"closed"}
     do  drop checkpoints
     do  tell closed
 pr_ready (verdict holds) | pull request seen, job changed since listed | illegal: the job changed since it was listed
@@ -2091,11 +2091,11 @@ pr_ready (verdict holds) | checks seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
-    set MergedBy = "jidoka"
+    set MergedBy = "tsune"
     set Shipping = ""
     set MergeGateAt = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"done","result":"merged"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"done","result":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  post "Merged."
@@ -2103,19 +2103,19 @@ pr_ready (verdict holds) | checks seen merged | -> done
 pr_ready (verdict holds) | checks seen failed | -> failed
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"failed","result":"failed"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"failed","result":"failed"}
     do  post "Check test failed."
     do  notify failed
     do  tell failed "Check test failed."
 pr_ready (verdict holds) | checks seen still running | -> pr_ready
     set Shipping = "watch-2"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"pr_ready","result":"pending"}
 pr_ready (verdict holds) | checks seen unchanged | illegal: nothing changes
 pr_ready (verdict holds) | checks seen passed, merge awaits another job | -> pr_ready
     set AwaitsMerge = "j_parent"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending","awaits":"j_parent"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"pr_ready","result":"pending","awaits":"j_parent"}
     do  post "Checks passed. The merge waits for job j_parent."
 pr_ready (verdict holds) | checks seen, the awaited job merged | illegal: nothing changes
 pr_ready (verdict holds) | steward requeue | -> working
@@ -2129,7 +2129,7 @@ pr_ready (verdict holds) | steward requeue | -> working
     set Retried = {checks_failed:1}
     set RetryAt = 2026-01-02T12:05:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1,"retry_at":"2026-01-02T12:05:00Z"}
+    do  append steward.requeued by tsune {"from":"pr_ready","to":"working","retry":1,"retry_at":"2026-01-02T12:05:00Z"}
     do  prompt "Fix the failing check."
 pr_ready (verdict holds) | steward requeue, retries used up | -> working
     set PRState = ""
@@ -2141,7 +2141,7 @@ pr_ready (verdict holds) | steward requeue, retries used up | -> working
     set MergeGateAt = nil
     set Retried = {checks_failed:1}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1}
+    do  append steward.requeued by tsune {"from":"pr_ready","to":"working","retry":1}
     do  prompt "Fix the failing check."
 pr_ready (verdict holds) | pull request comments, a person's fix | -> working
     set PRState = ""
@@ -2166,7 +2166,7 @@ pr_ready (verdict holds) | pull request comments, a person's stop | -> cancelled
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.commented by ana {"from":"pr_ready","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
     do  stop runs
-    do  note from ana "/jidoka stop"
+    do  note from ana "/tsune stop"
     do  post "Cancelled by ana"
     do  drop checkpoints
     do  comment on the pull request "Stopped."
@@ -2198,7 +2198,7 @@ pr_ready (verdict holds) | pull request comments, a bot's fix | -> working
     set Retried = {:1}
     set RetryAt = 2026-01-02T12:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.commented by jidoka {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append pr.commented by tsune {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  prompt "A bot found this."
     do  comment on the pull request "Working on it."
 pr_ready (verdict holds) | pull request comments, a bot's fix with its retries used up | -> pr_ready
@@ -2206,7 +2206,7 @@ pr_ready (verdict holds) | pull request comments, a bot's fix with its retries u
     set Shipping = ""
     set Retried = {:1}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.commented by jidoka {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
+    do  append pr.commented by tsune {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
     do  prompt "A bot found this."
     do  post "Review rounds used up (0 of 0). Left for a person."
     do  notify pr_ready
@@ -2218,7 +2218,7 @@ pr_ready (verdict holds) | merged by a person | -> pr_ready
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka."
+    do  comment on the pull request "Merged from Tsune."
 pr_ready (verdict holds) | merged by a person, another pull request | illegal: the pull request is not the job's
 pr_ready (verdict holds) | merge sent | -> pr_ready
     set SentMerge = "{ana u-ana  abc123}"
@@ -2330,7 +2330,7 @@ pr_ready (merge awaits another job) | pull request seen open | -> pr_ready
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
 pr_ready (merge awaits another job) | pull request seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
@@ -2339,7 +2339,7 @@ pr_ready (merge awaits another job) | pull request seen merged | -> done
     set Shipping = ""
     set AwaitsMerge = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  tell merged
@@ -2350,7 +2350,7 @@ pr_ready (merge awaits another job) | pull request seen merged, with no person's
     set Shipping = ""
     set AwaitsMerge = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
 pr_ready (merge awaits another job) | pull request seen merged, with a person's commit | -> done
@@ -2360,7 +2360,7 @@ pr_ready (merge awaits another job) | pull request seen merged, with a person's 
     set Shipping = ""
     set AwaitsMerge = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
 pr_ready (merge awaits another job) | pull request seen closed | -> done
@@ -2369,7 +2369,7 @@ pr_ready (merge awaits another job) | pull request seen closed | -> done
     set Shipping = ""
     set AwaitsMerge = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"closed"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"closed"}
     do  drop checkpoints
     do  tell closed
 pr_ready (merge awaits another job) | pull request seen, job changed since listed | illegal: the job changed since it was listed
@@ -2377,11 +2377,11 @@ pr_ready (merge awaits another job) | checks seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
-    set MergedBy = "jidoka"
+    set MergedBy = "tsune"
     set Shipping = ""
     set AwaitsMerge = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"done","result":"merged"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"done","result":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  post "Merged."
@@ -2390,7 +2390,7 @@ pr_ready (merge awaits another job) | checks seen failed | -> failed
     set Shipping = ""
     set AwaitsMerge = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"failed","result":"failed"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"failed","result":"failed"}
     do  post "Check test failed."
     do  notify failed
     do  tell failed "Check test failed."
@@ -2398,13 +2398,13 @@ pr_ready (merge awaits another job) | checks seen still running | -> pr_ready
     set Shipping = "watch-2"
     set AwaitsMerge = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"pr_ready","result":"pending"}
 pr_ready (merge awaits another job) | checks seen unchanged | illegal: nothing changes
 pr_ready (merge awaits another job) | checks seen passed, merge awaits another job | illegal: nothing changes
 pr_ready (merge awaits another job) | checks seen, the awaited job merged | -> pr_ready
     set AwaitsMerge = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"pr_ready","result":"pending"}
 pr_ready (merge awaits another job) | steward requeue | -> working
     set PRState = ""
     set PRStateAt = nil
@@ -2416,7 +2416,7 @@ pr_ready (merge awaits another job) | steward requeue | -> working
     set RetryAt = 2026-01-02T12:05:00Z
     set AwaitsMerge = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1,"retry_at":"2026-01-02T12:05:00Z"}
+    do  append steward.requeued by tsune {"from":"pr_ready","to":"working","retry":1,"retry_at":"2026-01-02T12:05:00Z"}
     do  prompt "Fix the failing check."
 pr_ready (merge awaits another job) | steward requeue, retries used up | -> working
     set PRState = ""
@@ -2428,7 +2428,7 @@ pr_ready (merge awaits another job) | steward requeue, retries used up | -> work
     set Retried = {checks_failed:1}
     set AwaitsMerge = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1}
+    do  append steward.requeued by tsune {"from":"pr_ready","to":"working","retry":1}
     do  prompt "Fix the failing check."
 pr_ready (merge awaits another job) | pull request comments, a person's fix | -> working
     set PRState = ""
@@ -2453,7 +2453,7 @@ pr_ready (merge awaits another job) | pull request comments, a person's stop | -
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.commented by ana {"from":"pr_ready","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
     do  stop runs
-    do  note from ana "/jidoka stop"
+    do  note from ana "/tsune stop"
     do  post "Cancelled by ana"
     do  drop checkpoints
     do  comment on the pull request "Stopped."
@@ -2484,7 +2484,7 @@ pr_ready (merge awaits another job) | pull request comments, a bot's fix | -> wo
     set RetryAt = 2026-01-02T12:01:00Z
     set AwaitsMerge = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.commented by jidoka {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append pr.commented by tsune {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  prompt "A bot found this."
     do  comment on the pull request "Working on it."
 pr_ready (merge awaits another job) | pull request comments, a bot's fix with its retries used up | -> pr_ready
@@ -2493,7 +2493,7 @@ pr_ready (merge awaits another job) | pull request comments, a bot's fix with it
     set Retried = {:1}
     set AwaitsMerge = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.commented by jidoka {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
+    do  append pr.commented by tsune {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
     do  prompt "A bot found this."
     do  post "Review rounds used up (0 of 0). Left for a person."
     do  notify pr_ready
@@ -2503,7 +2503,7 @@ pr_ready (merge awaits another job) | merged by a person | -> pr_ready
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka."
+    do  comment on the pull request "Merged from Tsune."
 pr_ready (merge awaits another job) | merged by a person, another pull request | illegal: the pull request is not the job's
 pr_ready (merge awaits another job) | merge sent | -> pr_ready
     set SentMerge = "{ana u-ana  abc123}"
@@ -2619,7 +2619,7 @@ pr_ready (merge sent) | pull request seen open | -> pr_ready
     set PROpenedAt = 2026-01-02T10:01:00Z
     set SentMerge = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
 pr_ready (merge sent) | pull request seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
@@ -2627,7 +2627,7 @@ pr_ready (merge sent) | pull request seen merged | -> done
     set Reviews = {Count:2 First:nil}
     set MergeGateAt = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  tell merged
@@ -2638,7 +2638,7 @@ pr_ready (merge sent) | pull request seen merged, with no person's commit | -> d
     set MergeGateAt = nil
     set Agreement = "{0 0 1}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
 pr_ready (merge sent) | pull request seen merged, with a person's commit | -> done
@@ -2648,7 +2648,7 @@ pr_ready (merge sent) | pull request seen merged, with a person's commit | -> do
     set MergeGateAt = nil
     set Agreement = "{1 0 0}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
 pr_ready (merge sent) | pull request seen closed | -> done
@@ -2657,7 +2657,7 @@ pr_ready (merge sent) | pull request seen closed | -> done
     set MergeGateAt = nil
     set Agreement = "{1 0 0}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"closed"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"closed"}
     do  drop checkpoints
     do  tell closed
 pr_ready (merge sent) | pull request seen, job changed since listed | illegal: the job changed since it was listed
@@ -2692,7 +2692,7 @@ pr_ready (merge sent) | pull request comments, a person's stop | -> cancelled
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.commented by ana {"from":"pr_ready","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
     do  stop runs
-    do  note from ana "/jidoka stop"
+    do  note from ana "/tsune stop"
     do  post "Cancelled by ana"
     do  drop checkpoints
     do  comment on the pull request "Stopped."
@@ -2724,14 +2724,14 @@ pr_ready (merge sent) | pull request comments, a bot's fix | -> working
     set RetryAt = 2026-01-02T12:01:00Z
     set SentMerge = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.commented by jidoka {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append pr.commented by tsune {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  prompt "A bot found this."
     do  comment on the pull request "Working on it."
 pr_ready (merge sent) | pull request comments, a bot's fix with its retries used up | -> pr_ready
     set PRReadThrough = 2026-01-02T12:00:00Z
     set Retried = {:1}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.commented by jidoka {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
+    do  append pr.commented by tsune {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
     do  prompt "A bot found this."
     do  post "Review rounds used up (0 of 0). Left for a person."
     do  notify pr_ready
@@ -2744,7 +2744,7 @@ pr_ready (merge sent) | merged by a person | -> pr_ready
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka."
+    do  comment on the pull request "Merged from Tsune."
 pr_ready (merge sent) | merged by a person, another pull request | illegal: the pull request is not the job's
 pr_ready (merge sent) | merge sent | -> pr_ready
     set UpdatedAt = 2026-01-02T12:00:00Z
@@ -2869,7 +2869,7 @@ done | merged by a person | -> done
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"done","to":"done","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka."
+    do  comment on the pull request "Merged from Tsune."
 done | merged by a person, another pull request | illegal: the pull request is not the job's
 done | merge sent | illegal: the job is not in review
 done | merge sent, another pull request | illegal: the job is not in review
@@ -2951,14 +2951,14 @@ failed | pull request seen open | -> failed
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":8,"state":"open"}
+    do  append pr.seen by tsune {"from":"failed","to":"failed","number":8,"state":"open"}
 failed | pull request seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
     set Reviews = {Count:2 First:nil}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  tell merged
@@ -2967,7 +2967,7 @@ failed | pull request seen merged, with no person's commit | -> done
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
 failed | pull request seen merged, with a person's commit | -> done
@@ -2975,14 +2975,14 @@ failed | pull request seen merged, with a person's commit | -> done
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
 failed | pull request seen closed | -> failed
     set PRState = "closed"
     set PRStateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":7,"state":"closed"}
+    do  append pr.seen by tsune {"from":"failed","to":"failed","number":7,"state":"closed"}
     do  tell closed
 failed | pull request seen, job changed since listed | illegal: the job changed since it was listed
 failed | checks seen merged | illegal: the job changed since it was listed
@@ -3008,7 +3008,7 @@ failed | pull request comments, a person's stop | -> failed
     set PRReadThrough = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.commented by ana {"from":"failed","to":"failed","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
-    do  note from ana "/jidoka stop"
+    do  note from ana "/tsune stop"
 failed | pull request comments, a person's retry | -> working
     set PRState = ""
     set PRStateAt = nil
@@ -3027,7 +3027,7 @@ failed | merged by a person | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"failed","to":"failed","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka."
+    do  comment on the pull request "Merged from Tsune."
 failed | merged by a person, another pull request | illegal: the pull request is not the job's
 failed | merge sent | illegal: the job is not in review
 failed | merge sent, another pull request | illegal: the job is not in review
@@ -3110,7 +3110,7 @@ failed (over budget) | pull request seen open | -> failed
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":8,"state":"open"}
+    do  append pr.seen by tsune {"from":"failed","to":"failed","number":8,"state":"open"}
     do  tell pr
 failed (over budget) | pull request seen merged | -> done
     set PRNumber = "7"
@@ -3120,7 +3120,7 @@ failed (over budget) | pull request seen merged | -> done
     set Reviews = {Count:2 First:nil}
     set OverBudget = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  tell pr
@@ -3132,7 +3132,7 @@ failed (over budget) | pull request seen merged, with no person's commit | -> do
     set MergedAt = 2026-01-02T12:00:00Z
     set OverBudget = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell pr
     do  tell merged
@@ -3143,7 +3143,7 @@ failed (over budget) | pull request seen merged, with a person's commit | -> don
     set MergedAt = 2026-01-02T12:00:00Z
     set OverBudget = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell pr
     do  tell merged
@@ -3152,7 +3152,7 @@ failed (over budget) | pull request seen closed | -> failed
     set PRState = "closed"
     set PRStateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":7,"state":"closed"}
+    do  append pr.seen by tsune {"from":"failed","to":"failed","number":7,"state":"closed"}
     do  tell pr
     do  tell closed
 failed (over budget) | pull request seen, job changed since listed | illegal: the job changed since it was listed
@@ -3179,7 +3179,7 @@ failed (over budget) | pull request comments, a person's stop | -> failed
     set PRReadThrough = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.commented by ana {"from":"failed","to":"failed","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
-    do  note from ana "/jidoka stop"
+    do  note from ana "/tsune stop"
 failed (over budget) | pull request comments, a person's retry | -> working
     set PRReadThrough = 2026-01-02T12:00:00Z
     set Spent = "{0 0}"
@@ -3279,7 +3279,7 @@ failed (push held) | pull request seen open | -> failed
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":8,"state":"open"}
+    do  append pr.seen by tsune {"from":"failed","to":"failed","number":8,"state":"open"}
     do  tell pr
 failed (push held) | pull request seen merged | -> done
     set PRNumber = "7"
@@ -3289,7 +3289,7 @@ failed (push held) | pull request seen merged | -> done
     set Reviews = {Count:2 First:nil}
     set PushHeld = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  tell pr
@@ -3301,7 +3301,7 @@ failed (push held) | pull request seen merged, with no person's commit | -> done
     set MergedAt = 2026-01-02T12:00:00Z
     set PushHeld = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell pr
     do  tell merged
@@ -3312,7 +3312,7 @@ failed (push held) | pull request seen merged, with a person's commit | -> done
     set MergedAt = 2026-01-02T12:00:00Z
     set PushHeld = nil
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell pr
     do  tell merged
@@ -3321,7 +3321,7 @@ failed (push held) | pull request seen closed | -> failed
     set PRState = "closed"
     set PRStateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":7,"state":"closed"}
+    do  append pr.seen by tsune {"from":"failed","to":"failed","number":7,"state":"closed"}
     do  tell pr
     do  tell closed
 failed (push held) | pull request seen, job changed since listed | illegal: the job changed since it was listed
@@ -3347,7 +3347,7 @@ failed (push held) | pull request comments, a person's stop | -> failed
     set PRReadThrough = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.commented by ana {"from":"failed","to":"failed","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
-    do  note from ana "/jidoka stop"
+    do  note from ana "/tsune stop"
 failed (push held) | pull request comments, a person's retry | -> working
     set PRReadThrough = 2026-01-02T12:00:00Z
     set PushHeld = nil
@@ -3368,12 +3368,12 @@ failed (push held) | merge sent, another pull request | illegal: the job is not 
 working (push allowed) | run started | -> working
     set HoldsPlace = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
+    do  append run.started by tsune {"from":"working","to":"working","run":"run_1"}
 working (push allowed) | run ended: runner lost | -> working
     set Retried = {runner_lost:1}
     set RetryAt = 2026-01-02T12:00:10Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
 working (push allowed) | run ended: waiting at a gate with a timeout | -> waiting
     set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
@@ -3381,7 +3381,7 @@ working (push allowed) | run ended: waiting at a gate with a timeout | -> waitin
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate "Check the plan."
@@ -3391,7 +3391,7 @@ working (push allowed) | run ended: waiting at a gate without a timeout | -> wai
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate
@@ -3409,7 +3409,7 @@ working (push allowed) | run ended: pull request ready and open | -> pr_ready
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
+    do  append run.ended by tsune {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
@@ -3422,7 +3422,7 @@ working (push allowed) | run ended: pull request for the merge gate run | -> wor
     set PushAllowedBy = ""
     set MergeGateHead = "abc123"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
@@ -3432,7 +3432,7 @@ working (push allowed) | run ended: pull request ready but none open | -> failed
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
     do  report "pr_ready: Opened a fix."
     do  post "Reported a PR but none is open for this branch."
     do  drop checkpoints
@@ -3444,7 +3444,7 @@ working (push allowed) | run ended: no change | -> done
     set Spent = "{1000 0.25}"
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
+    do  append run.ended by tsune {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -3458,7 +3458,7 @@ working (push allowed) | run ended: no change, pull request left open | -> pr_re
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "pr_ready: Left it for review."
     do  post "Left it for review."
     do  drop checkpoints
@@ -3475,7 +3475,7 @@ working (push allowed) | run ended: no change, pull request merged | -> done
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "merged: Merged it."
     do  post "Merged it."
     do  drop checkpoints
@@ -3488,7 +3488,7 @@ working (push allowed) | run ended: reported failed, patch saved | -> failed
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
     do  report "failed: Tests fail"
     do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints
@@ -3499,7 +3499,7 @@ working (push allowed) | run ended: no report | -> failed
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
     do  post "The run ended without a report: result.json is missing"
     do  drop checkpoints
     do  notify failed
@@ -3508,7 +3508,7 @@ working (push allowed) | run ended: step failed | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  report "failed: Lint failed."
     do  post "Lint failed. Retry 1 of 2 starts in 1m."
 working (push allowed) | run ended: push held, patch saved | -> failed
@@ -3517,7 +3517,7 @@ working (push allowed) | run ended: push held, patch saved | -> failed
     set PushHeld = "{publish [changes protected path go.mod]}"
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
     do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints but this run's
     do  notify failed
@@ -3531,13 +3531,13 @@ working (push allowed) | run ended: usage limit | -> working
     set ResumeCheckpointRun = "run_2"
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
     do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
 working (push allowed) | run ended: timed out | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  post "The run ended without a report: timed_out. Retry 1 of 2 starts in 1m."
 working (push allowed) | run ended: over its step's budget | -> failed
     set ResumeFromStep = ""
@@ -3546,7 +3546,7 @@ working (push allowed) | run ended: over its step's budget | -> failed
     set OverBudget = "{step tokens 500000 600000 implement}"
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
     do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -3558,7 +3558,7 @@ working (push allowed) | run ended: over the job's budget | -> failed
     set OverBudget = "{job usd 2 2.5 implement}"
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
     do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -3569,7 +3569,7 @@ working (push allowed) | run ended: refused, budget spent | -> failed
     set OverBudget = "{job tokens 2e+06 2.1e+06 }"
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
     do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -3579,17 +3579,17 @@ working (push allowed) | run ended: refused | -> failed
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
-    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Tsune could not load the saved checkpoint for this run."}
+    do  post "Tsune could not load the saved checkpoint for this run."
     do  drop checkpoints but this run's
     do  notify failed
-    do  tell failed "Jidoka could not load the saved checkpoint for this run."
+    do  tell failed "Tsune could not load the saved checkpoint for this run."
 working (push allowed) | cannot run | -> failed
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
+    do  append job.cannot_run by tsune {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
@@ -3598,7 +3598,7 @@ working (push allowed) | queue timed out | -> failed
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  append queue.timed_out by tsune {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
@@ -3739,34 +3739,34 @@ cancelled | pull request seen open | -> cancelled
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"cancelled","to":"cancelled","number":8,"state":"open"}
+    do  append pr.seen by tsune {"from":"cancelled","to":"cancelled","number":8,"state":"open"}
 cancelled | pull request seen merged | -> cancelled
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
     set Reviews = {Count:2 First:nil}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"cancelled","to":"cancelled","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"cancelled","to":"cancelled","number":7,"state":"merged"}
     do  tell merged
 cancelled | pull request seen merged, with no person's commit | -> cancelled
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"cancelled","to":"cancelled","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"cancelled","to":"cancelled","number":7,"state":"merged"}
     do  tell merged
 cancelled | pull request seen merged, with a person's commit | -> cancelled
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"cancelled","to":"cancelled","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"cancelled","to":"cancelled","number":7,"state":"merged"}
     do  tell merged
 cancelled | pull request seen closed | -> cancelled
     set PRState = "closed"
     set PRStateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"cancelled","to":"cancelled","number":7,"state":"closed"}
+    do  append pr.seen by tsune {"from":"cancelled","to":"cancelled","number":7,"state":"closed"}
     do  tell closed
 cancelled | pull request seen, job changed since listed | illegal: the job changed since it was listed
 cancelled | checks seen merged | illegal: the job changed since it was listed
@@ -3792,7 +3792,7 @@ cancelled | pull request comments, a person's stop | -> cancelled
     set PRReadThrough = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.commented by ana {"from":"cancelled","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
-    do  note from ana "/jidoka stop"
+    do  note from ana "/tsune stop"
 cancelled | pull request comments, a person's retry | -> working
     set PRState = ""
     set PRStateAt = nil
@@ -3811,7 +3811,7 @@ cancelled | merged by a person | -> cancelled
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"cancelled","to":"cancelled","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka."
+    do  comment on the pull request "Merged from Tsune."
 cancelled | merged by a person, another pull request | illegal: the pull request is not the job's
 cancelled | merge sent | illegal: the job is not in review
 cancelled | merge sent, another pull request | illegal: the job is not in review
@@ -3820,18 +3820,18 @@ cancelled | merge sent, another pull request | illegal: the job is not in review
 working (traced) | run started | -> working
     set HoldsPlace = "true"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.started by jidoka {"from":"working","to":"working","run":"run_1"}
+    do  append run.started by tsune {"from":"working","to":"working","run":"run_1"}
 working (traced) | run ended: runner lost | -> working
     set Retried = {runner_lost:1}
     set RetryAt = 2026-01-02T12:00:10Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
     do  trace run run_2
 working (traced) | run ended: waiting at a gate with a timeout | -> waiting
     set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate "Check the plan."
@@ -3839,7 +3839,7 @@ working (traced) | run ended: waiting at a gate with a timeout | -> waiting
 working (traced) | run ended: waiting at a gate without a timeout | -> waiting
     set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
+    do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
     do  drop checkpoints but this run's
     do  notify gate
     do  tell gate
@@ -3855,7 +3855,7 @@ working (traced) | run ended: pull request ready and open | -> pr_ready
     set MergeGateReason = "small"
     set MergeGateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
+    do  append run.ended by tsune {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
@@ -3866,7 +3866,7 @@ working (traced) | run ended: pull request for the merge gate run | -> working
     set PROpenedAt = 2026-01-02T10:00:00Z
     set MergeGateHead = "abc123"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
     do  report "pr_ready: Opened a fix."
     do  post "Opened a PR: https://forge.test/pr/7"
     do  drop checkpoints
@@ -3874,7 +3874,7 @@ working (traced) | run ended: pull request for the merge gate run | -> working
     do  trace run run_2
 working (traced) | run ended: pull request ready but none open | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
     do  report "pr_ready: Opened a fix."
     do  post "Reported a PR but none is open for this branch."
     do  drop checkpoints
@@ -3885,7 +3885,7 @@ working (traced) | run ended: pull request ready but none open | -> failed
 working (traced) | run ended: no change | -> done
     set Spent = "{1000 0.25}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
+    do  append run.ended by tsune {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
     do  post "Nothing to do."
     do  drop checkpoints
@@ -3898,7 +3898,7 @@ working (traced) | run ended: no change, pull request left open | -> pr_ready
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "pr_ready: Left it for review."
     do  post "Left it for review."
     do  drop checkpoints
@@ -3913,7 +3913,7 @@ working (traced) | run ended: no change, pull request merged | -> done
     set MergedAt = 2026-01-02T11:00:00Z
     set Reviews = {Count:1 First:2026-01-02T10:30:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
+    do  append run.ended by tsune {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "merged: Merged it."
     do  post "Merged it."
     do  drop checkpoints
@@ -3925,7 +3925,7 @@ working (traced) | run ended: no change, pull request merged | -> done
     do  trace the job
 working (traced) | run ended: reported failed, patch saved | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
     do  report "failed: Tests fail"
     do  post "Tests fail. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints
@@ -3935,7 +3935,7 @@ working (traced) | run ended: reported failed, patch saved | -> failed
     do  trace the job
 working (traced) | run ended: no report | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
     do  post "The run ended without a report: result.json is missing"
     do  drop checkpoints
     do  notify failed
@@ -3946,14 +3946,14 @@ working (traced) | run ended: step failed | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","outcome":"failed","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  report "failed: Lint failed."
     do  post "Lint failed. Retry 1 of 2 starts in 1m."
     do  trace run run_2
 working (traced) | run ended: push held, patch saved | -> failed
     set PushHeld = "{publish [changes protected path go.mod]}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
     do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
     do  drop checkpoints but this run's
     do  notify failed
@@ -3968,21 +3968,21 @@ working (traced) | run ended: usage limit | -> working
     set ResumeFromStep = "review"
     set ResumeCheckpointRun = "run_2"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
     do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
     do  trace run run_2
 working (traced) | run ended: timed out | -> working
     set Retried = {run_failed:1}
     set RetryAt = 2026-01-02T12:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"timed_out","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  post "The run ended without a report: timed_out. Retry 1 of 2 starts in 1m."
     do  trace run run_2
 working (traced) | run ended: over its step's budget | -> failed
     set Spent = "{600000 1.5}"
     set OverBudget = "{step tokens 500000 600000 implement}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
     do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -3993,7 +3993,7 @@ working (traced) | run ended: over the job's budget | -> failed
     set Spent = "{900 2.5}"
     set OverBudget = "{job usd 2 2.5 implement}"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
     do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -4003,7 +4003,7 @@ working (traced) | run ended: over the job's budget | -> failed
 working (traced) | run ended: refused, budget spent | -> failed
     set OverBudget = "{job tokens 2e+06 2.1e+06 }"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
     do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
     do  drop checkpoints but this run's
     do  notify failed
@@ -4012,23 +4012,23 @@ working (traced) | run ended: refused, budget spent | -> failed
     do  trace the job
 working (traced) | run ended: refused | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append run.ended by jidoka {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Jidoka could not load the saved checkpoint for this run."}
-    do  post "Jidoka could not load the saved checkpoint for this run."
+    do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Tsune could not load the saved checkpoint for this run."}
+    do  post "Tsune could not load the saved checkpoint for this run."
     do  drop checkpoints but this run's
     do  notify failed
-    do  tell failed "Jidoka could not load the saved checkpoint for this run."
+    do  tell failed "Tsune could not load the saved checkpoint for this run."
     do  trace run run_2
     do  trace the job
 working (traced) | cannot run | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append job.cannot_run by jidoka {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
+    do  append job.cannot_run by tsune {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
     do  post "Pipeline \"fix\" is not in the factory."
     do  notify failed
     do  tell failed "Pipeline \"fix\" is not in the factory."
     do  trace the job
 working (traced) | queue timed out | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append queue.timed_out by jidoka {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
+    do  append queue.timed_out by tsune {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
     do  notify failed
     do  tell failed "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
@@ -4179,7 +4179,7 @@ pr_ready (traced) | pull request seen open | -> pr_ready
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"pr_ready","number":8,"state":"open"}
 pr_ready (traced) | pull request seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
@@ -4187,7 +4187,7 @@ pr_ready (traced) | pull request seen merged | -> done
     set Reviews = {Count:2 First:nil}
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  tell merged
@@ -4198,7 +4198,7 @@ pr_ready (traced) | pull request seen merged, with no person's commit | -> done
     set MergedAt = 2026-01-02T12:00:00Z
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
     do  trace the job
@@ -4208,7 +4208,7 @@ pr_ready (traced) | pull request seen merged, with a person's commit | -> done
     set MergedAt = 2026-01-02T12:00:00Z
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
     do  trace the job
@@ -4217,7 +4217,7 @@ pr_ready (traced) | pull request seen closed | -> done
     set PRStateAt = 2026-01-02T12:00:00Z
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"pr_ready","to":"done","number":7,"state":"closed"}
+    do  append pr.seen by tsune {"from":"pr_ready","to":"done","number":7,"state":"closed"}
     do  drop checkpoints
     do  tell closed
     do  trace the job
@@ -4226,10 +4226,10 @@ pr_ready (traced) | checks seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
-    set MergedBy = "jidoka"
+    set MergedBy = "tsune"
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"done","result":"merged"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"done","result":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  post "Merged."
@@ -4238,7 +4238,7 @@ pr_ready (traced) | checks seen merged | -> done
 pr_ready (traced) | checks seen failed | -> failed
     set Shipping = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"failed","result":"failed"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"failed","result":"failed"}
     do  post "Check test failed."
     do  notify failed
     do  tell failed "Check test failed."
@@ -4246,12 +4246,12 @@ pr_ready (traced) | checks seen failed | -> failed
 pr_ready (traced) | checks seen still running | -> pr_ready
     set Shipping = "watch-2"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"pr_ready","result":"pending"}
 pr_ready (traced) | checks seen unchanged | illegal: nothing changes
 pr_ready (traced) | checks seen passed, merge awaits another job | -> pr_ready
     set AwaitsMerge = "j_parent"
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append checks.seen by jidoka {"from":"pr_ready","to":"pr_ready","result":"pending","awaits":"j_parent"}
+    do  append checks.seen by tsune {"from":"pr_ready","to":"pr_ready","result":"pending","awaits":"j_parent"}
     do  post "Checks passed. The merge waits for job j_parent."
 pr_ready (traced) | checks seen, the awaited job merged | illegal: nothing changes
 pr_ready (traced) | steward requeue | -> working
@@ -4261,7 +4261,7 @@ pr_ready (traced) | steward requeue | -> working
     set Retried = {checks_failed:1}
     set RetryAt = 2026-01-02T12:05:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1,"retry_at":"2026-01-02T12:05:00Z"}
+    do  append steward.requeued by tsune {"from":"pr_ready","to":"working","retry":1,"retry_at":"2026-01-02T12:05:00Z"}
     do  prompt "Fix the failing check."
 pr_ready (traced) | steward requeue, retries used up | -> working
     set PRState = ""
@@ -4269,7 +4269,7 @@ pr_ready (traced) | steward requeue, retries used up | -> working
     set Shipping = ""
     set Retried = {checks_failed:1}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append steward.requeued by jidoka {"from":"pr_ready","to":"working","retry":1}
+    do  append steward.requeued by tsune {"from":"pr_ready","to":"working","retry":1}
     do  prompt "Fix the failing check."
 pr_ready (traced) | pull request comments, a person's fix | -> working
     set PRState = ""
@@ -4289,7 +4289,7 @@ pr_ready (traced) | pull request comments, a person's stop | -> cancelled
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.commented by ana {"from":"pr_ready","to":"cancelled","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
     do  stop runs
-    do  note from ana "/jidoka stop"
+    do  note from ana "/tsune stop"
     do  post "Cancelled by ana"
     do  drop checkpoints
     do  comment on the pull request "Stopped."
@@ -4313,7 +4313,7 @@ pr_ready (traced) | pull request comments, a bot's fix | -> working
     set Retried = {:1}
     set RetryAt = 2026-01-02T12:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.commented by jidoka {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
+    do  append pr.commented by tsune {"from":"pr_ready","to":"working","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]","retry":1,"retry_at":"2026-01-02T12:01:00Z"}
     do  prompt "A bot found this."
     do  comment on the pull request "Working on it."
 pr_ready (traced) | pull request comments, a bot's fix with its retries used up | -> pr_ready
@@ -4321,7 +4321,7 @@ pr_ready (traced) | pull request comments, a bot's fix with its retries used up 
     set Shipping = ""
     set Retried = {:1}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.commented by jidoka {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
+    do  append pr.commented by tsune {"from":"pr_ready","to":"pr_ready","act":"fix","through":"2026-01-02T12:00:00Z","bot":"lint[bot]"}
     do  prompt "A bot found this."
     do  post "Review rounds used up (0 of 0). Left for a person."
     do  notify pr_ready
@@ -4331,7 +4331,7 @@ pr_ready (traced) | merged by a person | -> pr_ready
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"pr_ready","to":"pr_ready","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka."
+    do  comment on the pull request "Merged from Tsune."
 pr_ready (traced) | merged by a person, another pull request | illegal: the pull request is not the job's
 pr_ready (traced) | merge sent | -> pr_ready
     set SentMerge = "{ana u-ana  abc123}"
@@ -4416,14 +4416,14 @@ failed (traced) | pull request seen open | -> failed
     set PRStateAt = 2026-01-02T12:00:00Z
     set PROpenedAt = 2026-01-02T10:01:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":8,"state":"open"}
+    do  append pr.seen by tsune {"from":"failed","to":"failed","number":8,"state":"open"}
 failed (traced) | pull request seen merged | -> done
     set PRState = "merged"
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
     set Reviews = {Count:2 First:nil}
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  start on_merge jobs
     do  tell merged
@@ -4433,7 +4433,7 @@ failed (traced) | pull request seen merged, with no person's commit | -> done
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
     do  trace the job
@@ -4442,7 +4442,7 @@ failed (traced) | pull request seen merged, with a person's commit | -> done
     set PRStateAt = 2026-01-02T12:00:00Z
     set MergedAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"done","number":7,"state":"merged"}
+    do  append pr.seen by tsune {"from":"failed","to":"done","number":7,"state":"merged"}
     do  drop checkpoints
     do  tell merged
     do  trace the job
@@ -4450,7 +4450,7 @@ failed (traced) | pull request seen closed | -> failed
     set PRState = "closed"
     set PRStateAt = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
-    do  append pr.seen by jidoka {"from":"failed","to":"failed","number":7,"state":"closed"}
+    do  append pr.seen by tsune {"from":"failed","to":"failed","number":7,"state":"closed"}
     do  tell closed
 failed (traced) | pull request seen, job changed since listed | illegal: the job changed since it was listed
 failed (traced) | checks seen merged | illegal: the job changed since it was listed
@@ -4476,7 +4476,7 @@ failed (traced) | pull request comments, a person's stop | -> failed
     set PRReadThrough = 2026-01-02T12:00:00Z
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.commented by ana {"from":"failed","to":"failed","act":"stop","through":"2026-01-02T12:00:00Z","comments":1}
-    do  note from ana "/jidoka stop"
+    do  note from ana "/tsune stop"
 failed (traced) | pull request comments, a person's retry | -> working
     set PRState = ""
     set PRStateAt = nil
@@ -4495,7 +4495,7 @@ failed (traced) | merged by a person | -> failed
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append pr.merged by ana {"from":"failed","to":"failed","number":7,"head":"abc123"}
     do  note from ana "Merged pull request #7."
-    do  comment on the pull request "Merged from Jidoka."
+    do  comment on the pull request "Merged from Tsune."
 failed (traced) | merged by a person, another pull request | illegal: the pull request is not the job's
 failed (traced) | merge sent | illegal: the job is not in review
 failed (traced) | merge sent, another pull request | illegal: the job is not in review

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/ship"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func pushWorkspace(t *testing.T, path, body string) (control, remote string) {
@@ -24,7 +24,7 @@ func pushWorkspace(t *testing.T, path, body string) (control, remote string) {
 	runGitCLI(t, work, "commit", "--quiet", "--allow-empty", "-m", "Start")
 	runGitCLI(t, work, "remote", "add", "origin", remote)
 	runGitCLI(t, work, "push", "--quiet", "origin", "main")
-	runGitCLI(t, work, "switch", "--quiet", "-c", "jidoka/j_1")
+	runGitCLI(t, work, "switch", "--quiet", "-c", "tsune/j_1")
 	if err := os.MkdirAll(filepath.Dir(filepath.Join(work, path)), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func pushWorkspace(t *testing.T, path, body string) (control, remote string) {
 	t.Chdir(work)
 	control = t.TempDir()
 	for name, value := range map[string]string{
-		"JIDOKA_DIR": control, "JIDOKA_BASE_REF": "origin/main", "GH_TOKEN": "forge-token-0123456789", "MY_API_KEY": "not-a-known-shape-0123456789",
+		"TSUNE_DIR": control, "TSUNE_BASE_REF": "origin/main", "GH_TOKEN": "forge-token-0123456789", "MY_API_KEY": "not-a-known-shape-0123456789",
 		contract.SecretNamesEnv: "MY_API_KEY", contract.PushGuardEnv: "", contract.PushAllowedByEnv: "",
 	} {
 		t.Setenv(name, value)
@@ -103,7 +103,7 @@ func TestPushRunsNothingTheRepositorySets(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("code = %d, stdout = %s, stderr = %s", code, stdout, stderr)
 	}
-	if _, err := os.Stat(filepath.Join(remote, "refs", "heads", "jidoka", "j_1")); err != nil {
+	if _, err := os.Stat(filepath.Join(remote, "refs", "heads", "tsune", "j_1")); err != nil {
 		t.Errorf("the branch was not pushed: %v", err)
 	}
 	if got, err := os.ReadFile(ran); !errors.Is(err, os.ErrNotExist) {
@@ -118,7 +118,7 @@ func TestPushAllowedByAPersonGoesThrough(t *testing.T) {
 	if code != 0 || !strings.Contains(stdout, "changes protected path .github/workflows/ci.yml\nAllowed by ana\n") {
 		t.Fatalf("code = %d, stdout = %s, stderr = %s", code, stdout, stderr)
 	}
-	if _, err := os.Stat(filepath.Join(remote, "refs", "heads", "jidoka", "j_1")); err != nil {
+	if _, err := os.Stat(filepath.Join(remote, "refs", "heads", "tsune", "j_1")); err != nil {
 		t.Error(err)
 	}
 	if _, err := os.Stat(filepath.Join(control, contract.PushHeldFile)); !errors.Is(err, os.ErrNotExist) {
@@ -130,7 +130,7 @@ func TestPushRunsThePipelinesScannerWithoutTheForgeToken(t *testing.T) {
 	for _, test := range []struct {
 		name, scanner, finding string
 	}{
-		{"passes", `grep -q '^+hello' && test -z "$GH_TOKEN" && test "$JIDOKA_BASE_REF" = origin/main`, ""},
+		{"passes", `grep -q '^+hello' && test -z "$GH_TOKEN" && test "$TSUNE_BASE_REF" = origin/main`, ""},
 		{"passes without reading the patch", "true", ""},
 		{"finds something", `echo "found $MY_API_KEY"; exit 1`, "exit status 1"},
 		{"is not installed", "no-such-scanner --stdin", "exit status 127"},
@@ -155,7 +155,7 @@ func TestPushFailsOnAPolicyItCannotRead(t *testing.T) {
 	if code, _, stderr := push(t); code == 0 || !strings.Contains(stderr, contract.PushGuardEnv) {
 		t.Fatalf("code = %d, stderr = %s", code, stderr)
 	}
-	if _, err := os.Stat(filepath.Join(remote, "refs", "heads", "jidoka")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(remote, "refs", "heads", "tsune")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the branch was pushed: %v", err)
 	}
 }
@@ -172,7 +172,7 @@ func TestPushRebasesOntoAPersonsCommitAndRunsNothingTheRepositorySets(t *testing
 	}
 	runGitCLI(t, ".", "commit", "--quiet", "--all", "-m", "More work")
 	person := filepath.Join(t.TempDir(), "person")
-	runGitCLI(t, ".", "clone", "--quiet", "--branch", "jidoka/j_1", remote, person)
+	runGitCLI(t, ".", "clone", "--quiet", "--branch", "tsune/j_1", remote, person)
 	runGitCLI(t, person, "commit", "--quiet", "--allow-empty", "-m", "A person's commit")
 	runGitCLI(t, person, "push", "--quiet", "origin", "HEAD")
 
@@ -198,7 +198,7 @@ func TestPushRebasesOntoAPersonsCommitAndRunsNothingTheRepositorySets(t *testing
 	if got, err := os.ReadFile(ran); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the push ran what the repository set: %q (%v)", got, err)
 	}
-	if subjects := runGitCLI(t, remote, "log", "--format=%s", "jidoka/j_1"); subjects != "More work\nA person's commit\nWork\nStart" {
+	if subjects := runGitCLI(t, remote, "log", "--format=%s", "tsune/j_1"); subjects != "More work\nA person's commit\nWork\nStart" {
 		t.Errorf("the branch on origin has:\n%s", subjects)
 	}
 	if _, err := os.Stat(filepath.Join(control, contract.PatchFile)); !errors.Is(err, os.ErrNotExist) {

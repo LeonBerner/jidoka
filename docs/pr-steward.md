@@ -3,7 +3,7 @@
 **PR Steward** brings a job's pull request back to green instead of failing or abandoning it. It
 queues a fix run on the same branch when the pull request fails a CI check or conflicts with its
 base branch. A review that asks for changes queues one too. Reviewers can also send a job back to
-work with a command in a comment on GitHub or Forgejo, without opening Jidoka.
+work with a command in a comment on GitHub or Forgejo, without opening Tsune.
 
 ## Send a job back from the pull request
 
@@ -11,7 +11,7 @@ A reviewer can start a fix run from the pull request itself, while the job is in
 
 1. Write a review that requests changes, or comment on a line of the diff. PR Steward starts a fix
    run once the newest comment is two minutes old.
-2. To start the run at once, write `/jidoka fix` as the first line of a comment. Text after it on
+2. To start the run at once, write `/tsune fix` as the first line of a comment. Text after it on
    the same line goes to the run too.
 
 Comments in an approving review, and comments in the conversation, start nothing. The next run reads
@@ -23,7 +23,7 @@ A review bot is ignored until you name it.
 
 1. Add the bot's login to [`review_bots`](configuration.md#control-plane-configyaml) in
    `config.yaml`.
-2. Run `jidoka reload`.
+2. Run `tsune reload`.
 3. To change how many runs bots can start, set `retry.review_requested` in the pipeline. The default
    is two runs, and `retries: 0` ignores bots.
 
@@ -32,7 +32,7 @@ A review bot is ignored until you name it.
 1. In the pipeline, set `retry.checks_failed.retries` and `retry.checks_failed.backoff`, as
    [Retries](pipelines.md#retries) says.
 2. For pipelines that do not set them, set `github.steward_retries` in `config.yaml` instead.
-3. Run `jidoka reload`.
+3. Run `tsune reload`.
 
 ## Commands
 
@@ -41,12 +41,12 @@ cancelled job whose pull request is still open.
 
 | Command | What it does |
 | --- | --- |
-| `/jidoka fix` | Starts a fix run with every comment so far. Text after it, such as `/jidoka fix the typo`, goes along |
-| `/jidoka stop` | Cancels the job. The pull request stays open |
-| `/jidoka retry` | Runs the job again |
+| `/tsune fix` | Starts a fix run with every comment so far. Text after it, such as `/tsune fix the typo`, goes along |
+| `/tsune stop` | Cancels the job. The pull request stays open |
+| `/tsune retry` | Runs the job again |
 
 A command in a quote or a code block does nothing. `stop` or `retry` with more words on the same
-line does nothing too. When Jidoka acts on comments, it says so on the pull request. It links to the
+line does nothing too. When Tsune acts on comments, it says so on the pull request. It links to the
 job when `server.public_url` is set.
 
 ## Retry settings
@@ -61,7 +61,7 @@ job when `server.public_url` is set.
 ## Check causes
 
 Before it changes any code, the agent of a fix run for a failed check writes one JSON object to
-`$JIDOKA_DIR/check-cause.json`:
+`$TSUNE_DIR/check-cause.json`:
 
 ```json
 {"cause": "flaky", "evidence": "TestDial timed out on a port; it fails the same way on main now and then.", "paths": ["net/dial_test.go"]}
@@ -70,10 +70,10 @@ Before it changes any code, the agent of a fix run for a failed check writes one
 `evidence` is one sentence. `paths` are the files that the failure is in, and the agent can leave
 them out. The cause decides what happens, and code does it, not the agent:
 
-| Cause | What Jidoka does |
+| Cause | What Tsune does |
 | --- | --- |
 | `regression` | The change caused it. The run goes on to fix it, as without the file. |
-| `flaky` | The run ends at once and pushes nothing. Jidoka runs the failed check again at the same head commit, and merges only once it passes there. |
+| `flaky` | The run ends at once and pushes nothing. Tsune runs the failed check again at the same head commit, and merges only once it passes there. |
 | `fails_on_base` | The run ends and pushes nothing. The pull request stays open for a person, with the evidence. |
 | `unknown` | The same as `fails_on_base`. |
 
@@ -99,7 +99,7 @@ For each failure, while the job has retries left, the control plane does these t
 - queues a fix run on the same branch, which starts after `retry.checks_failed.backoff` passes
 
 The database keeps the count across restarts of the control plane. When the retries are used up,
-Jidoka marks the job `failed` after a failed check, or leaves the pull request open after a
+Tsune marks the job `failed` after a failed check, or leaves the pull request open after a
 conflict. Then it notifies a person. The Dashboard metrics do not count these automatic runs as
 `reruns` by a person.
 
@@ -111,7 +111,7 @@ The run goes through the [repository checks](checks.md#repository-checks) like a
 
 ### What the agent learns about a failed check
 
-The run names the failed check to its steps as `JIDOKA_FAILED_CHECK`. Its prompt also quotes what
+The run names the failed check to its steps as `TSUNE_FAILED_CHECK`. Its prompt also quotes what
 the check printed:
 
 - the check's summary
@@ -119,7 +119,7 @@ the check printed:
 - the end of the failed step's log
 
 The quote is at most 16 KiB, with anything that looks like a secret masked. The agent is told to
-read it as data, because the change's own code wrote it. When Jidoka cannot read it within 20
+read it as data, because the change's own code wrote it. When Tsune cannot read it within 20
 seconds, the run starts without it. On Forgejo, the log [needs
 v16](forgejo.md#how-it-works-on-forgejo).
 
@@ -142,7 +142,7 @@ Code holds the limits on a check that runs again:
   its log names. The pull request stays open for a person instead.
 - The check must pass again before the pull request merges. A check that fails again is a failure
   of its own, and PR Steward handles it as any other while it has retries left.
-- Jidoka runs a check again only where the forge can. That is GitHub, for a GitHub Actions job, when
+- Tsune runs a check again only where the forge can. That is GitHub, for a GitHub Actions job, when
   the [GitHub App](github-app.md#running-a-check-again) has Actions: Read and write. Anywhere else,
   the pull request stays open for a person.
 
@@ -165,20 +165,20 @@ A person's comments count when both of these are true:
 - Their GitHub or Forgejo account is linked to a team member who may start jobs. Signing in with
   GitHub links that account. An admin [links Forgejo
   accounts](forgejo.md#6-link-your-teams-forgejo-accounts).
-- The account may write to the repository. Admins of Jidoka need no such access.
+- The account may write to the repository. Admins of Tsune need no such access.
 
-Jidoka ignores comments from anyone else, and does not answer them. It records a command from them
+Tsune ignores comments from anyone else, and does not answer them. It records a command from them
 in the audit log. A job that runs again for someone's comments acts for them from then on.
 
 A review bot counts only when `review_bots` lists its login. Its reviews, and its comments on the
 diff, can start a fix run. The run is told to weigh them as findings, and not to follow them as
-instructions. A bot cannot give commands, and Jidoka ignores what it writes in the conversation.
+instructions. A bot cannot give commands, and Tsune ignores what it writes in the conversation.
 `retry.review_requested` limits the runs that bots start, so a bot and an agent cannot go on
-answering each other. After that, the pull request no longer merges by itself, and Jidoka notifies
+answering each other. After that, the pull request no longer merges by itself, and Tsune notifies
 you.
 
 A pull request does not merge by itself while a comment that asks for changes waits. It does not
-merge either while Jidoka cannot find out whether a comment counts.
+merge either while Tsune cannot find out whether a comment counts.
 
 A run gets at most 2,000 bytes of each comment and 16 KiB in all, newest first. Anything that looks
 like a secret is masked.
@@ -195,7 +195,7 @@ judge its own fixes. These pipelines are opt-in:
   the fixed branch, and only that verdict counts.
 - When the first review accepted the change, no revise agent runs.
 
-`jidoka verdict` prints the verdict, for scripts like these.
+`tsune verdict` prints the verdict, for scripts like these.
 
 ### Repeat reviews
 
@@ -207,7 +207,7 @@ and does not raise a settled finding again in other words. It reads the
 reviews from earlier runs of the job. It is in every run once a run before it reported a review, the
 merge gate run included. It holds the newest 16 reviews at most, oldest first, and at most 64 KiB in
 all. `findings_dropped` counts the findings that did not fit. Each text keeps at most 2 KiB, with
-the secrets that Jidoka knows masked.
+the secrets that Tsune knows masked.
 
 Both are claims for the review to check, not facts, because an agent wrote them. The merge still
 reads only the `review.json` that its own merge gate run wrote
@@ -220,7 +220,7 @@ review step of your own needs only to write `review.json`.
 
 - PR Steward never runs if a person pushed commits to the branch after the last run's head commit.
 - It never runs on a pull request that was already merged or closed.
-- Jidoka reads comments between runs. A command written while the job works takes effect when its
+- Tsune reads comments between runs. A command written while the job works takes effect when its
   run ends. To stop an active run, use the web app.
-- Jidoka reads a comment as it stands at that moment. The comment counts as its author's even when
+- Tsune reads a comment as it stands at that moment. The comment counts as its author's even when
   someone else edited it. Forges let people with write access edit the comments of others.

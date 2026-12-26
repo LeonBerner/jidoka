@@ -1,0 +1,56 @@
+[Unit]
+Description=Tsune runner
+After=network-online.target tsune-control-plane.service
+Wants=network-online.target
+StartLimitIntervalSec=60s
+StartLimitBurst=5
+
+[Service]
+Type=simple
+# A user of its own: an agent this runner starts cannot read the control
+# plane's database, environment or keys.
+User=tsune-runner
+Group=tsune-runner
+Environment=HOME=/home/tsune-runner
+# setup-vm.sh installs the agents as root under /opt/tsune-agents, so no
+# step can replace what a later run starts.
+Environment=PATH=/opt/tsune-agents/.local/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=/home/tsune-runner
+EnvironmentFile=/etc/tsune/runner.env
+ExecStart=/usr/local/bin/tsune runner start
+Restart=always
+RestartSec=5s
+# systemd sends SIGTERM to the runner alone, and the runner stops each step
+# and all that the step started. A SIGTERM to the whole cgroup would also stop
+# the steps before their stop grace. The SIGKILL after TimeoutStopSec still
+# reaches every process in the cgroup.
+KillMode=mixed
+TimeoutStopSec=90s
+
+# Steps write only the runner's home and see no other home. Agents run
+# node and their own sandboxes, and the runner puts each step in a
+# bubblewrap sandbox, so this unit leaves JIT memory, system calls and
+# namespaces alone. bwrap mounts a fresh /proc for each step, which
+# ProtectKernelTunables, ProtectKernelLogs and ProtectHostname each prevent,
+# since they cover parts of the runner's /proc. Without capabilities the
+# runner cannot change the hostname anyway, and each step gets its own.
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindPaths=/home/tsune-runner
+ReadWritePaths=/home/tsune-runner
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target

@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 var ErrNoPerson = errors.New("no such team member")
@@ -21,7 +21,7 @@ var ErrNoPerson = errors.New("no such team member")
 type Person struct {
 	ID   string
 	Name string
-	// Admin says they are an admin of Jidoka, whom no forge is asked about.
+	// Admin says they are an admin of Tsune, whom no forge is asked about.
 	Admin bool
 	// MayStartJobs says their role lets them start jobs, and that they are not
 	// turned off.
@@ -39,13 +39,13 @@ type Request struct {
 	Repo    string
 	// Reads asks only whether they may read Repo, not write to it.
 	Reads bool
-	// Action is what Jidoka would do, as it reads after "Jidoka will not", such
+	// Action is what Tsune would do, as it reads after "Tsune will not", such
 	// as "start a job".
 	Action string
 	Target string
 	// Repeats gives the audit log one refusal an hour, not each one.
 	Repeats bool
-	// Quiet says nobody asked Jidoka for anything yet, only whether they could, so
+	// Quiet says nobody asked Tsune for anything yet, only whether they could, so
 	// a refusal stays out of the audit log.
 	Quiet bool
 }
@@ -60,9 +60,9 @@ type Refusal struct {
 
 func (r *Refusal) Error() string {
 	if r.Reads {
-		return fmt.Sprintf("Jidoka will not %s that reads %s: %s", r.Action, r.Repo, r.Reason)
+		return fmt.Sprintf("Tsune will not %s that reads %s: %s", r.Action, r.Repo, r.Reason)
 	}
-	return fmt.Sprintf("Jidoka will not %s in %s: %s", r.Action, r.Repo, r.Reason)
+	return fmt.Sprintf("Tsune will not %s in %s: %s", r.Action, r.Repo, r.Reason)
 }
 
 func (r *Refusal) Unwrap() error { return r.err }
@@ -125,10 +125,10 @@ func (c *Checker) Sender(ctx context.Context, host, accountID string, app bool, 
 	}
 	person, err := c.People.Holder(ctx, host, accountID)
 	if errors.Is(err, ErrNoPerson) {
-		return "", c.refuse(ctx, request, &Refusal{Who: who, Reason: who + " is linked to no member of Jidoka's team"})
+		return "", c.refuse(ctx, request, &Refusal{Who: who, Reason: who + " is linked to no member of Tsune's team"})
 	}
 	if err != nil {
-		return "", c.refuse(ctx, request, unanswered(who, "Jidoka could not look up "+who, err))
+		return "", c.refuse(ctx, request, unanswered(who, "Tsune could not look up "+who, err))
 	}
 	return jobs.ActsForUser(person.ID), nil
 }
@@ -206,13 +206,13 @@ func (c *Checker) judge(ctx context.Context, request Request) *Refusal {
 	}
 	person, err := c.People.Person(ctx, id)
 	if errors.Is(err, ErrNoPerson) {
-		return &Refusal{Who: id, Reason: "the person it acts for is no longer a member of Jidoka's team"}
+		return &Refusal{Who: id, Reason: "the person it acts for is no longer a member of Tsune's team"}
 	}
 	if err != nil {
-		return unanswered(id, "Jidoka could not look up the person it acts for", err)
+		return unanswered(id, "Tsune could not look up the person it acts for", err)
 	}
 	if !person.MayStartJobs {
-		return &Refusal{Who: person.Name, Reason: person.Name + " may not start jobs in Jidoka"}
+		return &Refusal{Who: person.Name, Reason: person.Name + " may not start jobs in Tsune"}
 	}
 	if person.Admin {
 		return nil
@@ -227,7 +227,7 @@ func (c *Checker) judgeAccount(ctx context.Context, person Person, repo string, 
 	}
 	host, ref, err := c.Forges().Resolve(repo)
 	if err != nil {
-		return &Refusal{Who: person.Name, Reason: "Jidoka cannot ask the forge: " + err.Error(), err: err}
+		return &Refusal{Who: person.Name, Reason: "Tsune cannot ask the forge: " + err.Error(), err: err}
 	}
 	account, ok := person.Accounts[ref.Host]
 	if !ok || account.ID == "" {

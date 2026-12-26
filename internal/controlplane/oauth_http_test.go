@@ -11,15 +11,15 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 )
 
 const (
-	publicURL     = "https://jidoka.example.com"
-	secureOAuth   = "__Host-jidoka_oauth"
+	publicURL     = "https://tsune.example.com"
+	secureOAuth   = "__Host-tsune_oauth"
 	refusedInvite = "/#/sign-in?error=not_invited"
 )
 
@@ -88,14 +88,14 @@ func signedInWithGitHub(t *testing.T, p *planetest.Plane, github *planetest.GitH
 	return p.WithSession(session)
 }
 
-func me(t *testing.T, by *planetest.Client) (*jidokav1.GetMeResponse, error) {
+func me(t *testing.T, by *planetest.Client) (*tsunev1.GetMeResponse, error) {
 	t.Helper()
-	return planetest.Call(t, by.Identity.GetMe, &jidokav1.GetMeRequest{})
+	return planetest.Call(t, by.Identity.GetMe, &tsunev1.GetMeRequest{})
 }
 
-func prepareInvite(t *testing.T, p *planetest.Plane, secret string) (*jidokav1.PrepareInviteResponse, *http.Cookie) {
+func prepareInvite(t *testing.T, p *planetest.Plane, secret string) (*tsunev1.PrepareInviteResponse, *http.Cookie) {
 	t.Helper()
-	response, err := p.Anyone().Identity.PrepareInvite(t.Context(), connect.NewRequest(&jidokav1.PrepareInviteRequest{Token: secret}))
+	response, err := p.Anyone().Identity.PrepareInvite(t.Context(), connect.NewRequest(&tsunev1.PrepareInviteRequest{Token: secret}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func secretOf(t *testing.T, inviteURL string) string {
 func TestAnInviteNeedsItsLinkAndTheAccountItNamed(t *testing.T) {
 	p, github := startWithGitHubSignIn(t, "")
 	github.AddAccount(42, "alice")
-	created := planetest.Must(t, p.Operator.Team.CreateInvite, &jidokav1.CreateInviteRequest{Role: jidokav1.UserRole_USER_ROLE_MEMBER, GithubLogin: "alice"})
+	created := planetest.Must(t, p.Operator.Team.CreateInvite, &tsunev1.CreateInviteRequest{Role: tsunev1.UserRole_USER_ROLE_MEMBER, GithubLogin: "alice"})
 	prepared := func() *http.Cookie {
 		_, cookie := prepareInvite(t, p, secretOf(t, created.InviteUrl))
 		return cookie
@@ -146,7 +146,7 @@ func TestFailClosedPublicStartupValidation(t *testing.T) {
 			settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = publicURL, true
 		}, ""},
 		{"a public http:// address", func(settings *config.Config) {
-			settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = "http://jidoka.example.com", true
+			settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = "http://tsune.example.com", true
 		}, "https://"},
 		{"GitHub sign-in with no address", func(settings *config.Config) { settings.Auth.GitHub.Enabled = true }, "public_url"},
 		{"GitHub sign-in with no credentials", func(settings *config.Config) {
@@ -164,8 +164,8 @@ func TestFailClosedPublicStartupValidation(t *testing.T) {
 
 func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 	p, github := startWithGitHubSignIn(t, "github-id:101")
-	status, err := p.Anyone().Identity.GetAuthStatus(t.Context(), connect.NewRequest(&jidokav1.GetAuthStatusRequest{}))
-	if err != nil || status.Msg.Authenticated || !slices.Equal(status.Msg.Methods, []jidokav1.AuthMethod{jidokav1.AuthMethod_AUTH_METHOD_GITHUB}) || status.Header().Get("Cache-Control") != "no-store" {
+	status, err := p.Anyone().Identity.GetAuthStatus(t.Context(), connect.NewRequest(&tsunev1.GetAuthStatusRequest{}))
+	if err != nil || status.Msg.Authenticated || !slices.Equal(status.Msg.Methods, []tsunev1.AuthMethod{tsunev1.AuthMethod_AUTH_METHOD_GITHUB}) || status.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("GetAuthStatus = %v, err = %v", status, err)
 	}
 
@@ -184,7 +184,7 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 
 	admin := p.WithSession(first)
 	her, err := me(t, admin)
-	if err != nil || her.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_GITHUB || her.Role != jidokav1.UserRole_USER_ROLE_ADMIN || her.Version != planetest.Version ||
+	if err != nil || her.AuthMethod != tsunev1.AuthMethod_AUTH_METHOD_GITHUB || her.Role != tsunev1.UserRole_USER_ROLE_ADMIN || her.Version != planetest.Version ||
 		her.GetUser().GetGithubLogin() != "OctoCat" || her.GetUser().GetEmail() != "octo@example.com" || her.GetTokenName() != "" {
 		t.Fatalf("GetMe = %v, err = %v", her, err)
 	}
@@ -213,10 +213,10 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 		t.Fatalf("missing denied audit log: %s", p.Log)
 	}
 
-	invited := planetest.Must(t, p.Operator.Team.CreateInvite, &jidokav1.CreateInviteRequest{Role: jidokav1.UserRole_USER_ROLE_MEMBER, Email: "alice@team.example"})
+	invited := planetest.Must(t, p.Operator.Team.CreateInvite, &tsunev1.CreateInviteRequest{Role: tsunev1.UserRole_USER_ROLE_MEMBER, Email: "alice@team.example"})
 	secret := secretOf(t, invited.InviteUrl)
 	prepared, cookie := prepareInvite(t, p, secret)
-	if prepared.Role != jidokav1.UserRole_USER_ROLE_MEMBER || prepared.TargetHint != "alice@team.example" || prepared.StartUrl != "/auth/github/start" {
+	if prepared.Role != tsunev1.UserRole_USER_ROLE_MEMBER || prepared.TargetHint != "alice@team.example" || prepared.StartUrl != "/auth/github/start" {
 		t.Fatalf("prepare invite = %v", prepared)
 	}
 	github.SignsIn(202, "bob", planetest.Email{Address: "alice@team.example"})
@@ -228,10 +228,10 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 	alice := signedInWithGitHub(t, p, github, cookie)
 
 	renamed := p.WithSession(second)
-	listed := planetest.Must(t, renamed.Identity.ListMySessions, &jidokav1.ListMySessionsRequest{})
+	listed := planetest.Must(t, renamed.Identity.ListMySessions, &tsunev1.ListMySessionsRequest{})
 	var current, other string
 	for _, session := range listed.Sessions {
-		if session.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_GITHUB || session.CreatedAt == nil {
+		if session.AuthMethod != tsunev1.AuthMethod_AUTH_METHOD_GITHUB || session.CreatedAt == nil {
 			t.Fatalf("session = %v", session)
 		}
 		if session.Current {
@@ -244,7 +244,7 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 		t.Fatalf("want one current and one other session: %v", listed)
 	}
 	end := func(by *planetest.Client, id string) (*http.Cookie, error) {
-		response, err := by.Identity.RevokeMySession(t.Context(), connect.NewRequest(&jidokav1.RevokeMySessionRequest{Id: id}))
+		response, err := by.Identity.RevokeMySession(t.Context(), connect.NewRequest(&tsunev1.RevokeMySessionRequest{Id: id}))
 		if err != nil {
 			return nil, err
 		}
@@ -269,22 +269,22 @@ func TestGitHubOAuthBootstrapInvitesRenameAndSecurity(t *testing.T) {
 
 func TestMySessionsAreOnlyForBrowserSessions(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	if _, err := planetest.Call(t, p.Operator.Identity.ListMySessions, &jidokav1.ListMySessionsRequest{}); planetest.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := planetest.Call(t, p.Operator.Identity.ListMySessions, &tsunev1.ListMySessionsRequest{}); planetest.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("ListMySessions with a bearer token = %v", err)
 	}
-	if _, err := planetest.Call(t, p.Operator.Identity.RevokeMySession, &jidokav1.RevokeMySessionRequest{Id: "x"}); planetest.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := planetest.Call(t, p.Operator.Identity.RevokeMySession, &tsunev1.RevokeMySessionRequest{Id: "x"}); planetest.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("RevokeMySession with a bearer token = %v", err)
 	}
 
 	first := p.SignIn(t, p.Operator.Token)
 	p.SignIn(t, p.Operator.Token)
-	list, err := first.Identity.ListMySessions(t.Context(), connect.NewRequest(&jidokav1.ListMySessionsRequest{}))
+	list, err := first.Identity.ListMySessions(t.Context(), connect.NewRequest(&tsunev1.ListMySessionsRequest{}))
 	if err != nil || len(list.Msg.Sessions) != 2 || list.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("sessions = %v, err = %v", list, err)
 	}
 	current := 0
 	for _, session := range list.Msg.Sessions {
-		if session.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_TOKEN {
+		if session.AuthMethod != tsunev1.AuthMethod_AUTH_METHOD_TOKEN {
 			t.Fatalf("session = %v", session)
 		}
 		if session.Current {

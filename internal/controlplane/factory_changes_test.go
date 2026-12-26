@@ -11,20 +11,20 @@ import (
 	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/proto"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 )
 
-func (r *reloadable) onDisk(t *testing.T) *jidokav1.GetFactoryChangesResponse {
+func (r *reloadable) onDisk(t *testing.T) *tsunev1.GetFactoryChangesResponse {
 	t.Helper()
-	return planetest.Must(t, r.Operator.Pipelines.GetFactoryChanges, &jidokav1.GetFactoryChangesRequest{})
+	return planetest.Must(t, r.Operator.Pipelines.GetFactoryChanges, &tsunev1.GetFactoryChangesRequest{})
 }
 
 func TestGetFactoryChangesIsEmptyWhileTheDirectoryMatchesTheLiveFactory(t *testing.T) {
 	r := startReloadable(t, planetest.Options{})
-	if changes := r.onDisk(t); !proto.Equal(changes, &jidokav1.GetFactoryChangesResponse{}) {
+	if changes := r.onDisk(t); !proto.Equal(changes, &tsunev1.GetFactoryChangesResponse{}) {
 		t.Fatalf("changes before any edit = %v", changes)
 	}
 	r.files.write(t, "prompts/rules.md", "New rules v2.\n")
@@ -32,7 +32,7 @@ func TestGetFactoryChangesIsEmptyWhileTheDirectoryMatchesTheLiveFactory(t *testi
 		t.Fatalf("changes after an edit = %v", changes)
 	}
 	r.reload(t)
-	if changes := r.onDisk(t); !proto.Equal(changes, &jidokav1.GetFactoryChangesResponse{}) {
+	if changes := r.onDisk(t); !proto.Equal(changes, &tsunev1.GetFactoryChangesResponse{}) {
 		t.Fatalf("changes after a reload = %v", changes)
 	}
 }
@@ -44,24 +44,24 @@ func TestGetFactoryChangesNamesEachFileWithItsDiffAndThePipelinesItTouches(t *te
 	completion := planetest.Succeeded("Done.")
 	completion.Change = &runnerv1.Change{BaseSHA: strings.Repeat("f", 40), Files: 1, Additions: 1}
 	runner.Complete(t, runner.Next(t).RunID, completion)
-	r.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_DONE)
+	r.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_DONE)
 
 	r.files.write(t, "agents/review.md", "---\nharness: claude\n---\nReview v1.\n")
 	r.files.write(t, "pipelines/default.yaml", "description: Default v2.\nsteps:\n  - name: work\n    run: echo new-step\n")
 	r.files.remove(t, "scripts/check.sh")
 	changes := r.onDisk(t)
-	want := []*jidokav1.FactoryFileChange{
-		{Path: "agents/review.md", Kind: jidokav1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_ADDED, Diff: "--- live/agents/review.md\n+++ candidate/agents/review.md\n@@ -0,0 +1,4 @@\n+---\n+harness: claude\n+---\n+Review v1.\n"},
-		{Path: "pipelines/default.yaml", Kind: jidokav1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_CHANGED, Diff: "--- live/pipelines/default.yaml\n+++ candidate/pipelines/default.yaml\n@@ -1,4 +1,4 @@\n-description: Default v1.\n+description: Default v2.\n steps:\n   - name: work\n-    run: echo old-step\n+    run: echo new-step\n"},
-		{Path: "scripts/check.sh", Kind: jidokav1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_REMOVED, Diff: "--- live/scripts/check.sh\n+++ candidate/scripts/check.sh\n@@ -1,2 +0,0 @@\n-#!/bin/sh\n-echo check-v1\n"},
+	want := []*tsunev1.FactoryFileChange{
+		{Path: "agents/review.md", Kind: tsunev1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_ADDED, Diff: "--- live/agents/review.md\n+++ candidate/agents/review.md\n@@ -0,0 +1,4 @@\n+---\n+harness: claude\n+---\n+Review v1.\n"},
+		{Path: "pipelines/default.yaml", Kind: tsunev1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_CHANGED, Diff: "--- live/pipelines/default.yaml\n+++ candidate/pipelines/default.yaml\n@@ -1,4 +1,4 @@\n-description: Default v1.\n+description: Default v2.\n steps:\n   - name: work\n-    run: echo old-step\n+    run: echo new-step\n"},
+		{Path: "scripts/check.sh", Kind: tsunev1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_REMOVED, Diff: "--- live/scripts/check.sh\n+++ candidate/scripts/check.sh\n@@ -1,2 +0,0 @@\n-#!/bin/sh\n-echo check-v1\n"},
 	}
-	if !slices.EqualFunc(changes.Files, want, func(a, b *jidokav1.FactoryFileChange) bool { return proto.Equal(a, b) }) {
+	if !slices.EqualFunc(changes.Files, want, func(a, b *tsunev1.FactoryFileChange) bool { return proto.Equal(a, b) }) {
 		t.Fatalf("changes = %s, want %v", prototext.Format(changes), want)
 	}
 	if !slices.Equal(changes.Pipelines, []string{"default"}) || changes.Candidate == "" || changes.Problem != "" || changes.RestartToApply {
 		t.Fatalf("changes = %v, want the default pipeline touched and the candidate named", changes)
 	}
-	started, err := startEval(t, r.Plane, &jidokav1.StartEvalRequest{CandidateOnDisk: true, JobIds: []string{job.Id}, Trials: 1})
+	started, err := startEval(t, r.Plane, &tsunev1.StartEvalRequest{CandidateOnDisk: true, JobIds: []string{job.Id}, Trials: 1})
 	if err != nil || started.Eval != changes.Candidate {
 		t.Fatalf("an eval of the files on disk = %v, %v, want it to name the candidate %s", started, err, changes.Candidate)
 	}
@@ -112,7 +112,7 @@ func TestASplitControlPlaneSaysToRestartInsteadOfReloading(t *testing.T) {
 	r := startReloadable(t, planetest.Options{})
 	r.files.write(t, "prompts/rules.md", "New rules v2.\n")
 	split := &reloadable{Plane: r.As(t, controlplane.RoleAPI), files: r.files}
-	if _, err := planetest.Call(t, split.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{}); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "restart") {
+	if _, err := planetest.Call(t, split.Operator.Pipelines.Reload, &tsunev1.ReloadRequest{}); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "restart") {
 		t.Fatalf("reload on an api process = %v, want FAILED_PRECONDITION saying to restart", err)
 	}
 	if changes := split.onDisk(t); !changes.RestartToApply || len(changes.Files) != 1 {

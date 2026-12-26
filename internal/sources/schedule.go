@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const (
@@ -112,7 +112,7 @@ func (s *Schedule) Run(ctx context.Context) {
 	defer ticker.Stop()
 	for {
 		if err := s.Poll(ctx); err != nil && ctx.Err() == nil {
-			fmt.Fprintf(s.Log, "jidoka: schedule: %v\n", err)
+			fmt.Fprintf(s.Log, "tsune: schedule: %v\n", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -125,7 +125,7 @@ func (s *Schedule) Run(ctx context.Context) {
 func source(automation factory.Automation) string { return "schedule:" + automation.Name }
 
 // base is the time after which the next occurrence falls: the newest job's
-// start, or when Jidoka first saw the file. Because a job moves it
+// start, or when Tsune first saw the file. Because a job moves it
 // forward, missed occurrences collapse into one.
 func (s *Schedule) base(ctx context.Context, automation factory.Automation) (time.Time, bool, error) {
 	latest, err := s.Store.LatestJobBySource(ctx, source(automation))

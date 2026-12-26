@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 )
 
 func TestAFailureOnTheControlPlanesSideIsLoggedNotAnswered(t *testing.T) {
-	const list = "/api/jidoka.v1.JobService/ListJobs"
+	const list = "/api/tsune.v1.JobService/ListJobs"
 	p := planetest.Start(t, planetest.Options{}).Beside(t, planetest.Options{})
 	breaks := func(table string) {
 		t.Helper()

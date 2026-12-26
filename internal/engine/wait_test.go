@@ -5,14 +5,14 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func stepsRunner(labels ...string) runnerv1.Hello {
@@ -97,14 +97,14 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 			return waitingJob(t, e)
 		}, []engine.WaitReason{engine.RunnerLacks{fleet.Needs{Labels: []string{"gpu"}}}}},
 		{"no runner has its harness", func(t *testing.T, e *engine.Engine) string {
-			factoryOf(e).Pipelines["default"].Steps[1].Run = "jidoka agent implement"
+			factoryOf(e).Pipelines["default"].Steps[1].Run = "tsune agent implement"
 			hello := stepsRunner()
 			hello.Harnesses, hello.Probed = append(hello.Harnesses, "claude"), true
 			sayHello(t, e, "runner-1", hello)
 			return waitingJob(t, e)
 		}, []engine.WaitReason{engine.RunnerLacks{fleet.Needs{Harnesses: []string{"codex"}}}}},
 		{"a runner that did not look up its harnesses may have it", func(t *testing.T, e *engine.Engine) string {
-			factoryOf(e).Pipelines["default"].Steps[1].Run = "jidoka agent implement"
+			factoryOf(e).Pipelines["default"].Steps[1].Run = "tsune agent implement"
 			sayHello(t, e, "runner-1", stepsRunner())
 			return waitingJob(t, e)
 		}, nil},
@@ -119,7 +119,7 @@ func TestWaitSaysWhatHoldsAQueuedJobBack(t *testing.T) {
 		}, []engine.WaitReason{engine.RunnerLacks{fleet.Needs{Isolation: runnerv1.IsolationGVisor}}}},
 		{"a merge gate run needs only the harnesses of its own steps", func(t *testing.T, e *engine.Engine) string {
 			pipeline := mergingPipeline()
-			pipeline.Steps[1].Run = "jidoka agent implement"
+			pipeline.Steps[1].Run = "tsune agent implement"
 			factoryOf(e).Pipelines["default"] = pipeline
 			judgedPull(e)
 			job := newJob(t, e, record.NewJob{Source: "judged"})

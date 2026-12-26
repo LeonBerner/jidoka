@@ -10,12 +10,12 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func gated() factory.Pipeline {
@@ -49,7 +49,7 @@ func pausedAtTheSpec(details string) runnerv1.Completion {
 	}
 }
 
-func waitsAtTheSpec(t *testing.T, p *planetest.Plane, runner *planetest.Runner, request *jidokav1.CreateJobRequest, details string) string {
+func waitsAtTheSpec(t *testing.T, p *planetest.Plane, runner *planetest.Runner, request *tsunev1.CreateJobRequest, details string) string {
 	t.Helper()
 	job := p.StartJob(t, request)
 	run := runner.Next(t)
@@ -57,7 +57,7 @@ func waitsAtTheSpec(t *testing.T, p *planetest.Plane, runner *planetest.Runner, 
 		t.Fatalf("run = %+v, want one of job %s", run, job.Id)
 	}
 	runner.Complete(t, run.RunID, pausedAtTheSpec(details))
-	return p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_WAITING).Job.Id
+	return p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_WAITING).Job.Id
 }
 
 func audited(p *planetest.Plane, action, target, actor string) bool {
@@ -69,11 +69,11 @@ func audited(p *planetest.Plane, action, target, actor string) bool {
 func TestGateApproveAndDeny(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(gated())})
 	runner, jobs := p.NewRunner(t, "runner-1"), p.Operator.Jobs
-	approve := func(id, reason string) (*jidokav1.ApproveGateResponse, error) {
-		return planetest.Call(t, jobs.ApproveGate, &jidokav1.ApproveGateRequest{JobId: id, Reason: reason})
+	approve := func(id, reason string) (*tsunev1.ApproveGateResponse, error) {
+		return planetest.Call(t, jobs.ApproveGate, &tsunev1.ApproveGateRequest{JobId: id, Reason: reason})
 	}
-	deny := func(id, reason string) (*jidokav1.DenyGateResponse, error) {
-		return planetest.Call(t, jobs.DenyGate, &jidokav1.DenyGateRequest{JobId: id, Reason: reason})
+	deny := func(id, reason string) (*tsunev1.DenyGateResponse, error) {
+		return planetest.Call(t, jobs.DenyGate, &tsunev1.DenyGateRequest{JobId: id, Reason: reason})
 	}
 
 	plain := p.StartJob(t, planetest.NewJob("plain-job"))
@@ -103,10 +103,10 @@ func TestGateApproveAndDeny(t *testing.T) {
 	}
 
 	foundWaiting := false
-	for _, item := range planetest.Must(t, jobs.ListJobs, &jidokav1.ListJobsRequest{}).Jobs {
+	for _, item := range planetest.Must(t, jobs.ListJobs, &tsunev1.ListJobsRequest{}).Jobs {
 		if item.Id == waiting1 {
 			foundWaiting = true
-			if item.State != jidokav1.JobState_JOB_STATE_WAITING || item.Gate.GetStep() != "approve-spec" || item.Gate.GetMessage() != "Build this spec?" {
+			if item.State != tsunev1.JobState_JOB_STATE_WAITING || item.Gate.GetStep() != "approve-spec" || item.Gate.GetMessage() != "Build this spec?" {
 				t.Fatalf("list job waiting item = %v", item)
 			}
 		}
@@ -117,11 +117,11 @@ func TestGateApproveAndDeny(t *testing.T) {
 	if !foundWaiting {
 		t.Fatalf("waiting job %s not found in ListJobs", waiting1)
 	}
-	if list := planetest.Must(t, jobs.ListJobs, &jidokav1.ListJobsRequest{States: []jidokav1.JobState{jidokav1.JobState_JOB_STATE_WAITING}}); len(list.Jobs) != 1 || list.Jobs[0].Id != waiting1 || list.Counts.Waiting != 1 || list.Counts.NeedsPerson != 1 {
+	if list := planetest.Must(t, jobs.ListJobs, &tsunev1.ListJobsRequest{States: []tsunev1.JobState{tsunev1.JobState_JOB_STATE_WAITING}}); len(list.Jobs) != 1 || list.Jobs[0].Id != waiting1 || list.Counts.Waiting != 1 || list.Counts.NeedsPerson != 1 {
 		t.Fatalf("waiting list = %v", list)
 	}
 
-	if answer := p.Operator.Post(t, "/api/jidoka.v1.JobService/ApproveGate", []byte("{bad")); answer.Status != http.StatusBadRequest {
+	if answer := p.Operator.Post(t, "/api/tsune.v1.JobService/ApproveGate", []byte("{bad")); answer.Status != http.StatusBadRequest {
 		t.Fatalf("malformed json = %d: %s, want 400", answer.Status, answer.Body)
 	}
 
@@ -130,7 +130,7 @@ func TestGateApproveAndDeny(t *testing.T) {
 		t.Fatalf("approve: %v", err)
 	}
 	decided := approved.Job.GetGate()
-	if approved.Job.State != jidokav1.JobState_JOB_STATE_QUEUED || decided.GetDecision() != jidokav1.GateDecision_GATE_DECISION_APPROVED || decided.DecidedBy != planetest.OperatorName || decided.DecidedAt == nil {
+	if approved.Job.State != tsunev1.JobState_JOB_STATE_QUEUED || decided.GetDecision() != tsunev1.GateDecision_GATE_DECISION_APPROVED || decided.DecidedBy != planetest.OperatorName || decided.DecidedAt == nil {
 		t.Fatalf("approved job = %v", approved.Job)
 	}
 	if !utf8.ValidString(decided.Reason) || decided.Reason != strings.Repeat("a", 1023) {
@@ -139,7 +139,7 @@ func TestGateApproveAndDeny(t *testing.T) {
 	if decided.Step != "" || decided.Message != "" || decided.Details != "" || decided.WaitingSince != nil {
 		t.Fatalf("expected active wait fields cleared after approve: %v", decided)
 	}
-	if page := p.Job(t, waiting1).Job; page.State != jidokav1.JobState_JOB_STATE_QUEUED || page.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_APPROVED || page.Gate.GetDecidedBy() != planetest.OperatorName || page.Gate.GetDecidedAt() == nil {
+	if page := p.Job(t, waiting1).Job; page.State != tsunev1.JobState_JOB_STATE_QUEUED || page.Gate.GetDecision() != tsunev1.GateDecision_GATE_DECISION_APPROVED || page.Gate.GetDecidedBy() != planetest.OperatorName || page.Gate.GetDecidedAt() == nil {
 		t.Fatalf("approved job view = %v", page)
 	}
 
@@ -151,7 +151,7 @@ func TestGateApproveAndDeny(t *testing.T) {
 	}
 
 	waiting2 := waitsAtTheSpec(t, p, runner, planetest.NewJob("gate-job-2"), "spec 2")
-	if approved, err := approve(waiting2, ""); err != nil || approved.Job.State != jidokav1.JobState_JOB_STATE_QUEUED || approved.Job.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_APPROVED || approved.Job.Gate.GetReason() != "" {
+	if approved, err := approve(waiting2, ""); err != nil || approved.Job.State != tsunev1.JobState_JOB_STATE_QUEUED || approved.Job.Gate.GetDecision() != tsunev1.GateDecision_GATE_DECISION_APPROVED || approved.Job.Gate.GetReason() != "" {
 		t.Fatalf("approve with no reason = %v, %v", approved, err)
 	}
 	if resumed := runner.Next(t); resumed.JobID != waiting2 {
@@ -159,14 +159,14 @@ func TestGateApproveAndDeny(t *testing.T) {
 	}
 
 	waiting3 := waitsAtTheSpec(t, p, runner, planetest.NewJob("gate-job-3"), "spec 3")
-	if denied, err := deny(waiting3, "  needs rework  "); err != nil || denied.Job.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied.Job.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || denied.Job.Gate.GetDecidedBy() != planetest.OperatorName || denied.Job.Gate.GetReason() != "needs rework" {
+	if denied, err := deny(waiting3, "  needs rework  "); err != nil || denied.Job.State != tsunev1.JobState_JOB_STATE_CANCELLED || denied.Job.Gate.GetDecision() != tsunev1.GateDecision_GATE_DECISION_DENIED || denied.Job.Gate.GetDecidedBy() != planetest.OperatorName || denied.Job.Gate.GetReason() != "needs rework" {
 		t.Fatalf("denied = %v, %v", denied, err)
 	}
 	waiting4 := waitsAtTheSpec(t, p, runner, planetest.NewJob("gate-job-4"), "spec 4")
-	if denied, err := deny(waiting4, ""); err != nil || denied.Job.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied.Job.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || denied.Job.Gate.GetReason() != "" {
+	if denied, err := deny(waiting4, ""); err != nil || denied.Job.State != tsunev1.JobState_JOB_STATE_CANCELLED || denied.Job.Gate.GetDecision() != tsunev1.GateDecision_GATE_DECISION_DENIED || denied.Job.Gate.GetReason() != "" {
 		t.Fatalf("deny with no reason = %v, %v", denied, err)
 	}
-	if page := p.Job(t, waiting3).Job; page.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_DENIED || page.Gate.GetReason() != "needs rework" {
+	if page := p.Job(t, waiting3).Job; page.Gate.GetDecision() != tsunev1.GateDecision_GATE_DECISION_DENIED || page.Gate.GetReason() != "needs rework" {
 		t.Fatalf("denied detail = %v", page)
 	}
 
@@ -194,7 +194,7 @@ func TestAGateDecisionIsAuditedAsWhoeverMadeIt(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			job := waitsAtTheSpec(t, p, runner, planetest.NewJob(test.name), "spec")
-			answer := test.by.Post(t, "/api/jidoka.v1.JobService/"+test.procedure, map[string]string{"jobId": job, "reason": "ok"})
+			answer := test.by.Post(t, "/api/tsune.v1.JobService/"+test.procedure, map[string]string{"jobId": job, "reason": "ok"})
 			if answer.Status != http.StatusOK {
 				t.Fatalf("answer = %d: %s, want 200", answer.Status, answer.Body)
 			}
@@ -223,14 +223,14 @@ func TestGateApproveAfterReloadChanges(t *testing.T) {
 	}
 	reload := func() {
 		t.Helper()
-		planetest.Must(t, p.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{})
+		planetest.Must(t, p.Operator.Pipelines.Reload, &tsunev1.ReloadRequest{})
 	}
 	refusesToApprove := func(id, says string) {
 		t.Helper()
-		if _, err := planetest.Call(t, jobs.ApproveGate, &jidokav1.ApproveGateRequest{JobId: id}); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), says) {
+		if _, err := planetest.Call(t, jobs.ApproveGate, &tsunev1.ApproveGateRequest{JobId: id}); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), says) {
 			t.Fatalf("approve = %v, want FAILED_PRECONDITION with %q", err, says)
 		}
-		if state := p.Job(t, id).Job.State; state != jidokav1.JobState_JOB_STATE_WAITING {
+		if state := p.Job(t, id).Job.State; state != tsunev1.JobState_JOB_STATE_WAITING {
 			t.Fatalf("job = %s after a refused approval, want it to wait still", state)
 		}
 		if audited(p, "gate.approved", id, planetest.OperatorName) {
@@ -241,7 +241,7 @@ func TestGateApproveAfterReloadChanges(t *testing.T) {
 
 	files.write(t, "pipelines/feature.yaml", "description: Feature with updated next step\n"+checkoutAndSpec+gate+"  - name: build\n    run: true\n")
 	reload()
-	planetest.Must(t, jobs.ApproveGate, &jidokav1.ApproveGateRequest{JobId: updated, Reason: "go"})
+	planetest.Must(t, jobs.ApproveGate, &tsunev1.ApproveGateRequest{JobId: updated, Reason: "go"})
 	if resumed := runner.Next(t); resumed.JobID != updated || resumed.ResumeFromStep != "build" {
 		t.Fatalf("run = %+v, want job %s to go on from build", resumed, updated)
 	}
@@ -249,7 +249,7 @@ func TestGateApproveAfterReloadChanges(t *testing.T) {
 	files.write(t, "pipelines/feature.yaml", "description: Feature without gate\nsteps:\n  - name: checkout\n    run: true\n  - name: build\n    run: true\n")
 	reload()
 	refusesToApprove(noStep, "approve-spec")
-	planetest.Must(t, jobs.DenyGate, &jidokav1.DenyGateRequest{JobId: noStep})
+	planetest.Must(t, jobs.DenyGate, &tsunev1.DenyGateRequest{JobId: noStep})
 
 	files.remove(t, "pipelines/feature.yaml")
 	reload()
@@ -263,7 +263,7 @@ func TestListPipelinesIncludesGateOnStep(t *testing.T) {
 		runnerv1.Step{Name: "deploy-prod", Run: "deploy.sh prod"},
 	)
 	p := planetest.Start(t, planetest.Options{Factory: loaded})
-	pipelines := planetest.Must(t, p.Operator.Pipelines.ListPipelines, &jidokav1.ListPipelinesRequest{}).Pipelines
+	pipelines := planetest.Must(t, p.Operator.Pipelines.ListPipelines, &tsunev1.ListPipelinesRequest{}).Pipelines
 	if len(pipelines) != 1 || len(pipelines[0].Steps) != 3 {
 		t.Fatalf("pipelines = %v", pipelines)
 	}

@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/orchestrator"
 )
 
 type WritableJobs interface {
@@ -40,7 +40,7 @@ type PersonMerge struct {
 }
 
 // The forge must let actsFor write to the repository and say that the pull
-// request meets the base branch's rules. Jidoka's own account can bypass a rule,
+// request meets the base branch's rules. Tsune's own account can bypass a rule,
 // and the person who merges cannot. An approval by whoever started the job does
 // not count, since they had the change made.
 // The job's workflow sees the merge and ends the job. It keeps nothing between
@@ -84,7 +84,7 @@ func (m PersonMerge) Merge(ctx context.Context, id, by string, actsFor jobs.Acts
 	user, _ := actsFor.User()
 	credit, err := m.People.Credit(ctx, actsFor, job.Repo)
 	if err != nil {
-		fmt.Fprintf(m.Log, "jidoka: job %s: its pull request will not name who merged it: %v\n", job.ID, err)
+		fmt.Fprintf(m.Log, "tsune: job %s: its pull request will not name who merged it: %v\n", job.ID, err)
 	}
 	// A person who leaves the page must not cut off the merge, its read-back
 	// or the record of who merged.
@@ -102,7 +102,7 @@ func (m PersonMerge) Merge(ctx context.Context, id, by string, actsFor jobs.Acts
 
 const mergeTimeout = 2 * time.Minute
 
-// sentMergeLanded signals Merged for the merge that a person sent from Jidoka
+// sentMergeLanded signals Merged for the merge that a person sent from Tsune
 // earlier, when the forge merged it at that head and lost its answer.
 func (m PersonMerge) sentMergeLanded(ctx context.Context, job record.Job) (record.Job, bool, error) {
 	host, repo, err := m.Forges().Resolve(job.Repo)
@@ -168,7 +168,7 @@ func (m PersonMerge) judgedHead(ctx context.Context, job record.Job) (string, er
 	case job.State != jobs.PRReady || job.PRNumber == 0:
 		return refuse("job %s has no pull request that waits for a person", job.ID)
 	case WaitsForChecks(job):
-		return refuse("pull request #%d waits for its checks, and Jidoka merges it once they pass", job.PRNumber)
+		return refuse("pull request #%d waits for its checks, and Tsune merges it once they pass", job.PRNumber)
 	case job.MergeGateDecision == "":
 		return refuse("the merge gate did not judge pull request #%d, so merge it on the forge", job.PRNumber)
 	}

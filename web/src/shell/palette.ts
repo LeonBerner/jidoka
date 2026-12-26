@@ -1,5 +1,5 @@
-import { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import { JobSort, type Job, type ListJobsRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
+import { UserRole } from "@/gen/tsune/v1/identity_pb";
+import { JobSort, type Job, type ListJobsRequestSchema } from "@/gen/tsune/v1/jobs_pb";
 import type { InboxItem } from "@/shared/inbox";
 import { jobHref, navHref, navigation, settingsHref } from "@/routes";
 import { openSettingsPages } from "@/shared/settings-pages";

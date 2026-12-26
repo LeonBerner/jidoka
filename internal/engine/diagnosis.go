@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/ship"
 )
 
 func failedCheck(job record.Job, head string) string {
@@ -40,7 +40,7 @@ func diagnose(job record.Job, cause runnerv1.CheckCause, prURL string) *jobs.Dia
 		return &jobs.Diagnosis{
 			Cause:   cause.Cause,
 			Watch:   string(body),
-			Message: fmt.Sprintf("PR Steward: check %q looks flaky: %s It runs again at the same head, with nothing pushed, unless Jidoka's limits on reruns refuse it.", fixing.Check, evidence),
+			Message: fmt.Sprintf("PR Steward: check %q looks flaky: %s It runs again at the same head, with nothing pushed, unless Tsune's limits on reruns refuse it.", fixing.Check, evidence),
 		}
 	case runnerv1.CauseFailsOnBase:
 		return leave(fmt.Sprintf("check %q fails on the base branch too, so no change to this pull request fixes it", fixing.Check))

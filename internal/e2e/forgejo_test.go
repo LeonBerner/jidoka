@@ -7,18 +7,18 @@ import (
 	"testing"
 	"time"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/fakeforgejo"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 const forgejoToken = "fixture-forgejo"
 
 func startWithForgejo(t *testing.T) (*system, *fakeforgejo.Server, *fakeforgejo.Repo) {
 	t.Helper()
-	server := fakeforgejo.New(t, forgejoToken, fakeforgejo.User{Login: "jidoka", Email: "jidoka@forgejo.test"})
+	server := fakeforgejo.New(t, forgejoToken, fakeforgejo.User{Login: "tsune", Email: "tsune@forgejo.test"})
 	app := server.AddRepo("owner", "app")
 	app.Remote = newRemote(t)
 	t.Setenv("FORGEJO_TOKEN", forgejoToken)
@@ -26,7 +26,7 @@ func startWithForgejo(t *testing.T) (*system, *fakeforgejo.Server, *fakeforgejo.
 forges:
   - host: forgejo.test
     kind: forgejo
-    handle: jidoka
+    handle: tsune
     repositories: [owner/app]
     api_url: ` + server.APIURL() + `
     token_env: FORGEJO_TOKEN
@@ -39,7 +39,7 @@ func (s *system) runOn(t *testing.T, key, repo string) string {
 	return s.createJobOn(t, repo, key, "default", "Add a thing\n\nTHE REQUEST").Id
 }
 
-func (s *system) pullRequest(t *testing.T, id string) *jidokav1.PullRequest {
+func (s *system) pullRequest(t *testing.T, id string) *tsunev1.PullRequest {
 	t.Helper()
 	return s.job(t, id).PullRequest
 }
@@ -77,11 +77,11 @@ func TestRunOnForgejoMergesItsPullRequest(t *testing.T) {
 			t.Fatalf("comments = %q", pull.Comments)
 		}
 	})
-	if author := git(t, app.Remote, "log", "-1", "--format=%ae", finished.Branch()); author != "jidoka@forgejo.test" {
+	if author := git(t, app.Remote, "log", "-1", "--format=%ae", finished.Branch()); author != "tsune@forgejo.test" {
 		t.Fatalf("pushed commit author = %s", author)
 	}
 	environment := s.read(t, "env")
-	for _, want := range []string{"JIDOKA_REPO=forgejo.test/owner/app", "JIDOKA_FORGE_KIND=forgejo", "JIDOKA_FORGE_HOST=forgejo.test", "JIDOKA_FORGE_API_URL=" + server.APIURL(), "JIDOKA_FORGE_TOKEN=jidoka-placeholder-"} {
+	for _, want := range []string{"TSUNE_REPO=forgejo.test/owner/app", "TSUNE_FORGE_KIND=forgejo", "TSUNE_FORGE_HOST=forgejo.test", "TSUNE_FORGE_API_URL=" + server.APIURL(), "TSUNE_FORGE_TOKEN=tsune-placeholder-"} {
 		if !strings.Contains(environment, want) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}
@@ -127,17 +127,17 @@ func TestEachRepositoryReachesItsOwnForge(t *testing.T) {
 }
 
 func TestLabelledForgejoIssueEndsClosedWithItsPullRequestLinked(t *testing.T) {
-	server := fakeforgejo.New(t, forgejoToken, fakeforgejo.User{Login: "jidoka", Email: "jidoka@forgejo.test"})
+	server := fakeforgejo.New(t, forgejoToken, fakeforgejo.User{Login: "tsune", Email: "tsune@forgejo.test"})
 	app := server.AddRepo("owner", "app")
 	app.Remote = newRemote(t)
-	app.Labels = []fakeforgejo.Label{{ID: 1, Name: "jidoka"}}
+	app.Labels = []fakeforgejo.Label{{ID: 1, Name: "tsune"}}
 	app.Statuses[""] = []fakeforgejo.Status{{Context: "ci / test", State: "success"}}
 	t.Setenv("FORGEJO_TOKEN", forgejoToken)
 	s := startWith(t, options{claude: claudeScript, projects: "projects:\n  owner/repo:\n    auto_merge: true\n  forgejo.test/owner/app:\n    auto_merge: true\n", config: `
 forges:
   - host: forgejo.test
     kind: forgejo
-    handle: jidoka
+    handle: tsune
     repositories: [owner/app]
     api_url: ` + server.APIURL() + `
     token_env: FORGEJO_TOKEN
@@ -153,7 +153,7 @@ forges:
 
 	issue := &fakeforgejo.Issue{Title: "Add a thing", Body: "THE REQUEST", Author: "alice"}
 	number := server.AddIssue(app, issue)
-	server.Label(issue, "alice", "jidoka", false, time.Now().UTC())
+	server.Label(issue, "alice", "tsune", false, time.Now().UTC())
 	key := "forgejo:forgejo.test/owner/app#" + strconv.Itoa(number)
 	var job record.Job
 	eventually(t, "a job for the labelled issue", func() bool {
@@ -171,7 +171,7 @@ forges:
 		done := false
 		server.Read(func() {
 			done = issue.Closed && len(issue.Comments) > 0 &&
-				strings.HasPrefix(issue.Comments[len(issue.Comments)-1].Body, "Jidoka's pull request was merged.")
+				strings.HasPrefix(issue.Comments[len(issue.Comments)-1].Body, "Tsune's pull request was merged.")
 		})
 		return done
 	})
@@ -184,11 +184,11 @@ forges:
 			comments = append(comments, comment.Body)
 		}
 	})
-	link := "Jidoka opened a pull request: https://forgejo.test/owner/app/pulls/" + strconv.Itoa(pull)
+	link := "Tsune opened a pull request: https://forgejo.test/owner/app/pulls/" + strconv.Itoa(pull)
 	if !slices.ContainsFunc(comments, func(body string) bool { return strings.HasPrefix(body, link+"\n") }) {
 		t.Fatalf("comments = %q, want %q", comments, link)
 	}
-	if last := comments[len(comments)-1]; !strings.HasPrefix(last, "Jidoka's pull request was merged. Closing this issue.") {
+	if last := comments[len(comments)-1]; !strings.HasPrefix(last, "Tsune's pull request was merged. Closing this issue.") {
 		t.Fatalf("last comment = %q", last)
 	}
 	if calls := s.github.Calls(); len(calls) != 0 {

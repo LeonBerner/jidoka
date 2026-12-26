@@ -19,38 +19,38 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 // blamePlane is a control plane with one job, whose pull request brought in the
 // commits of byJob.
 type blamePlane struct {
-	jidokav1connect.UnimplementedJobServiceHandler
+	tsunev1connect.UnimplementedJobServiceHandler
 	*httptest.Server
 	byJob []string
 	err   error
-	asked []*jidokav1.FindJobsByCommitRequest
+	asked []*tsunev1.FindJobsByCommitRequest
 }
 
-func (p *blamePlane) FindJobsByCommit(_ context.Context, request *connect.Request[jidokav1.FindJobsByCommitRequest]) (*connect.Response[jidokav1.FindJobsByCommitResponse], error) {
+func (p *blamePlane) FindJobsByCommit(_ context.Context, request *connect.Request[tsunev1.FindJobsByCommitRequest]) (*connect.Response[tsunev1.FindJobsByCommitResponse], error) {
 	p.asked = append(p.asked, request.Msg)
 	if p.err != nil {
 		return nil, p.err
 	}
-	response, cost := &jidokav1.FindJobsByCommitResponse{}, 1.5
+	response, cost := &tsunev1.FindJobsByCommitResponse{}, 1.5
 	for _, commit := range request.Msg.Commits {
-		found := &jidokav1.CommitJobs{Commit: commit}
+		found := &tsunev1.CommitJobs{Commit: commit}
 		if slices.Contains(p.byJob, commit) {
-			found.PullRequests = []*jidokav1.JobPullRequest{{JobId: "j_1", Number: 31, Url: "https://github.com/owner/repo/pull/31"}}
-			response.Jobs = []*jidokav1.FoundJob{{
-				Job:     &jidokav1.Job{Id: "j_1", Title: "Retry the \x1b[2Jupload", CreatedBy: "ana", Pipeline: "default", CreatedAt: timestamppb.New(time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))},
+			found.PullRequests = []*tsunev1.JobPullRequest{{JobId: "j_1", Number: 31, Url: "https://github.com/owner/repo/pull/31"}}
+			response.Jobs = []*tsunev1.FoundJob{{
+				Job:     &tsunev1.Job{Id: "j_1", Title: "Retry the \x1b[2Jupload", CreatedBy: "ana", Pipeline: "default", CreatedAt: timestamppb.New(time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))},
 				Request: "Retry the upload.\n\x1b]0;title\x07It fails on a slow line.",
-				Agents:  []*jidokav1.AgentRef{{Name: "builder", Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus")}}, {Name: "fixer", Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus")}}, {Name: "reviewer", Options: &jidokav1.AgentOptions{Harness: new("codex")}}},
-				Route:   &jidokav1.RunRoute{Playbook: "bugfix", PlaybookTitle: "Fix a bug", Reason: "The upload fails."},
+				Agents:  []*tsunev1.AgentRef{{Name: "builder", Options: &tsunev1.AgentOptions{Harness: new("claude"), Model: new("opus")}}, {Name: "fixer", Options: &tsunev1.AgentOptions{Harness: new("claude"), Model: new("opus")}}, {Name: "reviewer", Options: &tsunev1.AgentOptions{Harness: new("codex")}}},
+				Route:   &tsunev1.RunRoute{Playbook: "bugfix", PlaybookTitle: "Fix a bug", Reason: "The upload fails."},
 				CostUsd: &cost,
-				Url:     "https://jidoka.example.com/#/jobs/j_1",
+				Url:     "https://tsune.example.com/#/jobs/j_1",
 			}}
 		}
 		response.Commits = append(response.Commits, found)
@@ -61,7 +61,7 @@ func (p *blamePlane) FindJobsByCommit(_ context.Context, request *connect.Reques
 func serveBlame(t *testing.T) *blamePlane {
 	t.Helper()
 	plane := &blamePlane{}
-	path, handler := jidokav1connect.NewJobServiceHandler(plane)
+	path, handler := tsunev1connect.NewJobServiceHandler(plane)
 	mux := http.NewServeMux()
 	mux.Handle("/api"+path, http.StripPrefix("/api", handler))
 	plane.Server = httptest.NewServer(mux)
@@ -135,7 +135,7 @@ func TestBlameNamesTheJobOfEachRangeOfLines(t *testing.T) {
 5    not committed yet
 
 j_1
-  Link:         https://jidoka.example.com/#/jobs/j_1
+  Link:         https://tsune.example.com/#/jobs/j_1
   Pull request: https://github.com/owner/repo/pull/31
   Started by:   ana on 2026-12-01
   Pipeline:     default

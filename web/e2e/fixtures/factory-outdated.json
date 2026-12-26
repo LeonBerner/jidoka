@@ -2,7 +2,7 @@
   "description": "The factory with only the default pipeline, and two factory files out of date.",
   "extends": "factory",
   "responses": {
-    "GET /api/jidoka.v1.PipelineService/ListPipelines": {
+    "GET /api/tsune.v1.PipelineService/ListPipelines": {
       "body": {
         "pipelines": [
           {
@@ -17,7 +17,7 @@
               },
               {
                 "name": "implement",
-                "run": "jidoka agent implement",
+                "run": "tsune agent implement",
                 "agents": [
                   {
                     "name": "implement",
@@ -72,7 +72,7 @@
               },
               {
                 "name": "merge",
-                "run": "jidoka merge --without-review --require-gate",
+                "run": "tsune merge --without-review --require-gate",
                 "timeout": "300s"
               }
             ]

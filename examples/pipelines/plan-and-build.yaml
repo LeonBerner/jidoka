@@ -4,7 +4,7 @@
 #
 # Copy this file to factory/pipelines/plan-and-build.yaml and copy
 # examples/pipelines/agents/plan.md to factory/agents/plan.md, then run
-# `jidoka reload`.
+# `tsune reload`.
 description: Plan the job as reviewable pieces, then build one commit per piece and open a pull request.
 extends: default
 

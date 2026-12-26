@@ -9,18 +9,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	"github.com/LeonBerner/jidoka/internal/agentrunner"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
+	"github.com/LeonBerner/tsune/internal/agentrunner"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/forge"
+	githubforge "github.com/LeonBerner/tsune/internal/forge/github"
+	"github.com/LeonBerner/tsune/internal/identity"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 	"github.com/spf13/cobra"
 )
 
@@ -28,22 +28,22 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 	var roleName string
 	start := &cobra.Command{
 		Use:   "start",
-		Short: "Start the Jidoka control plane",
+		Short: "Start the Tsune control plane",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
 			role, err := controlplane.ParseRole(roleName)
 			if err != nil {
 				return err
 			}
-			jidokaConfig, err := loadConfig(options)
+			tsuneConfig, err := loadConfig(options)
 			if err != nil {
 				return err
 			}
-			loaded, err := factory.LoadFor(jidokaConfig.Server.Factory, jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.Repositories())
+			loaded, err := factory.LoadFor(tsuneConfig.Server.Factory, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
 			if err != nil {
-				return fmt.Errorf("load factory:\n%s\nRun jidoka factory check to check a fix without starting", factory.WithoutDirectory(err, jidokaConfig.Server.Factory))
+				return fmt.Errorf("load factory:\n%s\nRun tsune factory check to check a fix without starting", factory.WithoutDirectory(err, tsuneConfig.Server.Factory))
 			}
-			db, err := database.Open(jidokaConfig.Server.Database)
+			db, err := database.Open(tsuneConfig.Server.Database)
 			if err != nil {
 				return err
 			}
@@ -57,20 +57,20 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			people := identity.New(db, runners)
 			saved := factory.NewStore(db, store)
 			log := newTimestampWriter(options.stderr, time.Now)
-			server, err := controlplane.New(jidokaConfig, controlplane.Stores{Workflows: jidokaConfig.Server.Database, Jobs: store, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: saved, Database: db}, loaded, options.version, log)
+			server, err := controlplane.New(tsuneConfig, controlplane.Stores{Workflows: tsuneConfig.Server.Database, Jobs: store, Leases: database.NewLeases(db), Changes: changes, Identity: people, Fleet: runners, Factory: saved, Database: db}, loaded, options.version, log)
 			if err != nil {
 				return err
 			}
-			if warning := controlplane.PublicTokenSignInWarning(command.Context(), jidokaConfig, net.DefaultResolver); warning != "" {
-				fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
+			if warning := controlplane.PublicTokenSignInWarning(command.Context(), tsuneConfig, net.DefaultResolver); warning != "" {
+				fmt.Fprintf(log, "tsune: warning: %s\n", warning)
 			}
 			own, _ := net.InterfaceAddrs()
 			routes, _ := os.ReadFile("/proc/net/route")
-			for _, warning := range controlplane.TrustedProxyWarnings(jidokaConfig.Server.TrustedProxies, own, controlplane.DefaultGateways(string(routes))) {
-				fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
+			for _, warning := range controlplane.TrustedProxyWarnings(tsuneConfig.Server.TrustedProxies, own, controlplane.DefaultGateways(string(routes))) {
+				fmt.Fprintf(log, "tsune: warning: %s\n", warning)
 			}
-			warnNoOperatorToken := !jidokaConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), people)
-			warnNoGitHubAuth := jidokaConfig.GitHub.App == nil &&
+			warnNoOperatorToken := !tsuneConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), people)
+			warnNoGitHubAuth := tsuneConfig.GitHub.App == nil &&
 				strings.TrimSpace(os.Getenv(forge.GitHubTokenEnv)) == "" &&
 				strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) == ""
 			var cleanupState func()
@@ -80,17 +80,17 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 				}
 			}()
 			return server.Serve(command.Context(), role, func(address net.Addr) {
-				cleanupState = writeControlPlaneState(jidokaConfig, address)
-				listenURL := controlPlaneURL(address.String(), jidokaConfig.Server.TLSCert != "")
-				fmt.Fprintf(log, "jidoka: control plane listening on %s\n", listenURL)
+				cleanupState = writeControlPlaneState(tsuneConfig, address)
+				listenURL := controlPlaneURL(address.String(), tsuneConfig.Server.TLSCert != "")
+				fmt.Fprintf(log, "tsune: control plane listening on %s\n", listenURL)
 				if role != controlplane.RoleAll {
-					fmt.Fprintf(log, "jidoka: running the %s role\n", role)
+					fmt.Fprintf(log, "tsune: running the %s role\n", role)
 				}
 				if warnNoOperatorToken {
-					fmt.Fprintln(log, "jidoka: hint: no operator tokens exist yet; create one to sign in with: jidoka token create <name>")
+					fmt.Fprintln(log, "tsune: hint: no operator tokens exist yet; create one to sign in with: tsune token create <name>")
 				}
 				if warnNoGitHubAuth {
-					fmt.Fprintln(log, "jidoka: warning: neither github.app nor GH_TOKEN is configured; configure github.app in config.yaml or export GH_TOKEN so GitHub operations work")
+					fmt.Fprintln(log, "tsune: warning: neither github.app nor GH_TOKEN is configured; configure github.app in config.yaml or export GH_TOKEN so GitHub operations work")
 				}
 			})
 		},
@@ -127,7 +127,7 @@ func newRunnerCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(options.stderr, "jidoka: runner connecting to %s\n", runnerConfig.ControlPlane)
+			fmt.Fprintf(options.stderr, "tsune: runner connecting to %s\n", runnerConfig.ControlPlane)
 			logRunnerStartup(options.stderr, runnerConfig, daemon)
 			return daemon.Run(command.Context())
 		},
@@ -180,7 +180,7 @@ func warnAboutAgentToken(stderr io.Writer, getenv func(string) string) {
 	if strings.TrimSpace(getenv(forge.GitHubTokenEnv)) == "" || strings.TrimSpace(getenv(runner.ReadTokenEnv)) != "" {
 		return
 	}
-	fmt.Fprintf(stderr, "jidoka: warning: %s is set and %s is not, so the agents of a run on %s can push with it; set %s to a token that only reads, or give the control plane a GitHub App\n",
+	fmt.Fprintf(stderr, "tsune: warning: %s is set and %s is not, so the agents of a run on %s can push with it; set %s to a token that only reads, or give the control plane a GitHub App\n",
 		forge.GitHubTokenEnv, runner.ReadTokenEnv, forge.GitHubTokenEnv, runner.ReadTokenEnv)
 }
 
@@ -202,10 +202,10 @@ func warnAboutTokenScopes(stderr io.Writer, scopes []string) {
 		}
 	}
 	if len(extra) > 0 {
-		fmt.Fprintf(stderr, "jidoka: warning: the GitHub token has extra scopes: %s; use a token limited to the repositories the bot works on\n", strings.Join(extra, ", "))
+		fmt.Fprintf(stderr, "tsune: warning: the GitHub token has extra scopes: %s; use a token limited to the repositories the bot works on\n", strings.Join(extra, ", "))
 	}
 	if !hasWorkflow {
-		fmt.Fprintln(stderr, "jidoka: warning: the GitHub token has no workflow scope, so jobs cannot push changes to .github/workflows/; run gh auth refresh -s workflow")
+		fmt.Fprintln(stderr, "tsune: warning: the GitHub token has no workflow scope, so jobs cannot push changes to .github/workflows/; run gh auth refresh -s workflow")
 	}
 }
 
@@ -223,13 +223,13 @@ func logRunnerStartup(stderr io.Writer, runnerConfig agentrunner.Settings, daemo
 	if len(runnerConfig.Labels) > 0 {
 		labelSummary = strings.Join(runnerConfig.Labels, ", ")
 	}
-	fmt.Fprintf(stderr, "jidoka: runner harnesses: %s; labels: %s\n", harnessSummary, labelSummary)
+	fmt.Fprintf(stderr, "tsune: runner harnesses: %s; labels: %s\n", harnessSummary, labelSummary)
 	if probed && len(harnesses) == 0 {
 		checked := strings.Join(append(contract.HarnessNames(), runnerConfig.ACP...), ", ")
 		if runnerConfig.Local() {
-			fmt.Fprintf(stderr, "jidoka: warning: no agent harnesses found on PATH (checked: %s); install a supported agent CLI and ensure it is on PATH\n", checked)
+			fmt.Fprintf(stderr, "tsune: warning: no agent harnesses found on PATH (checked: %s); install a supported agent CLI and ensure it is on PATH\n", checked)
 		} else {
-			fmt.Fprintf(stderr, "jidoka: warning: no agent harnesses found in runner image (checked: %s); agent steps will not be scheduled to this runner\n", checked)
+			fmt.Fprintf(stderr, "tsune: warning: no agent harnesses found in runner image (checked: %s); agent steps will not be scheduled to this runner\n", checked)
 		}
 	}
 }

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/tsune/internal/database"
 )
 
 type Querier interface {

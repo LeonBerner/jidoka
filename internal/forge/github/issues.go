@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/github/internal/ghclient"
-	"github.com/LeonBerner/jidoka/internal/forge/labeltracker"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/github/internal/ghclient"
+	"github.com/LeonBerner/tsune/internal/forge/labeltracker"
+	"github.com/LeonBerner/tsune/internal/githubapp"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 const TrackerName = "github"
@@ -31,7 +31,7 @@ const (
 // NewIssues sets the options' Name, Server and Connect.
 func NewIssues(app *githubapp.App, options labeltracker.Options) (*labeltracker.Tracker, error) {
 	options.Name, options.Server = TrackerName, forge.GitHubHost
-	options.Connect = "Add the repository to Jidoka's config, then hand the issue to Jidoka again."
+	options.Connect = "Add the repository to Tsune's config, then hand the issue to Tsune again."
 	return labeltracker.New(issues{client: New(app).client}, options)
 }
 

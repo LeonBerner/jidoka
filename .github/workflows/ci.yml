@@ -176,13 +176,13 @@ jobs:
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - name: Check for reachable vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
-      - name: Build Jidoka
+      - name: Build Tsune
         run: |
           mkdir -p bin
-          go build -tags webapp -trimpath -ldflags="-X main.version=ci" -o bin/jidoka ./cmd/jidoka
-          test -x bin/jidoka
-          test "$(bin/jidoka version)" = "ci"
-          python3 scripts/check_web_app.py bin/jidoka
+          go build -tags webapp -trimpath -ldflags="-X main.version=ci" -o bin/tsune ./cmd/tsune
+          test -x bin/tsune
+          test "$(bin/tsune version)" = "ci"
+          python3 scripts/check_web_app.py bin/tsune
       - name: Install just
         run: |
           sudo apt-get update -qq
@@ -191,7 +191,7 @@ jobs:
         run: |
           rm -rf bin web/dist
           just build
-          python3 scripts/check_web_app.py bin/jidoka
+          python3 scripts/check_web_app.py bin/tsune
       - name: Keep the compiled code for later pull requests
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -236,7 +236,7 @@ jobs:
           go test -c -race -o "$RUNNER_TEMP/agentrunner.test" ./internal/agentrunner
           cd internal/agentrunner
           # They all run steps as nobody and daemon, so they run one at a time.
-          sudo GORACE="$GORACE" JIDOKA_TEST_PROCESSES=1 "$RUNNER_TEMP/agentrunner.test" -test.run StepUser -test.v | tee "$RUNNER_TEMP/step-user.log"
+          sudo GORACE="$GORACE" TSUNE_TEST_PROCESSES=1 "$RUNNER_TEMP/agentrunner.test" -test.run StepUser -test.v | tee "$RUNNER_TEMP/step-user.log"
           # They skip without root, nobody or bwrap, so fail here instead.
           ! grep -- '--- SKIP' "$RUNNER_TEMP/step-user.log"
       - name: Keep the compiled code for later pull requests
@@ -261,19 +261,19 @@ jobs:
         id: go
       - name: Confirm toolchain
         run: test "$(go env GOVERSION)" = "$(awk '$1 == "go" { print "go" $2 }' go.mod)"
-      # The Linux tests run every test with the race detector. Hardly any of Jidoka's code is
+      # The Linux tests run every test with the race detector. Hardly any of Tsune's code is
       # macOS's own, so here the tests run without it, at a fraction of the time.
       # A pull request tests only the runner side and the commands here. The run of each day tests all.
       - name: Run Go tests
         env:
           PACKAGES: ${{ needs.changes.outputs.macos }}
         run: go test -count=1 $PACKAGES
-      - name: Build Jidoka
+      - name: Build Tsune
         run: |
           mkdir -p bin
-          go build -ldflags="-X main.version=ci" -o bin/jidoka ./cmd/jidoka
-          test -x bin/jidoka
-          test "$(bin/jidoka version)" = "ci"
+          go build -ldflags="-X main.version=ci" -o bin/tsune ./cmd/tsune
+          test -x bin/tsune
+          test "$(bin/tsune version)" = "ci"
       - name: Keep the compiled code for later pull requests
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -297,9 +297,9 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: jidoka
-          POSTGRES_PASSWORD: jidoka
-          POSTGRES_DB: jidoka_test
+          POSTGRES_USER: tsune
+          POSTGRES_PASSWORD: tsune
+          POSTGRES_DB: tsune_test
         ports:
           - 5432:5432
         options: >-
@@ -319,15 +319,15 @@ jobs:
       - name: Run Go tests against PostgreSQL 16 with race detector
         if: matrix.part == 'packages'
         env:
-          TEST_POSTGRES_URL: postgres://jidoka:jidoka@127.0.0.1:5432/jidoka_test?sslmode=disable
+          TEST_POSTGRES_URL: postgres://tsune:tsune@127.0.0.1:5432/tsune_test?sslmode=disable
           # The Linux tests run what opens only SQLite.
-          JIDOKA_TEST_ONLY_POSTGRES: "1"
+          TSUNE_TEST_ONLY_POSTGRES: "1"
         run: go test -count=1 -race ./internal/database/... ./internal/engine/... ./internal/factory/... ./internal/fleet/... ./internal/identity/... ./internal/insights/... ./internal/jobs/... ./internal/runs/... ./internal/controlplane/...
       - name: Run the e2e suite on three API replicas behind a load balancer on PostgreSQL 16
         if: matrix.part == 'e2e'
         env:
-          TEST_POSTGRES_URL: postgres://jidoka:jidoka@127.0.0.1:5432/jidoka_test?sslmode=disable
-          JIDOKA_E2E_API_REPLICAS: "3"
+          TEST_POSTGRES_URL: postgres://tsune:tsune@127.0.0.1:5432/tsune_test?sslmode=disable
+          TSUNE_E2E_API_REPLICAS: "3"
         # The crash tests start their own process on SQLite, so this mode does not change them.
         run: go test -count=1 -race -skip TestKillingTheControlPlane ./internal/e2e
 
@@ -420,9 +420,9 @@ jobs:
           for file in deploy/docker/Dockerfile deploy/kubernetes/control-plane.Dockerfile; do
             docker build --target build --file "$file" --tag image-build .
             container=$(docker create image-build)
-            docker cp "$container:/jidoka" "$RUNNER_TEMP/jidoka"
+            docker cp "$container:/tsune" "$RUNNER_TEMP/tsune"
             docker rm "$container"
-            python3 scripts/check_web_app.py "$RUNNER_TEMP/jidoka"
+            python3 scripts/check_web_app.py "$RUNNER_TEMP/tsune"
           done
 
   formal:
@@ -445,7 +445,7 @@ jobs:
       - name: Cache the TLA+ tools
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/jidoka
+          path: ~/.cache/tsune
           key: tla2tools-${{ hashFiles('scripts/tlc.sh') }}
       - name: Install just
         run: |

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/identity"
 	_ "modernc.org/sqlite"
 )
 
@@ -31,15 +31,15 @@ func TestTokenLifecycle(t *testing.T) {
 	if code != 0 || !strings.HasPrefix(token, identity.TokenPrefix) || len(token) != len(identity.TokenPrefix)+64 {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
-	jidokaConfig, err := config.LoadConfig(path)
+	tsuneConfig, err := config.LoadConfig(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if jidokaConfig.Server.Database != filepath.Join(filepath.Dir(path), "jobs.db") {
-		t.Fatalf("database = %s", jidokaConfig.Server.Database)
+	if tsuneConfig.Server.Database != filepath.Join(filepath.Dir(path), "jobs.db") {
+		t.Fatalf("database = %s", tsuneConfig.Server.Database)
 	}
 	valid := func() error {
-		db, err := database.Open(jidokaConfig.Server.Database)
+		db, err := database.Open(tsuneConfig.Server.Database)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -76,11 +76,11 @@ func TestTokenLifecycle(t *testing.T) {
 
 func TestTokenListShowsNoPrefixForLegacyTokens(t *testing.T) {
 	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: jobs.db\n\ngithub:\n  handle: bot\n")
-	jidokaConfig, err := config.LoadConfig(path)
+	tsuneConfig, err := config.LoadConfig(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := database.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(tsuneConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestTokenListShowsNoPrefixForLegacyTokens(t *testing.T) {
 
 	legacy := "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
 	sum := sha256.Sum256([]byte(legacy))
-	raw, err := sql.Open("sqlite", jidokaConfig.Server.Database)
+	raw, err := sql.Open("sqlite", tsuneConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,11 +161,11 @@ func TestTokenCreateWithScopeAndRevokeIndividually(t *testing.T) {
 	if code, stdout, stderr := runToken(t, path, "revoke", "grokbot"); code != 0 || !strings.Contains(stdout, "revoked grokbot") {
 		t.Fatalf("revoke: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
-	jidokaConfig, err := config.LoadConfig(path)
+	tsuneConfig, err := config.LoadConfig(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := database.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(tsuneConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}

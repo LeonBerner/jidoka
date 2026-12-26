@@ -4,7 +4,7 @@ import { Code } from "@/components/ui/code";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { StepLamp } from "@/components/ui/step-lamp";
 import { TextLink } from "@/components/ui/text-link";
-import type { ChildJob, LaterJob } from "@/gen/jidoka/v1/jobs_pb";
+import type { ChildJob, LaterJob } from "@/gen/tsune/v1/jobs_pb";
 import { cn } from "@/components/class-names";
 import { childState, checksLine, depthOf, laterLine, workCount } from "./work";
 import { PRChip } from "@/components/pr-chip";

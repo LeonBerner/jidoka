@@ -19,7 +19,7 @@ has these values before you create the app:
 
 | Field | Value |
 | --- | --- |
-| Webhook | **Active** is cleared. Jidoka does not use app webhooks, so nothing has to reach your host from the internet |
+| Webhook | **Active** is cleared. Tsune does not use app webhooks, so nothing has to reach your host from the internet |
 | Repository permissions | Exactly the six in [Token permissions](#token-permissions). Every other permission is **No access** |
 | Organization and account permissions | **No access**, all of them |
 | Where can this GitHub App be installed? | **Only on this account** |
@@ -27,13 +27,13 @@ has these values before you create the app:
 1. Open this link:
 
    ```text
-   https://github.com/settings/apps/new?name=jidoka-yourname&url=https://github.com/LeonBerner/jidoka&webhook_active=false&public=false&contents=write&pull_requests=write&issues=write&checks=read&statuses=read&actions=read
+   https://github.com/settings/apps/new?name=tsune-yourname&url=https://github.com/LeonBerner/tsune&webhook_active=false&public=false&contents=write&pull_requests=write&issues=write&checks=read&statuses=read&actions=read
    ```
 
    For an organization, open **Settings > Developer settings > GitHub Apps > New GitHub App** in the
    organization. Fill in the same values by hand.
-2. Change `jidoka-yourname` to a name of your own. App names are unique across GitHub. Pull
-   requests and comments show the name as `jidoka-yourname[bot]`.
+2. Change `tsune-yourname` to a name of your own. App names are unique across GitHub. Pull
+   requests and comments show the name as `tsune-yourname[bot]`.
 3. Check the form against the table above.
 4. Select **Create GitHub App**.
 5. Write down the **App ID** at the top of the next page.
@@ -42,21 +42,21 @@ has these values before you create the app:
 
 1. On the app's page, under **Private keys**, select **Generate a private key**. Your browser
    downloads a `.pem` file.
-2. Move the key next to `config.yaml`, into `.jidoka/`, which git ignores. Make it readable only by
+2. Move the key next to `config.yaml`, into `.tsune/`, which git ignores. Make it readable only by
    the user that runs the control plane:
 
    ```sh
-   mv ~/Downloads/jidoka-yourname.*.private-key.pem .jidoka/github-app.pem
-   chmod 600 .jidoka/github-app.pem
+   mv ~/Downloads/tsune-yourname.*.private-key.pem .tsune/github-app.pem
+   chmod 600 .tsune/github-app.pem
    ```
 
-   For a [VM](vm-deployment.md), copy the key over, give it to the `jidoka` user, and delete the
+   For a [VM](vm-deployment.md), copy the key over, give it to the `tsune` user, and delete the
    downloaded copy:
 
    ```sh
-   scp ~/Downloads/jidoka-yourname.*.private-key.pem VM_HOST:/home/jidoka/.jidoka/github-app.pem
-   ssh VM_HOST 'chown jidoka:jidoka /home/jidoka/.jidoka/github-app.pem && chmod 600 /home/jidoka/.jidoka/github-app.pem'
-   rm ~/Downloads/jidoka-yourname.*.private-key.pem
+   scp ~/Downloads/tsune-yourname.*.private-key.pem VM_HOST:/home/tsune/.tsune/github-app.pem
+   ssh VM_HOST 'chown tsune:tsune /home/tsune/.tsune/github-app.pem && chmod 600 /home/tsune/.tsune/github-app.pem'
+   rm ~/Downloads/tsune-yourname.*.private-key.pem
    ```
 
 ### 3. Install it on your repositories
@@ -66,20 +66,20 @@ the app is installed on.
 
 1. Select **Install App** in the app's sidebar.
 2. Select **Install** next to your account.
-3. Choose **Only select repositories**, and pick the repositories that Jidoka works on.
+3. Choose **Only select repositories**, and pick the repositories that Tsune works on.
 4. Select **Install**.
 
-### 4. Tell Jidoka
+### 4. Tell Tsune
 
 1. Add the app to `config.yaml`:
 
    ```yaml
    github:
-     handle: jidoka-bot
+     handle: tsune-bot
      repositories: [owner/name]
      app:
        id: 123456
-       private_key_file: .jidoka/github-app.pem
+       private_key_file: .tsune/github-app.pem
    ```
 
    Install the app on every repository in `repositories`, home repositories included.
@@ -87,7 +87,7 @@ the app is installed on.
    use the key. On a VM:
 
    ```sh
-   systemctl restart jidoka-control-plane jidoka-runner
+   systemctl restart tsune-control-plane tsune-runner
    ```
 
 ### 5. Check it works
@@ -117,9 +117,9 @@ example uses the 1Password CLI, `op`. Any program that prints the key works.
 Anyone who gets the token of the account can read every vault that the account can read.
 
 1. Save the `.pem` file from GitHub in 1Password as a file attachment. Do not import it as an SSH
-   key, because Jidoka does not read the OpenSSH format.
+   key, because Tsune does not read the OpenSSH format.
 2. Set `OP_SERVICE_ACCOUNT_TOKEN` in the environment of the control plane. On a VM, put it in
-   `/etc/jidoka/control-plane.env`.
+   `/etc/tsune/control-plane.env`.
 3. In `config.yaml`, replace `private_key_file` with the command:
 
    ```yaml
@@ -135,9 +135,9 @@ Anyone who gets the token of the account can read every vault that the account c
 The command follows these rules:
 
 - **When it runs.** The control plane runs it one time at startup, and one time at each
-  `jidoka reload`. It keeps the key in memory only. If the command fails at startup, the control
+  `tsune reload`. It keeps the key in memory only. If the command fails at startup, the control
   plane stops. If it fails at a reload, the control plane keeps the old key.
-- **No shell.** The list is the program and its arguments. Jidoka expands no `~`, `$VARIABLE` or
+- **No shell.** The list is the program and its arguments. Tsune expands no `~`, `$VARIABLE` or
   pipe. For these, name a script.
 - **Where it runs.** It runs in the folder of `config.yaml`, with the environment of the control
   plane. It gets no standard input, so do not use a command that asks for a password.
@@ -145,14 +145,14 @@ The command follows these rules:
 - **Who can change it.** Whoever can write `config.yaml` can name another command and reload. That
   command can read the environment of the control plane, such as `OP_SERVICE_ACCOUNT_TOKEN`. Run
   other agents as an OS user that cannot write the file.
-- **Errors.** Jidoka reports the exit status, and never what the command printed. To see its
+- **Errors.** Tsune reports the exit status, and never what the command printed. To see its
   output, run it by hand.
 
 ## Keep the app off every bypass list
 
-Jidoka merges with the app's token. If the app can bypass a rule, it can merge a pull request
+Tsune merges with the app's token. If the app can bypass a rule, it can merge a pull request
 without the review or check that the rule asks for. This holds whoever asked for the merge. Never
-add Jidoka's app to the **Bypass list** of a ruleset. Never add it to the people and apps that a
+add Tsune's app to the **Bypass list** of a ruleset. Never add it to the people and apps that a
 branch protection rule lets past its requirements.
 
 1. In each repository, open **Settings > Rules > Rulesets**, and remove the app from every bypass
@@ -165,7 +165,7 @@ branch protection rule lets past its requirements.
 
 A change to the app's permissions does not change the installations that exist. GitHub first asks
 the account that installed the app to accept the change. Until then, tokens keep the old
-permissions, and Jidoka's request fails with the `422` above.
+permissions, and Tsune's request fails with the `422` above.
 
 1. Open the app's settings, then **Permissions & events**.
 2. Set the permissions in [Token permissions](#token-permissions), and select **Save changes**.
@@ -176,7 +176,7 @@ permissions, and Jidoka's request fails with the `422` above.
 
 ## Token permissions
 
-Jidoka asks GitHub for exactly these permissions on the token for the job's repository
+Tsune asks GitHub for exactly these permissions on the token for the job's repository
 (`internal/githubapp/app.go`). The app must have all of them, or GitHub refuses the token and the
 job fails.
 
@@ -219,8 +219,8 @@ has a [home repository](home-repository.md) gets the home token too. A run in a 
 one projects token for each owner of the projects that it may read.
 
 A run's agents get only the agents' token. GitHub refuses a push, a comment or a merge from an
-agent, whichever way the agent makes it. Only Jidoka's own commands in `run:` steps, such as
-`jidoka push` and `jidoka pr open`, hold the token that writes. An agent that a prompt injection
+agent, whichever way the agent makes it. Only Tsune's own commands in `run:` steps, such as
+`tsune push` and `tsune pr open`, hold the token that writes. An agent that a prompt injection
 steers cannot write at all, short of reading that token from the script that started it.
 [Which token an agent gets](credentials.md#which-token-an-agent-gets) has the detail.
 
@@ -228,17 +228,17 @@ The control plane makes its own GitHub calls with tokens from the same app, with
 permissions. Such calls find a job's pull request and post comments. The control plane reuses each
 token until ten minutes before it expires.
 
-Runs commit as the app's bot account, such as `jidoka-yourname[bot]`. GitHub shows the app as the
-author of every commit, pull request, comment and merge. Jidoka looks up the account from the app
+Runs commit as the app's bot account, such as `tsune-yourname[bot]`. GitHub shows the app as the
+author of every commit, pull request, comment and merge. Tsune looks up the account from the app
 the first time that a run starts.
 
 Runners do not need `GH_TOKEN` with an app. A runner that still has one uses it only for a run that
-arrives without a token. It also uses it for `jidoka runner check`, which runs without the control
+arrives without a token. It also uses it for `tsune runner check`, which runs without the control
 plane.
 
-Before a person merges from the web app, Jidoka asks GitHub whether the required review and checks
+Before a person merges from the web app, Tsune asks GitHub whether the required review and checks
 are there. It leaves out an approval by whoever [started the job](people.md#who-started-the-job).
-For a rule of another kind, Jidoka has only GitHub's merge state. GitHub does not document whether
+For a rule of another kind, Tsune has only GitHub's merge state. GitHub does not document whether
 that state counts a rule that the app can bypass, so keep the app off every bypass list.
 
 ## Limits

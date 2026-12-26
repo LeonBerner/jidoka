@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/splittest"
+	"github.com/LeonBerner/tsune/internal/splittest"
 )
 
-var jidokaBin string
+var tsuneBin string
 
 func TestMain(m *testing.M) {
-	if os.Getenv("JIDOKA_TEST_ROLE") == "linger" {
+	if os.Getenv("TSUNE_TEST_ROLE") == "linger" {
 		time.Sleep(10 * time.Minute)
 		os.Exit(0)
 	}
@@ -34,22 +34,22 @@ func TestMain(m *testing.M) {
 			os.Exit(1)
 		}
 	}
-	if jidokaBin = os.Getenv(jidokaBinEnv); jidokaBin != "" {
+	if tsuneBin = os.Getenv(tsuneBinEnv); tsuneBin != "" {
 		os.Exit(splittest.Main(m))
 	}
-	directory, err := os.MkdirTemp("", "jidoka-e2e-")
+	directory, err := os.MkdirTemp("", "tsune-e2e-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	build := exec.Command("go", "build", "-o", filepath.Join(directory, "jidoka"), "github.com/LeonBerner/jidoka/cmd/jidoka")
+	build := exec.Command("go", "build", "-o", filepath.Join(directory, "tsune"), "github.com/LeonBerner/tsune/cmd/tsune")
 	build.Stdout, build.Stderr = os.Stderr, os.Stderr
 	if err := build.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "build jidoka:", err)
+		fmt.Fprintln(os.Stderr, "build tsune:", err)
 		os.Exit(1)
 	}
-	jidokaBin = directory
-	if err := os.Setenv(jidokaBinEnv, directory); err != nil {
+	tsuneBin = directory
+	if err := os.Setenv(tsuneBinEnv, directory); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -58,10 +58,10 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-const jidokaBinEnv = "JIDOKA_E2E_BIN"
+const tsuneBinEnv = "TSUNE_E2E_BIN"
 
 func TestGoSeesTheCodeOfTheBinary(t *testing.T) {
-	for _, folder := range []string{"../../cmd/jidoka", "../cli", "../updater"} {
+	for _, folder := range []string{"../../cmd/tsune", "../cli", "../updater"} {
 		if _, err := os.ReadDir(folder); err != nil {
 			t.Fatal(err)
 		}

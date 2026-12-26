@@ -1,24 +1,24 @@
 # Configuration
 
-Jidoka reads its settings from three places: the [factory files](factory.md), the control plane's
+Tsune reads its settings from three places: the [factory files](factory.md), the control plane's
 `config.yaml` and each runner's `runner.yaml`. All of them are YAML. This page lists every key of
 `config.yaml` and `runner.yaml`, with its type and default. An unknown key stops startup, and the
 error names the key and its line.
 
 ## Set up the configuration directory
 
-1. Run `jidoka init [directory]`.
+1. Run `tsune init [directory]`.
    It writes commented copies of `config.yaml` and `runner.yaml` into the directory, and adds
-   `.jidoka/` to `.gitignore`.
-2. To set the address, run `jidoka init` with `--listen` and `--public-url`.
+   `.tsune/` to `.gitignore`.
+2. To set the address, run `tsune init` with `--listen` and `--public-url`.
    They set `listen` and `public_url` in a `config.yaml` that `init` creates. They leave a
    `config.yaml` that exists alone.
 3. Put the directory in git, together with the factory.
-4. Start Jidoka from that directory.
-   Jidoka reads `config.yaml` or `runner.yaml` from the current directory. To read another file,
+4. Start Tsune from that directory.
+   Tsune reads `config.yaml` or `runner.yaml` from the current directory. To read another file,
    pass `--config`.
 5. To keep state off the checkout, set `database` or `data_directory` to another place, such as
-   `/var/lib/jidoka`.
+   `/var/lib/tsune`.
 
 Do not put a secret in `config.yaml` or `runner.yaml`. Tokens come from the environment or from a
 token file.
@@ -26,10 +26,10 @@ token file.
 ## Apply a change without a restart
 
 1. Edit `config.yaml` or a file in the factory directory.
-2. Run `jidoka reload` from the configuration directory, or pass `--config`:
+2. Run `tsune reload` from the configuration directory, or pass `--config`:
 
    ```sh
-   jidoka reload
+   tsune reload
    ```
 
    The command prints what changed. Queued and running jobs go on without a break.
@@ -39,8 +39,8 @@ token file.
 If anything in `config.yaml` or the factory is not valid, the control plane refuses the reload. It
 keeps what it had, and returns the error.
 
-To reload a control plane on another machine, pass `--url` and `--token` to `jidoka reload`, or set
-`JIDOKA_URL` and `JIDOKA_TOKEN`. A program can call `jidoka.v1.PipelineService/Reload` with a full
+To reload a control plane on another machine, pass `--url` and `--token` to `tsune reload`, or set
+`TSUNE_URL` and `TSUNE_TOKEN`. A program can call `tsune.v1.PipelineService/Reload` with a full
 operator token.
 
 ### Reload from the web app
@@ -53,26 +53,26 @@ operator token.
    It starts an eval of the changes on the server, as [evals](evals.md) describe. Only an admin
    sees this button.
 4. Select **Reload**.
-   It applies `config.yaml` too, as `jidoka reload` does. Only an admin sees this button.
+   It applies `config.yaml` too, as `tsune reload` does. Only an admin sees this button.
 
 If the changed files do not load, or `config.yaml` refuses them, the web app says why in place of
-the buttons. It shows the error that `jidoka reload` and `jidoka factory check` would show.
+the buttons. It shows the error that `tsune reload` and `tsune factory check` would show.
 
 ## Files and paths
 
 ```text
-my-jidoka/          a git repository
+my-tsune/          a git repository
   config.yaml          the control plane
   runner.yaml          a runner
   factory/pipelines/   pipelines (supports extends, inputs, gates, triggers, and harness/model overrides)
   factory/agents/      agents
   factory/prompts/     prompts
   factory/scripts/     scripts
-  .jidoka/          state, ignored by git
+  .tsune/          state, ignored by git
 ```
 
-Jidoka reads a relative path in either file from the file's own directory. By default, Jidoka
-writes everything under `.jidoka/` beside the configuration: the database, the runner token and
+Tsune reads a relative path in either file from the file's own directory. By default, Tsune
+writes everything under `.tsune/` beside the configuration: the database, the runner token and
 the run workspaces.
 
 A pipeline can inherit from another pipeline with `extends: <pipeline>`. It can set its own
@@ -88,8 +88,8 @@ and for each run, and it needs no `GH_TOKEN`.
 ```yaml
 server:
   listen: 127.0.0.1:7331
-  # public_url: https://jidoka.example.com
-  database: .jidoka/jobs.db
+  # public_url: https://tsune.example.com
+  database: .tsune/jobs.db
   factory: factory
   default_pipeline: default
   run_timeout: 60m
@@ -97,17 +97,17 @@ server:
   # retention_days: 30
   # output_retention_days: 7
   # checkpoint_retention_days: 7
-  # tls_cert: /etc/jidoka/tls.crt
-  # tls_key: /etc/jidoka/tls.key
+  # tls_cert: /etc/tsune/tls.crt
+  # tls_key: /etc/tsune/tls.key
 
 github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories: [owner/name]
   steward_retries: 2
   # review_bots: ["coderabbitai[bot]"]
 
 # github_issues:
-#   label: jidoka
+#   label: tsune
 #   # repositories: [owner/name]
 #   # pipeline: default
 #   # in_progress_label: in-progress
@@ -118,7 +118,7 @@ github:
 # forges:
 #   - host: git.example.com
 #     kind: forgejo
-#     handle: jidoka
+#     handle: tsune
 #     repositories: [team/app]
 #     token_env: FORGEJO_TOKEN
 #     # issues: {}
@@ -143,16 +143,16 @@ github:
 | Setting | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `server.listen` | host and port | `127.0.0.1:7331` | The address for the web app, the API and the runners. An address that is not loopback needs `public_url` or `auth.allow_token_only_public`, or the control plane refuses to start. See [Listen address](#listen-address) |
-| `server.public_url` | URL | none | The base URL of the web app, such as `https://jidoka.example.com`. See [Public URL](#public-url) |
+| `server.public_url` | URL | none | The base URL of the web app, such as `https://tsune.example.com`. See [Public URL](#public-url) |
 | `server.trusted_proxies` | list of addresses and CIDRs | empty, which trusts the header of no one | The addresses that the proxies in front of the control plane connect from. See [Trusted proxies](#trusted-proxies) |
-| `server.database` | path or URL | `.jidoka/jobs.db` | A SQLite file, or a PostgreSQL URL that starts with `postgres://` or `postgresql://`. Back it up. See [Database](#database) |
+| `server.database` | path or URL | `.tsune/jobs.db` | A SQLite file, or a PostgreSQL URL that starts with `postgres://` or `postgresql://`. Back it up. See [Database](#database) |
 | `server.factory` | path | `factory` | The factory directory |
 | `server.default_pipeline` | pipeline name | `default` | The pipeline of a job that names none. It cannot declare required [pipeline inputs](pipelines.md#pipeline-inputs), which are inputs with no `default:` |
 | `server.run_timeout` | duration, `1s` or more | `60m` | The deadline of one run, when its pipeline sets none |
 | `server.queue_timeout` | duration, `1s` or more | no limit | How long one run can wait for a runner before its job fails, when its pipeline sets no `queue_timeout`. See [Pipelines](pipelines.md) |
 | `server.retention_days` | days, `1` to `3650` | `30` | How long a finished run keeps its activity. See [Retention](#retention) |
 | `server.output_retention_days` | days, `1` to `3650` | `7` | How long a finished run keeps all of its output. See [Retention](#retention) |
-| `server.checkpoint_retention_days` | days, `1` to `3650` | `7` | How long Jidoka keeps the workspace checkpoints of jobs that ended or do not wait. See [Retention](#retention) |
+| `server.checkpoint_retention_days` | days, `1` to `3650` | `7` | How long Tsune keeps the workspace checkpoints of jobs that ended or do not wait. See [Retention](#retention) |
 | `server.tls_cert`, `server.tls_key` | path | none | Serve HTTPS, and mark the sign-in cookie Secure. Set both or neither |
 
 ### Sign-in settings
@@ -171,7 +171,7 @@ github:
 | Setting | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `github.handle` | login | none | The bot's login. Use an account for the bot alone. With a GitHub App, runs commit as the app's bot account |
-| `github.repositories` | list of `owner/name` | none | The repositories that Jidoka works on. See [Projects](#projects) |
+| `github.repositories` | list of `owner/name` | none | The repositories that Tsune works on. See [Projects](#projects) |
 | `github.steward_retries` | integer, `0` to `5` | `2` | The default for a pipeline's `retry.checks_failed.retries`. See [PR Steward retries](#pr-steward-retries) |
 | `github.review_bots` | list of logins | none | The review bots whose findings on a job's pull request start a fix run, such as `coderabbitai[bot]`. See [Review bots](#review-bots) |
 | `github.app.id` | integer | none | The [GitHub App](github-app.md)'s App ID. It gives each run a short-lived token |
@@ -188,7 +188,7 @@ Each entry of `forges` is one code host. [Forgejo](forgejo.md) describes the set
 | `host` | host name | none, required | The forge's host. It cannot be `github.com`, which the `github` section configures |
 | `kind` | `forgejo` | none, required | The software that the forge runs |
 | `handle` | login | none, required | The bot account's login |
-| `repositories` | list of `owner/name` | none | The repositories on this forge that Jidoka works on |
+| `repositories` | list of `owner/name` | none | The repositories on this forge that Tsune works on |
 | `api_url` | URL | `https://<host>/api/v1` | The forge's API root |
 | `token_env` | variable name | none, required | The environment variable that holds the bot's access token |
 | `review_bots` | list of logins | none | As `github.review_bots`, for this forge |
@@ -199,20 +199,20 @@ Each entry of `forges` is one code host. [Forgejo](forgejo.md) describes the set
 | Setting | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `github_issues.*` | block | off | Start jobs from labelled GitHub issues. `github_issues: {}` turns it on with the defaults. [GitHub Issues](github-issues.md#settings) describes every key |
-| `github_issues.label` | label | `jidoka` | The label that starts a job |
+| `github_issues.label` | label | `tsune` | The label that starts a job |
 | `github_issues.in_progress_label` | label | none | A label on the issue while its job works. It must differ from `label` |
 | `github_issues.repositories` | list of `owner/name` | every repository in `github.repositories` | The repositories to watch. Each must also be in `github.repositories` |
 | `github_issues.pipeline` | pipeline name | `server.default_pipeline` | The pipeline of the jobs |
-| `github_issues.poll_seconds` | seconds, at least `10` | `60` | How often Jidoka reads the issues |
+| `github_issues.poll_seconds` | seconds, at least `10` | `60` | How often Tsune reads the issues |
 | `github_issues.max_jobs_per_hour` | integer | `10` | The most jobs that the issues can start in an hour |
 | `github_issues.allowed_apps` | list of account IDs | none | The apps whose labels start jobs |
 | `linear.*` | block | off | Start jobs from Linear issues. It is off unless `linear.projects` or `linear.teams` is set. [Linear](linear.md) describes every key |
-| `linear.app_user_id` | Linear user ID | none, required | The Jidoka app's Linear user. An issue assigned to it starts a job |
+| `linear.app_user_id` | Linear user ID | none, required | The Tsune app's Linear user. An issue assigned to it starts a job |
 | `linear.allowed_users` | list of Linear user IDs | none, required | The people whose assignments start jobs |
 | `linear.projects` | map of project to `owner/name` | none | The repository of each Linear project, by name or ID |
 | `linear.teams` | map of team key to `owner/name` | none | The repository of each Linear team, such as `ENG`, for an issue whose project is not in `projects` |
 | `linear.pipeline` | pipeline name | `server.default_pipeline` | The pipeline of the jobs |
-| `linear.poll_interval` | duration, at least `10s` | `60s` | How often Jidoka asks Linear for new assignments |
+| `linear.poll_interval` | duration, at least `10s` | `60s` | How often Tsune asks Linear for new assignments |
 | `linear.max_jobs_per_hour` | integer | `20` | The most jobs that Linear can start in an hour |
 
 ### Project settings
@@ -223,7 +223,7 @@ Each setting applies on reload.
 
 | Setting | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `auto_merge` | boolean | `false`, which is [observe mode](merging.md) | Let the control plane merge the project's low-risk pull requests. Steps see it as `JIDOKA_AUTO_MERGE`. See [Auto-merge](#auto-merge) |
+| `auto_merge` | boolean | `false`, which is [observe mode](merging.md) | Let the control plane merge the project's low-risk pull requests. Steps see it as `TSUNE_AUTO_MERGE`. See [Auto-merge](#auto-merge) |
 | `max_running_jobs` | integer, at least `1` | no cap | How many of the project's jobs run at once. See [Project cap](#project-cap) |
 | `daily_budget` | `tokens`, `usd` or both | no daily budget | What the project's runs can spend in a UTC day. A run that would start past it fails its job as over budget. See [daily budgets](budgets.md#daily-budgets) |
 | `home` | `owner/name` | none | The project's [home repository](home-repository.md) |
@@ -243,27 +243,27 @@ A variable that overrides a setting wins over `config.yaml`.
 
 | Variable | Overrides | What it holds |
 | --- | --- | --- |
-| `JIDOKA_LISTEN` | `server.listen` | The address |
-| `JIDOKA_PUBLIC_URL` | `server.public_url` | The base URL |
-| `JIDOKA_TRUSTED_PROXIES` | `server.trusted_proxies` | A comma-separated list |
+| `TSUNE_LISTEN` | `server.listen` | The address |
+| `TSUNE_PUBLIC_URL` | `server.public_url` | The base URL |
+| `TSUNE_TRUSTED_PROXIES` | `server.trusted_proxies` | A comma-separated list |
 | `DATABASE_URL` | `server.database` | A PostgreSQL URL or a SQLite file path |
-| `JIDOKA_GITHUB_SIGNIN` | `auth.github.enabled` | `true` or `false` |
-| `JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC` | `auth.allow_token_only_public` | `true` or `false` |
-| `JIDOKA_BOOTSTRAP_ADMIN` | `auth.bootstrap_admin` | `github-id:<id>` |
-| `JIDOKA_PROXY_HEADER` | `auth.proxy.header` | A header name |
-| `JIDOKA_PROXY_MATCH` | `auth.proxy.match` | `github-id` or `email` |
-| `JIDOKA_PROXY_SECRET` | none | The secret that the proxy sends, at least 32 characters |
+| `TSUNE_GITHUB_SIGNIN` | `auth.github.enabled` | `true` or `false` |
+| `TSUNE_ALLOW_TOKEN_ONLY_PUBLIC` | `auth.allow_token_only_public` | `true` or `false` |
+| `TSUNE_BOOTSTRAP_ADMIN` | `auth.bootstrap_admin` | `github-id:<id>` |
+| `TSUNE_PROXY_HEADER` | `auth.proxy.header` | A header name |
+| `TSUNE_PROXY_MATCH` | `auth.proxy.match` | `github-id` or `email` |
+| `TSUNE_PROXY_SECRET` | none | The secret that the proxy sends, at least 32 characters |
 | `NOTIFY_WEBHOOK_URL` | `notify.webhook` | The webhook URL |
 | `GH_TOKEN` | none | The GitHub token, when `github.app` is not set. `github_issues` also reads `GITHUB_TOKEN` when `GH_TOKEN` is empty |
 | `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` | none | The OAuth app for GitHub sign-in |
-| `JIDOKA_METRICS_TOKEN` | none | The bearer token that a metrics scraper sends |
+| `TSUNE_METRICS_TOKEN` | none | The bearer token that a metrics scraper sends |
 | `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET`, `LINEAR_API_TOKEN` | none | The Linear app's credentials, or a fixed access token |
 | `OTEL_EXPORTER_OTLP_HEADERS` | none | The headers for the trace collector, such as an API key. See [Monitoring](monitoring.md#turn-on-job-traces) |
 | The variable that a forge's `token_env` names | none | That forge's bot token |
 
 ### Settings that need a restart
 
-A reload does not apply these settings. When one of them differs, `jidoka reload` names it and
+A reload does not apply these settings. When one of them differs, `tsune reload` names it and
 leaves it as it was:
 
 - `server.listen`
@@ -287,8 +287,8 @@ also needs a restart.
 | Setting | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `control_plane` | HTTP or HTTPS URL | none, required | The control plane's address |
-| `token_file` | path | `.jidoka/runner.token` | A file that holds this runner's token |
-| `data_directory` | path | `.jidoka/runner` | The workspaces and activity, which the runner removes after each run. Each local runner needs a directory of its own, and refuses to start on one that another runner uses |
+| `token_file` | path | `.tsune/runner.token` | A file that holds this runner's token |
+| `data_directory` | path | `.tsune/runner` | The workspaces and activity, which the runner removes after each run. Each local runner needs a directory of its own, and refuses to start on one that another runner uses |
 | `slots` | integer, more than zero | `1` | How many runs at once |
 | `labels` | list of labels | none | The labels that this runner advertises, such as `macos` or `gpu`. See [Targeting hosts with labels](runners.md#target-hosts-with-labels) |
 | `credentials` | list | none | Keys that the runner keeps from its steps, each with a `name`, the `hosts` that can receive it and an optional `file`. Steps see a placeholder. On Kubernetes, each names a key of the Secret and has no `file`. See [Keep keys out of steps](credentials.md#keep-keys-out-of-steps) |
@@ -299,7 +299,7 @@ also needs a restart.
 | `sandbox.enabled` | boolean | `false` | Run every step of a local runner in a sandbox: Seatbelt on macOS, bubblewrap on Linux. macOS and Linux only. Not allowed with `docker` or `kubernetes`. See [Sandboxing local runs](sandbox.md) |
 | `sandbox.read` | list of paths | none | More paths that sandboxed steps can read. It accepts `~` and paths relative to `runner.yaml` |
 | `sandbox.write` | list of paths | none | More paths that sandboxed steps can read and write. Every run shares them |
-| `step_users` | list of OS users | none, which runs steps as the runner's own user | The OS users that a local runner starts steps as, such as `[jidoka-step-1, jidoka-step-2]`. See [Step users](#step-users) |
+| `step_users` | list of OS users | none, which runs steps as the runner's own user | The OS users that a local runner starts steps as, such as `[tsune-step-1, tsune-step-2]`. See [Step users](#step-users) |
 | `warm_workspaces` | boolean | `false`, for the storage it takes | Keep each project's [warm workspace](warm-workspaces.md), so that the project's runs start from a copy of what its setup left. It is in `data_directory/warm/`. Not allowed with `kubernetes` |
 | `docker.*` | block | none | Make this a hardened Docker container runner. See [Docker settings](#docker-settings) |
 | `kubernetes.*` | block | none | Make this a Kubernetes runner. See [Kubernetes settings](#kubernetes-settings) |
@@ -347,10 +347,10 @@ On loopback, the control plane answers 421 to a request whose Host is not `local
 
 ### Public URL
 
-Jidoka uses `public_url` for the GitHub OAuth callbacks, the invite links and the job links in
+Tsune uses `public_url` for the GitHub OAuth callbacks, the invite links and the job links in
 webhook posts (`<public_url>/#/jobs/<id>`). Any address but loopback must be `https://`. It then
 needs GitHub sign-in or `auth.allow_token_only_public`, or the control plane refuses to start.
-[Reach Jidoka from another device](remote-access.md) and [Security](../SECURITY.md#trust-model)
+[Reach Tsune from another device](remote-access.md) and [Security](../SECURITY.md#trust-model)
 say more.
 
 ### Trusted proxies
@@ -383,13 +383,13 @@ The control plane leader applies retention every hour. A job that is `working`, 
 `pr_ready`, or that has a queued or running run, keeps everything.
 [ADR 0012](adr/0012-retention-by-kind-of-data.md) has the reasons.
 
-- **Activity**: after `retention_days`, Jidoka deletes a finished run's activity events, saved
-  patch and progress. Jidoka keeps the jobs, their event logs, the runs and the steps.
+- **Activity**: after `retention_days`, Tsune deletes a finished run's activity events, saved
+  patch and progress. Tsune keeps the jobs, their event logs, the runs and the steps.
 - **Output**: after `output_retention_days`, each step of a finished run keeps only the last
-  16 KiB of its output. A line before it says how much Jidoka dropped, and the job page shows
+  16 KiB of its output. A line before it says how much Tsune dropped, and the job page shows
   that line. The setting has no effect unless it is shorter than `retention_days`, which deletes
   the output with the rest of the run's activity.
-- **Checkpoints**: after `checkpoint_retention_days`, Jidoka deletes the workspace checkpoints of a
+- **Checkpoints**: after `checkpoint_retention_days`, Tsune deletes the workspace checkpoints of a
   job that ended or does not wait. It removes a superseded checkpoint at once when a job finishes,
   is cancelled, or has a newer run that succeeds. It never removes the checkpoint of an active
   `waiting` gate or of an active job that can resume.
@@ -397,9 +397,9 @@ The control plane leader applies retention every hour. A job that is `working`, 
 ### Proxy sign-in
 
 With `auth.proxy.header`, the control plane signs in the member that the header names, on each
-request. It does so only on a request that carries `JIDOKA_PROXY_SECRET` in a
-`Jidoka-Proxy-Secret` header. When `server.trusted_proxies` lists any address, the request must
-also come from one of them. Leave `server.trusted_proxies` empty for a proxy on Jidoka's own
+request. It does so only on a request that carries `TSUNE_PROXY_SECRET` in a
+`Tsune-Proxy-Secret` header. When `server.trusted_proxies` lists any address, the request must
+also come from one of them. Leave `server.trusted_proxies` empty for a proxy on Tsune's own
 machine. The control plane refuses to start without the secret.
 
 `auth.proxy.match` says what the header holds:
@@ -427,7 +427,7 @@ pushed commits after the review. [Retries](pipelines.md#retries) describes the p
 
 ### Review bots
 
-Write each login of `review_bots` as GitHub shows it, with no wildcard. Jidoka refuses its own
+Write each login of `review_bots` as GitHub shows it, with no wildcard. Tsune refuses its own
 account. `retry.review_requested` limits the runs that the bots start.
 [Review comments and commands](pr-steward.md#review-comments) describes them.
 
@@ -443,7 +443,7 @@ describes the gate.
 
 The project cap keeps a burst of work for one project from taking every runner slot. A job past
 the project's `max_running_jobs` stays queued. A runner takes it when one of the project's jobs
-stops. Jidoka cancels and refuses nothing. The job page and its preview on Jobs say when a job
+stops. Tsune cancels and refuses nothing. The job page and its preview on Jobs say when a job
 waits for its project's cap.
 
 A job holds its place from when a runner takes its run until it stops working or waiting at a
@@ -456,12 +456,12 @@ place up. It takes a place again when a runner takes its next run.
 The control plane posts to `notify.webhook` when a job pauses at an approval gate (`waiting`),
 needs a person on a pull request, or fails. The post has these fields:
 
-- `text`: a Slack-compatible message. Jidoka escapes `&`, `<` and `>`, so a title cannot mention
+- `text`: a Slack-compatible message. Tsune escapes `&`, `<` and `>`, so a title cannot mention
   a channel or make a link.
 - `job_id`, `title`, `repo`, `state` and `created_by`.
 - `url`, when `server.public_url` is set.
 
-A gate alert includes the pipeline's static `gate.message` and the job URL. Jidoka never sends
+A gate alert includes the pipeline's static `gate.message` and the job URL. Tsune never sends
 `gate.details`, prompts or agent output.
 
 ### Login mode
@@ -490,7 +490,7 @@ use the new configuration and factory. A job that is `working` but has no run ye
 lands counts as queued after it, so it takes the new factory. Forges are the exception: they are
 credentials, so every run uses the live ones.
 
-With no token, `jidoka reload` makes an operator token in the local database for its one call. It
+With no token, `tsune reload` makes an operator token in the local database for its one call. It
 sends the token only to a control plane on this machine (`localhost` or a loopback address), and
 deletes it after. The token stops working after five minutes in any case. The control plane
 deletes expired tokens when it starts and every hour.

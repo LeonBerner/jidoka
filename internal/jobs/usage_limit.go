@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/runs"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 // limitGrace is how long after a usage limit resets the job's next run

@@ -5,7 +5,7 @@ import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { JobService, type Job, type OverBudget } from "@/gen/jidoka/v1/jobs_pb";
+import { JobService, type Job, type OverBudget } from "@/gen/tsune/v1/jobs_pb";
 import { errorText, useWrite } from "@/api/query";
 import { sentence } from "@/shared/sentence";
 import { dailyLine, isDaily, overBudgetLine, raisedBudget, toBudget } from "@/shared/budget";

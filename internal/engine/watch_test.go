@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
-func TestTheHoldIsWhatJidokaSaidLast(t *testing.T) {
+func TestTheHoldIsWhatTsuneSaidLast(t *testing.T) {
 	held := record.Job{Job: jobs.Job{State: jobs.PRReady, PRNumber: 7}}
 	entries := []record.Entry{
 		{Kind: record.EntryReport, Body: "pr_ready: Left open: auto-merge is off. https://forge.test/pr/7"},

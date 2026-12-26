@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
-	"github.com/LeonBerner/jidoka/internal/tracker"
-	"github.com/LeonBerner/jidoka/internal/tracker/trackertest"
+	"github.com/LeonBerner/tsune/internal/fakeforgejo"
+	"github.com/LeonBerner/tsune/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/tracker/trackertest"
 )
 
 // Forgejo lists the issues that were created last first. The issues here were
@@ -41,7 +41,7 @@ func TestForgejoIssuesReadARepliedIssueThatTheListLeftOut(t *testing.T) {
 	p := newTracking(t)
 	p.server.Update(func() { p.server.MaxResponseItems = 2 })
 	first, reference := p.labelled("The oldest issue", "alice", -60)
-	unlabelled := &fakeforgejo.Issue{Title: "Not Jidoka's", UpdatedAt: p.at(-60)}
+	unlabelled := &fakeforgejo.Issue{Title: "Not Tsune's", UpdatedAt: p.at(-60)}
 	p.server.AddIssue(p.app, unlabelled)
 	for i := range 2*maxIssuePages + 4 {
 		p.labelled("Issue "+strconv.Itoa(i), "alice", -60)

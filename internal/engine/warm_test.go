@@ -7,16 +7,16 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 var warmHello = runnerv1.Hello{Harnesses: []string{"steps"}, WarmWorkspaces: true}
 
-const setupPath = ".jidoka/setup.yaml"
+const setupPath = ".tsune/setup.yaml"
 
 const warmSetup = "run: npm ci\nkey: [package-lock.json]\n"
 

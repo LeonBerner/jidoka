@@ -17,7 +17,7 @@ import (
 )
 
 func TestUpdateInstallsLatestVerifiedRelease(t *testing.T) {
-	binary := []byte("new jidoka")
+	binary := []byte("new tsune")
 	key := newReleaseKey(t)
 	release := serveRelease(t, "v1.2.3", testArchive(t, binary), key.private)
 
@@ -48,7 +48,7 @@ func TestUpdateRefusesChecksumsNotSignedByTheReleaseKey(t *testing.T) {
 		{name: "not signed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			release := serveRelease(t, "v1.2.3", testArchive(t, []byte("other jidoka")), tc.signer)
+			release := serveRelease(t, "v1.2.3", testArchive(t, []byte("other tsune")), tc.signer)
 			executable := oldExecutable(t)
 			_, err := Update(t.Context(), release.options(executable, "v1.0.0", key.public))
 			if err == nil || !strings.Contains(err.Error(), "release key") {
@@ -61,7 +61,7 @@ func TestUpdateRefusesChecksumsNotSignedByTheReleaseKey(t *testing.T) {
 
 func TestUpdateRefusesADowngradeUnlessAllowed(t *testing.T) {
 	key := newReleaseKey(t)
-	release := serveRelease(t, "v1.2.3", testArchive(t, []byte("older jidoka")), key.private)
+	release := serveRelease(t, "v1.2.3", testArchive(t, []byte("older tsune")), key.private)
 
 	executable := oldExecutable(t)
 	options := release.options(executable, "v1.3.0", key.public)
@@ -84,9 +84,9 @@ func TestTheReleaseKeyParses(t *testing.T) {
 }
 
 func TestUpdateChecksumFailureLeavesExecutableUntouched(t *testing.T) {
-	archive := testArchive(t, []byte("new jidoka"))
+	archive := testArchive(t, []byte("new tsune"))
 	key := newReleaseKey(t)
-	checksums := []byte("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  jidoka_1.2.3_linux_amd64.tar.gz\n")
+	checksums := []byte("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  tsune_1.2.3_linux_amd64.tar.gz\n")
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		switch {
 		case strings.HasSuffix(request.URL.Path, "/checksums.txt"):
@@ -101,8 +101,8 @@ func TestUpdateChecksumFailureLeavesExecutableUntouched(t *testing.T) {
 	}))
 	defer server.Close()
 
-	executable := filepath.Join(t.TempDir(), "jidoka")
-	original := []byte("old jidoka")
+	executable := filepath.Join(t.TempDir(), "tsune")
+	original := []byte("old tsune")
 	if err := os.WriteFile(executable, original, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestUpdateChecksumFailureLeavesExecutableUntouched(t *testing.T) {
 }
 
 func TestUpdateRejectsInvalidVersionBeforeNetworkAccess(t *testing.T) {
-	executable := filepath.Join(t.TempDir(), "jidoka")
+	executable := filepath.Join(t.TempDir(), "tsune")
 	if err := os.WriteFile(executable, []byte("old"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -160,19 +160,19 @@ func TestReplaceExecutablePreservesSymlinks(t *testing.T) {
 	for _, relative := range []bool{false, true} {
 		t.Run(fmt.Sprintf("relative=%t", relative), func(t *testing.T) {
 			directory := t.TempDir()
-			target := filepath.Join(directory, "jidoka-real")
-			if err := os.WriteFile(target, []byte("old jidoka"), 0o751); err != nil {
+			target := filepath.Join(directory, "tsune-real")
+			if err := os.WriteFile(target, []byte("old tsune"), 0o751); err != nil {
 				t.Fatal(err)
 			}
 			linkTarget := target
 			if relative {
 				linkTarget = filepath.Base(target)
 			}
-			link := filepath.Join(directory, "jidoka")
+			link := filepath.Join(directory, "tsune")
 			if err := os.Symlink(linkTarget, link); err != nil {
 				t.Fatal(err)
 			}
-			if err := replaceExecutable(link, []byte("new jidoka")); err != nil {
+			if err := replaceExecutable(link, []byte("new tsune")); err != nil {
 				t.Fatal(err)
 			}
 			for _, path := range []string{target, link} {
@@ -180,8 +180,8 @@ func TestReplaceExecutablePreservesSymlinks(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if string(got) != "new jidoka" {
-					t.Errorf("binary at %s = %q, want new jidoka", path, got)
+				if string(got) != "new tsune" {
+					t.Errorf("binary at %s = %q, want new tsune", path, got)
 				}
 			}
 			if got, err := os.Readlink(link); err != nil || got != linkTarget {
@@ -219,7 +219,7 @@ type testRelease struct {
 func serveRelease(t *testing.T, version string, archive []byte, signer ed25519.PrivateKey) testRelease {
 	t.Helper()
 	digest := sha256.Sum256(archive)
-	archiveName := "jidoka_" + strings.TrimPrefix(version, "v") + "_linux_amd64.tar.gz"
+	archiveName := "tsune_" + strings.TrimPrefix(version, "v") + "_linux_amd64.tar.gz"
 	checksums := fmt.Appendf(nil, "%x  %s\n", digest, archiveName)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
@@ -258,8 +258,8 @@ func (r testRelease) options(executable, current string, key ed25519.PublicKey) 
 
 func oldExecutable(t *testing.T) string {
 	t.Helper()
-	executable := filepath.Join(t.TempDir(), "jidoka")
-	if err := os.WriteFile(executable, []byte("old jidoka"), 0o755); err != nil {
+	executable := filepath.Join(t.TempDir(), "tsune")
+	if err := os.WriteFile(executable, []byte("old tsune"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return executable
@@ -271,7 +271,7 @@ func assertUntouched(t *testing.T, executable string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != "old jidoka" {
+	if string(got) != "old tsune" {
 		t.Fatalf("executable changed to %q", got)
 	}
 }
@@ -281,7 +281,7 @@ func testArchive(t *testing.T, binary []byte) []byte {
 	var buffer bytes.Buffer
 	gzipWriter := gzip.NewWriter(&buffer)
 	tarWriter := tar.NewWriter(gzipWriter)
-	if err := tarWriter.WriteHeader(&tar.Header{Name: "jidoka", Mode: 0o755, Size: int64(len(binary))}); err != nil {
+	if err := tarWriter.WriteHeader(&tar.Header{Name: "tsune", Mode: 0o755, Size: int64(len(binary))}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tarWriter.Write(binary); err != nil {

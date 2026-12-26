@@ -4,7 +4,7 @@ import { Description, DescriptionList } from "@/components/ui/description-list";
 import { AgentBadges } from "@/components/agent-badge";
 import { pipelineAgents } from "./pipeline-agents";
 import { HarnessMark } from "@/components/harness-mark";
-import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
+import type { Pipeline } from "@/gen/tsune/v1/pipelines_pb";
 
 export function PipelineSummary({ id, pipeline, className }: { id: string; pipeline: Pipeline; className?: string }) {
   const agents = pipelineAgents(pipeline);

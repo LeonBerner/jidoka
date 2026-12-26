@@ -9,7 +9,7 @@ import { PanelSection } from "@/components/ui/panel";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { cn, focusRing } from "@/components/class-names";
 import { create } from "@bufbuild/protobuf";
-import { GateSchema, JobService, type Job } from "@/gen/jidoka/v1/jobs_pb";
+import { GateSchema, JobService, type Job } from "@/gen/tsune/v1/jobs_pb";
 import { timestampISO } from "@/shared/timestamp";
 import { formatCountdown, relativeTime, useNow } from "@/shared/relative-time";
 import { errorText, useRetry } from "@/api/query";

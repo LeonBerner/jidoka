@@ -2,7 +2,7 @@ import React from "react";
 import { Code } from "@/components/ui/code";
 import { Description, DescriptionList } from "@/components/ui/description-list";
 import { Problem } from "@/components/ui/problem";
-import type { RunRoute } from "@/gen/jidoka/v1/jobs_pb";
+import type { RunRoute } from "@/gen/tsune/v1/jobs_pb";
 
 function List({ items }: { items: React.ReactNode[] }) {
   if (!items.length) return <p className="text-text-secondary">None</p>;

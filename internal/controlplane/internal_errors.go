@@ -11,7 +11,7 @@ import (
 var errInternal = errors.New("internal error")
 
 func (s *Server) internal(path string, err error) error {
-	fmt.Fprintf(s.log, "jidoka: %s failed: %v\n", path, err)
+	fmt.Fprintf(s.log, "tsune: %s failed: %v\n", path, err)
 	return errInternal
 }
 

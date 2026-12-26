@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // AddRoute ends body with the route, or with why route.json is not valid, since

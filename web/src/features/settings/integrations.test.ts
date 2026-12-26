@@ -18,17 +18,17 @@ const fixture = (scenario: string, path: string): JsonValue => {
   if (body === undefined) throw new Error(`${scenario} has no body for ${path}`);
   return body;
 };
-const github = (scenario: string) => fromJson(GetGitHubSettingsResponseSchema, fixture(scenario, "/api/jidoka.v1.SetupService/GetGitHubSettings"));
-const linear = (scenario: string) => fromJson(GetLinearSettingsResponseSchema, fixture(scenario, "/api/jidoka.v1.SetupService/GetLinearSettings"));
+const github = (scenario: string) => fromJson(GetGitHubSettingsResponseSchema, fixture(scenario, "/api/tsune.v1.SetupService/GetGitHubSettings"));
+const linear = (scenario: string) => fromJson(GetLinearSettingsResponseSchema, fixture(scenario, "/api/tsune.v1.SetupService/GetLinearSettings"));
 
 const cardsOf = (scenario: string) => integrations({
-  checks: fromJson(GetSetupResponseSchema, fixture(scenario, "/api/jidoka.v1.SetupService/GetSetup")).setup?.checks,
+  checks: fromJson(GetSetupResponseSchema, fixture(scenario, "/api/tsune.v1.SetupService/GetSetup")).setup?.checks,
 });
 const standings = (scenario: string) => cardsOf(scenario).map(card => [card.name, card.state, card.detail]);
 
 test("Integrations has a card for GitHub, Forgejo, Linear and OpenTelemetry, each read from the setup", () => {
   expect(standings("factory")).toStrictEqual([
-    ["GitHub", "connected", "Connected as acme-jidoka."],
+    ["GitHub", "connected", "Connected as acme-tsune."],
     ["Forgejo", "connected", "git.acme.dev"],
     ["Linear", "connected", ""],
     ["OpenTelemetry", "off", ""],
@@ -48,8 +48,8 @@ test("a new install has GitHub to fix and the rest to turn on", () => {
 
 test("an integration whose check fails says what is wrong", () => {
   expect(standings("integrations-misconfigured").filter(([, state]) => state === "problem")).toStrictEqual([
-    ["GitHub", "problem", "Jidoka cannot reach the GitHub App: the private key was rejected: 401 A JSON web token could not be decoded"],
-    ["Forgejo", "problem", "Jidoka cannot sign in to git.acme.dev: 401 Unauthorized"],
+    ["GitHub", "problem", "Tsune cannot reach the GitHub App: the private key was rejected: 401 A JSON web token could not be decoded"],
+    ["Forgejo", "problem", "Tsune cannot sign in to git.acme.dev: 401 Unauthorized"],
   ]);
 });
 
@@ -100,7 +100,7 @@ test("each thing wrong with a branch points at the guide that fixes it", () => {
   expect(branchProblems(access({ repository: "acme/api", protected: true, admin: false, warnings: [] })), "a protected branch has nothing wrong").toStrictEqual([]);
   expect(branchProblems(access({ repository: "acme/api", protected: true, admin: false, warnings: ["Something new."] })).map(problem => problem.fix), "a warning the page does not know still links a guide").toStrictEqual(["Read how"]);
 
-  const unreadable = { repository: "acme/billing", protected: false, admin: false, warnings: [], problem: "Jidoka could not read this repository from GitHub: 404" };
+  const unreadable = { repository: "acme/billing", protected: false, admin: false, warnings: [], problem: "Tsune could not read this repository from GitHub: 404" };
   expect(branchProblems(access(unreadable), { app: true }).map(({ state, href }) => [state, href])).toStrictEqual([["stopped", fixes.appInstall]]);
   expect(branchProblems(access(unreadable)).map(problem => problem.href), "without the app, the token's scopes").toStrictEqual([fixes.token]);
   expect(branchProblems(access({ ...unreadable, repository: "git.acme.dev/ops/deploy" })).map(problem => problem.href)).toStrictEqual([fixes.forgejo]);
@@ -113,7 +113,7 @@ test("a branch's protection is a state: protected is done, not protected needs s
 });
 
 test("the Linear line and the routing notes say how an issue finds its repository", () => {
-  expect(linearLine(linearSettings({ enabled: true }))).toBe("Issues assigned to the Jidoka app start jobs");
+  expect(linearLine(linearSettings({ enabled: true }))).toBe("Issues assigned to the Tsune app start jobs");
   expect(linearLine(linearSettings({ enabled: false }))).toBe("Off. Jobs start from the web app, the API and schedules.");
   expect(routingNote("projects", linearSettings({ projects: [{}], teams: [{}] }))).toMatch(/take precedence over team mappings/);
   expect(routingNote("projects", linearSettings({ projects: [{}], teams: [] }))).toMatch(/Issues from other projects are ignored/);
@@ -128,7 +128,7 @@ test("GitHub on the factory fixture: the app and the one unprotected branch", ()
   const facts = queryAll("dt", connection).map(term => term.textContent);
   expect(facts).toStrictEqual(["Handle", "GitHub App"]);
   expect(query("[data-slot=description-list]", connection).dataset.layout).toBe("rows");
-  expect(connection.textContent).toMatch(/acme-jidoka.*github\.app\.id 918273/);
+  expect(connection.textContent).toMatch(/acme-tsune.*github\.app\.id 918273/);
   expect(problemsOf(connection), "nothing is wrong with the connection").toStrictEqual([]);
 
   const issues = markup(React.createElement(Issues, { issues: settings.issues }));
@@ -156,7 +156,7 @@ test("GitHub set up wrong: each problem says what is wrong and links its fix", (
 
   const connection = markup(React.createElement(Connection, { settings }));
   expect(problemsOf(connection).map(({ state, fix, href }) => [state, fix, href])).toStrictEqual([["stopped", "Check the app", fixes.appCheck]]);
-  expect(query("[data-slot=problem]", connection).textContent).toMatch(/^Jidoka cannot reach the GitHub App: the private key was rejected/);
+  expect(query("[data-slot=problem]", connection).textContent).toMatch(/^Tsune cannot reach the GitHub App: the private key was rejected/);
 
   const issues = markup(React.createElement(Issues, { issues: settings.issues }));
   expect(query("header [data-slot=status-badge]", issues).dataset.andon).toBe("done");

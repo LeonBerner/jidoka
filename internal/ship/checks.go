@@ -14,14 +14,14 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/platform/mask"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/platform/mask"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 	"go.yaml.in/yaml/v3"
 )
 
 const (
-	RepositoryChecksPath = ".jidoka/checks.yaml"
+	RepositoryChecksPath = ".tsune/checks.yaml"
 
 	maxRepositoryChecks = 20
 	// maxCheckOutput is how much of the end of one check's output checks.json
@@ -204,10 +204,10 @@ func runCheck(ctx context.Context, options ChecksOptions, check RepositoryCheck)
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		code = -1
-		fmt.Fprintf(output, "\njidoka check: stopped %s after its timeout of %s\n", check.Name, check.Timeout)
+		fmt.Fprintf(output, "\ntsune check: stopped %s after its timeout of %s\n", check.Name, check.Timeout)
 	case err != nil:
 		code = -1
-		fmt.Fprintf(output, "\njidoka check: %v\n", err)
+		fmt.Fprintf(output, "\ntsune check: %v\n", err)
 	}
 	report := RepositoryCheckReport{Name: check.Name, Command: check.Command, Result: CheckPass, ExitCode: code}
 	if code != 0 {

@@ -2,7 +2,7 @@
   "description": "The factory with every runner out of contact while runs wait: the line has stopped, and the Runners screen says so first.",
   "extends": "factory",
   "responses": {
-    "GET /api/jidoka.v1.RunnerService/ListRunners": {
+    "GET /api/tsune.v1.RunnerService/ListRunners": {
       "body": {
         "harnesses": [
           { "name": "agy", "title": "Antigravity", "modelExamples": ["gemini-4-neon-high"] },

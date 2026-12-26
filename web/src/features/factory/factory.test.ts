@@ -61,8 +61,8 @@ test("factory updates read as a sentence", () => {
 test("pipeline steps distinguish gate, trigger, direct agent, script+agent, and shell steps", () => {
   const step = (fields: MessageInitShape<typeof StepDefinitionSchema>) => create(StepDefinitionSchema, fields);
   const shell = step({ name: "checkout", run: "checkout.sh\n# comment" });
-  const direct = step({ name: "implement", run: "jidoka agent implement", agents: [{ name: "implement", options: { harness: "claude" } }] });
-  const scriptAgent = step({ name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "jidoka agent review" }], agents: [{ name: "review", options: { harness: "claude" } }] });
+  const direct = step({ name: "implement", run: "tsune agent implement", agents: [{ name: "implement", options: { harness: "claude" } }] });
+  const scriptAgent = step({ name: "review", run: "review.sh", scripts: [{ path: "scripts/review.sh", content: "tsune agent review" }], agents: [{ name: "review", options: { harness: "claude" } }] });
   const gate = step({ name: "approve-prod", gate: { message: "Promote to production?\nSecond line", details: "smoke.md" } });
   const trigger = step({ name: "deploy-staging", trigger: { pipeline: "deploy", inputs: { env: "staging", region: "us" } } });
   const linked = step({ name: "start-work", trigger: { from: "jobs.json", pipelines: ["default", "careful"], max: 10 } });

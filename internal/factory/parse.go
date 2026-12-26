@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
-	"github.com/LeonBerner/jidoka/internal/strictyaml"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/strictyaml"
 	"go.yaml.in/yaml/v3"
 )
 

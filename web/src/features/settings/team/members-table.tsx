@@ -11,8 +11,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRow
 import { relativeTime } from "@/shared/relative-time";
 import { ConfirmRow } from "../confirm-row";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
-import type { Member } from "@/gen/jidoka/v1/team_pb";
+import { UserRole, type GetMeResponse } from "@/gen/tsune/v1/identity_pb";
+import type { Member } from "@/gen/tsune/v1/team_pb";
 import { accountLines, displayRole, forgeName, githubHost, memberName, roles, showsAccounts, signedInProfile } from "../people";
 import { Stamp } from "../stamp";
 import type { Confirm } from "../use-confirm";
@@ -179,7 +179,7 @@ function MemberRow({ member, you, soleAdmin, accounts, team, confirm }: { member
     {unlinking && <ConfirmRow
       columns={columns}
       label={`Unlink @${unlinking.login} on ${host}?`}
-      message={`Jidoka no longer takes @${unlinking.login} on ${host} for ${memberName(member)}`}
+      message={`Tsune no longer takes @${unlinking.login} on ${host} for ${memberName(member)}`}
       confirmLabel="Unlink account"
       busyLabel="Unlinking"
       busy={mine === `unlink:${host}`}

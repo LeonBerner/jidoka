@@ -3,9 +3,9 @@
 A **warm workspace** is the workspace and home that a project's setup left at its default branch. A
 runner that keeps warm workspaces runs the setup once, and starts each later run of the project
 from a copy of what it left. The clone and the installed dependencies are then in place.
-`jidoka checkout` fetches instead of cloning, and the agent's first install finds everything there.
+`tsune checkout` fetches instead of cloning, and the agent's first install finds everything there.
 
-A repository names its setup, such as installing its dependencies, in `.jidoka/setup.yaml`. Warm
+A repository names its setup, such as installing its dependencies, in `.tsune/setup.yaml`. Warm
 workspaces are off by default, because a warm workspace takes as much disk as the project's clone
 and dependencies. Only local and Docker runners keep them.
 
@@ -17,10 +17,10 @@ and dependencies. Only local and Docker runners keep them.
    warm_workspaces: true
    ```
 
-2. Add `.jidoka/setup.yaml` to the project's default branch:
+2. Add `.tsune/setup.yaml` to the project's default branch:
 
    ```yaml
-   # .jidoka/setup.yaml
+   # .tsune/setup.yaml
    run: |
      npm ci
      go mod download
@@ -29,7 +29,7 @@ and dependencies. Only local and Docker runners keep them.
 
 3. Add what the setup makes, such as `node_modules/`, to `.gitignore`. After the setup, `git status`
    must show nothing.
-4. Restart the runner. `jidoka runner check` prints how much disk the warm workspaces
+4. Restart the runner. `tsune runner check` prints how much disk the warm workspaces
    take.
 
 The first step's output of each run then starts with a line that says how the run started. The
@@ -43,7 +43,7 @@ After you upgrade such a tool, remove `data_directory/warm/`, and the next runs 
 
 ## Reference
 
-### `.jidoka/setup.yaml`
+### `.tsune/setup.yaml`
 
 | Key | Value |
 | --- | --- |
@@ -75,7 +75,7 @@ starts. A local runner keeps one set.
 
 ### The key
 
-The control plane reads `.jidoka/setup.yaml` only at the tip of the repository's default branch. A
+The control plane reads `.tsune/setup.yaml` only at the tip of the repository's default branch. A
 job's branch or a pull request never chooses the setup that its own run starts from. For each run
 on a runner that keeps warm workspaces, the control plane sends three things:
 
@@ -97,7 +97,7 @@ A run that comes with a key that the runner keeps nothing for builds the warm wo
 first step. The runner does these things in order:
 
 1. It clones the repository at the tip of the default branch with the run's token, as
-   `jidoka checkout` does.
+   `tsune checkout` does.
 2. It runs the setup in the workspace, in the run's own isolation. The setup gets no forge token and
    none of the variables in `env`.
 3. It checks what the setup left. `git status` must show nothing. No file may hold the run's token

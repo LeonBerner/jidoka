@@ -12,7 +12,7 @@ import (
 const MaxHoldoutOutput = 16 << 10
 
 // Holdout is what an eval job's merge gate run found: the holdout.json that
-// jidoka holdout wrote. The run ran the tests of the job that the eval job
+// tsune holdout wrote. The run ran the tests of the job that the eval job
 // replays on the eval job's work. The held-out files are the test files the
 // replayed job's merged pull request changed. With none, nothing ran.
 type Holdout struct {

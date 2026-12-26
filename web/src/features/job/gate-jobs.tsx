@@ -1,7 +1,7 @@
 import React from "react";
 import { Code } from "@/components/ui/code";
 import { StatusIcon } from "@/components/ui/status-icon";
-import type { GateTrigger, PlannedJob } from "@/gen/jidoka/v1/jobs_pb";
+import type { GateTrigger, PlannedJob } from "@/gen/tsune/v1/jobs_pb";
 import { cn, focusRing } from "@/components/class-names";
 
 function countJobs(jobs: PlannedJob[]): number {

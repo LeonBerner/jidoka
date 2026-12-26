@@ -14,13 +14,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/store/storetest"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 const appUser = "app-user"
@@ -594,7 +594,7 @@ func TestAJobWithNoPullRequestHandsItsIssueBackWithTheResult(t *testing.T) {
 	if got := p.linear.stateOf("a1"); got != "s-todo" {
 		t.Fatalf("state = %q", got)
 	}
-	want := "Jidoka finished without a pull request: Not enough to go on: which page has the broken toast?\n\nReply here to give it more to go on, and it will run again."
+	want := "Tsune finished without a pull request: Not enough to go on: which page has the broken toast?\n\nReply here to give it more to go on, and it will run again."
 	if got := p.linear.news("a1"); len(got) != 1 || got[0] != want {
 		t.Fatalf("comments = %q", got)
 	}
@@ -631,7 +631,7 @@ func TestAFailedJobMovesItsIssueBackWithTheReason(t *testing.T) {
 	if got := p.linear.stateOf("a1"); got != "s-todo" {
 		t.Fatalf("state = %q", got)
 	}
-	if got := p.linear.news("a1"); len(got) != 1 || got[0] != "Jidoka's job failed: The tests would not pass.\n\nReply here to tell it what to change, and it will run again." {
+	if got := p.linear.news("a1"); len(got) != 1 || got[0] != "Tsune's job failed: The tests would not pass.\n\nReply here to tell it what to change, and it will run again." {
 		t.Fatalf("comments = %v", got)
 	}
 }
@@ -698,7 +698,7 @@ func TestAClosedPullRequestIsCommentedOnItsIssue(t *testing.T) {
 	}
 	p.poll(t)
 	p.poll(t)
-	want := []string{"Jidoka opened a pull request: https://github.com/owner/repo/pull/7", "Jidoka's pull request was closed without merging: https://github.com/owner/repo/pull/7"}
+	want := []string{"Tsune opened a pull request: https://github.com/owner/repo/pull/7", "Tsune's pull request was closed without merging: https://github.com/owner/repo/pull/7"}
 	if got := p.linear.news("a1"); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("comments = %v", got)
 	}
@@ -759,7 +759,7 @@ func TestRunningAJobAgainAfterItsPullRequestEndedCommentsTheNewOne(t *testing.T)
 			p.poll(t)
 			p.poll(t)
 			got := p.linear.news("a1")[before:]
-			if len(got) != 1 || got[0] != "Jidoka opened a pull request: https://github.com/owner/repo/pull/8" {
+			if len(got) != 1 || got[0] != "Tsune opened a pull request: https://github.com/owner/repo/pull/8" {
 				t.Fatalf("comments after the rerun = %v", got)
 			}
 		})
@@ -788,7 +788,7 @@ func TestNoChangeRerunAfterEndedPRReturnsIssueWithoutRelinkingOldPR(t *testing.T
 				t.Fatalf("issue state = %q, want s-todo (returned)", got)
 			}
 			got := p.linear.news("a1")[before:]
-			want := "Jidoka finished without a pull request: Nothing to change\n\nReply here to give it more to go on, and it will run again."
+			want := "Tsune finished without a pull request: Nothing to change\n\nReply here to give it more to go on, and it will run again."
 			if len(got) != 1 || got[0] != want {
 				t.Fatalf("comments after no_change reply = %v, want [%q]", got, want)
 			}
@@ -815,7 +815,7 @@ func TestRunningAJobAgainOnItsOpenPullRequestDoesNotCommentItAgain(t *testing.T)
 func TestLinearReadsAHugeReplyBacklogOnlyInShorterSpans(t *testing.T) {
 	p := newPolling(t)
 	p.linear.assign("a1", "ENG", "octo", p.now)
-	p.linear.reply("a1", appUser, "Jidoka's own comment", p.now)
+	p.linear.reply("a1", appUser, "Tsune's own comment", p.now)
 	p.linear.reply("a1", "octo", "The checkout page.", p.now)
 	p.linear.endlessReplies = true
 	since := p.now.Add(-time.Minute)
@@ -839,9 +839,9 @@ func (f *fakeLinear) inProject(id, projectID, name string) {
 
 func TestAProjectMappingChoosesTheRepository(t *testing.T) {
 	p := newPolling(t)
-	p.poller.Rules.Projects = map[string]string{"Jidoka": "LeonBerner/jidoka", "airtime": "acme/airtime", "p-slip": "octocat/slip"}
+	p.poller.Rules.Projects = map[string]string{"Tsune": "LeonBerner/tsune", "airtime": "acme/airtime", "p-slip": "octocat/slip"}
 	p.poller.Rules.Teams = map[string]string{"ENG": "octocat/fallback"}
-	p.poller.Intake.connect("LeonBerner/jidoka", "acme/airtime", "octocat/slip", "octocat/fallback")
+	p.poller.Intake.connect("LeonBerner/tsune", "acme/airtime", "octocat/slip", "octocat/fallback")
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.linear.delegate("air", "ENG", "octo", p.now)

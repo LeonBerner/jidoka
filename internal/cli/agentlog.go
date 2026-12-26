@@ -5,9 +5,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/harness"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 	"github.com/spf13/cobra"
 )
 
@@ -17,7 +17,7 @@ func newAgentLogCommand(options *commandOptions) *cobra.Command {
 		Short: "Run an agent and print its progress as readable lines",
 		Long: "Run an agent and print its progress as it works. Claude Code's stream-json output becomes one line per message or action. Other output passes through. " +
 			"Inside a step, the command writes the tokens and cost that the agent reports to the control directory, for the runner to record. " +
-			"The agent gets the step's token that only reads in place of its forge token, as with jidoka agent. The command exits with the agent's exit code.",
+			"The agent gets the step's token that only reads in place of its forge token, as with tsune agent. The command exits with the agent's exit code.",
 		Args:               cobra.MinimumNArgs(1),
 		DisableFlagParsing: false,
 		RunE: func(command *cobra.Command, args []string) error {

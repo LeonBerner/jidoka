@@ -64,11 +64,11 @@ var allowed = []string{
 
 var counterOnly = []string{"repository"}
 
-var namePattern = regexp.MustCompile(`^jidoka_[a-z][a-z0-9_]*[a-z0-9]$`)
+var namePattern = regexp.MustCompile(`^tsune_[a-z][a-z0-9_]*[a-z0-9]$`)
 
 func Check(name string, counter bool, labels []string) error {
 	if !namePattern.MatchString(name) {
-		return fmt.Errorf("metric %q: a name is jidoka_ and lower-case words joined by _", name)
+		return fmt.Errorf("metric %q: a name is tsune_ and lower-case words joined by _", name)
 	}
 	if counter != strings.HasSuffix(name, "_total") {
 		return fmt.Errorf("metric %q: a counter's name, and only a counter's, ends in _total", name)

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func runGitCLI(t *testing.T, dir string, args ...string) string {
@@ -29,13 +29,13 @@ func runGitCLI(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-func TestPushAndGateUseJidokaBaseRef(t *testing.T) {
+func TestPushAndGateUseTsuneBaseRef(t *testing.T) {
 	root := t.TempDir()
 	bare := filepath.Join(root, "origin.git")
 	runGitCLI(t, root, "init", "--bare", "--initial-branch=main", bare)
 
 	hookPath := filepath.Join(bare, "hooks", "pre-receive")
-	if err := os.WriteFile(hookPath, []byte("#!/bin/sh\nwhile read old new ref; do\n  case \"$ref\" in refs/heads/jidoka/*) echo 'remote: rejected for test' >&2; exit 1;; esac\ndone\n"), 0o700); err != nil {
+	if err := os.WriteFile(hookPath, []byte("#!/bin/sh\nwhile read old new ref; do\n  case \"$ref\" in refs/heads/tsune/*) echo 'remote: rejected for test' >&2; exit 1;; esac\ndone\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 
@@ -64,7 +64,7 @@ func TestPushAndGateUseJidokaBaseRef(t *testing.T) {
 
 	work := filepath.Join(root, "work")
 	runGitCLI(t, root, "clone", "--quiet", bare, work)
-	runGitCLI(t, work, "switch", "--no-track", "-c", "jidoka/j_base", "origin/develop")
+	runGitCLI(t, work, "switch", "--no-track", "-c", "tsune/j_base", "origin/develop")
 	if err := os.WriteFile(filepath.Join(work, "feature.txt"), []byte("hello\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -81,9 +81,9 @@ func TestPushAndGateUseJidokaBaseRef(t *testing.T) {
 	}
 
 	control := t.TempDir()
-	t.Setenv("JIDOKA_DIR", control)
-	t.Setenv("JIDOKA_BASE_BRANCH", "develop")
-	t.Setenv("JIDOKA_BASE_REF", "origin/develop")
+	t.Setenv("TSUNE_DIR", control)
+	t.Setenv("TSUNE_BASE_BRANCH", "develop")
+	t.Setenv("TSUNE_BASE_REF", "origin/develop")
 
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"push"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 {
@@ -142,14 +142,14 @@ func TestAgentTurnIncludesCustomBaseBranchWhenSet(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("JIDOKA_REPO", "owner/repo")
-	t.Setenv("JIDOKA_BRANCH", "jidoka/j_9")
-	t.Setenv("JIDOKA_BASE_BRANCH", "release/1.2")
-	t.Setenv("JIDOKA_BASE_REF", "origin/release/1.2")
-	t.Setenv("JIDOKA_HARNESS", "")
-	t.Setenv("JIDOKA_MODEL", "")
-	t.Setenv("JIDOKA_EFFORT", "")
-	t.Setenv("JIDOKA_ADVISOR", "")
+	t.Setenv("TSUNE_REPO", "owner/repo")
+	t.Setenv("TSUNE_BRANCH", "tsune/j_9")
+	t.Setenv("TSUNE_BASE_BRANCH", "release/1.2")
+	t.Setenv("TSUNE_BASE_REF", "origin/release/1.2")
+	t.Setenv("TSUNE_HARNESS", "")
+	t.Setenv("TSUNE_MODEL", "")
+	t.Setenv("TSUNE_EFFORT", "")
+	t.Setenv("TSUNE_ADVISOR", "")
 
 	system, _, _, err := agentTurn(control, "publish", io.Discard)
 	if err != nil {

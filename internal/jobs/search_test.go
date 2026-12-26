@@ -1,6 +1,6 @@
 package jobs_test
 
-// The jobs-decide check, .jidoka/verify/jobs-decide/SKILL.md. A property must also reach the
+// The jobs-decide check, .tsune/verify/jobs-decide/SKILL.md. A property must also reach the
 // states it constrains, so a search that never gets there fails instead of passing for free.
 
 import (
@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 const (
@@ -275,10 +275,10 @@ var moves = []move{
 			e.Through = *job.PRReadThrough
 		}
 	})},
-	{"a person merges the pull request from Jidoka", always(func(jobs.Job) jobs.Event {
+	{"a person merges the pull request from Tsune", always(func(jobs.Job) jobs.Event {
 		return jobs.Merged{By: "ana", User: "u-ana", Number: 7, Head: "head"}
 	})},
-	{"a person sends a merge from Jidoka", always(func(jobs.Job) jobs.Event {
+	{"a person sends a merge from Tsune", always(func(jobs.Job) jobs.Event {
 		return jobs.MergeSent{By: "ana", User: "u-ana", Number: 7, Head: "head"}
 	})},
 }
@@ -332,7 +332,7 @@ var properties = []property{
 	{"a verdict counts once, and only when a person answers it", countsOnce, answersVerdict, "a person answering the merge gate's verdict"},
 	{"a diagnosis follows only a fix run", followsAFixRun, diagnoses, "a fix run whose agent said its check is flaky"},
 	{"a held merge waits until a look ends the wait", waitsForALook, endsAWait, "a look that ends a wait for another job's merge"},
-	{"a sent merge lasts until it counts", lastsUntilItCounts, countsASentMerge, "a person's merge that Jidoka sent before it counted"},
+	{"a sent merge lasts until it counts", lastsUntilItCounts, countsASentMerge, "a person's merge that Tsune sent before it counted"},
 }
 
 // The forge can merge a pull request and lose its answer. So a merge that a person sent stays on a

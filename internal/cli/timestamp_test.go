@@ -13,14 +13,14 @@ func TestTimestampWriterStartsEveryLineWithTheTime(t *testing.T) {
 		clock = clock.Add(time.Second)
 		return clock
 	})
-	for _, write := range []string{"jidoka: one\njidoka: two\n", "jidoka: th", "ree\n"} {
+	for _, write := range []string{"tsune: one\ntsune: two\n", "tsune: th", "ree\n"} {
 		if n, err := writer.Write([]byte(write)); err != nil || n != len(write) {
 			t.Fatalf("Write(%q) = %d, %v", write, n, err)
 		}
 	}
-	want := "2026-11-22T21:13:04.535Z jidoka: one\n" +
-		"2026-11-22T21:13:05.535Z jidoka: two\n" +
-		"2026-11-22T21:13:06.535Z jidoka: three\n"
+	want := "2026-11-22T21:13:04.535Z tsune: one\n" +
+		"2026-11-22T21:13:05.535Z tsune: two\n" +
+		"2026-11-22T21:13:06.535Z tsune: three\n"
 	if out.String() != want {
 		t.Fatalf("log =\n%s\nwant\n%s", out.String(), want)
 	}

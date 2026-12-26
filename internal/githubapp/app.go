@@ -24,7 +24,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 const (
@@ -81,7 +81,7 @@ var ReadPermissions = map[string]string{
 	"actions":       "read",
 }
 
-// RerunPermissions are for a token that Jidoka makes for one call, and no run gets them.
+// RerunPermissions are for a token that Tsune makes for one call, and no run gets them.
 var RerunPermissions = map[string]string{"actions": "write"}
 
 var ReadCode = map[string]string{"contents": "read"}
@@ -241,7 +241,7 @@ func (a *App) Installed(ctx context.Context, repository string) error {
 		return fmt.Errorf("%q is not a repository name like owner/name", repository)
 	}
 	// Ask GitHub every time: the app may be gone from the repository since
-	// Jidoka cached its installation.
+	// Tsune cached its installation.
 	a.forget(repository)
 	_, err := a.installation(ctx, repository)
 	return err

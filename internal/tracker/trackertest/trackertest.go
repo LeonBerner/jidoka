@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 // UpdateTimes returns count update times, each a second after the one before.
@@ -66,7 +66,7 @@ func ReadsEveryAssignmentOnce(t *testing.T, read func(since time.Time) ([]tracke
 	}
 	for issue := range seen {
 		if !slices.Contains(want, issue) {
-			t.Errorf("a poll returned %s, which is not Jidoka's", issue)
+			t.Errorf("a poll returned %s, which is not Tsune's", issue)
 		}
 	}
 	return polls

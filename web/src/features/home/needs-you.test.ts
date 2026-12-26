@@ -6,7 +6,7 @@ import { buttonNamed, click, query, render, setValue } from "@/testing/dom";
 import { inboxItems } from "@/shared/inbox";
 import { HomePage } from "./home-page";
 import { create } from "@bufbuild/protobuf";
-import { OverBudgetSchema } from "@/gen/jidoka/v1/jobs_pb";
+import { OverBudgetSchema } from "@/gen/tsune/v1/jobs_pb";
 
 const now = Date.parse("2026-06-01T12:00:00Z");
 const me = meMessage({ user: { githubLogin: "maya" } });

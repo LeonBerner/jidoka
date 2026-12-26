@@ -132,7 +132,7 @@ func TestTheColumnOfTheOptions(t *testing.T) {
 	}{
 		"no options":                       {"", AgentOptions{}},
 		"what the encoder wrote":           {column, options},
-		"a key that this Jidoka lacks":     {`{"model":"opus","mood":"calm"}`, AgentOptions{Model: "opus"}},
+		"a key that this Tsune lacks":      {`{"model":"opus","mood":"calm"}`, AgentOptions{Model: "opus"}},
 		"a value that the harness refuses": {`{"harness":"claude","effort":"ultra"}`, AgentOptions{Harness: "claude", Effort: "ultra"}},
 	} {
 		if got, err := DecodeAgentOptions(test.column); err != nil || got != test.want {

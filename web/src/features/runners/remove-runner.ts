@@ -1,4 +1,4 @@
-import { RunnerService, type Runner } from "@/gen/jidoka/v1/runners_pb";
+import { RunnerService, type Runner } from "@/gen/tsune/v1/runners_pb";
 import { useAction, useWrite } from "@/api/query";
 import { useConfirmButton } from "@/components/use-confirm-button";
 

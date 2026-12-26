@@ -133,7 +133,7 @@ test("the app loads every page early, and then each opens with no wait", async (
   for (const hash of ["#/home", "#/automations", "#/insights", "#/evals", "#/agents", "#/pipelines/default", "#/pipelines", "#/jobs/j_review", "#/jobs", "#/new", "#/runners", "#/settings/projects"]) {
     await navigate(hash);
     expect(query("main").hasAttribute("aria-busy"), hash).toBe(false);
-    expect(query("main").textContent, hash).not.toMatch(/Loading Jidoka|Couldn’t load this page/);
+    expect(query("main").textContent, hash).not.toMatch(/Loading Tsune|Couldn’t load this page/);
   }
 });
 

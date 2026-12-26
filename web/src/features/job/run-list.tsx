@@ -2,7 +2,7 @@ import React, { useRef } from "react";
 import { ChevronRight, Reply } from "lucide-react";
 import { Code } from "@/components/ui/code";
 import { StatusIcon } from "@/components/ui/status-icon";
-import type { HistoryEntry } from "@/gen/jidoka/v1/jobs_pb";
+import type { HistoryEntry } from "@/gen/tsune/v1/jobs_pb";
 import { cn, focusRing } from "@/components/class-names";
 import { agentSummary } from "@/shared/agents";
 import { useHarnesses } from "@/shared/harnesses";

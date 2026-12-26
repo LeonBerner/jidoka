@@ -1,0 +1,14 @@
+Breaks: a person's merge from Tsune ends the wait for the job that started this one before any look, so a merge Tsune makes no longer waits for that job.
+Expect: a held merge waits until a look ends the wait: "merged by a person" changed the job a merge waits for
+
+diff --git a/internal/jobs/decide.go b/internal/jobs/decide.go
+--- a/internal/jobs/decide.go
++++ b/internal/jobs/decide.go
+@@ -258,6 +258,7 @@
+ 		next := job
+ 		next.UpdatedAt = now
+ 		next.MergedBy, next.MergedByUser = MergedByPerson, event.User
++		next.AwaitsMerge = ""
+ 		next.SentMerge = nil
+ 		merged := "Merged from Tsune."
+ 		if event.Login != "" {

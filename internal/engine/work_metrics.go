@@ -3,11 +3,11 @@ package engine
 import (
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/metrics"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/metrics"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 // The most values each label from a factory file or a runner's report takes in
@@ -64,25 +64,25 @@ var _ record.Observer = (*workMetrics)(nil)
 
 func measureWork(meter metrics.Meter) *workMetrics {
 	return &workMetrics{
-		runs: meter.Histogram("jidoka_run_duration_seconds",
+		runs: meter.Histogram("tsune_run_duration_seconds",
 			"Seconds from a runner's claim of a run to the commit of its end, by its pipeline and how it ended.",
 			runBuckets, "pipeline", "outcome"),
-		ended: meter.Counter("jidoka_runs_ended_total",
+		ended: meter.Counter("tsune_runs_ended_total",
 			"Runs a runner held that ended, by their pipeline, repository and how they ended.",
 			"pipeline", "repository", "outcome"),
-		steps: meter.Histogram("jidoka_step_duration_seconds",
+		steps: meter.Histogram("tsune_step_duration_seconds",
 			"Seconds each step that ran took, as its runner reported when its run ended, by pipeline, step and how it ended.",
 			stepBuckets, "pipeline", "step", "outcome"),
-		tokens: meter.Counter("jidoka_tokens_total",
+		tokens: meter.Counter("tsune_tokens_total",
 			"Tokens the agents of the runs that ended used, as their runners reported, by harness, model and kind: input, cached input included, or output.",
 			"harness", "model", "kind"),
-		retries: meter.Counter("jidoka_run_retries_total",
+		retries: meter.Counter("tsune_run_retries_total",
 			"Times a job ran again after a run of it ended, by its pipeline and why: the runner was lost, the run failed, or a usage limit stopped it.",
 			"pipeline", "reason"),
-		steward: meter.Counter("jidoka_steward_runs_total",
+		steward: meter.Counter("tsune_steward_runs_total",
 			"Times PR Steward sent a job to work on its pull request again, by its pipeline and why: a check failed, it conflicts with its base, or a review bot asked for changes.",
 			"pipeline", "reason"),
-		gates: meter.Histogram("jidoka_gate_wait_seconds",
+		gates: meter.Histogram("tsune_gate_wait_seconds",
 			"Seconds a job waited at a gate, by its pipeline and how the wait ended: approved, denied, timed_out, cancelled or other.",
 			gateBuckets, "pipeline", "outcome"),
 		pipelines: metrics.NewBound(maxPipelines),

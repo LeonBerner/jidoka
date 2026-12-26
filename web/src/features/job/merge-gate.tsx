@@ -1,8 +1,8 @@
 import { PanelSection } from "@/components/ui/panel";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { TextLink } from "@/components/ui/text-link";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
-import { mergeGate, mergesFromJidoka } from "@/shared/jobs";
+import type { Job } from "@/gen/tsune/v1/jobs_pb";
+import { mergeGate, mergesFromTsune } from "@/shared/jobs";
 import { Linked } from "@/components/linked";
 import { Section } from "@/components/section";
 import { MergeButton, Verdict } from "@/components/job/merge-button";
@@ -10,7 +10,7 @@ import { MergeButton, Verdict } from "@/components/job/merge-button";
 export function HeldMerge({ job, canRun = false }: { job: Job; canRun?: boolean }) {
   const gate = mergeGate(job);
   const pr = job.pullRequest;
-  const merges = canRun && mergesFromJidoka(job);
+  const merges = canRun && mergesFromTsune(job);
   return <section data-merge-held data-merge-gate={Boolean(gate) || undefined} data-decision={gate?.decision?.value || undefined} data-risk={gate?.risk?.level || undefined} aria-labelledby="merge-held" className="min-w-0 rounded-container border border-(--status-attention) bg-background-surface shadow-(--shadow-low)">
     <header className="flex min-h-(--size-row-default) flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border-subtle bg-(--status-attention-tint) px-4 py-2">
       <div className="flex min-w-0 items-center gap-2">

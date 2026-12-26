@@ -6,12 +6,12 @@ import (
 	"net"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/sources"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/githubapp"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/sources"
 )
 
 // Option replaces a part of the outside world that New otherwise takes from
@@ -83,16 +83,16 @@ func newOutside(options []Option) outside {
 	return o
 }
 
-func (o outside) loadApp(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory) (*githubapp.App, [32]byte, error) {
-	app, keyHash, err := loadApp(ctx, jidokaConfig, loaded)
+func (o outside) loadApp(ctx context.Context, tsuneConfig config.Config, loaded *factory.Factory) (*githubapp.App, [32]byte, error) {
+	app, keyHash, err := loadApp(ctx, tsuneConfig, loaded)
 	if app != nil && o.githubAPI != defaultGitHubAPIBase {
 		app.WithBaseURL(o.githubAPI, newGitHubClient())
 	}
 	return app, keyHash, err
 }
 
-func (o outside) linearPoller(jidokaConfig config.Config, loaded *factory.Factory, projects factory.Projects, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
-	poller, err := linearPoller(jidokaConfig, loaded, projects, intake, store, log)
+func (o outside) linearPoller(tsuneConfig config.Config, loaded *factory.Factory, projects factory.Projects, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
+	poller, err := linearPoller(tsuneConfig, loaded, projects, intake, store, log)
 	if poller == nil || o.linear == "" {
 		return poller, err
 	}

@@ -12,15 +12,15 @@ import (
 
 	"connectrpc.com/connect"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 const (
@@ -195,7 +195,7 @@ func (r *runnerSession) heartbeat(ctx context.Context, runID string) *runnerv1.C
 		stop, err = r.protocol.engine.Heartbeat(ctx, runID)
 	}
 	if err != nil && mayRetry(err) {
-		fmt.Fprintf(r.protocol.log, "jidoka: heartbeat of run %s from runner %s failed: %v\n", runID, r.name, err)
+		fmt.Fprintf(r.protocol.log, "tsune: heartbeat of run %s from runner %s failed: %v\n", runID, r.name, err)
 		return nil
 	}
 	if err != nil || stop {
@@ -245,7 +245,7 @@ func (r *runnerSession) complete(ctx context.Context, completion runnerv1.Comple
 	r.release(run.ID)
 	if err := r.protocol.engine.Complete(ctx, run.ID, completion); err != nil {
 		if mayRetry(err) {
-			fmt.Fprintf(r.protocol.log, "jidoka: run %s finished, but recording it failed and the runner will retry: %v\n", run.ID, err)
+			fmt.Fprintf(r.protocol.log, "tsune: run %s finished, but recording it failed and the runner will retry: %v\n", run.ID, err)
 			r.hold(run.ID, run.JobID)
 		}
 		return refused(ack, err)

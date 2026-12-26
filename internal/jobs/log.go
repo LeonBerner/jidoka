@@ -1,11 +1,11 @@
 package jobs
 
 import (
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
-const Actor = "jidoka"
+const Actor = "tsune"
 
 // The body records what the job's columns overwrite, so the history of a gate, a merge
 // gate or a pull request survives the next change.

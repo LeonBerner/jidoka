@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/kuberunner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/kuberunner"
 )
 
 // Credentials live in one Secret that the cluster's egress proxy and the Jobs

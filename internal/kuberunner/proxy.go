@@ -12,13 +12,13 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/egress"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/tsune/internal/egress"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 const (
-	egressName           = "jidoka-egress"
+	egressName           = "tsune-egress"
 	credentialsDirectory = "/credentials"
 	forgeTokenDirectory  = "/forge"
 	proxyAddress         = ":3128"
@@ -29,7 +29,7 @@ const (
 // proxyCommand is what the egress proxy's Pod runs. It names each credential,
 // never a value.
 func (c Connector) proxyCommand() []string {
-	command := []string{"jidoka", "kubernetes", "proxy", "--allow=" + strings.Join(allowedHosts(c.Config.AllowedHosts), ",")}
+	command := []string{"tsune", "kubernetes", "proxy", "--allow=" + strings.Join(allowedHosts(c.Config.AllowedHosts), ",")}
 	return append(command, c.credentialFlags()...)
 }
 
@@ -106,7 +106,7 @@ func Unregister(ctx context.Context, input io.Reader) error {
 
 // errUnknownRunLine is what Unregister says when the proxy does not know a
 // run, so the runner tells it from a failed kubectl.
-const errUnknownRunLine = "jidoka: the egress proxy does not know the run"
+const errUnknownRunLine = "tsune: the egress proxy does not know the run"
 
 func (c Connector) checkProxy(deployment map[string]any) error {
 	var installed []string
@@ -117,7 +117,7 @@ func (c Connector) checkProxy(deployment map[string]any) error {
 		}
 	}
 	if !slices.Equal(installed, c.credentialFlags()) {
-		return errors.New("the sandbox egress proxy does not have the credentials that runner.yaml names; run jidoka kubernetes install again")
+		return errors.New("the sandbox egress proxy does not have the credentials that runner.yaml names; run tsune kubernetes install again")
 	}
 	return nil
 }

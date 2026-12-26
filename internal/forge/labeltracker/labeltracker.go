@@ -1,5 +1,5 @@
 // Package labeltracker is the tracker of a code host whose issues a person
-// hands to Jidoka with a label, as on GitHub and Forgejo.
+// hands to Tsune with a label, as on GitHub and Forgejo.
 package labeltracker
 
 import (
@@ -14,16 +14,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 const (
-	startComment  = "Jidoka started a job for this issue. It will comment here with the pull request, or with what it found if no change is needed."
-	finishComment = "Jidoka's pull request was merged. Closing this issue."
+	startComment  = "Tsune started a job for this issue. It will comment here with the pull request, or with what it found if no change is needed."
+	finishComment = "Tsune's pull request was merged. Closing this issue."
 )
 
-var ErrLongTimeline = errors.New("the timeline is longer than Jidoka reads")
+var ErrLongTimeline = errors.New("the timeline is longer than Tsune reads")
 
 var ErrNoTextHistory = errors.New("the host does not say when an issue's text changed")
 
@@ -161,7 +161,7 @@ func (t *Tracker) Scope() string {
 }
 
 func (t *Tracker) Unrouted(reason string) string {
-	return "Jidoka cannot start a job for this issue: " + reason + ".\n\n" + t.options.Connect
+	return "Tsune cannot start a job for this issue: " + reason + ".\n\n" + t.options.Connect
 }
 
 // Who put a label on is nobody whenever it is not certain.
@@ -262,7 +262,7 @@ func (t *Tracker) textSince(ctx context.Context, repo forge.RepoRef, issue Issue
 	return tracker.TextSame, nil
 }
 
-// updated returns the repository's issues that are Jidoka's and were updated
+// updated returns the repository's issues that are Tsune's and were updated
 // after since. When the host has more than it read, cut is the update time of
 // the first issue left out. Every issue returned is then older than cut.
 //
@@ -354,7 +354,7 @@ func (t *Tracker) Start(ctx context.Context, reference, _ string) error {
 
 // A host drops an account it may not assign without an error, so the answer is
 // checked. A claim that does not land is logged, never an error: the trigger
-// label is what makes the issue Jidoka's.
+// label is what makes the issue Tsune's.
 func (t *Tracker) claim(ctx context.Context, repo forge.RepoRef, number int, assignees []string) {
 	login := t.options.Assignee
 	if login == "" || containsFold(assignees, login) {
@@ -362,12 +362,12 @@ func (t *Tracker) claim(ctx context.Context, repo forge.RepoRef, number int, ass
 	}
 	kept, err := t.host.Assign(ctx, repo, number, assignees, login)
 	if err != nil {
-		fmt.Fprintf(t.log(), "jidoka: %s: assign %s on %s#%d: %v\n", t.options.Name, login, repo, number, err)
+		fmt.Fprintf(t.log(), "tsune: %s: assign %s on %s#%d: %v\n", t.options.Name, login, repo, number, err)
 		return
 	}
 	if !containsFold(kept, login) {
 		t.cannotAssign.Do(func() {
-			fmt.Fprintf(t.log(), "jidoka: %s: %s cannot assign %s on %s#%d, so issues do not show they are Jidoka's; it assigns only an account with write access to the repository\n", t.options.Name, t.options.Server, login, repo, number)
+			fmt.Fprintf(t.log(), "tsune: %s: %s cannot assign %s on %s#%d, so issues do not show they are Tsune's; it assigns only an account with write access to the repository\n", t.options.Name, t.options.Server, login, repo, number)
 		})
 	}
 }
@@ -377,12 +377,12 @@ func (t *Tracker) claim(ctx context.Context, repo forge.RepoRef, number int, ass
 func (t *Tracker) setStatus(ctx context.Context, repo forge.RepoRef, number int, status Status) {
 	answer, err := t.host.SetStatus(ctx, repo, number, status)
 	if err != nil {
-		fmt.Fprintf(t.log(), "jidoka: %s: set the status of %s#%d to %s: %v\n", t.options.Name, repo, number, status, err)
+		fmt.Fprintf(t.log(), "tsune: %s: set the status of %s#%d to %s: %v\n", t.options.Name, repo, number, status, err)
 		return
 	}
 	if answer.Status != "" && !strings.EqualFold(string(answer.Status), string(status)) {
 		t.cannotSetStatus.Do(func() {
-			fmt.Fprintf(t.log(), "jidoka: %s: %s did not set the status of %s#%d to %s; it ignores a status the token may not set, as in an archived or locked repository\n", t.options.Name, t.options.Server, repo, number, status)
+			fmt.Fprintf(t.log(), "tsune: %s: %s did not set the status of %s#%d to %s; it ignores a status the token may not set, as in an archived or locked repository\n", t.options.Name, t.options.Server, repo, number, status)
 		})
 	}
 }
@@ -499,7 +499,7 @@ func (t *Tracker) Fail(ctx context.Context, reference, reason, _ string) error {
 	if err := t.handBack(ctx, repo, number); err != nil {
 		return err
 	}
-	return t.comment(ctx, repo, number, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.")
+	return t.comment(ctx, repo, number, "Tsune's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.")
 }
 
 func (t *Tracker) handBack(ctx context.Context, repo forge.RepoRef, number int) error {

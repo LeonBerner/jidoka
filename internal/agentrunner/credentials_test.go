@@ -19,10 +19,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/dockerrunner"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/dockerrunner"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 type fakeHosts struct {
@@ -146,7 +146,7 @@ var keepers = map[string]func(t *testing.T, runnerConfig Settings) sdk.Executor{
 		return local
 	},
 	"docker": func(t *testing.T, runnerConfig Settings) sdk.Executor {
-		return keepingDocker(t, runnerConfig, "ghcr.io/leonberner/jidoka-runner:latest")
+		return keepingDocker(t, runnerConfig, "ghcr.io/leonberner/tsune-runner:latest")
 	},
 	"real docker": func(t *testing.T, runnerConfig Settings) sdk.Executor {
 		return keepingDocker(t, runnerConfig, useRealDocker(t))
@@ -213,7 +213,7 @@ func TestStepsUseCredentialsTheyCannotRead(t *testing.T) {
 				t.Fatal(err)
 			}
 			answer, err := base64.StdEncoding.DecodeString(strings.TrimSpace(printed["ask"]))
-			if err != nil || !strings.HasPrefix(string(answer), "you sent jidoka-placeholder-") {
+			if err != nil || !strings.HasPrefix(string(answer), "you sent tsune-placeholder-") {
 				t.Errorf("the step read %q, %v; want the placeholder in place of the key", answer, err)
 			}
 			held := map[string]string{}
@@ -221,7 +221,7 @@ func TestStepsUseCredentialsTheyCannotRead(t *testing.T) {
 				variable, value, _ := strings.Cut(strings.TrimSpace(line), "=")
 				held[variable] = value
 			}
-			for _, variable := range []string{"MODEL_KEY", "JIDOKA_FORGE_TOKEN"} {
+			for _, variable := range []string{"MODEL_KEY", "TSUNE_FORGE_TOKEN"} {
 				if !placeholder.MatchString(held[variable]) {
 					t.Errorf("a step holds %s=%q, want a placeholder", variable, held[variable])
 				}
@@ -386,8 +386,8 @@ func TestARunReadsItsHomeRepositoryAndCannotWriteToIt(t *testing.T) {
 			prepare := "export NO_PROXY= no_proxy=\n"
 			home := "https://" + hosts.address + "/acme/home.git"
 			request := conformanceRequest(
-				runnerv1.Step{Name: "clone", Run: prepare + `git clone --quiet "` + home + `" "$JIDOKA_HOME_REPO_DIR" && git -C "$JIDOKA_HOME_REPO_DIR" log -1 --format="%s at %H"`},
-				runnerv1.Step{Name: "show", Run: `env; echo "$JIDOKA_HOME_REPO $JIDOKA_HOME_REPO_SHA"`},
+				runnerv1.Step{Name: "clone", Run: prepare + `git clone --quiet "` + home + `" "$TSUNE_HOME_REPO_DIR" && git -C "$TSUNE_HOME_REPO_DIR" log -1 --format="%s at %H"`},
+				runnerv1.Step{Name: "show", Run: `env; echo "$TSUNE_HOME_REPO $TSUNE_HOME_REPO_SHA"`},
 				runnerv1.Step{Name: "push", Run: prepare + `git init --quiet . && git commit --quiet --allow-empty -m 'the work' && git push --quiet "https://` + hosts.address + `/owner/repo.git" HEAD:refs/heads/pushed`},
 				runnerv1.Step{Name: "push home", Run: prepare + `if git push "` + home + `" HEAD:refs/heads/pushed 2>&1; then echo "pushed to the home"; exit 1; fi`},
 			)
@@ -435,8 +435,8 @@ func TestARunInAHomeReadsItsProjectsAndCannotWriteToThem(t *testing.T) {
 			prepare := "export NO_PROXY= no_proxy=\n"
 			at := "https://" + hosts.address + "/acme/"
 			request := conformanceRequest(
-				runnerv1.Step{Name: "clone", Run: prepare + `for name in storefront payments; do git clone --quiet "` + at + `$name.git" "$JIDOKA_DIR/repositories/$name" && git -C "$JIDOKA_DIR/repositories/$name" log -1 --format="%s"; done`},
-				runnerv1.Step{Name: "show", Run: `env; echo "may read $JIDOKA_READ_REPOS and not $JIDOKA_UNREADABLE_REPOS"`},
+				runnerv1.Step{Name: "clone", Run: prepare + `for name in storefront payments; do git clone --quiet "` + at + `$name.git" "$TSUNE_DIR/repositories/$name" && git -C "$TSUNE_DIR/repositories/$name" log -1 --format="%s"; done`},
+				runnerv1.Step{Name: "show", Run: `env; echo "may read $TSUNE_READ_REPOS and not $TSUNE_UNREADABLE_REPOS"`},
 				runnerv1.Step{Name: "push", Run: prepare + `git init --quiet . && git commit --quiet --allow-empty -m 'the work'
 for name in storefront payments; do if git push "` + at + `$name.git" HEAD:refs/heads/pushed 2>&1; then echo "pushed to $name"; exit 1; fi; done`},
 				runnerv1.Step{Name: "other", Run: prepare + `if git ls-remote "` + at + `secret.git" 2>&1; then echo "read acme/secret"; exit 1; fi`},
@@ -480,7 +480,7 @@ for name in storefront payments; do if git push "` + at + `$name.git" HEAD:refs/
 }
 
 func TestALinkedJobReadsASiblingsBranchAndCannotPushToIt(t *testing.T) {
-	const branch = "jidoka/j_00112233445566aa"
+	const branch = "tsune/j_00112233445566aa"
 	hosts := newFakeHosts(t)
 	work := t.TempDir()
 	for _, args := range [][]string{
@@ -498,9 +498,9 @@ func TestALinkedJobReadsASiblingsBranchAndCannotPushToIt(t *testing.T) {
 	const prepare = "export NO_PROXY= no_proxy=\n"
 	at := "https://" + hosts.address + "/acme/payments.git"
 	request := conformanceRequest(
-		runnerv1.Step{Name: "read", Run: prepare + `git clone --quiet --depth=1 --branch "` + branch + `" "` + at + `" "$JIDOKA_DIR/branches/payments" && git -C "$JIDOKA_DIR/branches/payments" log -1 --format=%s
-echo "told $JIDOKA_SIBLINGS"`},
-		runnerv1.Step{Name: "push", Run: prepare + `cd "$JIDOKA_DIR/branches/payments" && if git push origin "HEAD:refs/heads/` + branch + `-2" 2>&1; then echo pushed; exit 1; fi`},
+		runnerv1.Step{Name: "read", Run: prepare + `git clone --quiet --depth=1 --branch "` + branch + `" "` + at + `" "$TSUNE_DIR/branches/payments" && git -C "$TSUNE_DIR/branches/payments" log -1 --format=%s
+echo "told $TSUNE_SIBLINGS"`},
+		runnerv1.Step{Name: "push", Run: prepare + `cd "$TSUNE_DIR/branches/payments" && if git push origin "HEAD:refs/heads/` + branch + `-2" 2>&1; then echo pushed; exit 1; fi`},
 	)
 	request.Repository = hosts.address + "/acme/storefront"
 	api := "https://" + hosts.address + "/api/v1"
@@ -546,7 +546,7 @@ func TestAnAgentReadsTheRepositoryAndCannotPushToIt(t *testing.T) {
 	const token = "forge-token-5d20"
 	hosts := newFakeHosts(t)
 	data := t.TempDir()
-	agent := filepath.Join(t.TempDir(), "jidoka")
+	agent := filepath.Join(t.TempDir(), "tsune")
 	if err := os.WriteFile(agent, []byte("#!/bin/sh\nexport NO_PROXY= no_proxy=\ngit fetch --quiet origin main && echo fetched\nif git push origin HEAD:refs/heads/by-agent 2>&1; then echo \"the agent pushed\"; exit 1; fi\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -555,12 +555,12 @@ func TestAnAgentReadsTheRepositoryAndCannotPushToIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(local.Close)
-	local.Jidoka = agent
+	local.Tsune = agent
 	const proxied = "export NO_PROXY= no_proxy=\n"
 	origin := "https://" + hosts.address + "/owner/repo.git"
 	request := conformanceRequest(
 		runnerv1.Step{Name: "seed", Run: proxied + `git init --quiet . && git commit --quiet --allow-empty -m 'the work' && git remote add origin "` + origin + `" && git push --quiet origin HEAD:refs/heads/main`},
-		runnerv1.Step{Name: "agent", Run: "jidoka agent probe"},
+		runnerv1.Step{Name: "agent", Run: "tsune agent probe"},
 		runnerv1.Step{Name: "publish", Run: proxied + `git push --quiet origin HEAD:refs/heads/published`},
 	)
 	request.Repository = hosts.address + "/owner/repo"

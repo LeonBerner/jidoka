@@ -1,24 +1,24 @@
 #!/usr/bin/env sh
 #
-# Install Jidoka from GitHub Releases and verify its SHA-256 checksum, and its
+# Install Tsune from GitHub Releases and verify its SHA-256 checksum, and its
 # build provenance when the GitHub CLI is signed in.
 #
-#   curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | JIDOKA_VERSION=v0.5.0 sh
+#   curl -fsSL https://raw.githubusercontent.com/LeonBerner/tsune/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/LeonBerner/tsune/main/install.sh | TSUNE_VERSION=v0.5.0 sh
 #
 # Environment variables:
-#   JIDOKA_VERSION      exact release tag, e.g. v0.5.0 (default latest release)
-#   JIDOKA_INSTALL_DIR  target directory (default /usr/local/bin if writable, else ~/.local/bin)
-#   JIDOKA_REPOSITORY   GitHub repository owner/name (default LeonBerner/jidoka)
-#   JIDOKA_API_BASE     override GitHub API base URL (for testing/mirrors)
-#   JIDOKA_RELEASE_BASE override GitHub Releases download base URL
+#   TSUNE_VERSION      exact release tag, e.g. v0.5.0 (default latest release)
+#   TSUNE_INSTALL_DIR  target directory (default /usr/local/bin if writable, else ~/.local/bin)
+#   TSUNE_REPOSITORY   GitHub repository owner/name (default LeonBerner/tsune)
+#   TSUNE_API_BASE     override GitHub API base URL (for testing/mirrors)
+#   TSUNE_RELEASE_BASE override GitHub Releases download base URL
 #
 # Everything runs from main, so a download cut short runs nothing.
 
 set -eu
 
 fail() {
-  printf 'jidoka install: %s\n' "$1" >&2
+  printf 'tsune install: %s\n' "$1" >&2
   exit 1
 }
 
@@ -29,7 +29,7 @@ need_cmd() {
 fetch() {
   curl -fsSL --proto "$CURL_PROTOCOLS" --tlsv1.2 \
     -H "Accept: application/vnd.github+json" \
-    -H "User-Agent: jidoka-installer" \
+    -H "User-Agent: tsune-installer" \
     "$1"
 }
 
@@ -80,11 +80,11 @@ verify_provenance() {
 }
 
 main() {
-  REPOSITORY=${JIDOKA_REPOSITORY:-LeonBerner/jidoka}
-  API_BASE=${JIDOKA_API_BASE:-https://api.github.com/repos/${REPOSITORY}}
-  RELEASE_BASE=${JIDOKA_RELEASE_BASE:-https://github.com/${REPOSITORY}/releases/download}
-  VERSION=${JIDOKA_VERSION:-}
-  INSTALL_DIR=${JIDOKA_INSTALL_DIR:-}
+  REPOSITORY=${TSUNE_REPOSITORY:-LeonBerner/tsune}
+  API_BASE=${TSUNE_API_BASE:-https://api.github.com/repos/${REPOSITORY}}
+  RELEASE_BASE=${TSUNE_RELEASE_BASE:-https://github.com/${REPOSITORY}/releases/download}
+  VERSION=${TSUNE_VERSION:-}
+  INSTALL_DIR=${TSUNE_INSTALL_DIR:-}
 
   # Only HTTPS, redirects included, unless a base URL set above is plain HTTP.
   CURL_PROTOCOLS='=https'
@@ -128,14 +128,14 @@ main() {
   fi
 
   release_name=${VERSION#v}
-  archive_name="jidoka_${release_name}_${os}_${arch}.tar.gz"
+  archive_name="tsune_${release_name}_${os}_${arch}.tar.gz"
   base_url="${release_base_clean}/${VERSION}"
 
   tmp_dir=$(mktemp -d)
   staged=""
   trap 'rm -rf "$tmp_dir"; [ -n "$staged" ] && rm -f "$staged"' EXIT
 
-  printf 'Downloading Jidoka %s (%s/%s)...\n' "$VERSION" "$os" "$arch"
+  printf 'Downloading Tsune %s (%s/%s)...\n' "$VERSION" "$os" "$arch"
   fetch "${base_url}/checksums.txt" > "${tmp_dir}/checksums.txt"
   fetch "${base_url}/${archive_name}" > "${tmp_dir}/${archive_name}"
 
@@ -156,17 +156,17 @@ main() {
   fi
   verify_provenance "${tmp_dir}/${archive_name}"
 
-  tar -C "$tmp_dir" -xzf "${tmp_dir}/${archive_name}" jidoka
-  [ -f "${tmp_dir}/jidoka" ] || fail "archive did not contain jidoka binary"
+  tar -C "$tmp_dir" -xzf "${tmp_dir}/${archive_name}" tsune
+  [ -f "${tmp_dir}/tsune" ] || fail "archive did not contain tsune binary"
 
   mkdir -p "$INSTALL_DIR"
-  staged=$(mktemp "${INSTALL_DIR}/.jidoka-install.XXXXXX")
-  cp "${tmp_dir}/jidoka" "$staged"
+  staged=$(mktemp "${INSTALL_DIR}/.tsune-install.XXXXXX")
+  cp "${tmp_dir}/tsune" "$staged"
   chmod 0755 "$staged"
-  mv "$staged" "${INSTALL_DIR}/jidoka"
+  mv "$staged" "${INSTALL_DIR}/tsune"
   staged=""
 
-  printf 'Installed jidoka %s to %s/jidoka\n' "$VERSION" "$INSTALL_DIR"
+  printf 'Installed tsune %s to %s/tsune\n' "$VERSION" "$INSTALL_DIR"
   case ":${PATH:-}:" in
     *":${INSTALL_DIR}:"*) ;;
     *) printf 'Add %s to your PATH: export PATH="%s:$PATH"\n' "$INSTALL_DIR" "$INSTALL_DIR" ;;

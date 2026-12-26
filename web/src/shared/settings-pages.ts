@@ -1,4 +1,4 @@
-import { UserRole } from "@/gen/jidoka/v1/identity_pb";
+import { UserRole } from "@/gen/tsune/v1/identity_pb";
 
 export type SettingsPage = { page: string; label: string; admin: boolean };
 

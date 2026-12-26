@@ -1,13 +1,13 @@
 # Releasing
 
 [Release-please](https://github.com/googleapis/release-please) and the `Release` workflow make each
-Jidoka release from the commit titles on `main`. The owner releases a version by merging one pull
+Tsune release from the commit titles on `main`. The owner releases a version by merging one pull
 request. Read this page to title a pull request, to cut a release or to replace the key that signs
 releases.
 
-> **Note:** Releases are paused. Jidoka becomes Tsune, and the first release of Tsune starts the
-> versions again. Until then the `Release` workflow runs only by hand, as a test build, and
-> release-please opens no release PR.
+> **Note:** Releases are paused. The first release of Tsune starts the versions again at `0.1.0`.
+> Until then the `Release` workflow runs only by hand, as a test build, and release-please opens no
+> release PR.
 
 ## Title a pull request
 
@@ -28,11 +28,24 @@ Nothing merges the release PR automatically.
 
 ## Start releases again
 
-1. Close the old release PR, if one is open.
-2. Set the first version in `.release-please-manifest.json`.
-3. Set `bootstrap-sha` in `release-please-config.json` to the commit where the changelog starts.
-   Without it, the first changelog lists the whole history.
-4. Give the `Release` workflow its `push` trigger for `main` back.
+1. Delete the releases and the tags from before the new name: `v0.1.0`, `v0.2.0` and `v0.4.0` to
+   `v0.9.0`. Release-please must create the tag `v0.1.0`, and it fails on a tag that exists.
+2. Close the old release PR, if one is open.
+3. Give the `Release` workflow its `push` trigger for `main` back.
+4. Merge the release PR that release-please then opens. It proposes `0.1.0`.
+5. After the release, remove the notes that say that no release of Tsune exists. They are in
+   `README.md`, `docs/quick-start.md`, `docs/docker.md`, `docs/runners.md` and
+   `docs/vm-deployment.md`.
+
+The repository already has the settings for the first release:
+
+| File | Setting | Why |
+| --- | --- | --- |
+| `.release-please-manifest.json` | `0.0.0` | It says that no release exists, so release-please finds no earlier release |
+| `release-please-config.json` | `"initial-version": "0.1.0"` | Without it, release-please proposes `1.0.0` as the first version |
+| `release-please-config.json` | `bootstrap-sha` | It names the last commit before the rename. Without it, the first changelog lists the whole history |
+
+After the first release, release-please reads neither `initial-version` nor `bootstrap-sha`.
 
 ## Pick the version
 
@@ -61,7 +74,7 @@ Nothing merges the release PR automatically.
    ```
 
 2. Commit `internal/updater/release-key.pem`.
-3. Install the first release signed with the new key with `install.sh`. `jidoka update` cannot
+3. Install the first release signed with the new key with `install.sh`. `tsune update` cannot
    install it over a binary built with the old key.
 
 ## Commit titles
@@ -105,7 +118,7 @@ binary for its own platform, and checks that the binary serves the web app.
 ### Signatures
 
 The `Release` workflow signs each release's `checksums.txt` into `checksums.txt.sig`. It uses the
-Ed25519 key in the `RELEASE_SIGNING_KEY` secret. `jidoka update` installs only a release whose
+Ed25519 key in the `RELEASE_SIGNING_KEY` secret. `tsune update` installs only a release whose
 signature verifies against the public half, `internal/updater/release-key.pem`.
 
 A binary trusts only the key that it was built with. For that reason, only `install.sh` can install

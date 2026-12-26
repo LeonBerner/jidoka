@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/tsune/internal/config"
 )
 
 var loopbackHosts = []string{"localhost", "127.0.0.1", "[::1]"}
@@ -98,7 +98,7 @@ func PublicTokenSignInWarning(ctx context.Context, cfg config.Config, resolver R
 	for _, address := range addresses {
 		address = address.Unmap()
 		if !slices.ContainsFunc(privateRanges, func(private netip.Prefix) bool { return private.Contains(address) }) {
-			return fmt.Sprintf("token-only sign-in may be open to the internet: server.public_url's host %s resolves to the public address %s; turn on GitHub sign-in (auth.github.enabled: true or JIDOKA_GITHUB_SIGNIN=true)", host, address)
+			return fmt.Sprintf("token-only sign-in may be open to the internet: server.public_url's host %s resolves to the public address %s; turn on GitHub sign-in (auth.github.enabled: true or TSUNE_GITHUB_SIGNIN=true)", host, address)
 		}
 	}
 	return ""

@@ -1,5 +1,5 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import type { AutomationSpec, RunAutomationRequestSchema } from "@/gen/jidoka/v1/automations_pb";
+import type { AutomationSpec, RunAutomationRequestSchema } from "@/gen/tsune/v1/automations_pb";
 import { changedOptions, optionNames, readOptions, type AgentOptions } from "@/shared/agent-options";
 import type { DeclaredInput } from "@/shared/new-job";
 import { normalizeInputs, type AutomationForm } from "@/shared/automations";

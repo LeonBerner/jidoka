@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/ship"
 )
 
 type reviewed struct {
@@ -35,7 +35,7 @@ func newReviewed(t *testing.T) *reviewed {
 	e, pull, job := handedOver(t, true, approved(""))
 	r := &reviewed{T: t, e: e, pull: pull, job: job, now: time.Now().UTC().Truncate(time.Second)}
 	clockAt(e, &r.now)
-	e.PublicURL = "https://jidoka.example.test"
+	e.PublicURL = "https://tsune.example.test"
 	e.Writer = func(_ context.Context, _ forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error) {
 		r.reads++
 		if commands {
@@ -58,7 +58,7 @@ func newReviewed(t *testing.T) *reviewed {
 func (r *reviewed) says(login, body string) {
 	r.Helper()
 	kind := forge.CommentDiff
-	if strings.HasPrefix(body, "/jidoka") {
+	if strings.HasPrefix(body, "/tsune") {
 		kind = forge.CommentConversation
 	}
 	r.updated = r.now
@@ -111,7 +111,7 @@ func TestAReviewersCommentStartsOneFixRun(t *testing.T) {
 		t.Fatalf("the fix run was told:\n%s", told)
 	}
 	deliver(t, r.e)
-	want := forge.Mark("Working on 1 comment from ana in [its job](https://jidoka.example.test/#/jobs/" + r.job.ID + ").")
+	want := forge.Mark("Working on 1 comment from ana in [its job](https://tsune.example.test/#/jobs/" + r.job.ID + ").")
 	if posted := fakeForge(r.e).Comments(); len(posted) != 1 || posted[0].Number != 42 || posted[0].Body != want {
 		t.Fatalf("posted %+v, want %q", posted, want)
 	}
@@ -143,7 +143,7 @@ func TestAReviewBotsRoundsEndWithThePullRequestLeftForAPerson(t *testing.T) {
 	if told := strings.Count(strings.Join(messages(t, r.e, r.job.ID), "\n"), "Review rounds used up (2 of 2). Left for a person."); told != 1 {
 		t.Fatalf("said %d times that the rounds are used up", told)
 	}
-	r.says("ana", "/jidoka fix")
+	r.says("ana", "/tsune fix")
 	r.passes(5 * time.Second)
 	if job := r.looks(jobs.Working); job.Retried[jobs.ReviewRequested] != 0 {
 		t.Fatalf("retried = %v", job.Retried)
@@ -166,14 +166,14 @@ func TestAReviewBotWithNoRoundsHoldsNothingUp(t *testing.T) {
 func TestCommandsOnAPullRequestStopAndRetryItsJob(t *testing.T) {
 	r := newReviewed(t)
 	r.says("ana", "Rename this.")
-	r.says("ana", "/jidoka stop")
+	r.says("ana", "/tsune stop")
 	r.passes(5 * time.Second)
 	r.looks(jobs.Cancelled)
 	r.looks(jobs.Cancelled)
 	r.says("ana", "And this.")
 	r.passes(time.Hour)
 	r.looks(jobs.Cancelled)
-	r.says("ana", "/jidoka retry")
+	r.says("ana", "/tsune retry")
 	r.passes(5 * time.Second)
 	r.looks(jobs.Working)
 	if told := r.fixes(); !strings.Contains(told, "Rename this.") || !strings.Contains(told, "And this.") {
@@ -183,9 +183,9 @@ func TestCommandsOnAPullRequestStopAndRetryItsJob(t *testing.T) {
 
 func TestCommentsThatDoNotCountLeaveThePullRequestToMerge(t *testing.T) {
 	r := newReviewed(t)
-	r.says("eve", "/jidoka stop")
+	r.says("eve", "/tsune stop")
 	r.says("eve", "Rename this.")
-	r.says("ana", forge.Mark("/jidoka stop"))
+	r.says("ana", forge.Mark("/tsune stop"))
 	r.passes(time.Hour)
 	r.checksPass()
 	r.looks(jobs.Done)
@@ -198,7 +198,7 @@ func TestNothingMovesWhileTheForgeCannotSayWhoMayWrite(t *testing.T) {
 	r := newReviewed(t)
 	r.unsure = forge.Classify(forge.Transient, errors.New("bad gateway"))
 	r.says("eve", "Rename this.")
-	r.says("ana", "/jidoka fix")
+	r.says("ana", "/tsune fix")
 	r.passes(time.Hour)
 	r.checksPass()
 	if _, err := r.e.Advance(t.Context(), r.job.ID); err == nil {
@@ -238,7 +238,7 @@ func TestAnEvalJobReadsNoComments(t *testing.T) {
 		return ship.Writer{}, nil
 	}
 	job, _ := evalJobWithPR(t, e)
-	fakeForge(e).SetReviewComments("owner/repo", 42, forge.ReviewComment{ID: "conversation-1", Account: forge.Account{Login: "ana"}, Kind: forge.CommentConversation, Body: "/jidoka retry", PostedAt: time.Now().Add(-time.Hour)})
+	fakeForge(e).SetReviewComments("owner/repo", 42, forge.ReviewComment{ID: "conversation-1", Account: forge.Account{Login: "ana"}, Kind: forge.CommentConversation, Body: "/tsune retry", PostedAt: time.Now().Add(-time.Hour)})
 	checkPRs(t, e)
 	if got := state(t, e, job.ID); got != jobs.Done {
 		t.Fatalf("eval job is %s", got)

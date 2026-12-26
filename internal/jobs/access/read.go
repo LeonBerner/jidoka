@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 const maxReadQuestions = 8
@@ -102,7 +102,7 @@ func (c *Checker) MayRead(ctx context.Context, reader jobs.ActsFor, repo string)
 }
 
 // CheckReadsAll refuses with a *Refusal. It asks the forge about an admin of
-// Jidoka too, because what it guards leaves Jidoka.
+// Tsune too, because what it guards leaves Tsune.
 func (c *Checker) CheckReadsAll(ctx context.Context, owner jobs.ActsFor, request Request) error {
 	if refusal := c.judgeReadsAll(ctx, owner, request.Repo); refusal != nil {
 		refusal.Request = request
@@ -114,18 +114,18 @@ func (c *Checker) CheckReadsAll(ctx context.Context, owner jobs.ActsFor, request
 func (c *Checker) judgeReadsAll(ctx context.Context, owner jobs.ActsFor, repo string) *Refusal {
 	id, ok := owner.User()
 	if !ok {
-		return &Refusal{Who: "unknown", Reason: "it belongs to no member of Jidoka's team"}
+		return &Refusal{Who: "unknown", Reason: "it belongs to no member of Tsune's team"}
 	}
 	person, err := c.People.Person(ctx, id)
 	if errors.Is(err, ErrNoPerson) {
-		return &Refusal{Who: id, Reason: "its owner is no longer a member of Jidoka's team"}
+		return &Refusal{Who: id, Reason: "its owner is no longer a member of Tsune's team"}
 	}
 	if err != nil {
-		return unanswered(id, "Jidoka could not look up its owner", err)
+		return unanswered(id, "Tsune could not look up its owner", err)
 	}
 	host, ref, err := c.Forges().Resolve(repo)
 	if err != nil {
-		return unanswered(person.Name, "Jidoka cannot ask the forge", err)
+		return unanswered(person.Name, "Tsune cannot ask the forge", err)
 	}
 	account := person.Accounts[ref.Host]
 	if account.ID == "" {

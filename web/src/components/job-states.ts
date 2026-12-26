@@ -1,5 +1,5 @@
 import { CircleDashed, GitMerge, Minus, Undo2, type LucideIcon } from "lucide-react";
-import { PullRequestState, type Job } from "@/gen/jidoka/v1/jobs_pb";
+import { PullRequestState, type Job } from "@/gen/tsune/v1/jobs_pb";
 import type { JobStateName } from "@/shared/jobs";
 import type { AndonState } from "@/components/ui/status";
 import { stepTime, type RunOutcome, type StepStateName, type StepView } from "@/shared/step-log";

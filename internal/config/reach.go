@@ -9,16 +9,16 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 	"go.yaml.in/yaml/v3"
 )
 
 const (
-	ListenEnv               = "JIDOKA_LISTEN"
-	PublicURLEnv            = "JIDOKA_PUBLIC_URL"
-	TrustedProxiesEnv       = "JIDOKA_TRUSTED_PROXIES"
-	GitHubSignInEnv         = "JIDOKA_GITHUB_SIGNIN"
-	AllowTokenOnlyPublicEnv = "JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC"
+	ListenEnv               = "TSUNE_LISTEN"
+	PublicURLEnv            = "TSUNE_PUBLIC_URL"
+	TrustedProxiesEnv       = "TSUNE_TRUSTED_PROXIES"
+	GitHubSignInEnv         = "TSUNE_GITHUB_SIGNIN"
+	AllowTokenOnlyPublicEnv = "TSUNE_ALLOW_TOKEN_ONLY_PUBLIC"
 )
 
 // A request from an address outside Proxies is counted as its sender's, whatever X-Forwarded-For
@@ -202,11 +202,11 @@ func signInFromEnv(auth Auth, getenv func(string) string) (Auth, error) {
 }
 
 const (
-	ProxyHeaderEnv = "JIDOKA_PROXY_HEADER"
-	ProxyMatchEnv  = "JIDOKA_PROXY_MATCH"
+	ProxyHeaderEnv = "TSUNE_PROXY_HEADER"
+	ProxyMatchEnv  = "TSUNE_PROXY_MATCH"
 )
 
-const ProxySecretHeader = "Jidoka-Proxy-Secret"
+const ProxySecretHeader = "Tsune-Proxy-Secret"
 
 const MinProxySecretLength = 32
 
@@ -245,7 +245,7 @@ func (m ProxyMatch) Parse(value string) (string, bool) {
 }
 
 // The header counts only on a request from server.trusted_proxies that also carries Secret in
-// ProxySecretHeader. It names an existing member, and Jidoka adds nobody from it.
+// ProxySecretHeader. It names an existing member, and Tsune adds nobody from it.
 type ProxySignIn struct {
 	Header string     `yaml:"header"`
 	Match  ProxyMatch `yaml:"match"`
@@ -267,7 +267,7 @@ func (p ProxySignIn) Check() error {
 	return nil
 }
 
-// ownHeaders are the headers Jidoka reads to decide who sent a request or
+// ownHeaders are the headers Tsune reads to decide who sent a request or
 // where it came from. auth.proxy.header cannot be one, since it is removed
 // from every request.
 var ownHeaders = []string{"Authorization", "Cookie", "X-Forwarded-For", ProxySecretHeader}
@@ -306,7 +306,7 @@ func (p ProxySignIn) checkHeader(headerFrom, matchFrom string) error {
 	}
 	header := textproto.CanonicalMIMEHeaderKey(p.Header)
 	if slices.Contains(ownHeaders, header) {
-		return fmt.Errorf("%s: Jidoka reads %s for something else; name the header the proxy puts the person in", headerFrom, header)
+		return fmt.Errorf("%s: Tsune reads %s for something else; name the header the proxy puts the person in", headerFrom, header)
 	}
 	switch p.Match {
 	case "":

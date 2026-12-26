@@ -8,18 +8,18 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/sources"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/factory/live/livetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/sources"
 )
 
 func strPtr(s string) *string { return &s }
@@ -96,11 +96,11 @@ func newTriggerTestSetup(t *testing.T) (*jobstore.Store, *sources.Intake, *engin
 	eng := enginetest.New(t, engine.Options{
 		Store:     store,
 		Snapshots: intake.FactoryStore,
-		PublicURL: "https://jidoka.example.com",
+		PublicURL: "https://tsune.example.com",
 		Trigger: func(ctx context.Context, req record.Trigger) (record.Job, bool, error) {
 			return intake.Trigger(ctx, req)
 		},
-		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
+		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "tsune-bot"}),
 	})
 	return store, intake, eng
 }
@@ -169,7 +169,7 @@ func TestTriggerChildCreationIdempotencyGateResumeRerunAndCancel(t *testing.T) {
 	if child1.ParentJobID != parent.ID {
 		t.Fatalf("child1.ParentJobID = %q, want %q", child1.ParentJobID, parent.ID)
 	}
-	if child1.SourceURL != "https://jidoka.example.com/#/jobs/"+parent.ID {
+	if child1.SourceURL != "https://tsune.example.com/#/jobs/"+parent.ID {
 		t.Fatalf("child1.SourceURL = %q", child1.SourceURL)
 	}
 	if child1.Repo != "owner/repo" || child1.Agent != "deploy" || child1.Title != "Release v2.0" {
@@ -384,7 +384,7 @@ func TestTriggerAuthorizationRejectsForgedUnknownMismatchedAndPostGateTriggers(t
 			triggerCalls++
 			return intake.Trigger(ctx, req)
 		},
-		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
+		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "tsune-bot"}),
 	})
 
 	startAndAssign := func(t *testing.T, key, pipeline string) (record.Job, *runnerv1.RunRequest) {
@@ -780,9 +780,9 @@ func TestTriggerTransientFailureAndRestartRecovery(t *testing.T) {
 	restarted := enginetest.New(t, engine.Options{
 		Store:     store,
 		Snapshots: eng.Snapshots,
-		PublicURL: "https://jidoka.example.com",
+		PublicURL: "https://tsune.example.com",
 		Trigger:   eng.Trigger,
-		Live:      livetest.New(live.Settings{Factory: factoryOf(eng), RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
+		Live:      livetest.New(live.Settings{Factory: factoryOf(eng), RunTimeout: 30 * time.Minute, Handle: "tsune-bot"}),
 	})
 	storeOf(restarted).SetClock(func() time.Time { return later.Add(time.Hour) })
 	deliverOutbox(t, restarted)
@@ -838,7 +838,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithAcrossMidRunReload(t *testing.T
 		},
 		Files: map[string]string{},
 	}
-	reload(eng, reloadedFactory, 30*time.Minute, "jidoka-bot")
+	reload(eng, reloadedFactory, 30*time.Minute, "tsune-bot")
 
 	if err := eng.Complete(ctx, req.RunID, runnerv1.Completion{
 		State:    string(runs.Waiting),
@@ -887,7 +887,7 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 			},
 			Files: map[string]string{},
 		}
-		reload(eng, reloadedFactory, 30*time.Minute, "jidoka-bot")
+		reload(eng, reloadedFactory, 30*time.Minute, "tsune-bot")
 
 		req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 		if err != nil || req == nil || req.JobID != parent.ID {
@@ -943,9 +943,9 @@ func TestTriggerUsesTheFactoryTheRunWasQueuedWithWhenReloadedWhileQueuedOrParent
 		restarted := enginetest.New(t, engine.Options{
 			Store:     store,
 			Snapshots: eng.Snapshots,
-			PublicURL: "https://jidoka.example.com",
+			PublicURL: "https://tsune.example.com",
 			Trigger:   eng.Trigger,
-			Live:      livetest.New(live.Settings{Factory: changedFactory, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
+			Live:      livetest.New(live.Settings{Factory: changedFactory, RunTimeout: 30 * time.Minute, Handle: "tsune-bot"}),
 		})
 		if err := restarted.Complete(ctx, req.RunID, runnerv1.Completion{
 			State:    string(runs.Waiting),

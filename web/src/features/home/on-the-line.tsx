@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { StepLamp } from "@/components/ui/step-lamp";
 import { TextLink } from "@/components/ui/text-link";
-import { PullRequestState, type Job } from "@/gen/jidoka/v1/jobs_pb";
+import { PullRequestState, type Job } from "@/gen/tsune/v1/jobs_pb";
 import { AgentBadges } from "@/components/agent-badge";
 import { jobAndon } from "@/components/job-states";
 import { PRChip } from "@/components/pr-chip";

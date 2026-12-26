@@ -10,19 +10,19 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
 )
 
 func adminConfig(t *testing.T) (cfgPath, dbPath string) {
 	t.Helper()
 	dir := t.TempDir()
 	cfgPath = filepath.Join(dir, "config.yaml")
-	if err := os.WriteFile(cfgPath, []byte("github:\n  handle: jidoka-bot\n"), 0o600); err != nil {
+	if err := os.WriteFile(cfgPath, []byte("github:\n  handle: tsune-bot\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return cfgPath, filepath.Join(dir, ".jidoka", "jobs.db")
+	return cfgPath, filepath.Join(dir, ".tsune", "jobs.db")
 }
 
 func openJobs(t *testing.T, path string) (*database.DB, *jobstore.Store) {

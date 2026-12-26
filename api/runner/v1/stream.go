@@ -10,7 +10,7 @@ import (
 const (
 	// ServicePath prefixes every procedure. The control plane serves it
 	// under /api, as it does the public API.
-	ServicePath = "/jidoka.runner.v1.RunnerProtocol/"
+	ServicePath = "/tsune.runner.v1.RunnerProtocol/"
 	// ConnectProcedure is the bidirectional stream: RunnerMessage up,
 	// ControlMessage down. It needs HTTP/2.
 	ConnectProcedure = ServicePath + "Connect"

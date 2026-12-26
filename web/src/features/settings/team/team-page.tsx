@@ -2,7 +2,7 @@ import { Code } from "@/components/ui/code";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Panel, PanelSection } from "@/components/ui/panel";
-import type { GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
+import type { GetMeResponse } from "@/gen/tsune/v1/identity_pb";
 import { SettingsHead } from "../head";
 import { teamLine } from "../people";
 import { TableSkeleton } from "../table-skeleton";

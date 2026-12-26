@@ -11,18 +11,18 @@ import (
 	"time"
 
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
-	// DBOS reaches Jidoka's SQLite file through this driver.
+	// DBOS reaches Tsune's SQLite file through this driver.
 	_ "github.com/dbos-inc/dbos-transact-golang/dbos/driver/sqlite"
 
-	"github.com/LeonBerner/jidoka/internal/database/dsn"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
+	"github.com/LeonBerner/tsune/internal/database/dsn"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/orchestrator"
 )
 
 // The application version is a constant, never DBOS's hash of the binary, so
 // a new binary recovers the workflows an old one left (ADR 0013).
 const (
-	durableApp      = "jidoka"
+	durableApp      = "tsune"
 	durableVersion  = "1"
 	durableExecutor = "leader"
 	jobQueue        = "jobs"
@@ -121,7 +121,7 @@ func (d *Durable) Cancel(ctx context.Context, jobID, by string) (record.Job, err
 // failure: the supervisor or the workflow's recheck catches up.
 func (d *Durable) wake(jobID string) {
 	if err := d.ensure(d.client, jobID, true); err != nil {
-		fmt.Fprintf(d.engine.Log, "jidoka: job %s: wake its workflow: %v\n", jobID, err)
+		fmt.Fprintf(d.engine.Log, "tsune: job %s: wake its workflow: %v\n", jobID, err)
 	}
 }
 
@@ -149,7 +149,7 @@ func (d *Durable) Run(ctx context.Context) {
 	}
 	defer func() {
 		if err := dbos.Shutdown(runtime, shutdownTimeout); err != nil {
-			fmt.Fprintf(d.engine.Log, "jidoka: stop the durable orchestrator: %v\n", err)
+			fmt.Fprintf(d.engine.Log, "tsune: stop the durable orchestrator: %v\n", err)
 		}
 	}()
 	supervised := make(chan struct{})
@@ -165,7 +165,7 @@ func (d *Durable) launch(ctx context.Context) dbos.Context {
 		if err == nil {
 			return runtime
 		}
-		fmt.Fprintf(d.engine.Log, "jidoka: start the durable orchestrator: %v; trying again in %s\n", err, wait)
+		fmt.Fprintf(d.engine.Log, "tsune: start the durable orchestrator: %v; trying again in %s\n", err, wait)
 		if !d.engine.wait(ctx, wait) {
 			return nil
 		}
@@ -195,7 +195,7 @@ func (d *Durable) start(ctx context.Context) (dbos.Context, error) {
 func (d *Durable) supervise(ctx context.Context, runtime dbos.Context) {
 	repair := func(err error) {
 		if err != nil && ctx.Err() == nil {
-			fmt.Fprintf(d.engine.Log, "jidoka: supervise workflows: %v\n", err)
+			fmt.Fprintf(d.engine.Log, "tsune: supervise workflows: %v\n", err)
 		}
 	}
 	repair(d.adopt(ctx, runtime))
@@ -285,7 +285,7 @@ func (d *Durable) jobWorkflow(ctx dbos.Context, jobID string) (string, error) {
 			next, err := d.engine.Advance(ctx, jobID)
 			if err != nil {
 				if ctx.Err() == nil {
-					fmt.Fprintf(d.engine.Log, "jidoka: job %s: %v\n", jobID, err)
+					fmt.Fprintf(d.engine.Log, "tsune: job %s: %v\n", jobID, err)
 				}
 				next.Failed = true
 			}

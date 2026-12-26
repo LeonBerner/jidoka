@@ -1,7 +1,7 @@
 # Service level objectives
 
-Jidoka's control plane must meet three objectives at the scale of
-[#67](https://github.com/LeonBerner/jidoka/issues/67). That scale is 1,000 concurrent runs and
+Tsune's control plane must meet three objectives at the scale of
+[#67](https://github.com/LeonBerner/tsune/issues/67). That scale is 1,000 concurrent runs and
 10,000 jobs a day on PostgreSQL, with three or more API replicas. The load harness checks the
 objectives, and it fails when a run misses one.
 
@@ -11,7 +11,7 @@ objectives, and it fails when a run misses one.
 2. Run `TestLoad` against it:
 
    ```sh
-   JIDOKA_LOAD=1 TEST_POSTGRES_URL=postgres://... go test -run '^TestLoad$' -v -timeout 20m ./internal/e2e
+   TSUNE_LOAD=1 TEST_POSTGRES_URL=postgres://... go test -run '^TestLoad$' -v -timeout 20m ./internal/e2e
    ```
 
    The test fails when a run misses an objective.
@@ -35,13 +35,13 @@ To use other numbers, set the [harness variables](#harness-variables).
 
 | Variable | Default | Sets |
 | --- | --- | --- |
-| `JIDOKA_LOAD_RUNS` | `1000` | Jobs started at once, each with one run |
-| `JIDOKA_LOAD_RUNNERS` | `50` | Runners that share the slots |
-| `JIDOKA_LOAD_HOLD` | `1m` | How long each run lasts |
-| `JIDOKA_E2E_API_REPLICAS` | `3` | API replicas behind the balancer |
-| `JIDOKA_LOAD_REPORT` | none | A file for the JSON report, with the plane's and runners' logs beside it |
+| `TSUNE_LOAD_RUNS` | `1000` | Jobs started at once, each with one run |
+| `TSUNE_LOAD_RUNNERS` | `50` | Runners that share the slots |
+| `TSUNE_LOAD_HOLD` | `1m` | How long each run lasts |
+| `TSUNE_E2E_API_REPLICAS` | `3` | API replicas behind the balancer |
+| `TSUNE_LOAD_REPORT` | none | A file for the JSON report, with the plane's and runners' logs beside it |
 
-## Where Jidoka stands
+## Where Tsune stands
 
 The [Load workflow](../.github/workflows/load.yml) measured these figures on a GitHub-hosted
 `ubuntu-24.04` runner. The setup was 1,000 runs on 50 runners of 20 slots, three API replicas, a
@@ -49,9 +49,9 @@ one-minute hold and PostgreSQL 16 in a service container.
 
 | Run | Commit | Claim p95 | Delivery p50 | Delivery p95 | Jobs a day |
 | --- | --- | --- | --- | --- | --- |
-| [2026-12-17](https://github.com/LeonBerner/jidoka/actions/runs/50179027228/attempts/1) | 43e5834 | 1.33 s | 1.01 s | 1.68 s | 1,108,000 |
-| [2026-12-17, again](https://github.com/LeonBerner/jidoka/actions/runs/50179027228/attempts/2) | 43e5834 | 1.69 s | 1.17 s | 1.74 s | 1,053,000 |
-| [2026-12-17, a third time](https://github.com/LeonBerner/jidoka/actions/runs/50179027228/attempts/3) | 43e5834 | 1.23 s | 1.01 s | 1.43 s | 1,173,000 |
+| [2026-12-17](https://github.com/LeonBerner/tsune/actions/runs/50179027228/attempts/1) | 43e5834 | 1.33 s | 1.01 s | 1.68 s | 1,108,000 |
+| [2026-12-17, again](https://github.com/LeonBerner/tsune/actions/runs/50179027228/attempts/2) | 43e5834 | 1.69 s | 1.17 s | 1.74 s | 1,053,000 |
+| [2026-12-17, a third time](https://github.com/LeonBerner/tsune/actions/runs/50179027228/attempts/3) | 43e5834 | 1.23 s | 1.01 s | 1.43 s | 1,173,000 |
 
 Every objective holds. Every run lasts its whole hold, so these figures show how fast the plane
 moves a burst, not a day of steady work. 10,000 jobs a day is one job every 8.6 s.
@@ -75,7 +75,7 @@ through the balancer.
 - **Connections.** Each process keeps the PostgreSQL connections that it opens, so a burst reuses
   them. The harness counts the connections that PostgreSQL saw to the database
   (`pg_stat_database.sessions`). It fails when a process has more than 32. Those are the pool of
-  Jidoka, the connection that its changes channel listens on, and the pool and setup connections
+  Tsune, the connection that its changes channel listens on, and the pool and setup connections
   of the durable orchestrator.
 - **Fake forge.** `internal/fakegh` stands in for GitHub.
 - **Load.** 32 clients start 1,000 jobs at once. Every tenth job gets a client that watches it
@@ -95,7 +95,7 @@ PostgreSQL 16. It puts the report in the run's summary. It uploads the report wi
 
 ### Objectives and metrics
 
-A deployment that serves [metrics](monitoring.md#metrics) reports `jidoka_run_claim_seconds`, from
+A deployment that serves [metrics](monitoring.md#metrics) reports `tsune_run_claim_seconds`, from
 `queued_at` to the committed claim. This metric is not the claim latency objective. It counts the
 wait for a free slot, which the load harness never has. It also ends before the runner's executor
 gets the run. The example alert rules in
@@ -112,14 +112,14 @@ Those hops cross machines and clocks, so a difference between two of their times
 skew of the clocks. Only the load harness measures the objective, because its fake runners and
 clients share one clock.
 
-A deployment that serves metrics reports `jidoka_run_event_batch_seconds` instead. It measures from
+A deployment that serves metrics reports `tsune_run_event_batch_seconds` instead. It measures from
 when the process takes a batch of events from its runner's stream to when the process stored it.
 That is the one hop whose two ends are on one clock. It leaves out the time that a batch waits on
 the network and in the stream before the process reads it.
 
 ### Past fixes
 
-Before [#270](https://github.com/LeonBerner/jidoka/issues/270), the nightly run missed the delivery
+Before [#270](https://github.com/LeonBerner/tsune/issues/270), the nightly run missed the delivery
 objective every night that it ran, from 2026-12-09 to 2026-12-17. Delivery p95 was 3.7 s to 14.7 s,
 while claim p95 stayed between 0.2 s and 1.4 s. The figures that this page gave then, 1.3 s and
 1.4 s, came from an Apple Silicon Mac. That Mac is several times faster than the hosted runner.
@@ -138,10 +138,10 @@ went from 8.5 s and 9.3 s to 1.5 s, and the batch waits under 30 ms.
 
 A claim locks the first job of a page of queued runs that no other claim holds
 (`FOR UPDATE SKIP LOCKED`). Runners that claim at once therefore take different runs, and do not
-wait on the row of one job ([#180](https://github.com/LeonBerner/jidoka/issues/180)). Before that
+wait on the row of one job ([#180](https://github.com/LeonBerner/tsune/issues/180)). Before that
 change, the 1,000-run case had a claim p95 of 26 s on an Apple Silicon Mac.
 
-Before [#181](https://github.com/LeonBerner/jidoka/issues/181), every runner's stream and every
+Before [#181](https://github.com/LeonBerner/tsune/issues/181), every runner's stream and every
 watched job's stream reset about 30 s after its last message, in the middle of the hold. The control
 plane gave each message a 30 s write deadline, and left it set after it wrote the message. On
 HTTP/2, a deadline that passes resets the stream even while the stream sends nothing. The harness

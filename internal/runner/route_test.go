@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func writeRoute(body string) runnerv1.Step {
-	return runnerv1.Step{Name: "implement", Run: `cat > "$JIDOKA_DIR/route.json" <<'EOF'` + "\n" + body + "\nEOF"}
+	return runnerv1.Step{Name: "implement", Run: `cat > "$TSUNE_DIR/route.json" <<'EOF'` + "\n" + body + "\nEOF"}
 }
 
 func TestARunReportsTheRouteItsAgentLeftHoweverItEnds(t *testing.T) {
@@ -44,7 +44,7 @@ func TestARouteThatIsNotValidSaysWhyAndHidesSecrets(t *testing.T) {
 	}
 
 	const token = "forge-token-0123456789abcdef"
-	request := stepsRequest(runnerv1.Step{Name: "implement", Run: `printf '{"playbook":"feature","reason":"r","checks":["curl -H %s"]}' "$GH_TOKEN" > "$JIDOKA_DIR/route.json"`})
+	request := stepsRequest(runnerv1.Step{Name: "implement", Run: `printf '{"playbook":"feature","reason":"r","checks":["curl -H %s"]}' "$GH_TOKEN" > "$TSUNE_DIR/route.json"`})
 	root := t.TempDir()
 	workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: token, Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home")})
 	if err != nil {
@@ -61,7 +61,7 @@ func TestARouteThatIsALinkIsNotFollowed(t *testing.T) {
 	if err := os.WriteFile(outside, []byte(`{"playbook":"feature","reason":"read through a link"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	linked, _ := run(t, stepsRequest(runnerv1.Step{Name: "implement", Run: `ln -s '` + outside + `' "$JIDOKA_DIR/route.json"`}))
+	linked, _ := run(t, stepsRequest(runnerv1.Step{Name: "implement", Run: `ln -s '` + outside + `' "$TSUNE_DIR/route.json"`}))
 	if linked.Route == nil || linked.Route.Playbook != "" || !strings.Contains(linked.Route.Invalid, "route.json") {
 		t.Fatalf("route = %+v", linked.Route)
 	}

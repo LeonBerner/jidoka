@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 const LeaseDuration = 10 * time.Minute
@@ -41,7 +41,7 @@ func (e *Engine) ExpireLeases(ctx context.Context) error {
 		e.changed(job.ID)
 	}
 	if interrupted > 0 {
-		fmt.Fprintf(e.Log, "jidoka: %d runs lost their lease and were interrupted\n", interrupted)
+		fmt.Fprintf(e.Log, "tsune: %d runs lost their lease and were interrupted\n", interrupted)
 	}
 	return errors.Join(failures...)
 }

@@ -1,4 +1,4 @@
-// Package forge is the seam between Jidoka and the code hosts it works on.
+// Package forge is the seam between Tsune and the code hosts it works on.
 // Nothing outside an adapter knows how a host spells its states or its errors.
 package forge
 
@@ -36,7 +36,7 @@ type Forge interface {
 	RequiredChecks(ctx context.Context, repo RepoRef, number int) ([]RequiredCheck, error)
 	// UnmetRules says, in words, which reviews and checks the base branch's rules
 	// still want of a pull request. It is asked apart from the merge state, which
-	// may leave out what Jidoka's own account could bypass. Every forge names
+	// may leave out what Tsune's own account could bypass. Every forge names
 	// each required check with no run (NotRunRule). Where the rules want
 	// approvals, one by starter, who had the change made, does not count,
 	// though the forge counts it. An empty starter is nobody.
@@ -96,16 +96,16 @@ type Forge interface {
 	// a few minutes old.
 	Permission(ctx context.Context, repo RepoRef, account Account) (Permission, error)
 	// Reads reports whether the account with account.ID may read repo, to show
-	// it what Jidoka keeps of the repository. An answer may be an hour old, and
+	// it what Tsune keeps of the repository. An answer may be an hour old, and
 	// two while the forge does not answer, so never decide a write by it. An
 	// error means there is no answer, never that the account may not.
 	Reads(ctx context.Context, repo RepoRef, account Account) (bool, error)
 	// ReadsAll reports whether the account with account.ID may read the code, the
-	// issues and the pull requests of repo. It decides who gets what Jidoka
+	// issues and the pull requests of repo. It decides who gets what Tsune
 	// itself can read there. An answer may be a few minutes old. An error means there is no
 	// answer, never that the account may not.
 	ReadsAll(ctx context.Context, repo RepoRef, account Account) (bool, error)
-	// ReadThrough sends one read of repo to the forge as Jidoka's own account.
+	// ReadThrough sends one read of repo to the forge as Tsune's own account.
 	// The caller must close the body of the answer. It returns ErrNotARead for
 	// what is not a plain read of repo, and ErrNoReadThrough when the forge has a
 	// token for ScopeRead instead.
@@ -155,8 +155,8 @@ type Forge interface {
 }
 
 var (
-	ErrNotARead      = errors.New("only a git fetch and reads of code, issues and pull requests go through Jidoka")
-	ErrNoReadThrough = errors.New("the forge has tokens that only read, so Jidoka passes on no reads")
+	ErrNotARead      = errors.New("only a git fetch and reads of code, issues and pull requests go through Tsune")
+	ErrNoReadThrough = errors.New("the forge has tokens that only read, so Tsune passes on no reads")
 	ErrNoStepToken   = errors.New("the forge mints no step tokens")
 	ErrNoIdentity    = errors.New("the forge has no bot identity")
 	ErrNoForge       = errors.New("no forge is configured for this host")
@@ -225,7 +225,7 @@ type MergeState string
 
 const (
 	MergeReady MergeState = "ready"
-	// MergeBlocked means the host may refuse a merge for its own reasons. Jidoka
+	// MergeBlocked means the host may refuse a merge for its own reasons. Tsune
 	// still asks, so the person reads the host's answer.
 	MergeBlocked     MergeState = "blocked"
 	MergeBehind      MergeState = "behind"
@@ -292,7 +292,7 @@ type Issue struct {
 	IsPR  bool
 }
 
-// Read is one read that somebody sends through Jidoka.
+// Read is one read that somebody sends through Tsune.
 type Read struct {
 	// Git means a request of git's HTTP protocol. Any other read is one of the
 	// forge's API.

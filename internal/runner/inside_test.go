@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func TestReadRequestAllowsLargeCheckpointAndRejectsOversize(t *testing.T) {
@@ -86,7 +86,7 @@ func TestRunInsideThatRunsOutOfTimeBeforeItsStepsTimesOut(t *testing.T) {
 func TestRunInsideWithoutARepositoryNeedsNoTokenAndShowsHowItStarted(t *testing.T) {
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv(WarmEnv, "Warm workspace 3f2a91c (built in 2s)")
-	request := stepsRequest(runnerv1.Step{Name: "setup", Run: `test -z "${JIDOKA_WARM:-}"`})
+	request := stepsRequest(runnerv1.Step{Name: "setup", Run: `test -z "${TSUNE_WARM:-}"`})
 	request.Repository, request.Vars = "", nil
 	runtime := t.TempDir()
 	result := RunInside(t.Context(), request, t.TempDir(), t.TempDir(), runtime)
@@ -99,7 +99,7 @@ func TestRunInsideWithoutARepositoryNeedsNoTokenAndShowsHowItStarted(t *testing.
 }
 
 func TestInsideEnvironmentDropsHomeTokensAndClusterDetails(t *testing.T) {
-	environ := []string{"PATH=/bin", "HOME=/x", "GH_TOKEN=g", "GITHUB_TOKEN=g", "JIDOKA_FORGE_AGENT_TOKEN=a", "ANTHROPIC_API_KEY=a", "AWS_REGION=r", "KUBERNETES_SERVICE_HOST=10.0.0.1", "GIT_DIR=/other", "JIDOKA_WARM=Warm workspace 3f2a91c"}
+	environ := []string{"PATH=/bin", "HOME=/x", "GH_TOKEN=g", "GITHUB_TOKEN=g", "TSUNE_FORGE_AGENT_TOKEN=a", "ANTHROPIC_API_KEY=a", "AWS_REGION=r", "KUBERNETES_SERVICE_HOST=10.0.0.1", "GIT_DIR=/other", "TSUNE_WARM=Warm workspace 3f2a91c"}
 	if got := strings.Join(insideEnvironment(environ), " "); got != "PATH=/bin ANTHROPIC_API_KEY=a AWS_REGION=r" {
 		t.Fatalf("environment = %s", got)
 	}
@@ -108,9 +108,9 @@ func TestInsideEnvironmentDropsHomeTokensAndClusterDetails(t *testing.T) {
 func TestRunInsideGivesStepsTheAgentsTokenItWasPassed(t *testing.T) {
 	for _, passed := range []string{"read-token", ""} {
 		t.Setenv("GH_TOKEN", "write-token")
-		t.Setenv("JIDOKA_READ_TOKEN", "the-containers-own")
-		t.Setenv("JIDOKA_FORGE_AGENT_TOKEN", passed)
-		request := stepsRequest(runnerv1.Step{Name: "publish", Run: `test "$GH_TOKEN" = write-token && test "${JIDOKA_FORGE_AGENT_TOKEN:-}" = "` + passed + `"`})
+		t.Setenv("TSUNE_READ_TOKEN", "the-containers-own")
+		t.Setenv("TSUNE_FORGE_AGENT_TOKEN", passed)
+		request := stepsRequest(runnerv1.Step{Name: "publish", Run: `test "$GH_TOKEN" = write-token && test "${TSUNE_FORGE_AGENT_TOKEN:-}" = "` + passed + `"`})
 		if result := RunInside(t.Context(), request, t.TempDir(), t.TempDir(), t.TempDir()); result.State != StateSucceeded {
 			t.Errorf("passed %q: result = %+v", passed, result)
 		}

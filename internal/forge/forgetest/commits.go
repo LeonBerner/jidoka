@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 func mergedPRs(t *testing.T, h Host) {
@@ -31,28 +31,28 @@ func mergedPRs(t *testing.T, h Host) {
 	}
 
 	start := commit("init")
-	mergeBase, mergeFirst, mergeSecond := branch("jidoka/j_1")
-	Git(t, work, "merge", "--quiet", "--no-ff", "--no-edit", "jidoka/j_1")
+	mergeBase, mergeFirst, mergeSecond := branch("tsune/j_1")
+	Git(t, work, "merge", "--quiet", "--no-ff", "--no-edit", "tsune/j_1")
 	merge := Git(t, work, "rev-parse", "HEAD")
 	pushed := commit("a direct push")
-	squashBase, squashFirst, squashSecond := branch("jidoka/j_2")
+	squashBase, squashFirst, squashSecond := branch("tsune/j_2")
 	squash := commit("the squash")
 	pushedBeforeRebase := commit("a direct push before the rebase")
-	rebaseBase, rebaseFirst, rebaseSecond := branch("jidoka/j_3")
+	rebaseBase, rebaseFirst, rebaseSecond := branch("tsune/j_3")
 	moved := commit("the base moves")
 	rebasedFirst, rebasedSecond := pick(rebaseFirst), pick(rebaseSecond)
-	_, openFirst, _ := branch("jidoka/j_4")
+	_, openFirst, _ := branch("tsune/j_4")
 	last := commit("a direct push at the end")
 	Git(t, work, "push", "--quiet", remote, "--all")
 	h.SetRemote(remote)
 
-	merged := h.AddPull("jidoka/j_1", forge.PRMerged, false)
+	merged := h.AddPull("tsune/j_1", forge.PRMerged, false)
 	h.Land(merged, Landing{MergeSHA: merge, Brought: []string{mergeFirst, mergeSecond, merge}, Head: mergeSecond, MergeBase: mergeBase})
-	squashed := h.AddPull("jidoka/j_2", forge.PRMerged, false)
+	squashed := h.AddPull("tsune/j_2", forge.PRMerged, false)
 	h.Land(squashed, Landing{MergeSHA: squash, Brought: []string{squash}, Head: squashSecond, MergeBase: squashBase})
-	rebased := h.AddPull("jidoka/j_3", forge.PRMerged, false)
+	rebased := h.AddPull("tsune/j_3", forge.PRMerged, false)
 	h.Land(rebased, Landing{MergeSHA: rebasedSecond, Brought: []string{rebasedFirst, rebasedSecond}, Head: rebaseSecond, MergeBase: rebaseBase})
-	h.AddPull("jidoka/j_4", forge.PROpen, false)
+	h.AddPull("tsune/j_4", forge.PROpen, false)
 
 	want := map[string]int{
 		mergeFirst: merged, mergeSecond: merged, merge: merged,

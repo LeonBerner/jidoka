@@ -4,7 +4,7 @@
 .github
 .env
 .env.*
-.jidoka
+.tsune
 bin
 dist
 web/dist

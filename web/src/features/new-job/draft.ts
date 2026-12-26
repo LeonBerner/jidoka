@@ -1,4 +1,4 @@
-import { HistoryKind, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
+import { HistoryKind, type GetJobResponse } from "@/gen/tsune/v1/jobs_pb";
 import { noOptions, readOptions } from "@/shared/agent-options";
 import type { DraftFields } from "@/shared/new-job";
 

@@ -6,16 +6,16 @@ import (
 	"strings"
 	"testing"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 func TestEveryMethodDeclaresItsForgePermission(t *testing.T) {
 	for _, method := range planetest.Methods() {
-		if planetest.ForgePermissionOf(method) == jidokav1.ForgePermission_FORGE_PERMISSION_UNSPECIFIED {
-			t.Errorf("%s has no (jidoka.v1.forge_permission) option", method.FullName())
+		if planetest.ForgePermissionOf(method) == tsunev1.ForgePermission_FORGE_PERMISSION_UNSPECIFIED {
+			t.Errorf("%s has no (tsune.v1.forge_permission) option", method.FullName())
 		}
 	}
 }
@@ -39,39 +39,39 @@ var forgeSays = []writeAnswer{
 	}, "unavailable", "GitHub did not say what dev may do there", "unavailable"},
 }
 
-const createJob = "jidoka.v1.JobService.CreateJob"
+const createJob = "tsune.v1.JobService.CreateJob"
 
 var writeCalls = map[string]func(*testing.T, *place) map[string]any{
 	createJob: func(t *testing.T, at *place) map[string]any {
 		return map[string]any{"key": "new", "pipeline": "default", "repository": at.repository, "prompt": "Do it"}
 	},
-	"jidoka.v1.JobService.RerunJob": func(t *testing.T, at *place) map[string]any {
+	"tsune.v1.JobService.RerunJob": func(t *testing.T, at *place) map[string]any {
 		job, _ := at.failed(t)
 		return map[string]any{"jobId": job.Id}
 	},
-	"jidoka.v1.JobService.ForkJob": func(t *testing.T, at *place) map[string]any {
+	"tsune.v1.JobService.ForkJob": func(t *testing.T, at *place) map[string]any {
 		return map[string]any{"key": "fork", "jobId": at.changed(t, false).Id}
 	},
-	"jidoka.v1.JobService.ReplyJob": func(t *testing.T, at *place) map[string]any {
+	"tsune.v1.JobService.ReplyJob": func(t *testing.T, at *place) map[string]any {
 		job, _ := at.failed(t)
 		return map[string]any{"jobId": job.Id, "message": "Try again"}
 	},
-	"jidoka.v1.JobService.ApproveGate": func(t *testing.T, at *place) map[string]any { return map[string]any{"jobId": at.waiting(t).Id} },
-	"jidoka.v1.JobService.DenyGate":    func(t *testing.T, at *place) map[string]any { return map[string]any{"jobId": at.waiting(t).Id} },
-	"jidoka.v1.JobService.SendBackGate": func(t *testing.T, at *place) map[string]any {
+	"tsune.v1.JobService.ApproveGate": func(t *testing.T, at *place) map[string]any { return map[string]any{"jobId": at.waiting(t).Id} },
+	"tsune.v1.JobService.DenyGate":    func(t *testing.T, at *place) map[string]any { return map[string]any{"jobId": at.waiting(t).Id} },
+	"tsune.v1.JobService.SendBackGate": func(t *testing.T, at *place) map[string]any {
 		return map[string]any{"jobId": at.waiting(t).Id, "message": "Use the helper."}
 	},
-	"jidoka.v1.JobService.MergePullRequest": func(t *testing.T, at *place) map[string]any {
+	"tsune.v1.JobService.MergePullRequest": func(t *testing.T, at *place) map[string]any {
 		return map[string]any{"jobId": at.heldByItsMergeGate(t).Id}
 	},
-	"jidoka.v1.AutomationService.CreateAutomation": func(t *testing.T, at *place) map[string]any {
+	"tsune.v1.AutomationService.CreateAutomation": func(t *testing.T, at *place) map[string]any {
 		return map[string]any{"name": "nightly", "spec": map[string]any{"repository": at.repository, "pipeline": "default", "prompt": "Look"}}
 	},
-	"jidoka.v1.AutomationService.UpdateAutomation": func(t *testing.T, at *place) map[string]any {
+	"tsune.v1.AutomationService.UpdateAutomation": func(t *testing.T, at *place) map[string]any {
 		at.saveAutomation(t)
 		return map[string]any{"name": "nightly", "spec": map[string]any{"repository": at.repository, "pipeline": "default", "prompt": "Look again"}}
 	},
-	"jidoka.v1.AutomationService.RunAutomation": func(t *testing.T, at *place) map[string]any {
+	"tsune.v1.AutomationService.RunAutomation": func(t *testing.T, at *place) map[string]any {
 		at.saveAutomation(t)
 		return map[string]any{"name": "nightly"}
 	},
@@ -80,11 +80,11 @@ var writeCalls = map[string]func(*testing.T, *place) map[string]any{
 func TestEveryWriteIsTestedWithoutWriteAccessOnTheForge(t *testing.T) {
 	for _, method := range planetest.Methods() {
 		name := string(method.FullName())
-		writes := planetest.ForgePermissionOf(method) == jidokav1.ForgePermission_FORGE_PERMISSION_WRITE
+		writes := planetest.ForgePermissionOf(method) == tsunev1.ForgePermission_FORGE_PERMISSION_WRITE
 		if !writes && writeCalls[name] != nil {
 			t.Errorf("%s writes, but does not declare it", name)
 		}
-		if writes && writeCalls[name] == nil && planetest.AccessOf(method) != jidokav1.Access_ACCESS_ADMIN {
+		if writes && writeCalls[name] == nil && planetest.AccessOf(method) != tsunev1.Access_ACCESS_ADMIN {
 			t.Errorf("%s needs write access on the forge, and no test calls it without", name)
 		}
 	}
@@ -116,7 +116,7 @@ func checkWrites(t *testing.T, says writeAnswer) {
 }
 
 func TestATokenWritesAsWhoeverMadeIt(t *testing.T) {
-	const path = "/api/jidoka.v1.JobService/CreateJob"
+	const path = "/api/tsune.v1.JobService/CreateJob"
 	for _, says := range forgeSays {
 		t.Run("a token of a member "+says.name, func(t *testing.T) {
 			at := newPlace(t, says.repository)
@@ -154,7 +154,7 @@ func (at *place) checkWrite(t *testing.T, path string, caller *planetest.Client,
 	if got := answer.Field("code"); got != code {
 		t.Fatalf("%s = %d: %s, want %s", path, answer.Status, answer.Body, code)
 	}
-	if message := answer.Field("message"); !strings.Contains(message, reason) || !strings.Contains(message, "Jidoka will not ") {
+	if message := answer.Field("message"); !strings.Contains(message, reason) || !strings.Contains(message, "Tsune will not ") {
 		t.Fatalf("message = %q, want it to say %q", message, reason)
 	}
 	if len(refusals) == 0 || refusals[0].Outcome != "denied" || !strings.Contains(refusals[0].Reason, reason) {
@@ -201,7 +201,7 @@ func (at *place) checkNothingHappened(t *testing.T, merged, jobs int) {
 	}
 }
 
-func TestAMergeFromJidokaNeedsTheBaseBranchsRulesMet(t *testing.T) {
+func TestAMergeFromTsuneNeedsTheBaseBranchsRulesMet(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		set  func(*fakegh.GitHub)
@@ -218,7 +218,7 @@ func TestAMergeFromJidokaNeedsTheBaseBranchsRulesMet(t *testing.T) {
 			at := newPlace(t, planetest.Repository)
 			job := at.heldByItsMergeGate(t)
 			test.set(at.GitHub)
-			_, err := planetest.Call(t, at.Operator.Jobs.MergePullRequest, &jidokav1.MergePullRequestRequest{JobId: job.Id})
+			_, err := planetest.Call(t, at.Operator.Jobs.MergePullRequest, &tsunev1.MergePullRequestRequest{JobId: job.Id})
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("err = %v, want it to say %q", err, test.want)
 			}

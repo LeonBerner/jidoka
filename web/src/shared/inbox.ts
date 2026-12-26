@@ -1,7 +1,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
-import { JobSort, JobState, type Job, type ListJobsRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
+import { UserRole, type GetMeResponse } from "@/gen/tsune/v1/identity_pb";
+import { JobSort, JobState, type Job, type ListJobsRequestSchema } from "@/gen/tsune/v1/jobs_pb";
 import { timestampMillis } from "./timestamp";
 
 export const inboxRequest: MessageInitShape<typeof ListJobsRequestSchema> = {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ComponentType } from "react";
 import { cn, focusRing, pressable } from "@/components/class-names";
-import { UserRole, type GetMeResponse } from "@/gen/jidoka/v1/identity_pb";
+import { UserRole, type GetMeResponse } from "@/gen/tsune/v1/identity_pb";
 import { settingsHref } from "@/routes";
 import { resolveSettingsPage, settingsTopic, visibleSettingsPages, type SettingsPage as Page } from "@/shared/settings-pages";
 import { AccountPage } from "./account/account-page";

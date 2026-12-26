@@ -13,13 +13,13 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/descriptorpb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
@@ -28,19 +28,19 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	}
 	hide := connect.WithHandlerOptions(s.hideInternalErrors(), callCodes())
 	limit := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), hide)
-	mount(jidokav1connect.NewRunnerServiceHandler(runnerAPI{current: s.current, callers: s.callers, fleet: s.fleet, store: s.store, engine: s.engine, now: s.now, log: s.log}, limit))
-	mount(jidokav1connect.NewJobServiceHandler(s.jobAPI(), limit))
-	mount(jidokav1connect.NewRunServiceHandler(runAPI{callers: s.callers, store: s.store}, limit))
-	mount(jidokav1connect.NewAutomationServiceHandler(automationAPI{current: s.current, callers: s.callers, views: s.jobViews(), store: s.store, identity: s.identity, access: s.access, factoryStore: s.factoryStore, schedule: s.schedule, intake: s.intake, auditLog: s.auditLog}, limit))
-	mount(jidokav1connect.NewPipelineServiceHandler(pipelineAPI{role: role, current: s.current, engine: s.engine, projects: s.projects, reload: s.Reload, log: s.log}, limit))
-	mount(jidokav1connect.NewAgentServiceHandler(agentAPI{current: s.current}, limit))
-	mount(jidokav1connect.NewIdentityServiceHandler(identityAPI{current: s.current, identity: s.identity, auditLog: s.auditLog, auth: s.auth, version: s.version}, limit))
-	mount(jidokav1connect.NewTeamServiceHandler(teamAPI{current: s.current, identity: s.identity, auditLog: s.auditLog, github: s.oauthHTTPClient, githubAPI: s.githubAPIBase}, limit))
-	mount(jidokav1connect.NewTokenServiceHandler(tokenAPI{identity: s.identity, auditLog: s.auditLog, auth: s.auth}, limit))
-	mount(jidokav1connect.NewSetupServiceHandler(setupAPI{connectedProjects: s.projects, reloadMu: &s.reloadMu, callers: s.callers, fleet: s.fleet, intake: s.intake, now: s.now}, limit))
-	mount(jidokav1connect.NewForgeServiceHandler(forgeAPI{reads: s.forgeReads(), auditLog: s.auditLog}, limit))
-	mount(jidokav1connect.NewInsightsServiceHandler(insightsAPI{callers: s.callers, insights: s.insights}, limit))
-	mount(jidokav1connect.NewEvalServiceHandler(evalAPI{role: role, current: s.current, callers: s.callers, store: s.store, insights: s.insights, engine: s.engine, intake: s.intake, auditLog: s.auditLog}, connect.WithReadMaxBytes(maxEvalRequestBytes), hide))
+	mount(tsunev1connect.NewRunnerServiceHandler(runnerAPI{current: s.current, callers: s.callers, fleet: s.fleet, store: s.store, engine: s.engine, now: s.now, log: s.log}, limit))
+	mount(tsunev1connect.NewJobServiceHandler(s.jobAPI(), limit))
+	mount(tsunev1connect.NewRunServiceHandler(runAPI{callers: s.callers, store: s.store}, limit))
+	mount(tsunev1connect.NewAutomationServiceHandler(automationAPI{current: s.current, callers: s.callers, views: s.jobViews(), store: s.store, identity: s.identity, access: s.access, factoryStore: s.factoryStore, schedule: s.schedule, intake: s.intake, auditLog: s.auditLog}, limit))
+	mount(tsunev1connect.NewPipelineServiceHandler(pipelineAPI{role: role, current: s.current, engine: s.engine, projects: s.projects, reload: s.Reload, log: s.log}, limit))
+	mount(tsunev1connect.NewAgentServiceHandler(agentAPI{current: s.current}, limit))
+	mount(tsunev1connect.NewIdentityServiceHandler(identityAPI{current: s.current, identity: s.identity, auditLog: s.auditLog, auth: s.auth, version: s.version}, limit))
+	mount(tsunev1connect.NewTeamServiceHandler(teamAPI{current: s.current, identity: s.identity, auditLog: s.auditLog, github: s.oauthHTTPClient, githubAPI: s.githubAPIBase}, limit))
+	mount(tsunev1connect.NewTokenServiceHandler(tokenAPI{identity: s.identity, auditLog: s.auditLog, auth: s.auth}, limit))
+	mount(tsunev1connect.NewSetupServiceHandler(setupAPI{connectedProjects: s.projects, reloadMu: &s.reloadMu, callers: s.callers, fleet: s.fleet, intake: s.intake, now: s.now}, limit))
+	mount(tsunev1connect.NewForgeServiceHandler(forgeAPI{reads: s.forgeReads(), auditLog: s.auditLog}, limit))
+	mount(tsunev1connect.NewInsightsServiceHandler(insightsAPI{callers: s.callers, insights: s.insights}, limit))
+	mount(tsunev1connect.NewEvalServiceHandler(evalAPI{role: role, current: s.current, callers: s.callers, store: s.store, insights: s.insights, engine: s.engine, intake: s.intake, auditLog: s.auditLog}, connect.WithReadMaxBytes(maxEvalRequestBytes), hide))
 }
 
 func (s *Server) jobViews() jobViews {
@@ -87,12 +87,12 @@ func (s *Server) requireAccess(role Role, next http.Handler) http.Handler {
 func (s *Server) authorized(method protoreflect.MethodDescriptor, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		needed := methodAccess(method)
-		if needed == jidokav1.Access_ACCESS_PUBLIC {
+		if needed == tsunev1.Access_ACCESS_PUBLIC {
 			next.ServeHTTP(w, r)
 			return
 		}
 		scope, ok := accessScope(needed)
-		if !ok && needed != jidokav1.Access_ACCESS_FORGE {
+		if !ok && needed != tsunev1.Access_ACCESS_FORGE {
 			refusedWith(r.Context(), http.StatusInternalServerError)
 			writeConnectError(w, http.StatusInternalServerError, s.internal(r.URL.Path, fmt.Errorf("%s has no access in the API contract", r.URL.Path)))
 			return
@@ -101,7 +101,7 @@ func (s *Server) authorized(method protoreflect.MethodDescriptor, next http.Hand
 			p, status, err := s.auth.authenticateRequest(r)
 			switch {
 			case err != nil:
-			case needed == jidokav1.Access_ACCESS_FORGE:
+			case needed == tsunev1.Access_ACCESS_FORGE:
 				status, err = authorizeForge(p)
 			default:
 				status, err = authorize(p, scope)
@@ -166,21 +166,21 @@ func contractMethod(path string) (protoreflect.MethodDescriptor, bool) {
 	return m, ok
 }
 
-func methodAccess(m protoreflect.MethodDescriptor) jidokav1.Access {
+func methodAccess(m protoreflect.MethodDescriptor) tsunev1.Access {
 	options, _ := m.Options().(*descriptorpb.MethodOptions)
 	if options == nil {
-		return jidokav1.Access_ACCESS_UNSPECIFIED
+		return tsunev1.Access_ACCESS_UNSPECIFIED
 	}
-	return proto.GetExtension(options, jidokav1.E_Access).(jidokav1.Access)
+	return proto.GetExtension(options, tsunev1.E_Access).(tsunev1.Access)
 }
 
-func accessScope(access jidokav1.Access) (string, bool) {
+func accessScope(access tsunev1.Access) (string, bool) {
 	switch access {
-	case jidokav1.Access_ACCESS_READ:
+	case tsunev1.Access_ACCESS_READ:
 		return identity.ScopeRead, true
-	case jidokav1.Access_ACCESS_RUN:
+	case tsunev1.Access_ACCESS_RUN:
 		return identity.ScopeRun, true
-	case jidokav1.Access_ACCESS_ADMIN:
+	case tsunev1.Access_ACCESS_ADMIN:
 		return identity.ScopeAll, true
 	}
 	return "", false

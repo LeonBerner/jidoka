@@ -9,12 +9,12 @@ import (
 	"strings"
 	"sync"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/githubapp"
 )
 
 type githubApp interface {
@@ -28,10 +28,10 @@ func hasGitHubToken() bool {
 	return strings.TrimSpace(os.Getenv(forge.GitHubTokenEnv)) != "" || strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) != ""
 }
 
-func (a setupAPI) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, error) {
+func (a setupAPI) setup(ctx context.Context, refresh bool) (*tsunev1.Setup, error) {
 	st := a.current.state.Load()
-	setup := &jidokav1.Setup{}
-	github := &jidokav1.SetupCheck{Name: "GitHub", Required: true}
+	setup := &tsunev1.Setup{}
+	github := &tsunev1.SetupCheck{Name: "GitHub", Required: true}
 	switch {
 	case st.app == nil && !hasGitHubToken():
 		github.Ok = false
@@ -45,7 +45,7 @@ func (a setupAPI) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, err
 		github.Link = docs + "github-app.md"
 	default:
 		if identity, err := a.lookups.appIdentity(ctx, st.app, refresh); err != nil {
-			github.Detail = "Jidoka cannot reach the GitHub App: " + err.Error()
+			github.Detail = "Tsune cannot reach the GitHub App: " + err.Error()
 			github.Fix = "Check github.app.id and the private key file in config.yaml."
 		} else {
 			github.Ok = true
@@ -64,16 +64,16 @@ func (a setupAPI) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, err
 	for _, runner := range fleet.Online(runners, a.now()) {
 		online = append(online, runner.Name)
 	}
-	runnerCheck := &jidokav1.SetupCheck{Name: "Runner", Required: true, Ok: len(online) > 0}
+	runnerCheck := &tsunev1.SetupCheck{Name: "Runner", Required: true, Ok: len(online) > 0}
 	switch {
 	case len(online) > 0:
 		runnerCheck.Detail = fmt.Sprintf("%s online.", strings.Join(online, ", "))
 	case len(runners) > 0:
 		runnerCheck.Detail = "No runner has made contact in the last 90 seconds."
-		runnerCheck.Fix = "Start one with jidoka runner start, and check it with jidoka runner check --repo <owner/name>."
+		runnerCheck.Fix = "Start one with tsune runner start, and check it with tsune runner check --repo <owner/name>."
 	default:
 		runnerCheck.Detail = "No runner has connected yet."
-		runnerCheck.Fix = "Start one with jidoka runner start, and check it with jidoka runner check --repo <owner/name>."
+		runnerCheck.Fix = "Start one with tsune runner start, and check it with tsune runner check --repo <owner/name>."
 	}
 	setup.Checks = append(setup.Checks, runnerCheck)
 	if check, ok := a.harnessCheck(st.live.Factory, runners); ok {
@@ -84,7 +84,7 @@ func (a setupAPI) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, err
 	if err != nil {
 		return setup, err
 	}
-	projects := &jidokav1.SetupCheck{Name: "Projects", Required: true, Ok: len(setup.Projects) > 0}
+	projects := &tsunev1.SetupCheck{Name: "Projects", Required: true, Ok: len(setup.Projects) > 0}
 	broken := 0
 	for _, project := range setup.Projects {
 		if project.Problem != "" {
@@ -105,9 +105,9 @@ func (a setupAPI) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, err
 	}
 	setup.Checks = append(setup.Checks, projects)
 
-	linear := &jidokav1.SetupCheck{Name: "Linear", Ok: st.linear != nil}
+	linear := &tsunev1.SetupCheck{Name: "Linear", Ok: st.linear != nil}
 	if st.linear != nil {
-		linear.Detail = "On. Issues assigned to the Jidoka app start jobs."
+		linear.Detail = "On. Issues assigned to the Tsune app start jobs."
 	} else {
 		linear.Detail = "Off. This is optional."
 		linear.Fix = "Set linear.projects or linear.teams in config.yaml, and the Linear app's LINEAR_CLIENT_ID and LINEAR_CLIENT_SECRET, to start jobs from Linear."
@@ -115,7 +115,7 @@ func (a setupAPI) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, err
 	}
 	setup.Checks = append(setup.Checks, linear)
 
-	ghIssues := &jidokav1.SetupCheck{Name: "GitHub Issues", Ok: st.githubIssues != nil}
+	ghIssues := &tsunev1.SetupCheck{Name: "GitHub Issues", Ok: st.githubIssues != nil}
 	if st.githubIssues != nil {
 		label := st.config.GitHubIssues.EffectiveLabel()
 		watched := watchedGitHubIssueRepos(st.config)
@@ -137,13 +137,13 @@ func (a setupAPI) setup(ctx context.Context, refresh bool) (*jidokav1.Setup, err
 		setup.FactoryUpdates = factoryUpdateMessages(st.live.Factory.Updates)
 	}
 
-	setup.Ready = !slices.ContainsFunc(setup.Checks, func(check *jidokav1.SetupCheck) bool { return check.Required && !check.Ok })
+	setup.Ready = !slices.ContainsFunc(setup.Checks, func(check *tsunev1.SetupCheck) bool { return check.Required && !check.Ok })
 	return setup, nil
 }
 
-func (a setupAPI) tracesCheck() *jidokav1.SetupCheck {
+func (a setupAPI) tracesCheck() *tsunev1.SetupCheck {
 	on := a.current.state.Load().config.Telemetry.OTLPEndpoint != ""
-	check := &jidokav1.SetupCheck{Name: "OpenTelemetry", Ok: on}
+	check := &tsunev1.SetupCheck{Name: "OpenTelemetry", Ok: on}
 	if on {
 		check.Detail = "On. Each job is sent to the collector as one trace."
 	} else {
@@ -154,20 +154,20 @@ func (a setupAPI) tracesCheck() *jidokav1.SetupCheck {
 	return check
 }
 
-func (a setupAPI) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
+func (a setupAPI) forgeChecks(ctx context.Context) []*tsunev1.SetupCheck {
 	st := a.current.state.Load()
-	checks := make([]*jidokav1.SetupCheck, len(st.config.Forges))
+	checks := make([]*tsunev1.SetupCheck, len(st.config.Forges))
 	var wait sync.WaitGroup
 	for index, entry := range st.config.Forges {
 		wait.Go(func() {
-			check := &jidokav1.SetupCheck{Name: entry.Host, Required: true}
+			check := &tsunev1.SetupCheck{Name: entry.Host, Required: true}
 			host, err := st.live.Forges.For(forge.RepoRef{Host: entry.Host})
 			var identity forge.Identity
 			if err == nil {
 				identity, err = host.Identity(ctx)
 			}
 			if err != nil {
-				check.Detail = "Jidoka cannot sign in to " + entry.Host + ": " + err.Error()
+				check.Detail = "Tsune cannot sign in to " + entry.Host + ": " + err.Error()
 				check.Fix = "Check that " + entry.TokenEnv + " holds an access token of " + entry.Handle + ", and the forge's api_url and handle in config.yaml (forges, token_env)."
 				check.Link = docs + "forgejo.md"
 			} else {
@@ -181,19 +181,19 @@ func (a setupAPI) forgeChecks(ctx context.Context) []*jidokav1.SetupCheck {
 	return checks
 }
 
-func (a setupAPI) projectViews(ctx context.Context, refresh bool) ([]*jidokav1.Project, error) {
+func (a setupAPI) projectViews(ctx context.Context, refresh bool) ([]*tsunev1.Project, error) {
 	app := a.current.state.Load().app
 	projects, err := a.projects(ctx)
 	if err != nil {
 		return nil, err
 	}
-	views := make([]*jidokav1.Project, len(projects))
+	views := make([]*tsunev1.Project, len(projects))
 	for index, project := range projects {
-		source := jidokav1.ProjectSource_PROJECT_SOURCE_APP
+		source := tsunev1.ProjectSource_PROJECT_SOURCE_APP
 		if project.Listed {
-			source = jidokav1.ProjectSource_PROJECT_SOURCE_CONFIG
+			source = tsunev1.ProjectSource_PROJECT_SOURCE_CONFIG
 		}
-		views[index] = &jidokav1.Project{Repository: project.Repo, Source: source, AddedBy: project.AddedBy, MaxRunningJobs: capToAPI(project.MaxRunningJobs), Home: project.Home, AutoMerge: project.AutoMerge, DailyBudget: budgetToAPI(project.DailyBudget)}
+		views[index] = &tsunev1.Project{Repository: project.Repo, Source: source, AddedBy: project.AddedBy, MaxRunningJobs: capToAPI(project.MaxRunningJobs), Home: project.Home, AutoMerge: project.AutoMerge, DailyBudget: budgetToAPI(project.DailyBudget)}
 	}
 	var wait sync.WaitGroup
 	for index := range views {
@@ -224,12 +224,12 @@ func (a setupAPI) projectReachable(ctx context.Context, app githubApp, repositor
 	return nil
 }
 
-func (a setupAPI) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (*jidokav1.SetupCheck, bool) {
+func (a setupAPI) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) (*tsunev1.SetupCheck, bool) {
 	online := fleet.Online(runners, a.now())
 	if len(online) == 0 || loaded == nil {
 		return nil, false
 	}
-	check := &jidokav1.SetupCheck{Name: "Agents", Ok: true, Detail: "Every pipeline can run on an online runner."}
+	check := &tsunev1.SetupCheck{Name: "Agents", Ok: true, Detail: "Every pipeline can run on an online runner."}
 	names := make([]string, 0, len(loaded.Pipelines))
 	for name := range loaded.Pipelines {
 		names = append(names, name)
@@ -285,7 +285,7 @@ func (a setupAPI) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) 
 	return check, true
 }
 
-func factoryCheck(loaded *factory.Factory) (*jidokav1.SetupCheck, bool) {
+func factoryCheck(loaded *factory.Factory) (*tsunev1.SetupCheck, bool) {
 	if loaded == nil || len(loaded.Updates) == 0 {
 		return nil, false
 	}
@@ -304,11 +304,11 @@ func factoryCheck(loaded *factory.Factory) (*jidokav1.SetupCheck, bool) {
 	if len(names) == 1 {
 		noun = "1 factory file is"
 	}
-	return &jidokav1.SetupCheck{
+	return &tsunev1.SetupCheck{
 		Name:    "Factory",
 		Ok:      false,
 		Warning: true,
 		Detail:  fmt.Sprintf("%s out of date: %s.", noun, strings.Join(names, ", ")),
-		Fix:     "Run jidoka factory upgrade, then jidoka reload.",
+		Fix:     "Run tsune factory upgrade, then tsune reload.",
 	}, true
 }

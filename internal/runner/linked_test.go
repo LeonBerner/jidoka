@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func linkedRequest(runID string, steps ...runnerv1.Step) runnerv1.RunRequest {
@@ -13,7 +13,7 @@ func linkedRequest(runID string, steps ...runnerv1.Step) runnerv1.RunRequest {
 		RunID:         runID,
 		JobID:         "j_home",
 		Pipeline:      "plan",
-		Branch:        "jidoka/j_home",
+		Branch:        "tsune/j_home",
 		Prompt:        "Add a currency field everywhere",
 		TimeoutMillis: 30_000,
 		GitName:       "bot",
@@ -35,7 +35,7 @@ func runLinked(t *testing.T, request runnerv1.RunRequest) runnerv1.Completion {
 var startWork = runnerv1.Step{Name: "start-work", Trigger: &runnerv1.Trigger{From: "jobs.json", Pipelines: []string{"default"}, Max: 2}}
 
 func TestATriggerReadsTheJobsAPlanWroteBeforeAGate(t *testing.T) {
-	plan := runnerv1.Step{Name: "plan", Run: `cat > "$JIDOKA_DIR/jobs.json" <<'EOF'
+	plan := runnerv1.Step{Name: "plan", Run: `cat > "$TSUNE_DIR/jobs.json" <<'EOF'
 [{"repo": "acme/payments-api", "title": "Return the currency", "prompt": "Add currency to GET /prices."},
  {"repo": "acme/storefront", "prompt": "Show the currency.", "pipeline": "default"}]
 EOF`}
@@ -64,7 +64,7 @@ EOF`}
 }
 
 func TestATriggerWithAnEmptyListPassesAndStartsNothing(t *testing.T) {
-	result := runLinked(t, linkedRequest("run_0123456789abcdef01234567", runnerv1.Step{Name: "plan", Run: `echo '[]' > "$JIDOKA_DIR/jobs.json"`}, startWork))
+	result := runLinked(t, linkedRequest("run_0123456789abcdef01234567", runnerv1.Step{Name: "plan", Run: `echo '[]' > "$TSUNE_DIR/jobs.json"`}, startWork))
 	if result.State != StateSucceeded {
 		t.Fatalf("state = %s: %s", result.State, result.Error)
 	}
@@ -76,9 +76,9 @@ func TestATriggerWithAnEmptyListPassesAndStartsNothing(t *testing.T) {
 func TestATriggerFailsOnAFileItCannotUse(t *testing.T) {
 	for name, test := range map[string]struct{ plan, want string }{
 		"missing":   {`true`, "no step wrote jobs.json"},
-		"not JSON":  {`echo 'acme/a' > "$JIDOKA_DIR/jobs.json"`, "not a JSON array"},
-		"too many":  {`echo '[{"repo":"a/a","prompt":"x"},{"repo":"a/b","prompt":"x"},{"repo":"a/c","prompt":"x"}]' > "$JIDOKA_DIR/jobs.json"`, "at most 2"},
-		"a symlink": {`ln -s /etc/passwd "$JIDOKA_DIR/jobs.json"`, "not a regular file"},
+		"not JSON":  {`echo 'acme/a' > "$TSUNE_DIR/jobs.json"`, "not a JSON array"},
+		"too many":  {`echo '[{"repo":"a/a","prompt":"x"},{"repo":"a/b","prompt":"x"},{"repo":"a/c","prompt":"x"}]' > "$TSUNE_DIR/jobs.json"`, "at most 2"},
+		"a symlink": {`ln -s /etc/passwd "$TSUNE_DIR/jobs.json"`, "not a regular file"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			steps := []runnerv1.Step{{Name: "plan", Run: test.plan}, startWork, {Name: "after", Run: "true"}}

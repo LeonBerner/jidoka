@@ -8,10 +8,10 @@ import sys
 import time
 from pathlib import Path
 
-# The control plane runs with --config=/var/lib/jidoka/config.yaml, and its
+# The control plane runs with --config=/var/lib/tsune/config.yaml, and its
 # default database sits in the state directory next to that file
 # (defaultDatabase in internal/config/config.go).
-DATABASE = '.jidoka/jobs.db'
+DATABASE = '.tsune/jobs.db'
 
 STATUS = r'''
 import json, pathlib, sqlite3, urllib.request
@@ -19,7 +19,7 @@ try:
  version=json.load(urllib.request.urlopen('http://127.0.0.1:7341/healthz',timeout=10))['version']
 except Exception:
  version=None
-path=pathlib.Path('/var/lib/jidoka/@DATABASE@')
+path=pathlib.Path('/var/lib/tsune/@DATABASE@')
 jobs,runs={},0
 if path.is_file():
  with sqlite3.connect('file:'+str(path)+'?mode=ro',uri=True) as db:
@@ -29,7 +29,7 @@ print(json.dumps({'version':version,'jobs':jobs,'active_runs':runs}))
 '''.replace('@DATABASE@', DATABASE)
 BACKUP = r'''
 import pathlib, sqlite3, sys, os
-root=pathlib.Path('/var/lib/jidoka')
+root=pathlib.Path('/var/lib/tsune')
 source_path=root/'@DATABASE@'
 if not source_path.is_file(): raise RuntimeError('No authoritative SQLite database exists')
 target=root/'deployments'/sys.argv[1]
@@ -72,7 +72,7 @@ class Deployment:
         self.context = context
         self.snapshot_backend = snapshot_backend
 
-    def k(self, *args, namespace='jidoka-system', data=None, timeout=360):
+    def k(self, *args, namespace='tsune-system', data=None, timeout=360):
         result=subprocess.run(['kubectl','--context',self.context,'-n',namespace,*args],input=json.dumps(data) if data is not None else None,text=True,capture_output=True,timeout=timeout)
         if result.returncode:
             raise RuntimeError('kubectl '+args[0]+' failed: '+result.stderr.strip())
@@ -82,17 +82,17 @@ class Deployment:
         return json.loads(self.k('get',kind,*([name] if name else []),'-o','json',**kwargs))
 
     def status(self):
-        return json.loads(self.k('exec','deployment/jidoka-control-plane','--','python3','-c',STATUS))
+        return json.loads(self.k('exec','deployment/tsune-control-plane','--','python3','-c',STATUS))
 
     def no_runners(self):
-        for kind,selector in [('jobs','app.kubernetes.io/managed-by=jidoka'),('pods','app=jidoka-agent')]:
-            objects=json.loads(self.k('get',kind,'-l',selector,'-o','json',namespace='jidoka-runners'))
+        for kind,selector in [('jobs','app.kubernetes.io/managed-by=tsune'),('pods','app=tsune-agent')]:
+            objects=json.loads(self.k('get',kind,'-l',selector,'-o','json',namespace='tsune-runners'))
             if objects['items']:
                 raise RuntimeError('Runner '+kind+' remain; do not bypass uncertain process ownership')
 
     def snapshot(self, name):
         if self.snapshot_backend == 'gcloud':
-            claim=self.get('pvc','jidoka-state')
+            claim=self.get('pvc','tsune-state')
             volume=self.get('pv',claim['spec']['volumeName'])
             csi=volume['spec']['csi']
             match=re.fullmatch(r'projects/([^/]+)/zones/([^/]+)/disks/([^/]+)',csi['volumeHandle'])
@@ -103,7 +103,7 @@ class Deployment:
             status=subprocess.check_output(['gcloud','compute','snapshots','describe',name,'--project',project,'--format=value(status)'],text=True,timeout=30).strip()
             if status!='READY':raise RuntimeError('Operator disk snapshot is not READY')
             return
-        snapshot={'apiVersion':'snapshot.storage.k8s.io/v1','kind':'VolumeSnapshot','metadata':{'name':name},'spec':{'volumeSnapshotClassName':'jidoka-state-retain','source':{'persistentVolumeClaimName':'jidoka-state'}}}
+        snapshot={'apiVersion':'snapshot.storage.k8s.io/v1','kind':'VolumeSnapshot','metadata':{'name':name},'spec':{'volumeSnapshotClassName':'tsune-state-retain','source':{'persistentVolumeClaimName':'tsune-state'}}}
         self.k('create','-f','-',data=snapshot)
         self.k('wait','--for=jsonpath={.status.readyToUse}=true','volumesnapshot/'+name,'--timeout=300s')
 
@@ -112,20 +112,20 @@ class Deployment:
         if not re.fullmatch('[a-f0-9]{40}',revision):
             raise ValueError('Revision must be a full commit SHA')
         before=self.status(); require_idle(before); self.no_runners()
-        old=self.get('deployment','jidoka-control-plane')
+        old=self.get('deployment','tsune-control-plane')
         if old['spec']['replicas']!=1 or old['spec']['strategy']['type']!='Recreate':
             raise RuntimeError('Expected one Recreate control-plane owner')
         old_image=old['spec']['template']['spec']['containers'][0]['image']
-        proxy=self.get('deployment','jidoka-egress',namespace='jidoka-runners')
-        name='jidoka-deploy-'+revision[:8]+'-'+str(int(time.time()))
+        proxy=self.get('deployment','tsune-egress',namespace='tsune-runners')
+        name='tsune-deploy-'+revision[:8]+'-'+str(int(time.time()))
         release={'revision':revision,'control_plane':control_plane,'runner':runner,'previous_control_plane':old_image,'previous_proxy':proxy['spec']['template']['spec']['containers'][0]['image'],'snapshot':name,'snapshot_backend':self.snapshot_backend,'jobs_preserved':len(before['jobs'])}
-        self.k('scale','deployment/jidoka-runner','--replicas=0')
-        self.k('wait','--for=delete','pod','-l','app=jidoka-runner','--timeout=180s')
-        self.k('scale','deployment/jidoka-control-plane','--replicas=0')
-        self.k('wait','--for=delete','pod','-l','app=jidoka-control-plane','--timeout=180s')
+        self.k('scale','deployment/tsune-runner','--replicas=0')
+        self.k('wait','--for=delete','pod','-l','app=tsune-runner','--timeout=180s')
+        self.k('scale','deployment/tsune-control-plane','--replicas=0')
+        self.k('wait','--for=delete','pod','-l','app=tsune-control-plane','--timeout=180s')
         self.no_runners()
         security={'runAsNonRoot':True,'runAsUser':1000,'runAsGroup':1000,'fsGroup':1000,'seccompProfile':{'type':'RuntimeDefault'}}
-        pod={'apiVersion':'v1','kind':'Pod','metadata':{'name':name},'spec':{'restartPolicy':'Never','activeDeadlineSeconds':900,'automountServiceAccountToken':False,'securityContext':security,'containers':[{'name':'utility','image':old_image,'command':['python3','-c','import time; time.sleep(900)'],'securityContext':{'allowPrivilegeEscalation':False,'readOnlyRootFilesystem':True,'capabilities':{'drop':['ALL']}},'resources':{'requests':{'cpu':'250m','memory':'512Mi','ephemeral-storage':'1Gi'},'limits':{'cpu':'250m','memory':'512Mi','ephemeral-storage':'1Gi'}},'volumeMounts':[{'name':'state','mountPath':'/var/lib/jidoka'}]}],'volumes':[{'name':'state','persistentVolumeClaim':{'claimName':'jidoka-state'}}]}}
+        pod={'apiVersion':'v1','kind':'Pod','metadata':{'name':name},'spec':{'restartPolicy':'Never','activeDeadlineSeconds':900,'automountServiceAccountToken':False,'securityContext':security,'containers':[{'name':'utility','image':old_image,'command':['python3','-c','import time; time.sleep(900)'],'securityContext':{'allowPrivilegeEscalation':False,'readOnlyRootFilesystem':True,'capabilities':{'drop':['ALL']}},'resources':{'requests':{'cpu':'250m','memory':'512Mi','ephemeral-storage':'1Gi'},'limits':{'cpu':'250m','memory':'512Mi','ephemeral-storage':'1Gi'}},'volumeMounts':[{'name':'state','mountPath':'/var/lib/tsune'}]}],'volumes':[{'name':'state','persistentVolumeClaim':{'claimName':'tsune-state'}}]}}
         # Once stopped, failures deliberately leave the owner stopped. Never
         # restart an old binary against potentially migrated or changed state.
         try:
@@ -135,16 +135,16 @@ class Deployment:
             self.snapshot(name)
         finally:
             self.k('delete','pod',name,'--ignore-not-found=true','--wait=true','--timeout=180s')
-        config=self.get('configmap','jidoka-runner-config')
-        self.k('patch','configmap/jidoka-runner-config','--type=merge','-p',json.dumps({'data':{'runner.yaml':with_runner_image(config['data']['runner.yaml'],runner)}}))
-        self.k('set','image','deployment/jidoka-egress','proxy='+runner,namespace='jidoka-runners')
-        self.k('rollout','status','deployment/jidoka-egress','--timeout=300s',namespace='jidoka-runners')
-        self.k('set','image','deployment/jidoka-control-plane','jidoka='+control_plane)
-        self.k('set','image','deployment/jidoka-runner','runner='+control_plane)
-        self.k('annotate','deployment/jidoka-control-plane','jidoka.dev/revision='+revision,'jidoka.dev/state-snapshot='+name,'--overwrite')
+        config=self.get('configmap','tsune-runner-config')
+        self.k('patch','configmap/tsune-runner-config','--type=merge','-p',json.dumps({'data':{'runner.yaml':with_runner_image(config['data']['runner.yaml'],runner)}}))
+        self.k('set','image','deployment/tsune-egress','proxy='+runner,namespace='tsune-runners')
+        self.k('rollout','status','deployment/tsune-egress','--timeout=300s',namespace='tsune-runners')
+        self.k('set','image','deployment/tsune-control-plane','tsune='+control_plane)
+        self.k('set','image','deployment/tsune-runner','runner='+control_plane)
+        self.k('annotate','deployment/tsune-control-plane','tsune.dev/revision='+revision,'tsune.dev/state-snapshot='+name,'--overwrite')
         try:
-            self.k('scale','deployment/jidoka-control-plane','--replicas=1')
-            self.k('rollout','status','deployment/jidoka-control-plane','--timeout=300s')
+            self.k('scale','deployment/tsune-control-plane','--replicas=1')
+            self.k('rollout','status','deployment/tsune-control-plane','--timeout=300s')
             expected=time.monotonic()+90
             while True:
                 after=self.status()
@@ -152,13 +152,13 @@ class Deployment:
                 if time.monotonic()>expected:raise RuntimeError('The control plane did not report this release')
                 time.sleep(3)
             preserved(before,after)
-            self.k('scale','deployment/jidoka-runner','--replicas=1')
-            self.k('rollout','status','deployment/jidoka-runner','--timeout=300s')
+            self.k('scale','deployment/tsune-runner','--replicas=1')
+            self.k('rollout','status','deployment/tsune-runner','--timeout=300s')
         except (RuntimeError, ValueError, subprocess.SubprocessError):
             # Quarantine an unverified release without restoring an old binary
             # over state that may already be migrated. Preserve runner evidence.
-            self.k('scale','deployment/jidoka-runner','--replicas=0')
-            self.k('scale','deployment/jidoka-control-plane','--replicas=0')
+            self.k('scale','deployment/tsune-runner','--replicas=0')
+            self.k('scale','deployment/tsune-control-plane','--replicas=0')
             raise
         Path(output).write_text(json.dumps(release,indent=2)+'\n')
         print(json.dumps(release,indent=2))

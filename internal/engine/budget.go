@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func jobBudget(job record.Job, pipeline factory.Pipeline) *runnerv1.Budget {
@@ -95,7 +95,7 @@ func (e *Engine) refusedForBudget(ctx context.Context, runID string, job record.
 	}
 	over, err := e.dailyOverBudget(ctx, job)
 	if err != nil {
-		return true, e.refuse(ctx, runID, "Jidoka could not read what this job's project spent today.")
+		return true, e.refuse(ctx, runID, "Tsune could not read what this job's project spent today.")
 	}
 	if over != nil {
 		return true, e.refuseOverBudget(ctx, runID, over)

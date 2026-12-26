@@ -1,5 +1,5 @@
 import { Bot, CirclePause, FileCode2, Terminal, Zap } from "lucide-react";
-import type { StepDefinition } from "@/gen/jidoka/v1/pipelines_pb";
+import type { StepDefinition } from "@/gen/tsune/v1/pipelines_pb";
 import { stepKind, type StepKind } from "./factory";
 
 export const stepKinds = {

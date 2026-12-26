@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package tsune.v1;
+
+import "tsune/v1/access.proto";
+import "tsune/v1/agent_options.proto";
+
+option go_package = "github.com/LeonBerner/tsune/api/tsune/v1;tsunev1";
+
+// AgentService is the factory's agents: the prompts and settings a step runs an
+// agent harness with. Agents come from files in factory/agents/.
+service AgentService {
+  // ListAgents returns every agent file in the factory by name, with the
+  // pipeline steps that run each. The list is empty when the factory has no
+  // agents.
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (tsune.v1.access) = ACCESS_READ;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
+  }
+}
+
+message ListAgentsRequest {}
+
+// ListAgentsResponse is the factory's agents.
+message ListAgentsResponse {
+  // agents lists every agent by name.
+  repeated Agent agents = 1;
+}
+
+// Agent is one agent file: its front matter, its prompt, and where it runs.
+message Agent {
+  reserved 2, 3, 7, 8;
+  reserved "harness", "model", "effort", "advisor";
+  // name identifies the agent. It is the file's name.
+  string name = 1;
+  // options are what the front matter sets for the agent.
+  AgentOptions options = 9;
+  // command is the program the harness runs in place of its own. It is empty
+  // when the agent sets none.
+  string command = 4;
+  // prompt is the agent's prompt, the body of its file.
+  string prompt = 5;
+  // uses are the pipeline steps that run the agent, with the harness and model
+  // each one runs it on. It is empty for an agent no step runs.
+  repeated AgentUse uses = 6;
+}
+
+// AgentUse is one pipeline step that runs an agent, with the harness and model
+// it runs the agent on after any pipeline or step overrides.
+message AgentUse {
+  reserved 3, 4, 5, 6;
+  reserved "harness", "model", "effort", "advisor";
+  // pipeline is the pipeline that has the step.
+  string pipeline = 1;
+  string step = 2;
+  // options are what the step runs the agent with.
+  AgentOptions options = 7;
+}

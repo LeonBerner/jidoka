@@ -1,4 +1,4 @@
-// Package contract is what a step and Jidoka agree on. It names the variables and
+// Package contract is what a step and Tsune agree on. It names the variables and
 // files of a step, and it reads what a step wrote. The commands in a step, the
 // runner and the control plane share it.
 package contract
@@ -29,14 +29,14 @@ const (
 	// gate usually comes between the step that writes it and the trigger.
 	LinkedJobsFile = "jobs.json"
 	// PatchFile is where a step leaves the job's change when it could not push
-	// it. jidoka push writes it.
+	// it. tsune push writes it.
 	PatchFile = "change.patch"
-	// PushHeldFile is where jidoka push leaves a runnerv1.PushHeld when it holds
+	// PushHeldFile is where tsune push leaves a runnerv1.PushHeld when it holds
 	// a push.
 	PushHeldFile = "push-held.json"
-	// ReadFailuresFile is where jidoka checkout --read --all leaves why it could
+	// ReadFailuresFile is where tsune checkout --read --all leaves why it could
 	// not clone a repository. It is a JSON object of reasons by repository name,
-	// with one for each repository it could not clone. jidoka agent tells its
+	// with one for each repository it could not clone. tsune agent tells its
 	// agent of them.
 	ReadFailuresFile = "read-failures.json"
 	// RetryAtFile is where a step that exits ExitUsageLimit leaves when to try
@@ -51,7 +51,7 @@ const (
 )
 
 // ExitUsageLimit is the exit status, EX_TEMPFAIL from sysexits.h, of a step
-// that stopped because a harness hit its usage limit. jidoka agent exits
+// that stopped because a harness hit its usage limit. tsune agent exits
 // with it when its agent reported one. Any other step exits with it and
 // leaves RetryAtFile to ask for the same retry.
 const ExitUsageLimit = 75

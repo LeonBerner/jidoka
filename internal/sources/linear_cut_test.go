@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/tracker"
-	"github.com/LeonBerner/jidoka/internal/tracker/trackertest"
+	"github.com/LeonBerner/tsune/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/tracker/trackertest"
 )
 
 // ninePages gives the app one issue more than eight pages hold, and a ninth

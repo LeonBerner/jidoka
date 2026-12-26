@@ -13,7 +13,7 @@ RUN go mod download
 COPY . .
 COPY --from=web /web/dist web/dist
 ARG VERSION=development
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -tags webapp -trimpath -ldflags="-X main.version=${VERSION}" -o /jidoka ./cmd/jidoka
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -tags webapp -trimpath -ldflags="-X main.version=${VERSION}" -o /tsune ./cmd/tsune
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 ARG TARGETARCH
@@ -34,9 +34,9 @@ RUN cd /tmp \
     && gh api --help | grep -q -- --slurp \
     && rm -rf gh_*
 RUN command -v ps >/dev/null && ps axeww -o pid=,command= >/dev/null
-COPY --from=build /jidoka /usr/local/bin/jidoka
-ENV HOME=/var/lib/jidoka/home GIT_TERMINAL_PROMPT=0
+COPY --from=build /tsune /usr/local/bin/tsune
+ENV HOME=/var/lib/tsune/home GIT_TERMINAL_PROMPT=0
 USER 1000:1000
-WORKDIR /var/lib/jidoka
-ENTRYPOINT ["jidoka"]
-CMD ["start", "--config=/var/lib/jidoka/config.yaml"]
+WORKDIR /var/lib/tsune
+ENTRYPOINT ["tsune"]
+CMD ["start", "--config=/var/lib/tsune/config.yaml"]

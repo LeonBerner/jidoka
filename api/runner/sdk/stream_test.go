@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 const secondRun = "run_0123456789abcdef01234568"
@@ -26,7 +26,7 @@ func TestDaemonConnectsOverAStream(t *testing.T) {
 	t.Cleanup(server.Close)
 	log := logged(t, server, 1, executorFunc(succeed))
 	waitDone(t, plane)
-	if !strings.Contains(log.String(), "jidoka: connected to the control plane at "+server.URL+" over a stream\n") || strings.Contains(log.String(), "long poll") {
+	if !strings.Contains(log.String(), "tsune: connected to the control plane at "+server.URL+" over a stream\n") || strings.Contains(log.String(), "long poll") {
 		t.Fatalf("log:\n%s", log.String())
 	}
 	if plane.streamCount() != 1 {

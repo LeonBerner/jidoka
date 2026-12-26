@@ -16,18 +16,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/database/dsn"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/database/dsn"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/identity"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
 )
 
-const apiReplicasEnv = "JIDOKA_E2E_API_REPLICAS"
+const apiReplicasEnv = "TSUNE_E2E_API_REPLICAS"
 
 func apiReplicas(t *testing.T) int {
 	t.Helper()
@@ -67,9 +67,9 @@ type process struct {
 	done     chan error
 }
 
-func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory, log io.Writer) {
+func (p *process) start(t *testing.T, ctx context.Context, tsuneConfig config.Config, loaded *factory.Factory, log io.Writer) {
 	t.Helper()
-	db, err := database.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(tsuneConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,14 +77,14 @@ func (p *process) start(t *testing.T, ctx context.Context, jidokaConfig config.C
 	if err != nil {
 		t.Fatal(err)
 	}
-	stores := planetest.StoresOn(db, jidokaConfig.Server.Database)
+	stores := planetest.StoresOn(db, tsuneConfig.Server.Database)
 	stores.Changes = changes
-	jidokaConfig.Server.Listen = p.address
+	tsuneConfig.Server.Listen = p.address
 	// A restart listens at the address it had. The system chose the port for it, so another
 	// process's connection can hold the port for a moment while the process is down. The
 	// start tries again for a while before it gives up.
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
-		server, err := controlplane.New(jidokaConfig, stores, loaded, "test", log,
+		server, err := controlplane.New(tsuneConfig, stores, loaded, "test", log,
 			controlplane.WithIntervals(controlplane.Intervals{PullRequests: p.interval, Sources: p.interval}))
 		if err != nil {
 			t.Fatal(err)
@@ -150,13 +150,13 @@ func loadBalance(t *testing.T, backends []string) string {
 
 const testInterval = 20 * time.Millisecond
 
-func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, interval time.Duration, jidokaConfig config.Config, loaded *factory.Factory, log io.Writer) ([]*process, string) {
+func servePlane(t *testing.T, ctx context.Context, roles []controlplane.Role, interval time.Duration, tsuneConfig config.Config, loaded *factory.Factory, log io.Writer) ([]*process, string) {
 	t.Helper()
-	seedDatabase(t, jidokaConfig.Server.Database)
+	seedDatabase(t, tsuneConfig.Server.Database)
 	processes := make([]*process, len(roles))
 	for i, role := range roles {
 		processes[i] = &process{role: role, interval: interval, address: "127.0.0.1:0"}
-		processes[i].start(t, ctx, jidokaConfig, loaded, log)
+		processes[i].start(t, ctx, tsuneConfig, loaded, log)
 	}
 	if len(processes) == 1 {
 		return processes, processes[0].address

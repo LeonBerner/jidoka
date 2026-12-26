@@ -8,8 +8,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/identity"
 	"github.com/spf13/cobra"
 )
 
@@ -48,7 +48,7 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 			}
 			inv, secret, err := store.CreateInvite(command.Context(), strings.TrimSpace(role), account, email, "cli")
 			if errors.Is(err, identity.ErrInviteConflict) {
-				return errors.New("a user matching that target already exists; update or re-enable them with jidoka user")
+				return errors.New("a user matching that target already exists; update or re-enable them with tsune user")
 			}
 			if err != nil {
 				return err

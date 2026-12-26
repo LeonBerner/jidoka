@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { relativeTime } from "@/shared/relative-time";
 import { dayLabel } from "../time-labels";
-import type { BrowserSession } from "@/gen/jidoka/v1/identity_pb";
+import type { BrowserSession } from "@/gen/tsune/v1/identity_pb";
 import { ConfirmRow } from "../confirm-row";
 import { Stamp } from "../stamp";
 import type { Confirm } from "../use-confirm";

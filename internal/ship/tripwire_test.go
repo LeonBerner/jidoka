@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func TestCheckTripwireCleanChangePasses(t *testing.T) {
@@ -59,12 +59,12 @@ func TestCheckTripwireCatchesProtectedPathsAndSkippedTests(t *testing.T) {
 				".mcp.json",
 				".codex/config.toml",
 				"docs/.claude-notes.md",
-				".jidoka/merge-policy.md",
-				".jidoka/setup.yaml",
-				".jidoka/checks.yaml",
-				".jidoka/verify/outbox-delivery/SKILL.md",
-				".jidoka/verify/outbox-delivery/outbox.cfg",
-				".jidoka/verify.md",
+				".tsune/merge-policy.md",
+				".tsune/setup.yaml",
+				".tsune/checks.yaml",
+				".tsune/verify/outbox-delivery/SKILL.md",
+				".tsune/verify/outbox-delivery/outbox.cfg",
+				".tsune/verify.md",
 				"db/migrations/004_drop_users.sql",
 				"pkg/calc/calc_test.go",
 				"web/app.test.js",
@@ -117,11 +117,11 @@ func TestCheckTripwireCatchesProtectedPathsAndSkippedTests(t *testing.T) {
 		"modifies agent settings .claude/settings.json",
 		"modifies agent settings .mcp.json",
 		"modifies agent settings .codex/config.toml",
-		"modifies merge policy .jidoka/merge-policy.md",
-		"modifies warm workspace setup .jidoka/setup.yaml",
-		"modifies repository checks .jidoka/checks.yaml",
-		"modifies formal check .jidoka/verify/outbox-delivery/SKILL.md",
-		"modifies formal check .jidoka/verify/outbox-delivery/outbox.cfg",
+		"modifies merge policy .tsune/merge-policy.md",
+		"modifies warm workspace setup .tsune/setup.yaml",
+		"modifies repository checks .tsune/checks.yaml",
+		"modifies formal check .tsune/verify/outbox-delivery/SKILL.md",
+		"modifies formal check .tsune/verify/outbox-delivery/outbox.cfg",
 		"modifies migration db/migrations/004_drop_users.sql",
 		"skips tests in pkg/calc/calc_test.go (t.Skip)",
 		"skips tests in web/app.test.js (test.skip)",
@@ -176,10 +176,10 @@ func TestGateLabelAndAutoCreateFallback(t *testing.T) {
 	dir := control(t, accepted)
 	writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Tripwire: modifies workflow file .github/workflows/ci.yml","tripwire":true}`)
 	gh := stepForge(forge.PROpen, "")
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"find jidoka/j_1", "comment 7", "ensure-label merge-gate:tripwire b60205", "add-label 7 merge-gate:tripwire"}
+	want := []string{"find tsune/j_1", "comment 7", "ensure-label merge-gate:tripwire b60205", "add-label 7 merge-gate:tripwire"}
 	if !slices.Equal(gh.Calls, want) {
 		t.Fatalf("calls = %q, want %q", gh.Calls, want)
 	}
@@ -193,10 +193,10 @@ func TestMergeRemovesStaleOutcomeLabelsOnRerun(t *testing.T) {
 	writeGate(t, dir, `{"decision":"human_review","risk":"high","reason":"Tripwire: modifies workflow file .github/workflows/ci.yml","tripwire":true}`)
 	gh := stepForge(forge.PROpen, "sha2")
 	gh.PR.Labels = []string{"merge-gate:auto-merge", "bug"}
-	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: dir, Handoff: handoffIn(t, dir), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"find jidoka/j_1", "comment 7", "ensure-label merge-gate:tripwire b60205", "add-label 7 merge-gate:tripwire", "remove-label 7 merge-gate:auto-merge"}
+	want := []string{"find tsune/j_1", "comment 7", "ensure-label merge-gate:tripwire b60205", "add-label 7 merge-gate:tripwire", "remove-label 7 merge-gate:auto-merge"}
 	if !slices.Equal(gh.Calls, want) {
 		t.Fatalf("calls = %q, want %q", gh.Calls, want)
 	}
@@ -214,7 +214,7 @@ func tripwireRepo(t *testing.T, path string, branch func(repo string)) []string 
 	write(t, filepath.Join(repo, path), skippedTestFile)
 	run(t, repo, "add", ".")
 	run(t, repo, "commit", "--quiet", "-m", "Start")
-	run(t, repo, "checkout", "--quiet", "-b", "jidoka/j_1")
+	run(t, repo, "checkout", "--quiet", "-b", "tsune/j_1")
 	branch(repo)
 	run(t, repo, "add", "--all")
 	run(t, repo, "commit", "--quiet", "-m", "Change")
@@ -283,8 +283,8 @@ func TestTripwireFindingsReadsEveryPathAForgesDiffNames(t *testing.T) {
 			[]string{"modifies merge policy MERGE_POLICY.md"},
 		},
 		"a formal check deleted": {
-			"diff --git a/.jidoka/verify/leases/SKILL.md b/.jidoka/verify/leases/SKILL.md\ndeleted file mode 100644\n--- a/.jidoka/verify/leases/SKILL.md\n+++ /dev/null\n@@ -1 +0,0 @@\n----\n",
-			[]string{"modifies formal check .jidoka/verify/leases/SKILL.md"},
+			"diff --git a/.tsune/verify/leases/SKILL.md b/.tsune/verify/leases/SKILL.md\ndeleted file mode 100644\n--- a/.tsune/verify/leases/SKILL.md\n+++ /dev/null\n@@ -1 +0,0 @@\n----\n",
+			[]string{"modifies formal check .tsune/verify/leases/SKILL.md"},
 		},
 		"mode only": {
 			"diff --git a/.gitea/workflows/x.yml b/.gitea/workflows/x.yml\nold mode 100644\nnew mode 100755\n",

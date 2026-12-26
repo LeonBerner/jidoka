@@ -7,12 +7,12 @@ import (
 )
 
 func TestSeatbeltPassesEveryPathAsAParameter(t *testing.T) {
-	policy := Policy{Read: []string{"/r0", "/r1"}, Write: []string{"/w0"}, Deny: []string{"/d0"}, Tag: "jidoka-tag"}
+	policy := Policy{Read: []string{"/r0", "/r1"}, Write: []string{"/w0"}, Deny: []string{"/d0"}, Tag: "tsune-tag"}
 	args := seatbeltCommand(SandboxExec, policy, []string{"/bin/sh", "-e", "-c", "echo hi"})
 	if args[0] != SandboxExec || args[1] != "-p" {
 		t.Fatalf("args = %q", args)
 	}
-	want := []string{"-D", "TAG=jidoka-tag", "-D", "READ_0=/r0", "-D", "READ_1=/r1", "-D", "WRITE_0=/w0", "-D", "DENY_0=/d0", "--", "/bin/sh", "-e", "-c", "echo hi"}
+	want := []string{"-D", "TAG=tsune-tag", "-D", "READ_0=/r0", "-D", "READ_1=/r1", "-D", "WRITE_0=/w0", "-D", "DENY_0=/d0", "--", "/bin/sh", "-e", "-c", "echo hi"}
 	if !slices.Equal(args[3:], want) {
 		t.Fatalf("args after the profile = %q, want %q", args[3:], want)
 	}

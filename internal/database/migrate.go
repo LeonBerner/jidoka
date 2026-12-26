@@ -42,14 +42,14 @@ func migrate(ctx context.Context, db *sql.DB, engine Engine) error {
 	if _, err := provider.Up(ctx); err != nil {
 		return err
 	}
-	// A newer Jidoka made a database ahead of this build, and Jidoka never migrates
+	// A newer Tsune made a database ahead of this build, and Tsune never migrates
 	// down (ADR 0004).
 	current, target, err := provider.GetVersions(ctx)
 	if err != nil {
 		return err
 	}
 	if current > target {
-		return fmt.Errorf("the database is at schema version %d, past this build's %d: a newer Jidoka made it, so run that Jidoka or a newer one (ADR 0004)", current, target)
+		return fmt.Errorf("the database is at schema version %d, past this build's %d: a newer Tsune made it, so run that Tsune or a newer one (ADR 0004)", current, target)
 	}
 	return nil
 }

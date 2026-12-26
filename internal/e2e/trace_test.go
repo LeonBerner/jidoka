@@ -15,9 +15,9 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/traces"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/traces"
 )
 
 const (
@@ -124,10 +124,10 @@ func TestAJobFromIntakeToMergeIsOneTraceThatCarriesNoText(t *testing.T) {
 		factory: tracedPipeline,
 		config:  "\ntelemetry:\n  otlp_endpoint: " + receiver.URL + "\n",
 	})
-	created := s.createJob(t, &jidokav1.CreateJobRequest{
-		Key: "api:trace-1", Repository: "owner/repo", Pipeline: "traced", Options: &jidokav1.AgentOptions{Model: new(testModel)},
+	created := s.createJob(t, &tsunev1.CreateJobRequest{
+		Key: "api:trace-1", Repository: "owner/repo", Pipeline: "traced", Options: &tsunev1.AgentOptions{Model: new(testModel)},
 		Inputs: map[string]string{"issue": secretInput},
-		Work:   &jidokav1.CreateJobRequest_Prompt{Prompt: "Add a thing\n\n" + secretPrompt},
+		Work:   &tsunev1.CreateJobRequest_Prompt{Prompt: "Add a thing\n\n" + secretPrompt},
 	})
 	finished := s.waitForState(t, created.Id, jobs.Done)
 	trace, err := traces.ParseTraceID(finished.TraceID)
@@ -181,10 +181,10 @@ func TestAJobFromIntakeToMergeIsOneTraceThatCarriesNoText(t *testing.T) {
 			if parent(run) != job {
 				t.Errorf("run %v is not under the job", attrs(run))
 			}
-			runs[fmt.Sprint(attrs(run)["jidoka.run.id"])] = run
+			runs[fmt.Sprint(attrs(run)["tsune.run.id"])] = run
 		}
 		run, judge := runs[runID], runs[judgeID]
-		if run == nil || judge == nil || attrs(job)["jidoka.job.id"] != created.Id || attrs(job)["jidoka.job.state"] != "done" {
+		if run == nil || judge == nil || attrs(job)["tsune.job.id"] != created.Id || attrs(job)["tsune.job.state"] != "done" {
 			t.Fatalf("job = %v, runs = %v", attrs(job), runs)
 		}
 		for _, name := range []string{"step implement", "step publish"} {
@@ -220,7 +220,7 @@ func TestAJobFromIntakeToMergeIsOneTraceThatCarriesNoText(t *testing.T) {
 		}
 	})
 
-	// These need the runner to report what each agent did, which `jidoka agent` records in
+	// These need the runner to report what each agent did, which `tsune agent` records in
 	// usage.json (the runner side of ADR 0011).
 	t.Run("the agent carries its tokens and tool calls", func(t *testing.T) {
 		agents := named(spans, "invoke_agent implement")
@@ -270,7 +270,7 @@ func TestAJobFromIntakeToMergeIsOneTraceThatCarriesNoText(t *testing.T) {
 		for _, kv := range receiver.resources {
 			resource[kv.Key] = kv.GetValue().GetStringValue()
 		}
-		if resource["service.name"] != "jidoka" || resource["service.version"] != "test" {
+		if resource["service.name"] != "tsune" || resource["service.version"] != "test" {
 			t.Errorf("resource = %v", resource)
 		}
 	})

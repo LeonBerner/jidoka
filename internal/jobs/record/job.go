@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // A tracker's jobs take the tracker's name as their origin, such as linear, so
@@ -58,7 +58,7 @@ type Job struct {
 	jobs.Job
 }
 
-func (t Job) Branch() string { return "jidoka/" + t.ID }
+func (t Job) Branch() string { return "tsune/" + t.ID }
 
 // StartedFrom is how a job was started, as it reads after who started it.
 func (j Job) StartedFrom() string {

@@ -1,4 +1,4 @@
-import type { Setup, SetupCheck } from "@/gen/jidoka/v1/setup_pb";
+import type { Setup, SetupCheck } from "@/gen/tsune/v1/setup_pb";
 
 export function isProblem(check: Pick<SetupCheck, "ok" | "required" | "warning">): boolean {
   return !check.ok && (check.required || check.warning);

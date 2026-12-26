@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 const homeReadTimeout = 15 * time.Second
@@ -40,7 +40,7 @@ func (e *Engine) homeForRun(ctx context.Context, job record.Job, run record.Run)
 	}
 	home, err := e.homeOf(ctx, job.Repo)
 	if err != nil {
-		return nil, jobs.Sentence(fmt.Sprintf("Jidoka could not look up the home repository of %s: %v", job.Repo, err))
+		return nil, jobs.Sentence(fmt.Sprintf("Tsune could not look up the home repository of %s: %v", job.Repo, err))
 	}
 	if home == "" {
 		return nil, ""
@@ -50,10 +50,10 @@ func (e *Engine) homeForRun(ctx context.Context, job record.Job, run record.Run)
 		// A later commit could describe the change the eval job is to make.
 		original, err := e.Store.FirstHome(ctx, job.ReplayOf)
 		if err != nil {
-			return nil, "Jidoka could not read which commit of the home repository the original job had."
+			return nil, "Tsune could not read which commit of the home repository the original job had."
 		}
 		if !strings.EqualFold(original.Repo, home) {
-			fmt.Fprintf(e.Log, "jidoka: run %s gets no clone of %s, since the job it replays had none\n", run.ID, home)
+			fmt.Fprintf(e.Log, "tsune: run %s gets no clone of %s, since the job it replays had none\n", run.ID, home)
 			return nil, ""
 		}
 		commit = original.SHA
@@ -65,11 +65,11 @@ func (e *Engine) homeForRun(ctx context.Context, job record.Job, run record.Run)
 	}
 	read, err := e.readable(ctx, home, commit)
 	if err != nil {
-		return nil, jobs.Sentence(fmt.Sprintf("Jidoka could not read %s, the home repository of %s: %v", home, job.Repo, err))
+		return nil, jobs.Sentence(fmt.Sprintf("Tsune could not read %s, the home repository of %s: %v", home, job.Repo, err))
 	}
 	read.Home = true
 	if err := e.Store.SetRunHome(ctx, run.ID, record.Home{Repo: home, SHA: read.Commit}); err != nil {
-		return nil, "Jidoka could not record which commit of the home repository the run gets."
+		return nil, "Tsune could not record which commit of the home repository the run gets."
 	}
 	return &read, ""
 }
@@ -109,7 +109,7 @@ func (e *Engine) freshHomeTokens(ctx context.Context, forges forge.Forges, job r
 		return nil
 	}
 	failed := func(err error) map[string]string {
-		fmt.Fprintf(e.Log, "jidoka: run %s gets no new token for %s: %v\n", run.ID, run.Home.Repo, err)
+		fmt.Fprintf(e.Log, "tsune: run %s gets no new token for %s: %v\n", run.ID, run.Home.Repo, err)
 		return nil
 	}
 	home, err := e.homeOf(ctx, job.Repo)

@@ -11,14 +11,14 @@ import (
 	"slices"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 var ErrHeadMoved = errors.New("the pull request's head is not the commit the merge gate judged")
 
-var ErrNoHandoff = errors.New("jidoka merge can hand a pull request over only as a step's whole command")
+var ErrNoHandoff = errors.New("tsune merge can hand a pull request over only as a step's whole command")
 
 type MergeOptions struct {
 	Control string
@@ -101,14 +101,14 @@ func Merge(ctx context.Context, options MergeOptions) error {
 		applyGateLabel(ctx, options, pr, gate, reason == "")
 	}
 	if reason != "" {
-		fmt.Fprintf(options.Log, "Pull request #%d stays open: %s. Jidoka still watches its checks.\n", pr.Number, reason)
+		fmt.Fprintf(options.Log, "Pull request #%d stays open: %s. Tsune still watches its checks.\n", pr.Number, reason)
 		return writeResult(options.Control, fmt.Sprintf("Left open: %s. %s", strings.TrimRight(reason, ". "), pr.URL))
 	}
-	fmt.Fprintf(options.Log, "Pull request #%d merges once its checks pass. Jidoka waits for them, not this runner.\n", pr.Number)
+	fmt.Fprintf(options.Log, "Pull request #%d merges once its checks pass. Tsune waits for them, not this runner.\n", pr.Number)
 	return writeResult(options.Control, "Merges once its checks pass: "+pr.URL)
 }
 
-// When the pipeline ran jidoka verify, every formal check must pass at the
+// When the pipeline ran tsune verify, every formal check must pass at the
 // workspace's head.
 func shipRequest(options MergeOptions) (runnerv1.Ship, contract.Gate, bool) {
 	request := runnerv1.Ship{WithoutReview: options.WithoutReview}

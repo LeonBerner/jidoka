@@ -73,17 +73,17 @@ class DeploymentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()):
             fake.run(IMAGE,IMAGE,REVISION,Path(temp)/'release.json')
         scales=[c for c in fake.calls if c[0]=='scale']
-        self.assertEqual([c[1] for c in scales],['deployment/jidoka-runner','deployment/jidoka-control-plane','deployment/jidoka-control-plane','deployment/jidoka-runner'])
-        self.assertIn(('set','image','deployment/jidoka-runner','runner='+IMAGE),fake.calls)
+        self.assertEqual([c[1] for c in scales],['deployment/tsune-runner','deployment/tsune-control-plane','deployment/tsune-control-plane','deployment/tsune-runner'])
+        self.assertIn(('set','image','deployment/tsune-runner','runner='+IMAGE),fake.calls)
 
     def test_post_start_failures_stop_unverified_owner(self):
         for phase in ['rollout','history','runner']:
             fake=FakeDeployment()
             original_k=fake.k
             def k(*args, **kwargs):
-                if phase=='rollout' and args[:3]==('rollout','status','deployment/jidoka-control-plane'):
+                if phase=='rollout' and args[:3]==('rollout','status','deployment/tsune-control-plane'):
                     raise RuntimeError('rollout timed out')
-                if phase=='runner' and args[:3]==('rollout','status','deployment/jidoka-runner'):
+                if phase=='runner' and args[:3]==('rollout','status','deployment/tsune-runner'):
                     raise RuntimeError('runner rollout timed out')
                 return original_k(*args, **kwargs)
             fake.k=k
@@ -94,7 +94,7 @@ class DeploymentTests(unittest.TestCase):
                 output=Path(temp)/'release.json'
                 with self.assertRaises(RuntimeError):fake.run(IMAGE,IMAGE,REVISION,output)
                 self.assertFalse(output.exists())
-            self.assertEqual(fake.calls[-2:],[('scale','deployment/jidoka-runner','--replicas=0'),('scale','deployment/jidoka-control-plane','--replicas=0')])
+            self.assertEqual(fake.calls[-2:],[('scale','deployment/tsune-runner','--replicas=0'),('scale','deployment/tsune-control-plane','--replicas=0')])
 
     def test_wrong_version_never_counts_as_deployed(self):
         fake=FakeDeployment()
@@ -123,7 +123,7 @@ class DeploymentTests(unittest.TestCase):
         state_dir=re.search(r'StateDir\s*=\s*"([^"]+)"',source).group(1)
         default=re.search(r'defaultDatabase\s*=\s*StateDir \+ "([^"]+)"',source).group(1)
         self.assertEqual(deploy.DATABASE,state_dir+default)
-        self.assertEqual(config_dir,'/var/lib/jidoka')
+        self.assertEqual(config_dir,'/var/lib/tsune')
         self.assertIn("pathlib.Path('"+config_dir+'/'+deploy.DATABASE+"')",deploy.STATUS)
         self.assertIn("root=pathlib.Path('"+config_dir+"')",deploy.BACKUP)
         self.assertIn("source_path=root/'"+deploy.DATABASE+"'",deploy.BACKUP)
@@ -131,28 +131,28 @@ class DeploymentTests(unittest.TestCase):
     def test_backup_copies_the_database_without_mutating_source(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
-            (root/'.jidoka').mkdir()
+            (root/'.tsune').mkdir()
             with sqlite3.connect(root/deploy.DATABASE) as db:
                 db.execute('create table jobs(id text)');db.execute("insert into jobs values ('preserved')")
-            result=subprocess.run(['python3','-c',deploy.BACKUP.replace('/var/lib/jidoka',temp),'release','{}'],capture_output=True,text=True)
+            result=subprocess.run(['python3','-c',deploy.BACKUP.replace('/var/lib/tsune',temp),'release','{}'],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
             with sqlite3.connect(root/'deployments/release/jobs.db') as backup:
                 self.assertEqual(backup.execute('select id from jobs').fetchone(),('preserved',))
-            self.assertEqual([p.name for p in (root/'.jidoka').glob('*.db')],['jobs.db'])
+            self.assertEqual([p.name for p in (root/'.tsune').glob('*.db')],['jobs.db'])
 
     def test_status_reads_jobs_and_active_runs(self):
         with tempfile.TemporaryDirectory() as temp:
-            (Path(temp)/'.jidoka').mkdir()
+            (Path(temp)/'.tsune').mkdir()
             with sqlite3.connect(Path(temp)/deploy.DATABASE) as db:
                 db.execute('create table jobs(id text,state text)');db.execute("insert into jobs values ('j_1','done')")
                 db.execute('create table runs(status text)');db.executemany('insert into runs values (?)',[('running',),('queued',),('succeeded',)])
-            result=subprocess.run(['python3','-c',deploy.STATUS.replace('/var/lib/jidoka',temp).replace('127.0.0.1:7341','127.0.0.1:1')],capture_output=True,text=True)
+            result=subprocess.run(['python3','-c',deploy.STATUS.replace('/var/lib/tsune',temp).replace('127.0.0.1:7341','127.0.0.1:1')],capture_output=True,text=True)
             self.assertEqual(result.returncode,0,result.stderr)
             self.assertEqual(json.loads(result.stdout),{'version':None,'jobs':{'j_1':'done'},'active_runs':2})
 
     def test_status_with_no_database_is_empty(self):
         with tempfile.TemporaryDirectory() as temp:
-            result=subprocess.run(['python3','-c',deploy.STATUS.replace('/var/lib/jidoka',temp).replace('127.0.0.1:7341','127.0.0.1:1')],capture_output=True,text=True)
+            result=subprocess.run(['python3','-c',deploy.STATUS.replace('/var/lib/tsune',temp).replace('127.0.0.1:7341','127.0.0.1:1')],capture_output=True,text=True)
             self.assertEqual(json.loads(result.stdout),{'version':None,'jobs':{},'active_runs':0})
 
     def test_runner_config_update_changes_only_the_image(self):

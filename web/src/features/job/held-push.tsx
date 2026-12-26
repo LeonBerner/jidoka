@@ -1,7 +1,7 @@
 import { Code } from "@/components/ui/code";
 import { PanelSection } from "@/components/ui/panel";
 import { StatusIcon } from "@/components/ui/status-icon";
-import type { HeldPush, Job } from "@/gen/jidoka/v1/jobs_pb";
+import type { HeldPush, Job } from "@/gen/tsune/v1/jobs_pb";
 import { AllowPushButton, Findings } from "@/components/job/allow-push";
 
 export function HeldPushPanel({ job, push, canAllow }: { job: Job; push: HeldPush; canAllow: boolean }) {

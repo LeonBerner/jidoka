@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { open, viewports } from "./app.js";
 
-const approval = page => page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.JobService/ApproveGate");
+const approval = page => page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/tsune.v1.JobService/ApproveGate");
 
 for (const [viewport, size] of Object.entries(viewports)) {
   test.describe(viewport, () => {
@@ -18,7 +18,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
 
     test("a gate is denied from Home", async ({ page }) => {
       await open(page, "#/home");
-      const posted = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.JobService/DenyGate");
+      const posted = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/tsune.v1.JobService/DenyGate");
       await page.locator('[data-inbox-gate="j_gate"]').getByRole("button", { name: "Deny" }).click();
       expect((await posted).postDataJSON()).toEqual({ jobId: "j_gate" });
     });

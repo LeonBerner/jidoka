@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func TestWhyALaterJobWillNotStart(t *testing.T) {
@@ -19,8 +19,8 @@ func TestWhyALaterJobWillNotStart(t *testing.T) {
 		"waits for a merge":        {child: record.Job{Job: jobs.Job{State: jobs.PRReady, PRNumber: 3, PRState: jobs.PROpen}}, when: "on_merge"},
 		"waits for a pull request": {child: record.Job{Job: jobs.Job{State: jobs.Working}}, when: "on_pr"},
 		"starting":                 {child: record.Job{Job: jobs.Job{State: jobs.Done, PRNumber: 3, MergedAt: &merged}}, when: "on_merge", owes: true},
-		"refused at the merge":     {child: record.Job{Job: jobs.Job{State: jobs.Done, PRNumber: 3, MergedAt: &merged}}, when: "on_merge", want: "Jidoka did not start it when the pull request merged: its repository or pipeline is no longer allowed"},
-		"refused at the opening":   {child: record.Job{Job: jobs.Job{State: jobs.PRReady, PRNumber: 3, PROpenedAt: &now}}, when: "on_pr", want: "Jidoka did not start it when the pull request opened: its repository or pipeline is no longer allowed"},
+		"refused at the merge":     {child: record.Job{Job: jobs.Job{State: jobs.Done, PRNumber: 3, MergedAt: &merged}}, when: "on_merge", want: "Tsune did not start it when the pull request merged: its repository or pipeline is no longer allowed"},
+		"refused at the opening":   {child: record.Job{Job: jobs.Job{State: jobs.PRReady, PRNumber: 3, PROpenedAt: &now}}, when: "on_pr", want: "Tsune did not start it when the pull request opened: its repository or pipeline is no longer allowed"},
 		"a closed pull request":    {child: record.Job{Job: jobs.Job{State: jobs.Done, PRNumber: 3, PRState: jobs.PRClosed}}, when: "on_merge", want: "The pull request before it closed without merging"},
 		"a failed job with no PR":  {child: record.Job{Job: jobs.Job{State: jobs.Failed}}, when: "on_merge", want: "The job before it ended without a pull request"},
 		"a failed job with a PR":   {child: record.Job{Job: jobs.Job{State: jobs.Failed, PRNumber: 3, PRState: jobs.PROpen}}, when: "on_merge"},

@@ -150,22 +150,22 @@ test("a problem says what is wrong in a state's colours and icon, then links its
   expect(query("svg", warning).getAttribute("aria-hidden")).toBe("true");
   const link = query("a[data-slot=text-link]", warning);
   expect(link.getAttribute("href")).toBe("https://example.com/protect");
-  expect(link.getAttribute("target"), "a guide outside Jidoka opens in a new tab").toBe("_blank");
+  expect(link.getAttribute("target"), "a guide outside Tsune opens in a new tab").toBe("_blank");
   expect(warning.textContent).toMatch(/^main has no branch protection\. Protect the branch \(opens in a new tab\)$/);
-  expect(query("a", problem({ state: "stopped", href: "#/settings/projects" })).getAttribute("target"), "a page inside Jidoka opens in place").toBe(null);
+  expect(query("a", problem({ state: "stopped", href: "#/settings/projects" })).getAttribute("target"), "a page inside Tsune opens in place").toBe(null);
   expect(problem({ state: "stopped" }).dataset.andon).toBe("stopped");
   expect(problem({}).querySelector("a"), "with no fix to link, it only says what is wrong").toBe(null);
 });
 
 test("a rows description list rules each fact off from the next, a term beside its value", () => {
   const list = query("[data-slot=description-list]", markup(React.createElement(DescriptionList, { label: "GitHub settings", layout: "rows" },
-    React.createElement(Description, { term: "Handle", hint: "The login" }, "acme-jidoka"),
+    React.createElement(Description, { term: "Handle", hint: "The login" }, "acme-tsune"),
     React.createElement(Description, { term: "Auto-merge" }, "On"))));
   expect(list.dataset.layout).toBe("rows");
   expect(list.getAttribute("aria-label")).toBe("GitHub settings");
   expect(queryAll("dt", list).map(term => term.textContent)).toStrictEqual(["Handle", "Auto-merge"]);
   for (const item of list.children) expect(item.className, "each fact carries its rule; the first drops it").toMatch(/border-t/);
-  expect(query("dd", list).textContent).toMatch(/acme-jidokaThe login/);
+  expect(query("dd", list).textContent).toMatch(/acme-tsuneThe login/);
 });
 
 test("confirm in place offers a way back and the action, and holds both while busy", () => {

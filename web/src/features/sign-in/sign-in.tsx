@@ -10,19 +10,19 @@ import { Figure } from "@/components/ui/figure";
 import { Input } from "@/components/ui/input";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AuthMethod, IdentityService, UserRole, type GetAuthStatusResponse } from "@/gen/jidoka/v1/identity_pb";
+import { AuthMethod, IdentityService, UserRole, type GetAuthStatusResponse } from "@/gen/tsune/v1/identity_pb";
 import { describeError, SignedOutError } from "@/api/client";
 import { answersSignedOut, useRetry } from "@/api/query";
 
 // Keyed by the reason the server sends back from GitHub (oauth_http.go).
 export const oauthErrorMessages: Record<string, string> = {
-  disabled: "Your Jidoka account is turned off. Ask an admin to turn it back on, then sign in again.",
-  not_invited: "Your GitHub account is not invited to this Jidoka. Ask an admin for an invite link, open it, then continue with GitHub.",
+  disabled: "Your Tsune account is turned off. Ask an admin to turn it back on, then sign in again.",
+  not_invited: "Your GitHub account is not invited to this Tsune. Ask an admin for an invite link, open it, then continue with GitHub.",
   oauth_denied: "GitHub sign-in was cancelled. Continue with GitHub to try again.",
   oauth_failed: "GitHub couldn’t finish signing you in. Continue with GitHub to try again. If it fails again, ask an admin to check the GitHub OAuth app.",
 };
 
-export const invalidTokenMessage = "That token is not valid. Check it, or create one with jidoka token create <name>.";
+export const invalidTokenMessage = "That token is not valid. Check it, or create one with tsune token create <name>.";
 export const invalidInviteMessage = "This invite link is invalid or has expired. Ask an admin for a new one.";
 
 function parseHashError(hash: string): string {
@@ -136,7 +136,7 @@ export function SignIn({ authStatus = { methods: [] }, proxyRefusal = "", error:
         {!preparingInvite && tokenEnabled && <PanelSection>
           <form onSubmit={submit} className="flex flex-col gap-3">
             {githubEnabled && <p className="text-sm text-text-secondary">Or sign in with a token</p>}
-            <Field label="Token" hint={<>Create one with <Code>jidoka token create &lt;name&gt;</Code></>}>
+            <Field label="Token" hint={<>Create one with <Code>tsune token create &lt;name&gt;</Code></>}>
               <Input id="token" type="password" autoComplete="current-password" autoFocus={!githubEnabled} value={token} onChange={(event: ChangeEvent<HTMLInputElement>) => setToken(event.target.value)} disabled={pending} />
             </Field>
             <Button type="submit" variant={githubEnabled ? "secondary" : "primary"} size={githubEnabled ? "md" : "lg"} className="w-full" disabled={pending || !token.trim()} aria-busy={pending || undefined}>

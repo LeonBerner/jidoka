@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { parseKept, parseSavedViews } from "./list";
 
-const keptKey = "jidoka-jobs";
-const savedKey = "jidoka-jobs-views";
+const keptKey = "tsune-jobs";
+const savedKey = "tsune-jobs-views";
 
 // A browser may refuse storage, as a private window can, so each read and
 // write may fail. The list then keeps what it has for as long as it is open.

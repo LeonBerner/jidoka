@@ -7,7 +7,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
-import { EvalService } from "@/gen/jidoka/v1/evals_pb";
+import { EvalService } from "@/gen/tsune/v1/evals_pb";
 import { errorText, useWrite } from "@/api/query";
 import { evalHref } from "@/routes";
 import { sentence } from "@/shared/sentence";
@@ -58,7 +58,7 @@ export function RunEvalDialog({ pipelines, onStarted }: { pipelines: string[]; o
       <Field label="Jobs to replay" hint={`From 1 to ${maxReplays}. Fewer when fewer have finished.`} error={valid ? undefined : `Choose from 1 to ${maxReplays} jobs`}>
         <Input type="number" inputMode="numeric" min={1} max={maxReplays} value={count} onChange={event => setCount(event.target.value)} className="w-24" />
       </Field>
-      <Notice state="attention">Each replay opens a real pull request on its repository. Jidoka closes it once the replay ends, never merges it, starts no linked job and tells no tracker.</Notice>
+      <Notice state="attention">Each replay opens a real pull request on its repository. Tsune closes it once the replay ends, never merges it, starts no linked job and tells no tracker.</Notice>
       {failure && <ErrorBanner message={`Couldn’t start the eval. ${sentence(failure)}`} />}
     </form>
   </DialogContent>;

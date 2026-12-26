@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // Only names, IDs, states, times, models and counts become attributes. Text that
@@ -54,11 +54,11 @@ func JobSpan(trace TraceID, job JobFacts) Span {
 		Trace: trace, ID: trace.SpanID("job"), Name: "job",
 		Start: job.Created, End: job.Ended,
 		Attrs: []Attr{
-			String("jidoka.job.id", job.ID),
-			String("jidoka.job.state", job.State),
-			String("jidoka.job.repo", job.Repo),
-			String("jidoka.job.pipeline", job.Pipeline),
-			String("jidoka.job.origin", job.Origin),
+			String("tsune.job.id", job.ID),
+			String("tsune.job.state", job.State),
+			String("tsune.job.repo", job.Repo),
+			String("tsune.job.pipeline", job.Pipeline),
+			String("tsune.job.origin", job.Origin),
 		},
 		Status: statusOf(job.State),
 	}
@@ -74,8 +74,8 @@ func RunSpans(trace TraceID, run RunFacts) []Span {
 		Trace: trace, ID: id, Parent: trace.SpanID("job"), Name: "run",
 		Start: started, End: run.Ended,
 		Attrs: []Attr{
-			String("jidoka.run.id", run.ID),
-			String("jidoka.run.state", run.State),
+			String("tsune.run.id", run.ID),
+			String("tsune.run.state", run.State),
 		},
 		Status: statusOf(run.State),
 	}}
@@ -120,10 +120,10 @@ func stepSpans(trace TraceID, run string, position int, stage runnerv1.StageResu
 		Trace: trace, ID: id, Parent: trace.SpanID("run", run), Name: "step " + name,
 		Start: stage.StartedAt, End: end,
 		Attrs: []Attr{
-			String("jidoka.step.name", name),
-			String("jidoka.step.kind", clip(stage.Kind)),
-			Int("jidoka.step.position", int64(position)),
-			String("jidoka.step.state", clip(stage.State)),
+			String("tsune.step.name", name),
+			String("tsune.step.kind", clip(stage.Kind)),
+			Int("tsune.step.position", int64(position)),
+			String("tsune.step.state", clip(stage.State)),
 		},
 		Status: statusOf(stage.State),
 	}}
@@ -173,7 +173,7 @@ func agentSpans(trace TraceID, step SpanID, stepPath []string, n int, agent runn
 	agentPath := append(slices.Clone(stepPath), "agent", strconv.Itoa(n))
 	id := trace.SpanID(agentPath...)
 	name := clip(agent.Name)
-	attrs := []Attr{String(attrOperation, "invoke_agent"), String(attrAgentName, name), String("jidoka.agent.harness", clip(agent.Harness))}
+	attrs := []Attr{String(attrOperation, "invoke_agent"), String(attrAgentName, name), String("tsune.agent.harness", clip(agent.Harness))}
 	if provider, ok := providers[agent.Harness]; ok {
 		attrs = append(attrs, String(attrProvider, provider))
 	}
@@ -184,7 +184,7 @@ func agentSpans(trace TraceID, step SpanID, stepPath []string, n int, agent runn
 		case option.Name == "model":
 			attrs = append(attrs, String(attrModel, clip(value)))
 		default:
-			attrs = append(attrs, String("jidoka.agent."+option.Name, clip(value)))
+			attrs = append(attrs, String("tsune.agent."+option.Name, clip(value)))
 		}
 	}
 	// A runner's evidence is untrusted: a step can report more tools than the protocol allows.
@@ -197,7 +197,7 @@ func agentSpans(trace TraceID, step SpanID, stepPath []string, n int, agent runn
 		attrs = append(attrs, Int(attrOutputTokens, *agent.OutputTokens))
 	}
 	if agent.ToolsDropped > 0 {
-		attrs = append(attrs, Int("jidoka.agent.tools_dropped", int64(agent.ToolsDropped)))
+		attrs = append(attrs, Int("tsune.agent.tools_dropped", int64(agent.ToolsDropped)))
 	}
 	spans := []Span{{Trace: trace, ID: id, Parent: step, Name: "invoke_agent " + name, Kind: Client, Start: start, End: end, Attrs: attrs}}
 	for i, tool := range tools {

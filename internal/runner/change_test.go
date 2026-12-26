@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func TestARunReportsTheCommittedChangeAgainstItsBase(t *testing.T) {
@@ -20,7 +20,7 @@ printf '\000\001' > logo.bin
 git add feature.txt README.md logo.bin
 git commit -q -m "Add feature"
 echo "not committed" >> feature.txt
-echo done > "$JIDOKA_DIR/result.md"
+echo done > "$TSUNE_DIR/result.md"
 `},
 	)
 	res, _ := run(t, req)
@@ -46,14 +46,14 @@ func TestARunStartsFromAndMeasuresAgainstItsBaseCommit(t *testing.T) {
 	runTestGit(t, seed, "push", "-q", "origin", "main")
 
 	req := stepsRequest(
-		runnerv1.Step{Name: "checkout", Run: `git clone --quiet '` + bare + `' . && git switch -q --no-track -c "$JIDOKA_BRANCH" "$JIDOKA_BASE_REF"`},
+		runnerv1.Step{Name: "checkout", Run: `git clone --quiet '` + bare + `' . && git switch -q --no-track -c "$TSUNE_BRANCH" "$TSUNE_BASE_REF"`},
 		runnerv1.Step{Name: "implement", Run: `
-test "$JIDOKA_BASE_SHA" = "$JIDOKA_BASE_REF"
+test "$TSUNE_BASE_SHA" = "$TSUNE_BASE_REF"
 test ! -e later.txt
 echo feature > feature.txt
 git add feature.txt
 git commit -q -m "Add feature"
-echo done > "$JIDOKA_DIR/result.md"
+echo done > "$TSUNE_DIR/result.md"
 `},
 	)
 	req.BaseSHA = first
@@ -68,7 +68,7 @@ echo done > "$JIDOKA_DIR/result.md"
 }
 
 func TestARunWithoutARepositoryReportsNoChange(t *testing.T) {
-	res, _ := run(t, stepsRequest(runnerv1.Step{Name: "note", Run: `echo done > "$JIDOKA_DIR/result.md"`}))
+	res, _ := run(t, stepsRequest(runnerv1.Step{Name: "note", Run: `echo done > "$TSUNE_DIR/result.md"`}))
 	if res.State != StateSucceeded || res.Change != nil {
 		t.Fatalf("result = %+v, want success with no change", res)
 	}

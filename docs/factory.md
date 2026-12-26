@@ -1,6 +1,6 @@
 # Factory files
 
-The factory is the set of plain files that say how Jidoka does work: pipelines, agents,
+The factory is the set of plain files that say how Tsune does work: pipelines, agents,
 prompts, scripts, skills and automations. It is normally the directory `factory/` beside
 `config.yaml`, in the same git repository. Change these files to change what every job does,
 then check them and reload the control plane.
@@ -25,14 +25,14 @@ of steps that call them.
 
 Check the factory before each restart or reload, and in CI on each change to `factory/`.
 
-1. In the configuration directory, run `jidoka factory check`.
+1. In the configuration directory, run `tsune factory check`.
 
    ```sh
-   $ jidoka factory check
+   $ tsune factory check
    factory loads: 2 pipelines, 6 agents, 0 automations
    ```
 
-   The command runs the checks that `jidoka start` and `jidoka reload` run on the factory
+   The command runs the checks that `tsune start` and `tsune reload` run on the factory
    directory and `config.yaml`. It needs no server, no database and no network.
 2. If the factory does not load, fix each problem that the command prints, and run it again.
    The command prints one problem a line, with the path of the file inside the factory, and
@@ -46,11 +46,11 @@ and Evals, before you press **Reload**.
 
 ## Reload the factory
 
-1. Run `jidoka factory check`.
-2. Run `jidoka reload`.
+1. Run `tsune factory check`.
+2. Run `tsune reload`.
    If the new factory is valid, the control plane uses it for each run queued after the reload.
    If it is not valid, the control plane keeps the factory that it has and reports the problem.
-3. If `jidoka reload` names a setting that
+3. If `tsune reload` names a setting that
    [needs a restart](configuration.md#settings-that-need-a-restart), restart the control plane.
 
 A control plane that runs as separate processes, one for each role, cannot reload. Check its
@@ -58,18 +58,18 @@ factory, then restart it.
 
 ## Upgrade shipped factory files
 
-A newer Jidoka binary can ship new versions of the factory files that `jidoka init` installed. The
+A newer Tsune binary can ship new versions of the factory files that `tsune init` installed. The
 control plane then lists the files that are out of date in a warning at startup and on the
 Settings page.
 
-1. In the configuration directory, run `jidoka factory upgrade`.
+1. In the configuration directory, run `tsune factory upgrade`.
    The command updates the files that your team did not edit, and creates shipped files that are
    missing. For each file that your team edited, it prints a diff against the shipped version and
    changes nothing.
-2. If you want the shipped version of an edited file, run `jidoka factory upgrade --force`.
+2. If you want the shipped version of an edited file, run `tsune factory upgrade --force`.
    This overwrites every edited file with its shipped copy.
 3. Commit the changed files and `factory/manifest.yaml`.
-4. Run `jidoka reload`. You do not need to restart the control plane.
+4. Run `tsune reload`. You do not need to restart the control plane.
 
 ## Factory topics
 
@@ -83,7 +83,7 @@ Settings page.
 | Agents, harnesses, skills and project overlays | [Agents](agents-and-skills.md) |
 | Jobs that start on a schedule or by hand | [Automations](automations.md) |
 | The merge gate, merge policies and the tripwire | [Merging](merging.md) |
-| The changes that Jidoka holds before a push | [Push guard](push-guard.md) |
+| The changes that Tsune holds before a push | [Push guard](push-guard.md) |
 | Repository checks and formal checks | [Checks](checks.md) |
 | Failed checks and review comments on an open pull request | [PR Steward](pr-steward.md) |
 | A pipeline that learns from review comments | [Lessons](lessons.md) |
@@ -96,13 +96,13 @@ Settings page.
 The control plane reads the factory when it starts. If the factory does not load, the start
 stops: the process prints every problem and exits, and nothing else runs.
 
-`jidoka reload` reads the factory and `config.yaml` again, so a change to pipelines, agents,
+`tsune reload` reads the factory and `config.yaml` again, so a change to pipelines, agents,
 prompts, scripts, skills, automations or a reloadable setting needs no restart. If the new
 factory is not valid, the running control plane stays as it was.
 
 Each run keeps the factory that it was queued with. A run that is queued or running when you
 reload does not change.
 
-`jidoka init` records the SHA-256 hash of each file that it installs in `factory/manifest.yaml`.
-`jidoka factory upgrade` compares each file with this hash. A file that matches an older shipped
+`tsune init` records the SHA-256 hash of each file that it installs in `factory/manifest.yaml`.
+`tsune factory upgrade` compares each file with this hash. A file that matches an older shipped
 hash is unedited, so the command can replace it.

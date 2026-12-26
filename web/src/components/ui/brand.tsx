@@ -15,7 +15,7 @@ export function Brand({ className }: { className?: string }) {
   return (
     <div data-slot="brand" className={cn("flex items-center gap-2 font-sans text-base font-semibold", className)}>
       <BrandMark className="size-5 shrink-0" />
-      <span>Jidoka</span>
+      <span>Tsune</span>
     </div>
   );
 }

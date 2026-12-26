@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 type Senders interface {
@@ -74,11 +74,11 @@ func (p *Poller) textUnread(ctx context.Context, assignment tracker.Assignment, 
 	case trusted:
 		return "", nil
 	case assignment.Text == tracker.TextChanged:
-		return "its title or description may have changed after it was handed to Jidoka, and the person who opened it cannot write to the repository.\n\n" +
-			"Read the issue as it is now, then hand it to Jidoka again", nil
+		return "its title or description may have changed after it was handed to Tsune, and the person who opened it cannot write to the repository.\n\n" +
+			"Read the issue as it is now, then hand it to Tsune again", nil
 	default:
-		return "the person who opened it cannot write to the repository, and Jidoka cannot tell whether its title or description changed after you read it.\n\n" +
-			"Start the job in Jidoka's web app instead, with the text you have read", nil
+		return "the person who opened it cannot write to the repository, and Tsune cannot tell whether its title or description changed after you read it.\n\n" +
+			"Start the job in Tsune's web app instead, with the text you have read", nil
 	}
 }
 

@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/strictyaml"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/strictyaml"
 )
 
 // Prices in pricesFile are in US dollars per million tokens.

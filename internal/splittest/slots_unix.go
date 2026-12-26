@@ -13,7 +13,7 @@ import (
 // go test runs several packages at once, and each splits its tests. So the slots keep the processes
 // of all of them to n.
 func takeSlot(n int) (release func()) {
-	directory := filepath.Join(os.TempDir(), "jidoka-splittest-slots")
+	directory := filepath.Join(os.TempDir(), "tsune-splittest-slots")
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		return func() {}
 	}

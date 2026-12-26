@@ -10,17 +10,17 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/traces"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/factory/live/livetest"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/traces"
 )
 
 type recordingExporter struct {
@@ -209,7 +209,7 @@ func TestARunCancelledWhileItRunsIsExportedWithItsSteps(t *testing.T) {
 	if sent[run].Parent != trace.SpanID("job") || sent[trace.StepSpan(request.RunID, 1)].Parent != run {
 		t.Error("the cancelled run's spans are not parented job, run, step")
 	}
-	if got := sent[run].Attrs; !slices.Contains(got, traces.String("jidoka.run.state", string(runs.Cancelled))) {
+	if got := sent[run].Attrs; !slices.Contains(got, traces.String("tsune.run.state", string(runs.Cancelled))) {
 		t.Errorf("run span attributes = %v, want the run cancelled", got)
 	}
 }
@@ -302,7 +302,7 @@ func TestATraceRowForARunThatIsGoneIsDropped(t *testing.T) {
 	exporter := &recordingExporter{}
 	e := enginetest.New(t, engine.Options{
 		Store: store, Snapshots: factory.NewStore(db, store), Traces: exporter,
-		Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
+		Live: livetest.New(live.Settings{Factory: &factory.Factory{Pipelines: map[string]factory.Pipeline{"default": testPipeline()}}, RunTimeout: time.Hour, Handle: "tsune-bot"}),
 	})
 	storeOf(e).SetTracing(true)
 	job := newJob(t, e, record.NewJob{})

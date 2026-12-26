@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/fakeforgejo"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 const token = "forgejo-bot-token"
@@ -20,38 +20,38 @@ var repo = forge.RepoRef{Host: "forgejo.test", Owner: "owner", Name: "app"}
 
 func newServer(t *testing.T) (*fakeforgejo.Server, *fakeforgejo.Repo) {
 	t.Helper()
-	server := fakeforgejo.New(t, token, fakeforgejo.User{Login: "jidoka", Email: "jidoka@forgejo.test", FullName: "Jidoka"})
+	server := fakeforgejo.New(t, token, fakeforgejo.User{Login: "tsune", Email: "tsune@forgejo.test", FullName: "Tsune"})
 	return server, server.AddRepo("owner", "app")
 }
 
 func newForge(server *fakeforgejo.Server) *Forge {
-	return New(Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: token, Handle: "jidoka"})
+	return New(Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: token, Handle: "tsune"})
 }
 
 func TestFindPRPrefersTheOpenPullRequestAndSkipsForks(t *testing.T) {
 	server, app := newServer(t)
 	host := newForge(server)
-	if found, err := host.FindPR(t.Context(), repo, "jidoka/j_1", ""); err != nil || found != nil {
+	if found, err := host.FindPR(t.Context(), repo, "tsune/j_1", ""); err != nil || found != nil {
 		t.Fatalf("FindPR with none = %+v, %v", found, err)
 	}
-	closed := server.AddPull(app, "jidoka/j_1", "main")
-	open := server.AddPull(app, "jidoka/j_1", "main")
-	fork := server.AddPull(app, "jidoka/j_1", "main")
+	closed := server.AddPull(app, "tsune/j_1", "main")
+	open := server.AddPull(app, "tsune/j_1", "main")
+	fork := server.AddPull(app, "tsune/j_1", "main")
 	server.Update(func() {
 		closed.Closed, closed.ChangedAt = true, time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 		fork.Fork = true
 	})
-	found, err := host.FindPR(t.Context(), repo, "jidoka/j_1", "")
+	found, err := host.FindPR(t.Context(), repo, "tsune/j_1", "")
 	if err != nil || found == nil || found.Number != open.Number || found.Closed || found.Merged || found.OpenedAt.IsZero() {
 		t.Fatalf("FindPR = %+v, %v; want the open #%d", found, err, open.Number)
 	}
 	for _, call := range server.Calls() {
-		if strings.HasPrefix(call, "GET /repos/owner/app/pulls?") && !strings.Contains(call, "head=jidoka%2Fj_1") {
+		if strings.HasPrefix(call, "GET /repos/owner/app/pulls?") && !strings.Contains(call, "head=tsune%2Fj_1") {
 			t.Errorf("call %q does not filter by head", call)
 		}
 	}
 	server.Update(func() { open.Closed = true })
-	found, err = host.FindPR(t.Context(), repo, "jidoka/j_1", "")
+	found, err = host.FindPR(t.Context(), repo, "tsune/j_1", "")
 	if err != nil || found == nil || found.Number != open.Number || !found.Closed {
 		t.Fatalf("FindPR with only closed ones = %+v, %v; want the newest, #%d", found, err, open.Number)
 	}
@@ -59,7 +59,7 @@ func TestFindPRPrefersTheOpenPullRequestAndSkipsForks(t *testing.T) {
 
 func TestFindPRPagesThroughPullRequestsOfOtherBranches(t *testing.T) {
 	server, app := newServer(t)
-	mine := server.AddPull(app, "jidoka/j_1", "main")
+	mine := server.AddPull(app, "tsune/j_1", "main")
 	server.Update(func() {
 		mine.Merged, mine.MergeSHA, mine.MergedHead, mine.ChangedAt = true, "landed", "head", time.Now()
 		mine.UpdatedAt = mine.ChangedAt.Add(time.Minute)
@@ -73,7 +73,7 @@ func TestFindPRPagesThroughPullRequestsOfOtherBranches(t *testing.T) {
 		}
 	})
 	server.IgnoresHead = true
-	found, err := newForge(server).FindPR(t.Context(), repo, "jidoka/j_1", "")
+	found, err := newForge(server).FindPR(t.Context(), repo, "tsune/j_1", "")
 	if err != nil || found == nil || found.Number != mine.Number || !found.Merged || found.MergeSHA != "landed" || found.ChangedAt.IsZero() || !found.UpdatedAt.Equal(mine.UpdatedAt) {
 		t.Fatalf("FindPR = %+v, %v", found, err)
 	}
@@ -93,7 +93,7 @@ func TestPullRequestMapsMergeability(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server, app := newServer(t)
-			pull := server.AddPull(app, "jidoka/j_1", "main")
+			pull := server.AddPull(app, "tsune/j_1", "main")
 			server.Update(func() {
 				pull.HeadSHA, pull.BaseSHA, pull.MergeBase, pull.Unmergeable = "head", "base", test.mergeBase, test.unmergeable
 			})
@@ -111,7 +111,7 @@ func TestPullRequestMapsMergeability(t *testing.T) {
 
 func TestChecksReadTheHeadCommitsStatuses(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/j_1", "main")
+	pull := server.AddPull(app, "tsune/j_1", "main")
 	server.Update(func() {
 		pull.HeadSHA = "head"
 		app.Statuses["head"] = []fakeforgejo.Status{
@@ -148,7 +148,7 @@ func TestChecksReadTheHeadCommitsStatuses(t *testing.T) {
 
 func TestChecksAreEmptyWhenTheCommitHasNone(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/j_1", "main")
+	pull := server.AddPull(app, "tsune/j_1", "main")
 	server.Update(func() { pull.HeadSHA = "head" })
 	if checks, err := newForge(server).Checks(t.Context(), repo, pull.Number); err != nil || len(checks) != 0 {
 		t.Fatalf("checks = %+v, %v", checks, err)
@@ -168,7 +168,7 @@ func TestMergePinsTheHeadDeletesTheBranchAndUsesTheFirstAllowedStyle(t *testing.
 	} {
 		t.Run(test.want, func(t *testing.T) {
 			server, app := newServer(t)
-			pull := server.AddPull(app, "jidoka/j_1", "main")
+			pull := server.AddPull(app, "tsune/j_1", "main")
 			server.Update(func() { app.MergeStyles, pull.HeadSHA = test.allowed, "head" })
 			merged, err := newForge(server).Merge(t.Context(), repo, pull.Number, "head")
 			if err != nil || merged != (forge.MergeResult{MergeSHA: "merge-head"}) {
@@ -194,11 +194,11 @@ func TestMergeRefusals(t *testing.T) {
 		{"head moved", func(*fakeforgejo.Repo, *fakeforgejo.Pull) {}, "older", forge.Permanent, "head out of date"},
 		{"conflict", func(_ *fakeforgejo.Repo, pull *fakeforgejo.Pull) { pull.Conflicts = true }, "head", forge.Conflict, "the branch conflicts with its base"},
 		{"not mergeable yet", func(_ *fakeforgejo.Repo, pull *fakeforgejo.Pull) { pull.Unmergeable = true }, "head", forge.Transient, "Please try again later"},
-		{"no style allowed", func(app *fakeforgejo.Repo, _ *fakeforgejo.Pull) { app.MergeStyles = nil }, "head", forge.Permanent, "owner/app allows no merge style Jidoka can use"},
+		{"no style allowed", func(app *fakeforgejo.Repo, _ *fakeforgejo.Pull) { app.MergeStyles = nil }, "head", forge.Permanent, "owner/app allows no merge style Tsune can use"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server, app := newServer(t)
-			pull := server.AddPull(app, "jidoka/j_1", "main")
+			pull := server.AddPull(app, "tsune/j_1", "main")
 			server.Update(func() { pull.HeadSHA = "head"; test.setup(app, pull) })
 			_, err := newForge(server).Merge(t.Context(), repo, pull.Number, test.head)
 			if forge.KindOf(err) != test.kind || err.Error() != test.message {
@@ -210,7 +210,7 @@ func TestMergeRefusals(t *testing.T) {
 
 func TestMergeStandsWhenTheBranchCannotBeDeleted(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/j_1", "main")
+	pull := server.AddPull(app, "tsune/j_1", "main")
 	server.Update(func() { pull.HeadSHA, pull.Merged, pull.MergedHead, pull.MergeSHA = "head", true, "head", "landed" })
 	server.Fail("POST", "/repos/owner/app/pulls/1/merge", http.StatusForbidden, "insufficient permission to delete head branch", 1)
 	if merged, err := newForge(server).Merge(t.Context(), repo, pull.Number, "head"); err != nil || merged != (forge.MergeResult{MergeSHA: "landed"}) {
@@ -220,7 +220,7 @@ func TestMergeStandsWhenTheBranchCannotBeDeleted(t *testing.T) {
 
 func TestUpdateBranchMergesTheBase(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/j_1", "main")
+	pull := server.AddPull(app, "tsune/j_1", "main")
 	host := newForge(server)
 	if err := host.UpdateBranch(t.Context(), repo, pull.Number); err != nil {
 		t.Fatal(err)
@@ -236,12 +236,12 @@ func TestUpdateBranchMergesTheBase(t *testing.T) {
 
 func TestReviewsListSubmittedReviewsAndMarkTheBots(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/j_1", "main")
+	pull := server.AddPull(app, "tsune/j_1", "main")
 	at := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 	server.Update(func() {
 		pull.Reviews = []fakeforgejo.Review{
 			{Login: "alice", State: "APPROVED", SubmittedAt: at},
-			{Login: "jidoka", State: "COMMENT", SubmittedAt: at.Add(time.Minute)},
+			{Login: "tsune", State: "COMMENT", SubmittedAt: at.Add(time.Minute)},
 			{Login: "bob", State: "PENDING"},
 			{Login: "carol", State: "REQUEST_REVIEW"},
 		}
@@ -250,7 +250,7 @@ func TestReviewsListSubmittedReviewsAndMarkTheBots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []forge.Review{{Login: "alice", SubmittedAt: at}, {Login: "jidoka", Bot: true, SubmittedAt: at.Add(time.Minute)}}
+	want := []forge.Review{{Login: "alice", SubmittedAt: at}, {Login: "tsune", Bot: true, SubmittedAt: at.Add(time.Minute)}}
 	if !slices.Equal(reviews, want) {
 		t.Fatalf("reviews = %+v, want %+v", reviews, want)
 	}
@@ -258,7 +258,7 @@ func TestReviewsListSubmittedReviewsAndMarkTheBots(t *testing.T) {
 
 func TestReviewCommentsReadForgejosReviewsAsTheyWerePosted(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/j_1", "main")
+	pull := server.AddPull(app, "tsune/j_1", "main")
 	at := func(minute int) time.Time { return time.Date(2026, 11, 20, 10, minute, 0, 0, time.UTC) }
 	server.Update(func() {
 		pull.Reviews = []fakeforgejo.Review{
@@ -298,7 +298,7 @@ func TestReviewCommentsReadForgejosReviewsAsTheyWerePosted(t *testing.T) {
 func TestIssueTellsPullRequestsApartAndAMissingOneIsNotFound(t *testing.T) {
 	server, app := newServer(t)
 	server.Update(func() { app.Issues[5] = &fakeforgejo.Issue{Title: "Add a thing", Body: "Please."} })
-	pull := server.AddPull(app, "jidoka/j_1", "main")
+	pull := server.AddPull(app, "tsune/j_1", "main")
 	host := newForge(server)
 	if issue, err := host.Issue(t.Context(), repo, 5); err != nil || issue != (forge.Issue{Title: "Add a thing", Body: "Please."}) {
 		t.Fatalf("Issue(5) = %+v, %v", issue, err)
@@ -335,7 +335,7 @@ func TestStepTokenIdentityAndEndpoint(t *testing.T) {
 	if got, err := host.StepToken(t.Context(), repo, forge.ScopeRead); got != "" || !errors.Is(err, forge.ErrNoStepToken) {
 		t.Fatalf("StepToken(ScopeRead) = %q, %v; want ErrNoStepToken", got, err)
 	}
-	if identity, err := host.Identity(t.Context()); err != nil || identity != (forge.Identity{Name: "jidoka", Email: "jidoka@forgejo.test"}) {
+	if identity, err := host.Identity(t.Context()); err != nil || identity != (forge.Identity{Name: "tsune", Email: "tsune@forgejo.test"}) {
 		t.Fatalf("Identity = %+v, %v", identity, err)
 	}
 	if endpoint := host.Endpoint(); endpoint != (forge.Endpoint{Kind: forge.KindForgejo, APIURL: server.APIURL()}) {
@@ -352,15 +352,15 @@ func TestStepTokenIdentityAndEndpoint(t *testing.T) {
 func TestIdentityRefusesATokenOfAnotherAccount(t *testing.T) {
 	server, _ := newServer(t)
 	host := New(Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: token, Handle: "someone-else"})
-	if _, err := host.Identity(t.Context()); err == nil || err.Error() != `the token for forgejo.test belongs to "jidoka", not the handle "someone-else"` {
+	if _, err := host.Identity(t.Context()); err == nil || err.Error() != `the token for forgejo.test belongs to "tsune", not the handle "someone-else"` {
 		t.Fatalf("Identity = %v", err)
 	}
 }
 
 func TestIdentityFallsBackToANoReplyAddress(t *testing.T) {
-	server := fakeforgejo.New(t, token, fakeforgejo.User{Login: "jidoka"})
+	server := fakeforgejo.New(t, token, fakeforgejo.User{Login: "tsune"})
 	identity, err := newForge(server).Identity(t.Context())
-	if err != nil || identity != (forge.Identity{Name: "jidoka", Email: "jidoka@noreply.forgejo.test"}) {
+	if err != nil || identity != (forge.Identity{Name: "tsune", Email: "tsune@noreply.forgejo.test"}) {
 		t.Fatalf("Identity = %+v, %v", identity, err)
 	}
 }
@@ -401,7 +401,7 @@ func TestAnUnreachableForgeIsTransient(t *testing.T) {
 
 func TestEveryRequestSendsTheToken(t *testing.T) {
 	server, _ := newServer(t)
-	host := New(Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: "wrong", Handle: "jidoka"})
+	host := New(Options{Host: "forgejo.test", APIURL: server.APIURL(), Token: "wrong", Handle: "tsune"})
 	if _, err := host.Access(t.Context(), repo); !forge.IsPermanent(err) || err.Error() != "token is required" {
 		t.Fatalf("err = %v", err)
 	}
@@ -410,7 +410,7 @@ func TestEveryRequestSendsTheToken(t *testing.T) {
 func TestPullDiffReadsThePullRequestsDiffWhole(t *testing.T) {
 	server, app := newServer(t)
 	host := newForge(server)
-	pull := server.AddPull(app, "jidoka/j_1", "main")
+	pull := server.AddPull(app, "tsune/j_1", "main")
 	want := "diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-a\n+b\n"
 	server.Update(func() { pull.Diff = want })
 	if got, err := host.PullDiff(t.Context(), repo, pull.Number); err != nil || got != want {
@@ -447,7 +447,7 @@ func TestUnmetRulesLeaveOutTheStartersOwnApproval(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server, app := newServer(t)
-			pull := server.AddPull(app, "jidoka/j_1", "main")
+			pull := server.AddPull(app, "tsune/j_1", "main")
 			app.RequiredApprovals, pull.Reviews = test.required, test.reviews
 			if got, err := newForge(server).UnmetRules(t.Context(), repo, pull.Number, test.starter); err != nil || !slices.Equal(got, test.want) {
 				t.Fatalf("unmet = %q, %v; want %q", got, err, test.want)
@@ -470,7 +470,7 @@ func TestCreditOnAServerThatAsksEveryoneToSignIn(t *testing.T) {
 // status of the head.
 func TestUnmetRulesNameARequiredContextWithNoStatus(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/j_1", "main")
+	pull := server.AddPull(app, "tsune/j_1", "main")
 	pull.HeadSHA = "head"
 	app.Statuses["head"] = []fakeforgejo.Status{{Context: "lint / unit", State: "success"}, {Context: "ci / test", State: "failure"}}
 	app.RequiredChecks = []string{"build", "lint*", "ci / *", "deploy/{eu,us}"}

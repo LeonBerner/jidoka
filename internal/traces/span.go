@@ -1,4 +1,4 @@
-// Package traces turns what Jidoka stored about a job into OpenTelemetry spans and sends
+// Package traces turns what Tsune stored about a job into OpenTelemetry spans and sends
 // them to an OTLP/HTTP collector (ADR 0011). The builders are pure: they take plain facts
 // and return spans, so the same facts always give the same trace and the same IDs.
 package traces

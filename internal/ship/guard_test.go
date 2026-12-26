@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // leakedToken has the shape of a GitHub token and is none.
@@ -39,7 +39,7 @@ func buildGuardRepo(t *testing.T, root string) {
 	run(t, repo, "commit", "--quiet", "-m", "Start")
 	run(t, repo, "remote", "add", "origin", origin)
 	run(t, repo, "push", "--quiet", "-u", "origin", "main")
-	run(t, repo, "checkout", "--quiet", "-b", "jidoka/j_1")
+	run(t, repo, "checkout", "--quiet", "-b", "tsune/j_1")
 }
 
 func put(t *testing.T, repo string, files map[string]string) {

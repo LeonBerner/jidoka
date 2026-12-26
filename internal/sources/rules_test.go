@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 func TestAPipelineLabelChoosesThePipeline(t *testing.T) {
@@ -41,7 +41,7 @@ func TestAPipelineLabelChoosesThePipeline(t *testing.T) {
 		{"labels that disagree", by("alice", "pipeline:spec-and-build", "pipeline:cross-model-review"), "", true,
 			`multiple conflicting pipeline labels ("cross-model-review", "spec-and-build")`},
 		{"no name", by("alice", "pipeline:   "), "", true, `label "pipeline:" does not name a pipeline`},
-		{"put on by someone not allowed", append(by("alice", "jidoka"), by("eve", "pipeline:deploy")...), "", true,
+		{"put on by someone not allowed", append(by("alice", "tsune"), by("eve", "pipeline:deploy")...), "", true,
 			`label "pipeline:deploy" was not put on by someone who may start jobs`},
 		{"put on by no one known", by("", "pipeline:deploy"), "", true, `label "pipeline:deploy" was not put on by someone who may start jobs`},
 	} {
@@ -158,7 +158,7 @@ func TestABaseLabelChoosesTheBaseBranch(t *testing.T) {
 		{"labels that agree", by("alice", "base:release/1.2", "Base:release/1.2"), "release/1.2", ""},
 		{"labels that disagree", by("alice", "base:release/1.2", "base:main"), "",
 			`multiple conflicting base branch labels ("main", "release/1.2")`},
-		{"put on by someone not allowed", append(by("alice", "jidoka"), by("eve", "base:release/1.2")...), "",
+		{"put on by someone not allowed", append(by("alice", "tsune"), by("eve", "base:release/1.2")...), "",
 			`label "base:release/1.2" was not put on by someone who may start jobs`},
 	} {
 		t.Run(test.name, func(t *testing.T) {

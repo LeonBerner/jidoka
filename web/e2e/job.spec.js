@@ -126,7 +126,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await expect(cancel).toBeFocused();
 
       await cancel.click();
-      const cancelled = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/jidoka.v1.JobService/CancelJob");
+      const cancelled = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/tsune.v1.JobService/CancelJob");
       await page.getByRole("group", { name: "Cancel this job?" }).getByRole("button", { name: "Cancel job" }).click();
       expect((await cancelled).postDataJSON()).toEqual({ jobId: "j_running" });
     });
@@ -153,7 +153,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await expect(panel.locator("[data-patch]")).toContainText("diff --git a/src/components/DateRangePicker.tsx");
       const download = page.waitForEvent("download");
       await panel.getByRole("button", { name: "Download the change as a patch" }).click();
-      expect((await download).suggestedFilename()).toBe("jidoka-j_retried-run_retried_2.patch");
+      expect((await download).suggestedFilename()).toBe("tsune-j_retried-run_retried_2.patch");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways scroll").toBe(true);
     });
 
@@ -178,7 +178,7 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await expect(page.locator("[data-step-panel] [data-step-heading]")).toContainText("checkout");
     });
 
-    test("what Jidoka could not send shows with its error and when it tries again, and what has not been tried shows nothing", async ({ page }) => {
+    test("what Tsune could not send shows with its error and when it tries again, and what has not been tried shows nothing", async ({ page }) => {
       await open(page, "#/jobs/j_undelivered");
       const panel = page.locator("[data-deliveries]");
       await expect(panel.getByRole("heading", { name: "Not delivered" })).toBeVisible();

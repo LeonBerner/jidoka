@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const maxLinkedDepth = 32
@@ -64,7 +64,7 @@ func (e *Engine) issueLinks(ctx context.Context, job record.Job, pipeline factor
 		return "", partOf, nil
 	}
 	if hidden, why := e.hidesIssueOf(ctx, job.Repo, planner.Repo); hidden {
-		fmt.Fprintf(e.Log, "jidoka: job %s's pull request leaves out %s: %s\n", job.ID, partOf, why)
+		fmt.Fprintf(e.Log, "tsune: job %s's pull request leaves out %s: %s\n", job.ID, partOf, why)
 		return "", "", nil
 	}
 	return "", partOf, nil
@@ -74,14 +74,14 @@ func (e *Engine) issueLinks(ctx context.Context, job record.Job, pipeline factor
 func (e *Engine) hidesIssueOf(ctx context.Context, project, home string) (bool, string) {
 	projectPrivate, err := e.private(ctx, project)
 	if err != nil {
-		return true, fmt.Sprintf("Jidoka could not tell whether %s is public: %v", project, err)
+		return true, fmt.Sprintf("Tsune could not tell whether %s is public: %v", project, err)
 	}
 	if projectPrivate {
 		return false, ""
 	}
 	homePrivate, err := e.private(ctx, home)
 	if err != nil {
-		return true, fmt.Sprintf("Jidoka could not tell whether %s is public: %v", home, err)
+		return true, fmt.Sprintf("Tsune could not tell whether %s is public: %v", home, err)
 	}
 	if homePrivate {
 		return true, fmt.Sprintf("%s is public and %s is not", project, home)
@@ -220,5 +220,5 @@ func (e *Engine) workDone(ctx context.Context, repo string, work []record.Job) (
 	if merged == 1 {
 		noun = "pull request"
 	}
-	return fmt.Sprintf("All %d %s of this work have merged:\n\n%s\n\nJidoka leaves this issue open: close it when nothing is missing.\n", merged, noun, strings.Join(lines, "\n")), nil
+	return fmt.Sprintf("All %d %s of this work have merged:\n\n%s\n\nTsune leaves this issue open: close it when nothing is missing.\n", merged, noun, strings.Join(lines, "\n")), nil
 }

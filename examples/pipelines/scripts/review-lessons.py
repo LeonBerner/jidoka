@@ -15,7 +15,7 @@ import subprocess
 import sys
 import urllib.parse
 
-CONTROL = pathlib.Path(os.environ["JIDOKA_DIR"])
+CONTROL = pathlib.Path(os.environ["TSUNE_DIR"])
 CORRECTIONS = CONTROL / "corrections.json"
 LESSONS = CONTROL / "lessons.json"
 MAX_PULLS = 100
@@ -30,7 +30,7 @@ def fail(message):
 
 
 def number(name, least):
-    value = os.environ.get(f"JIDOKA_INPUT_{name}", "")
+    value = os.environ.get(f"TSUNE_INPUT_{name}", "")
     if not value.isdecimal() or int(value) < least:
         fail(f"the input {name.lower()} is {value!r}, and must be a whole number of {least} or more")
     return int(value)
@@ -44,7 +44,7 @@ def run(*command):
 
 
 def github(path):
-    token = next(filter(None, map(os.environ.get, ("REVIEW_COMMENTS_TOKEN", "JIDOKA_FORGE_AGENT_TOKEN", "GH_TOKEN"))), "")
+    token = next(filter(None, map(os.environ.get, ("REVIEW_COMMENTS_TOKEN", "TSUNE_FORGE_AGENT_TOKEN", "GH_TOKEN"))), "")
     environment = {**os.environ, "GH_TOKEN": token, "GITHUB_TOKEN": token}
     done = subprocess.run(["gh", "api", path], capture_output=True, text=True, env=environment)
     if done.returncode:
@@ -61,7 +61,7 @@ def pages(path):
 
 
 def merged_pulls(repository, since):
-    prefix = os.environ.get("JIDOKA_INPUT_BRANCH_PREFIX", "")
+    prefix = os.environ.get("TSUNE_INPUT_BRANCH_PREFIX", "")
     recent = itertools.takewhile(
         lambda pull: pull["updated_at"] >= since,
         pages(f"repos/{repository}/pulls?state=closed&sort=updated&direction=desc"),
@@ -89,7 +89,7 @@ def left_out(note, at, pull, commits, may_write):
 def corrections(days):
     since = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     found = []
-    for repository in os.environ.get("JIDOKA_INPUT_REPOSITORIES", "").split() or [os.environ["JIDOKA_REPO"]]:
+    for repository in os.environ.get("TSUNE_INPUT_REPOSITORIES", "").split() or [os.environ["TSUNE_REPO"]]:
         permissions = {}
 
         def may_write(login):
@@ -133,7 +133,7 @@ def corrections(days):
 
 
 def collect():
-    if os.environ.get("JIDOKA_FORGE_KIND") != "github":
+    if os.environ.get("TSUNE_FORGE_KIND") != "github":
         fail("this pipeline reads pull requests on GitHub only")
     CORRECTIONS.write_text(json.dumps(corrections(number("DAYS", 1)), indent=2))
 
@@ -165,7 +165,7 @@ def commit_changes():
     run("git", "add", "-A", "factory")
     if run("git", "diff", "--cached", "--name-only"):
         run("git", "commit", "--quiet", "-m", "Propose lessons from review comments")
-    base = os.environ.get("JIDOKA_BASE_REF") or "origin/HEAD"
+    base = os.environ.get("TSUNE_BASE_REF") or "origin/HEAD"
     changed = run("git", "diff", "--name-only", "--no-renames", "-z", f"{base}...HEAD").split("\0")[:-1]
     for path in changed:
         if not MAY_CHANGE.fullmatch(path):
@@ -198,9 +198,9 @@ def propose():
         fail("the agent must change the factory for the lessons that it lists, and for nothing else")
     text = CONTROL / "pr-body.md"
     text.write_text(body(lessons, known))
-    run("jidoka", "push")
+    run("tsune", "push")
     title = f"Propose {len(lessons)} lesson{'s' if len(lessons) > 1 else ''} from review comments"
-    url = run("jidoka", "pr", "open", "--title", title, "--body-file", str(text)).strip()
+    url = run("tsune", "pr", "open", "--title", title, "--body-file", str(text)).strip()
     (CONTROL / "result.md").write_text(f"Opened: {url}\n")
 
 

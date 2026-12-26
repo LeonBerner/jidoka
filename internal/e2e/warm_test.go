@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func TestARunStartsFromTheWarmWorkspaceItsProjectsSetupLeft(t *testing.T) {
@@ -17,7 +17,7 @@ func TestARunStartsFromTheWarmWorkspaceItsProjectsSetupLeft(t *testing.T) {
 	writeFile(t, filepath.Join(clone, ".gitignore"), "deps/\n", 0o600)
 	// The fake forge serves no Git over HTTPS, so the setup points the clone
 	// at the test's remote, for checkout's fetch and publish's push.
-	writeFile(t, filepath.Join(clone, ".jidoka", "setup.yaml"), "run: |\n  git config url."+s.remote+".insteadOf https://github.com/owner/repo.git\n  mkdir deps\n  echo installed >> deps/log\n", 0o600)
+	writeFile(t, filepath.Join(clone, ".tsune", "setup.yaml"), "run: |\n  git config url."+s.remote+".insteadOf https://github.com/owner/repo.git\n  mkdir deps\n  echo installed >> deps/log\n", 0o600)
 	git(t, clone, "add", ".")
 	git(t, clone, "commit", "--quiet", "-m", "Set up")
 	git(t, clone, "push", "--quiet", "origin", "main")
@@ -29,7 +29,7 @@ func TestARunStartsFromTheWarmWorkspaceItsProjectsSetupLeft(t *testing.T) {
 		t.Fatalf("runs = %+v, err = %v; want the run that opened the pull request and its merge gate run", history, err)
 	}
 	for run, how := range map[string]string{history[0].ID: "built for it", history[1].ID: "kept"} {
-		if want := "jidoka: run " + run + " started from a warm workspace its runner " + how + "\n"; !strings.Contains(s.log.String(), want) {
+		if want := "tsune: run " + run + " started from a warm workspace its runner " + how + "\n"; !strings.Contains(s.log.String(), want) {
 			t.Fatalf("the log does not say %q:\n%s", want, s.log.String())
 		}
 	}

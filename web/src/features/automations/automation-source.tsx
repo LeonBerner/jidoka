@@ -1,7 +1,7 @@
 import { FileText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip } from "@/components/ui/tooltip";
-import type { Automation } from "@/gen/jidoka/v1/automations_pb";
+import type { Automation } from "@/gen/tsune/v1/automations_pb";
 
 // The badge takes a focus stop so its tooltip opens from the keyboard too.
 export function SourceBadge({ automation }: { automation: Automation }) {
