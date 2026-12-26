@@ -118,6 +118,33 @@ measurements.
 A sandboxed step finds no `/data` at all. [Sandboxing local runs](sandbox.md) lists what a
 sandboxed step can read and write.
 
+## Replace a lost runner token
+
+The container makes `/data/state/runner.token` when it starts and the file is missing. It stops if the token
+`local` is revoked or is not a runner token, or if `tsune token create` left an empty file.
+
+1. Stop the container, and read the last lines of its log:
+
+   ```sh
+   docker stop tsune
+   docker logs --tail 20 tsune
+   ```
+
+   The log has the command that makes a new token, with a name that is free, such as `local-2`. For an
+   empty file, it says only that the token file is empty.
+2. Run that command once in a new container, with the same image and the same volume. For an empty file,
+   take a name that no token had. If the container has a `DATABASE_URL`, add `-e DATABASE_URL="<url>"`
+   with the same value:
+
+   ```sh
+   docker run --rm -v tsune-data:/data --entrypoint sh ghcr.io/leonberner/tsune \
+     -c 'cd /data && (umask 077; tsune token create local-2 --runner > state/runner.token)'
+   ```
+
+   The command replaces an empty file. If it says that a token had the name, run it again with another
+   name.
+3. Start the container with `docker start tsune`.
+
 ## Upgrade Tsune
 
 1. Pull the new image, and stop and remove the old container:

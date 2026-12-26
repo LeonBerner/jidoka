@@ -33,9 +33,6 @@ const (
 	TokenRole_TOKEN_ROLE_OPERATOR TokenRole = 1
 	// TOKEN_ROLE_RUNNER is for a runner, which asks for work and reports on it.
 	TokenRole_TOKEN_ROLE_RUNNER TokenRole = 2
-	// TOKEN_ROLE_ANY is a token from before roles, which acts as both an operator
-	// and a runner. A new token never has it.
-	TokenRole_TOKEN_ROLE_ANY TokenRole = 3
 	// TOKEN_ROLE_FORGE is for a coding agent outside Tsune. It can only read its
 	// repositories on their forge, while its owner may read them there. Only tsune
 	// token create makes one, and nobody can regenerate it.
@@ -48,14 +45,12 @@ var (
 		0: "TOKEN_ROLE_UNSPECIFIED",
 		1: "TOKEN_ROLE_OPERATOR",
 		2: "TOKEN_ROLE_RUNNER",
-		3: "TOKEN_ROLE_ANY",
 		4: "TOKEN_ROLE_FORGE",
 	}
 	TokenRole_value = map[string]int32{
 		"TOKEN_ROLE_UNSPECIFIED": 0,
 		"TOKEN_ROLE_OPERATOR":    1,
 		"TOKEN_ROLE_RUNNER":      2,
-		"TOKEN_ROLE_ANY":         3,
 		"TOKEN_ROLE_FORGE":       4,
 	}
 )
@@ -728,12 +723,11 @@ const file_tsune_v1_tokens_proto_rawDesc = "" +
 	"\x12RevokeTokenRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\">\n" +
 	"\x13RevokeTokenResponse\x12'\n" +
-	"\x06tokens\x18\x01 \x03(\v2\x0f.tsune.v1.TokenR\x06tokens*\x81\x01\n" +
+	"\x06tokens\x18\x01 \x03(\v2\x0f.tsune.v1.TokenR\x06tokens*m\n" +
 	"\tTokenRole\x12\x1a\n" +
 	"\x16TOKEN_ROLE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13TOKEN_ROLE_OPERATOR\x10\x01\x12\x15\n" +
-	"\x11TOKEN_ROLE_RUNNER\x10\x02\x12\x12\n" +
-	"\x0eTOKEN_ROLE_ANY\x10\x03\x12\x14\n" +
+	"\x11TOKEN_ROLE_RUNNER\x10\x02\x12\x14\n" +
 	"\x10TOKEN_ROLE_FORGE\x10\x04*j\n" +
 	"\n" +
 	"TokenScope\x12\x1b\n" +

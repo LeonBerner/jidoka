@@ -54,7 +54,6 @@ these procedures.
 | --- | --- |
 | No token, or a token the control plane does not know | `unauthenticated` |
 | A token that is not a runner token | `permission_denied` |
-| A legacy token with no role, on a public deployment | `permission_denied` |
 
 A runner that gets `unauthenticated` logs the refusal once, and tries again as
 [Reconnecting](#reconnecting) says.

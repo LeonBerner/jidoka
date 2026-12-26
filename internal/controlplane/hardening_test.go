@@ -167,41 +167,6 @@ func TestRunnerRoutesNeedATokenAndIgnoreSessionCookies(t *testing.T) {
 	}
 }
 
-func TestRoleAllRejectedOnPublicDeploymentsWithWarning(t *testing.T) {
-	settings, stores := planetest.Config(), planetest.OpenStores(t)
-	onPublicURL(&settings)
-	tokens := map[string]string{}
-	for name, role := range map[string]string{"legacy": identity.RoleAll, "alice": identity.RoleOperator, "vm-1": identity.RoleRunner} {
-		token, err := stores.Identity.CreateToken(t.Context(), name, role)
-		if err != nil {
-			t.Fatal(err)
-		}
-		tokens[name] = token
-	}
-	var log planetest.Log
-	server, err := controlplane.New(settings, stores, planetest.Steps(), planetest.Version, &log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(log.String(), "legacy role-less token") {
-		t.Fatalf("expected startup warning for RoleAll token, got logs: %q", log.String())
-	}
-	for _, test := range []struct {
-		name, method, path, token, body string
-		want                            int
-	}{
-		{"legacy operator route", http.MethodGet, listJobs, tokens["legacy"], "", http.StatusForbidden},
-		{"legacy runner route", http.MethodPost, planetest.ExchangePath, tokens["legacy"], `{}`, http.StatusForbidden},
-		{"legacy sign-in", http.MethodPost, signInPath, "", `{"token":"` + tokens["legacy"] + `"}`, http.StatusForbidden},
-		{"typed operator", http.MethodGet, listJobs, tokens["alice"], "", http.StatusOK},
-		{"typed runner", http.MethodPost, planetest.ExchangePath, tokens["vm-1"], `{}`, http.StatusOK},
-	} {
-		if response := publicCall(server.Handler(controlplane.RoleAll), test.method, test.path, test.token, test.body); response.StatusCode != test.want {
-			t.Errorf("%s = %d, want %d", test.name, response.StatusCode, test.want)
-		}
-	}
-}
-
 func TestDisableTokenSigninBlocksSignIn(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Config: func(settings *config.Config) { settings.Auth.DisableTokenSignin = new(true) }})
 	answer := p.Anyone().Post(t, signInPath, map[string]string{"token": p.Operator.Token})

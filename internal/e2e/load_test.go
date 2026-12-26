@@ -209,7 +209,7 @@ func TestLoad(t *testing.T) {
 	slots := (scenario.Runs + scenario.Runners - 1) / scenario.Runners
 	var runners sync.WaitGroup
 	for i := range scenario.Runners {
-		token, err := leader.people.CreateToken(t.Context(), fmt.Sprintf("load-runner-%d", i), identity.RoleAll)
+		token, err := leader.people.CreateToken(t.Context(), fmt.Sprintf("load-runner-%d", i), identity.RoleRunner)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -235,7 +235,7 @@ func TestLoad(t *testing.T) {
 		}
 	})
 
-	token, err := leader.people.CreateToken(t.Context(), "load-client", identity.RoleAll)
+	token, err := leader.people.CreateToken(t.Context(), "load-client", identity.RoleOperator)
 	if err != nil {
 		t.Fatal(err)
 	}

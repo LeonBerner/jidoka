@@ -37,10 +37,7 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := jobstore.New(db)
-	token, err := identity.New(db, fleet.New(db, store)).CreateToken(t.Context(), "runner-1", identity.RoleAll)
-	if err != nil {
-		t.Fatal(err)
-	}
+	token, runnerToken := newTokens(t, identity.New(db, fleet.New(db, store)))
 
 	t.Setenv(config.MetricsTokenEnv, metricsToken)
 	processes := map[string]*crashable{}
@@ -62,7 +59,7 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 	}
 	api, fanout, scheduler := processes["api"], processes["fanout"], processes["scheduler"]
 	ctx, cancel := context.WithCancel(context.Background())
-	_, runnerLog, runnerDone := found.runRunner(t, ctx, api.address, token)
+	_, runnerLog, runnerDone := found.runRunner(t, ctx, api.address, runnerToken)
 	t.Cleanup(func() {
 		cancel()
 		if err := <-runnerDone; err != nil {

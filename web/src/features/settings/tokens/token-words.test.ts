@@ -20,7 +20,6 @@ test("roles, scopes and token counts read as words", () => {
   expect(roleLabel(TokenRole.OPERATOR, TokenScope.READ)[0]).toBe("Bot");
   expect(roleLabel(TokenRole.RUNNER)[0]).toBe("Runner");
   expect(roleLabel(TokenRole.FORGE)[0]).toBe("Forge access");
-  expect(roleLabel(TokenRole.ANY, TokenScope.FULL)[0]).toBe("Person and runner");
   expect(scopeLabel(TokenScope.FULL)).toBe(null);
   expect(scopeLabel(TokenScope.UNSPECIFIED)).toBe(null);
   expect(scopeLabel(TokenScope.RUN)?.[0]).toBe("Runs jobs");

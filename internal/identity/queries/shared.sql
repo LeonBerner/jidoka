@@ -227,9 +227,6 @@ SELECT name, role, scope, forge_read, created_by, prefix, created_at, last_used_
 -- name: DeleteTokensNamed :exec
 DELETE FROM tokens WHERE name = sqlc.arg(name);
 
--- name: AnyActiveTokenWithRole :one
-SELECT EXISTS(SELECT 1 FROM tokens WHERE role = sqlc.arg(role) AND revoked_at IS NULL);
-
 -- name: GetTokenBySecretHash :one
 -- stale says the token has not been used since cutoff, so the caller should record this use.
 SELECT id, name, role, scope, forge_read, CAST((last_used_at IS NULL OR last_used_at < sqlc.arg(cutoff)) AS BOOLEAN) AS stale

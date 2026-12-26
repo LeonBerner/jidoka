@@ -28,10 +28,11 @@ import (
 
 type crashable struct {
 	*system
-	configPath string
-	role       string
-	process    *exec.Cmd
-	exited     chan struct{}
+	configPath  string
+	role        string
+	process     *exec.Cmd
+	runnerToken string
+	exited      chan struct{}
 }
 
 func startProcess(t *testing.T, chosen options) *crashable {
@@ -39,7 +40,7 @@ func startProcess(t *testing.T, chosen options) *crashable {
 	found := prepare(t, chosen)
 	c := found.startPlaneProcess(t, chosen)
 	ctx, cancel := context.WithCancel(context.Background())
-	data, runnerLog, runnerDone := found.runRunner(t, ctx, c.address, c.token)
+	data, runnerLog, runnerDone := found.runRunner(t, ctx, c.address, c.runnerToken)
 	c.data, c.runnerLog = data, runnerLog
 	t.Cleanup(func() {
 		cancel()
@@ -65,10 +66,8 @@ func (found outside) startPlaneProcess(t *testing.T, chosen options) *crashable 
 		t.Fatal(err)
 	}
 	store := jobstore.New(db)
-	token, err := identity.New(db, fleet.New(db, store)).CreateToken(t.Context(), "runner-1", identity.RoleAll)
-	if err != nil {
-		t.Fatal(err)
-	}
+	token, runnerToken := newTokens(t, identity.New(db, fleet.New(db, store)))
+	c.runnerToken = runnerToken
 	c.system = &system{db: db, database: path, store: store, remote: found.remote, output: found.output, github: found.github, log: &lockedBuffer{}, runnerLog: &lockedBuffer{}, address: address, token: token}
 	c.start(t)
 	t.Cleanup(func() {

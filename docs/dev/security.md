@@ -118,6 +118,7 @@ the other.
 
 | Boundary | The test that holds it |
 | --- | --- |
+| A runner token calls no method of a person | `TestARunnerTokenCallsNoMethodOfAPerson` in `internal/controlplane` |
 | A placeholder gets its value only at its own hosts, on every kind of runner | `TestEveryRunnerBindsTheSamePlaceholdersToTheSameHosts` in `internal/agentrunner` |
 | The list of those hosts holds no other host | `TestATokenGoesOnlyToTheHostsOfItsForge` and `TestTheCredentialsOfARunNameTheirHostsAndNoOther` in `internal/runner`, `TestTheRunsTokensReachNoContainerOfThePod` in `internal/kuberunner` |
 | A run that has no token for a repository starts no step | `TestNoRunnerStartsARunThatCannotReadARepository` in `internal/agentrunner` |

@@ -11,7 +11,6 @@ import (
 
 type Querier interface {
 	AcceptInvite(ctx context.Context, arg AcceptInviteParams) error
-	AnyActiveTokenWithRole(ctx context.Context, role string) (bool, error)
 	CountActiveTokensNamed(ctx context.Context, name string) (int64, error)
 	CountActiveUsersWithRole(ctx context.Context, role string) (int64, error)
 	// Counts revoked tokens too: a name is never given to a new token twice.

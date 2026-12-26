@@ -175,28 +175,9 @@ func TestTokenRevocationAndRegenerationCascadeToSessions(t *testing.T) {
 	}
 }
 
-func TestPruneExpiredAuthAndHasActiveRoleAllToken(t *testing.T) {
+func TestPruneExpiredAuth(t *testing.T) {
 	store, now := openAuthTestStore(t)
 	ctx := t.Context()
-
-	has, err := store.HasActiveRoleAllToken(ctx)
-	if err != nil || has {
-		t.Fatalf("HasActiveRoleAllToken empty = %v, %v", has, err)
-	}
-	if _, err := store.CreateToken(ctx, "legacy", RoleAll); err != nil {
-		t.Fatal(err)
-	}
-	has, err = store.HasActiveRoleAllToken(ctx)
-	if err != nil || !has {
-		t.Fatalf("HasActiveRoleAllToken = %v, %v", has, err)
-	}
-	if err := store.RevokeToken(ctx, "legacy"); err != nil {
-		t.Fatal(err)
-	}
-	has, err = store.HasActiveRoleAllToken(ctx)
-	if err != nil || has {
-		t.Fatalf("HasActiveRoleAllToken after revoke = %v, %v", has, err)
-	}
 
 	tok, err := store.CreateToken(ctx, "alice", RoleOperator)
 	if err != nil {

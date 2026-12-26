@@ -634,8 +634,6 @@ func makeToken(t *testing.T, configPath, name, kind string) (secret string) {
 	switch kind {
 	case "a runner token":
 		secret, err = store.CreateToken(t.Context(), name, identity.RoleRunner)
-	case "a token with no role":
-		secret, err = store.CreateToken(t.Context(), name, identity.RoleAll)
 	case "a token that only reads":
 		secret, err = store.CreateScopedToken(t.Context(), name, identity.RoleOperator, identity.ScopeRead, identity.Maker{})
 	case "a token that ends":
@@ -654,7 +652,7 @@ func makeToken(t *testing.T, configPath, name, kind string) (secret string) {
 	return secret
 }
 
-var otherKinds = []string{"a runner token", "a token with no role", "a token that only reads", "a token that ends", "a token of a person"}
+var otherKinds = []string{"a runner token", "a token that only reads", "a token that ends", "a token of a person"}
 
 func TestStartTakesOverNoTokenOfAnotherKindWithItsName(t *testing.T) {
 	fakegh.Install(t, "tsune-bot")

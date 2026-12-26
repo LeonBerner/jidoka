@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -283,6 +284,16 @@ func (o outside) runRunner(t *testing.T, ctx context.Context, address, token str
 	return runnerConfig.DataDirectory, log, done
 }
 
+func newTokens(t testing.TB, people *identity.Store) (person, runner string) {
+	t.Helper()
+	person, personErr := people.CreateToken(t.Context(), "alice", identity.RoleOperator)
+	runner, runnerErr := people.CreateToken(t.Context(), "runner-1", identity.RoleRunner)
+	if err := errors.Join(personErr, runnerErr); err != nil {
+		t.Fatal(err)
+	}
+	return person, runner
+}
+
 func startWith(t *testing.T, chosen options) *system {
 	t.Helper()
 	found := prepare(t, chosen)
@@ -302,11 +313,8 @@ func startWith(t *testing.T, chosen options) *system {
 	// The test reads and writes through the stores of the process that runs
 	// the leader's work. So what it writes wakes that process as a commit does.
 	leader := processes[0]
-	token, err := leader.people.CreateToken(t.Context(), "runner-1", identity.RoleAll)
-	if err != nil {
-		t.Fatal(err)
-	}
-	data, runnerLog, runnerDone := found.runRunner(t, ctx, address, token)
+	token, runnerToken := newTokens(t, leader.people)
+	data, runnerLog, runnerDone := found.runRunner(t, ctx, address, runnerToken)
 	s := &system{remote: found.remote, output: found.output, data: data, github: found.github, log: log, runnerLog: runnerLog, address: address, replicas: replicas, token: token}
 	s.db, s.store, s.people = leader.db, leader.jobs, leader.people
 	s.database = tsuneConfig.Server.Database

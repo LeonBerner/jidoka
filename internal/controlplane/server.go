@@ -315,11 +315,6 @@ func New(tsuneConfig config.Config, stores Stores, loaded *factory.Factory, vers
 	if warning := proxySignInWarning(tsuneConfig); warning != "" {
 		fmt.Fprintf(log, "tsune: warning: %s\n", warning)
 	}
-	if stores.Identity != nil && publicAuthActive(tsuneConfig) {
-		if hasLegacy, err := stores.Identity.HasActiveRoleAllToken(context.Background()); err == nil && hasLegacy {
-			fmt.Fprintf(log, "tsune: warning: active legacy role-less token(s) exist and will be rejected on this public deployment; replace them with typed operator or --runner tokens\n")
-		}
-	}
 	return server, nil
 }
 

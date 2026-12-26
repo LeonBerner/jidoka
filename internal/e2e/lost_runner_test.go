@@ -56,7 +56,7 @@ func TestAKilledRunnerRecoversItsRunWhenItStartsAgain(t *testing.T) {
 	found := prepare(t, chosen)
 	c := found.startPlaneProcess(t, chosen)
 	c.output = output
-	runnerPath := found.writeRunnerConfig(t, c.address, c.token)
+	runnerPath := found.writeRunnerConfig(t, c.address, c.runnerToken)
 	c.data = filepath.Join(found.root, "runner-data")
 	kill := c.startRunnerProcess(t, runnerPath)
 

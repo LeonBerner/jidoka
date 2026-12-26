@@ -177,6 +177,30 @@ The script creates `tsune-runner` and installs Claude Code and Codex under `/opt
 It moves `runner.yaml` and the runner's token, and removes the old `/usr/local/bin/claude` and
 `codex` links. It also installs the hardened services.
 
+## Replace a lost runner token
+
+Do this only when `/home/tsune-runner/state/runner.token` is missing, because the old token `local` stops
+working.
+
+1. As root, make a new token:
+
+   ```sh
+   su - tsune -c 'tsune init'
+   ```
+
+   If this stops and prints a command that makes a token, run `su - tsune`, that command, and `exit`.
+2. Move the new token to the runner, and restart the runner:
+
+   ```sh
+   install -o tsune-runner -g tsune-runner -m 0600 /home/tsune/state/runner.token /home/tsune-runner/state/runner.token
+   rm -f /home/tsune/runner.yaml /home/tsune/state/runner.token
+   systemctl restart tsune-runner
+   ```
+
+   The first step makes a `runner.yaml` that the runner does not use, so this step removes it.
+
+The setup script also makes a new token `local` each time that it runs, and moves it to the runner.
+
 ## Update Claude Code and Codex
 
 1. As root, run the setup script again.
@@ -210,26 +234,6 @@ are installed.
    tsune version
    curl -fsS http://127.0.0.1:7331/healthz
    ```
-
-4. List the tokens:
-
-   ```sh
-   su - tsune -c 'tsune token list'
-   ```
-
-5. If the runner's token shows the role `any`, give the runner a token with the runner role. The
-   commands write it to the runner's token file and restart the runner. Then they revoke the old
-   token by its name, here `local`:
-
-   ```sh
-   su - tsune -c 'tsune token create local-runner --runner' | \
-     runuser -u tsune-runner -- sh -c 'umask 077; cat > /home/tsune-runner/state/runner.token'
-   systemctl restart tsune-runner
-   su - tsune -c 'tsune token revoke local'
-   ```
-
-A token made before tokens had roles shows the role `any`. It still takes runs, but it can also
-sign in to the web app and use the API.
 
 ### Upgrade a build from source
 

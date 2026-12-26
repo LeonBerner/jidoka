@@ -25,7 +25,7 @@ type Principal struct {
 	Kind        string // "user" or "token"
 	SessionID   string
 	Role        string // "admin", "member", or "viewer"
-	TokenRole   string // raw token role ("", "operator", "runner", "forge")
+	TokenRole   string // raw token role ("operator", "runner", "forge")
 	TokenScope  string // raw token scope ("", "run", "read")
 	ForgeRead   []string
 	GitHubLogin string
@@ -94,10 +94,6 @@ func (a authenticator) cookie(name string, r *http.Request, value string, maxAge
 	}
 }
 
-func publicAuthActive(cfg config.Config) bool {
-	return cfg.Auth.GitHub.Enabled || isPublicNonLoopback(cfg.Server.PublicURL)
-}
-
 func hasBearerHeader(r *http.Request) bool {
 	return strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
 }
@@ -107,13 +103,8 @@ func bearerToken(r *http.Request) string {
 	return token
 }
 
-var (
-	errInvalidToken = errors.New("invalid token")
-	errLegacyToken  = errors.New("legacy unscoped role-less tokens are disabled on public deployments; create a typed operator or runner token")
-)
+var errInvalidToken = errors.New("invalid token")
 
-// authenticateToken returns the token also with errLegacyToken, so the audit
-// log can name it.
 func (a authenticator) authenticateToken(ctx context.Context, token string) (identity.TokenAuth, int, error) {
 	if token == "" {
 		return identity.TokenAuth{}, http.StatusUnauthorized, errors.New("a token is required")
@@ -124,9 +115,6 @@ func (a authenticator) authenticateToken(ctx context.Context, token string) (ide
 	}
 	if err != nil {
 		return identity.TokenAuth{}, http.StatusInternalServerError, err
-	}
-	if auth.Role == identity.RoleAll && publicAuthActive(a.current.state.Load().config) {
-		return auth, http.StatusForbidden, errLegacyToken
 	}
 	return auth, 0, nil
 }
@@ -174,9 +162,6 @@ func (a authenticator) authenticateRequest(r *http.Request) (Principal, int, err
 	if sess.AuthMethod == identity.AuthMethodToken {
 		if !cfg.Auth.TokenSigninEnabled() {
 			return Principal{}, http.StatusUnauthorized, errors.New("signing in with a token is turned off; sign in with GitHub")
-		}
-		if sess.TokenRole == identity.RoleAll && publicAuthActive(cfg) {
-			return Principal{}, http.StatusForbidden, errLegacyToken
 		}
 		return Principal{
 			Caller:     apicall.Caller{TokenID: sess.TokenID, Name: sess.Name, AuthMethod: identity.AuthMethodToken},

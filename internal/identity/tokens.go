@@ -31,7 +31,6 @@ func hashToken(token string) string {
 }
 
 const (
-	RoleAll      = ""
 	RoleOperator = "operator"
 	RoleRunner   = "runner"
 	RoleForge    = "forge"
@@ -46,9 +45,8 @@ const (
 	ScopeNone = "none"
 )
 
-// Allows lets a token from before roles act as an operator and a runner, and never as RoleForge.
 func Allows(role, want string) bool {
-	return role == want || role == RoleAll && want != RoleForge
+	return role == want
 }
 
 func AllowsScope(role, scope, wantScope string) bool {
@@ -159,7 +157,7 @@ func (s *Store) createToken(ctx context.Context, row newTokenRow) (string, error
 		return "", errors.New("token name cannot contain /")
 	}
 	switch role {
-	case RoleAll, RoleOperator, RoleRunner, RoleForge:
+	case RoleOperator, RoleRunner, RoleForge:
 	default:
 		return "", fmt.Errorf("unknown token role %q", role)
 	}
@@ -324,10 +322,6 @@ func (s *Store) DeleteToken(ctx context.Context, name string) error {
 		}
 		return tx.DeleteTokensNamed(ctx, name)
 	})
-}
-
-func (s *Store) HasActiveRoleAllToken(ctx context.Context) (bool, error) {
-	return s.pool.AnyActiveTokenWithRole(ctx, RoleAll)
 }
 
 // A write on each request would make polling and heartbeats compete with event

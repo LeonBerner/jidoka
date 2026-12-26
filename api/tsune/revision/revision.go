@@ -16,6 +16,7 @@ var changes = [...]string{
 	2: "GetMe and each job name the server.",
 	3: "The API no longer lists factory files that are out of date.",
 	4: "Each job names its group.",
+	5: "TOKEN_ROLE_ANY is gone.",
 }
 
 const (
