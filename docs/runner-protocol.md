@@ -41,6 +41,9 @@ The control plane and its runners ship together. The protocol has no version neg
   A server or a proxy that speaks only HTTP/1.1 refuses the stream.
 - `Exchange` and `RefreshToken` work over HTTP/1.1 and HTTP/2.
 - Errors are Connect errors. A runner reads the code, not the HTTP status.
+- The control plane answers 421 when the URL names
+  [a host that it does not answer to](runners.md#the-address-of-the-control-plane). It answers 403 to
+  a call with the `Origin` or the `Sec-Fetch-Site` of another origin. A runner sends neither header.
 
 ## Authentication
 
@@ -441,7 +444,9 @@ opens a stream, or in the fallback sends an `Exchange` with no messages and no w
 answer, a `welcome` or an `ExchangeResponse`, ends the wait. Each free slot then sends `ready`
 again, and the next failure starts again at the first step.
 
-A runner whose token the control plane refuses waits the same way.
+A runner whose token the control plane refuses waits the same way. So does a runner whose address gets
+421. If no stream opened since the runner started, the log of the Go SDK gives the reason that the
+control plane sent.
 
 The wait holds back only `ready`. The runner sends `heartbeat` on its own schedule. It sends
 `events` and `completion` again as [Acknowledgements](#acknowledgements) says, so one of them may

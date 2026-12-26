@@ -255,8 +255,9 @@ Anything that meets these five requirements works.
   certificate authority on each device.
 - **Host.** Forward requests to Tsune with the Host of `public_url` or of `localhost`. Tsune
   answers only to those names, so a page whose URL names another host cannot reach it (DNS
-  rebinding). A request under another name gets `421 Misdirected Request`. A control plane that
-  listens on all addresses, as in the Docker image, sends a browser on to `public_url` instead.
+  rebinding). A request under another name gets `421 Misdirected Request`, also with a token. A
+  control plane that listens on all addresses, as in the Docker image, sends a browser on to
+  `public_url` instead. There, a request with a token can also name an IP address.
 - **Open responses.** Pass a response on while it is still open. The job pages update through
   responses that stay open as long as the page does. A proxy that holds a response back until it
   ends leaves the pages stale.
@@ -395,11 +396,14 @@ anyway, the web app opens it again, and waits up to 30 seconds between tries.
 
 ### Runners on other machines
 
-A runner reaches the control plane at the address in its `runner.yaml` (`control_plane`), which
-does not have to be `public_url`. The runner holds one HTTP/2 stream open. Behind a proxy that
-speaks only HTTP/1.1, it falls back to long polling (see [the runner protocol](runner-protocol.md)).
-A private network that both machines join is the simplest route. Point `control_plane` at the
-`https://` address that the proxy serves on it.
+A runner reaches the control plane at the address in its `runner.yaml` (`control_plane`). Use
+`public_url`, or an IP address of the control plane that the runner can reach.
+[Another name gets 421](runners.md#the-address-of-the-control-plane).
+
+The runner holds one HTTP/2 stream open. Behind a proxy that speaks only HTTP/1.1, it falls back to
+long polling (see [the runner protocol](runner-protocol.md)). A private network that both machines
+join is the simplest route. Point `control_plane` at the `https://` address that the proxy serves on
+it.
 
 ## Limits
 

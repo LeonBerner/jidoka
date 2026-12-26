@@ -78,6 +78,8 @@ its own data:
 | The commit of a home repository, the warm setup, the checks | Reads them at a commit that it picks or on the base branch, never on the job's branch. |
 | A runner's first hello | Takes it as the most that this token can claim. A later hello cannot add a label. |
 | The steps, tools and times of a run | Bounds them, and reports a tool name that is not a name as `other`. |
+| `Origin` and `Sec-Fetch-Site` | Refuses a call of another origin to the API, the runner protocol and `/forge/`, reads and valid tokens included. A new route that answers a caller belongs in `isCall`. |
+| `Host` | With `server.public_url`, takes a token only at that name, a loopback name or an IP address, because DNS rebinding needs a name. |
 | `X-Forwarded-For` | Reads it from the right, and only from `server.trusted_proxies`. |
 | The header of the sign-in proxy | Removes it from every request, and counts it only with the proxy's secret. |
 | Text on an issue, a comment or a label | Counts it only when its author can write to the repository. Agents get it as data. |

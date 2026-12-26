@@ -21,10 +21,12 @@ import (
 	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
-func TestHealthzIsOpenAndReturnsVersion(t *testing.T) {
+func TestHealthzIsOpenAndSaysOnlyThatTheServerAnswers(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	if answer := p.Anyone().Get(t, "/healthz"); answer.Status != http.StatusOK || !strings.Contains(answer.Body, planetest.Version) {
-		t.Fatalf("%d: %s", answer.Status, answer.Body)
+	for name, by := range map[string]*planetest.Client{"nobody": p.Anyone(), "an operator": p.Operator} {
+		if answer := by.Get(t, "/healthz"); answer.Status != http.StatusOK || strings.TrimSpace(answer.Body) != `{"ok":true}` {
+			t.Errorf("/healthz for %s = %d: %s, want only ok", name, answer.Status, answer.Body)
+		}
 	}
 }
 

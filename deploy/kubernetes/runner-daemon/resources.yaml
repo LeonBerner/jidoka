@@ -111,7 +111,9 @@ data:
   # deploy.py replaces image with the release's runner digest. The Secret
   # tsune-agent in tsune-runners must hold GH_TOKEN and a key for each name in
   # credentials. Steps never get those: the egress proxy fills them in. Run
-  # tsune kubernetes install with the same credentials.
+  # tsune kubernetes install with the same credentials. The name of the Service in
+  # control_plane works only without server.public_url. With it, use the cluster IP of
+  # the Service or the public URL: docs/local-factory/continuous-deployment.md.
   runner.yaml: |
     control_plane: http://tsune-control-plane.tsune-system.svc:7341
     token_file: /etc/tsune/token/token
