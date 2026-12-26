@@ -92,11 +92,12 @@ curl -sS -X POST http://127.0.0.1:7331/api/tsune.v1.JobService/CreateJob \
 .gitignore           the rule that hides state/
 config.yaml          the control plane
 runner.yaml          a local runner
-factory/pipelines/   the default pipeline, a short list of steps
-factory/agents/      the agents those steps run: harness, model and prompt
-factory/prompts/     rules every agent follows
-factory/scripts/     the shell those steps run
 ```
+
+The default pipeline, its agents, its prompts and its scripts are built into the `tsune` program, so
+an update of Tsune updates them too. `tsune setup show` lists them. To change one, or to add a
+pipeline of your own, make a `factory/` directory, as [Factory](factory.md#change-a-built-in-file)
+says.
 
 It also creates `state/`, which holds the database and a token for the local runner. Git does not see
 what is in it, because `tsune init` adds `/state/` to `.gitignore`, and `state/` has a `.gitignore` of
@@ -115,8 +116,9 @@ its own. Tsune runs from the directory that holds its configuration, so keep tha
   leave out `--login`. List each key with its hosts under `credentials:` in `runner.yaml`, which
   starts with `ANTHROPIC_API_KEY`. Export the keys where the runner starts. Steps never hold the
   keys, because the runner fills them in on the way to those hosts.
-- **Other harnesses.** The starter agents use `claude`. To run `codex`, `pi` or `agy`, or to mix
-  harnesses across steps, set `harness` in `factory/agents/*.md`, and put that CLI on `PATH`. When
+- **Other harnesses.** The built-in agents use `claude`. To run `codex`, `pi` or `agy`, or to mix
+  harnesses across steps, copy each agent that you want to change with `tsune setup eject`, such as
+  `tsune setup eject agents/implement.md`. Set `harness` in the copy, and put that CLI on `PATH`. When
   `claude-agent-acp` is on `PATH`, Claude Code runs through the Agent Client Protocol. See
   [Agents](agents-and-skills.md).
 - **Workflow changes.** The `workflow` scope lets jobs push changes to `.github/workflows/`.

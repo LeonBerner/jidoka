@@ -3,7 +3,6 @@ package controlplane
 import (
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
-	"github.com/LeonBerner/tsune/internal/factory"
 	"github.com/LeonBerner/tsune/internal/identity"
 	"github.com/LeonBerner/tsune/internal/jobs"
 	"github.com/LeonBerner/tsune/internal/jobs/record"
@@ -126,14 +125,6 @@ var historyKinds = names[string, tsunev1.HistoryKind]{
 	{record.EntryCI, tsunev1.HistoryKind_HISTORY_KIND_CI},
 	{record.EntryReport, tsunev1.HistoryKind_HISTORY_KIND_REPORT},
 	{record.EntryMessage, tsunev1.HistoryKind_HISTORY_KIND_MESSAGE},
-}
-
-var factoryFileStatuses = names[string, tsunev1.FactoryFileStatus]{
-	{string(factory.FileCurrent), tsunev1.FactoryFileStatus_FACTORY_FILE_STATUS_CURRENT},
-	{string(factory.FileCustomized), tsunev1.FactoryFileStatus_FACTORY_FILE_STATUS_CUSTOMIZED},
-	{string(factory.FileOutdated), tsunev1.FactoryFileStatus_FACTORY_FILE_STATUS_OUTDATED},
-	{string(factory.FileEdited), tsunev1.FactoryFileStatus_FACTORY_FILE_STATUS_EDITED},
-	{string(factory.FileMissing), tsunev1.FactoryFileStatus_FACTORY_FILE_STATUS_MISSING},
 }
 
 var isolations = names[string, tsunev1.Isolation]{

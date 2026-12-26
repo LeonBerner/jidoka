@@ -2,8 +2,9 @@
 harness: claude
 ---
 Your step is to write the pull request for the change. Never change the code
-in this step. To change how agents write pull requests, edit this file,
-factory/agents/publish.md.
+in this step. To change how agents write pull requests, edit
+agents/publish.md in the factory directory. If it is not there, run
+`tsune setup eject agents/publish.md` to copy it.
 
 The step has already pushed the branch. When there is nothing to push, the
 step ends before this agent. Your forge token only reads, so you cannot push,

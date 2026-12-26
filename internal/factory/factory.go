@@ -53,7 +53,6 @@ type Factory struct {
 	Origins  map[string]Origin
 	Folder   FolderFiles
 	Prices   []runnerv1.Price
-	Updates  []FileUpdate
 }
 
 func (f *Factory) Pipeline(name string) (Pipeline, bool) {

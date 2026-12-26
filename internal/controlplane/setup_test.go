@@ -227,50 +227,6 @@ func TestSetupFlagsAPipelineNoOnlineRunnerCanRun(t *testing.T) {
 	}
 }
 
-func TestSetupAndPipelinesReportOutdatedFactoryFiles(t *testing.T) {
-	p := planetest.Start(t, planetest.Options{})
-	t.Setenv("GH_TOKEN", "ghp_testtoken")
-	isOnline(t, p.NewRunner(t, "vm"), laptop())
-	setup := getSetup(t, p, false)
-	if !setup.Ready || check(setup, "Factory").Name != "" || len(setup.FactoryUpdates) != 0 {
-		t.Fatalf("setup = %+v", setup)
-	}
-	pipelines := func() []*tsunev1.FactoryUpdate {
-		return planetest.Must(t, p.Operator.Pipelines.ListPipelines, &tsunev1.ListPipelinesRequest{}).FactoryUpdates
-	}
-	if updates := pipelines(); len(updates) != 0 {
-		t.Fatalf("unexpected factory updates in pipelines: %v", updates)
-	}
-
-	outdated := planetest.Steps(runnerv1.Step{Name: "work", Run: "true"})
-	outdated.Updates = []factory.FileUpdate{
-		{Path: "agents/publish.md", Status: factory.FileEdited},
-		{Path: "scripts/publish.sh", Status: factory.FileOutdated},
-		{Path: "scripts/revise.sh", Status: factory.FileMissing},
-	}
-	p = p.Beside(t, planetest.Options{Factory: outdated})
-	setup = getSetup(t, p, false)
-	factoryCheck := check(setup, "Factory")
-	if !setup.Ready || factoryCheck.Ok || factoryCheck.Required || !factoryCheck.Warning {
-		t.Fatalf("setup = %+v, factoryCheck = %+v", setup, factoryCheck)
-	}
-	for _, want := range []string{"3 factory files are out of date", "agents/publish.md (edited)", "scripts/publish.sh", "scripts/revise.sh (missing)"} {
-		if !strings.Contains(factoryCheck.Detail, want) {
-			t.Fatalf("detail = %q, want %q", factoryCheck.Detail, want)
-		}
-	}
-	if !strings.Contains(factoryCheck.Fix, "tsune factory upgrade") || !strings.Contains(factoryCheck.Fix, "tsune reload") || strings.Contains(factoryCheck.Fix, "restart") {
-		t.Fatalf("fix = %q", factoryCheck.Fix)
-	}
-	want := []*tsunev1.FactoryUpdate{
-		{Path: "agents/publish.md", Status: tsunev1.FactoryFileStatus_FACTORY_FILE_STATUS_EDITED},
-		{Path: "scripts/publish.sh", Status: tsunev1.FactoryFileStatus_FACTORY_FILE_STATUS_OUTDATED},
-		{Path: "scripts/revise.sh", Status: tsunev1.FactoryFileStatus_FACTORY_FILE_STATUS_MISSING},
-	}
-	sameMessages(t, want, setup.FactoryUpdates)
-	sameMessages(t, want, pipelines())
-}
-
 func TestSetupIncludesLinearProjectsHintAndGitHubIssuesCheck(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	t.Setenv("GH_TOKEN", "ghp_testtoken")

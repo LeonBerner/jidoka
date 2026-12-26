@@ -100,15 +100,10 @@ func LoadOver(builtIn fs.FS, folder Folder) (*Factory, error) {
 		return nil, err
 	}
 	factory.Origins, factory.Folder = layers.Origins, layers.Folder
-	updates, err := CheckAgainst(folder.Path, builtIn)
-	if err != nil {
-		return nil, fmt.Errorf("manifest: %w", err)
-	}
-	factory.Updates = updates
 	return factory, nil
 }
 
-// FromSources carries no Origins, Folder and Updates, which only a directory can tell.
+// FromSources carries no Origins and Folder, which only a directory can tell.
 func FromSources(sources map[string]string) (*Factory, error) {
 	factory, err := parse(sources)
 	if errors.Is(err, errNoPipelines) {

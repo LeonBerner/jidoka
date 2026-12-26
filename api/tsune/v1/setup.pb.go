@@ -182,12 +182,9 @@ type Setup struct {
 	Projects []*Project `protobuf:"bytes,3,rep,name=projects,proto3" json:"projects,omitempty"`
 	// install_url is the page that installs the GitHub App on more repositories.
 	// It is empty without a GitHub App.
-	InstallUrl string `protobuf:"bytes,4,opt,name=install_url,json=installUrl,proto3" json:"install_url,omitempty"`
-	// factory_updates are the shipped factory files that need attention. It is
-	// empty when the factory is current.
-	FactoryUpdates []*FactoryUpdate `protobuf:"bytes,5,rep,name=factory_updates,json=factoryUpdates,proto3" json:"factory_updates,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	InstallUrl    string `protobuf:"bytes,4,opt,name=install_url,json=installUrl,proto3" json:"install_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Setup) Reset() {
@@ -248,13 +245,6 @@ func (x *Setup) GetInstallUrl() string {
 	return ""
 }
 
-func (x *Setup) GetFactoryUpdates() []*FactoryUpdate {
-	if x != nil {
-		return x.FactoryUpdates
-	}
-	return nil
-}
-
 // SetupCheck is one line of the checklist.
 type SetupCheck struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -265,8 +255,9 @@ type SetupCheck struct {
 	Ok bool `protobuf:"varint,2,opt,name=ok,proto3" json:"ok,omitempty"`
 	// required is true when jobs cannot run while the check fails.
 	Required bool `protobuf:"varint,3,opt,name=required,proto3" json:"required,omitempty"`
-	// warning marks an optional check that found a problem, such as out-of-date
-	// factory files, rather than an optional feature that is off.
+	// warning marks an optional check that found a problem, such as a pipeline
+	// that no online runner can run. It is false for an optional feature that is
+	// off.
 	Warning bool `protobuf:"varint,4,opt,name=warning,proto3" json:"warning,omitempty"`
 	// detail says what the check found.
 	Detail string `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
@@ -1553,18 +1544,17 @@ var File_tsune_v1_setup_proto protoreflect.FileDescriptor
 
 const file_tsune_v1_setup_proto_rawDesc = "" +
 	"\n" +
-	"\x14tsune/v1/setup.proto\x12\btsune.v1\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x15tsune/v1/access.proto\x1a\x13tsune/v1/jobs.proto\x1a\x18tsune/v1/pipelines.proto\"+\n" +
+	"\x14tsune/v1/setup.proto\x12\btsune.v1\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x15tsune/v1/access.proto\x1a\x13tsune/v1/jobs.proto\"+\n" +
 	"\x0fGetSetupRequest\x12\x18\n" +
 	"\arefresh\x18\x01 \x01(\bR\arefresh\"9\n" +
 	"\x10GetSetupResponse\x12%\n" +
-	"\x05setup\x18\x01 \x01(\v2\x0f.tsune.v1.SetupR\x05setup\"\xdd\x01\n" +
+	"\x05setup\x18\x01 \x01(\v2\x0f.tsune.v1.SetupR\x05setup\"\xb2\x01\n" +
 	"\x05Setup\x12\x14\n" +
 	"\x05ready\x18\x01 \x01(\bR\x05ready\x12,\n" +
 	"\x06checks\x18\x02 \x03(\v2\x14.tsune.v1.SetupCheckR\x06checks\x12-\n" +
 	"\bprojects\x18\x03 \x03(\v2\x11.tsune.v1.ProjectR\bprojects\x12\x1f\n" +
 	"\vinstall_url\x18\x04 \x01(\tR\n" +
-	"installUrl\x12@\n" +
-	"\x0ffactory_updates\x18\x05 \x03(\v2\x17.tsune.v1.FactoryUpdateR\x0efactoryUpdates\"\xa4\x01\n" +
+	"installUrlJ\x04\b\x05\x10\x06R\x0ffactory_updates\"\xa4\x01\n" +
 	"\n" +
 	"SetupCheck\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
@@ -1716,49 +1706,47 @@ var file_tsune_v1_setup_proto_goTypes = []any{
 	(*GetLinearSettingsResponse)(nil), // 20: tsune.v1.GetLinearSettingsResponse
 	(*LinearProjectRoute)(nil),        // 21: tsune.v1.LinearProjectRoute
 	(*LinearTeamRoute)(nil),           // 22: tsune.v1.LinearTeamRoute
-	(*FactoryUpdate)(nil),             // 23: tsune.v1.FactoryUpdate
-	(*Budget)(nil),                    // 24: tsune.v1.Budget
-	(*fieldmaskpb.FieldMask)(nil),     // 25: google.protobuf.FieldMask
-	(*durationpb.Duration)(nil),       // 26: google.protobuf.Duration
+	(*Budget)(nil),                    // 23: tsune.v1.Budget
+	(*fieldmaskpb.FieldMask)(nil),     // 24: google.protobuf.FieldMask
+	(*durationpb.Duration)(nil),       // 25: google.protobuf.Duration
 }
 var file_tsune_v1_setup_proto_depIdxs = []int32{
 	3,  // 0: tsune.v1.GetSetupResponse.setup:type_name -> tsune.v1.Setup
 	4,  // 1: tsune.v1.Setup.checks:type_name -> tsune.v1.SetupCheck
 	5,  // 2: tsune.v1.Setup.projects:type_name -> tsune.v1.Project
-	23, // 3: tsune.v1.Setup.factory_updates:type_name -> tsune.v1.FactoryUpdate
-	0,  // 4: tsune.v1.Project.source:type_name -> tsune.v1.ProjectSource
-	24, // 5: tsune.v1.Project.daily_budget:type_name -> tsune.v1.Budget
-	3,  // 6: tsune.v1.AddProjectResponse.setup:type_name -> tsune.v1.Setup
-	5,  // 7: tsune.v1.UpdateProjectRequest.project:type_name -> tsune.v1.Project
-	25, // 8: tsune.v1.UpdateProjectRequest.update_mask:type_name -> google.protobuf.FieldMask
-	3,  // 9: tsune.v1.UpdateProjectResponse.setup:type_name -> tsune.v1.Setup
-	3,  // 10: tsune.v1.RemoveProjectResponse.setup:type_name -> tsune.v1.Setup
-	16, // 11: tsune.v1.GetGitHubSettingsResponse.app:type_name -> tsune.v1.GitHubApp
-	17, // 12: tsune.v1.GetGitHubSettingsResponse.issues:type_name -> tsune.v1.GitHubIssuesSettings
-	18, // 13: tsune.v1.GetGitHubSettingsResponse.repositories:type_name -> tsune.v1.RepositoryAccess
-	26, // 14: tsune.v1.GitHubIssuesSettings.poll_interval:type_name -> google.protobuf.Duration
-	21, // 15: tsune.v1.GetLinearSettingsResponse.projects:type_name -> tsune.v1.LinearProjectRoute
-	22, // 16: tsune.v1.GetLinearSettingsResponse.teams:type_name -> tsune.v1.LinearTeamRoute
-	26, // 17: tsune.v1.GetLinearSettingsResponse.poll_interval:type_name -> google.protobuf.Duration
-	1,  // 18: tsune.v1.SetupService.GetSetup:input_type -> tsune.v1.GetSetupRequest
-	6,  // 19: tsune.v1.SetupService.AddProject:input_type -> tsune.v1.AddProjectRequest
-	8,  // 20: tsune.v1.SetupService.UpdateProject:input_type -> tsune.v1.UpdateProjectRequest
-	10, // 21: tsune.v1.SetupService.RemoveProject:input_type -> tsune.v1.RemoveProjectRequest
-	12, // 22: tsune.v1.SetupService.ListRepositories:input_type -> tsune.v1.ListRepositoriesRequest
-	14, // 23: tsune.v1.SetupService.GetGitHubSettings:input_type -> tsune.v1.GetGitHubSettingsRequest
-	19, // 24: tsune.v1.SetupService.GetLinearSettings:input_type -> tsune.v1.GetLinearSettingsRequest
-	2,  // 25: tsune.v1.SetupService.GetSetup:output_type -> tsune.v1.GetSetupResponse
-	7,  // 26: tsune.v1.SetupService.AddProject:output_type -> tsune.v1.AddProjectResponse
-	9,  // 27: tsune.v1.SetupService.UpdateProject:output_type -> tsune.v1.UpdateProjectResponse
-	11, // 28: tsune.v1.SetupService.RemoveProject:output_type -> tsune.v1.RemoveProjectResponse
-	13, // 29: tsune.v1.SetupService.ListRepositories:output_type -> tsune.v1.ListRepositoriesResponse
-	15, // 30: tsune.v1.SetupService.GetGitHubSettings:output_type -> tsune.v1.GetGitHubSettingsResponse
-	20, // 31: tsune.v1.SetupService.GetLinearSettings:output_type -> tsune.v1.GetLinearSettingsResponse
-	25, // [25:32] is the sub-list for method output_type
-	18, // [18:25] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	0,  // 3: tsune.v1.Project.source:type_name -> tsune.v1.ProjectSource
+	23, // 4: tsune.v1.Project.daily_budget:type_name -> tsune.v1.Budget
+	3,  // 5: tsune.v1.AddProjectResponse.setup:type_name -> tsune.v1.Setup
+	5,  // 6: tsune.v1.UpdateProjectRequest.project:type_name -> tsune.v1.Project
+	24, // 7: tsune.v1.UpdateProjectRequest.update_mask:type_name -> google.protobuf.FieldMask
+	3,  // 8: tsune.v1.UpdateProjectResponse.setup:type_name -> tsune.v1.Setup
+	3,  // 9: tsune.v1.RemoveProjectResponse.setup:type_name -> tsune.v1.Setup
+	16, // 10: tsune.v1.GetGitHubSettingsResponse.app:type_name -> tsune.v1.GitHubApp
+	17, // 11: tsune.v1.GetGitHubSettingsResponse.issues:type_name -> tsune.v1.GitHubIssuesSettings
+	18, // 12: tsune.v1.GetGitHubSettingsResponse.repositories:type_name -> tsune.v1.RepositoryAccess
+	25, // 13: tsune.v1.GitHubIssuesSettings.poll_interval:type_name -> google.protobuf.Duration
+	21, // 14: tsune.v1.GetLinearSettingsResponse.projects:type_name -> tsune.v1.LinearProjectRoute
+	22, // 15: tsune.v1.GetLinearSettingsResponse.teams:type_name -> tsune.v1.LinearTeamRoute
+	25, // 16: tsune.v1.GetLinearSettingsResponse.poll_interval:type_name -> google.protobuf.Duration
+	1,  // 17: tsune.v1.SetupService.GetSetup:input_type -> tsune.v1.GetSetupRequest
+	6,  // 18: tsune.v1.SetupService.AddProject:input_type -> tsune.v1.AddProjectRequest
+	8,  // 19: tsune.v1.SetupService.UpdateProject:input_type -> tsune.v1.UpdateProjectRequest
+	10, // 20: tsune.v1.SetupService.RemoveProject:input_type -> tsune.v1.RemoveProjectRequest
+	12, // 21: tsune.v1.SetupService.ListRepositories:input_type -> tsune.v1.ListRepositoriesRequest
+	14, // 22: tsune.v1.SetupService.GetGitHubSettings:input_type -> tsune.v1.GetGitHubSettingsRequest
+	19, // 23: tsune.v1.SetupService.GetLinearSettings:input_type -> tsune.v1.GetLinearSettingsRequest
+	2,  // 24: tsune.v1.SetupService.GetSetup:output_type -> tsune.v1.GetSetupResponse
+	7,  // 25: tsune.v1.SetupService.AddProject:output_type -> tsune.v1.AddProjectResponse
+	9,  // 26: tsune.v1.SetupService.UpdateProject:output_type -> tsune.v1.UpdateProjectResponse
+	11, // 27: tsune.v1.SetupService.RemoveProject:output_type -> tsune.v1.RemoveProjectResponse
+	13, // 28: tsune.v1.SetupService.ListRepositories:output_type -> tsune.v1.ListRepositoriesResponse
+	15, // 29: tsune.v1.SetupService.GetGitHubSettings:output_type -> tsune.v1.GetGitHubSettingsResponse
+	20, // 30: tsune.v1.SetupService.GetLinearSettings:output_type -> tsune.v1.GetLinearSettingsResponse
+	24, // [24:31] is the sub-list for method output_type
+	17, // [17:24] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_tsune_v1_setup_proto_init() }
@@ -1768,7 +1756,6 @@ func file_tsune_v1_setup_proto_init() {
 	}
 	file_tsune_v1_access_proto_init()
 	file_tsune_v1_jobs_proto_init()
-	file_tsune_v1_pipelines_proto_init()
 	file_tsune_v1_setup_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

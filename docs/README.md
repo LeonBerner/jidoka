@@ -37,7 +37,7 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 
 | Page | Use it to |
 | --- | --- |
-| [Factory](factory.md) | Check, reload and upgrade the factory, and find each of its topics |
+| [Factory](factory.md) | Change, check and reload the factory, and find each of its topics |
 | [Pipelines](pipelines.md) | Write pipelines: steps, inputs, retries and timeouts |
 | [Gates](gates.md) | Pause a job until a person approves it |
 | [Linked jobs](linked-jobs.md) | Start a job from another job, after a merge or in several repositories |
@@ -86,4 +86,4 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 | [Design system](design-system.md) | Build web app screens with the tokens, the components and the mark |
 | [Public site](public-site.md) | Change and publish the public site, and keep its look |
 | [Architecture decisions](adr/README.md) | Read why Tsune is built the way it is |
-| [Examples](../examples/README.md) | See the files that `tsune init` installs |
+| [Examples](../examples/README.md) | See the files that `tsune init` writes, the built-in factory files and the recipes |

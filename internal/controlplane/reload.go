@@ -15,9 +15,8 @@ import (
 var errReloadInvalid = errors.New("invalid reload")
 
 type ReloadResult struct {
-	Changed        []string
-	RestartNeeded  []string
-	FactoryWarning string
+	Changed       []string
+	RestartNeeded []string
 }
 
 func invalidReload(err error) error {
@@ -76,16 +75,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	}
 
 	fmt.Fprintf(s.log, "tsune: %s\n", nextFactory.Folder.Summary())
-	warning := factory.WarningLine(nextFactory.Updates)
-	if warning != "" {
-		fmt.Fprintf(s.log, "tsune: warning: %s\n", warning)
-	}
-
-	return ReloadResult{
-		Changed:        changed,
-		RestartNeeded:  restartNeeded,
-		FactoryWarning: warning,
-	}, nil
+	return ReloadResult{Changed: changed, RestartNeeded: restartNeeded}, nil
 }
 
 func diffFactory(prev, next *factory.Factory) []string {

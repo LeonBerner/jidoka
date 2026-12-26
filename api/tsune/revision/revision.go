@@ -14,6 +14,7 @@ type Side struct {
 var changes = [...]string{
 	1: "The server reports its API revision.",
 	2: "GetMe and each job name the server.",
+	3: "The API no longer lists factory files that are out of date.",
 }
 
 const (

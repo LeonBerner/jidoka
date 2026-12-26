@@ -198,24 +198,15 @@ func TestSetupAsJSONNamesTheProblemOfAFileThatItCannotRead(t *testing.T) {
 	}
 }
 
-func TestSetupShowAndDiffFindEachProblemThatOnlyALoadFinds(t *testing.T) {
+func TestSetupShowAndDiffFindTheProblemThatOnlyALoadFinds(t *testing.T) {
+	const problem = "less than 4 MiB"
 	big := strings.Repeat("x", 1<<20-1)
-	for _, test := range []struct {
-		name, problem string
-		files         map[string]string
-	}{
-		{"a wrong manifest", "manifest: ", map[string]string{"manifest.yaml": "[not closed\n"}},
-		{"too much only together with the built-in files", "less than 4 MiB", map[string]string{"prompts/a.md": big, "prompts/b.md": big, "prompts/c.md": big, "prompts/d.md": big}},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			folderWith(t, test.files)
-			requireRefusal(t, 1, []string{"check"}, test.problem)
-			for _, command := range []string{"show", "diff"} {
-				if exitCode, _, stderr := setup(t, command); exitCode != 1 || !strings.Contains(stderr, test.problem) || !strings.HasSuffix(stderr, notInEffect) {
-					t.Errorf("setup %s exits %d, stderr = %q; want %q", command, exitCode, stderr, test.problem)
-				}
-			}
-		})
+	folderWith(t, map[string]string{"prompts/a.md": big, "prompts/b.md": big, "prompts/c.md": big, "prompts/d.md": big})
+	requireRefusal(t, 1, []string{"check"}, problem)
+	for _, command := range []string{"show", "diff"} {
+		if exitCode, _, stderr := setup(t, command); exitCode != 1 || !strings.Contains(stderr, problem) || !strings.HasSuffix(stderr, notInEffect) {
+			t.Errorf("setup %s exits %d, stderr = %q; want %q", command, exitCode, stderr, problem)
+		}
 	}
 }
 
@@ -251,16 +242,9 @@ func TestSetupDiffOfABuiltInFileAsJSON(t *testing.T) {
 
 func TestSetupCheckOfWhatInitWrites(t *testing.T) {
 	folder := filepath.Join(initFactory(t), "factory")
-	exitCode, stdout, stderr := setup(t, "check")
-	if exitCode != 0 || !strings.HasPrefix(stdout, allLoaded) || strings.Count(stdout, "\n") != 2 || !strings.Contains(stdout, folder+": replaces ") {
-		t.Errorf("setup check exits %d, stdout = %q", exitCode, stdout)
-	}
-	want := "tsune: warning: these files equal the built-in ones. Delete them to get updates:\n"
-	for _, path := range builtInPaths(t) {
-		want += "  " + path + "\n"
-	}
-	if stderr != want {
-		t.Errorf("stderr = %q, want %q", stderr, want)
+	want := allLoaded + "only the built-in files are in effect: " + folder + " does not exist\n"
+	if got := requireSetup(t, "check"); got != want {
+		t.Errorf("setup check prints %q, want %q", got, want)
 	}
 }
 

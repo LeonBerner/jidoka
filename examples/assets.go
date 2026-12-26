@@ -2,7 +2,7 @@ package examples
 
 import "embed"
 
-// Files contains the configuration and starter factory installed by tsune init.
+// Files has the configuration that tsune init writes, and the built-in factory files.
 //
 //go:embed config.yaml runner.yaml all:factory
 var Files embed.FS

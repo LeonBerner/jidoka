@@ -6,7 +6,6 @@ import "google/protobuf/duration.proto";
 import "google/protobuf/field_mask.proto";
 import "tsune/v1/access.proto";
 import "tsune/v1/jobs.proto";
-import "tsune/v1/pipelines.proto";
 
 option go_package = "github.com/LeonBerner/tsune/api/tsune/v1;tsunev1";
 
@@ -109,6 +108,8 @@ message GetSetupResponse {
 
 // Setup is whether Tsune can run jobs, and what is missing when it cannot.
 message Setup {
+  reserved 5;
+  reserved "factory_updates";
   // ready is true when every required check passes.
   bool ready = 1;
   // checks are the checklist, in the order the page shows it.
@@ -118,9 +119,6 @@ message Setup {
   // install_url is the page that installs the GitHub App on more repositories.
   // It is empty without a GitHub App.
   string install_url = 4;
-  // factory_updates are the shipped factory files that need attention. It is
-  // empty when the factory is current.
-  repeated FactoryUpdate factory_updates = 5;
 }
 
 // SetupCheck is one line of the checklist.
@@ -132,8 +130,9 @@ message SetupCheck {
   bool ok = 2;
   // required is true when jobs cannot run while the check fails.
   bool required = 3;
-  // warning marks an optional check that found a problem, such as out-of-date
-  // factory files, rather than an optional feature that is off.
+  // warning marks an optional check that found a problem, such as a pipeline
+  // that no online runner can run. It is false for an optional feature that is
+  // off.
   bool warning = 4;
   // detail says what the check found.
   string detail = 5;

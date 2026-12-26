@@ -46,9 +46,7 @@ const (
 // PipelineServiceClient is a client for the tsune.v1.PipelineService service.
 type PipelineServiceClient interface {
 	// ListPipelines returns every pipeline in the factory and the one that a job
-	// runs when it names none. It also returns the shipped factory files that are
-	// out of date. The
-	// list is empty when the factory has no pipelines.
+	// runs when it names none. The list is empty when the factory has no pipelines.
 	ListPipelines(context.Context, *connect.Request[v1.ListPipelinesRequest]) (*connect.Response[v1.ListPipelinesResponse], error)
 	// Reload reads config.yaml and the factory directory again and applies what
 	// can change while the control plane runs: pipelines, agents, prompts,
@@ -135,9 +133,7 @@ func (c *pipelineServiceClient) GetFactoryChanges(ctx context.Context, req *conn
 // PipelineServiceHandler is an implementation of the tsune.v1.PipelineService service.
 type PipelineServiceHandler interface {
 	// ListPipelines returns every pipeline in the factory and the one that a job
-	// runs when it names none. It also returns the shipped factory files that are
-	// out of date. The
-	// list is empty when the factory has no pipelines.
+	// runs when it names none. The list is empty when the factory has no pipelines.
 	ListPipelines(context.Context, *connect.Request[v1.ListPipelinesRequest]) (*connect.Response[v1.ListPipelinesResponse], error)
 	// Reload reads config.yaml and the factory directory again and applies what
 	// can change while the control plane runs: pipelines, agents, prompts,

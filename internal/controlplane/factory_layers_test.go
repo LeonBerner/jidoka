@@ -1,6 +1,9 @@
 package controlplane_test
 
 import (
+	"crypto/sha256"
+	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -10,6 +13,8 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/reflect/protoregistry"
 
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
@@ -46,8 +51,8 @@ func (r *reloadable) unchanged(t *testing.T, when string) {
 	if _, err := startEval(t, r.Plane, &tsunev1.StartEvalRequest{CandidateOnDisk: true}); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "has not changed") {
 		t.Errorf("%s, an eval of the files on disk = %v, want it to say that nothing changed", when, err)
 	}
-	if reloaded := r.reload(t); len(reloaded.Changed) != 0 || reloaded.FactoryWarning != "" {
-		t.Errorf("%s, a reload = %v, want no change and no warning", when, reloaded)
+	if reloaded := r.reload(t); len(reloaded.Changed) != 0 {
+		t.Errorf("%s, a reload = %v, want no change", when, reloaded)
 	}
 }
 
@@ -84,8 +89,8 @@ func TestAFileThatReplacesABuiltInOneIsAChangeOfIt(t *testing.T) {
 	if !slices.Contains(changes.Pipelines, "default") {
 		t.Errorf("the change touches %v, want the built-in default pipeline too", changes.Pipelines)
 	}
-	if reloaded := r.reload(t); !slices.Equal(reloaded.Changed, []string{"prompt updated: rules.md"}) || reloaded.FactoryWarning != "" {
-		t.Errorf("reload = %v, want the prompt updated and no warning", reloaded)
+	if reloaded := r.reload(t); !slices.Equal(reloaded.Changed, []string{"prompt updated: rules.md"}) {
+		t.Errorf("reload = %v, want the prompt updated", reloaded)
 	}
 	r.unchanged(t, "after the reload")
 
@@ -106,6 +111,47 @@ func TestAReloadLogsWhatComesFromTheFolder(t *testing.T) {
 	r.reload(t)
 	if want := "tsune: 1 file from " + r.files.path("") + ": replaces " + builtInRules + "\n"; strings.Count(r.Log.String(), want) != 1 {
 		t.Errorf("the log = %q, want the line %q", r.Log, want)
+	}
+}
+
+func TestAnUneditedCopyOfAnOlderVersionGetsNoWarning(t *testing.T) {
+	const older = "The rules of an older version.\n"
+	t.Setenv("GH_TOKEN", "ghp_testtoken")
+	r := startWithoutFolder(t)
+	r.Log.Forget()
+	r.files.write(t, builtInRules, older)
+	r.files.write(t, "manifest.yaml", fmt.Sprintf("files:\n    %s: sha256:%x\n", builtInRules, sha256.Sum256([]byte(older))))
+	r.changes(t, "prompt updated: rules.md")
+	if strings.Contains(r.Log.String(), "warning") {
+		t.Errorf("the log of the reload = %q, want no warning", r.Log)
+	}
+	if found := check(getSetup(t, r.Plane, false), "Factory"); found.Name != "" {
+		t.Errorf("the setup page has the check %v, and nothing on it can fix the copy", found)
+	}
+}
+
+func TestTheAPISaysNothingAboutCopiesOfBuiltInFiles(t *testing.T) {
+	for _, removed := range []struct {
+		message proto.Message
+		field   protoreflect.Name
+		number  protoreflect.FieldNumber
+	}{
+		{&tsunev1.ReloadResponse{}, "factory_warning", 3},
+		{&tsunev1.ListPipelinesResponse{}, "factory_updates", 3},
+		{&tsunev1.Setup{}, "factory_updates", 5},
+	} {
+		message := removed.message.ProtoReflect().Descriptor()
+		if message.Fields().ByName(removed.field) != nil {
+			t.Errorf("%s still has %s, which nothing can fill", message.Name(), removed.field)
+		}
+		if !message.ReservedNames().Has(removed.field) || !message.ReservedRanges().Has(removed.number) {
+			t.Errorf("%s does not reserve %s and its number %d, so an older tsune reload could read a later field as this one", message.Name(), removed.field, removed.number)
+		}
+	}
+	for _, name := range []protoreflect.FullName{"tsune.v1.FactoryUpdate", "tsune.v1.FactoryFileStatus"} {
+		if _, err := protoregistry.GlobalFiles.FindDescriptorByName(name); !errors.Is(err, protoregistry.NotFound) {
+			t.Errorf("the API still has %s, and no field uses it", name)
+		}
 	}
 }
 

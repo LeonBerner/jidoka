@@ -1,7 +1,6 @@
 package controlplane_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -17,7 +16,6 @@ import (
 	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/controlplane"
 	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
-	"github.com/LeonBerner/tsune/internal/factory"
 	"github.com/LeonBerner/tsune/internal/jobs/record"
 	"github.com/LeonBerner/tsune/internal/runs"
 	"github.com/LeonBerner/tsune/internal/step/contract"
@@ -128,23 +126,6 @@ func TestRunnersListNamesTheCurrentStepsAgents(t *testing.T) {
 	job := fleet.Runners[0].Jobs[0]
 	if job.Step != "work" || job.Pipeline != "default" || len(job.Agents) != 1 || job.Agents[0].Name != "review" || job.Agents[0].Options.GetHarness() != "agy" || job.Agents[0].Options.GetModel() != "gemini-4-neon-high" {
 		t.Fatalf("job = %v", job)
-	}
-}
-
-func TestNewLogsFactoryWarningWhenOutdated(t *testing.T) {
-	loaded := planetest.Steps(runnerv1.Step{Name: "work", Run: "true"})
-	loaded.Updates = []factory.FileUpdate{
-		{Path: "pipelines/default.yaml", Status: factory.FileOutdated},
-		{Path: "scripts/publish.sh", Status: factory.FileEdited},
-	}
-	var log bytes.Buffer
-	if _, err := controlplane.New(planetest.Config(), planetest.OpenStores(t), loaded, planetest.Version, &log); err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"tsune: warning:", "pipelines/default.yaml", "scripts/publish.sh (edited)", "tsune factory upgrade"} {
-		if !strings.Contains(log.String(), want) {
-			t.Fatalf("log missing %q: %q", want, log.String())
-		}
 	}
 }
 

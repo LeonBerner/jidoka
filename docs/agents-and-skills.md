@@ -167,7 +167,8 @@ Each harness must be installed and signed in on the runner.
 
 ## Shipped agents
 
-`tsune init` ships these agents in `factory/agents/`.
+These agents are built into the `tsune` program. To change one, copy it into the factory with
+[`tsune setup eject`](factory.md#change-a-built-in-file), such as `tsune setup eject agents/review.md`.
 
 | Agent | What it does |
 | --- | --- |

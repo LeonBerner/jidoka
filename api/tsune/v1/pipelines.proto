@@ -14,9 +14,7 @@ option go_package = "github.com/LeonBerner/tsune/api/tsune/v1;tsunev1";
 // the service reads them and reloads them after an edit.
 service PipelineService {
   // ListPipelines returns every pipeline in the factory and the one that a job
-  // runs when it names none. It also returns the shipped factory files that are
-  // out of date. The
-  // list is empty when the factory has no pipelines.
+  // runs when it names none. The list is empty when the factory has no pipelines.
   rpc ListPipelines(ListPipelinesRequest) returns (ListPipelinesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (tsune.v1.access) = ACCESS_READ;
@@ -61,14 +59,12 @@ message ListPipelinesRequest {}
 
 // ListPipelinesResponse is the factory's pipelines.
 message ListPipelinesResponse {
+  reserved 3;
+  reserved "factory_updates";
   // pipelines lists every pipeline by name.
   repeated Pipeline pipelines = 1;
   // default_pipeline is the name of the pipeline a job runs when it names none.
   string default_pipeline = 2;
-  // factory_updates lists the files that tsune init installed in the factory
-  // directory and that are out of date now. A built-in file that is not in the
-  // directory is never out of date, because it comes from the program.
-  repeated FactoryUpdate factory_updates = 3;
 }
 
 // Pipeline is one pipeline file: what it is for, what it inherits and
@@ -179,46 +175,18 @@ message StepScript {
   string content = 2;
 }
 
-// FactoryFileStatus says how a shipped factory file compares to the one the
-// binary ships.
-enum FactoryFileStatus {
-  // FACTORY_FILE_STATUS_UNSPECIFIED is a status this version does not know.
-  FACTORY_FILE_STATUS_UNSPECIFIED = 0;
-  // FACTORY_FILE_STATUS_CURRENT is as the binary ships it.
-  FACTORY_FILE_STATUS_CURRENT = 1;
-  // FACTORY_FILE_STATUS_CUSTOMIZED was edited on top of the current shipped
-  // version.
-  FACTORY_FILE_STATUS_CUSTOMIZED = 2;
-  // FACTORY_FILE_STATUS_OUTDATED is an older shipped version, not edited.
-  FACTORY_FILE_STATUS_OUTDATED = 3;
-  // FACTORY_FILE_STATUS_EDITED was edited, so an upgrade would overwrite the
-  // edits.
-  FACTORY_FILE_STATUS_EDITED = 4;
-  // FACTORY_FILE_STATUS_MISSING is a shipped file the factory does not have.
-  FACTORY_FILE_STATUS_MISSING = 5;
-}
-
-// FactoryUpdate is a shipped factory file that needs attention.
-message FactoryUpdate {
-  // path is the file's path, relative to the factory directory.
-  string path = 1;
-  // status says what is wrong with it.
-  FactoryFileStatus status = 2;
-}
-
 message ReloadRequest {}
 
 // ReloadResponse says what a reload applied and what it left.
 message ReloadResponse {
+  reserved 3;
+  reserved "factory_warning";
   // changed describes each change the reload applied. It is empty when nothing
   // changed.
   repeated string changed = 1;
   // restart_needed names the settings that differ from the running ones and only
   // take effect when the control plane restarts.
   repeated string restart_needed = 2;
-  // factory_warning says, when the factory is usable but has a problem worth
-  // fixing, what it is. It is empty otherwise.
-  string factory_warning = 3;
   // warnings name what works and may still surprise someone, such as a public
   // project whose home repository is private.
   repeated string warnings = 4;

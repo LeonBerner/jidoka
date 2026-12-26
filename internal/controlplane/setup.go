@@ -132,11 +132,6 @@ func (a setupAPI) setup(ctx context.Context, refresh bool) (*tsunev1.Setup, erro
 	setup.Checks = append(setup.Checks, ghIssues)
 	setup.Checks = append(setup.Checks, a.tracesCheck())
 
-	if check, ok := factoryCheck(st.live.Factory); ok {
-		setup.Checks = append(setup.Checks, check)
-		setup.FactoryUpdates = factoryUpdateMessages(st.live.Factory.Updates)
-	}
-
 	setup.Ready = !slices.ContainsFunc(setup.Checks, func(check *tsunev1.SetupCheck) bool { return check.Required && !check.Ok })
 	return setup, nil
 }
@@ -283,32 +278,4 @@ func (a setupAPI) harnessCheck(loaded *factory.Factory, runners []fleet.Runner) 
 		check.Link = docs + "runners.md"
 	}
 	return check, true
-}
-
-func factoryCheck(loaded *factory.Factory) (*tsunev1.SetupCheck, bool) {
-	if loaded == nil || len(loaded.Updates) == 0 {
-		return nil, false
-	}
-	names := make([]string, len(loaded.Updates))
-	for i, update := range loaded.Updates {
-		switch update.Status {
-		case factory.FileEdited:
-			names[i] = update.Path + " (edited)"
-		case factory.FileMissing:
-			names[i] = update.Path + " (missing)"
-		default:
-			names[i] = update.Path
-		}
-	}
-	noun := fmt.Sprintf("%d factory files are", len(names))
-	if len(names) == 1 {
-		noun = "1 factory file is"
-	}
-	return &tsunev1.SetupCheck{
-		Name:    "Factory",
-		Ok:      false,
-		Warning: true,
-		Detail:  fmt.Sprintf("%s out of date: %s.", noun, strings.Join(names, ", ")),
-		Fix:     "Run tsune factory upgrade, then tsune reload.",
-	}, true
 }

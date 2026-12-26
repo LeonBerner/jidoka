@@ -71,9 +71,6 @@ func TestAFolderWithNoFilesHasTheBuiltInFilesInEffect(t *testing.T) {
 				t.Errorf("sources = %v, want the built-in files", slices.Sorted(maps.Keys(loaded.Sources)))
 			}
 			requireOrigins(t, loaded)
-			if len(loaded.Updates) != 0 {
-				t.Errorf("updates = %v: a built-in file that is not in the folder is not out of date", loaded.Updates)
-			}
 		})
 	}
 }
@@ -100,9 +97,6 @@ func TestTheProgramsOwnFilesLoadWithNoFolder(t *testing.T) {
 		}
 	}
 	requireOrigins(t, loaded)
-	if warning := WarningLine(loaded.Updates); warning != "" {
-		t.Errorf("a person with no files gets the warning %q", warning)
-	}
 }
 
 func TestAFileOfTheFolderReplacesTheWholeBuiltInFile(t *testing.T) {
@@ -386,7 +380,7 @@ func TestAFolderReachedThroughALinkLoads(t *testing.T) {
 
 func TestOnlyFactoryFilesOfTheProgramAreInEffect(t *testing.T) {
 	builtIn := builtInFiles()
-	for _, path := range []string{ManifestName, "README.md", "skills/README.md", "scripts/lib/helper.sh"} {
+	for _, path := range []string{"manifest.yaml", "README.md", "skills/README.md", "scripts/lib/helper.sh"} {
 		builtIn[path] = &fstest.MapFile{Data: []byte("Not a factory file.\n")}
 	}
 	loaded := over(t, builtIn, t.TempDir())
@@ -395,19 +389,28 @@ func TestOnlyFactoryFilesOfTheProgramAreInEffect(t *testing.T) {
 	}
 }
 
-func TestTheManifestSaysNothingAboutWhichFileIsInEffect(t *testing.T) {
-	directory := writeFiles(t, map[string]string{"prompts/rules.md": "Our rules.\n"})
-	if err := WriteManifest(directory, Manifest{Files: map[string]string{
-		"prompts/rules.md":    HashBytes([]byte("Our rules.\n")),
-		"agents/implement.md": HashBytes([]byte("An agent that the person deleted.\n")),
-	}}); err != nil {
-		t.Fatal(err)
+func TestNothingReadsTheManifestThatAnOlderInitWrote(t *testing.T) {
+	const name = "manifest.yaml"
+	for what, put := range map[string]func(path string) error{
+		"the hash of a file that the person deleted": func(path string) error {
+			return os.WriteFile(path, []byte("files:\n    agents/implement.md: sha256:0123\n"), 0o600)
+		},
+		"text that is not YAML": func(path string) error { return os.WriteFile(path, []byte("[not closed\n"), 0o600) },
+		"a link to nothing":     func(path string) error { return os.Symlink("gone", path) },
+		"a folder":              func(path string) error { return os.Mkdir(path, 0o700) },
+	} {
+		t.Run(what, func(t *testing.T) {
+			directory := writeFiles(t, map[string]string{"prompts/rules.md": "Our rules.\n"})
+			if err := put(filepath.Join(directory, name)); err != nil {
+				t.Fatal(err)
+			}
+			loaded := over(t, builtInFiles(), directory)
+			if loaded.Sources["prompts/rules.md"] != "Our rules.\n" || loaded.Sources["agents/implement.md"] != builtInAgent {
+				t.Errorf("rules = %q, implement = %q", loaded.Sources["prompts/rules.md"], loaded.Sources["agents/implement.md"])
+			}
+			requireOrigins(t, loaded, "prompts/rules.md")
+		})
 	}
-	loaded := over(t, builtInFiles(), directory)
-	if loaded.Sources["prompts/rules.md"] != "Our rules.\n" || loaded.Sources["agents/implement.md"] != builtInAgent {
-		t.Errorf("rules = %q, implement = %q", loaded.Sources["prompts/rules.md"], loaded.Sources["agents/implement.md"])
-	}
-	requireOrigins(t, loaded, "prompts/rules.md")
 }
 
 func TestTheSizeCapCountsTheFilesInEffect(t *testing.T) {

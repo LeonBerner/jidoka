@@ -93,18 +93,6 @@ test("the figures wait for GetStats in their own cells, so the pipelines show fi
   expect(document.querySelector("[data-figure][aria-busy]")).toBe(null);
 });
 
-test("factory files that are out of date are a notice above the pipelines that says which and what to run", async () => {
-  await mount(pipelines(), "factory-outdated");
-  await eventually(() => expect(document.querySelector("[data-factory-warning]")).toBeTruthy());
-  const notice = query("[data-factory-warning]");
-  expect(notice.dataset.slot).toBe("notice");
-  expect(notice.dataset.andon).toBe("attention");
-  expect(notice.textContent).toMatch(/2 factory files are out of date\. Run tsune factory upgrade, then tsune reload\./);
-  expect(notice.textContent).toMatch(/agents\/publish\.md \(edited locally\)/);
-  expect(notice.textContent).toMatch(/scripts\/checkout\.sh/);
-  expect(notice.textContent).not.toMatch(/\(outdated\)/);
-});
-
 test("a pipeline's page shows its file, figures, steps with their kind and agent or command, and what else its file says", async () => {
   await mount(pipeline("default"), "pipelines-detail");
   await eventually(() => expect(document.querySelector("[data-step]")).toBeTruthy());

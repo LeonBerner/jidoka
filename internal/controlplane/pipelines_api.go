@@ -31,20 +31,8 @@ func (a pipelineAPI) ListPipelines(context.Context, *connect.Request[tsunev1.Lis
 	response := &tsunev1.ListPipelinesResponse{DefaultPipeline: st.config.Server.EffectiveDefaultPipeline()}
 	if st.live.Factory != nil {
 		response.Pipelines = pipelineMessages(st.live.Factory)
-		response.FactoryUpdates = factoryUpdateMessages(st.live.Factory.Updates)
 	}
 	return connect.NewResponse(response), nil
-}
-
-func factoryUpdateMessages(updates []factory.FileUpdate) []*tsunev1.FactoryUpdate {
-	var messages []*tsunev1.FactoryUpdate
-	for _, update := range updates {
-		messages = append(messages, &tsunev1.FactoryUpdate{
-			Path:   update.Path,
-			Status: factoryFileStatuses.value(string(update.Status), tsunev1.FactoryFileStatus_FACTORY_FILE_STATUS_UNSPECIFIED),
-		})
-	}
-	return messages
 }
 
 func (a pipelineAPI) Reload(ctx context.Context, _ *connect.Request[tsunev1.ReloadRequest]) (*connect.Response[tsunev1.ReloadResponse], error) {
@@ -68,10 +56,9 @@ func (a pipelineAPI) Reload(ctx context.Context, _ *connect.Request[tsunev1.Relo
 		fmt.Fprintf(a.log, "tsune: %s reloaded configuration (no changes)\n", caller.Name)
 	}
 	return connect.NewResponse(&tsunev1.ReloadResponse{
-		Changed:        result.Changed,
-		RestartNeeded:  result.RestartNeeded,
-		FactoryWarning: result.FactoryWarning,
-		Warnings:       a.projects.homeWarnings(ctx),
+		Changed:       result.Changed,
+		RestartNeeded: result.RestartNeeded,
+		Warnings:      a.projects.homeWarnings(ctx),
 	}), nil
 }
 
