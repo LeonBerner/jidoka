@@ -116,7 +116,7 @@ on deploy runners. `tsune init` does not install these pipelines.
 2. Add your deploy scripts, `deploy.sh` and `smoke-test.sh`, to `factory/scripts/`.
 3. Add the two pipelines below to `factory/pipelines/`.
 4. Give the runners that hold the deploy credentials the label `deploy`.
-5. Run `tsune factory check`, then `tsune reload`.
+5. Run `tsune setup check`, then `tsune reload`.
 
 ### `factory/pipelines/feature.yaml`
 

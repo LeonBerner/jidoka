@@ -24,14 +24,45 @@ factory/
 Keep what an agent is told in `agents/`, and shell in `scripts/`. Keep a pipeline to a short list
 of steps that call them.
 
+## See what is in effect
+
+1. In the configuration directory, run `tsune setup show`.
+   It lists each file in effect, and where the file comes from.
+
+   ```sh
+   $ tsune setup show
+   program           agents/implement.md
+   folder (new)      pipelines/ours.yaml
+   folder (changed)  prompts/merge-policy.md
+   folder (equal)    prompts/rules.md
+   ```
+
+   This list is shortened. The [marks](#setup-commands) say how a file of your directory compares with
+   the built-in one.
+2. To read one file as it is in effect, run `tsune setup show <file>`, such as
+   `tsune setup show prompts/merge-policy.md`.
+3. To see how your files differ from the built-in ones, run `tsune setup diff`.
+   Add a file to compare only that file.
+
+## Change a built-in file
+
+1. Run `tsune setup eject <file>`, such as `tsune setup eject prompts/merge-policy.md`.
+   It copies the built-in file into the factory directory, and makes the directory if there is none.
+2. Edit the copy.
+3. [Check the factory](#check-the-factory), then run `tsune reload`.
+
+The copy replaces the built-in file, so an update of Tsune does not change it. After an update, run
+`tsune setup diff` to compare your files with the new built-in ones. To go back to the built-in file,
+delete your file.
+
 ## Check the factory
 
 Check the factory before each restart or reload, and in CI on each change to `factory/`.
 
-1. In the configuration directory, run `tsune factory check`.
+1. In the configuration directory, run `tsune setup check`.
 
    ```sh
-   $ tsune factory check
+   $ tsune setup check
    factory loads: 2 pipelines, 6 agents, 0 automations
    2 files from /srv/tsune/factory: replaces prompts/rules.md; adds pipelines/ours.yaml
    ```
@@ -39,12 +70,15 @@ Check the factory before each restart or reload, and in CI on each change to `fa
    The first line counts the built-in files too. The second line says what the factory directory
    replaces and adds. `tsune start` and `tsune reload` write the same line to the log of the control
    plane.
-2. If the factory does not load, fix each problem that the command prints, and run it again.
-   The command prints one problem a line, with the path of the file inside the factory, and
-   exits 1.
+2. If the factory does not load, fix each problem, and run the command again.
+   Each problem starts on a line of its own, with the path of the file inside the factory. The
+   command exits 1.
 3. To check another `config.yaml`, add `--config <file>`.
 4. To check another factory directory against that `config.yaml`, add `--dir <directory>`. In CI,
    use it to check the `factory/` of a pull request.
+
+The command also warns about each copy in the directory that is equal to the built-in file. The warning
+does not change the exit code. Delete such a copy to get updates of the file again.
 
 The command loads `config.yaml` and the factory in the same way as `tsune start`. It needs no server,
 no database and no network. It uses the built-in files of the `tsune` program that you run, and
@@ -57,7 +91,7 @@ and Evals, before you press **Reload**.
 
 ## Reload the factory
 
-1. Run `tsune factory check`.
+1. Run `tsune setup check`.
 2. Run `tsune reload`.
    If the new factory is valid, the control plane uses it for each run queued after the reload.
    If it is not valid, the control plane keeps the factory that it has and reports the problem.
@@ -87,6 +121,40 @@ with each update of Tsune. To keep the copies and update them, do these steps:
    This overwrites every edited file with its shipped copy.
 3. Commit the changed files and `factory/manifest.yaml`.
 4. Run `tsune reload`. You do not need to restart the control plane.
+
+## Setup commands
+
+These commands read the factory directory on the machine where you run them. They need no server and
+no database. They take the directory from `config.yaml`, or from `--dir <directory>`.
+
+| Command | What it does | `--json` |
+| --- | --- | --- |
+| `tsune setup show [file]` | List the files in effect, or print one | Yes |
+| `tsune setup diff [file]` | Show how your files differ from the built-in ones | Yes |
+| `tsune setup check` | Load the factory, and print each problem | Yes |
+| `tsune setup eject <file>` | Copy a built-in file into the directory | No |
+
+`<file>` is the path in the factory directory, such as `agents/implement.md`.
+
+| Mark | `origin` | `change` | Meaning |
+| --- | --- | --- | --- |
+| `program` | `program` | Not there | The built-in file |
+| `folder (changed)` | `folder` | `changed` | Your file replaces a built-in file and differs from it |
+| `folder (new)` | `folder` | `new` | Your file has no built-in file |
+| `folder (equal)` | `folder` | `equal` | Your file is a copy of the built-in file, and gets no updates |
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | The command did its work. For `diff`, this is so also when files differ |
+| 1 | The factory directory has a problem. `show` and `diff` print it first, then the files that they can read |
+| 2 | The name of a file is wrong, `eject` refused to copy, or a directory that you named does not exist |
+
+With `--json`, `show` and `diff` print `folder` and `files`. Each file has `path`, `origin` and `change`.
+`show <file>` adds `content`, and `diff` adds `diff` for a changed file. `check` prints `folder`,
+`problems` and `warnings`. Each problem is a text, and each warning has a `path` and a `reason`.
+
+JSON holds only UTF-8, so a byte that is not UTF-8 becomes the character U+FFFD. Without `--json`,
+`show <file>` prints the exact bytes.
 
 ## Factory topics
 
@@ -129,6 +197,20 @@ A copy of a built-in file counts as your file, even when nobody edited it. Tsune
 If the factory directory does not exist, the built-in files are the whole factory. This is so only
 when nothing names the directory. If `server.factory`, `--dir` or `--factory` names it, it must exist,
 also when the name is `factory`.
+
+### Copies and terminals
+
+`tsune setup eject` never replaces a file. It also refuses a file or a folder in the directory that is a
+link, because the copy could then land in another place. The factory directory itself can be a link.
+
+A file can hold control characters that move the cursor or hide text. So `show` and `diff` print them as
+text on a terminal, such as `\x1b`. A file or a pipe gets the exact bytes. `check` always prints them as
+text.
+
+### Problems that `show` and `diff` find
+
+`show` and `diff` find each of the [names that stop the load](#names-that-stop-the-load). They do not
+load the files, so they do not find a mistake in the text of a file. Run `tsune setup check` for that.
 
 ### Names that stop the load
 

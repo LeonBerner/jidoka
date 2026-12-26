@@ -79,25 +79,36 @@ func skillFolder(path string) (string, bool) {
 	return skillsKind.directory + "/" + name + "/", true
 }
 
-func (f *Factory) checkOverlays() error {
+func (f *Factory) overlaidProjects() ([]string, error) {
 	projects := slices.SortedFunc(maps.Keys(f.Overlays), func(a, b string) int {
 		return cmp.Or(strings.Compare(strings.ToLower(a), strings.ToLower(b)), strings.Compare(a, b))
 	})
 	for index := 1; index < len(projects); index++ {
 		if strings.EqualFold(projects[index-1], projects[index]) {
-			return fmt.Errorf("%s/%s and %s/%s overlay one repository: keep one", projectsKind.directory, projects[index-1], projectsKind.directory, projects[index])
+			return nil, fmt.Errorf("%s/%s and %s/%s overlay one repository: keep one", projectsKind.directory, projects[index-1], projectsKind.directory, projects[index])
 		}
+	}
+	return projects, nil
+}
+
+func (f *Factory) checkOverlayCase(project string) error {
+	return checkCase(slices.Collect(maps.Keys(f.FilesFor(project))), func(path string) string {
+		if _, found := f.Overlays[project][path]; found {
+			return projectsKind.directory + "/" + project + "/" + path
+		}
+		return path
+	})
+}
+
+func (f *Factory) checkOverlays() error {
+	projects, err := f.overlaidProjects()
+	if err != nil {
+		return err
 	}
 	var problems []error
 	for _, project := range projects {
-		files := f.FilesFor(project)
-		problems = append(problems, checkCase(slices.Collect(maps.Keys(files)), func(path string) string {
-			if _, found := f.Overlays[project][path]; found {
-				return projectsKind.directory + "/" + project + "/" + path
-			}
-			return path
-		}))
-		for _, problem := range CheckSkills(files) {
+		problems = append(problems, f.checkOverlayCase(project))
+		for _, problem := range CheckSkills(f.FilesFor(project)) {
 			problems = append(problems, fmt.Errorf("project %s: %w", project, problem))
 		}
 	}

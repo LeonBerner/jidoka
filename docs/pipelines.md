@@ -15,7 +15,7 @@ review by a second model, a separate test, an approval gate or a deploy.
    Give each step a `name` and one of `run`, `agent`, `gate` or `trigger`.
 4. Add the [pipeline settings](#pipeline-settings) that the jobs need, such as `timeout` or
    `runs_on`.
-5. Run `tsune factory check`, then `tsune reload`.
+5. Run `tsune setup check`, then `tsune reload`.
    [Factory files](factory.md#check-the-factory) says what to do when the check fails.
 
 ```yaml
@@ -49,7 +49,7 @@ agent prompt and no script.
 1. Create a pipeline file, and set `extends` to the name of the base pipeline.
 2. Set `harness` and `model`. Set `effort` and [`advisor`](agents-and-skills.md#effort-and-advisor) the same
    way, if you need them.
-3. Run `tsune factory check`, then `tsune reload`.
+3. Run `tsune setup check`, then `tsune reload`.
 
 ```yaml
 # pipelines/neon.yaml

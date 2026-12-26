@@ -198,16 +198,7 @@ func parse(sources map[string]string) (*Factory, error) {
 		if total += len(body); total > maxFactoryFiles {
 			return nil, errFilesTooBig
 		}
-		if kind != projectsKind {
-			factory.Files[path] = body
-			continue
-		}
-		// checkSources checked the path.
-		repo, shared, _ := overlayPath(path)
-		if factory.Overlays[repo] == nil {
-			factory.Overlays[repo] = map[string]string{}
-		}
-		factory.Overlays[repo][shared] = body
+		factory.carry(path, body)
 	}
 	for _, name := range slices.Sorted(maps.Keys(factory.Pipelines)) {
 		if err := factory.checkAgents(factory.Pipelines[name]); err != nil {
@@ -235,6 +226,23 @@ func parse(sources map[string]string) (*Factory, error) {
 		return nil, err
 	}
 	return factory, nil
+}
+
+func (f *Factory) carry(path, body string) {
+	kind, _ := kindOf(path)
+	if !kind.carried {
+		return
+	}
+	if kind != projectsKind {
+		f.Files[path] = body
+		return
+	}
+	// checkName checked the path.
+	repo, shared, _ := overlayPath(path)
+	if f.Overlays[repo] == nil {
+		f.Overlays[repo] = map[string]string{}
+	}
+	f.Overlays[repo][shared] = body
 }
 
 func checkSources(sources map[string]string) error {
