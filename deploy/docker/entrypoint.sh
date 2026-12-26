@@ -69,7 +69,7 @@ create_step_users() {
 
 runner_yaml() {
 	echo "control_plane: http://127.0.0.1:7331"
-	echo "token_file: $data/.tsune/runner.token"
+	echo "token_file: $data/state/runner.token"
 	echo "data_directory: /var/lib/tsune-runner"
 	echo "slots: ${#users[@]}"
 	local IFS=,
@@ -111,7 +111,7 @@ prepare_data() {
 	chown tsune:tsune "$data"
 	chmod 0700 "$data"
 	find "$data" -xdev ! -user tsune -exec chown -h tsune:tsune {} +
-	if [[ ! -e $data/.tsune/runner.token ]]; then
+	if [[ ! -e $data/state/runner.token ]]; then
 		"${as_tsune[@]}" init "$data" --listen 0.0.0.0:7331 --public-url http://localhost:7331 >/dev/null
 		# The runner reads the runner.yaml this script writes, not this one.
 		rm -f "$data/runner.yaml"

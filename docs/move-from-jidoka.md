@@ -25,15 +25,18 @@ runner on another machine has only `runner.yaml` and the state folder. Do these 
 1. Rename the state folder:
 
    ```sh
-   mv .jidoka .tsune
+   mv .jidoka state
    ```
 
 2. Run `tsune factory upgrade`. It updates each factory file that you did not edit, and it lists
    each file that you edited.
 3. Replace the old name in the settings, in the factory files that you edited and in `.gitignore`.
-   The command works on Linux and on macOS, and it skips a file that the folder does not have.
+   The commands work on Linux and on macOS, and they skip a file that the folder does not have. The
+   first one gives the state folder its new name in the settings.
 
    ```sh
+   grep -ls --null -F .jidoka/ config.yaml runner.yaml .gitignore |
+     xargs -0 perl -pi -e 's#\.jidoka/#state/#g'
    grep -rIls --null -i jidoka config.yaml runner.yaml factory .gitignore |
      xargs -0 perl -pi -e 's/jidoka/tsune/g; s/Jidoka/Tsune/g; s/JIDOKA/TSUNE/g'
    ```
@@ -44,7 +47,7 @@ runner on another machine has only `runner.yaml` and the state folder. Do these 
 6. If you want old jobs to show Tsune as the actor, change the stored name. For SQLite, run:
 
    ```sh
-   sqlite3 .tsune/jobs.db "
+   sqlite3 state/jobs.db "
      UPDATE jobs SET merged_by = 'tsune' WHERE merged_by = 'jidoka';
      UPDATE job_entries SET author = 'tsune' WHERE author = 'jidoka';
      UPDATE job_events SET actor = 'tsune' WHERE actor = 'jidoka';"
@@ -158,7 +161,7 @@ Tsune finds the App by its ID and its key, so the App works with its old name.
 - **The callback URL.** If the host name of the control plane changes, change `server.public_url`.
   Then change the callback URL of the App to the new `<public_url>/auth/github/callback`.
 - **The key file.** It moved with the state folder. Check that `private_key_file` in `config.yaml`
-  names `.tsune/github-app.pem`.
+  names `state/github-app.pem`.
 
 ## Start Tsune
 
@@ -173,7 +176,7 @@ Tsune finds the App by its ID and its key, so the App works with its old name.
 | Thing | Old | New |
 | --- | --- | --- |
 | Program | `jidoka` | `tsune` |
-| State folder | `.jidoka/` | `.tsune/` |
+| State folder | `.jidoka/` | `state/` |
 | Folder in a repository | `.jidoka/` | `.tsune/` |
 | Variables | `JIDOKA_*` | `TSUNE_*` |
 | Branch of a job | `jidoka/<job id>` | `tsune/<job id>` |

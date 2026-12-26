@@ -8,7 +8,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/LeonBerner/tsune/internal/identity"
 	"github.com/spf13/cobra"
 )
@@ -32,7 +31,7 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			db, err := database.Open(cfg.Server.Database)
+			db, err := openDatabaseOf(cfg)
 			if err != nil {
 				return err
 			}

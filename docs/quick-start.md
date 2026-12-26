@@ -97,8 +97,8 @@ factory/prompts/     rules every agent follows
 factory/scripts/     the shell those steps run
 ```
 
-It also creates `.tsune/`, which holds the database and a token for the local runner, and adds
-it to `.gitignore`. Tsune runs from the directory that holds its configuration, so keep that
+It also creates `state/`, which holds the database and a token for the local runner. The folder has
+a `.gitignore` of its own, so git never sees what is in it. Tsune runs from the directory that holds its configuration, so keep that
 directory in git.
 
 | Flag | What it does |

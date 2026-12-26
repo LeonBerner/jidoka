@@ -83,7 +83,7 @@ func newBlameCommand(options *commandOptions) *cobra.Command {
 	command.Flags().BoolVar(&asJSON, "json", false, "print the answer as JSON")
 	command.Flags().StringVar(&repository, "repo", "", "the repository as owner/name, or host/owner/name (default: the one that origin names)")
 	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or the control plane that runs from the configuration directory)")
-	command.Flags().StringVar(&token, "token", "", "API token that can read (default $TSUNE_TOKEN or the token in .tsune/commands.token)")
+	command.Flags().StringVar(&token, "token", "", "API token that can read (default $TSUNE_TOKEN or the token in state/commands.token)")
 	return command
 }
 

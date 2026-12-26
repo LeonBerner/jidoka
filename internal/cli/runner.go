@@ -46,7 +46,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("load factory:\n%s\nRun tsune factory check to check a fix without starting", factory.WithoutDirectory(err, tsuneConfig.Server.Factory))
 			}
-			db, err := database.Open(tsuneConfig.Server.Database)
+			db, err := openDatabaseOf(tsuneConfig)
 			if err != nil {
 				return err
 			}
@@ -183,6 +183,9 @@ func loadRunner(ctx context.Context, options *commandOptions) (agentrunner.Setti
 	runnerConfig, err := loadRunnerConfig(options)
 	if err != nil {
 		return agentrunner.Settings{}, nil, err
+	}
+	if err := prepareStateFor(options.configPath, runnerConfig.TokenFile, runnerConfig.DataDirectory); err != nil {
+		fmt.Fprintf(options.stderr, "tsune: warning: %s\n", err)
 	}
 	var executor sdk.Executor
 	switch {

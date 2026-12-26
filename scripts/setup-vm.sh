@@ -90,17 +90,17 @@ runuser -u "$runtime_user" -- env HOME="$runtime_home" bash -c 'cd && tsune init
 
 # runner.yaml moves once, so a later run of this script keeps the runner's own.
 # The token always moves: init revokes the last one, so only the new one works.
-install -d -o "$runner_user" -g "$runner_user" -m 0700 "$runner_home/.tsune"
+install -d -o "$runner_user" -g "$runner_user" -m 0700 "$runner_home/state"
 if [[ -e $runtime_home/runner.yaml && ! -e $runner_home/runner.yaml ]]; then
   install -o "$runner_user" -g "$runner_user" -m 0600 \
     "$runtime_home/runner.yaml" "$runner_home/runner.yaml"
 fi
 rm -f "$runtime_home/runner.yaml"
 runner_token_moved=false
-if [[ -e $runtime_home/.tsune/runner.token ]]; then
+if [[ -e $runtime_home/state/runner.token ]]; then
   install -o "$runner_user" -g "$runner_user" -m 0600 \
-    "$runtime_home/.tsune/runner.token" "$runner_home/.tsune/runner.token"
-  rm -f "$runtime_home/.tsune/runner.token"
+    "$runtime_home/state/runner.token" "$runner_home/state/runner.token"
+  rm -f "$runtime_home/state/runner.token"
   runner_token_moved=true
 fi
 

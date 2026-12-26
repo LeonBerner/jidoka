@@ -35,7 +35,7 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 			"webhook. tsune eval report compares each job with its replay.",
 	}
 	command.PersistentFlags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or the control plane that runs from the configuration directory)")
-	command.PersistentFlags().StringVar(&token, "token", "", "operator API token (default $TSUNE_TOKEN or the token in .tsune/commands.token)")
+	command.PersistentFlags().StringVar(&token, "token", "", "operator API token (default $TSUNE_TOKEN or the token in state/commands.token)")
 
 	var factoryDir string
 	var count, trials int32

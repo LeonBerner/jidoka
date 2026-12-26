@@ -79,7 +79,7 @@ and installs the agents where no step can change them. See
 
 With the sandbox on, a step cannot do these things:
 
-- read other runs, `.tsune/`, the runner's token or your home directory, apart from the home
+- read other runs, `state/`, the runner's token or your home directory, apart from the home
   directories on its `PATH` and the paths that you allow
 - reach container engines
 - on macOS, reach a Unix socket, such as an ssh agent, outside its run and its `sandbox.write`

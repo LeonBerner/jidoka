@@ -1,5 +1,6 @@
 .git
 .tsune
+state
 bin
 **/node_modules
 web/dist

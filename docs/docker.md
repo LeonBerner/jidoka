@@ -93,7 +93,7 @@ measurements.
    new one:
 
    ```sh
-   docker exec tsune rm /data/.tsune/runner.token
+   docker exec tsune rm /data/state/runner.token
    ```
 
 2. Stop and remove the old container, as in [Upgrade Tsune](#upgrade-tsune).

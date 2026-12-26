@@ -1,7 +1,7 @@
 # A local runner. Start it with: tsune runner start
 control_plane: http://127.0.0.1:7331
-token_file: .tsune/runner.token
-data_directory: .tsune/runner
+token_file: state/runner.token
+data_directory: state/runner
 slots: 2
 
 # Without a GitHub App on the control plane, the runner needs GH_TOKEN, for a
@@ -41,7 +41,7 @@ env: []
 # Run every step inside a sandbox: Seatbelt on macOS, bubblewrap (bwrap) on
 # Linux. A step can then read the system and the programs on its PATH, write
 # only its own run (workspace, control directory, private home and TMPDIR),
-# and use the network. Your home, other runs, .tsune/ and container engines
+# and use the network. Your home, other runs, state/ and container engines
 # stay out of reach. The runner refuses to start if it cannot apply the
 # sandbox, for example inside another Seatbelt sandbox, or on Linux without
 # bwrap or user namespaces. Works with login: true, which then seeds a private home; not available with Docker or Kubernetes.

@@ -32,8 +32,8 @@ dependencies in place.
 
    ```yaml
    control_plane: http://10.0.0.5:7331
-   token_file: .tsune/runner.token
-   data_directory: .tsune/runner
+   token_file: state/runner.token
+   data_directory: state/runner
    slots: 2
    labels: [macos, arm64]   # optional; target this host with runs_on
    credentials:
@@ -78,8 +78,8 @@ Until the first release, build the runner image with
 
    ```yaml
    control_plane: http://10.0.0.5:7331
-   token_file: .tsune/runner.token
-   data_directory: .tsune/runner
+   token_file: state/runner.token
+   data_directory: state/runner
    slots: 2
    credentials:
      - name: ANTHROPIC_API_KEY

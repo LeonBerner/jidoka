@@ -8,8 +8,8 @@ error names the key and its line.
 ## Set up the configuration directory
 
 1. Run `tsune init [directory]`.
-   It writes commented copies of `config.yaml` and `runner.yaml` into the directory, and adds
-   `.tsune/` to `.gitignore`.
+   It writes commented copies of `config.yaml` and `runner.yaml` into the directory, and makes
+   `state/` with a `.gitignore` of its own.
 2. To set the address, run `tsune init` with `--listen` and `--public-url`.
    They set `listen` and `public_url` in a `config.yaml` that `init` creates. They leave a
    `config.yaml` that exists alone.
@@ -68,11 +68,11 @@ my-tsune/          a git repository
   factory/agents/      agents
   factory/prompts/     prompts
   factory/scripts/     scripts
-  .tsune/          state, ignored by git
+  state/               the state, with a .gitignore of its own
 ```
 
 Tsune reads a relative path in either file from the file's own directory. By default, Tsune
-writes everything under `.tsune/` beside the configuration: the database, the runner token, the
+writes everything under `state/` beside the configuration: the database, the runner token, the
 [token for the commands](people.md#the-token-for-the-commands-on-this-machine) and the run workspaces.
 
 A pipeline can inherit from another pipeline with `extends: <pipeline>`. It can set its own
@@ -89,7 +89,7 @@ and for each run, and it needs no `GH_TOKEN`.
 server:
   listen: 127.0.0.1:7331
   # public_url: https://tsune.example.com
-  database: .tsune/jobs.db
+  database: state/jobs.db
   factory: factory
   default_pipeline: default
   run_timeout: 60m
@@ -145,7 +145,7 @@ github:
 | `server.listen` | host and port | `127.0.0.1:7331` | The address for the web app, the API and the runners. An address that is not loopback needs `public_url` or `auth.allow_token_only_public`, or the control plane refuses to start. See [Listen address](#listen-address) |
 | `server.public_url` | URL | none | The base URL of the web app, such as `https://tsune.example.com`. See [Public URL](#public-url) |
 | `server.trusted_proxies` | list of addresses and CIDRs | empty, which trusts the header of no one | The addresses that the proxies in front of the control plane connect from. See [Trusted proxies](#trusted-proxies) |
-| `server.database` | path or URL | `.tsune/jobs.db` | A SQLite file, or a PostgreSQL URL that starts with `postgres://` or `postgresql://`. Back it up. See [Database](#database) |
+| `server.database` | path or URL | `state/jobs.db` | A SQLite file, or a PostgreSQL URL that starts with `postgres://` or `postgresql://`. Back it up. See [Database](#database) |
 | `server.factory` | path | `factory` | The factory directory |
 | `server.default_pipeline` | pipeline name | `default` | The pipeline of a job that names none. It cannot declare required [pipeline inputs](pipelines.md#pipeline-inputs), which are inputs with no `default:` |
 | `server.run_timeout` | duration, `1s` or more | `60m` | The deadline of one run, when its pipeline sets none |
@@ -287,8 +287,8 @@ also needs a restart.
 | Setting | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `control_plane` | HTTP or HTTPS URL | none, required | The control plane's address |
-| `token_file` | path | `.tsune/runner.token` | A file that holds this runner's token |
-| `data_directory` | path | `.tsune/runner` | The workspaces and activity, which the runner removes after each run. Each local runner needs a directory of its own, and refuses to start on one that another runner uses |
+| `token_file` | path | `state/runner.token` | A file that holds this runner's token |
+| `data_directory` | path | `state/runner` | The workspaces and activity, which the runner removes after each run. Each local runner needs a directory of its own, and refuses to start on one that another runner uses |
 | `slots` | integer, more than zero | `1` | How many runs at once |
 | `labels` | list of labels | none | The labels that this runner advertises, such as `macos` or `gpu`. See [Targeting hosts with labels](runners.md#target-hosts-with-labels) |
 | `credentials` | list | none | Keys that the runner keeps from its steps, each with a `name`, the `hosts` that can receive it and an optional `file`. Steps see a placeholder. On Kubernetes, each names a key of the Secret and has no `file`. See [Keep keys out of steps](credentials.md#keep-keys-out-of-steps) |
@@ -501,10 +501,10 @@ plane. Each one takes the first value that it finds:
 
 | Value | Order |
 | --- | --- |
-| Address | `--url`, `TSUNE_URL`, then `.tsune/control-plane.json` beside `config.yaml` |
-| Token | `--token`, `TSUNE_TOKEN`, then `.tsune/commands.token` beside `config.yaml` |
+| Address | `--url`, `TSUNE_URL`, then `state/control-plane.json` beside `config.yaml` |
+| Token | `--token`, `TSUNE_TOKEN`, then `state/commands.token` beside `config.yaml` |
 
-The control plane writes its address to `.tsune/control-plane.json` when it starts, and holds a lock on
+The control plane writes its address to `state/control-plane.json` when it starts, and holds a lock on
 the file while it runs. A command uses the address only while a control plane holds the lock. The file
 stays after a stop or a crash, and then the command says that no control plane runs there.
 

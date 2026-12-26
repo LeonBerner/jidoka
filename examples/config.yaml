@@ -2,8 +2,8 @@ server:
   listen: 127.0.0.1:7331
   # public_url: https://tsune.example.com
   # Relative paths are read from this file's directory. Tsune writes its
-  # state under .tsune/, which init adds to .gitignore.
-  database: .tsune/jobs.db
+  # state under state/, which has a .gitignore of its own.
+  database: state/jobs.db
   # durable runs each job as a DBOS workflow in the same database, so a crash
   # mid-wait loses nothing. See docs/configuration.md.
   # orchestrator: builtin
@@ -27,7 +27,7 @@ github:
   steward_retries: 2
   # app:
   #   id: 123456
-  #   private_key_file: .tsune/github-app.pem
+  #   private_key_file: state/github-app.pem
   #   # Or read the key from a password manager:
   #   # private_key_command: [op, read, "op://vault/item/github-app.pem"]
 

@@ -50,7 +50,7 @@ a request to a host that the credential is bound to
   variables.
 - Only the host of a repository can get its token. The credential helper resets each broader helper
   first.
-- `.tsune/commands.token` holds a full operator token. Send it only to the address that
+- `state/commands.token` holds a full operator token. Send it only to the address that
   `readControlPlaneURL` gives, and only when that is a loopback address. That function trusts
   `control-plane.json` only while a control plane holds the lock on it. The revision check is no
   protection, because any program can answer it.

@@ -18,7 +18,6 @@ import (
 
 	tsuneexamples "github.com/LeonBerner/tsune/examples"
 	"github.com/LeonBerner/tsune/internal/config"
-	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/LeonBerner/tsune/internal/factory"
 	"github.com/LeonBerner/tsune/internal/forge"
 	"github.com/LeonBerner/tsune/internal/identity"
@@ -30,8 +29,6 @@ const (
 	starterFactory  = "factory"
 	runnerTokenFile = config.StateDir + "/runner.token"
 	localRunnerName = "local"
-	gitignoreFile   = ".gitignore"
-	gitignoreEntry  = "/" + config.StateDir + "/"
 )
 
 var (
@@ -128,9 +125,6 @@ func initializeTsune(ctx context.Context, rawDirectory string, initOpts initOpti
 		return fmt.Errorf("create directory %s: %w", directory, err)
 	}
 	if err := ensureStateDirectory(filepath.Join(directory, config.StateDir), "", output); err != nil {
-		return err
-	}
-	if err := ignoreStateDirectory(directory, output); err != nil {
 		return err
 	}
 
@@ -277,29 +271,6 @@ func initConfigStepNote(opts initOptions) string {
 	}
 }
 
-func ignoreStateDirectory(directory string, output io.Writer) error {
-	path := filepath.Join(directory, gitignoreFile)
-	body, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("read %s: %w", gitignoreFile, err)
-	}
-	for _, line := range strings.Split(string(body), "\n") {
-		switch strings.TrimSpace(line) {
-		case gitignoreEntry, strings.TrimPrefix(gitignoreEntry, "/"), strings.Trim(gitignoreEntry, "/"), "/" + config.StateDir:
-			return nil
-		}
-	}
-	if len(body) > 0 && !strings.HasSuffix(string(body), "\n") {
-		body = append(body, '\n')
-	}
-	body = append(body, gitignoreEntry+"\n"...)
-	if err := os.WriteFile(path, body, 0o644); err != nil {
-		return fmt.Errorf("write %s: %w", gitignoreFile, err)
-	}
-	fmt.Fprintf(output, "added %s to %s\n", gitignoreEntry, gitignoreFile)
-	return nil
-}
-
 func installFactory(directory string, output io.Writer) error {
 	factoryDir := filepath.Join(directory, starterFactory)
 	if err := ensureDirectory(factoryDir); err != nil {
@@ -359,7 +330,7 @@ func installRunnerToken(ctx context.Context, directory string, output io.Writer)
 	if err != nil {
 		return err
 	}
-	db, err := database.Open(tsuneConfig.Server.Database)
+	db, err := openDatabaseOf(tsuneConfig)
 	if err != nil {
 		return err
 	}
@@ -404,27 +375,6 @@ func installFile(root, name string, body []byte, output io.Writer) error {
 		return fmt.Errorf("write %s: %w", name, writeErr)
 	}
 	fmt.Fprintf(output, "created %s\n", name)
-	return nil
-}
-
-func ensureStateDirectory(path, logPrefix string, output io.Writer) error {
-	if err := ensureDirectory(path); err != nil {
-		return err
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return fmt.Errorf("inspect %s: %w", path, err)
-	}
-	before := info.Mode().Perm()
-	// A step user passes through this directory to its run, so the right to pass through stays.
-	after := before &^ 0o066
-	if before == after {
-		return nil
-	}
-	if err := os.Chmod(path, after); err != nil {
-		return fmt.Errorf("make %s private: %w", path, err)
-	}
-	fmt.Fprintf(output, "%smade %s/ closed to other users, who can only pass through it (mode %o, it was %o)\n", logPrefix, config.StateDir, after, before)
 	return nil
 }
 
