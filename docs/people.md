@@ -37,6 +37,21 @@ starts.
 
 To have no such token, do only the first step. Then `tsune start` prints a warning and makes none.
 
+## Replace a lost runner token
+
+These steps are only for a runner that reads `state/runner.token` in the configuration folder.
+`tsune init` ends the token `local`, so a runner that has a copy of it in another folder stops working.
+
+1. If `state/runner.token` is missing, run `tsune init` in the configuration folder. It makes a new token
+   `local`.
+2. If `tsune init` stops and prints a command that makes a token, run that command.
+3. Start the runner again.
+
+On a VM and in a container, the steps are different:
+
+- [Replace a lost runner token on a VM](vm-deployment.md#replace-a-lost-runner-token)
+- [Replace a lost runner token in a container](docker.md#replace-a-lost-runner-token)
+
 ## Invite a person
 
 Invites work when people sign in with GitHub OAuth (`auth.github.enabled`).
@@ -88,7 +103,6 @@ tsune user enable <id-or-login>
 | Scoped, `read` | `--scope read` | List and inspect jobs. It cannot sign in to the web app, or manage tokens and projects |
 | Runner | `--runner` | Poll for runs and report on its own runs. It gets 403 anywhere else. `init` makes the token of the `local` runner a runner token |
 | Forge access | `--forge-read owner/name --for <login>` | Read the named repositories on their forge, while its owner may read them there. It is for [an agent outside Tsune](other-agents.md), and gets 403 anywhere else |
-| `any` | made before tokens had roles | Both operator and runner work. `tsune token list` shows it as `any`. Replace it with one token of each kind |
 
 ## Roles
 

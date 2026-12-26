@@ -24,6 +24,8 @@ const (
 
 var stateLockWait = 5 * time.Second
 
+var errDirectoryLocked = errors.New("another program holds the lock")
+
 func ensureCommandsToken(ctx context.Context, people *identity.Store, configPath string, log io.Writer) (name string, err error) {
 	path, err := statePath(configPath, commandsTokenFile)
 	if err != nil {
@@ -171,7 +173,7 @@ func lockDirectory(ctx context.Context, path string) (unlock func(), err error) 
 		}
 		directory.Close()
 		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, fmt.Errorf("another program holds the lock on %s; stop it, then run tsune start again", path)
+			return nil, fmt.Errorf("%w on %s; stop it, then try again", errDirectoryLocked, path)
 		}
 		return nil, fmt.Errorf("lock %s: %w", path, err)
 	}

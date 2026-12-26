@@ -164,7 +164,6 @@ var userRoles = names[string, tsunev1.UserRole]{
 var tokenRoles = names[string, tsunev1.TokenRole]{
 	{identity.RoleOperator, tsunev1.TokenRole_TOKEN_ROLE_OPERATOR},
 	{identity.RoleRunner, tsunev1.TokenRole_TOKEN_ROLE_RUNNER},
-	{identity.RoleAll, tsunev1.TokenRole_TOKEN_ROLE_ANY},
 	{identity.RoleForge, tsunev1.TokenRole_TOKEN_ROLE_FORGE},
 }
 

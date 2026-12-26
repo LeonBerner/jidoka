@@ -41,7 +41,6 @@ const roles: Partial<Record<TokenRole, [string, string]>> = {
   [TokenRole.OPERATOR]: ["Person", "Signs in to the web app and uses the API and the CLI."],
   [TokenRole.RUNNER]: ["Runner", "Polls for runs and reports on them."],
   [TokenRole.FORGE]: ["Forge access", "Reads repositories on their forge as its owner, for a coding agent outside Tsune."],
-  [TokenRole.ANY]: ["Person and runner", "Made before roles, so it can do both. Replace it with one of each."],
 };
 
 const limitedScopes: Partial<Record<TokenScope, [string, string]>> = {

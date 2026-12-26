@@ -127,7 +127,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 			table := tabwriter.NewWriter(options.stdout, 0, 4, 2, ' ', 0)
 			fmt.Fprintln(table, "NAME\tROLE\tOWNER\tPREFIX\tSCOPE\tCREATED\tLAST USED\tREVOKED")
 			for _, token := range tokens {
-				fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", token.Name, displayRole(token.Role), dashIfEmpty(logins[token.OwnerID]), displayPrefix(token.Prefix), displayScope(token), token.CreatedAt.Format(time.RFC3339), displayTime(token.LastUsedAt), displayTime(token.RevokedAt))
+				fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", token.Name, token.Role, dashIfEmpty(logins[token.OwnerID]), displayPrefix(token.Prefix), displayScope(token), token.CreatedAt.Format(time.RFC3339), displayTime(token.LastUsedAt), displayTime(token.RevokedAt))
 			}
 			return table.Flush()
 		},
@@ -155,13 +155,6 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 		},
 	})
 	return root
-}
-
-func displayRole(role string) string {
-	if role == identity.RoleAll {
-		return "any"
-	}
-	return role
 }
 
 // Runner tokens have no scope. Operator tokens without a scope have full access.

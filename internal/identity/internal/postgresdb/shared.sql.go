@@ -23,17 +23,6 @@ func (q *Queries) AcceptInvite(ctx context.Context, arg AcceptInviteParams) erro
 	return err
 }
 
-const anyActiveTokenWithRole = `-- name: AnyActiveTokenWithRole :one
-SELECT EXISTS(SELECT 1 FROM tokens WHERE role = $1 AND revoked_at IS NULL)
-`
-
-func (q *Queries) AnyActiveTokenWithRole(ctx context.Context, role string) (bool, error) {
-	row := q.db.QueryRowContext(ctx, anyActiveTokenWithRole, role)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const countActiveTokensNamed = `-- name: CountActiveTokensNamed :one
 SELECT COUNT(*) FROM tokens WHERE name = $1 AND revoked_at IS NULL
 `

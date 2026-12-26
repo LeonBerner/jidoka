@@ -77,9 +77,6 @@ func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[tsunev
 		a.auditLog.Record(r, "auth.login.denied", auth.ID, auth.Name, "token", "denied", slog.String("reason", reason))
 		return connect.NewError(connect.CodePermissionDenied, err)
 	}
-	if errors.Is(err, errLegacyToken) {
-		return nil, deny("legacy_role_all", err)
-	}
 	if err != nil {
 		return nil, apicall.Error(err)
 	}

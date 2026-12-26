@@ -297,7 +297,19 @@ func ignoreStateDirectory(directory string, output io.Writer) error {
 // local whose file was lost can never be read again, so it is replaced.
 func installRunnerToken(ctx context.Context, directory string, output io.Writer) error {
 	path := filepath.Join(directory, runnerTokenFile)
-	if _, err := os.Lstat(path); err == nil {
+	unlock, err := lockDirectory(ctx, filepath.Dir(path))
+	if errors.Is(err, errDirectoryLocked) {
+		return err
+	}
+	if err != nil {
+		fmt.Fprintf(output, "warning: run only one tsune init at a time here, because it cannot take its lock: %v\n", err)
+	} else {
+		defer unlock()
+	}
+	if info, err := os.Lstat(path); err == nil {
+		if info.Mode().IsRegular() && info.Size() == 0 {
+			return fmt.Errorf("%s is empty; delete it, then run tsune init again", path)
+		}
 		fmt.Fprintf(output, "kept %s\n", runnerTokenFile)
 		return nil
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -314,6 +326,19 @@ func installRunnerToken(ctx context.Context, directory string, output io.Writer)
 	defer db.Close()
 	store := identityOn(db)
 	token, err := store.CreateToken(ctx, localRunnerName, identity.RoleRunner)
+	if errors.Is(err, identity.ErrTokenExists) || errors.Is(err, identity.ErrTokenNameUsed) {
+		tokens, err := store.ListTokens(ctx)
+		if err != nil {
+			return err
+		}
+		local, found := activeToken(tokens, localRunnerName)
+		if !found {
+			return refuseLocalToken(directory, tokens, "is revoked")
+		}
+		if local.Role != identity.RoleRunner {
+			return refuseLocalToken(directory, tokens, "is not a runner token")
+		}
+	}
 	if errors.Is(err, identity.ErrTokenExists) {
 		token, err = store.RegenerateToken(ctx, localRunnerName, identity.Maker{})
 	}
@@ -321,6 +346,15 @@ func installRunnerToken(ctx context.Context, directory string, output io.Writer)
 		return fmt.Errorf("create runner token: %w", err)
 	}
 	return installFile(directory, runnerTokenFile, []byte(token+"\n"), output)
+}
+
+func refuseLocalToken(directory string, tokens []identity.TokenInfo, problem string) error {
+	name := localRunnerName
+	for next := 2; slices.ContainsFunc(tokens, func(token identity.TokenInfo) bool { return token.Name == name }); next++ {
+		name = fmt.Sprintf("%s-%d", localRunnerName, next)
+	}
+	return fmt.Errorf("%s is missing, and the token %q %s, so tsune init cannot replace it. To make a new token, run this command in %s:\n  (umask 077; tsune token create %s --runner > %s)",
+		runnerTokenFile, localRunnerName, problem, directory, name, runnerTokenFile)
 }
 
 func installFile(root, name string, body []byte, output io.Writer) error {
