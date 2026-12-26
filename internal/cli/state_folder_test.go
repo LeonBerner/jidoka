@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -86,8 +87,8 @@ func hidesEverything(t *testing.T, gitignore string) bool {
 
 func TestGitNeverSeesTheStateFolder(t *testing.T) {
 	defer syscall.Umask(syscall.Umask(0o022))
-	blank := func(body string) func(t *testing.T, directory string) {
-		return func(t *testing.T, directory string) { writeConfigFile(t, directory, "state/.gitignore", body) }
+	holds := func(name, body string) func(t *testing.T, directory string) {
+		return func(t *testing.T, directory string) { writeConfigFile(t, directory, "state/"+name, body) }
 	}
 	for name, user := range stateUsers() {
 		for before, prepare := range map[string]func(t *testing.T, directory string){
@@ -97,8 +98,10 @@ func TestGitNeverSeesTheStateFolder(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			"an empty .gitignore from a crash": blank(""),
-			"a blank .gitignore":               blank(" \n\n"),
+			"an empty .gitignore from a crash": holds(".gitignore", ""),
+			"a blank .gitignore":               holds(".gitignore", " \n\n"),
+			"what Finder writes":               holds(".DS_Store", "Finder"),
+			"what a new volume has":            holds("lost+found/.keep", ""),
 		} {
 			t.Run(name+" with "+before, func(t *testing.T) {
 				fakegh.Install(t, "tsune-bot")
@@ -121,27 +124,64 @@ func TestGitNeverSeesTheStateFolder(t *testing.T) {
 				if seen := untracked(t, directory); strings.Contains(seen, "state/") {
 					t.Errorf("git offers to commit the state:\n%s", seen)
 				}
-				info, err := os.Stat(state)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if mode := info.Mode().Perm(); mode&0o066 != 0 {
+				if mode := modeOf(t, state); mode&0o066 != 0 {
 					t.Errorf("state has mode %o, want a folder that other users cannot list or change", mode)
 				}
-				if before == "no folder" {
-					info, err := os.Stat(filepath.Join(state, ".gitignore"))
-					if err != nil {
-						t.Fatal(err)
-					}
-					if mode := info.Mode().Perm(); mode != 0o644 {
-						t.Errorf("state/.gitignore has mode %o, want 644, so that git of another user can read it", mode)
-					}
+				if mode := modeOf(t, filepath.Join(state, ".gitignore")); mode != 0o644 {
+					t.Errorf("state/.gitignore has mode %o, want 644, so that git of another user can read it", mode)
 				}
 				if _, err := os.Lstat(filepath.Join(directory, ".gitignore")); name != "init" && !os.IsNotExist(err) {
 					t.Errorf("err = %v, want no .gitignore beside the files of the person", err)
 				}
 			})
 		}
+	}
+}
+
+func modeOf(t *testing.T, path string) fs.FileMode {
+	t.Helper()
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return info.Mode().Perm()
+}
+
+func TestGitOfAnotherUserCanReadTheRuleAlsoWithTheUmaskOfAService(t *testing.T) {
+	defer syscall.Umask(syscall.Umask(0o077))
+	for name, user := range stateUsers() {
+		t.Run(name, func(t *testing.T) {
+			fakegh.Install(t, "tsune-bot")
+			directory := t.TempDir()
+			if code, output := user.run(t, directory); code != 0 {
+				t.Fatalf("the command exits with %d:\n%s", code, output)
+			}
+			if mode := modeOf(t, filepath.Join(directory, "state", ".gitignore")); mode != 0o644 {
+				t.Errorf("state/.gitignore has mode %o, want 644", mode)
+			}
+		})
+	}
+}
+
+func TestOnlyStepUsersMakeARunnerOpenItsStateFolderToPassThrough(t *testing.T) {
+	defer syscall.Umask(syscall.Umask(0o022))
+	for settings, want := range map[string]fs.FileMode{"": 0o700, "step_users: [tsune-no-such-user]\n": 0o711} {
+		t.Run(want.String(), func(t *testing.T) {
+			if settings != "" && runtime.GOOS != "linux" {
+				t.Skip("step_users needs Linux")
+			}
+			directory := t.TempDir()
+			token := writeConfigFile(t, t.TempDir(), "token", "token\n")
+
+			_, output := runRunnerOnce(t, writeConfigFile(t, directory, "runner.yaml", "control_plane: http://127.0.0.1:1\ntoken_file: "+token+"\nslots: 1\n"+settings))
+
+			if _, err := os.Stat(filepath.Join(directory, "state")); err != nil {
+				t.Fatalf("the runner made no state folder: %v\n%s", err, output)
+			}
+			if mode := modeOf(t, filepath.Join(directory, "state")); mode != want {
+				t.Errorf("state has mode %o, want %o", mode, want)
+			}
+		})
 	}
 }
 
@@ -228,6 +268,12 @@ func TestTsuneLeavesAStateFolderOfAPersonAlone(t *testing.T) {
 		"files and no .gitignore":            {map[string]string{"store.ts": "export {}\n"}, []string{"another folder", ".gitignore"}},
 		"files and a blank .gitignore":       {map[string]string{"store.ts": "export {}\n", ".gitignore": ""}, []string{"another folder", ".gitignore"}},
 		"code in a folder runner":            {map[string]string{"runner/main.go": "package main\n"}, []string{"another folder", ".gitignore"}},
+		"a database of another program":      {map[string]string{"jobs.db": ""}, []string{"another folder", ".gitignore"}},
+		"a database and a blank .gitignore":  {map[string]string{"jobs.db": "", ".gitignore": ""}, []string{"another folder", ".gitignore"}},
+		"files beside what Finder writes":    {map[string]string{"store.ts": "export {}\n", ".DS_Store": "Finder"}, []string{"another folder", ".gitignore"}},
+		"a .gitignore that keeps the folder": {map[string]string{".gitignore": "*\n!.gitignore\n"}, []string{filepath.Join("state", ".gitignore"), "!"}},
+		"a .gitignore that shows all again":  {map[string]string{".gitignore": "*\n!*\n", "runner.token": "token\n"}, []string{filepath.Join("state", ".gitignore"), "!"}},
+		"a ! before the line *":              {map[string]string{".gitignore": "!notes.md\n*\n"}, []string{filepath.Join("state", ".gitignore"), "!"}},
 		"a .gitignore that hides less":       {map[string]string{".gitignore": "*.log\n"}, []string{filepath.Join("state", ".gitignore")}},
 		"a .gitignore that shows the tokens": {map[string]string{".gitignore": "*.log\n", "runner.token": "token\n"}, []string{filepath.Join("state", ".gitignore")}},
 	} {
@@ -263,15 +309,51 @@ func TestTsuneLeavesAStateFolderOfAPersonAlone(t *testing.T) {
 	}
 }
 
+func TestALinkInPlaceOfTheRuleStopsEachCommand(t *testing.T) {
+	for kind, body := range map[string]string{"a rule": "*\n", "a blank file": "", "nothing": "none"} {
+		for name, user := range stateUsers() {
+			t.Run(name+" with a link to "+kind, func(t *testing.T) {
+				fakegh.Install(t, "tsune-bot")
+				directory, elsewhere := t.TempDir(), t.TempDir()
+				target := filepath.Join(elsewhere, "rules")
+				if body != "none" {
+					writeConfigFile(t, elsewhere, "rules", body)
+				}
+				state := filepath.Dir(writeConfigFile(t, directory, "state/runner.token", "token\n"))
+				if err := os.Symlink(target, filepath.Join(state, ".gitignore")); err != nil {
+					t.Fatal(err)
+				}
+				changeMode(t, state, 0o755)
+				before, outside := describeTree(t, state), describeTree(t, elsewhere)
+
+				code, output := user.run(t, directory)
+
+				if code == 0 || strings.Contains(output, "listening on") {
+					t.Errorf("the command exits with %d, want it to stop, because git does not follow the link:\n%s", code, output)
+				}
+				if !strings.Contains(output, filepath.Join(state, ".gitignore")) {
+					t.Errorf("the message does not name the link:\n%s", output)
+				}
+				if after := describeTree(t, state); !maps.Equal(before, after) {
+					t.Errorf("the command changed the folder:\nbefore %v\nafter  %v", before, after)
+				}
+				if after := describeTree(t, elsewhere); !maps.Equal(outside, after) {
+					t.Errorf("the command wrote through the link:\nbefore %v\nafter  %v", outside, after)
+				}
+			})
+		}
+	}
+}
+
 func TestTsuneKnowsItsOwnStateFolder(t *testing.T) {
 	for name, files := range map[string]map[string]string{
-		"a database":                       {"jobs.db": ""},
 		"a runner token":                   {"runner.token": "token\n"},
 		"a token for the commands":         {"commands.token": "token\n"},
 		"the address of a server":          {"control-plane.json": "{}\n"},
 		"a token and an empty .gitignore":  {"runner.token": "token\n", ".gitignore": ""},
-		"a copy beside the database":       {"jobs.db": "", "jobs-before-upgrade.db": ""},
+		"a token beside other files":       {"commands.token": "token\n", "jobs.db": "", "jobs-before-upgrade.db": ""},
 		"a key in a folder that git skips": {"github-app.pem": "key\n", ".gitignore": "*\n"},
+		"other rules beside the line *":    {"notes.md": "Ours.\n", ".gitignore": "# Ours!\n\n*.tmp\n*\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fakegh.Install(t, "tsune-bot")
@@ -312,7 +394,7 @@ func TestTsuneKeepsTheGitignoreThatAPersonWrote(t *testing.T) {
 	fakegh.Install(t, "tsune-bot")
 	configPath := writeStartConfig(t)
 	directory := filepath.Dir(configPath)
-	files := map[string]string{".gitignore": "node_modules\n/state/\n", "state/.gitignore": "*\n!notes.md\n"}
+	files := map[string]string{".gitignore": "node_modules\n/state/\n", "state/.gitignore": "# Ours\n*\n*.tmp\n"}
 	for name, body := range files {
 		writeConfigFile(t, directory, name, body)
 	}

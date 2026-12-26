@@ -20,6 +20,7 @@ func TestUserCLILifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	writeConfigFile(t, dir, "state/.gitignore", "*\n")
 	db, err := database.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)

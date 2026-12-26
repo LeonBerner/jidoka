@@ -1,6 +1,8 @@
 package examples_test
 
 import (
+	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -90,6 +92,69 @@ func TestTheMovePageKeepsTheStateOutOfGit(t *testing.T) {
 			_ = os.Remove(filepath.Join(moved, "state", ".gitignore"))
 			if seen := run(moved, "git", "status", "--porcelain", "--untracked-files=all"); strings.Contains(seen, "state/") {
 				t.Errorf("the old line %q does not become a rule that hides the state:\n%s", line, seen)
+			}
+		})
+	}
+}
+
+func TestTheMovePageLeavesAStateFolderThatExistsAlone(t *testing.T) {
+	page, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "move-from-jidoka.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rename string
+	for _, block := range shellBlock.FindAllStringSubmatch(string(page), -1) {
+		if strings.Contains(block[1], "mv .jidoka ") {
+			rename = block[1]
+		}
+	}
+	if rename == "" {
+		t.Fatal("the page has no command that renames the state folder")
+	}
+	for name, files := range map[string]map[string]string{
+		"a state of a first start": {"state/.gitignore": "*\n", "state/jobs.db": "new", "state/commands.token": "new"},
+		"a state with other rules": {"state/.gitignore": "*.log\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			folder := t.TempDir()
+			before := map[string]string{".jidoka/jobs.db": "old", ".jidoka/runner.token": "old"}
+			for file, body := range files {
+				before[file] = body
+			}
+			for file, body := range before {
+				path := filepath.Join(folder, filepath.FromSlash(file))
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			command := exec.Command("sh", "-c", rename)
+			command.Dir = folder
+			out, _ := command.CombinedOutput()
+
+			after := map[string]string{}
+			if err := filepath.WalkDir(folder, func(path string, entry fs.DirEntry, err error) error {
+				if err != nil || entry.IsDir() {
+					return err
+				}
+				name, err := filepath.Rel(folder, path)
+				if err != nil {
+					return err
+				}
+				body, err := os.ReadFile(path)
+				after[filepath.ToSlash(name)] = string(body)
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if !maps.Equal(before, after) {
+				t.Errorf("the folder holds %v, want what it had: %v", after, before)
+			}
+			if len(out) == 0 {
+				t.Error("the command says nothing, so a person goes on with an empty state and thinks that the old jobs are lost")
 			}
 		})
 	}
