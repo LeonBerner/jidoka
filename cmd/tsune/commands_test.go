@@ -222,6 +222,43 @@ func TestASignalEndsACommandThatWaitsForAReaderOfItsAnswer(t *testing.T) {
 	}
 }
 
+func TestASignalWhileTheAnswerWaitsLeavesTheIDOfTheNewJob(t *testing.T) {
+	const id = "j_5be2d863b6ca1daf"
+	binary := buildBinary(t)
+	started := &tsunev1.CreateJobResponse{Created: true, Job: &tsunev1.Job{Id: id, Repository: strings.Repeat("x", 1<<20)}}
+	url := serveCommands(t, revision.Client(), func(w http.ResponseWriter, _ *http.Request) { answerWith(t, w, started) })
+	for _, form := range [][]string{nil, {"--json"}} {
+		t.Run(strings.Join(form, " "), func(t *testing.T) {
+			command, _, stderr := personCommand(t, binary, url, append([]string{"job", "start", "--repo", "acme/shop", "Fix it"}, form...)...)
+			command.Stdout = nil
+			output, err := command.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := command.Start(); err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = command.Process.Kill() }()
+			// The first byte shows that the write began, and the rest is larger than a pipe.
+			if _, err := io.ReadFull(output, make([]byte, 1)); err != nil {
+				t.Fatalf("the command wrote no answer: %v", err)
+			}
+			if err := command.Process.Signal(syscall.SIGINT); err != nil {
+				t.Error(err)
+			}
+			err = command.Wait()
+			if form == nil {
+				requireExitCode(t, err, stderr.String(), 130)
+			} else {
+				requireJSONExit(t, err, "", stderr.String(), 130, "interrupted")
+			}
+			if !strings.Contains(stderr.String(), id) {
+				t.Errorf("stderr = %q, want the ID of the job, which exists", stderr.String())
+			}
+		})
+	}
+}
+
 func TestAPipeThatNobodyReadsIsAFailure(t *testing.T) {
 	binary := buildBinary(t)
 	url := serveCommands(t, revision.Client(), func(w http.ResponseWriter, _ *http.Request) { answerWith(t, w, &tsunev1.ReloadResponse{}) })
@@ -288,4 +325,14 @@ func TestAnEnvironmentThatIsTooLargeIsAnErrorAsJSONToo(t *testing.T) {
 	command.Env = append(command.Env, "LARGE="+strings.Repeat("x", 100<<10))
 	err := command.Run()
 	requireJSONExit(t, err, stdout.String(), stderr.String(), 1, "failed")
+}
+
+func TestAStartOfAJobTakesALargeEnvironment(t *testing.T) {
+	url := serveCommands(t, revision.Client(), func(w http.ResponseWriter, _ *http.Request) {
+		answerWith(t, w, &tsunev1.CreateJobResponse{Created: true, Job: &tsunev1.Job{Id: "j_5be2d863b6ca1daf"}})
+	})
+	command, stdout, stderr := personCommand(t, buildBinary(t), url, "job", "start", "--repo", "acme/shop", "Fix it", "--json")
+	command.Env = append(command.Env, "LARGE="+strings.Repeat("x", 100<<10))
+	err := command.Run()
+	requireJSONExit(t, err, stdout.String(), stderr.String(), 0, "")
 }

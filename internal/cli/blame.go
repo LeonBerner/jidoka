@@ -165,12 +165,16 @@ func (c blameClone) repository(ctx context.Context, named string) (forge.RepoRef
 		}
 		return repo, nil
 	}
-	origin, err := c.git(ctx, "remote", "get-url", "origin")
+	return originRepository(ctx, c.directory)
+}
+
+func originRepository(ctx context.Context, directory string) (forge.RepoRef, error) {
+	origin, err := blameClone{directory: directory}.git(ctx, "remote", "get-url", "origin")
 	if ctx.Err() != nil {
 		return forge.RepoRef{}, ctx.Err()
 	}
 	if err != nil {
-		return forge.RepoRef{}, wrongUse(errors.New("the clone has no remote named origin; name the repository with --repo"))
+		return forge.RepoRef{}, wrongUse(errors.New("this directory is not a clone with a remote named origin; name the repository with --repo"))
 	}
 	repo, err := remoteRepo(strings.TrimSpace(origin))
 	if err != nil {

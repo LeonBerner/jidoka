@@ -69,7 +69,12 @@ docker exec -i -u tsune tsune sh -c 'cat > /data/config.yaml' < config.yaml
 docker exec tsune tsune reload
 ```
 
-You can also add repositories on the Settings → Projects page of the web app.
+You can also add a repository with no change to the file. Use the Settings → Projects page of the web app,
+or this command:
+
+```sh
+docker exec tsune tsune project add owner/name
+```
 
 A bind mount such as `-v "$PWD/tsune:/data"` works in place of the volume. On Linux its files
 end up owned by UID 7331, so edit them through `docker exec` too.

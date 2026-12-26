@@ -30,6 +30,10 @@ A command with `--url` follows no redirect. So `TSUNE_URL` must be the final add
 | `tsune init [directory]` | Create the default configuration in `~/.tsune`, or in the directory that you name | No |
 | `tsune start` | Start the control plane | No |
 | `tsune reload` | [Apply a change](configuration.md#apply-a-change-without-a-restart) to `config.yaml` or the factory without a restart | Yes |
+| `tsune project list` | List the connected repositories | Yes |
+| `tsune project add <repository>` | [Connect a repository](#connect-a-repository) | Yes |
+| `tsune project remove <repository>` | Disconnect a repository, after a question | Yes |
+| `tsune job start [prompt]` | [Start a job](#start-a-job) | Yes |
 | `tsune job list` | List the [jobs](#look-at-jobs), first those that need a person | Yes |
 | `tsune job show <job>` | Show how a job stands, why, and what you can do next | Yes |
 | `tsune job log <job>` | Print the output of a run | Yes |
@@ -69,6 +73,67 @@ The [step reference](step-reference.md) has the commands that run inside a step.
 | `--commands-token-file <file>` | With PostgreSQL, names [the file for the token of the commands](people.md#a-token-file-with-postgresql) |
 | `--gh-login=yes` or `no` | Says if the control plane can use [the login of the GitHub CLI](credentials.md#the-login-of-the-github-cli). Tsune keeps the answer for the next start |
 | `--role` | Runs [one part of the control plane](adr/0016-control-plane-roles.md). It needs PostgreSQL |
+
+## Connect a repository
+
+A job can only work on a connected repository. Only an admin can use these commands:
+
+```console
+$ tsune project add acme/shop
+$ tsune project list
+REPOSITORY  SOURCE  PROBLEM
+acme/shop   app     -
+```
+
+`SOURCE` is `config` for a repository that `config.yaml` lists, and `app` for one that an admin added.
+`PROBLEM` says why Tsune cannot reach the repository.
+
+`tsune project add` also says what is missing before a job can run, such as a runner. When Tsune uses
+`GH_TOKEN` and no [GitHub App](github-app.md), the command does not ask GitHub if the repository exists. So check
+the name.
+
+`tsune project remove` deletes the settings of the project. Its jobs stay and go on, but no new job starts in it.
+The command asks first, and only `y` or `yes` with Enter goes on. Each other answer changes nothing and exits with 4. A script
+must give `--yes`, and so must each call with `--json`. To disconnect a repository of `config.yaml`, remove it from
+that file.
+
+## Start a job
+
+```sh
+tsune job start --repo acme/shop "Fix the position of the toast"
+tsune job start --file prompt.md
+git diff | tsune job start -
+tsune job start --issue 12
+```
+
+Give the prompt as one argument in quotes, with `--file`, or on stdin with `-`. Or name an issue. Without `-`, the
+command does not read stdin. Put `--` before a prompt that starts with `-`.
+
+| Flag | Meaning |
+| --- | --- |
+| `--file` | Read the prompt from this file |
+| `--issue` | The number of an issue of the repository to work on, in place of a prompt |
+| `--repo` | The repository. The default is the one that `origin` names in this directory |
+| `--pipeline` | The [pipeline](pipelines.md) to run. The default is that of the repository |
+| `--base` | The branch that the pull request goes to. The default is that of the repository |
+| `--title` | The title of the job. The default is the first line of the prompt, or the title of the issue |
+| `--input` | A value for an input of the pipeline, as `name=value`. You can repeat it |
+| `--runs-on` | A label that the runner must have. You can repeat it |
+| `--key` | A name for this start. The default is a random one |
+
+**Caution:** Tsune stores the prompt, and each person who can read the repository can read it. Do not put a secret
+in it. To give a secret to a step, use [credentials](credentials.md).
+
+Each call starts a new job. If a script can run twice, give `--key` with a name of your own. A second call
+with the same key starts no second job, also when its prompt is another one. It exits with 0 and names the first
+job, and `created` in the JSON is `false`. An issue that already has an active job works the same way, with or
+without a key.
+
+**Caution:** A key counts apart for a prompt and for an issue. So one `--key` can start two jobs, if one call has a
+prompt and the other one has `--issue`.
+
+If the answer of the control plane gets lost, the job may exist. The error then has the key of the call. Use the
+same command again with this `--key`, and you get that job and not a second one.
 
 ## Look at jobs
 
@@ -199,8 +264,9 @@ These commands have an answer of their own:
 | Flag | Commands | Meaning |
 | --- | --- | --- |
 | `--json` | Each one with Yes in the table | Print the answer and an error as JSON |
-| `--url` | `job`, `reload`, `eval`, `blame` | The URL of the control plane |
-| `--token` | `job`, `reload`, `eval`, `blame` | The token for the control plane |
+| `--yes` | `project remove` | Do not ask |
+| `--url` | `project`, `job`, `reload`, `eval`, `blame` | The URL of the control plane |
+| `--token` | `project`, `job`, `reload`, `eval`, `blame` | The token for the control plane |
 | `--config` | Each one that reads `config.yaml` or `runner.yaml`, or that finds the control plane itself | The settings file. Its directory takes the place of [`~/.tsune`](configuration.md#set-up-the-configuration-directory) |
 
 **Caution:** Set `TSUNE_TOKEN` in place of `--token`. The list of processes shows a token on the command
@@ -208,6 +274,7 @@ line to other users of the machine.
 
 ## Limits
 
+- A call of `tsune job start` has at most 1 MiB, with the prompt and the flags.
 - `tsune job log` does not wait for more output of a run that still goes. Run it again to see more.
 - `tsune job log` does not break long lines. A terminal does, so a part of a long line can look like a line of
   Tsune there. If this matters, send the output to a file.

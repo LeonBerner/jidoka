@@ -255,6 +255,12 @@ func printInitNextSteps(output io.Writer, directory string, opts initOptions) {
 	fmt.Fprintf(output, "  %d. Start the control plane:\n       GH_TOKEN=$(gh auth token) tsune start%s\n", step, server)
 	step++
 	fmt.Fprintf(output, "  %d. In another terminal, start the local runner:\n       GH_TOKEN=$(gh auth token) tsune runner start%s\n", step, runner)
+	step++
+	repository := "owner/name"
+	if len(opts.repos) > 0 {
+		repository = opts.repos[0]
+	}
+	fmt.Fprintf(output, "  %d. Start your first job:\n       tsune job start --repo %s%s %s\n", step, shellWord(repository), server, promptToWrite)
 }
 
 func initConfigStepNote(opts initOptions) string {

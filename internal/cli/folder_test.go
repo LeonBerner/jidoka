@@ -541,8 +541,8 @@ func TestTheNextStepsOfInitWorkFromEachFolder(t *testing.T) {
 			steps = append(steps, line)
 		}
 	}
-	if len(steps) != 3 {
-		t.Fatalf("the next steps are %q, want a token, start and runner start:\n%s", steps, output)
+	if len(steps) != 4 {
+		t.Fatalf("the next steps are %q, want a token, start, runner start and the first job:\n%s", steps, output)
 	}
 	executable, err := os.Executable()
 	if err != nil {
@@ -555,7 +555,7 @@ func TestTheNextStepsOfInitWorkFromEachFolder(t *testing.T) {
 		t.Fatalf("%s: %v\n%s", steps[0], err, said)
 	}
 	wantAll(t, mustRun(t, "token", "list", "--config", filepath.Join(named, "config.yaml")), "me ")
-	for index, file := range map[int]string{1: "config.yaml", 2: "runner.yaml"} {
+	for index, file := range map[int]string{1: "config.yaml", 2: "runner.yaml", 3: "config.yaml"} {
 		script := `gh() { :; }; tsune() { printf '%s\n' "$@"; }; ` + steps[index]
 		said, err := exec.CommandContext(t.Context(), "sh", "-c", script).CombinedOutput()
 		if err != nil || !strings.Contains(string(said), filepath.Join(named, file)) {

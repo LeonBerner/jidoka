@@ -63,7 +63,7 @@ func Execute(ctx context.Context, args []string, stdin io.Reader, stdout, stderr
 	}
 	kind := kindOf(ctx, command, started, err)
 	if kind == interrupted {
-		err = errors.New("interrupted")
+		err = errors.New(interruptedText(err))
 		endWritesAfter(stderr, time.Second)
 	}
 	printError(stderr, kind, err, wantsJSON(command, args, flagsRead))
@@ -101,6 +101,7 @@ func newRootCommand(options *commandOptions) *cobra.Command {
 	root.AddCommand(newEvalCommand(options))
 	root.AddCommand(newBlameCommand(options))
 	root.AddCommand(newJobCommand(options))
+	root.AddCommand(newProjectCommand(options))
 	root.AddCommand(newRunnerCommand(options))
 	root.AddCommand(newTokenCommand(options))
 	root.AddCommand(newForgeCommand(options))

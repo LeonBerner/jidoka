@@ -60,9 +60,22 @@ curl -fsSL https://raw.githubusercontent.com/LeonBerner/tsune/main/install.sh | 
    GH_TOKEN=$(gh auth token) tsune runner start
    ```
 
-6. Open `http://127.0.0.1:7331`, paste the token to sign in, and select **New job**.
-7. Pick the repository, type what you want the agent to do, and select **Start job**. The agent
-   does the work, opens a pull request, and merges it once its checks pass.
+6. In another terminal, start a job. The agent does the work, opens a pull request, and merges it
+   once its checks pass:
+
+   ```sh
+   tsune job start --repo owner/name "Fix the toast position"
+   ```
+
+7. See how the job stands, with the command that the answer names:
+
+   ```sh
+   tsune job show <job>
+   ```
+
+To work in the web app, open `http://127.0.0.1:7331`, paste the token to sign in, and select
+**New job**. To connect another repository, use `tsune project add owner/name`.
+[Commands](commands.md#start-a-job) has each way to give a prompt.
 
 To start the same job with `curl`, call the [run API](run-api.md):
 

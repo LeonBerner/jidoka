@@ -137,7 +137,7 @@ func TestNoTextOfAnAnswerControlsTheTerminal(t *testing.T) {
 			answers := filler.answers(call)
 			t.Run(fmt.Sprint(path, "/", filler.round), func(t *testing.T) {
 				got := runWithAnswers(t, call, answers)
-				if got.code != 0 || got.stderr != "" && !addsNotes[path] || !strings.Contains(got.stdout, forgedStart) {
+				if got.code != 0 || got.stderr != "" && !addsNotes[path] || !printsNoTextOfTheServer[path] && !strings.Contains(got.stdout, forgedStart) {
 					t.Errorf("got %+v, want an answer with %q", got, forgedStart)
 				}
 				requireNoForgedLine(t, got.stdout)
