@@ -223,6 +223,10 @@ The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
 
 5. Start the runner with `tsune runner start --config runner.yaml`.
 
+The name of the Service in `control_plane` works only when the control plane has no
+`server.public_url`. If it has one, use an address from
+[The address of the control plane](#the-address-of-the-control-plane).
+
 To reach more hosts, such as a [Forgejo](forgejo.md) server or a private package registry, add
 them to `allowed_hosts` and run `tsune kubernetes install` again.
 
@@ -231,8 +235,10 @@ them to `allowed_hosts` and run `tsune kubernetes install` again.
 `deploy/kubernetes/runner-daemon` holds a Deployment, its RBAC and its `runner.yaml`. It uses the
 control plane image.
 
-1. Apply the overlay.
-2. Create these Secrets before the first use:
+1. If the control plane has a `server.public_url`, change `control_plane` in `resources.yaml`, as in
+   [Give the runner an address that works](local-factory/continuous-deployment.md#give-the-runner-an-address-that-works).
+2. Apply the overlay.
+3. Create these Secrets before the first use:
 
    | Secret | Namespace | Holds |
    | --- | --- | --- |
@@ -432,6 +438,21 @@ sandbox or the runtime:
 | Docker with `runtime: runsc` | `docker (runsc)` |
 
 `ListRunners` in the same service as `RemoveRunner` lists every runner and the queue.
+
+### The address of the control plane
+
+`control_plane` in `runner.yaml` must name a host that the control plane answers to. It answers 421 to
+any other name, also with a valid token.
+
+| The control plane | What `control_plane` can name |
+| --- | --- |
+| Listens on loopback | `localhost`, `127.0.0.1`, `[::1]` or the host of `server.public_url` |
+| Listens beyond loopback, with `server.public_url` | The name in `server.public_url`, or an IP address of the control plane, such as `http://10.0.0.5:7331` |
+| Listens beyond loopback, with `auth.allow_token_only_public` and no `server.public_url` | Any name that reaches it, such as the name of a Kubernetes Service or of a machine on your network |
+
+A name that only your network knows, such as `tsune.internal`, is not the name in
+`server.public_url`. Use the IP address instead. Over `https://`, the certificate must cover the host
+that you use.
 
 ## How it works
 

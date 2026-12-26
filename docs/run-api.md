@@ -652,6 +652,21 @@ the codes that you will meet:
 | `invalid_argument` | 400 | The request is not valid: a missing key, a repository that is not connected, an unknown pipeline, or a missing or undeclared pipeline input |
 | `not_found` | 404 | No job, run or automation has that ID or name. Or it is of a repository that the forge account linked to the token's owner cannot read |
 | `failed_precondition` | 400 | The job is not in a state that allows this, such as cancelling a job that ended |
+| `permission_denied`, with `cross-origin request blocked` | 403 | A browser sent the call from a page of another origin. The API refuses it, reads included, also with a valid token |
+| `unknown`, with `misdirected request` | 421 | The URL of the call names a host that the control plane does not answer to. [Host names](#host-names) lists the names that work |
+
+## Host names
+
+The host in `TSUNE_URL` must be one that the control plane answers to:
+
+| The control plane | A call with a token works at |
+| --- | --- |
+| Listens on loopback | `localhost`, `127.0.0.1`, `[::1]` and the host of `server.public_url` |
+| Listens beyond loopback, with `server.public_url` | The name in `server.public_url`, `localhost`, `127.0.0.1`, `[::1]` and any IP address that reaches it |
+| Listens beyond loopback, without `server.public_url` | Any name. This needs `auth.allow_token_only_public` |
+
+The same rule holds for a [runner](runners.md#the-address-of-the-control-plane). `GetServer` needs no
+token, and works at the same names.
 
 ## Access
 
@@ -666,7 +681,7 @@ Every call needs a token from `tsune token create`, sent as
 
 Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except these:
 
-- `GET /healthz`
+- `GET /healthz`, which answers `{"ok":true}` and gives no version
 - `ServerService/GetServer`, which gives the [API revision](../GLOSSARY.md) of the server and the
   oldest one that it accepts from a client
 - `IdentityService/GetAuthStatus`

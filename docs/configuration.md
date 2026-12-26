@@ -298,7 +298,7 @@ also needs a restart.
 
 | Setting | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `control_plane` | HTTP or HTTPS URL | none, required | The control plane's address |
+| `control_plane` | HTTP or HTTPS URL | none, required | The control plane's address. See [which hosts work](runners.md#the-address-of-the-control-plane) |
 | `token_file` | path | `state/runner.token` | A file that holds this runner's token |
 | `data_directory` | path | `state/runner` | The workspaces and activity, which the runner removes after each run. Each local runner needs a directory of its own, and refuses to start on one that another runner uses |
 | `slots` | integer, more than zero | `1` | How many runs at once |
@@ -354,8 +354,9 @@ A runner can have `docker` or `kubernetes`, not both.
 ### Listen address
 
 On loopback, the control plane answers 421 to a request whose Host is not `localhost`,
-`127.0.0.1` or `[::1]`. This blocks DNS rebinding. On any other address, the control plane needs
-`public_url` or `auth.allow_token_only_public`, or it refuses to start.
+`127.0.0.1`, `[::1]` or the host of `public_url`. This blocks DNS rebinding. On any other address, the
+control plane needs `public_url` or `auth.allow_token_only_public`, or it refuses to start. With
+`public_url`, commands and runners must use [a host that works](runners.md#the-address-of-the-control-plane).
 
 For a wildcard, such as `0.0.0.0` or `[::]`, the control plane also needs `127.0.0.1` on the same port.
 The commands on the machine use that address. If another program has it, the start fails. Stop

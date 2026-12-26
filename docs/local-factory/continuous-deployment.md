@@ -13,9 +13,11 @@ again.
 3. Put `config.yaml` on the state volume. If you changed or added factory files, put the factory
    directory there too.
 4. In `config.yaml`, set `listen` to a Pod address, such as `0.0.0.0:7341`.
-5. Also set `server.public_url` or `auth.allow_token_only_public: true`. A Pod address is not
+5. Also set `auth.allow_token_only_public: true`, or set `server.public_url`. A Pod address is not
    loopback, so without one of them the control plane refuses to start.
-6. Unless you will use `--snapshot-backend gcloud`, apply this snapshot class once:
+6. If you set `server.public_url`, give the runner
+   [another address](#give-the-runner-an-address-that-works).
+7. Unless you will use `--snapshot-backend gcloud`, apply this snapshot class once:
 
    ```yaml
    apiVersion: snapshot.storage.k8s.io/v1
@@ -25,6 +27,29 @@ again.
    driver: pd.csi.storage.gke.io
    deletionPolicy: Retain
    ```
+
+### Give the runner an address that works
+
+The runner in `deploy/kubernetes/runner-daemon` reaches the control plane at the name of its Service.
+That name works while `server.public_url` is not set. With `server.public_url`, the control plane
+answers 421 to the name of the Service, also when `auth.allow_token_only_public` is on.
+
+1. Read the IP address of the Service. It stays the same until someone deletes the Service:
+
+   ```sh
+   kubectl -n tsune-system get service tsune-control-plane -o jsonpath='{.spec.clusterIP}'
+   ```
+
+2. In the ConfigMap `tsune-runner-config`, set `control_plane` to `http://<IP address>:7341`. If Pods
+   can reach `server.public_url`, you can set that address instead.
+3. Make the same change in your copy of `runner-daemon/resources.yaml`. The next apply then keeps it.
+4. Restart the runner:
+
+   ```sh
+   kubectl -n tsune-system rollout restart deployment/tsune-runner
+   ```
+
+`deploy.py` changes only the image in this ConfigMap, so a release keeps the address.
 
 ## Release new images
 
@@ -98,8 +123,8 @@ next to the SQLite backup. The record holds:
   `readyToUse=true` before it changes anything.
 - **Update the images.** It removes the temporary Pod and updates the agent image in the runner's
   ConfigMap. Then it rolls out the egress proxy and the control plane.
-- **Check the release.** It checks that `/healthz` reports this release and that the saved jobs
-  survived. Then it starts the runner.
+- **Check the release.** It checks that `/healthz` answers, and that `tsune version` in the same Pod
+  prints this release. It also checks that the saved jobs survived. Then it starts the runner.
 
 The snapshot is the backup that does not depend on the disk. The SQLite copy is on the same disk.
 It helps with recovery, but it is not an independent backup.

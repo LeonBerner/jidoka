@@ -14,9 +14,10 @@ from pathlib import Path
 DATABASE = 'state/jobs.db'
 
 STATUS = r'''
-import json, pathlib, sqlite3, urllib.request
+import json, pathlib, sqlite3, subprocess, urllib.request
 try:
- version=json.load(urllib.request.urlopen('http://127.0.0.1:7341/healthz',timeout=10))['version']
+ urllib.request.urlopen('http://127.0.0.1:7341/healthz',timeout=10).close()
+ version=subprocess.run(['tsune','version'],capture_output=True,text=True,check=True,timeout=10).stdout.strip()
 except Exception:
  version=None
 path=pathlib.Path('/var/lib/tsune/@DATABASE@')

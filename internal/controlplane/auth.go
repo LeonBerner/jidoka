@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+
 	"github.com/LeonBerner/tsune/internal/apicall"
 	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/identity"
@@ -230,23 +232,23 @@ func authorize(p Principal, wantScope string) (int, error) {
 
 func (s *Server) csrfMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.Method {
-		case http.MethodGet, http.MethodHead, http.MethodOptions:
-			next.ServeHTTP(w, r)
-			return
-		}
-		if hasBearerHeader(r) {
-			next.ServeHTTP(w, r)
-			return
-		}
-		if strings.EqualFold(strings.TrimSpace(r.Header.Get("Origin")), "null") {
-			writeError(w, http.StatusForbidden, errors.New("cross-origin request blocked"))
-			return
-		}
-		if err := s.csrf.Check(r); err != nil {
-			writeError(w, http.StatusForbidden, errors.New("cross-origin request blocked"))
+		if s.isCrossOrigin(r) {
+			refuseRequest(w, http.StatusForbidden, connect.CodePermissionDenied, "cross-origin request blocked")
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (s *Server) isCrossOrigin(r *http.Request) bool {
+	checked := *r
+	if isCall(r.URL.Path) {
+		// The standard check lets every GET, HEAD and OPTIONS pass.
+		checked.Method = http.MethodPost
+	}
+	switch checked.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return false
+	}
+	return strings.EqualFold(r.Header.Get("Origin"), "null") || s.csrf.Check(&checked) != nil
 }

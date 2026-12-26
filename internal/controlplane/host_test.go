@@ -12,6 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/controlplane"
 	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
@@ -214,4 +218,39 @@ func TestTokenSignInWarningLooksOnlyAtTokenOnlySignInBeyondLoopback(t *testing.T
 			t.Errorf("%s warned: %s", name, warning)
 		}
 	}
+}
+
+func TestARefusedRequestTellsAConnectClientWhy(t *testing.T) {
+	handler := handlerOf(t, func(settings *config.Config) {
+		onPublicURL(settings)
+		settings.Server.Listen = "0.0.0.0:8080"
+	})
+	for name, test := range map[string]struct {
+		host, origin, message string
+		code                  connect.Code
+	}{
+		"another host":   {host: "tsune.alias.example", message: "server.public_url", code: connect.CodeUnknown},
+		"another origin": {host: "tsune.example.com", origin: "https://other.example", message: "cross-origin", code: connect.CodePermissionDenied},
+	} {
+		transport := roundTrip(func(request *http.Request) *http.Response {
+			request.Host = test.host
+			if test.origin != "" {
+				request.Header.Set("Origin", test.origin)
+			}
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, request)
+			return recorder.Result()
+		})
+		client := tsunev1connect.NewServerServiceClient(&http.Client{Transport: transport}, publicURL+"/api")
+		_, err := client.GetServer(t.Context(), connect.NewRequest(&tsunev1.GetServerRequest{}))
+		if connect.CodeOf(err) != test.code || !strings.Contains(err.Error(), test.message) {
+			t.Errorf("%s: %v, want %s that says %q", name, err, test.code, test.message)
+		}
+	}
+}
+
+type roundTrip func(*http.Request) *http.Response
+
+func (answer roundTrip) RoundTrip(request *http.Request) (*http.Response, error) {
+	return answer(request), nil
 }

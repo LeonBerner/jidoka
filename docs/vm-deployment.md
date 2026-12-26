@@ -154,7 +154,9 @@ If the job fails, the job page shows which step failed and why.
 2. If you do not set `public_url`, also set `auth.allow_token_only_public: true`. To put HTTPS in
    front instead, read [Reach Tsune from another device](remote-access.md).
 3. Create a token for the runner with `tsune token create <name> --runner`.
-4. On the other machine, set `control_plane` and `token_file` in `runner.yaml`.
+4. On the other machine, set `control_plane` and `token_file` in `runner.yaml`. If you set
+   `public_url`, use its name or an IP address, because
+   [another name gets 421](runners.md#the-address-of-the-control-plane).
    [Runners](runners.md) describes the other settings.
 
 The runner dials out, so it needs no inbound route.
@@ -200,11 +202,12 @@ are installed.
    install -o root -g root -m 0755 ./tsune /usr/local/bin/tsune
    ```
 
-3. When no job is `running`, restart both services, and check that `/healthz` reports the new
-   version:
+3. When no job is `running`, restart both services. Check that `tsune version` prints the new version
+   and that the control plane answers:
 
    ```sh
    systemctl restart tsune-control-plane tsune-runner
+   tsune version
    curl -fsS http://127.0.0.1:7331/healthz
    ```
 

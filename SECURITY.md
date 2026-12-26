@@ -277,8 +277,23 @@ a request. So it refuses to start unless `auth.allow_token_only_public: true` sa
 that you intend token sign-in at any address. Set `server.public_url` to the address people use
 instead.
 
-Every route needs a session, a token or the proxy's header. The exceptions are `/healthz`, sign-in
-and the web app's own files, and `/healthz` then reports no version.
+Every route needs a session, a token or the proxy's header. The exceptions are `/healthz`, sign-in,
+the [API revision](GLOSSARY.md) and the web app's own files. `/healthz` says only that the control
+plane answers, and never gives its version.
+
+The control plane also checks where a request comes from and which host it names. A valid token
+changes neither check:
+
+- **Origin.** The API, the runner protocol and `/forge/` refuse a request, reads included, that a
+  browser marks as sent by a page of another origin. The answer is 403. Commands and runners send no
+  such mark.
+- **Host.** On loopback, the control plane answers only to a loopback name and the host of
+  `server.public_url`. Beyond loopback with `server.public_url`, a token works only at that name, at a
+  loopback name or at an IP address. The API answers 421 to any other name.
+
+Over plain HTTP, except on loopback, a browser does not always say which page sent a read. The origin
+check then lets the read pass, but the browser does not show the answer to a page of another origin.
+Use HTTPS beyond loopback.
 
 - Tsune limits sign-in attempts per address, across every replica.
 - Over HTTPS, session cookies are `Secure` and `__Host-`.

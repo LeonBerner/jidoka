@@ -183,8 +183,10 @@ the same way, the moment its implement run ends.
 ### What the container runs
 
 The first start runs `tsune init` in `/data`, with `listen: 0.0.0.0:7331` and
-`public_url: http://localhost:7331`. A request that names any other host gets 421. A browser goes
-on to `localhost` instead, so the protection against DNS rebinding stays on.
+`public_url: http://localhost:7331`. The API answers 421 to a request that names any other host, and a
+browser goes on to `localhost` instead. So the protection against DNS rebinding stays on. A command or
+a runner with a token can also use an IP address, but not another name, such as the name of the
+container.
 
 The control plane runs as `tsune` and the runner runs as root. If either process exits on its
 own, the container stops the other and exits. The restart policy then starts both again.

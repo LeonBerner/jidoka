@@ -12,6 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 	"github.com/LeonBerner/tsune/internal/config"
 )
 
@@ -29,20 +32,28 @@ func isLoopbackListen(listen string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+func withoutPort(host string) (string, bool) {
+	i := strings.LastIndexByte(host, ':')
+	if i < 0 || strings.HasSuffix(host, "]") {
+		return host, host != ""
+	}
+	return host[:i], i > 0 && isPort(host[i+1:])
+}
+
 func isLoopbackHost(host string) bool {
-	name := host
-	if i := strings.LastIndexByte(host, ':'); i >= 0 && !strings.HasSuffix(host, "]") {
-		name = host[:i]
-		if !isPort(host[i+1:]) {
-			return false
-		}
-	}
-	for _, allowed := range loopbackHosts {
-		if strings.EqualFold(name, allowed) {
-			return true
-		}
-	}
-	return false
+	name, ok := withoutPort(host)
+	return ok && slices.ContainsFunc(loopbackHosts, func(allowed string) bool { return strings.EqualFold(name, allowed) })
+}
+
+func isIPAddress(host string) bool {
+	name, ok := withoutPort(host)
+	return ok && net.ParseIP(strings.Trim(name, "[]")) != nil
+}
+
+func haveSameName(host, other string) bool {
+	name, ok := withoutPort(host)
+	otherName, otherOK := withoutPort(other)
+	return ok && otherOK && strings.EqualFold(name, otherName)
 }
 
 func publicURLHost(publicURL string) string {
@@ -124,7 +135,10 @@ func loopbackHostOnly(allowedPublicHost string, next http.Handler) http.Handler 
 	})
 }
 
-// Another name for the same address would break the __Host- OAuth cookies.
+const getServerPath = "/api" + tsunev1connect.ServerServiceGetServerProcedure
+
+// Another name for the same address would break the __Host- OAuth cookies. A call that needs no
+// cookie also passes at an IP address, because DNS rebinding needs a name.
 func canonicalHostOnly(publicURL string, next http.Handler) http.Handler {
 	canonicalHost := publicURLHost(publicURL)
 	if canonicalHost == "" {
@@ -140,7 +154,8 @@ func canonicalHostOnly(publicURL string, next http.Handler) http.Handler {
 			return
 		}
 		isAPI := strings.HasPrefix(r.URL.Path, "/api/")
-		if isAPI && hasBearerHeader(r) {
+		needsNoCookie := hasBearerHeader(r) || r.URL.Path == getServerPath
+		if isAPI && needsNoCookie && (haveSameName(r.Host, canonicalHost) || isIPAddress(r.Host)) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -151,6 +166,10 @@ func canonicalHostOnly(publicURL string, next http.Handler) http.Handler {
 			http.Redirect(w, r, target, http.StatusTemporaryRedirect)
 			return
 		}
-		http.Error(w, "misdirected request: use the canonical server.public_url host", http.StatusMisdirectedRequest)
+		refuseRequest(w, http.StatusMisdirectedRequest, connect.CodeUnknown, "misdirected request: use the host of server.public_url, or an IP address with a token")
 	})
+}
+
+func refuseRequest(w http.ResponseWriter, status int, code connect.Code, message string) {
+	writeJSON(w, status, map[string]string{"code": code.String(), "message": message})
 }

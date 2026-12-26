@@ -595,15 +595,15 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 
 // No browser or proxy may cache such an answer.
 func answersACaller(path string) bool {
-	return strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/auth/") || strings.HasPrefix(path, forgeReadRoute)
+	return isCall(path) || strings.HasPrefix(path, "/auth/")
+}
+
+func isCall(path string) bool {
+	return strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, forgeReadRoute)
 }
 
 func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
-	if isPublicNonLoopback(s.state().config.Server.PublicURL) {
-		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"version": s.version})
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr)) error {
