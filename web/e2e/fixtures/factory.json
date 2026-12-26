@@ -3055,6 +3055,7 @@
             "createdAt": "2026-06-01T11:09:27Z",
             "updatedAt": "2026-06-01T11:21:26.800Z",
             "gate": {
+              "runId": "run_gate_1",
               "step": "approve-migration",
               "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
               "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
@@ -3277,6 +3278,7 @@
             "createdAt": "2026-06-01T11:09:27Z",
             "updatedAt": "2026-06-01T11:21:26.800Z",
             "gate": {
+              "runId": "run_gate_1",
               "step": "approve-migration",
               "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
               "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
@@ -3553,6 +3555,7 @@
             "createdAt": "2026-06-01T11:09:27Z",
             "updatedAt": "2026-06-01T11:21:26.800Z",
             "gate": {
+              "runId": "run_gate_1",
               "step": "approve-migration",
               "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
               "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
@@ -4283,6 +4286,7 @@
             "createdAt": "2026-06-01T11:09:27Z",
             "updatedAt": "2026-06-01T11:21:26.800Z",
             "gate": {
+              "runId": "run_gate_1",
               "step": "approve-migration",
               "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
               "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
@@ -4377,6 +4381,7 @@
             "createdAt": "2026-06-01T11:09:27Z",
             "updatedAt": "2026-06-01T11:21:26.800Z",
             "gate": {
+              "runId": "run_gate_1",
               "step": "approve-migration",
               "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
               "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
@@ -4515,6 +4520,7 @@
             "createdAt": "2026-06-01T11:09:27Z",
             "updatedAt": "2026-06-01T11:21:26.800Z",
             "gate": {
+              "runId": "run_gate_1",
               "step": "approve-migration",
               "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
               "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
@@ -4567,6 +4573,7 @@
             "createdAt": "2026-06-01T11:09:27Z",
             "updatedAt": "2026-06-01T11:21:26.800Z",
             "gate": {
+              "runId": "run_gate_1",
               "step": "approve-migration",
               "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
               "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
@@ -5506,6 +5513,7 @@
           "createdAt": "2026-06-01T11:09:27Z",
           "updatedAt": "2026-06-01T11:21:26.800Z",
           "gate": {
+            "runId": "run_gate_1",
             "step": "approve-migration",
             "sendBackTo": "implement",
             "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
@@ -9695,6 +9703,7 @@
             "createdAt": "2026-06-01T11:09:27Z",
             "updatedAt": "2026-06-01T11:21:26.800Z",
             "gate": {
+              "runId": "run_gate_1",
               "step": "approve-migration",
               "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
               "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
@@ -9958,6 +9967,7 @@
           "createdAt": "2026-06-01T11:09:27Z",
           "updatedAt": "2026-06-01T11:21:26.800Z",
           "gate": {
+            "runId": "run_gate_1",
             "step": "approve-migration",
             "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
             "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",
@@ -9982,6 +9992,7 @@
           "createdAt": "2026-06-01T11:09:27Z",
           "updatedAt": "2026-06-01T11:21:26.800Z",
           "gate": {
+            "runId": "run_gate_1",
             "step": "approve-migration",
             "message": "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
             "details": "# Backfill plan: customers.region\n\nSnapshot: prod-2026-06-01T06:00Z (read-only)\n\n| Step | Statement | Rows | Est. time |\n|------|-----------|------|-----------|\n| 1 | ALTER TABLE customers ADD COLUMN region text | 0 | 0.2s |\n| 2 | UPDATE customers SET region = ... (batches of 5,000) | 1,204,331 | 6m 40s |\n| 3 | CREATE INDEX CONCURRENTLY customers_region_idx | 1,204,331 | 1m 55s |\n\nLocks: row locks per batch only. No table lock is held longer than 40ms.\nRollback: DROP INDEX customers_region_idx; ALTER TABLE customers DROP COLUMN region.\nUnmapped countries: 3 (AQ, BV, HM), which get region = 'other'.",

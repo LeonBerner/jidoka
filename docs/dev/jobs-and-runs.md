@@ -146,6 +146,10 @@ The engine finds the step that a gate goes on to, or back to, and checks the ste
 of `Signal` names no step for a gate, so it cannot jump over one. The store refuses when the job moved
 on to another run meanwhile.
 
+An approval or a denial can name the run whose gate the person read. `jobs.Decide` refuses it when the
+job waits at the gate of another run (`Gate.Run`). An interface that shows a gate names the run that it
+shows, and not the run of a new read. It shows no change of another run than the one that its gate names.
+
 A gate's approval covers the head that the person saw. `Assign` refuses the next run when the branch
 moved after it.
 

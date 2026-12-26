@@ -12,7 +12,7 @@ working | run ended: runner lost | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
 working | run ended: waiting at a gate with a timeout | -> waiting
-    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
@@ -20,7 +20,7 @@ working | run ended: waiting at a gate with a timeout | -> waiting
     do  notify gate
     do  tell gate "Check the plan."
 working | run ended: waiting at a gate without a timeout | -> waiting
-    set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
     do  drop checkpoints but this run's
@@ -201,7 +201,11 @@ working | reply, still busy | -> working
     do  record reply by ana
 working | gate approved | illegal: the job is not waiting at a gate
 working | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+working | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working | gate denied | illegal: the job is not waiting at a gate
+working | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+working | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working | gate sent back | illegal: the job is not waiting at a gate
 working | gate sent back, no message | illegal: the job is not waiting at a gate
 working | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -255,7 +259,7 @@ working (automation) | run ended: runner lost | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
 working (automation) | run ended: waiting at a gate with a timeout | -> waiting
-    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
@@ -445,7 +449,11 @@ working (automation) | reply, still busy | -> working
     do  record reply by ana
 working (automation) | gate approved | illegal: the job is not waiting at a gate
 working (automation) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working (automation) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+working (automation) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working (automation) | gate denied | illegal: the job is not waiting at a gate
+working (automation) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+working (automation) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working (automation) | gate sent back | illegal: the job is not waiting at a gate
 working (automation) | gate sent back, no message | illegal: the job is not waiting at a gate
 working (automation) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -503,7 +511,7 @@ working (retries used up) | run ended: runner lost | -> failed
     do  tell failed "Stopped after 3 attempts, because the runner was lost each time."
 working (retries used up) | run ended: waiting at a gate with a timeout | -> waiting
     set RetryAt = nil
-    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
@@ -512,7 +520,7 @@ working (retries used up) | run ended: waiting at a gate with a timeout | -> wai
     do  tell gate "Check the plan."
 working (retries used up) | run ended: waiting at a gate without a timeout | -> waiting
     set RetryAt = nil
-    set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
     do  drop checkpoints but this run's
@@ -733,7 +741,11 @@ working (retries used up) | reply, still busy | -> working
     do  record reply by ana
 working (retries used up) | gate approved | illegal: the job is not waiting at a gate
 working (retries used up) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working (retries used up) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+working (retries used up) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working (retries used up) | gate denied | illegal: the job is not waiting at a gate
+working (retries used up) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+working (retries used up) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working (retries used up) | gate sent back | illegal: the job is not waiting at a gate
 working (retries used up) | gate sent back, no message | illegal: the job is not waiting at a gate
 working (retries used up) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -791,7 +803,7 @@ working (replied) | run ended: runner lost | -> working
     do  post "Stopped after 3 attempts, because the runner was lost each time."
     do  drop checkpoints
 working (replied) | run ended: waiting at a gate with a timeout | -> waiting
-    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
@@ -799,7 +811,7 @@ working (replied) | run ended: waiting at a gate with a timeout | -> waiting
     do  notify gate
     do  tell gate "Check the plan."
 working (replied) | run ended: waiting at a gate without a timeout | -> waiting
-    set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
     do  drop checkpoints but this run's
@@ -975,7 +987,11 @@ working (replied) | reply, still busy | -> working
     do  record reply by ana
 working (replied) | gate approved | illegal: the job is not waiting at a gate
 working (replied) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working (replied) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+working (replied) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working (replied) | gate denied | illegal: the job is not waiting at a gate
+working (replied) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+working (replied) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working (replied) | gate sent back | illegal: the job is not waiting at a gate
 working (replied) | gate sent back, no message | illegal: the job is not waiting at a gate
 working (replied) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -1030,7 +1046,7 @@ working (replied, merge gate run next) | run ended: runner lost | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"interrupted","pr_number":7}
 working (replied, merge gate run next) | run ended: waiting at a gate with a timeout | -> waiting
-    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set MergeGateHead = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
@@ -1039,7 +1055,7 @@ working (replied, merge gate run next) | run ended: waiting at a gate with a tim
     do  notify gate
     do  tell gate "Check the plan."
 working (replied, merge gate run next) | run ended: waiting at a gate without a timeout | -> waiting
-    set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set MergeGateHead = ""
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","pr_number":7,"gate":{"step":"approve"}}
@@ -1206,7 +1222,11 @@ working (replied, merge gate run next) | reply, still busy | -> working
     do  record reply by ana
 working (replied, merge gate run next) | gate approved | illegal: the job is not waiting at a gate
 working (replied, merge gate run next) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working (replied, merge gate run next) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+working (replied, merge gate run next) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working (replied, merge gate run next) | gate denied | illegal: the job is not waiting at a gate
+working (replied, merge gate run next) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+working (replied, merge gate run next) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working (replied, merge gate run next) | gate sent back | illegal: the job is not waiting at a gate
 working (replied, merge gate run next) | gate sent back, no message | illegal: the job is not waiting at a gate
 working (replied, merge gate run next) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -1301,6 +1321,14 @@ waiting | gate approved | -> working
     do  append gate.approved by ana {"from":"waiting","to":"working","step":"approve","reason":"looks right","next_step":"implement"}
     do  note from ana "Approved gate \"approve\": looks right"
 waiting | gate approved, no checkpoint | illegal: no saved checkpoint is available to resume from
+waiting | gate approved, by someone who read it | -> working
+    set Gate = {DecidedBy:"ana" DecidedAt:2026-01-02T12:00:00Z Decision:"approved" Reason:"looks right"}
+    set ResumeFromStep = "implement"
+    set ResumeCheckpointRun = "run_1"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append gate.approved by ana {"from":"waiting","to":"working","step":"approve","reason":"looks right","next_step":"implement"}
+    do  note from ana "Approved gate \"approve\": looks right"
+waiting | gate approved, by someone who read another run's gate | illegal: the job changed since it was listed
 waiting | gate denied | -> cancelled
     set Gate = {DecidedBy:"ana" DecidedAt:2026-01-02T12:00:00Z Decision:"denied" Reason:"wrong plan"}
     set RemainingTimeoutMillis = nil
@@ -1310,6 +1338,16 @@ waiting | gate denied | -> cancelled
     do  stop runs
     do  post "Denied by ana: wrong plan"
     do  drop checkpoints
+waiting | gate denied, by someone who read it | -> cancelled
+    set Gate = {DecidedBy:"ana" DecidedAt:2026-01-02T12:00:00Z Decision:"denied" Reason:"wrong plan"}
+    set RemainingTimeoutMillis = nil
+    set HoldsPlace = "false"
+    set UpdatedAt = 2026-01-02T12:00:00Z
+    do  append gate.denied by ana {"from":"waiting","to":"cancelled","step":"approve","reason":"wrong plan"}
+    do  stop runs
+    do  post "Denied by ana: wrong plan"
+    do  drop checkpoints
+waiting | gate denied, by someone who read another run's gate | illegal: the job changed since it was listed
 waiting | gate sent back | -> working
     set Gate = {DecidedBy:"ana" DecidedAt:2026-01-02T12:00:00Z Decision:"sent_back" Reason:"Use the helper."}
     set RemainingTimeoutMillis = nil
@@ -1418,7 +1456,11 @@ pr_ready | reply | -> working
 pr_ready | reply, still busy | illegal: the job is still running
 pr_ready | gate approved | illegal: the job is not waiting at a gate
 pr_ready | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+pr_ready | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+pr_ready | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 pr_ready | gate denied | illegal: the job is not waiting at a gate
+pr_ready | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+pr_ready | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 pr_ready | gate sent back | illegal: the job is not waiting at a gate
 pr_ready | gate sent back, no message | illegal: the job is not waiting at a gate
 pr_ready | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -1682,7 +1724,11 @@ pr_ready (verdict allows) | reply | -> working
 pr_ready (verdict allows) | reply, still busy | illegal: the job is still running
 pr_ready (verdict allows) | gate approved | illegal: the job is not waiting at a gate
 pr_ready (verdict allows) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+pr_ready (verdict allows) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+pr_ready (verdict allows) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 pr_ready (verdict allows) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (verdict allows) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+pr_ready (verdict allows) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 pr_ready (verdict allows) | gate sent back | illegal: the job is not waiting at a gate
 pr_ready (verdict allows) | gate sent back, no message | illegal: the job is not waiting at a gate
 pr_ready (verdict allows) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -1974,7 +2020,11 @@ pr_ready (verdict holds) | reply | -> working
 pr_ready (verdict holds) | reply, still busy | illegal: the job is still running
 pr_ready (verdict holds) | gate approved | illegal: the job is not waiting at a gate
 pr_ready (verdict holds) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+pr_ready (verdict holds) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+pr_ready (verdict holds) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 pr_ready (verdict holds) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (verdict holds) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+pr_ready (verdict holds) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 pr_ready (verdict holds) | gate sent back | illegal: the job is not waiting at a gate
 pr_ready (verdict holds) | gate sent back, no message | illegal: the job is not waiting at a gate
 pr_ready (verdict holds) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -2265,7 +2315,11 @@ pr_ready (merge awaits another job) | reply | -> working
 pr_ready (merge awaits another job) | reply, still busy | illegal: the job is still running
 pr_ready (merge awaits another job) | gate approved | illegal: the job is not waiting at a gate
 pr_ready (merge awaits another job) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+pr_ready (merge awaits another job) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+pr_ready (merge awaits another job) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 pr_ready (merge awaits another job) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (merge awaits another job) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+pr_ready (merge awaits another job) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 pr_ready (merge awaits another job) | gate sent back | illegal: the job is not waiting at a gate
 pr_ready (merge awaits another job) | gate sent back, no message | illegal: the job is not waiting at a gate
 pr_ready (merge awaits another job) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -2551,7 +2605,11 @@ pr_ready (merge sent) | reply | -> working
 pr_ready (merge sent) | reply, still busy | illegal: the job is still running
 pr_ready (merge sent) | gate approved | illegal: the job is not waiting at a gate
 pr_ready (merge sent) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+pr_ready (merge sent) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+pr_ready (merge sent) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 pr_ready (merge sent) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (merge sent) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+pr_ready (merge sent) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 pr_ready (merge sent) | gate sent back | illegal: the job is not waiting at a gate
 pr_ready (merge sent) | gate sent back, no message | illegal: the job is not waiting at a gate
 pr_ready (merge sent) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -2790,7 +2848,11 @@ done | reply | -> working
 done | reply, still busy | illegal: the job is still running
 done | gate approved | illegal: the job is not waiting at a gate
 done | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+done | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+done | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 done | gate denied | illegal: the job is not waiting at a gate
+done | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+done | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 done | gate sent back | illegal: the job is not waiting at a gate
 done | gate sent back, no message | illegal: the job is not waiting at a gate
 done | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -2908,7 +2970,11 @@ failed | reply | -> working
 failed | reply, still busy | illegal: the job is still running
 failed | gate approved | illegal: the job is not waiting at a gate
 failed | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+failed | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+failed | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 failed | gate denied | illegal: the job is not waiting at a gate
+failed | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+failed | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 failed | gate sent back | illegal: the job is not waiting at a gate
 failed | gate sent back, no message | illegal: the job is not waiting at a gate
 failed | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -3066,7 +3132,11 @@ failed (over budget) | reply | -> working
 failed (over budget) | reply, still busy | illegal: the job is still running
 failed (over budget) | gate approved | illegal: the job is not waiting at a gate
 failed (over budget) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+failed (over budget) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+failed (over budget) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 failed (over budget) | gate denied | illegal: the job is not waiting at a gate
+failed (over budget) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+failed (over budget) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 failed (over budget) | gate sent back | illegal: the job is not waiting at a gate
 failed (over budget) | gate sent back, no message | illegal: the job is not waiting at a gate
 failed (over budget) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -3230,7 +3300,11 @@ failed (push held) | reply | -> working
 failed (push held) | reply, still busy | illegal: the job is still running
 failed (push held) | gate approved | illegal: the job is not waiting at a gate
 failed (push held) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+failed (push held) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+failed (push held) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 failed (push held) | gate denied | illegal: the job is not waiting at a gate
+failed (push held) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+failed (push held) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 failed (push held) | gate sent back | illegal: the job is not waiting at a gate
 failed (push held) | gate sent back, no message | illegal: the job is not waiting at a gate
 failed (push held) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -3375,7 +3449,7 @@ working (push allowed) | run ended: runner lost | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
 working (push allowed) | run ended: waiting at a gate with a timeout | -> waiting
-    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
@@ -3386,7 +3460,7 @@ working (push allowed) | run ended: waiting at a gate with a timeout | -> waitin
     do  notify gate
     do  tell gate "Check the plan."
 working (push allowed) | run ended: waiting at a gate without a timeout | -> waiting
-    set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
@@ -3616,7 +3690,11 @@ working (push allowed) | reply, still busy | -> working
     do  record reply by ana
 working (push allowed) | gate approved | illegal: the job is not waiting at a gate
 working (push allowed) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working (push allowed) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+working (push allowed) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working (push allowed) | gate denied | illegal: the job is not waiting at a gate
+working (push allowed) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+working (push allowed) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working (push allowed) | gate sent back | illegal: the job is not waiting at a gate
 working (push allowed) | gate sent back, no message | illegal: the job is not waiting at a gate
 working (push allowed) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -3696,7 +3774,11 @@ cancelled | reply | -> working
 cancelled | reply, still busy | illegal: the job is still running
 cancelled | gate approved | illegal: the job is not waiting at a gate
 cancelled | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+cancelled | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+cancelled | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 cancelled | gate denied | illegal: the job is not waiting at a gate
+cancelled | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+cancelled | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 cancelled | gate sent back | illegal: the job is not waiting at a gate
 cancelled | gate sent back, no message | illegal: the job is not waiting at a gate
 cancelled | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -3828,7 +3910,7 @@ working (traced) | run ended: runner lost | -> working
     do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"interrupted","retry":1,"retry_at":"2026-01-02T12:00:10Z"}
     do  trace run run_2
 working (traced) | run ended: waiting at a gate with a timeout | -> waiting
-    set Gate = {Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" Message:"Check the plan." Details:"plan.md" WaitingSince:2026-01-02T12:00:00Z TimeoutAt:2026-01-02T13:00:00Z}
     set RemainingTimeoutMillis = "300000"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
@@ -3837,7 +3919,7 @@ working (traced) | run ended: waiting at a gate with a timeout | -> waiting
     do  tell gate "Check the plan."
     do  trace run run_2
 working (traced) | run ended: waiting at a gate without a timeout | -> waiting
-    set Gate = {Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
+    set Gate = {Run:"run_2" Step:"approve" WaitingSince:2026-01-02T12:00:00Z}
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
     do  drop checkpoints but this run's
@@ -4047,7 +4129,11 @@ working (traced) | reply, still busy | -> working
     do  record reply by ana
 working (traced) | gate approved | illegal: the job is not waiting at a gate
 working (traced) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+working (traced) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+working (traced) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working (traced) | gate denied | illegal: the job is not waiting at a gate
+working (traced) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+working (traced) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 working (traced) | gate sent back | illegal: the job is not waiting at a gate
 working (traced) | gate sent back, no message | illegal: the job is not waiting at a gate
 working (traced) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -4126,7 +4212,11 @@ pr_ready (traced) | reply | -> working
 pr_ready (traced) | reply, still busy | illegal: the job is still running
 pr_ready (traced) | gate approved | illegal: the job is not waiting at a gate
 pr_ready (traced) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+pr_ready (traced) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+pr_ready (traced) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 pr_ready (traced) | gate denied | illegal: the job is not waiting at a gate
+pr_ready (traced) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+pr_ready (traced) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 pr_ready (traced) | gate sent back | illegal: the job is not waiting at a gate
 pr_ready (traced) | gate sent back, no message | illegal: the job is not waiting at a gate
 pr_ready (traced) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate
@@ -4373,7 +4463,11 @@ failed (traced) | reply | -> working
 failed (traced) | reply, still busy | illegal: the job is still running
 failed (traced) | gate approved | illegal: the job is not waiting at a gate
 failed (traced) | gate approved, no checkpoint | illegal: the job is not waiting at a gate
+failed (traced) | gate approved, by someone who read it | illegal: the job is not waiting at a gate
+failed (traced) | gate approved, by someone who read another run's gate | illegal: the job is not waiting at a gate
 failed (traced) | gate denied | illegal: the job is not waiting at a gate
+failed (traced) | gate denied, by someone who read it | illegal: the job is not waiting at a gate
+failed (traced) | gate denied, by someone who read another run's gate | illegal: the job is not waiting at a gate
 failed (traced) | gate sent back | illegal: the job is not waiting at a gate
 failed (traced) | gate sent back, no message | illegal: the job is not waiting at a gate
 failed (traced) | gate sent back, no checkpoint | illegal: the job is not waiting at a gate

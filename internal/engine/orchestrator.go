@@ -36,12 +36,12 @@ func (e *Engine) Signal(ctx context.Context, jobID string, signal orchestrator.S
 		if err != nil {
 			return record.Job{}, err
 		}
-		return e.Store.ApproveGate(ctx, jobID, jobs.GateApproved{By: s.By, Reason: s.Reason, NextStep: next, CheckpointRun: judged.run, Head: head})
+		return e.Store.ApproveGate(ctx, jobID, jobs.GateApproved{By: s.By, Reason: s.Reason, NextStep: next, CheckpointRun: judged.run, ReadRun: s.ReadRun, Head: head})
 	case orchestrator.DenyGate:
 		if err := may(s.ActsFor, "deny a gate"); err != nil {
 			return record.Job{}, err
 		}
-		return e.Store.DenyGate(ctx, jobID, s.By, s.Reason)
+		return e.Store.DenyGate(ctx, jobID, jobs.GateDenied{By: s.By, Reason: s.Reason, ReadRun: s.ReadRun})
 	case orchestrator.SendBackGate:
 		if err := may(s.ActsFor, "send a job back from a gate"); err != nil {
 			return record.Job{}, err

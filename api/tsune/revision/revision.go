@@ -17,6 +17,7 @@ var changes = [...]string{
 	3: "The API no longer lists factory files that are out of date.",
 	4: "Each job names its group.",
 	5: "TOKEN_ROLE_ANY is gone.",
+	6: "A gate names its run, and approve and deny can name the run that the person read.",
 }
 
 const (

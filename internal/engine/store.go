@@ -23,7 +23,7 @@ type Store interface {
 	RequestKey(ctx context.Context, jobID string) (string, error)
 	StartedBy(ctx context.Context, jobID string) (jobs.ActsFor, error)
 	ApproveGate(ctx context.Context, jobID string, event jobs.GateApproved) (record.Job, error)
-	DenyGate(ctx context.Context, jobID, by, reason string) (record.Job, error)
+	DenyGate(ctx context.Context, jobID string, event jobs.GateDenied) (record.Job, error)
 	SendBackGate(ctx context.Context, jobID string, event jobs.GateSentBack) (record.Job, error)
 	ExpireGate(ctx context.Context, jobID string, now time.Time) (record.Job, bool, error)
 	RunAgain(ctx context.Context, jobID, by string, actsFor jobs.ActsFor, again record.Again) (record.Job, error)

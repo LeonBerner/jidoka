@@ -46,6 +46,13 @@ A waiting job shows under **Needs a person** on Jobs, as **Needs approval**.
 | **Send back** | Queues a run that starts at an earlier step, on the change that you read. The agent gets your reason and your comments, and the job then reaches the gate again |
 | **Deny** | Ends as cancelled |
 
+An approval or a denial in the web app counts only for the gate that the page shows. If the job ran again
+and waits at another gate, Tsune refuses the answer and says so. The page then shows the new gate, and
+your reason stays in its field. Read the new gate, change the reason if you want, then answer it.
+
+When a gate takes the place of another one on the page, the buttons are off for about a second. On Home
+this is also true when the row of another job moves into the place of a row.
+
 To answer, you need the `run` scope: an `admin` or `member` user, or a `full` or `run` token. The
 [Run API](run-api.md#decide-a-gate) gives the same answers.
 [Gate fields](#gate-fields) says which step a job goes back to.

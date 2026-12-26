@@ -8,6 +8,7 @@ export const buttonVariants = cva(
     "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-element border font-medium",
     "[&_svg]:size-(--size-icon-md) [&_svg]:shrink-0",
     "disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-background-hover disabled:text-text-tertiary",
+    "aria-disabled:translate-y-0 aria-disabled:cursor-not-allowed aria-disabled:border-border-subtle aria-disabled:bg-background-hover aria-disabled:text-text-tertiary",
     pressable,
     focusRing,
   ),

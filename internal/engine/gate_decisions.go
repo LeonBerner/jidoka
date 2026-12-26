@@ -29,22 +29,38 @@ func gateReason(reason string) string {
 	return strings.TrimSpace(strings.ToValidUTF8(reason[:min(len(reason), maxGateReasonBytes)], ""))
 }
 
-func (p PersonActions) Approve(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (record.Job, error) {
+// GateAnswer approves or denies a gate.
+type GateAnswer struct {
+	Reason string
+	// Run is the run whose gate the person read, or empty when they named none.
+	Run string
+}
+
+func (a GateAnswer) explain(err error) error {
+	switch {
+	case !errors.Is(err, jobs.ErrStale):
+		return err
+	case a.Run != "":
+		return errGateRead
+	default:
+		return errMovedOn
+	}
+}
+
+func (p PersonActions) Approve(ctx context.Context, id, by string, actsFor jobs.ActsFor, answer GateAnswer) (record.Job, error) {
 	if _, err := p.Access.Writable(ctx, id, actsFor, "approve a gate"); err != nil {
 		return record.Job{}, err
 	}
-	approved, err := p.Signals.Signal(ctx, id, orchestrator.ApproveGate{By: by, ActsFor: actsFor, Reason: gateReason(reason)})
-	if errors.Is(err, jobs.ErrStale) {
-		return record.Job{}, errMovedOn
-	}
-	return approved, err
+	approved, err := p.Signals.Signal(ctx, id, orchestrator.ApproveGate{By: by, ActsFor: actsFor, Reason: gateReason(answer.Reason), ReadRun: answer.Run})
+	return approved, answer.explain(err)
 }
 
-func (p PersonActions) Deny(ctx context.Context, id, by string, actsFor jobs.ActsFor, reason string) (record.Job, error) {
+func (p PersonActions) Deny(ctx context.Context, id, by string, actsFor jobs.ActsFor, answer GateAnswer) (record.Job, error) {
 	if _, err := p.Access.Writable(ctx, id, actsFor, "deny a gate"); err != nil {
 		return record.Job{}, err
 	}
-	return p.Signals.Signal(ctx, id, orchestrator.DenyGate{By: by, ActsFor: actsFor, Reason: gateReason(reason)})
+	denied, err := p.Signals.Signal(ctx, id, orchestrator.DenyGate{By: by, ActsFor: actsFor, Reason: gateReason(answer.Reason), ReadRun: answer.Run})
+	return denied, answer.explain(err)
 }
 
 // GateChange is the change that a gate shows, and the run that made it.
@@ -142,6 +158,7 @@ func (p PersonActions) SendBack(ctx context.Context, id, by string, actsFor jobs
 
 var (
 	errChangeRead = refused(StateForbids, "the job ran again since you read its change; read the change again")
+	errGateRead   = refused(StateForbids, "the job ran again since you read this gate; read the gate again")
 	errMovedOn    = refused(StateForbids, "the job moved on while Tsune handled your request; read the job again")
 )
 

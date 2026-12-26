@@ -276,14 +276,14 @@ func TestDenyGateTransitionsToCancelledWithDecisionHistory(t *testing.T) {
 
 	t.Run("with reason", func(t *testing.T) {
 		job := createJob(t, store, "api:deny-reason")
-		if _, err := store.DenyGate(ctx, job.ID, "alice", "nope"); !errors.Is(err, jobs.ErrNotWaiting) {
+		if _, err := store.DenyGate(ctx, job.ID, jobs.GateDenied{By: "alice", Reason: "nope"}); !errors.Is(err, jobs.ErrNotWaiting) {
 			t.Fatalf("DenyGate while working = %v, want jobs.ErrNotWaiting", err)
 		}
 		remaining := int64(60_000)
 		pauseAtGate(t, store, job, jobs.Gate{Step: "approve-prod", Message: "Promote?"}, &remaining, true)
 
 		now = now.Add(time.Minute)
-		denied, err := store.DenyGate(ctx, job.ID, "alice", "metrics look bad")
+		denied, err := store.DenyGate(ctx, job.ID, jobs.GateDenied{By: "alice", Reason: "metrics look bad"})
 		if err != nil {
 			t.Fatalf("DenyGate: %v", err)
 		}
@@ -309,7 +309,7 @@ func TestDenyGateTransitionsToCancelledWithDecisionHistory(t *testing.T) {
 		job := createJob(t, store, "api:deny-no-reason")
 		pauseAtGate(t, store, job, jobs.Gate{Step: "approve-prod", Message: "Promote?"}, nil, true)
 
-		denied, err := store.DenyGate(ctx, job.ID, "bob", "")
+		denied, err := store.DenyGate(ctx, job.ID, jobs.GateDenied{By: "bob"})
 		if err != nil {
 			t.Fatalf("DenyGate: %v", err)
 		}

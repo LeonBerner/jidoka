@@ -4,7 +4,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { vi } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import { transport } from "@/api/client";
 import { HarnessesProvider } from "@/shared/harnesses";
 import { createQueryClient, DataProvider } from "@/api/query";
@@ -66,6 +66,23 @@ export async function eventually(check: () => void, attempts = 100) {
     await act(() => new Promise(resolve => setTimeout(resolve, 20)));
   }
 }
+
+export function fakeTime(now?: number) {
+  vi.useFakeTimers(now === undefined ? {} : { now });
+  onTestFinished(() => { vi.useRealTimers(); });
+}
+
+export const pass = (millis: number) => act(async () => { await vi.advanceTimersByTimeAsync(millis); });
+
+// eventually waits for real time, and soon moves the fake one.
+export async function soon(check: () => void, attempts = 100) {
+  for (let i = 0; i < attempts; i++) {
+    try { check(); return; } catch (error) { if (i === attempts - 1) throw error; }
+    await pass(20);
+  }
+}
+
+export const isOff = (button: HTMLButtonElement) => button.disabled || button.getAttribute("aria-disabled") === "true";
 
 // jsdom has no IntersectionObserver or matchMedia, so Hairline figures do not draw without these stubs.
 export function drawFigures() {

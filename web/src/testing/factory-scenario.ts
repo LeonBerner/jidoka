@@ -12,6 +12,7 @@ export const gateJob = job({
   createdBy: "deploy-bot",
   updatedAt: "2026-06-01T11:21:26.8Z",
   gate: {
+    runId: "run_gate_1",
     step: "approve-migration",
     message: "Apply this backfill to production? It rewrites every customer row in batches of 5,000.",
     waitingSince: "2026-06-01T11:21:26.8Z",

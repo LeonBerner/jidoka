@@ -8,7 +8,7 @@
     "GET /api/tsune.v1.RunService/ListRunEvents": {
       "from": "factory"
     },
-    "GET /api/tsune.v1.JobService/GetGateChange {\"jobId\":\"j_plan_gate\"}": { "body": { "runId": "run_plan_gate" } },
+    "GET /api/tsune.v1.JobService/GetGateChange {\"jobId\":\"j_plan_gate\"}": { "body": { "runId": "run_plan_gate_1" } },
     "GET /api/tsune.v1.JobService/GetJob {\"jobId\":\"j_plan_gate\"}": {
       "body": {
         "job": {
@@ -23,6 +23,7 @@
           "createdAt": "2026-06-01T10:40:01Z",
           "updatedAt": "2026-06-01T10:52:41Z",
           "gate": {
+            "runId": "run_plan_gate_1",
             "step": "approve",
             "message": "Start these jobs?",
             "waitingSince": "2026-06-01T10:52:41Z",

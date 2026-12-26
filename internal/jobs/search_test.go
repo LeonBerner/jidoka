@@ -478,7 +478,7 @@ func explore() searched {
 	for len(queue) > 0 {
 		n := queue[0]
 		queue = queue[1:]
-		for _, m := range moves {
+		for _, m := range slices.Concat(moves, gateRunMoves) {
 			event, now := m.event(n.job, n.now.Add(time.Minute))
 			if event == nil {
 				continue
@@ -541,14 +541,8 @@ func refused(s step) bool { return s.err != nil && mustRefuse(s.from.job, s.even
 func mustRefuse(job jobs.Job, event jobs.Event, now time.Time) string {
 	following := job.PRState == "" || job.PRState == jobs.PROpen
 	switch e := event.(type) {
-	case jobs.GateApproved:
-		if e.CheckpointRun == "" {
-			return "with no checkpoint to resume from"
-		}
-	case jobs.GateSentBack:
-		if e.CheckpointRun == "" {
-			return "with no checkpoint to resume from"
-		}
+	case jobs.GateApproved, jobs.GateDenied, jobs.GateSentBack:
+		return mustRefuseAtGate(job, event)
 	case jobs.GateTimedOut:
 		if job.Gate == nil || job.Gate.TimeoutAt == nil || job.Gate.TimeoutAt.After(now) {
 			return "before its gate's timeout"
@@ -625,6 +619,8 @@ func wellFormed(job jobs.Job) string {
 	switch {
 	case (job.State == waiting) != liveGate:
 		return fmt.Sprintf("a %s job has a live gate: %v", job.State, liveGate)
+	case liveGate != (job.Gate != nil && job.Gate.Run != ""):
+		return fmt.Sprintf("a %s job has a live gate: %v, and its gate is %+v, so the gate names no run or an old one", job.State, liveGate, job.Gate)
 	case resumes && job.State != working:
 		return fmt.Sprintf("a %s job resumes from %q", job.State, job.ResumeFromStep)
 	case job.MergeGateHead != "" && job.State != working:
@@ -965,7 +961,7 @@ func shape(n node) string {
 	job := n.job
 	job.Agreement = jobs.Agreement{}
 	if gate := job.Gate; gate != nil {
-		job.Gate = &jobs.Gate{Step: gate.Step, Message: gate.Message, Details: gate.Details, WaitingSince: gate.WaitingSince, TimeoutAt: gate.TimeoutAt}
+		job.Gate = &jobs.Gate{Run: gate.Run, Step: gate.Step, Message: gate.Message, Details: gate.Details, WaitingSince: gate.WaitingSince, TimeoutAt: gate.TimeoutAt}
 	}
 	write(&b, reflect.ValueOf(job))
 	write(&b, reflect.ValueOf(n.resuming))

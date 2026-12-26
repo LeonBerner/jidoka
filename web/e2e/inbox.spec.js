@@ -13,14 +13,14 @@ for (const [viewport, size] of Object.entries(viewports)) {
       await gate.getByRole("textbox", { name: /^Reason for/ }).fill("Checked the plan with the DBA");
       const posted = approval(page);
       await gate.getByRole("button", { name: "Approve" }).click();
-      expect((await posted).postDataJSON()).toEqual({ jobId: "j_gate", reason: "Checked the plan with the DBA" });
+      expect((await posted).postDataJSON()).toEqual({ jobId: "j_gate", reason: "Checked the plan with the DBA", runId: "run_gate_1" });
     });
 
     test("a gate is denied from Home", async ({ page }) => {
       await open(page, "#/home");
       const posted = page.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/tsune.v1.JobService/DenyGate");
       await page.locator('[data-inbox-gate="j_gate"]').getByRole("button", { name: "Deny" }).click();
-      expect((await posted).postDataJSON()).toEqual({ jobId: "j_gate" });
+      expect((await posted).postDataJSON()).toEqual({ jobId: "j_gate", runId: "run_gate_1" });
     });
 
     test("a gate in the palette opens its job's gate panel, by keyboard alone", async ({ page }) => {

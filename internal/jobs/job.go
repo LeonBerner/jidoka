@@ -58,6 +58,8 @@ const (
 // Gate is the gate a waiting job is paused at, or, once it is resolved, how
 // it was resolved.
 type Gate struct {
+	// Run is the run that paused at the gate, and empty once the gate is resolved.
+	Run          string       `json:"run,omitempty"`
 	Step         string       `json:"step,omitempty"`
 	Message      string       `json:"message,omitempty"`
 	Details      string       `json:"details,omitempty"`
@@ -205,6 +207,10 @@ func (j Job) judge(head string) Job {
 	j = j.resume("", "")
 	j.MergeGateHead = head
 	return j
+}
+
+func (g *Gate) readBy(readRun string) bool {
+	return readRun == "" || g != nil && g.Run == readRun
 }
 
 func (j Job) leaveGate() Job {

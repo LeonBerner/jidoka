@@ -1,9 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { loadScenario, now, respond } from "../../../e2e/fixtures.js";
 import { connectFailure } from "@/testing/api";
-import { AutomationService, job, JobService, JobState } from "@/testing/fixtures";
+import { AutomationService, job, JobService, JobState, listJobs } from "@/testing/fixtures";
 import { type Api, fromFixtures, gateJob, serve, unary } from "@/testing/factory-scenario";
-import { buttonNamed, click, eventually, openApp, press, query, queryAll, setValue } from "@/testing/dom";
+import { buttonNamed, click, eventually, fakeTime, openApp, pass, press, query, queryAll, setValue, soon } from "@/testing/dom";
 
 beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(Date.parse(now)); });
 
@@ -36,7 +36,7 @@ test("a gate approved from the inbox sends the decision with its reason and leav
   await click(buttonNamed("Approve", gate));
 
   await eventually(() => expect(document.querySelector(gateRow())).toBe(null));
-  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/tsune.v1.JobService/ApproveGate", body: { jobId: "j_gate", reason: "Checked the plan with the DBA" } }]);
+  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/tsune.v1.JobService/ApproveGate", body: { jobId: "j_gate", reason: "Checked the plan with the DBA", runId: "run_gate_1" } }]);
   await eventually(() => expect(homeLink().getAttribute("aria-label")).toBe("Home, 1 waiting on you"));
 });
 
@@ -46,7 +46,7 @@ test("a gate denied from the inbox sends a denial", async () => {
   await eventually(() => query(gateRow()));
   await click(buttonNamed("Deny", query(gateRow())));
   await eventually(() => expect(document.querySelector(gateRow())).toBe(null));
-  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/tsune.v1.JobService/DenyGate", body: { jobId: "j_gate" } }]);
+  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/tsune.v1.JobService/DenyGate", body: { jobId: "j_gate", runId: "run_gate_1" } }]);
 });
 
 test("a decision the API refuses stays in the inbox with the reason it failed", async () => {
@@ -56,6 +56,47 @@ test("a decision the API refuses stays in the inbox with the reason it failed", 
   await click(buttonNamed("Approve", query(gateRow())));
   await eventually(() => expect(document.querySelector('[data-inbox-gate] [role="alert"]')?.textContent).toBe("The gate was already decided."));
 });
+
+for (const name of ["Approve", "Deny"]) {
+  test(`with no live updates, a refused ${name} on Home brings the row to the gate where the job waits`, async () => {
+    const waiting = (runId: string, step: string) => listJobs({ jobs: [job({ id: "j_gate", title: gateJob.title, state: JobState.WAITING, updatedAt: "2026-06-01T11:21:26.8Z", gate: { runId, step, waitingSince: "2026-06-01T11:21:26.8Z" } })] });
+    let answer = waiting("run_gate_1", "approve-migration");
+    const refuse = () => connectFailure("failed_precondition", "the job ran again since you read this gate; read the gate again");
+    const api = serve().on(JobService.method.listJobs, () => answer).on(JobService.method.approveGate, refuse).on(JobService.method.denyGate, refuse);
+    api.refuse(JobService.method.watchJobs, () => connectFailure("unavailable", "the stream is down"));
+    await openApp("#/home");
+    await eventually(() => expect(query(gateRow()).textContent).toMatch(/approve-migration/));
+    answer = waiting("run_gate_2", "approve-production");
+    await click(buttonNamed(name, query(gateRow())));
+    await eventually(() => expect(query(gateRow()).textContent).toMatch(/approve-production/));
+    expect(query('[role="alert"]', query(gateRow())).textContent, "the person still sees why their decision did not count").toMatch(/ran again since you read this gate/);
+  });
+}
+
+for (const name of ["Approve", "Deny"]) {
+  test(`with no live updates, ${name} on Home counts at a gate that replaced another one only after a pause`, async () => {
+    const waiting = (runId: string, step: string) => listJobs({ jobs: [job({ id: "j_gate", title: gateJob.title, state: JobState.WAITING, updatedAt: "2026-06-01T11:21:26.8Z", gate: { runId, step, waitingSince: "2026-06-01T11:21:26.8Z" } })] });
+    let runId = "run_gate_1";
+    const decide = (request: { runId: string }) => request.runId === runId ? {} : connectFailure("failed_precondition", "the job ran again since you read this gate; read the gate again");
+    const api = serve().on(JobService.method.listJobs, () => waiting(runId, `step-of-${runId}`)).on(JobService.method.approveGate, decide).on(JobService.method.denyGate, decide);
+    api.refuse(JobService.method.watchJobs, () => connectFailure("unavailable", "the stream is down"));
+    await openApp("#/home");
+    await eventually(() => expect(query(gateRow()).textContent).toMatch(/run_gate_1/));
+    fakeTime(Date.parse(now));
+    runId = "run_gate_2";
+    const decided = () => [...new Set(decisions(api).map(({ body }) => body.runId))];
+    await click(buttonNamed(name, query(gateRow())));
+    await soon(() => expect(query(gateRow()).textContent).toMatch(/run_gate_2/));
+    await click(buttonNamed(name, query(gateRow())));
+    await pass(400);
+    await click(buttonNamed(name, query(gateRow())));
+    expect(decided()).toStrictEqual(["run_gate_1"]);
+
+    await pass(2000);
+    await click(buttonNamed(name, query(gateRow())));
+    expect(decided()).toStrictEqual(["run_gate_1", "run_gate_2"]);
+  });
+}
 
 test("a viewer has nothing to decide: no count, no buttons, and words that say why", async () => {
   serve("viewer");

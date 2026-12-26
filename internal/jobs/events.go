@@ -100,11 +100,13 @@ type Reply struct {
 type GateApproved struct {
 	By, Reason              string
 	NextStep, CheckpointRun string
+	// ReadRun is the run whose gate the person read, or empty when they named none.
+	ReadRun string
 	// A push after Head cancels the approval.
 	Head string
 }
 
-type GateDenied struct{ By, Reason string }
+type GateDenied struct{ By, Reason, ReadRun string }
 
 // GateSentBack resumes the job from the gate's checkpoint at ToStep, a step
 // before the gate. So the agent fixes the change that the person read.

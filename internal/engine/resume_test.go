@@ -145,7 +145,7 @@ func TestAPersonDoesNotActOnAJobThatMovedOn(t *testing.T) {
 			return "", nil, nil
 		}
 		actions := engine.PersonActions{Access: anyJobWritable{storeOf(e)}, Signals: e}
-		_, err := actions.Approve(t.Context(), job.ID, "bob", "", "")
+		_, err := actions.Approve(t.Context(), job.ID, "bob", "", engine.GateAnswer{})
 		movedOn(t, e, job, jobs.Waiting, err)
 	})
 	t.Run("rerun", func(t *testing.T) {
