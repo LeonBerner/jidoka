@@ -113,8 +113,8 @@ runners that hold the deploy credentials.
 
 **Warning:** Before you put deploy credentials on a runner,
 [keep all other jobs off it](#keep-other-jobs-off-a-deploy-runner). A step of any job on that runner can
-read them. The label of the runner is not enough, because a runner
-with a label also takes jobs that name no label.
+read them. The label of the runner is not enough, because a runner with a label also takes jobs that name
+no label.
 
 1. Write the deploy pipeline with a description, `runs_on: [deploy]` and a checkout of the commit that
    merged:
@@ -137,24 +137,30 @@ with a label also takes jobs that name no label.
 
 ### Keep other jobs off a deploy runner
 
-Every pipeline except the deploy needs a label that the deploy runner does not have, such as `work`.
+Use a machine of its own for the deploy runner. On a shared machine, a step of another runner can read the
+deploy credentials. Only [the sandbox](sandbox.md) or another OS user for the steps of that runner
+prevents this.
+
+Then every pipeline except the deploy needs a label that the deploy runner does not have, such as `work`.
 The built-in `default` pipeline names no label, so it needs one too.
 
-1. Give each of your other runners the label `work`. A runner that is registered already gets a new label
+1. If the deploy runner runs already, wait for the end of its run, then stop it.
+2. Give each of your other runners the label `work`. A runner that is registered already gets a new label
    only after [an admin removes it or regenerates its token](runners.md#labels-and-isolation).
    Without a runner that has the label, the jobs of the next steps wait in the queue.
-2. Run `tsune setup eject pipelines/default.yaml`, and add `runs_on: [work]` to the copy.
+3. Run `tsune setup eject pipelines/default.yaml`, and add `runs_on: [work]` to the copy.
    The copy gets no updates from Tsune. A `default.yaml` with `extends: default` does not load, because it
    extends itself.
-3. Add `runs_on: [work]` to each other pipeline that has no `extends`, or that sets its own `runs_on`.
-   A pipeline that extends `default` inherits the label. Do the same for each pipeline that you add later.
-4. Run `tsune setup check`, then `tsune reload`.
-5. Wait for the end of each run that was in the queue before the reload. Such a run still has no label.
-6. Write `labels: [deploy]` in the `runner.yaml` of the deploy runner, and start it.
+4. Add `work` to the `runs_on` of each other pipeline that has no `extends`, or that sets its own `runs_on`.
+   Keep the labels that are there. A pipeline that extends `default` inherits the label.
+5. Run `tsune setup check`, then `tsune reload`.
+6. Wait for the end of each eval, and of each run that was in the queue before the reload.
+   Such a run has no label.
+7. Write `labels: [deploy]` in the `runner.yaml` of the deploy runner, and start it.
+   If it was registered without this label, an admin removes it or regenerates its token first.
 
-A machine with no coding agent is a good place for the deploy runner, but it does not replace the labels.
-Its runner still takes jobs that need no coding agent. If somebody installs one later, the runner takes the
-other jobs after its next start, with no message.
+Each pipeline that you add later needs the label too. A machine with no coding agent is a good place for the
+deploy runner, but it does not replace the labels.
 
 ## Trigger fields
 
