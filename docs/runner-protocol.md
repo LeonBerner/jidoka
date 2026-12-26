@@ -401,9 +401,11 @@ stops the run, then still sends `events` and `completion`.
   `events` sent again start at the same sequence, and may carry events written since.
 - After an `ack` with `retry` false, sending the message again cannot help. The runner logs the
   error and stops sending it.
-- When the stream breaks before an `ack` arrives, the runner sends the message again on the next
-  stream. The control plane records each event once, by its sequence. A second `completion` for a
-  run that already ended gets an `ack` with an `error` and `retry` false.
+- When the stream or the `Exchange` breaks before an `ack` arrives, the runner sends the message again. The
+  control plane records each event once, by its sequence. A second `completion` for a run that already ended
+  gets an `ack` with the `error` `run is not active` and `retry` false. After a try with no answer, that
+  `error` has two possible reasons, and the runner cannot tell them apart. Either the control plane took the
+  result at such a try, or it ended the run before and the result is lost.
 
 ## The fallback
 
