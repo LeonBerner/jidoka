@@ -44,9 +44,10 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			loaded, err := factory.LoadFor(tsuneConfig.Server.Factory, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
+			folder := tsuneConfig.Server.FactoryFolder()
+			loaded, err := factory.LoadFor(folder, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
 			if err != nil {
-				return fmt.Errorf("load factory:\n%s\nRun tsune factory check to check a fix without starting", factory.WithoutDirectory(err, tsuneConfig.Server.Factory))
+				return fmt.Errorf("load factory:\n%s\nRun tsune factory check to check a fix without starting", factory.WithoutDirectory(err, folder.Path))
 			}
 			if err := refuseForeignState(tsuneConfig.Path()); err != nil {
 				return err
@@ -65,6 +66,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			people := identity.New(db, runners)
 			saved := factory.NewStore(db, store)
 			log := newTimestampWriter(options.stderr, time.Now)
+			fmt.Fprintf(log, "tsune: %s\n", loaded.Folder.Summary())
 			var outside []controlplane.Option
 			// Linux lets no other program take the loopback address beside a wildcard, and refuses a second listener of our own.
 			if runtime.GOOS != "linux" {

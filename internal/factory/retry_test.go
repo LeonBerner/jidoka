@@ -63,7 +63,7 @@ func TestAPipelineSaysHowItsJobsRetry(t *testing.T) {
   review_requested: { retries: 4, backoff: 5m }
   usage_limit: { retries: 2, max_wait: 72h }
 `
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestWhatAPipelineLeavesOutTakesTheDefault(t *testing.T) {
 	files := validFactory()
 	files["pipelines/quiet.yaml"] = "description: Quiet.\nsteps:\n  - name: only\n    run: \"true\"\n"
 	files["pipelines/partial.yaml"] = "description: Partial.\nretry:\n  run_failed:\n    retries: 1\nsteps:\n  - name: only\n    run: \"true\"\n"
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ retry:
   usage_limit: { max_wait: 168h }
 `
 	files["pipelines/same.yaml"] = "extends: default\n"
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}

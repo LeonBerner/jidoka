@@ -79,10 +79,11 @@ person review workflow files and agent settings, but not the factory.
 4. Leave the home's `auto_merge` off until that protection is in place. A linked job that a plan
    starts in the home can change any file there.
 5. Before each reload, pull, and read the diff. `tsune reload` loads the factory directory as it is
-   on the control plane's disk.
+   on the control plane's disk, over the built-in files.
 
 A factory in a repository of its own avoids all of this, at the cost of one more repository to
-keep.
+keep. Set `server.factory` to a folder of that repository, such as `factory/`. The factory does not
+load with [another file](factory.md#names-that-stop-the-load) in it, such as a `docs/` folder.
 
 ## Reference
 

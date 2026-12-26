@@ -25,7 +25,7 @@ func withOverlays() map[string]string {
 
 func TestAProjectOverlayAppendsPromptsAndReplacesSkills(t *testing.T) {
 	files := withOverlays()
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,15 +68,15 @@ func TestAMalformedOverlayStopsTheFactory(t *testing.T) {
 		{"projects/owner/app/rules.md", "is not a project overlay file"},
 		{"projects/owner/app/scripts/deploy.sh", "is not a project overlay file"},
 		{"projects/owner/app/prompts/team/rules.md", "is not a project overlay file"},
-		{"projects/owner/app/skills/README.md", "is not a project overlay file"},
-		{"projects/owner/app/prompts/.rules.md", "is not a project overlay file"},
+		{"projects/owner/app/skills/notes.md", "is not a project overlay file"},
+		{"projects/owner/app/prompts/a b.md", "is not a project overlay file"},
 		{"projects/owner/a_b!/prompts/rules.md", `"owner/a_b!" is not a repository like owner/name`},
 		{"projects/github.com/owner/app/prompts/rules.md", "the repository github.com/owner/app is stored as owner/app, so its overlay goes in projects/owner/app/"},
 	} {
 		t.Run(test.path, func(t *testing.T) {
 			files := validFactory()
 			files[test.path] = "Rules.\n"
-			if _, err := Load(writeFiles(t, files)); err == nil || !strings.Contains(err.Error(), test.path+": "+test.want) {
+			if _, err := loadAlone(writeFiles(t, files)); err == nil || !strings.Contains(err.Error(), test.path+": "+test.want) {
 				t.Errorf("load: err = %v, want %q", err, test.want)
 			}
 			if _, err := FromSources(files); err == nil || !strings.Contains(err.Error(), test.path+": "+test.want) {

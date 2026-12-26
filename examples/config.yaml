@@ -7,7 +7,9 @@ server:
   # durable runs each job as a DBOS workflow in the same database, so a crash
   # mid-wait loses nothing. See docs/configuration.md.
   # orchestrator: builtin
-  factory: factory
+  # The folder with your factory files, over the built-in ones. It must exist
+  # when you set it here.
+  # factory: factory
   default_pipeline: default
   run_timeout: 60m
   # How long a run may wait for a runner before its job fails. No limit unless

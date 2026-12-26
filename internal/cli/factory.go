@@ -34,18 +34,21 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 	check := &cobra.Command{
 		Use:   "check",
 		Short: "Check that the factory loads against config.yaml, with no server and no database",
-		Long: "Run the checks that tsune start and tsune reload run on the factory directory and config.yaml,\n" +
-			"and print every problem that they find. Run it before a restart or a reload, and in CI.",
+		Long: "Load config.yaml and the factory as tsune start does: the built-in files of this program, with those of\n" +
+			"the factory directory over them. Print every problem, or what the factory directory replaces and adds.\n" +
+			"Run it before a restart or a reload, and in CI. A control plane that runs another version of Tsune has\n" +
+			"its own built-in files.",
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			tsuneConfig, err := loadConfig(options)
 			if err != nil {
 				return err
 			}
-			if directory == "" {
-				directory = tsuneConfig.Server.Factory
+			folder := tsuneConfig.Server.FactoryFolder()
+			if directory != "" {
+				folder = factory.Folder{Path: directory, NamedBy: "--dir"}
 			}
-			return checkFactory(directory, tsuneConfig, options.stdout)
+			return checkFactory(folder, tsuneConfig, options.stdout)
 		},
 	}
 	check.Flags().StringVar(&directory, "dir", "", "check this factory directory instead of server.factory in config.yaml")
@@ -53,13 +56,14 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 	return root
 }
 
-func checkFactory(directory string, tsuneConfig config.Config, output io.Writer) error {
-	loaded, err := factory.LoadFor(directory, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
+func checkFactory(folder factory.Folder, tsuneConfig config.Config, output io.Writer) error {
+	loaded, err := factory.LoadFor(folder, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
 	if err != nil {
-		return &runner.RuntimeError{Cause: fmt.Errorf("the factory does not load:\n%s", factory.WithoutDirectory(err, directory))}
+		return &runner.RuntimeError{Cause: fmt.Errorf("the factory does not load:\n%s", factory.WithoutDirectory(err, folder.Path))}
 	}
 	fmt.Fprintf(output, "factory loads: %s, %s, %s\n", evalCount(len(loaded.Pipelines), "pipeline", "pipelines"),
 		evalCount(len(loaded.Agents), "agent", "agents"), evalCount(len(loaded.Automations), "automation", "automations"))
+	fmt.Fprintln(output, loaded.Folder.Summary())
 	return nil
 }
 

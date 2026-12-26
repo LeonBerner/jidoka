@@ -27,7 +27,7 @@ func withSkills() map[string]string {
 
 func TestLoadCarriesEachSkillIntoEveryRun(t *testing.T) {
 	files := withSkills()
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestLoadCarriesEachSkillIntoEveryRun(t *testing.T) {
 func TestLoadLeavesOutFilesBesideTheSkillFolders(t *testing.T) {
 	files := withSkills()
 	files["skills/README.md"] = "# Our skills\n"
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestLoadRefusesASymlinkInASkill(t *testing.T) {
 	if err := os.Symlink("/etc/hosts", filepath.Join(root, "skills", "core", "playbooks", "hosts.md")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load(root); err == nil || !strings.Contains(err.Error(), "regular file") {
+	if _, err := loadAlone(root); err == nil || !strings.Contains(err.Error(), "regular file") {
 		t.Fatalf("error = %v", err)
 	}
 }
@@ -102,8 +102,8 @@ func TestABrokenSkillStopsTheFactoryAndIsNamed(t *testing.T) {
 		{"absolute link", "skill review: SKILL.md:5 links to /skills/core/SKILL.md, outside skills/", func(files map[string]string) {
 			files["skills/review/SKILL.md"] = "---\nname: review\ndescription: Review a change.\n---\n[core](/skills/core/SKILL.md)\n"
 		}},
-		{"hidden file", "skills/core/.env: invalid file name", func(files map[string]string) {
-			files["skills/core/.env"] = "x"
+		{"bad file name", "skills/core/two words.md: invalid file name", func(files map[string]string) {
+			files["skills/core/two words.md"] = "x"
 		}},
 		{"too big", "agents, prompts, scripts, skills and project overlays must add up to less than 4 MiB", func(files map[string]string) {
 			for _, name := range []string{"a", "b", "c", "d", "e"} {
@@ -114,7 +114,7 @@ func TestABrokenSkillStopsTheFactoryAndIsNamed(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			files := withSkills()
 			test.change(files)
-			if _, err := Load(writeFiles(t, files)); err == nil || !strings.Contains(err.Error(), test.want) {
+			if _, err := loadAlone(writeFiles(t, files)); err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("Load: error = %v, want %q", err, test.want)
 			}
 			if _, err := FromSources(files); err == nil || !strings.Contains(err.Error(), test.want) {

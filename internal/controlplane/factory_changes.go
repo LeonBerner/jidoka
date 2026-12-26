@@ -3,6 +3,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -25,22 +26,22 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[tsunev1
 	if live == nil {
 		live = &factory.Factory{}
 	}
-	directory := st.config.Server.Factory
 	response := &tsunev1.GetFactoryChangesResponse{RestartToApply: a.role != RoleAll}
-	sources, err := factory.ReadSources(directory)
+	folder := st.config.Server.FactoryFolder()
+	onDisk, err := factory.ReadLayers(factory.Shipped(), folder)
 	if err != nil {
-		response.Problem = strings.ToValidUTF8(factory.WithoutDirectory(err, directory), "\uFFFD")
+		response.Problem = strings.ToValidUTF8(strings.ReplaceAll(factory.WithoutDirectory(err, folder.Path), filepath.Dir(folder.Path)+string(filepath.Separator), ""), "\uFFFD")
 		return connect.NewResponse(response), nil
 	}
-	if response.Files = factoryFileChanges(live.Sources, sources); len(response.Files) == 0 {
+	if response.Files = factoryFileChanges(live.Sources, onDisk.Sources); len(response.Files) == 0 {
 		return connect.NewResponse(&tsunev1.GetFactoryChangesResponse{}), nil
 	}
-	candidate, err := a.engine.Candidate(sources)
+	candidate, err := a.engine.Candidate(onDisk.Sources)
 	if err == nil {
 		err = candidate.Factory.Validate(st.config.Server.EffectiveDefaultPipeline(), st.config.Repositories())
 	}
 	if err != nil {
-		response.Problem = strings.ToValidUTF8(factory.WithoutDirectory(err, directory), "\uFFFD")
+		response.Problem = strings.ToValidUTF8(factory.WithoutDirectory(err, folder.Path), "\uFFFD")
 		return connect.NewResponse(response), nil
 	}
 	response.Candidate = candidate.Hash

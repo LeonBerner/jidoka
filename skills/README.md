@@ -1,8 +1,9 @@
 # Tsune skills
 
 These skills make a coding agent work like a careful engineer. Tsune's agents read them at the
-start of each task. `embed.go` puts the skill folders inside the `tsune` binary. The binary
-installs them in every factory that it sets up, and checks them each time the factory loads.
+start of each task. `embed.go` puts the skill folders inside the `tsune` binary. They
+are in effect in every factory that does not replace them, and Tsune checks them each time the
+factory loads.
 
 ## Contents
 

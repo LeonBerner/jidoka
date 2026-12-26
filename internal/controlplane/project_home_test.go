@@ -146,7 +146,7 @@ func TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings(t *testing
 			if err != nil {
 				t.Fatal(err)
 			}
-			loaded, err := factory.LoadFor(next.Server.Factory, next.Server.EffectiveDefaultPipeline(), next.Repositories())
+			loaded, err := factory.LoadFor(next.Server.FactoryFolder(), next.Server.EffectiveDefaultPipeline(), next.Repositories())
 			if err != nil {
 				t.Fatal(err)
 			}

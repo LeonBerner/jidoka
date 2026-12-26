@@ -56,7 +56,7 @@ steps:
 `,
 	}
 
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatalf("Load() err = %v", err)
 	}
@@ -194,7 +194,7 @@ steps:
 			} else {
 				files["pipelines/child.yaml"] = tc.child
 			}
-			if _, err := Load(writeFiles(t, files)); err == nil || !strings.Contains(err.Error(), tc.want) {
+			if _, err := loadAlone(writeFiles(t, files)); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("Load() err = %v, want %q", err, tc.want)
 			}
 		})

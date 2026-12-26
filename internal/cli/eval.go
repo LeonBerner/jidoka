@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"embed"
 	"errors"
 	"fmt"
 	"io"
@@ -39,19 +40,20 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 
 	var factoryDir string
 	var count, trials int32
-	var dryRun bool
+	var dryRun, folderOnly bool
 	start := &cobra.Command{
 		Use:   "start [JOB_ID...]",
 		Short: "Replay jobs with the factory on disk",
 		Long: "Replay each job with the candidate factory: the factory directory of config.yaml as it is on disk now, " +
-			"or --factory. With no job named, the control plane replays the --count newest jobs of the pipelines that the " +
-			"candidate changes. It picks jobs that are done, have a pull request ready or failed. With --trials, it replays " +
-			"each job that many times, each replay a trial of its own. The command checks the candidate's files here first, " +
+			"or --factory, over the built-in files. With no job named, the control plane replays the --count newest jobs " +
+			"of the pipelines that the candidate changes. It picks jobs that are done, have a pull request ready or " +
+			"failed. With --trials, it replays each job that many times, each replay a trial of its own. The command " +
+			"checks the candidate's files here first, " +
 			"and the control plane checks every job before it starts any. If you start the same eval again, it starts only " +
 			"the trials that it lacks. The command prints the eval's name, for tsune eval report. With --dry-run it only " +
 			"checks that the candidate loads, and reaches no control plane.",
 		RunE: func(cmd *cobra.Command, jobIDs []string) error {
-			directory, candidate, err := loadCandidate(options, factoryDir)
+			directory, candidate, err := loadCandidate(options, factoryDir, folderOnly)
 			if err != nil {
 				return err
 			}
@@ -74,6 +76,8 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	start.Flags().StringVar(&factoryDir, "factory", "", "candidate factory directory (default: the factory of config.yaml)")
 	start.Flags().Int32Var(&count, "count", 20, "with no job named, how many jobs to replay, from 1 to 100")
 	start.Flags().Int32Var(&trials, "trials", 1, "how many times to replay each job, from 1 to 5. The jobs times the trials is at most 100")
+	start.Flags().BoolVar(&folderOnly, "folder-only", false, "read the candidate from its directory alone, with no built-in file under it")
+	_ = start.Flags().MarkHidden("folder-only")
 	start.Flags().BoolVar(&dryRun, "dry-run", false, "check that the candidate loads, say what it holds, and start nothing")
 
 	var wait bool
@@ -190,19 +194,24 @@ func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token 
 	}
 }
 
-func loadCandidate(options *commandOptions, directory string) (string, *factory.Factory, error) {
+func loadCandidate(options *commandOptions, directory string, folderOnly bool) (string, *factory.Factory, error) {
+	folder := factory.Folder{Path: directory, NamedBy: "--factory"}
 	if directory == "" {
 		cfg, err := loadConfig(options)
 		if err != nil {
 			return "", nil, err
 		}
-		directory = cfg.Server.Factory
+		folder = cfg.Server.FactoryFolder()
 	}
-	loaded, err := factory.Load(directory)
+	builtIn := factory.Shipped()
+	if folderOnly {
+		builtIn = embed.FS{}
+	}
+	loaded, err := factory.LoadOver(builtIn, folder)
 	if err != nil {
-		return "", nil, fmt.Errorf("the candidate factory in %s: %w", directory, err)
+		return "", nil, fmt.Errorf("the candidate factory in %s: %w", folder.Path, err)
 	}
-	return directory, loaded, nil
+	return folder.Path, loaded, nil
 }
 
 func printCandidate(out io.Writer, directory string, candidate *factory.Factory) {

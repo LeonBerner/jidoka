@@ -56,7 +56,7 @@ Deploy staging.
 `,
 	})
 
-	loaded, err := Load(dir)
+	loaded, err := loadAlone(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestAnInputDefaultOfTheExactLimitLoads(t *testing.T) {
 	dir := writeFiles(t, map[string]string{
 		"pipelines/default.yaml": "description: Exact.\ninputs:\n  env:\n    default: \"" + strings.Repeat("a", MaxInputBytes) + "\"\nsteps:\n  - name: work\n    run: true\n",
 	})
-	if _, err := Load(dir); err != nil {
+	if _, err := loadAlone(dir); err != nil {
 		t.Fatalf("exact 1024-byte default failed: %v", err)
 	}
 }
@@ -143,7 +143,7 @@ func TestAutomationFrontMatterVarsValidation(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			loaded, err := Load(writeFiles(t, map[string]string{
+			loaded, err := loadAlone(writeFiles(t, map[string]string{
 				"pipelines/default.yaml": defaultYAML,
 				"pipelines/deploy.yaml":  basePipeline,
 				"automations/nightly.md": tc.auto,

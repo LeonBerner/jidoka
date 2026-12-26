@@ -46,14 +46,14 @@ func TestGetFactoryChangesNamesEachFileWithItsDiffAndThePipelinesItTouches(t *te
 	runner.Complete(t, runner.Next(t).RunID, completion)
 	r.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_DONE)
 
-	r.files.write(t, "agents/review.md", "---\nharness: claude\n---\nReview v1.\n")
+	r.files.write(t, "agents/audit.md", "---\nharness: claude\n---\nAudit v1.\n")
 	r.files.write(t, "pipelines/default.yaml", "description: Default v2.\nsteps:\n  - name: work\n    run: echo new-step\n")
-	r.files.remove(t, "scripts/check.sh")
+	r.files.remove(t, "scripts/ours.sh")
 	changes := r.onDisk(t)
 	want := []*tsunev1.FactoryFileChange{
-		{Path: "agents/review.md", Kind: tsunev1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_ADDED, Diff: "--- live/agents/review.md\n+++ candidate/agents/review.md\n@@ -0,0 +1,4 @@\n+---\n+harness: claude\n+---\n+Review v1.\n"},
+		{Path: "agents/audit.md", Kind: tsunev1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_ADDED, Diff: "--- live/agents/audit.md\n+++ candidate/agents/audit.md\n@@ -0,0 +1,4 @@\n+---\n+harness: claude\n+---\n+Audit v1.\n"},
 		{Path: "pipelines/default.yaml", Kind: tsunev1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_CHANGED, Diff: "--- live/pipelines/default.yaml\n+++ candidate/pipelines/default.yaml\n@@ -1,4 +1,4 @@\n-description: Default v1.\n+description: Default v2.\n steps:\n   - name: work\n-    run: echo old-step\n+    run: echo new-step\n"},
-		{Path: "scripts/check.sh", Kind: tsunev1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_REMOVED, Diff: "--- live/scripts/check.sh\n+++ candidate/scripts/check.sh\n@@ -1,2 +0,0 @@\n-#!/bin/sh\n-echo check-v1\n"},
+		{Path: "scripts/ours.sh", Kind: tsunev1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_REMOVED, Diff: "--- live/scripts/ours.sh\n+++ candidate/scripts/ours.sh\n@@ -1,2 +0,0 @@\n-#!/bin/sh\n-echo check-v1\n"},
 	}
 	if !slices.EqualFunc(changes.Files, want, func(a, b *tsunev1.FactoryFileChange) bool { return proto.Equal(a, b) }) {
 		t.Fatalf("changes = %s, want %v", prototext.Format(changes), want)
@@ -83,10 +83,10 @@ func TestGetFactoryChangesSaysWhyTheDirectoryDoesNotLoad(t *testing.T) {
 }
 
 func TestGetFactoryChangesSaysWhatTheReloadWouldRefuse(t *testing.T) {
-	r := startReloadable(t, planetest.Options{})
-	r.files.remove(t, "pipelines/default.yaml")
+	r := startReloadable(t, planetest.Options{}, "server:\n  listen: 127.0.0.1:0\n  factory: factory\n  default_pipeline: legacy\n")
+	r.files.remove(t, "pipelines/legacy.yaml")
 	changes := r.onDisk(t)
-	if len(changes.Files) != 1 || !strings.Contains(changes.Problem, `default_pipeline "default" is not in the factory`) || changes.Candidate != "" {
+	if len(changes.Files) != 1 || !strings.Contains(changes.Problem, `default_pipeline "legacy" is not in the factory`) || changes.Candidate != "" {
 		t.Fatalf("changes = %v, want the default_pipeline named as the problem", changes)
 	}
 	r.refuses(t, changes.Problem)
@@ -149,7 +149,8 @@ func TestAFactoryFileWithAByteThatIsNotTextIsShown(t *testing.T) {
 	})
 	t.Run("in the agents", func(t *testing.T) {
 		listed := planetest.Must(t, r.Operator.Agents.ListAgents, &tsunev1.ListAgentsRequest{})
-		if len(listed.Agents) != 1 || !strings.Contains(listed.Agents[0].Prompt, "Implement caf\uFFFD.") {
+		at := slices.IndexFunc(listed.Agents, func(agent *tsunev1.Agent) bool { return agent.Name == "implement" })
+		if at < 0 || !strings.Contains(listed.Agents[at].Prompt, "Implement caf\uFFFD.") {
 			t.Fatalf("agents = %v", listed.Agents)
 		}
 	})

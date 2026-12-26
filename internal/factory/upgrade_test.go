@@ -63,7 +63,7 @@ func TestUnifiedDiffOfARewrittenFileStaysCheap(t *testing.T) {
 	}
 }
 
-func TestCheckClassifiesUneditedEditedCustomizedAndMissing(t *testing.T) {
+func TestCheckNamesTheInstalledCopiesThatAreOutOfDate(t *testing.T) {
 	shippedV1 := fstest.MapFS{
 		"pipelines/default.yaml": {Data: []byte("v1 default\n")},
 		"agents/publish.md":      {Data: []byte("v1 publish\n")},
@@ -100,7 +100,6 @@ func TestCheckClassifiesUneditedEditedCustomizedAndMissing(t *testing.T) {
 	}
 	want := []FileUpdate{
 		{Path: "agents/publish.md", Status: FileEdited},
-		{Path: "scripts/new.sh", Status: FileMissing},
 		{Path: "scripts/publish.sh", Status: FileOutdated},
 	}
 	if !slices.Equal(updates, want) {
@@ -108,7 +107,7 @@ func TestCheckClassifiesUneditedEditedCustomizedAndMissing(t *testing.T) {
 	}
 }
 
-func TestCheckWithoutManifestTreatsDifferingFilesAsEditedAndMissingAsMissing(t *testing.T) {
+func TestCheckLeavesOutAFileThatInitDidNotInstall(t *testing.T) {
 	shipped := fstest.MapFS{
 		"agents/publish.md":  {Data: []byte("shipped publish\n")},
 		"scripts/publish.sh": {Data: []byte("#!/bin/sh\necho shipped\n")},
@@ -123,12 +122,8 @@ func TestCheckWithoutManifestTreatsDifferingFilesAsEditedAndMissingAsMissing(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []FileUpdate{
-		{Path: "scripts/missing.sh", Status: FileMissing},
-		{Path: "scripts/publish.sh", Status: FileEdited},
-	}
-	if !slices.Equal(updates, want) {
-		t.Fatalf("updates = %+v, want %+v", updates, want)
+	if len(updates) != 0 {
+		t.Fatalf("updates = %+v, want none: a person wrote scripts/publish.sh, and scripts/missing.sh comes from the program", updates)
 	}
 }
 
@@ -290,7 +285,7 @@ func TestLoadManifestRejectsInvalidAndSymlinks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, ManifestName), []byte("unknown_key: 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "manifest") {
+	if _, err := loadAlone(dir); err == nil || !strings.Contains(err.Error(), "manifest") {
 		t.Fatalf("expected manifest error, got %v", err)
 	}
 

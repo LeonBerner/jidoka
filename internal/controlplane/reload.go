@@ -43,7 +43,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 	}
 
 	restartNeeded := keepUntilRestart(prev.config, &nextConfig)
-	nextFactory, err := factory.LoadFor(nextConfig.Server.Factory, nextConfig.Server.EffectiveDefaultPipeline(), nextConfig.Repositories())
+	nextFactory, err := factory.LoadFor(nextConfig.Server.FactoryFolder(), nextConfig.Server.EffectiveDefaultPipeline(), nextConfig.Repositories())
 	if err != nil {
 		return ReloadResult{}, invalidReload(fmt.Errorf("load factory: %w", err))
 	}
@@ -75,6 +75,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		}
 	}
 
+	fmt.Fprintf(s.log, "tsune: %s\n", nextFactory.Folder.Summary())
 	warning := factory.WarningLine(nextFactory.Updates)
 	if warning != "" {
 		fmt.Fprintf(s.log, "tsune: warning: %s\n", warning)

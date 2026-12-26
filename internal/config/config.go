@@ -51,6 +51,7 @@ type Server struct {
 	runTimeout              time.Duration
 	queueTimeout            time.Duration
 	configDir               string
+	factoryNamed            bool
 }
 
 func (s Server) EffectiveDefaultPipeline() string {
@@ -58,6 +59,13 @@ func (s Server) EffectiveDefaultPipeline() string {
 		return value
 	}
 	return defaultPipeline
+}
+
+func (s Server) FactoryFolder() factory.Folder {
+	if !s.factoryNamed {
+		return factory.Folder{Path: s.Factory}
+	}
+	return factory.Folder{Path: s.Factory, NamedBy: "server.factory"}
 }
 
 func (s Server) RunDeadline() time.Duration { return s.runTimeout }
@@ -386,7 +394,8 @@ func applyServerDefaults(server Server, getenv func(string) string) (Server, err
 	if server.Database == "" {
 		server.Database = filepath.FromSlash(defaultDatabase)
 	}
-	if server.Factory == "" {
+	server.factoryNamed = server.Factory != ""
+	if !server.factoryNamed {
 		server.Factory = defaultFactoryDir
 	}
 	for _, path := range []*string{&server.Database, &server.Factory, &server.TLSCert, &server.TLSKey} {

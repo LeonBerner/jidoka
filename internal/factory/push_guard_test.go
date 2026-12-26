@@ -20,7 +20,7 @@ func TestAPipelineSaysWhatItsPushGuardHolds(t *testing.T) {
 	files["pipelines/child.yaml"] = "extends: default\npush_guard:\n  allow: [\"deploy/docs/**\"]\n  max_files: 9\n"
 	files["pipelines/open.yaml"] = "extends: default\npush_guard:\n  protect: []\n  scanner: \"\"\n"
 	files["pipelines/quiet.yaml"] = "description: Quiet.\nsteps:\n  - name: only\n    run: \"true\"\n"
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}

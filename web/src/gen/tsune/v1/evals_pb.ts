@@ -25,7 +25,8 @@ export const file_tsune_v1_evals: GenFile = /*@__PURE__*/
 export type StartEvalRequest = Message<"tsune.v1.StartEvalRequest"> & {
   /**
    * factory_files are the candidate's files by their path inside factory/,
-   * such as pipelines/default.yaml or prompts/plan.md.
+   * such as pipelines/default.yaml or prompts/plan.md. They are the whole
+   * candidate: the control plane adds no built-in file.
    *
    * @generated from field: map<string, string> factory_files = 1;
    */

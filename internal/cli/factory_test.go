@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -99,12 +100,115 @@ func TestStartWarnsAboutOutdatedFactoryFilesAndNamesUpgradeCommand(t *testing.T)
 		"tsune: warning:",
 		"agents/publish.md (edited)",
 		"scripts/publish.sh",
-		"scripts/revise.sh (missing)",
 		"tsune factory upgrade",
 	} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("start stderr missing %q:\n%s", want, output)
 		}
+	}
+	if strings.Contains(output, "scripts/revise.sh") {
+		t.Fatalf("start warns about a file that now comes from the program:\n%s", output)
+	}
+}
+
+func TestStartAndCheckNeedNoFactoryFolder(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
+	directory := initFactory(t)
+	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: .tsune/jobs.db\n\ngithub:\n  handle: tsune-bot\n")
+	if err := os.RemoveAll(filepath.Join(directory, "factory")); err != nil {
+		t.Fatal(err)
+	}
+	requireStarts := func(when string) {
+		t.Helper()
+		if exitCode, stdout, stderr := factoryCheck(t); exitCode != 0 || !strings.HasPrefix(stdout, "factory loads: ") {
+			t.Errorf("%s, factory check exits %d, stdout = %q, stderr = %q", when, exitCode, stdout, stderr)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+		defer cancel()
+		stderr := &cancelOnListen{cancel: cancel}
+		if exitCode := Execute(ctx, []string{"start"}, strings.NewReader(""), &bytes.Buffer{}, stderr, "test"); exitCode != 0 || strings.Contains(stderr.body.String(), "factory file") {
+			t.Errorf("%s, start exits %d, stderr = %q; want a start with no warning about factory files", when, exitCode, stderr.body.String())
+		}
+	}
+	requireStarts("with no folder")
+	writeConfigFile(t, directory, "factory/prompts/rules.md", "Our rules.\n")
+	requireStarts("with one replaced prompt")
+}
+
+func TestAFactoryFolderThatTheConfigNamesMustExist(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
+	for _, name := range []string{"misspelled", "factory"} {
+		t.Run(name, func(t *testing.T) {
+			directory := inTempDirectory(t)
+			writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: .tsune/jobs.db\n  factory: "+name+"\n\ngithub:\n  handle: tsune-bot\n")
+			requireRefused := func(command string, exitCode int, stderr string) {
+				t.Helper()
+				if exitCode == 0 || !strings.Contains(stderr, name+" does not exist") || !strings.Contains(stderr, "remove server.factory") {
+					t.Errorf("%s exits %d, stderr = %q; want it to say that the folder does not exist, and that the setting can go", command, exitCode, stderr)
+				}
+			}
+			exitCode, _, checked := factoryCheck(t)
+			requireRefused("factory check", exitCode, checked)
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+			started := &cancelOnListen{cancel: cancel}
+			exitCode = Execute(ctx, []string{"start"}, strings.NewReader(""), &bytes.Buffer{}, started, "test")
+			requireRefused("start", exitCode, started.body.String())
+		})
+	}
+}
+
+func TestTheInstalledConfigNeedsNoFactoryFolder(t *testing.T) {
+	directory := initFactory(t)
+	if err := os.RemoveAll(filepath.Join(directory, "factory")); err != nil {
+		t.Fatal(err)
+	}
+	if exitCode, stdout, stderr := factoryCheck(t); exitCode != 0 {
+		t.Fatalf("exit = %d, stdout = %q, stderr = %q", exitCode, stdout, stderr)
+	}
+}
+
+func TestStartAndCheckSayWhatComesFromTheFolder(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
+	directory := inTempDirectory(t)
+	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: .tsune/jobs.db\n\ngithub:\n  handle: tsune-bot\n")
+	folder := filepath.Join(directory, "factory")
+	requireLine := func(want string) {
+		t.Helper()
+		if exitCode, stdout, stderr := factoryCheck(t); exitCode != 0 || !strings.HasPrefix(stdout, "factory loads: ") || !strings.HasSuffix(stdout, " automations\n"+want+"\n") || stderr != "" {
+			t.Errorf("factory check exits %d, stdout = %q, stderr = %q; want the counts and then %q", exitCode, stdout, stderr, want)
+		}
+		if log := runStartUntilListening(t, filepath.Join(directory, "config.yaml")); strings.Count(log, "tsune: "+want+"\n") != 1 {
+			t.Errorf("the start log = %q, want the line %q", log, want)
+		}
+	}
+	requireLine("only the built-in files are in effect: " + folder + " does not exist")
+	writeConfigFile(t, directory, "factory/README.md", "# Ours\n")
+	requireLine("only the built-in files are in effect: " + folder + " has no factory files")
+	writeConfigFile(t, directory, "factory/prompts/rules.md", "Our rules.\n")
+	requireLine("1 file from " + folder + ": replaces prompts/rules.md")
+	writeConfigFile(t, directory, "factory/pipelines/ours.yaml", "description: Ours.\nextends: default\n")
+	requireLine("2 files from " + folder + ": replaces prompts/rules.md; adds pipelines/ours.yaml")
+	for _, name := range []string{"a", "b", "c"} {
+		writeConfigFile(t, directory, "factory/prompts/"+name+".md", "More.\n")
+	}
+	requireLine("5 files from " + folder + ": replaces prompts/rules.md; adds pipelines/ours.yaml, prompts/a.md, prompts/b.md, prompts/c.md")
+	writeConfigFile(t, directory, "factory/prompts/d.md", "More.\n")
+	requireLine("6 files from " + folder + ": replaces 1, adds 5")
+}
+
+func TestAFactoryFolderNamedOnTheCommandLineMustExist(t *testing.T) {
+	initFactory(t)
+	for name, args := range map[string][]string{
+		"factory check": {"factory", "check", "--dir", "misspelled"},
+		"eval start":    {"eval", "start", "--dry-run", "--factory", "misspelled"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if exitCode := Execute(t.Context(), args, strings.NewReader(""), &stdout, &stderr, "test"); exitCode == 0 || !strings.Contains(stderr.String(), "misspelled") || strings.Contains(stderr.String(), "server.factory") {
+				t.Fatalf("exit = %d, stdout = %q, stderr = %q; want it to say that the folder does not exist", exitCode, stdout.String(), stderr.String())
+			}
+		})
 	}
 }
 
@@ -227,9 +331,14 @@ func factoryCheck(t *testing.T, args ...string) (int, string, string) {
 }
 
 func TestFactoryCheckPassesTheStarterFactoryAndCountsIt(t *testing.T) {
-	initFactory(t)
+	directory := initFactory(t)
+	manifest, _, err := factory.LoadManifest(filepath.Join(directory, "factory"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf("factory loads: 1 pipeline, 6 agents, 0 automations\n%d files from %s: replaces %d\n", len(manifest.Files), filepath.Join(directory, "factory"), len(manifest.Files))
 	exitCode, stdout, stderr := factoryCheck(t)
-	if exitCode != 0 || stdout != "factory loads: 1 pipeline, 6 agents, 0 automations\n" || stderr != "" {
+	if exitCode != 0 || stdout != want || stderr != "" {
 		t.Fatalf("exit = %d, stdout = %q, stderr = %q", exitCode, stdout, stderr)
 	}
 }

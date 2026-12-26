@@ -12,7 +12,7 @@ func TestFromSourcesRebuildsWhatLoadRead(t *testing.T) {
 	files := validFactory()
 	files["agents/review.md"] = "---\nharness: codex\n---\nReview the branch.\n"
 	files["pipelines/review.yaml"] = "description: Review.\nsteps:\n  - name: review\n    agent: review\n"
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +23,7 @@ func TestFromSourcesRebuildsWhatLoadRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	loaded.Updates = nil
+	loaded.Origins, loaded.Folder, loaded.Updates = nil, FolderFiles{}, nil
 	if !reflect.DeepEqual(rebuilt, loaded) {
 		t.Fatalf("rebuilt = %+v\nloaded  = %+v", rebuilt, loaded)
 	}

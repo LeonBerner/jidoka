@@ -1,7 +1,6 @@
 package factory
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -40,41 +39,6 @@ func (k sourceKind) holds(file string) bool {
 	}
 	match, _ := filepath.Match(k.pattern, file)
 	return match
-}
-
-func (k sourceKind) find(directory string) ([]string, error) {
-	var paths []string
-	if k.file != "" {
-		_, err := os.Lstat(filepath.Join(directory, k.file))
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil
-		}
-		return []string{k.file}, err
-	}
-	if !k.nested {
-		matches, err := filepath.Glob(filepath.Join(directory, k.directory, k.pattern))
-		for _, match := range matches {
-			paths = append(paths, k.directory+"/"+filepath.Base(match))
-		}
-		sort.Strings(paths)
-		return paths, err
-	}
-	root := filepath.Join(directory, k.directory)
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		switch {
-		case path == root && errors.Is(err, fs.ErrNotExist):
-			return nil
-		case err != nil || entry.IsDir():
-			return err
-		}
-		// The walk only visits paths under root, so Rel cannot fail.
-		file, _ := filepath.Rel(root, path)
-		if file = filepath.ToSlash(file); k.holds(file) {
-			paths = append(paths, k.directory+"/"+file)
-		}
-		return nil
-	})
-	return paths, err
 }
 
 func (k sourceKind) problem(relative string, err error) error {
@@ -121,19 +85,22 @@ func kindOf(path string) (sourceKind, bool) {
 	return sourceKind{}, false
 }
 
-func Load(directory string) (*Factory, error) {
-	sources, err := ReadSources(directory)
+func Load(directory string) (*Factory, error) { return LoadOver(Shipped(), Folder{Path: directory}) }
+
+func LoadOver(builtIn fs.FS, folder Folder) (*Factory, error) {
+	layers, err := ReadLayers(builtIn, folder)
 	if err != nil {
 		return nil, err
 	}
-	factory, err := parse(sources)
+	factory, err := parse(layers.Sources)
 	if errors.Is(err, errNoPipelines) {
-		return nil, fmt.Errorf("factory %s %w", directory, err)
+		return nil, fmt.Errorf("factory %s %w", folder.Path, err)
 	}
 	if err != nil {
 		return nil, err
 	}
-	updates, err := Check(directory)
+	factory.Origins, factory.Folder = layers.Origins, layers.Folder
+	updates, err := CheckAgainst(folder.Path, builtIn)
 	if err != nil {
 		return nil, fmt.Errorf("manifest: %w", err)
 	}
@@ -141,7 +108,7 @@ func Load(directory string) (*Factory, error) {
 	return factory, nil
 }
 
-// FromSources carries no Updates, which only a directory can tell.
+// FromSources carries no Origins, Folder and Updates, which only a directory can tell.
 func FromSources(sources map[string]string) (*Factory, error) {
 	factory, err := parse(sources)
 	if errors.Is(err, errNoPipelines) {
@@ -150,37 +117,10 @@ func FromSources(sources map[string]string) (*Factory, error) {
 	return factory, err
 }
 
-func ReadSources(directory string) (map[string]string, error) {
-	sources := map[string]string{}
-	total := 0
-	for _, kind := range sourceKinds {
-		paths, err := kind.find(directory)
-		if err != nil {
-			return nil, kind.problem(cmp.Or(kind.file, kind.directory), err)
-		}
-		for _, relative := range paths {
-			if err := checkName(kind, relative); err != nil {
-				return nil, err
-			}
-			body, err := readFile(filepath.Join(directory, filepath.FromSlash(relative)))
-			if err != nil {
-				return nil, kind.problem(relative, err)
-			}
-			if kind.carried {
-				if total += len(body); total > maxFactoryFiles {
-					return nil, errFilesTooBig
-				}
-			}
-			sources[relative] = body
-		}
-	}
-	return sources, nil
-}
-
 func checkName(kind sourceKind, relative string) error {
 	base := filepath.Base(relative)
 	if kind.named() && !validName.MatchString(strings.TrimSuffix(base, filepath.Ext(base))) {
-		return kind.problem(relative, fmt.Errorf("invalid file name %q", base))
+		return fmt.Errorf("%s: invalid file name: use letters, digits, - and _, and start with a letter or a digit", relative)
 	}
 	if kind == projectsKind {
 		if _, _, err := overlayPath(relative); err != nil {
@@ -189,7 +129,7 @@ func checkName(kind sourceKind, relative string) error {
 		return nil
 	}
 	if kind.carried && !runnerv1.FilePath.MatchString(relative) {
-		return kind.problem(relative, errors.New("invalid file name"))
+		return fmt.Errorf("%s: invalid file name: use letters, digits, dots, - and _, and start with a letter or a digit", relative)
 	}
 	return nil
 }
@@ -310,7 +250,34 @@ func checkSources(sources map[string]string) error {
 			return err
 		}
 	}
-	return nil
+	return checkSharedCase(sources)
+}
+
+func checkSharedCase(sources map[string]string) error {
+	var shared []string
+	for path := range sources {
+		if !strings.HasPrefix(path, projectsKind.directory+"/") {
+			shared = append(shared, path)
+		}
+	}
+	return checkCase(shared, func(path string) string { return path })
+}
+
+// checkCase finds paths that are one file on a disk that ignores case, where a
+// run would get either of them.
+func checkCase(paths []string, name func(string) string) error {
+	slices.Sort(paths)
+	first := map[string]string{}
+	var problems []error
+	for _, path := range paths {
+		folded := strings.ToLower(path)
+		if other, found := first[folded]; found {
+			problems = append(problems, fmt.Errorf("%s and %s differ only in case: rename or remove one of them", name(other), name(path)))
+			continue
+		}
+		first[folded] = path
+	}
+	return errors.Join(problems...)
 }
 
 func eachSource(sources map[string]string, kind sourceKind, visit func(name, body string) error) error {

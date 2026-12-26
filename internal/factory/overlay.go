@@ -90,7 +90,14 @@ func (f *Factory) checkOverlays() error {
 	}
 	var problems []error
 	for _, project := range projects {
-		for _, problem := range CheckSkills(f.FilesFor(project)) {
+		files := f.FilesFor(project)
+		problems = append(problems, checkCase(slices.Collect(maps.Keys(files)), func(path string) string {
+			if _, found := f.Overlays[project][path]; found {
+				return projectsKind.directory + "/" + project + "/" + path
+			}
+			return path
+		}))
+		for _, problem := range CheckSkills(files) {
 			problems = append(problems, fmt.Errorf("project %s: %w", project, problem))
 		}
 	}
