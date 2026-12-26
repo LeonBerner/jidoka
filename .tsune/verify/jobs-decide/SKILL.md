@@ -74,8 +74,9 @@ A rerun happens in three ways:
 - A run that ends while a reply waits runs the job again.
 
 A rerun leaves nothing of the turn before it live. No merge waits on checks or on another job's
-merge, and no merge gate verdict or merge gate run is left. No gate is open. No retry of the turn before, a usage limit's
-included, counts or waits on its backoff.
+merge, and no merge gate verdict or merge gate run is left. No gate is open. No retry of the turn
+before counts or waits on its backoff. A wait for a usage limit stays, because no turn resets the
+limit.
 
 PR Steward's run waits only on PR Steward's own backoff. A person's rerun starts afresh, unless it
 names a step and a checkpoint. `Decide` refuses a rerun while a run is active, and the first
@@ -201,7 +202,9 @@ events picks its own time. The comparison leaves out the agreement counts, becau
 and `Decide` never reads them. It also leaves out how a gate was decided, by whom and why, because
 `Decide` only copies that.
 
-The retry policies are small, and they still reach every retry path without a larger state space:
+The retry policies are small, and they still reach each cause of a retry without a larger state
+space. In the search, a usage limit stops only a run with a checkpoint. So the search does not check
+that the wait for a limit stays after a rerun.
 
 | Cause of the retry | Retries |
 | --- | --- |
