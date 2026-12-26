@@ -430,6 +430,7 @@ func (v jobViews) jobMessage(record record.Job, state tsunev1.JobState, runsOn [
 		UpdatedAt:  timestamp(record.UpdatedAt),
 		ParentId:   record.ParentJobID,
 		ForkedFrom: record.ForkOf,
+		ServerId:   v.serverID,
 	}
 	if gate := record.Gate; gate != nil {
 		job.Gate = &tsunev1.Gate{

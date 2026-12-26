@@ -45,6 +45,17 @@ func (q *Queries) ReleaseLease(ctx context.Context, arg ReleaseLeaseParams) erro
 	return err
 }
 
+const serverID = `-- name: ServerID :one
+SELECT server_id FROM server_identity WHERE id = 1
+`
+
+func (q *Queries) ServerID(ctx context.Context) (string, error) {
+	row := q.db.QueryRowContext(ctx, serverID)
+	var server_id string
+	err := row.Scan(&server_id)
+	return server_id, err
+}
+
 const takeLease = `-- name: TakeLease :execrows
 UPDATE leader_leases SET holder_id = ?1, lease_expires_at = ?2
 WHERE name = ?3 AND (holder_id = ?1 OR lease_expires_at <= ?4)

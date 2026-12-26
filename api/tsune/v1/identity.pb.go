@@ -464,7 +464,11 @@ type GetMeResponse struct {
 	//
 	//	*GetMeResponse_User
 	//	*GetMeResponse_TokenName
-	Identity      isGetMeResponse_Identity `protobuf_oneof:"identity"`
+	Identity isGetMeResponse_Identity `protobuf_oneof:"identity"`
+	// server_id identifies the server, in at most 32 characters of a to z and 0
+	// to 9. It is random, and the database of the server keeps it. So processes
+	// on one database have the same ID, and so has a copy of the database.
+	ServerId      string `protobuf:"bytes,6,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -541,6 +545,13 @@ func (x *GetMeResponse) GetTokenName() string {
 		if x, ok := x.Identity.(*GetMeResponse_TokenName); ok {
 			return x.TokenName
 		}
+	}
+	return ""
+}
+
+func (x *GetMeResponse) GetServerId() string {
+	if x != nil {
+		return x.ServerId
 	}
 	return ""
 }
@@ -1114,7 +1125,7 @@ const file_tsune_v1_identity_proto_rawDesc = "" +
 	"token_name\x18\x01 \x01(\tR\ttokenName\"\x10\n" +
 	"\x0eSignOutRequest\"\x11\n" +
 	"\x0fSignOutResponse\"\x0e\n" +
-	"\fGetMeRequest\"\xde\x01\n" +
+	"\fGetMeRequest\"\xfb\x01\n" +
 	"\rGetMeResponse\x125\n" +
 	"\vauth_method\x18\x01 \x01(\x0e2\x14.tsune.v1.AuthMethodR\n" +
 	"authMethod\x12&\n" +
@@ -1122,7 +1133,8 @@ const file_tsune_v1_identity_proto_rawDesc = "" +
 	"\aversion\x18\x03 \x01(\tR\aversion\x12'\n" +
 	"\x04user\x18\x04 \x01(\v2\x11.tsune.v1.ProfileH\x00R\x04user\x12\x1f\n" +
 	"\n" +
-	"token_name\x18\x05 \x01(\tH\x00R\ttokenNameB\n" +
+	"token_name\x18\x05 \x01(\tH\x00R\ttokenName\x12\x1b\n" +
+	"\tserver_id\x18\x06 \x01(\tR\bserverIdB\n" +
 	"\n" +
 	"\bidentity\"\xb9\x01\n" +
 	"\aProfile\x12\x0e\n" +

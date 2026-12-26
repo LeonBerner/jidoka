@@ -1,7 +1,7 @@
 // Package database opens the one database every module shares and migrates it.
-// It owns the leader leases and no table of any module. Modules own their
-// tables and run their generated queries on a DB's pool or on a transaction
-// that it hands out.
+// It owns the leader leases and the ID of the server, which belongs to the data,
+// and no table of any module. Modules own their tables and run their generated
+// queries on a DB's pool or on a transaction that it hands out.
 package database
 
 import (

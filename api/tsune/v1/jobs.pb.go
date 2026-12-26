@@ -2948,7 +2948,10 @@ type Job struct {
 	Budget *Budget `protobuf:"bytes,25,opt,name=budget,proto3" json:"budget,omitempty"`
 	// forked_from is the job that this one was forked from. It is empty for a job
 	// that is no fork.
-	ForkedFrom    string `protobuf:"bytes,26,opt,name=forked_from,json=forkedFrom,proto3" json:"forked_from,omitempty"`
+	ForkedFrom string `protobuf:"bytes,26,opt,name=forked_from,json=forkedFrom,proto3" json:"forked_from,omitempty"`
+	// server_id is the server that the job belongs to, as GetMe names it. A
+	// client that shows the jobs of several servers tells them apart by it.
+	ServerId      string `protobuf:"bytes,28,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3133,6 +3136,13 @@ func (x *Job) GetBudget() *Budget {
 func (x *Job) GetForkedFrom() string {
 	if x != nil {
 		return x.ForkedFrom
+	}
+	return ""
+}
+
+func (x *Job) GetServerId() string {
+	if x != nil {
+		return x.ServerId
 	}
 	return ""
 }
@@ -6803,7 +6813,7 @@ const file_tsune_v1_jobs_proto_rawDesc = "" +
 	"\x0fnext_attempt_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\rnextAttemptAt\x129\n" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x19\n" +
-	"\bgiven_up\x18\x06 \x01(\bR\agivenUp\"\xf1\a\n" +
+	"\bgiven_up\x18\x06 \x01(\bR\agivenUp\"\x8e\b\n" +
 	"\x03Job\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12(\n" +
@@ -6837,7 +6847,8 @@ const file_tsune_v1_jobs_proto_rawDesc = "" +
 	"overBudget\x12(\n" +
 	"\x06budget\x18\x19 \x01(\v2\x10.tsune.v1.BudgetR\x06budget\x12\x1f\n" +
 	"\vforked_from\x18\x1a \x01(\tR\n" +
-	"forkedFrom\x1a9\n" +
+	"forkedFrom\x12\x1b\n" +
+	"\tserver_id\x18\x1c \x01(\tR\bserverId\x1a9\n" +
 	"\vInputsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\x14\x10\x15J\x04\b\x16\x10\x17J\x04\b\x17\x10\x18R\x17waiting_for_project_capR\aharnessR\x05modelR\x06effortR\aadvisor\"O\n" +

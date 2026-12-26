@@ -21,6 +21,7 @@ type identityAPI struct {
 	auditLog *apicall.AuditLog
 	auth     authenticator
 	version  string
+	serverID string
 }
 
 func refuseSignIn(err error) error {
@@ -116,6 +117,7 @@ func (a identityAPI) GetMe(ctx context.Context, _ *connect.Request[tsunev1.GetMe
 		AuthMethod: authMethods.value(caller.AuthMethod, tsunev1.AuthMethod_AUTH_METHOD_UNSPECIFIED),
 		Role:       userRoles.value(caller.Role, tsunev1.UserRole_USER_ROLE_UNSPECIFIED),
 		Version:    a.version,
+		ServerId:   a.serverID,
 	}
 	if caller.Kind == "user" {
 		accounts, err := a.identity.ForgeAccounts(ctx, caller.UserID)

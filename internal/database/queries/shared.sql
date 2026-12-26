@@ -12,3 +12,6 @@ ON CONFLICT(name) DO NOTHING;
 
 -- name: ReleaseLease :exec
 DELETE FROM leader_leases WHERE name = sqlc.arg(name) AND holder_id = sqlc.arg(holder_id);
+
+-- name: ServerID :one
+SELECT server_id FROM server_identity WHERE id = 1;
