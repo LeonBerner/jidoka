@@ -96,14 +96,14 @@ func newSetupShowCommand(options *commandOptions) *cobra.Command {
 		case len(args) == 1:
 			err = printText(options.stdout, *answer.Files[0].Content)
 		default:
-			err = printText(options.stdout, setupListing(answer.Files, layers.Folder, read.loads()))
+			err = printText(options.stdout, setupListing(answer.Files, read))
 		}
 		return errors.Join(err, read.notInEffect())
 	}
 	return command
 }
 
-func setupListing(files []setupFile, folder factory.FolderFiles, loads bool) string {
+func setupListing(files []setupFile, read setupRead) string {
 	var text strings.Builder
 	for _, file := range files {
 		origin := string(file.Origin)
@@ -112,12 +112,12 @@ func setupListing(files []setupFile, folder factory.FolderFiles, loads bool) str
 		}
 		fmt.Fprintf(&text, "%-16s  %s\n", origin, file.Path)
 	}
-	where := "The folder is " + folder.Path
-	if !folder.Exists {
-		where = "The folder " + folder.Path + " does not exist"
+	where := "The folder is " + read.folder
+	if !read.layers.Folder.Exists {
+		where = "The folder " + read.folder + " does not exist"
 	}
 	count := "%d files in effect"
-	if !loads {
+	if !read.loads() {
 		count = "%d files, and none is in effect until you fix the problem"
 	}
 	fmt.Fprintf(&text, "\n"+count+". %s.\n", len(files), where)

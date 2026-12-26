@@ -158,8 +158,9 @@ no database. They take the directory from `config.yaml`, or from `--dir <directo
 | 1 | The factory has a problem that `check` finds, such as a file that does not parse or a wrong `default_pipeline` in `config.yaml`. Or `eject` could not read or write the directory |
 | 2 | The command could not start: the name of a file is wrong, a directory that you named does not exist, or `config.yaml` is missing or not valid. Or `eject` refused to copy |
 
-With `--json`, each command prints `folder`, as an absolute path, and `problems`. Each problem is a text, and the list is empty
-when the factory loads. `show` and `diff` add `files`. Each file has `path`, `origin` and `change`.
+With `--json`, each command prints `folder`, as an absolute path, and `problems`. Each problem is a
+text, and the list is empty when the factory loads. `show` and `diff` add `files`. Each file has
+`path`, `origin` and `change`.
 `show <file>` adds `content`, and `diff` adds `diff` for a changed file. `check` adds `warnings`, each
 with a `path` and a `reason`.
 
