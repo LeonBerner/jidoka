@@ -83,7 +83,7 @@ person review workflow files and agent settings, but not the factory.
 
 A factory in a repository of its own avoids all of this, at the cost of one more repository to
 keep. Set `server.factory` to a folder of that repository, such as `factory/`. The factory does not
-load with [another file](factory.md#names-that-stop-the-load) in it, such as a `LICENSE`.
+load with [another file](factory.md#names-that-stop-the-load) in it, such as a `docs/` folder.
 
 ## Reference
 

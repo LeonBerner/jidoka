@@ -99,6 +99,16 @@ func TestAFileThatReplacesABuiltInOneIsAChangeOfIt(t *testing.T) {
 	}
 }
 
+func TestAReloadLogsWhatComesFromTheFolder(t *testing.T) {
+	r := startWithoutFolder(t)
+	r.Log.Forget()
+	r.files.write(t, builtInRules, "Our rules.\n")
+	r.reload(t)
+	if want := "tsune: 1 file from " + r.files.path("") + ": replaces " + builtInRules + "\n"; strings.Count(r.Log.String(), want) != 1 {
+		t.Errorf("the log = %q, want the line %q", r.Log, want)
+	}
+}
+
 func TestAFileOfThePersonAloneIsAddedAndRemoved(t *testing.T) {
 	r := startWithoutFolder(t)
 	r.files.write(t, "pipelines/ours.yaml", "description: Ours.\nextends: default\n")

@@ -83,7 +83,7 @@ func TestAFileOfTheFolderThatNothingReadsIsAnErrorBesideTheRest(t *testing.T) {
 		{"prompt/rules.md", "prompt"},
 		{"Prompts/rules.md", "Prompts"},
 		{"docs/policy.md", "docs"},
-		{"LICENSE", "LICENSE"},
+		{"LICENSES/policy.md", "LICENSES"},
 	} {
 		t.Run(test.path, func(t *testing.T) {
 			files := map[string]string{test.path: "Ours.\n", "agents/review.md": builtInAgent}
@@ -167,6 +167,72 @@ func TestFilesThatPeopleKeepInTheFolderAreLeftOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireOrigins(t, over(t, builtInFiles(), directory), "prompts/rules.md", "skills/ours/SKILL.md", "skills/ours/README.md")
+}
+
+func TestFilesOfARepositoryAreLeftOutOnlyAtTheTop(t *testing.T) {
+	for _, name := range []string{"LICENSE", "license", "CODEOWNERS", "AGENTS.md", "CLAUDE.md", "Claude.md", "README", "README.rst", "Readme.md"} {
+		if loaded, err := LoadOver(builtInFiles(), Folder{Path: writeFiles(t, map[string]string{name: "x"})}); err != nil {
+			t.Errorf("%s at the top: %v", name, err)
+		} else if len(loaded.Folder.Adds) != 0 {
+			t.Errorf("%s is in effect: %v", name, loaded.Folder.Adds)
+		}
+		if strings.HasSuffix(name, ".md") {
+			continue
+		}
+		if _, err := LoadOver(builtInFiles(), Folder{Path: writeFiles(t, map[string]string{"prompts/" + name: "x"})}); err == nil || !strings.Contains(err.Error(), "prompts/"+name) {
+			t.Errorf("%s in prompts/: err = %v, want it named", name, err)
+		}
+	}
+}
+
+func TestReadLayersNeverShowsABuiltInFileThatTheFolderHasInAnotherCase(t *testing.T) {
+	linked := t.TempDir()
+	if err := os.Mkdir(filepath.Join(linked, "prompts"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("gone.md", filepath.Join(linked, "prompts", "Rules.md")); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name, directory string
+		want            []string
+	}{
+		{"a file that it can read", writeFiles(t, map[string]string{"prompts/Rules.md": "Ours.\n"}), []string{"prompts/Rules.md and prompts/rules.md"}},
+		{"a file that it cannot read", linked, []string{"prompts/Rules.md"}},
+		{"a folder", writeFiles(t, map[string]string{"Prompts/rules.md": "Ours.\n"}), []string{"Prompts: "}},
+		{"beside a wrong name", writeFiles(t, map[string]string{"prompts/Rules.md": "Ours.\n", "pipelines/default.yml": "x"}), []string{"prompts/Rules.md and prompts/rules.md", "pipelines/default.yml"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			layers, err := ReadLayers(builtInFiles(), Folder{Path: test.directory})
+			for _, want := range test.want {
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Errorf("err = %v, want it to name %s", err, want)
+				}
+			}
+			if origin, found := layers.Origins["prompts/rules.md"]; found {
+				t.Errorf("prompts/rules.md comes from the %s, want it left out", origin)
+			}
+			if layers.Origins["pipelines/default.yaml"] != OriginProgram {
+				t.Error("the other built-in files are gone")
+			}
+		})
+	}
+}
+
+func TestAProblemWithANameSaysWhichNamesAreValid(t *testing.T) {
+	for path, want := range map[string]string{
+		"prompt/rules.md":     "agents/, automations/, pipelines/, prices.yaml, projects/, prompts/, scripts/, skills/",
+		"agents/two words.md": "agents/two words.md: invalid file name: use letters, digits, - and _",
+		"scripts/two words":   "scripts/two words: invalid file name: use letters, digits, dots, - and _",
+	} {
+		if _, err := ReadLayers(builtInFiles(), Folder{Path: writeFiles(t, map[string]string{path: "x"})}); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v, want %q", path, err, want)
+		}
+	}
+	missing := Folder{Path: filepath.Join(t.TempDir(), "factory"), NamedBy: "server.factory"}
+	if _, err := ReadLayers(builtInFiles(), missing); err == nil || !strings.Contains(err.Error(), "correct the path or create the folder, or remove server.factory") {
+		t.Errorf("err = %v, want the path first", err)
+	}
 }
 
 func TestOnlyANamedFolderMustExist(t *testing.T) {

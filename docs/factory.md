@@ -37,7 +37,8 @@ Check the factory before each restart or reload, and in CI on each change to `fa
    ```
 
    The first line counts the built-in files too. The second line says what the factory directory
-   replaces and adds, and `tsune start` writes the same line to its log.
+   replaces and adds. `tsune start` and `tsune reload` write the same line to the log of the control
+   plane.
 2. If the factory does not load, fix each problem that the command prints, and run it again.
    The command prints one problem a line, with the path of the file inside the factory, and
    exits 1.
@@ -134,8 +135,8 @@ also when the name is `factory`.
 A file with a wrong name would leave the built-in file in effect, such as the built-in merge policy.
 So the factory does not load in these cases, and the error names each path:
 
-- **A name that nothing reads**, such as `pipelines/default.yml`, `prompt/rules.md` or a `LICENSE` at
-  the top. This is so for each file and folder in the factory directory.
+- **A name that nothing reads**, such as `pipelines/default.yml`, `prompt/rules.md` or a `docs/`
+  folder. This is so for each file and folder in the factory directory.
 - **Two paths that differ only in case**, such as `prompts/Rules.md` beside the built-in
   `prompts/rules.md`. On some disks, they are one file.
 - **A file or a folder that Tsune cannot read.** Tsune never uses a built-in file in its place. The
@@ -144,9 +145,10 @@ So the factory does not load in these cases, and the error names each path:
 Tsune leaves out these names, so you can keep them in the directory:
 
 - a name with a dot at the start, such as `.git` or `.DS_Store`
-- a `README.md` at the top, directly in the folder of a kind such as `agents/`, or in a project
+- a `README.md` directly in the folder of a kind such as `agents/`, or in a project
   overlay. A `README.md` in a skill is a file of the skill
-- `manifest.yaml` at the top
+- at the top: `README` with any extension, `LICENSE`, `CODEOWNERS`, `AGENTS.md` and `CLAUDE.md`, in any
+  case, and `manifest.yaml`
 
 ### Files from a repository
 

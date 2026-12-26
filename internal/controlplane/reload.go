@@ -75,6 +75,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		}
 	}
 
+	fmt.Fprintf(s.log, "tsune: %s\n", nextFactory.Folder.Summary())
 	warning := factory.WarningLine(nextFactory.Updates)
 	if warning != "" {
 		fmt.Fprintf(s.log, "tsune: warning: %s\n", warning)

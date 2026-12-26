@@ -120,7 +120,7 @@ func FromSources(sources map[string]string) (*Factory, error) {
 func checkName(kind sourceKind, relative string) error {
 	base := filepath.Base(relative)
 	if kind.named() && !validName.MatchString(strings.TrimSuffix(base, filepath.Ext(base))) {
-		return kind.problem(relative, fmt.Errorf("invalid file name %q", base))
+		return fmt.Errorf("%s: invalid file name: use letters, digits, - and _, and start with a letter or a digit", relative)
 	}
 	if kind == projectsKind {
 		if _, _, err := overlayPath(relative); err != nil {
@@ -129,7 +129,7 @@ func checkName(kind sourceKind, relative string) error {
 		return nil
 	}
 	if kind.carried && !runnerv1.FilePath.MatchString(relative) {
-		return kind.problem(relative, errors.New("invalid file name"))
+		return fmt.Errorf("%s: invalid file name: use letters, digits, dots, - and _, and start with a letter or a digit", relative)
 	}
 	return nil
 }
@@ -250,6 +250,10 @@ func checkSources(sources map[string]string) error {
 			return err
 		}
 	}
+	return checkSharedCase(sources)
+}
+
+func checkSharedCase(sources map[string]string) error {
 	var shared []string
 	for path := range sources {
 		if !strings.HasPrefix(path, projectsKind.directory+"/") {

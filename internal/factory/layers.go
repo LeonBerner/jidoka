@@ -43,8 +43,9 @@ type Layers struct {
 	Folder  FolderFiles
 }
 
-// ReadLayers returns the files that it could read together with an error. A file
-// that it could not read is then in neither map, and never the built-in one.
+// ReadLayers returns the files that it could read together with an error. It
+// leaves out a built-in file whose path in the folder is unreadable or in another
+// case. Beside another wrong name, such as default.yml, the built-in file stays.
 func ReadLayers(builtIn fs.FS, folder Folder) (Layers, error) {
 	shipped, err := readShippedFiles(builtIn)
 	if err != nil {
@@ -55,8 +56,17 @@ func ReadLayers(builtIn fs.FS, folder Folder) (Layers, error) {
 		return Layers{}, err
 	}
 	layers := Layers{Sources: map[string]string{}, Origins: map[string]Origin{}, Folder: FolderFiles{Path: folder.Path, Exists: read.exists}}
+	all := maps.Clone(read.files)
+	inFolder := map[string]bool{}
+	for path := range read.files {
+		inFolder[strings.ToLower(path)] = true
+	}
 	for path, body := range shipped {
-		if _, found := kindOf(path); found && !read.hides(path) {
+		if _, found := kindOf(path); !found || read.hides(path) {
+			continue
+		}
+		all[path] = string(body)
+		if _, same := read.files[path]; same || !inFolder[strings.ToLower(path)] {
 			layers.Sources[path] = string(body)
 			layers.Origins[path] = OriginProgram
 		}
@@ -70,7 +80,7 @@ func ReadLayers(builtIn fs.FS, folder Folder) (Layers, error) {
 		layers.Sources[path] = read.files[path]
 		layers.Origins[path] = OriginFolder
 	}
-	return layers, errors.Join(read.problems...)
+	return layers, errors.Join(append(read.problems, checkSharedCase(all))...)
 }
 
 const maxNamedFiles = 5
@@ -130,12 +140,12 @@ func readFolder(folder Folder) (*folderRead, error) {
 	read.exists = true
 	for _, entry := range entries {
 		name := entry.Name()
-		if leftOut(name) || name == ManifestName {
+		if leftOut(name) || leftOutAtTop(name) || name == ManifestName {
 			continue
 		}
 		index := slices.IndexFunc(sourceKinds, func(kind sourceKind) bool { return name == cmp.Or(kind.file, kind.directory) })
 		if index < 0 {
-			read.problem(name, fmt.Errorf("%s: nothing reads this name, so correct it or move it out of the factory folder", name))
+			read.problem(name, fmt.Errorf("%s: nothing reads this name: the factory folder holds only %s", name, topLevel()))
 			continue
 		}
 		switch kind := sourceKinds[index]; {
@@ -160,7 +170,7 @@ func (f Folder) missing() error {
 	case strings.HasPrefix(f.NamedBy, "--"):
 		return fmt.Errorf("%s: the factory folder %s does not exist", f.NamedBy, f.Path)
 	}
-	return fmt.Errorf("%s: the factory folder %s does not exist: create it, or remove %s from the configuration to use the default folder", f.NamedBy, f.Path, f.NamedBy)
+	return fmt.Errorf("%s: the factory folder %s does not exist: correct the path or create the folder, or remove %s from the configuration to use the default folder", f.NamedBy, f.Path, f.NamedBy)
 }
 
 // leftOut are the names that people and their tools keep beside factory files.
@@ -180,8 +190,31 @@ func leftOut(relative string) bool {
 	return kind != skillsKind
 }
 
+// leftOutAtTop are the names of a repository that nobody writes by mistake for
+// a name that Tsune reads.
+func leftOutAtTop(name string) bool {
+	name = strings.ToLower(name)
+	return slices.Contains([]string{"license", "codeowners", "agents.md", "claude.md", "readme"}, name) || strings.HasPrefix(name, "readme.")
+}
+
+func topLevel() string {
+	var names []string
+	for _, kind := range sourceKinds {
+		if kind.file != "" {
+			names = append(names, kind.file)
+		} else {
+			names = append(names, kind.directory+"/")
+		}
+	}
+	slices.Sort(names)
+	return strings.Join(names, ", ")
+}
+
+// hides ignores case, because a disk can take the two names for one file.
 func (r *folderRead) hides(relative string) bool {
+	relative = strings.ToLower(relative)
 	return slices.ContainsFunc(r.unread, func(unread string) bool {
+		unread = strings.ToLower(unread)
 		return relative == unread || strings.HasPrefix(relative, unread+"/")
 	})
 }
