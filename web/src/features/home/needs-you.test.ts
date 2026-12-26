@@ -8,7 +8,6 @@ import { HomePage } from "./home-page";
 import { create } from "@bufbuild/protobuf";
 import { OverBudgetSchema } from "@/gen/tsune/v1/jobs_pb";
 
-const now = Date.parse("2026-06-01T12:00:00Z");
 const me = meMessage({ user: { githubLogin: "maya" } });
 
 const gate = (id: string, since: string, runId = `run_of_${id}`) => job({ id, state: JobState.WAITING, createdBy: "deploy-bot", updatedAt: since, gate: { runId, step: "approve", waitingSince: since } });
@@ -19,7 +18,7 @@ test("a held push on Home shows what was found and is allowed after a look at it
   const api = mockApi().on(JobService.method.rerunJob, () => ({})).on(JobService.method.listJobs, () => listJobs());
   const pushed = job({ id: "j_1", title: "Bump Go", state: JobState.FAILED, updatedAt: "2026-06-01T11:00:00Z", heldPush: { step: "publish", findings: ["changes protected path go.mod", "changes 140 files, over the limit of 100"] } });
   const fleet = { runners: [], loaded: true, error: "" };
-  await render(React.createElement(HomePage, { inbox: { items: inboxItems([pushed], { me, role: UserRole.ADMIN, now }), loaded: true, error: "", retrying: false }, fleet }));
+  await render(React.createElement(HomePage, { inbox: { items: inboxItems([pushed], { me, role: UserRole.ADMIN }), loaded: true, error: "", retrying: false }, fleet }));
   const row = query('[data-inbox-push="j_1"]');
   expect(row.textContent).toMatch(/Push held/);
   expect(row.textContent).toMatch(/changes protected path go\.mod/);
@@ -35,7 +34,7 @@ test("a gate on Home sends the decision, with the reason only when there is one"
   const api = mockApi().on(JobService.method.approveGate, () => ({})).on(JobService.method.denyGate, () => ({})).on(JobService.method.listJobs, () => listJobs());
   const waiting = [gate("t/1", "2026-06-01T11:00:00Z"), gate("j_2", "2026-06-01T11:30:00Z")];
   const fleet = { runners: [], loaded: true, error: "" };
-  await render(React.createElement(HomePage, { inbox: { items: inboxItems(waiting, { me, role: UserRole.ADMIN, now }), loaded: true, error: "", retrying: false }, fleet }));
+  await render(React.createElement(HomePage, { inbox: { items: inboxItems(waiting, { me, role: UserRole.ADMIN }), loaded: true, error: "", retrying: false }, fleet }));
   const row = (id: string) => query(`[data-inbox-gate="${id}"]`);
   await click(buttonNamed("Approve", row("t/1")));
   await setValue(query<HTMLInputElement>("input", row("j_2")), "  not before the freeze  ");
@@ -53,7 +52,7 @@ test("a gate on Home names the run that the row shows, before and after the job 
   const api = mockApi().on(JobService.method.listJobs, () => listJobs())
     .on(JobService.method.approveGate, ({ runId }) => runId === "run_1" ? connectFailure("failed_precondition", refusal) : {});
   const show = (runId: string, since: string) => render(React.createElement(HomePage, {
-    inbox: { items: inboxItems([gate("j_1", since, runId)], { me, role: UserRole.ADMIN, now }), loaded: true, error: "", retrying: false },
+    inbox: { items: inboxItems([gate("j_1", since, runId)], { me, role: UserRole.ADMIN }), loaded: true, error: "", retrying: false },
     fleet: { runners: [], loaded: true, error: "" },
   }));
   const row = () => query('[data-inbox-gate="j_1"]');
@@ -72,7 +71,7 @@ test("a gate on Home names the run that the row shows, before and after the job 
 test("a reason typed for one gate does not stay in the row at the next gate of the job", async () => {
   mockApi().on(JobService.method.listJobs, () => listJobs());
   const show = (runId: string) => render(React.createElement(HomePage, {
-    inbox: { items: inboxItems([gate("j_1", "2026-06-01T11:00:00Z", runId)], { me, role: UserRole.ADMIN, now }), loaded: true, error: "", retrying: false },
+    inbox: { items: inboxItems([gate("j_1", "2026-06-01T11:00:00Z", runId)], { me, role: UserRole.ADMIN }), loaded: true, error: "", retrying: false },
     fleet: { runners: [], loaded: true, error: "" },
   }));
   const reason = () => query<HTMLInputElement>('[data-inbox-gate="j_1"] input');
@@ -85,7 +84,7 @@ test("a reason typed for one gate does not stay in the row at the next gate of t
 });
 
 const showGate = (item?: ReturnType<typeof gate>) => render(React.createElement(HomePage, {
-  inbox: { items: inboxItems(item ? [item] : [], { me, role: UserRole.ADMIN, now }), loaded: true, error: "", retrying: false },
+  inbox: { items: inboxItems(item ? [item] : [], { me, role: UserRole.ADMIN }), loaded: true, error: "", retrying: false },
   fleet: { runners: [], loaded: true, error: "" },
 }));
 const gateRow = () => query('[data-inbox-gate="j_1"]');
@@ -223,7 +222,7 @@ test("a refusal on Home shows at once, also while the jobs are still being read 
 });
 
 const showGates = (...items: ReturnType<typeof gate>[]) => render(React.createElement(HomePage, {
-  inbox: { items: inboxItems(items, { me, role: UserRole.ADMIN, now }), loaded: true, error: "", retrying: false },
+  inbox: { items: inboxItems(items, { me, role: UserRole.ADMIN }), loaded: true, error: "", retrying: false },
   fleet: { runners: [], loaded: true, error: "" },
 }));
 const rowOf = (id: string) => query(`[data-inbox-gate="${id}"]`);
@@ -267,7 +266,7 @@ test("Run again on a job over budget sends the raised budget", async () => {
   const api = mockApi().on(JobService.method.rerunJob, () => ({})).on(JobService.method.listJobs, () => listJobs());
   const nightly = overBudget("j_1", "schedule", "schedule");
   const fleet = { runners: [], loaded: true, error: "" };
-  await render(React.createElement(HomePage, { inbox: { items: inboxItems([nightly], { me, role: UserRole.MEMBER, now }), loaded: true, error: "", retrying: false }, fleet }));
+  await render(React.createElement(HomePage, { inbox: { items: inboxItems([nightly], { me, role: UserRole.MEMBER }), loaded: true, error: "", retrying: false }, fleet }));
   const row = query('[data-inbox-budget="j_1"]');
   expect(row.textContent).toMatch(/Over budget/);
   expect(row.textContent).toMatch(/implement spent 2\.1M tokens of the job's 2M tokens\./);

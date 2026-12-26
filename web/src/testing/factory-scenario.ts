@@ -1,7 +1,7 @@
 import type { DescMethodUnary } from "@bufbuild/protobuf";
 import { loadScenario, respond } from "../../e2e/fixtures.js";
 import { mockApi } from "./api";
-import { AgentService, AutomationService, IdentityService, InsightsService, job, JobService, JobState, listJobs, PipelineService, RunnerService, RunService, SetupService, TeamService, TokenService } from "./fixtures";
+import { AgentService, AutomationService, IdentityService, InsightsService, job, JobListView, JobService, JobState, listJobs, PipelineService, RunnerService, RunService, SetupService, TeamService, TokenService } from "./fixtures";
 
 export const gateJob = job({
   id: "j_gate",
@@ -50,8 +50,9 @@ export function serve(scenario = "factory") {
   return api
     .on(JobService.method.approveGate, decide)
     .on(JobService.method.denyGate, decide)
-    .on(JobService.method.listJobs, ({ states, limit }) => {
-      const live = jobs.filter(item => !decided.has(item.id));
+    .on(JobService.method.listJobs, ({ states, limit, view }) => {
+      const inInbox = [JobState.WAITING, JobState.PR_READY, JobState.FAILED];
+      const live = jobs.filter(item => !decided.has(item.id) && (view !== JobListView.INBOX || inInbox.includes(item.state)));
       const matching = states.length ? live.filter(item => states.includes(item.state)) : live;
       return listJobs({ jobs: matching.slice(0, limit || matching.length) });
     });

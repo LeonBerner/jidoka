@@ -440,6 +440,9 @@ enum JobListView {
   // JOB_LIST_VIEW_BOARD is every job that did not end, plus the jobs that
   // ended last, as done_limit says.
   JOB_LIST_VIEW_BOARD = 2;
+  // JOB_LIST_VIEW_INBOX is every job in JOB_GROUP_NEEDS_PERSON, plus every job
+  // that failed in the last 7 days. It is in pages, as limit and offset say.
+  JOB_LIST_VIEW_INBOX = 3;
 }
 
 // CreateJobRequest says what work to do, where, and how. A job either works on
@@ -522,13 +525,16 @@ message ListJobsRequest {
   string source = 2;
   // states keeps the jobs in any of these states.
   repeated JobState states = 3;
+  // sort orders the list view. The other views have an order of their own.
   JobSort sort = 4;
   // view says how to shape the answer.
   JobListView view = 5;
-  // limit is the page size of the list view. It is from 1 to 200, and 200 when
-  // it is 0.
+  // limit is the page size of the list view and the inbox view. It is from 1 to
+  // 200, and 200 when it is 0.
   int32 limit = 6;
-  // offset is how many matching jobs the list view skips.
+  // offset is how many matching jobs the list view and the inbox view skip. The
+  // jobs can change between two pages. So drop each ID that you already have,
+  // and read again from the start after a change.
   int32 offset = 7;
   // done_limit is how many ended jobs the board view shows. It is from 1 to
   // 200, and 20 when it is 0.
@@ -544,7 +550,9 @@ message ListJobsRequest {
 // offer.
 message ListJobsResponse {
   // jobs are the matching jobs. The board view lists the jobs that have not
-  // ended first, oldest first.
+  // ended first, oldest first. The inbox view lists the jobs that need a person
+  // first, the one that waits longest first. After them come the failed jobs,
+  // the newest failure first.
   repeated Job jobs = 1;
   // total is how many jobs match, whatever the page size.
   int32 total = 2;

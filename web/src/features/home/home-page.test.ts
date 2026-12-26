@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { loadScenario, now, respond } from "../../../e2e/fixtures.js";
 import { connectFailure } from "@/testing/api";
-import { AutomationService, job, JobService, JobState, listJobs } from "@/testing/fixtures";
+import { AutomationService, job, JobListView, JobService, JobState, listJobs } from "@/testing/fixtures";
 import { type Api, fromFixtures, gateJob, serve, unary } from "@/testing/factory-scenario";
 import { buttonNamed, click, eventually, fakeTime, openApp, pass, press, query, queryAll, setValue, soon } from "@/testing/dom";
 
@@ -10,7 +10,7 @@ beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(Date.parse(now)); });
 const homeLink = () => query('nav[aria-label="Primary"] a[href="#/home"]');
 const gateRow = () => `[data-inbox-gate="${gateJob.id}"]`;
 const decisions = (api: Api) => unary.flatMap(method => api.calls(method)).filter(call => call.http === "POST").map(call => ({ method: call.http, url: call.url, body: call.wire }));
-const inboxCalls = (api: Api) => api.calls(JobService.method.listJobs).filter(call => call.request.states.includes(JobState.WAITING));
+const inboxCalls = (api: Api) => api.calls(JobService.method.listJobs).filter(call => call.request.view === JobListView.INBOX);
 
 test("Home lists the gate I can decide and the job I started that failed, and the nav counts them on Home", async () => {
   const api = serve();
@@ -22,7 +22,7 @@ test("Home lists the gate I can decide and the job I started that failed, and th
   expect(homeLink().getAttribute("aria-current")).toBe("page");
   expect(query("[data-inbox-count]", homeLink()).textContent).toBe("2");
   expect(query(gateRow()).textContent).toMatch(/Apply this backfill to production\?/);
-  expect(inboxCalls(api)[0].wire).toStrictEqual({ states: ["JOB_STATE_WAITING", "JOB_STATE_PR_READY", "JOB_STATE_FAILED"], sort: "JOB_SORT_UPDATED", limit: 100 });
+  expect(inboxCalls(api)[0].wire).toStrictEqual({ view: "JOB_LIST_VIEW_INBOX" });
 });
 
 test("a gate approved from the inbox sends the decision with its reason and leaves the inbox", async () => {
@@ -112,6 +112,23 @@ test("with nothing waiting the inbox says what belongs there", async () => {
   await openApp("#/home");
   await eventually(() => expect(document.querySelector('[data-slot="empty-state"]')?.textContent || "").toMatch(/Nothing waits on you/));
   expect(homeLink().querySelector("[data-inbox-count]")).toBe(null);
+});
+
+test("Home says that the inbox has more jobs than it shows, and links to Jobs", async () => {
+  serve().on(JobService.method.listJobs, ({ view }) => listJobs({ jobs: [gateJob], hasMore: view === JobListView.INBOX }));
+  await openApp("#/home");
+  await eventually(() => query("[data-inbox-more]"));
+  expect(document.querySelector(gateRow())).not.toBe(null);
+  expect(query("[data-inbox-more]").textContent).toBe("More jobs can need you than Home shows. To find the rest, open Jobs and choose a project.");
+  expect(query("[data-inbox-more] a").getAttribute("href")).toBe("#/jobs");
+  expect(query("h1").textContent).toMatch(/^At least 1 job needs you/);
+});
+
+test("Home does not say that nothing waits on me when the inbox has more jobs than it shows", async () => {
+  serve().on(JobService.method.listJobs, ({ view }) => listJobs({ jobs: [], hasMore: view === JobListView.INBOX }));
+  await openApp("#/home");
+  await eventually(() => query("[data-inbox-more]"));
+  expect(document.body.textContent).not.toMatch(/Nothing waits on you|none need you/);
 });
 
 test("a new install's Home lists each setup problem with the page that fixes it, and the nav counts them", async () => {

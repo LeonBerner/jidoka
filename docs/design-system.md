@@ -385,6 +385,8 @@ on Home too, and its Needs you lists what setup lacks.
 - An optional feature that is off is not a setup problem.
 - A failure is there only for the person who started the job, and leaves after a week. The Failed
   filter of the Jobs list still has it.
+- Home reads the first 200 jobs of the [inbox](../GLOSSARY.md). If the inbox has more, Needs you says so and
+  links to Jobs.
 - The shell loads the inbox and the setup, so the count in the nav, Needs you and the command palette
   never disagree.
 - The side column holds numbers only.

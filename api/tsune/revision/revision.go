@@ -19,6 +19,7 @@ var changes = [...]string{
 	5: "TOKEN_ROLE_ANY is gone.",
 	6: "A gate names its run, and approve and deny can name the run that the person read.",
 	7: "ListJobs finds jobs by the start of the ID.",
+	8: "ListJobs has a view for the inbox.",
 }
 
 const (

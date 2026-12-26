@@ -110,7 +110,7 @@ function Workspace({ me }: { me: GetMeResponse }) {
     <PageBoundary route={route}>
       <Suspense fallback={<PageSkeleton />}>
         {route.view === "home" && <HomePage
-          inbox={{ items, loaded: inbox.data !== undefined, error: errorText(inbox.error), retrying: inbox.isError && inbox.isFetching }}
+          inbox={{ items, loaded: inbox.data !== undefined, error: errorText(inbox.error), retrying: inbox.isError && inbox.isFetching, more: inbox.data?.hasMore }}
           setup={problems}
           fleet={{ runners, loaded: fleet.data !== undefined, error: errorText(fleet.error) }}
           role={role}

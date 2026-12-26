@@ -139,15 +139,18 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[tsunev1.L
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
+	filter.Limit, filter.Offset = int(msg.Limit), int(msg.Offset)
 	var page record.JobPage
-	if msg.View == tsunev1.JobListView_JOB_LIST_VIEW_BOARD {
+	switch msg.View {
+	case tsunev1.JobListView_JOB_LIST_VIEW_BOARD:
 		doneLimit := int(msg.DoneLimit)
 		if doneLimit == 0 {
 			doneLimit = record.DefaultBoardDoneLimit
 		}
 		page, err = a.store.ListBoardJobs(ctx, filter, readable, doneLimit)
-	} else {
-		filter.Limit, filter.Offset = int(msg.Limit), int(msg.Offset)
+	case tsunev1.JobListView_JOB_LIST_VIEW_INBOX:
+		page, err = a.store.ListInboxJobs(ctx, filter, readable)
+	default:
 		page, err = a.store.ListJobsPage(ctx, filter, readable)
 	}
 	if err != nil {

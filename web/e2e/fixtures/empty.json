@@ -1109,9 +1109,10 @@
         "limit": 50
       }
     },
-    "GET /api/tsune.v1.JobService/ListJobs {\"states\":[\"JOB_STATE_WAITING\",\"JOB_STATE_PR_READY\",\"JOB_STATE_FAILED\"],\"sort\":\"JOB_SORT_UPDATED\",\"limit\":100}": {
+    "GET /api/tsune.v1.JobService/ListJobs {\"view\":\"JOB_LIST_VIEW_INBOX\"}": {
       "body": {
-        "limit": 100
+        "counts": {},
+        "limit": 200
       }
     },
     "GET /api/tsune.v1.JobService/ListJobs {\"view\":\"JOB_LIST_VIEW_BOARD\",\"states\":[\"JOB_STATE_QUEUED\",\"JOB_STATE_RUNNING\",\"JOB_STATE_PR_READY\",\"JOB_STATE_DONE\"],\"doneLimit\":50}": {

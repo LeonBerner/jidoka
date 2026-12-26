@@ -17,6 +17,11 @@ What a job needs next: a person, more work by Tsune, or nothing more by itself b
 ended. The server decides it, and each interface shows it.
 _Avoid_: category, bucket
 
+**Inbox**:
+The jobs that need a person, and the jobs that failed in the last 7 days. The server decides which jobs
+are in it, and each interface shows it.
+_Avoid_: to-do list, queue
+
 **Run**:
 One attempt to carry out a job on a runner, from its first step to its last or to a gate. A job
 has a new run each time it retries, resumes, or gets a rerun or a reply.

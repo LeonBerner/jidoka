@@ -198,13 +198,14 @@ function Empty({ role }: { role?: UserRole }) {
 
 const rowKey = (row: NeedsYouRow) => row.kind === "setup" ? `setup:${row.check.name}` : row.job.id;
 
-export function NeedsYou({ rows, loaded, role, now }: { rows: NeedsYouRow[]; loaded: boolean; role?: UserRole; now: number }) {
+export function NeedsYou({ rows, loaded, more = false, role, now }: { rows: NeedsYouRow[]; loaded: boolean; more?: boolean; role?: UserRole; now: number }) {
   const paused = usePauseAfterReplacement(rows.map(row => `${row.kind}:${rowKey(row)}:${row.kind === "gate" ? gateKey(row.job.gate) : ""}`));
   return <HomeSection id="home-needs-you" title="Needs you" count={loaded ? rows.length : undefined}>
     {!loaded && <RowsSkeleton label="Loading what needs you" />}
-    {loaded && !rows.length && <Empty role={role} />}
+    {loaded && !rows.length && !more && <Empty role={role} />}
     {rows.length > 0 && <Rows label="Needs you">
       {rows.map(row => <Row key={rowKey(row)} row={row} now={now} paused={paused} />)}
     </Rows>}
+    {more && <p data-inbox-more className="text-sm text-text-secondary">More jobs can need you than Home shows. To find the rest, <TextLink href="#/jobs">open Jobs</TextLink> and choose a project.</p>}
   </HomeSection>;
 }
