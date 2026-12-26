@@ -24,6 +24,7 @@ import (
 const (
 	defaultDataDirectory = "state/runner"
 	defaultTokenFile     = "state/runner.token"
+	defaultControlPlane  = "http://127.0.0.1:7331"
 	maxTokenBytes        = 8 << 10
 )
 
@@ -137,6 +138,9 @@ func (s Settings) EffectiveEnv() []string {
 // Complete checks the settings, fills in the defaults and makes each path absolute. A relative path
 // starts at directory.
 func (s Settings) Complete(directory string) (Settings, error) {
+	if s.ControlPlane == "" {
+		s.ControlPlane = defaultControlPlane
+	}
 	err := checkControlPlane(s.ControlPlane)
 	if err != nil {
 		return Settings{}, err

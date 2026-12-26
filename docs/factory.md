@@ -25,7 +25,7 @@ of steps that call them.
 
 ## See what is in effect
 
-1. In the configuration directory, run `tsune setup show`.
+1. Run `tsune setup show`.
    It lists each file in effect, and where the file comes from.
 
    ```sh
@@ -67,7 +67,7 @@ delete your file.
 
 Check the factory before each restart or reload, and in CI on each change to `factory/`.
 
-1. In the configuration directory, run `tsune setup check`.
+1. Run `tsune setup check`.
 
    ```sh
    $ tsune setup check
@@ -81,7 +81,7 @@ Check the factory before each restart or reload, and in CI on each change to `fa
 2. If the factory does not load, fix each problem, and run the command again.
    Each problem starts on a line of its own, with the path of the file inside the factory. The
    command exits 1.
-3. To check another `config.yaml`, add `--config <file>`.
+3. To check a `config.yaml` outside `~/.tsune`, add `--config <file>`.
 4. To check another factory directory against that `config.yaml`, add `--dir <directory>`. In CI,
    use it to check the `factory/` of a pull request.
 
@@ -115,7 +115,8 @@ factory, then restart it.
 ## Setup commands
 
 These commands read the factory directory on the machine where you run them. They need no server and
-no database. They take the directory from `config.yaml`, or from `--dir <directory>`.
+no database. They take the directory from `~/.tsune/config.yaml`, from the file that `--config` names, or from
+`--dir <directory>`.
 
 | Command | What it does | `--json` |
 | --- | --- | --- |
@@ -137,7 +138,7 @@ no database. They take the directory from `config.yaml`, or from `--dir <directo
 | --- | --- |
 | 0 | The command did its work. For `diff`, this is so also when files differ |
 | 1 | The factory has a problem that `check` finds, such as a file that does not parse or a wrong `default_pipeline` in `config.yaml`. Or `eject` could not read or write the directory |
-| 2 | The command could not start: the name of a file is wrong, a directory that you named does not exist, or `config.yaml` is missing or not valid. Or `eject` refused to copy |
+| 2 | The command could not start: the name of a file is wrong, a directory or a `config.yaml` that you named does not exist, or `config.yaml` is not valid. Or `eject` refused to copy |
 
 With `--json`, each command prints `folder`, as an absolute path, and `problems`. Each problem is a
 text, and the list is empty when the factory loads. `show` and `diff` add `files`. Each file has
@@ -210,8 +211,9 @@ If the factory does not load, none of its files is in effect. `tsune setup show`
 each problem that `tsune setup check` finds, before the files. They still print the files that they can
 read, so that you can find the mistake, and they exit with 1.
 
-With `--dir`, `show`, `diff` and `eject` also work in a directory with no `config.yaml`. `show` and
-`diff` then cannot find a mistake that depends on it, such as a default pipeline that does not exist.
+With `--dir`, `show`, `diff` and `eject` also work without a `config.yaml` in `~/.tsune`. `show` and
+`diff` then cannot find a mistake that depends on it, such as a default pipeline that does not exist. `check`
+uses the defaults in its place.
 
 ### Names that stop the load
 

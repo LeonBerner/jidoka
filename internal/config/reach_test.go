@@ -147,3 +147,29 @@ func TestTheEnvironmentNamesTheTrustedProxies(t *testing.T) {
 		}
 	}
 }
+
+func TestTheEnvironmentNamesTheAccount(t *testing.T) {
+	const variable = "TSUNE_GITHUB_HANDLE"
+	for name, test := range map[string]struct{ file, value, want string }{
+		"no handle in the file":  {"", "bot", "bot"},
+		"in place of the file's": {"github:\n  handle: other\n", " bot ", "bot"},
+		"blank":                  {"github:\n  handle: other\n", " ", "other"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(variable, test.value)
+			loaded, err := LoadConfig(writeTempConfig(t, test.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if loaded.GitHub.Handle != test.want {
+				t.Errorf("Handle = %q, want %q", loaded.GitHub.Handle, test.want)
+			}
+		})
+	}
+	t.Run("the account of a review bot", func(t *testing.T) {
+		t.Setenv(variable, "bot")
+		if _, err := LoadConfig(writeTempConfig(t, "github:\n  review_bots: [bot]\n")); err == nil || !strings.Contains(err.Error(), "github.review_bots") {
+			t.Errorf("err = %v, want one that names github.review_bots", err)
+		}
+	})
+}

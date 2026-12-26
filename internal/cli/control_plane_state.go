@@ -80,7 +80,7 @@ func readControlPlaneURL(configPath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	noControlPlane := fmt.Errorf("%w from %s; run tsune start there, name another configuration with --config, or pass --url and --token (or set TSUNE_URL and TSUNE_TOKEN)", errNoControlPlane, filepath.Dir(filepath.Dir(path)))
+	noControlPlane := fmt.Errorf("%w from %s; run tsune start%s, name the settings file of another control plane with --config, or pass --url and --token (or set TSUNE_URL and TSUNE_TOKEN)", errNoControlPlane, filepath.Dir(filepath.Dir(path)), configFlag(configPath))
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ELOOP) {
 		return "", noControlPlane
@@ -114,7 +114,7 @@ func sameLoopbackAddress(one, other string) bool {
 	return err == nil && address == named
 }
 
-func flock(file *os.File, how int) error {
+var flock = func(file *os.File, how int) error {
 	for {
 		if err := syscall.Flock(int(file.Fd()), how); !errors.Is(err, syscall.EINTR) {
 			return err

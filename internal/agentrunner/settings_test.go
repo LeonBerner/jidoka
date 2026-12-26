@@ -154,6 +154,13 @@ func TestSettingsDefaultSlotsTokenAndDataDirectory(t *testing.T) {
 	}
 }
 
+func TestSettingsDefaultControlPlaneIsTheServerOfThisMachine(t *testing.T) {
+	runner, _, err := completeBody(t, "slots: 2\n")
+	if err != nil || runner.ControlPlane != "http://127.0.0.1:7331" {
+		t.Fatalf("control plane = %q, err = %v", runner.ControlPlane, err)
+	}
+}
+
 func TestRunnerTokenReadsTrimmedFile(t *testing.T) {
 	runner, directory, err := completeBody(t, runnerBase+"login: true\n")
 	if err != nil {
@@ -183,7 +190,6 @@ func TestSettingsNameOldKeys(t *testing.T) {
 
 func TestSettingsRejectInvalidConfiguration(t *testing.T) {
 	for _, test := range []struct{ body, want string }{
-		{"token_file: t\n", "control_plane"},
 		{"control_plane: 10.0.0.5:7331\ntoken_file: t\n", "control_plane"},
 		{"control_plane: https:///tsune\ntoken_file: t\n", "control_plane"},
 		{"control_plane: https://user@10.0.0.5:7331\ntoken_file: t\n", "control_plane"},

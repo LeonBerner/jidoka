@@ -24,16 +24,12 @@ type githubApp interface {
 
 const docs = "https://github.com/LeonBerner/tsune/blob/main/docs/"
 
-func hasGitHubToken() bool {
-	return strings.TrimSpace(os.Getenv(forge.GitHubTokenEnv)) != "" || strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) != ""
-}
-
 func (a setupAPI) setup(ctx context.Context, refresh bool) (*tsunev1.Setup, error) {
 	st := a.current.state.Load()
 	setup := &tsunev1.Setup{}
 	github := &tsunev1.SetupCheck{Name: "GitHub", Required: true}
 	switch {
-	case st.app == nil && !hasGitHubToken():
+	case st.app == nil && forge.GitHubTokenVariable(os.Getenv) == "":
 		github.Ok = false
 		github.Detail = "Neither a GitHub App nor GH_TOKEN is configured."
 		github.Fix = "Configure github.app in config.yaml, or set GH_TOKEN in the control plane and runner environments."

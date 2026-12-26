@@ -22,7 +22,9 @@ server:
 # set. With an app, each run gets a token for its own repository that lasts an
 # hour, and no runner needs GH_TOKEN. See docs/github-app.md.
 github:
-  handle: tsune-bot
+  # The account that Tsune works as. The default is the login of the token in
+  # GH_TOKEN. With a GitHub App, set it here.
+  # handle: tsune-bot
   repositories: []
   # Automatic PR Steward retries when a pull request fails CI or hits a merge
   # conflict (0 disables, max 5).

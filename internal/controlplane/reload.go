@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/factory"
 )
 
@@ -33,12 +32,12 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 		return ReloadResult{}, invalidReload(errors.New("control plane was not started from a configuration file"))
 	}
 
-	nextConfig, err := config.LoadConfig(prev.config.Path())
+	nextConfig, err := prev.config.LoadAgain()
 	if err != nil {
 		return ReloadResult{}, invalidReload(err)
 	}
-	if nextConfig.GitHub.Handle == "" {
-		return ReloadResult{}, invalidReload(errors.New("github.handle is required"))
+	if nextConfig, err = nameAccount(ctx, nextConfig, prev.config); err != nil {
+		return ReloadResult{}, invalidReload(err)
 	}
 
 	restartNeeded := keepUntilRestart(prev.config, &nextConfig)

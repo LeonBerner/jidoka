@@ -32,7 +32,7 @@ export function runnerConfigSnippet(origin?: string) {
   ].join("\n");
 }
 
-export const makeStateFolderCommand = "mkdir -m 700 state && echo '*' > state/.gitignore";
+export const makeStateFolderCommand = "mkdir -p -m 700 ~/.tsune ~/.tsune/state && echo '*' > ~/.tsune/state/.gitignore";
 
 export const runnerStartCommand = "tsune runner start";
 

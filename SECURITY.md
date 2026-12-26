@@ -335,14 +335,18 @@ Tsune does not check these things:
 
 ## Local data
 
-Tsune keeps its state in `state/` beside its config by default. The directory holds the job
-database, the run history, the runner token and
-[the token for the commands](#the-token-for-the-commands). Protect it, and keep it out of git.
+Tsune reads its settings only from `~/.tsune`, or from the directory of the file that `--config` names.
+It never reads the directory that you are in, so a cloned repository cannot say what Tsune runs. `tsune start`
+and `tsune init` make `~/.tsune` with mode `0700`.
+
+Tsune keeps its state in `state/` in that directory. It holds the job database, the run history, the
+runner token and [the token for the commands](#the-token-for-the-commands). Protect it, and keep it out
+of git.
 
 Two rules hide it from git. `tsune init` adds `/state/` to the `.gitignore` beside `config.yaml`.
 Each command that writes to the folder first puts a `.gitignore` in it that hides everything. If you
 save a token or a key there before the first command, write that file yourself:
 
 ```sh
-mkdir -m 700 state && echo '*' > state/.gitignore
+mkdir -p -m 700 ~/.tsune ~/.tsune/state && echo '*' > ~/.tsune/state/.gitignore
 ```

@@ -30,7 +30,7 @@ var operatorCallTimeout = 30 * time.Second
 
 var clientRevision = revision.Client()
 
-type controlPlane struct{ url, token, tokenFile string }
+type controlPlane struct{ url, token, tokenFile, configPath string }
 
 func (p controlPlane) authorize(request connect.AnyRequest) {
 	request.Header().Set("Authorization", "Bearer "+p.token)
@@ -42,7 +42,7 @@ func (p controlPlane) failed(err error) error {
 		return fmt.Errorf("could not reach control plane at %s: %w", p.url, err)
 	}
 	if p.tokenFile != "" && connect.CodeOf(err) == connect.CodeUnauthenticated {
-		return replaceCommandsToken(p.tokenFile, "holds a token that the control plane refuses")
+		return replaceCommandsToken(unusableToken{p.tokenFile, "holds a token that the control plane refuses"}, "tsune start"+configFlag(p.configPath))
 	}
 	var failure *connect.Error
 	if errors.As(err, &failure) {
@@ -90,7 +90,7 @@ func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, fla
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return controlPlane{}, fmt.Errorf("invalid control plane URL %q", target)
 	}
-	plane := controlPlane{url: strings.TrimRight(target, "/"), token: token}
+	plane := controlPlane{url: strings.TrimRight(target, "/"), token: token, configPath: options.configPath}
 	if token == "" {
 		if plane.token, plane.tokenFile, err = tokenOfThisMachine(options.configPath, target, local); err != nil {
 			return controlPlane{}, err
@@ -108,7 +108,7 @@ func tokenOfThisMachine(configPath, target, local string) (token, path string, e
 	}
 	token, err = readCommandsToken(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", "", fmt.Errorf("%s does not exist; tsune start makes it when the database is SQLite. For another control plane, make a token with tsune token create, then pass --token or set TSUNE_TOKEN", path)
+		return "", "", fmt.Errorf("%s does not exist; tsune start%s makes it when the database is SQLite. For another control plane, make a token with tsune token create, then pass --token or set TSUNE_TOKEN", path, configFlag(configPath))
 	}
-	return token, path, err
+	return token, path, replaceCommandsToken(err, "tsune start"+configFlag(configPath))
 }

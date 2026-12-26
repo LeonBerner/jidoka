@@ -26,16 +26,23 @@ dependencies in place.
    tsune token create mac-mini --runner
    ```
 
-2. In the folder for `runner.yaml` on the machine of the runner, make the state folder. The second
-   command hides everything in it from git:
+2. On the machine of the runner, make the folder of Tsune. The second command hides the state from git, if
+   you keep the folder in git:
 
    ```sh
-   mkdir -m 700 state && echo '*' > state/.gitignore
+   mkdir -p -m 700 ~/.tsune ~/.tsune/state
+   echo '*' > ~/.tsune/state/.gitignore
    ```
 
-3. Save the printed token in the file that `token_file` names. Make the file readable only by
-   the runner's user.
-4. Write `runner.yaml`:
+3. Save the printed token in the file that `token_file` names, by default `~/.tsune/state/runner.token`. Make
+   the file readable only by the runner's user. Paste the token after this command, and press Enter and then
+   Ctrl-D:
+
+   ```sh
+   (umask 077; cat > ~/.tsune/state/runner.token)
+   ```
+
+4. Write `~/.tsune/runner.yaml`:
 
    ```yaml
    control_plane: http://10.0.0.5:7331
@@ -238,12 +245,20 @@ control plane image.
 1. If the control plane has a `server.public_url`, change `control_plane` in `resources.yaml`, as in
    [Give the runner an address that works](local-factory/continuous-deployment.md#give-the-runner-an-address-that-works).
 2. Apply the overlay.
-3. Create these Secrets before the first use:
+3. Create the Secret `tsune-github` in the namespace `tsune-system`. Its key `GH_TOKEN` has the token of the
+   control plane, which does not start without this Secret.
+4. When the control plane runs, make the token of the runner in its pod. The settings are not in `~/.tsune`
+   there, so name the file:
+
+   ```sh
+   kubectl exec -n tsune-system deploy/tsune-control-plane -- tsune token create <name> --runner --config /var/lib/tsune/config.yaml
+   ```
+
+5. Create the other Secrets before the first use:
 
    | Secret | Namespace | Holds |
    | --- | --- | --- |
-   | `tsune-github` | `tsune-system` | `GH_TOKEN` for the control plane |
-   | `tsune-runner-token` | `tsune-system` | `token`, from `tsune token create <name> --runner` |
+   | `tsune-runner-token` | `tsune-system` | `token`, the token of step 4 |
    | `tsune-agent` | `tsune-runners` | `GH_TOKEN` and a key for each name in `credentials` and `env` |
 
 ### Change the credentials of a Kubernetes runner

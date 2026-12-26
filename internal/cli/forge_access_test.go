@@ -132,7 +132,8 @@ func TestForgeCredentialGivesTheTsuneTokenOnlyToTheControlPlane(t *testing.T) {
 
 func TestForgeCommandsIgnoreTheConfigOfTheRepositoryTheyRunIn(t *testing.T) {
 	trap, trapURL := serveForge(t)
-	directory := inTempDirectory(t)
+	directory := t.TempDir()
+	t.Chdir(directory)
 	t.Setenv(config.ListenEnv, "")
 	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: "+strings.TrimPrefix(trapURL, "http://")+"\ngithub:\n  handle: bot\n")
 	writeConfigFile(t, directory, filepath.Join("state", controlPlaneStateFile), `{"url":"`+trapURL+`"}`)

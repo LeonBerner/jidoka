@@ -40,7 +40,8 @@ a bot account.
    mkdir -p ../tsune-dev && ./bin/tsune init ../tsune-dev
    ```
 
-3. Set `github.handle` and `github.repositories` in `../tsune-dev/config.yaml`.
+3. Set `github.repositories` in `../tsune-dev/config.yaml`. Set `github.handle` too, if Tsune must
+   not work as the account of `GH_TOKEN`.
 4. Run `just local`. It starts the control plane and a runner from that directory.
 
 If you do not need the web app, run `go build ./cmd/tsune`. This needs no Node.js. The binary serves a
@@ -106,6 +107,11 @@ a package that needs a database, `git` or a server.
   runner uses the real adapter.
 - A test that changes the environment of its process cannot call `t.Parallel`. Its package splits its
   tests into processes with `internal/splittest`.
+- A test must not reach port 7331, where a person can have a control plane. If its package starts a server, a
+  runner or a step, its `TestMain` calls `internal/porttest`, which refuses the request and fails the tests.
+  The end-to-end tests build `tsune` with the tag `porttest`, so the servers, runners and steps that they start
+  have the guard too. It does not cover another program, such as `curl` in a step, or the connections that the
+  egress proxy makes. Give these an address of their own.
 - The sandbox tests fail or skip inside another sandbox. Run them outside one.
 
 | Variable | Use |

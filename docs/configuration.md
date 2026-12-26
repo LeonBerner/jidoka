@@ -5,28 +5,48 @@ Tsune reads its settings from three places: the [factory files](factory.md), the
 `config.yaml` and `runner.yaml`, with its type and default. An unknown key stops startup, and the
 error names the key and its line.
 
+Tsune looks in `~/.tsune`, or in the directory of the file that `--config` names. It never looks in the
+directory that you are in, so a cloned repository cannot say what Tsune runs. Both files are optional in
+`~/.tsune`: with no file, each setting has its default.
+
 ## Set up the configuration directory
 
-1. Run `tsune init [directory]`.
+1. Run `tsune init`, or `tsune init <directory>` to use another directory than `~/.tsune`.
    It writes commented copies of `config.yaml` and `runner.yaml` into the directory, and makes
    `state/`. It adds `/state/` to `.gitignore`, so a clone hides the state before the first command.
 2. To set the address, run `tsune init` with `--listen` and `--public-url`.
    They set `listen` and `public_url` in a `config.yaml` that `init` creates. They leave a
    `config.yaml` that exists alone.
-3. Put the directory in git, together with the factory.
-4. Start Tsune from that directory.
-   Tsune reads `config.yaml` or `runner.yaml` from the current directory. To read another file,
-   pass `--config`.
+3. If you want a history of the files, put the directory in git, together with the factory.
+4. If you named a directory, read [Use another directory](#use-another-directory).
 5. To keep state off the checkout, set `database` or `data_directory` to another place, such as
    `/var/lib/tsune`.
 
 Do not put a secret in `config.yaml` or `runner.yaml`. Tokens come from the environment or from a
 token file.
 
+## Use another directory
+
+Without `--config`, no command finds a directory other than `~/.tsune`. So a `tsune start` without it makes a
+new `~/.tsune` with an empty database.
+
+To keep the directory where it is, name its files in each command:
+
+- `tsune start` and the other commands take `--config <directory>/config.yaml`.
+- `tsune runner start` and `tsune runner check` take `--config <directory>/runner.yaml`.
+
+To use the directory as `~/.tsune` instead:
+
+1. Stop the control plane and the runner.
+2. If `~/.tsune` exists, give it another name.
+3. Run `mv <directory> ~/.tsune`.
+4. In `config.yaml` and `runner.yaml`, correct each absolute path that names the old directory.
+5. Start the control plane and the runner without `--config`.
+
 ## Apply a change without a restart
 
 1. Edit `config.yaml` or a file in the factory directory.
-2. Run `tsune reload` from the configuration directory, or pass `--config`:
+2. Run `tsune reload`. For a directory other than `~/.tsune`, add `--config`:
 
    ```sh
    tsune reload
@@ -61,7 +81,7 @@ the buttons. It shows the error that `tsune reload` would show.
 ## Files and paths
 
 ```text
-my-tsune/          a git repository
+~/.tsune/
   config.yaml          the control plane
   runner.yaml          a runner
   factory/             your files, over the built-in ones
@@ -71,6 +91,20 @@ my-tsune/          a git repository
   factory/scripts/     scripts
   state/               the state, with a .gitignore of its own
 ```
+
+`tsune start` and `tsune init` make `~/.tsune`, with mode `0700`. No other command makes it. Without `HOME`, or
+with a relative path in it, Tsune has no `~/.tsune`, so name the file with `--config`.
+
+A command that reads a file from `--config` stops when the file does not exist. `tsune reload`, `tsune blame`
+and the `tsune eval` commands only look in the directory of that file for the control plane that runs from it.
+So they do not need the file. Only `tsune eval start` without `--factory` reads it. An empty `--config` and a
+directory in it are errors for each command.
+
+If a file is a link to nothing, a directory or not valid, a command that reads it stops with an error and does
+not use the defaults.
+
+A command that makes the database prints `made a new, empty database at <path>` on stderr. If you expect jobs
+there, check the folder and `server.database`.
 
 Tsune reads a relative path in either file from the file's own directory. By default, Tsune
 writes everything under `state/` beside the configuration: the database, the runner token, the
@@ -182,8 +216,8 @@ github:
 
 | Setting | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `github.handle` | login | none | The bot's login. Use an account for the bot alone. With a GitHub App, runs commit as the app's bot account |
-| `github.repositories` | list of `owner/name` | none | The repositories that Tsune works on. See [Projects](#projects) |
+| `github.handle` | login | the login of the token in `GH_TOKEN` or `GITHUB_TOKEN` | The account that Tsune works as. For a team, use an account for the bot alone. With a GitHub App it has no default, and runs commit as the app's bot account. See [The account](#the-account) |
+| `github.repositories` | list of `owner/name` | none | The repositories that Tsune works on. Tsune works on no repository that nobody named. See [Projects](#projects) |
 | `github.steward_retries` | integer, `0` to `5` | `2` | The default for a pipeline's `retry.checks_failed.retries`. See [PR Steward retries](#pr-steward-retries) |
 | `github.review_bots` | list of logins | none | The review bots whose findings on a job's pull request start a fix run, such as `coderabbitai[bot]`. See [Review bots](#review-bots) |
 | `github.app.id` | integer | none | The [GitHub App](github-app.md)'s App ID. It gives each run a short-lived token |
@@ -256,6 +290,7 @@ A variable that overrides a setting wins over `config.yaml`.
 | Variable | Overrides | What it holds |
 | --- | --- | --- |
 | `TSUNE_LISTEN` | `server.listen` | The address |
+| `TSUNE_GITHUB_HANDLE` | `github.handle` | The login of the account that Tsune works as |
 | `TSUNE_PUBLIC_URL` | `server.public_url` | The base URL |
 | `TSUNE_TRUSTED_PROXIES` | `server.trusted_proxies` | A comma-separated list |
 | `DATABASE_URL` | `server.database` | A PostgreSQL URL or a SQLite file path |
@@ -266,7 +301,7 @@ A variable that overrides a setting wins over `config.yaml`.
 | `TSUNE_PROXY_MATCH` | `auth.proxy.match` | `github-id` or `email` |
 | `TSUNE_PROXY_SECRET` | none | The secret that the proxy sends, at least 32 characters |
 | `NOTIFY_WEBHOOK_URL` | `notify.webhook` | The webhook URL |
-| `GH_TOKEN` | none | The GitHub token, when `github.app` is not set. `github_issues` also reads `GITHUB_TOKEN` when `GH_TOKEN` is empty |
+| `GH_TOKEN` | none | The GitHub token, when `github.app` is not set. Without it, Tsune uses `GITHUB_TOKEN`. A `GH_TOKEN` that holds only spaces counts as no token |
 | `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` | none | The OAuth app for GitHub sign-in |
 | `TSUNE_METRICS_TOKEN` | none | The bearer token that a metrics scraper sends |
 | `LINEAR_CLIENT_ID`, `LINEAR_CLIENT_SECRET`, `LINEAR_API_TOKEN` | none | The Linear app's credentials, or a fixed access token |
@@ -298,8 +333,8 @@ also needs a restart.
 
 | Setting | Type | Default | What it does |
 | --- | --- | --- | --- |
-| `control_plane` | HTTP or HTTPS URL | none, required | The control plane's address. See [which hosts work](runners.md#the-address-of-the-control-plane) |
-| `token_file` | path | `state/runner.token` | A file that holds this runner's token |
+| `control_plane` | HTTP or HTTPS URL | `http://127.0.0.1:7331` | The control plane's address. See [which hosts work](runners.md#the-address-of-the-control-plane) |
+| `token_file` | path | `state/runner.token` | A file that holds this runner's token. `tsune init` writes the token there. Outside `state/`, git shows the file unless a `.gitignore` hides it |
 | `data_directory` | path | `state/runner` | The workspaces and activity, which the runner removes after each run. Each local runner needs a directory of its own, and refuses to start on one that another runner uses |
 | `slots` | integer, more than zero | `1` | How many runs at once |
 | `labels` | list of labels | none | The labels that this runner advertises, such as `macos` or `gpu`. See [Targeting hosts with labels](runners.md#target-hosts-with-labels) |
@@ -317,6 +352,9 @@ also needs a restart.
 | `kubernetes.*` | block | none | Make this a Kubernetes runner. See [Kubernetes settings](#kubernetes-settings) |
 
 A runner can have `docker` or `kubernetes`, not both.
+
+A runner with no `credentials`, no `env` and no `login` starts, and warns that its agents have no way to
+sign in. Tsune uses no key that you only exported.
 
 ### Docker settings
 
@@ -427,6 +465,34 @@ machine. The control plane refuses to start without the secret.
 The control plane refuses `github-id` with a header that holds a login, such as
 `X-Forwarded-User`. A person can rename their login to another member's user ID.
 [Sign people in at the proxy](remote-access.md#sign-people-in-at-the-proxy) describes the setup.
+
+### The account
+
+`github.handle` names the account that Tsune works as. The variable `TSUNE_GITHUB_HANDLE` wins over it, which
+helps a container that has no file yet. If no setting names one, `tsune start` asks GitHub
+for the login of the token in `GH_TOKEN` or `GITHUB_TOKEN`. `GH_TOKEN` wins when both are
+set. `tsune reload` keeps that login until `github.handle` names another account.
+
+Each start prints the account and what names it:
+
+```text
+tsune: works on GitHub as octo, the account of the token in GH_TOKEN
+tsune: works on GitHub as tsune-bot, the account that github.handle names
+```
+
+Tsune does not compare the account with the login of the token. Check this line, because commits and comments
+get the name of the account.
+
+`tsune start` stops when it cannot know the account:
+
+- No variable holds a token. Tsune does not use the login that the GitHub CLI stored, so pass the token
+  with `GH_TOKEN=$(gh auth token) tsune start`. A blank `GH_TOKEN` also counts as no token, because the GitHub
+  CLI then does not read `GITHUB_TOKEN`.
+- GitHub refuses the token, or does not answer.
+- `github.handle` or `TSUNE_GITHUB_HANDLE` is not a login, such as a name with a space. `tsune reload` refuses
+  it too.
+- `github.app` is set. The app is another account than the token, so set `github.handle` or
+  `TSUNE_GITHUB_HANDLE`.
 
 ### Projects
 

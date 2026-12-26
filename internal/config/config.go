@@ -116,7 +116,17 @@ type GitHub struct {
 	// Steward for those pipelines.
 	StewardRetries *int     `yaml:"steward_retries"`
 	ReviewBots     []string `yaml:"review_bots"`
+	handleFrom     string
 }
+
+// WithLogin names the account by the login of the token in variable, when no setting names it.
+func (c Config) WithLogin(login, variable string) (Config, error) {
+	c.GitHub.Handle, c.GitHub.handleFrom = login, variable
+	return c, checkOwnReviewBots(c.GitHub)
+}
+
+// HandleFrom names what gave the handle: GitHubHandleSetting, GitHubHandleEnv or the variable with the token.
+func (g GitHub) HandleFrom() string { return g.handleFrom }
 
 func (g GitHub) StewardRetryLimit() int {
 	if g.StewardRetries == nil {
@@ -288,17 +298,30 @@ type Config struct {
 	Forges       []Forge                            `yaml:"forges"`
 	Projects     map[string]factory.ProjectSettings `yaml:"projects"`
 	path         string
+	optional     bool
 }
 
 func (c Config) Path() string { return c.path }
 
-func LoadConfig(path string) (Config, error) {
+func LoadConfig(path string) (Config, error) { return load(path, false) }
+
+// LoadOptional gives the defaults when the file does not exist.
+func LoadOptional(path string) (Config, error) { return load(path, true) }
+
+// LoadAgain reads the file as it is now, by the rule that c was read by.
+func (c Config) LoadAgain() (Config, error) { return load(c.path, c.optional) }
+
+func load(path string, optional bool) (Config, error) {
 	absPath, err := filepath.Abs(path)
 	if err != nil {
 		return Config{}, fmt.Errorf("resolve Tsune config: %w", err)
 	}
-	tsuneConfig := Config{path: absPath}
-	if err := strictyaml.DecodeFile(absPath, &tsuneConfig); err != nil {
+	tsuneConfig := Config{path: absPath, optional: optional}
+	decode := strictyaml.DecodeFile
+	if optional {
+		decode = strictyaml.DecodeOptionalFile
+	}
+	if err := decode(absPath, &tsuneConfig); err != nil {
 		return Config{}, err
 	}
 	tsuneConfig.Server.configDir = filepath.Dir(absPath)
@@ -309,6 +332,11 @@ func LoadConfig(path string) (Config, error) {
 	tsuneConfig.Auth, err = applyAuthDefaults(tsuneConfig.Auth, os.Getenv)
 	if err != nil {
 		return Config{}, err
+	}
+	if handle := strings.TrimSpace(os.Getenv(GitHubHandleEnv)); handle != "" {
+		tsuneConfig.GitHub.Handle, tsuneConfig.GitHub.handleFrom = handle, GitHubHandleEnv
+	} else if tsuneConfig.GitHub.Handle != "" {
+		tsuneConfig.GitHub.handleFrom = GitHubHandleSetting
 	}
 	if err := applyGitHubDefaults(tsuneConfig.GitHub, tsuneConfig.Server.configDir); err != nil {
 		return Config{}, err
@@ -519,10 +547,7 @@ func applyGitHubIssuesDefaults(ghIssues GitHubIssues, github GitHub, getenv func
 	}
 
 	if getenv != nil {
-		ghIssues.Token = strings.TrimSpace(getenv(forge.GitHubTokenEnv))
-		if ghIssues.Token == "" {
-			ghIssues.Token = strings.TrimSpace(getenv("GITHUB_TOKEN"))
-		}
+		ghIssues.Token = forge.GitHubToken(getenv)
 	}
 	return ghIssues, nil
 }
@@ -601,15 +626,25 @@ func applyNotifyDefaults(notify Notify, getenv func(string) string) (Notify, err
 }
 
 func applyGitHubDefaults(github GitHub, base string) error {
+	if github.Handle != "" && !forge.ValidLogin(github.Handle) {
+		return fmt.Errorf("%s is %q, which is not a login. Commits would get this name, so set it to the login of the account", github.handleFrom, github.Handle)
+	}
 	if github.StewardRetries != nil {
 		if *github.StewardRetries < 0 || *github.StewardRetries > factory.MaxRetries {
 			return fmt.Errorf("github.steward_retries must be between 0 and %d", factory.MaxRetries)
 		}
 	}
+	if err := checkOwnReviewBots(github); err != nil {
+		return err
+	}
+	return applyAppDefaults(github.App, base)
+}
+
+func checkOwnReviewBots(github GitHub) error {
 	if err := checkReviewBots(github.ReviewBots, github.Handle); err != nil {
 		return fmt.Errorf("github.review_bots: %w", err)
 	}
-	return applyAppDefaults(github.App, base)
+	return nil
 }
 
 func applyAppDefaults(app *GitHubApp, base string) error {

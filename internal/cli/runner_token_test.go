@@ -29,7 +29,7 @@ func mustRunInFolder(t *testing.T, args ...string) {
 }
 
 func TestInitSaysWhatToDoWithAnEmptyRunnerToken(t *testing.T) {
-	path := filepath.Join(inTempDirectory(t), "state", "runner.token")
+	path := filepath.Join(newMachine(t), "state", "runner.token")
 	mustRunInFolder(t, "init")
 	if err := os.Truncate(path, 0); err != nil {
 		t.Fatal(err)
@@ -52,7 +52,7 @@ func TestInitSaysWhatToDoWithAnEmptyRunnerToken(t *testing.T) {
 }
 
 func TestInitGivesANameThatNoTokenHad(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := newMachine(t)
 	mustRunInFolder(t, "init")
 	mustRunInFolder(t, "token", "create", "local-2", "--runner")
 	mustRunInFolder(t, "token", "revoke", "local-2")
@@ -62,18 +62,18 @@ func TestInitGivesANameThatNoTokenHad(t *testing.T) {
 	}
 
 	code, refusal := runInFolder(t, "init")
-	if code == 0 || !strings.Contains(refusal, "(umask 077; tsune token create local-3 --runner > state/runner.token)") || !strings.Contains(refusal, filepath.Base(directory)) {
-		t.Errorf("code = %d, stderr = %q, want the command with the free name local-3 and the folder", code, refusal)
+	if code == 0 || !strings.Contains(refusal, "(umask 077; tsune token create local-3 --runner > "+filepath.Join(directory, "state", "runner.token")+")") {
+		t.Errorf("code = %d, stderr = %q, want the command with the free name local-3 and the token file", code, refusal)
 	}
 }
 
 func inConfiguredFolder(t *testing.T) (configPath, runnerToken string) {
 	t.Helper()
-	inTempDirectory(t)
-	configPath = writeStartConfig(t)
-	directory := filepath.Dir(configPath)
-	t.Chdir(directory)
-	return configPath, filepath.Join(directory, "state", "runner.token")
+	directory := newMachine(t)
+	if err := os.Rename(filepath.Dir(writeStartConfig(t)), directory); err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(directory, "config.yaml"), filepath.Join(directory, "state", "runner.token")
 }
 
 func TestInitKeepsATokenNamedLocalThatIsNotARunnerToken(t *testing.T) {
@@ -81,7 +81,7 @@ func TestInitKeepsATokenNamedLocalThatIsNotARunnerToken(t *testing.T) {
 	theirs := makeToken(t, configPath, "local", "a token that only reads")
 
 	code, refusal := runInFolder(t, "init")
-	if code == 0 || !strings.Contains(refusal, "is not a runner token") || !strings.Contains(refusal, "(umask 077; tsune token create local-2 --runner > state/runner.token)") {
+	if code == 0 || !strings.Contains(refusal, "is not a runner token") || !strings.Contains(refusal, "(umask 077; tsune token create local-2 --runner > "+path+")") {
 		t.Errorf("code = %d, stderr = %q, want the reason and the command with a free name", code, refusal)
 	}
 	if !tokenWorks(t, configPath, theirs) {
@@ -127,15 +127,20 @@ func TestInitKeepsATokenNamedLocalThatAnotherProgramMakesMeanwhile(t *testing.T)
 	}
 }
 
+func setLockWait(t *testing.T) {
+	t.Helper()
+	wait := stateLockWait
+	stateLockWait = 100 * time.Millisecond
+	t.Cleanup(func() { stateLockWait = wait })
+}
+
 func TestInitStopsWhileAnotherProgramHoldsTheLock(t *testing.T) {
 	configPath, path := inConfiguredFolder(t)
 	mustRunInFolder(t, "init")
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	wait := stateLockWait
-	stateLockWait = 100 * time.Millisecond
-	t.Cleanup(func() { stateLockWait = wait })
+	setLockWait(t)
 	before := storedTokens(t, configPath)
 	unlock := lockFile(t, filepath.Dir(path), syscall.LOCK_EX)
 	defer unlock()

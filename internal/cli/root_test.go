@@ -17,16 +17,8 @@ import (
 	"github.com/LeonBerner/tsune/internal/runnerconfig"
 )
 
-func inTempDirectory(t *testing.T) string {
-	t.Helper()
-	t.Setenv("HOME", t.TempDir())
-	directory := t.TempDir()
-	t.Chdir(directory)
-	return directory
-}
-
 func TestInitInstallsDefaultConfiguration(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 
@@ -46,6 +38,9 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 	want, err := tsuneexamples.Files.ReadFile("config.yaml")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if strings.Contains(stdout.String(), "github.handle") {
+		t.Fatalf("init asks for an account, and the default is the login of the token:\n%s", stdout.String())
 	}
 	path := filepath.Join(directory, "config.yaml")
 	got, err := os.ReadFile(path)
@@ -85,7 +80,7 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 	}
 	for _, wantText := range []string{
 		"created config.yaml",
-		"Set github.handle and repositories in config.yaml",
+		"Set github.repositories in config.yaml",
 		`tsune token create "$USER"`,
 		"GH_TOKEN=$(gh auth token) tsune start",
 		"GH_TOKEN=$(gh auth token) tsune runner start",
@@ -97,7 +92,7 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 }
 
 func TestInitWithSandboxTurnsOnTheRunnersSandbox(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 	var stdout, stderr bytes.Buffer
 	if exitCode := Execute(t.Context(), []string{"init", "--sandbox"}, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {
 		t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
@@ -114,7 +109,7 @@ func TestInitWithSandboxTurnsOnTheRunnersSandbox(t *testing.T) {
 func TestInitWithListenAndPublicURLConfiguresTheServerOnce(t *testing.T) {
 	for _, listen := range []string{"0.0.0.0:7331", "[::]:7331"} {
 		t.Run(listen, func(t *testing.T) {
-			directory := inTempDirectory(t)
+			directory := personFolder(t)
 			t.Setenv(config.ListenEnv, "")
 			args := []string{"init", "--listen", listen, "--public-url", "http://localhost:7331"}
 			var stdout, stderr bytes.Buffer
@@ -146,7 +141,7 @@ func TestInitWithListenAndPublicURLConfiguresTheServerOnce(t *testing.T) {
 
 func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 	t.Run("all flags produce ready-to-run files and copy-paste next steps", func(t *testing.T) {
-		directory := inTempDirectory(t)
+		directory := personFolder(t)
 		var stdout, stderr bytes.Buffer
 
 		exitCode := Execute(t.Context(), []string{"init", "--repo", "owner/name", "--handle", "bot", "--login"}, strings.NewReader(""), &stdout, &stderr, "test")
@@ -192,7 +187,7 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 	})
 
 	t.Run("repeatable repo deduplicates case-insensitively and preserves order", func(t *testing.T) {
-		directory := inTempDirectory(t)
+		directory := personFolder(t)
 		var stdout, stderr bytes.Buffer
 
 		exitCode := Execute(t.Context(), []string{"init", "--repo", "owner/one", "--repo", "owner/two", "--repo", "OWNER/ONE"}, strings.NewReader(""), &stdout, &stderr, "test")
@@ -206,13 +201,10 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 		if !slices.Equal(cfg.GitHub.Repositories, []string{"owner/one", "owner/two"}) {
 			t.Fatalf("repositories = %v, want [owner/one owner/two]", cfg.GitHub.Repositories)
 		}
-		if !strings.Contains(stdout.String(), "Set github.handle in config.yaml") {
-			t.Fatalf("stdout = %q", stdout.String())
-		}
 	})
 
 	t.Run("repo URLs are stored as owner/name", func(t *testing.T) {
-		directory := inTempDirectory(t)
+		directory := personFolder(t)
 		var stdout, stderr bytes.Buffer
 
 		exitCode := Execute(t.Context(), []string{"init", "--repo", "https://github.com/owner/one.git", "--repo", "github.com/owner/two"}, strings.NewReader(""), &stdout, &stderr, "test")
@@ -225,23 +217,6 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 		}
 		if !slices.Equal(cfg.GitHub.Repositories, []string{"owner/one", "owner/two"}) {
 			t.Fatalf("repositories = %v, want [owner/one owner/two]", cfg.GitHub.Repositories)
-		}
-	})
-
-	t.Run("named directory", func(t *testing.T) {
-		working := inTempDirectory(t)
-		var stdout, stderr bytes.Buffer
-
-		exitCode := Execute(t.Context(), []string{"init", "deploy/tsune", "--repo", "owner/name", "--handle", "bot", "--login"}, strings.NewReader(""), &stdout, &stderr, "test")
-		if exitCode != 0 {
-			t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
-		}
-		if !strings.Contains(stdout.String(), "1. Enter the configuration directory:\n       cd deploy/tsune\n") {
-			t.Fatalf("stdout missing cd step:\n%s", stdout.String())
-		}
-		assertStarterFactoryAndTokenWork(t, filepath.Join(working, "deploy", "tsune"))
-		if _, err := os.Stat(filepath.Join(working, "config.yaml")); err == nil {
-			t.Fatal("init wrote to the current directory instead of the named one")
 		}
 	})
 
@@ -263,7 +238,7 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 			{name: "public URL on another scheme", args: []string{"init", "--public-url", "ftp://tsune.example.com"}, want: "invalid --public-url"},
 		} {
 			t.Run(test.name, func(t *testing.T) {
-				directory := inTempDirectory(t)
+				directory := personFolder(t)
 				var stderr bytes.Buffer
 				exitCode := Execute(t.Context(), test.args, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test")
 				if exitCode != 2 || !strings.Contains(stderr.String(), test.want) {
@@ -278,7 +253,7 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 }
 
 func TestInitKeepsExistingFilesAndRestoresMissingDefaults(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 	if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
 		t.Fatalf("first init exit code = %d", exitCode)
 	}
@@ -356,7 +331,7 @@ func assertStarterFactoryAndTokenWork(t *testing.T, directory string) {
 }
 
 func TestInitReplacesALostRunnerToken(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 	for range 2 {
 		if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
 			t.Fatalf("exit code = %d", exitCode)
@@ -419,7 +394,7 @@ func TestInitRejectsExistingNonFile(t *testing.T) {
 		}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			directory := inTempDirectory(t)
+			directory := personFolder(t)
 			test.setup(t, filepath.Join(directory, "config.yaml"))
 
 			var stdout bytes.Buffer
@@ -438,7 +413,7 @@ func TestInitRejectsExistingNonFile(t *testing.T) {
 func TestInitRejectsSymlinkedSetupDirectories(t *testing.T) {
 	for _, name := range []string{"state"} {
 		t.Run(name, func(t *testing.T) {
-			path := filepath.Join(inTempDirectory(t), name)
+			path := filepath.Join(personFolder(t), name)
 			external := t.TempDir()
 			if err := os.Symlink(external, path); err != nil {
 				t.Fatal(err)
@@ -462,7 +437,7 @@ func TestInitRejectsSymlinkedSetupDirectories(t *testing.T) {
 }
 
 func TestInitMakesAnExistingStateDirectoryPrivate(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 	state := filepath.Join(directory, "state")
 	if err := os.Mkdir(state, 0o755); err != nil {
 		t.Fatal(err)
@@ -483,15 +458,6 @@ func TestInitMakesAnExistingStateDirectoryPrivate(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "made state/ closed to other users, who can only pass through it") {
 		t.Fatalf("stdout = %q, want it to say who can still use the state directory", stdout.String())
-	}
-}
-
-func TestCommandsExplainAMissingConfiguration(t *testing.T) {
-	inTempDirectory(t)
-	var stderr bytes.Buffer
-	exitCode := Execute(t.Context(), []string{"token", "create", "someone"}, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test")
-	if exitCode == 0 || !strings.Contains(stderr.String(), "no config.yaml in") || !strings.Contains(stderr.String(), "tsune init") {
-		t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
 	}
 }
 

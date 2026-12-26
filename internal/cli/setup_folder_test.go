@@ -124,16 +124,18 @@ func TestSetupWithAnEmptyDirDoesNotReadTheConfiguredFolder(t *testing.T) {
 	}
 }
 
-func TestSetupWithDirNeedsNoConfigExceptToCheck(t *testing.T) {
-	directory := inTempDirectory(t)
+func TestSetupWithDirNeedsNoConfig(t *testing.T) {
+	directory := standInFolder(t)
 	writeConfigFile(t, directory, "ours/prompts/rules.md", "Our rules.\n")
 	requireSetup(t, "show", "--dir", "ours")
 	requireSetup(t, "diff", "--dir", "ours")
+	if got := requireSetup(t, "check", "--dir", "ours"); !strings.HasPrefix(got, allLoaded) {
+		t.Errorf("setup check prints %q, want the counts of a factory that loads against the defaults", got)
+	}
 	requireSetup(t, "eject", "agents/review.md", "--dir", "ours")
-	requireRefusal(t, 2, []string{"check", "--dir", "ours"}, "no config.yaml")
 	writeConfigFile(t, directory, "ours/agents/review.md", brokenAgent)
-	for _, command := range []string{"show", "diff"} {
-		if exitCode, stdout, stderr := setup(t, command, "--dir", "ours"); exitCode != 1 || stdout == "" || !strings.Contains(stderr, "agents/review.md: must start with ---") {
+	for command, printsFiles := range map[string]bool{"show": true, "diff": true, "check": false} {
+		if exitCode, stdout, stderr := setup(t, command, "--dir", "ours"); exitCode != 1 || (stdout != "") != printsFiles || !strings.Contains(stderr, "agents/review.md: must start with ---") {
 			t.Errorf("setup %s exits %d, stdout = %q, stderr = %q; want the problem and the files", command, exitCode, stdout, stderr)
 		}
 	}
@@ -163,7 +165,7 @@ func TestSetupExitsWith1WhenTheFolderIsAFile(t *testing.T) {
 }
 
 func TestSetupWithDirRefusesAConfigThatIsWrongOrNamedAndMissing(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := standInFolder(t)
 	writeConfigFile(t, directory, "ours/prompts/rules.md", "Our rules.\n")
 	writeConfigFile(t, directory, "wrong.yaml", "colour: red\n")
 	for _, args := range [][]string{{"show"}, {"diff"}, {"check"}, {"eject", "agents/review.md"}} {
@@ -177,7 +179,7 @@ func TestSetupWithDirRefusesAConfigThatIsWrongOrNamedAndMissing(t *testing.T) {
 }
 
 func TestSetupWithDirAndNoConfigHasNoProblemWithARepository(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := standInFolder(t)
 	writeConfigFile(t, directory, "ours/automations/daily.md", "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/app\npipeline: default\n---\nLook.\n")
 	requireSetup(t, "show", "--dir", "ours")
 }

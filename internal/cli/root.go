@@ -50,8 +50,14 @@ func newRootCommand(options *commandOptions) *cobra.Command {
 		Short:         "Assign work to coding agents and track every run",
 		SilenceErrors: true,
 		SilenceUsage:  true,
+		PersistentPreRunE: func(command *cobra.Command, _ []string) error {
+			if !command.Flags().Changed("config") {
+				return nil
+			}
+			return checkConfigFlag(command, options.configPath)
+		},
 	}
-	root.PersistentFlags().StringVar(&options.configPath, "config", "", "configuration file (default config.yaml or runner.yaml in the current directory)")
+	root.PersistentFlags().StringVar(&options.configPath, "config", "", "settings file, whose directory then takes the place of ~/.tsune (default ~/.tsune/config.yaml, or ~/.tsune/runner.yaml for a runner)")
 	root.AddCommand(newInitCommand(options))
 	root.AddCommand(newSetupCommand(options))
 	root.AddCommand(newStartCommand(options))

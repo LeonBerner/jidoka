@@ -110,7 +110,7 @@ func NewLocal(runnerConfig Settings, log io.Writer) (*Local, error) {
 		probe.Env = []string{}
 		probe.SysProcAttr = &syscall.SysProcAttr{Credential: user}
 		if err := probe.Run(); err != nil {
-			return nil, fmt.Errorf("step_users: %s cannot reach %s (%w); let it pass through every directory above it", runnerConfig.StepUsers[index], work, err)
+			return nil, fmt.Errorf("step_users: %s cannot reach %s (%w); set data_directory in runner.yaml to a folder that each step user can pass through, such as /var/lib/tsune-runner", runnerConfig.StepUsers[index], work, err)
 		}
 		confine, err := local.newSandbox(user)
 		if err != nil {

@@ -23,8 +23,8 @@ each loads with `tsune eval start --dry-run`, which reaches no control plane.
 A variant is the whole factory, so each eval starts with --folder-only. Without it, tsune would lay
 the variant over its built-in files, and the skills that a variant leaves out would come back.
 
-tsune finds the control plane as it always does: $TSUNE_URL and $TSUNE_TOKEN, or config.yaml
-in the current directory.
+tsune finds the control plane as it always does: $TSUNE_URL and $TSUNE_TOKEN, or the state
+folder in ~/.tsune.
 """
 
 import argparse

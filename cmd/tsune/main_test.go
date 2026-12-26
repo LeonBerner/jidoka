@@ -36,7 +36,7 @@ func TestNoOtherProcessReadsARunnersEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	command := exec.Command(binary, "runner", "start", "--config", filepath.Join(directory, "runner.yaml"))
-	command.Env = append(os.Environ(), "HIDDEN_KEY=hidden-value", "GH_TOKEN=hidden-token", "GH_CONFIG_DIR="+directory, "GODEBUG=http2debug=0")
+	command.Env = append(os.Environ(), "HOME="+t.TempDir(), "HIDDEN_KEY=hidden-value", "GH_TOKEN=hidden-token", "GH_CONFIG_DIR="+directory, "GODEBUG=http2debug=0")
 	stderr, err := command.StderrPipe()
 	if err != nil {
 		t.Fatal(err)

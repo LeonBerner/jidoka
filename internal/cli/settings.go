@@ -6,44 +6,123 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 
 	"github.com/LeonBerner/tsune/internal/agentrunner"
 	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/runnerconfig"
+	"github.com/LeonBerner/tsune/internal/strictyaml"
+	"github.com/spf13/cobra"
 )
 
+const (
+	configFile = "config.yaml"
+	runnerFile = "runner.yaml"
+)
+
+var plainInShell = regexp.MustCompile(`^[\w@%+=:,./-]+$`)
+
 func loadConfig(options *commandOptions) (config.Config, error) {
-	path, err := settingsPath(options, "config.yaml")
+	path, err := settingsPath(options.configPath, configFile)
 	if err != nil {
 		return config.Config{}, err
+	}
+	if options.configPath == "" {
+		return config.LoadOptional(path)
 	}
 	return config.LoadConfig(path)
 }
 
 func loadRunnerConfig(options *commandOptions) (agentrunner.Settings, error) {
-	path, err := settingsPath(options, "runner.yaml")
+	path, err := settingsPath(options.configPath, runnerFile)
 	if err != nil {
 		return agentrunner.Settings{}, err
+	}
+	if options.configPath == "" {
+		return runnerconfig.LoadOptional(path)
 	}
 	return runnerconfig.Load(path)
 }
 
-func settingsPath(options *commandOptions, name string) (string, error) {
-	if options.configPath != "" {
-		return options.configPath, nil
+func settingsPath(configPath, name string) (string, error) {
+	if configPath != "" {
+		return filepath.Abs(configPath)
 	}
-	path, err := filepath.Abs(name)
+	folder, err := defaultFolder()
 	if err != nil {
-		return "", fmt.Errorf("resolve %s: %w", name, err)
+		return "", fmt.Errorf("%w, or name a settings file with --config", err)
 	}
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return "", noSettingsError{name: name, directory: filepath.Dir(path)}
-	}
-	return path, nil
+	return filepath.Join(folder, name), nil
 }
 
-type noSettingsError struct{ name, directory string }
+func defaultFolder() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil || !filepath.IsAbs(home) {
+		return "", fmt.Errorf("HOME is %q, so Tsune cannot find its folder ~/.tsune; set HOME to an absolute path", home)
+	}
+	folder := filepath.Join(home, ".tsune")
+	if link := strictyaml.BrokenLink(folder); link != nil {
+		return "", fmt.Errorf("%w; correct the link", link)
+	}
+	return folder, nil
+}
 
-func (e noSettingsError) Error() string {
-	return fmt.Sprintf("no %s in %s. Run Tsune from the directory that holds its configuration, create one there with tsune init, or pass --config", e.name, e.directory)
+func makeDefaultFolder() (made bool, err error) {
+	folder, err := defaultFolder()
+	if err != nil {
+		return false, err
+	}
+	err = os.Mkdir(folder, 0o700)
+	made = err == nil
+	if errors.Is(err, fs.ErrExist) {
+		// The folder of a person can be a link, such as one to their dotfiles.
+		var info fs.FileInfo
+		if info, err = os.Stat(folder); err == nil && !info.IsDir() {
+			err = fmt.Errorf("%s is not a folder", folder)
+		}
+	}
+	if err != nil {
+		return false, fmt.Errorf("make the folder of Tsune: %w", err)
+	}
+	return made, nil
+}
+
+func checkConfigFlag(command *cobra.Command, path string) error {
+	if path == "" {
+		return errors.New("--config is empty; name a settings file, or leave out --config to use ~/.tsune")
+	}
+	if info, err := os.Stat(path); err != nil || !info.IsDir() {
+		return nil
+	}
+	name := configFile
+	switch words := strings.Fields(command.CommandPath()); words[1] {
+	case "init":
+		return initTakesFolder(path)
+	case "runner", "kubernetes":
+		name = runnerFile
+	}
+	return fmt.Errorf("--config takes a file, and %s is a folder; use%s", path, configFlag(filepath.Join(path, name)))
+}
+
+func configFlag(configPath string) string {
+	if configPath == "" {
+		return ""
+	}
+	return " --config " + shellWord(configPath)
+}
+
+// configFlagFor is empty for the file that a command reads without --config.
+func configFlagFor(settings string) string {
+	if usual, err := settingsPath("", configFile); err == nil && settings == usual {
+		return ""
+	}
+	return configFlag(settings)
+}
+
+func shellWord(text string) string {
+	if plainInShell.MatchString(text) {
+		return text
+	}
+	return "'" + strings.ReplaceAll(text, "'", `'\''`) + "'"
 }

@@ -29,18 +29,17 @@ curl -fsSL https://raw.githubusercontent.com/LeonBerner/tsune/main/install.sh | 
 
 ## Run your first job
 
-1. Give the GitHub CLI the `workflow` scope, make a directory for Tsune's configuration, and run
-   `tsune init` in it. Replace `owner/name` with a repository that you control.
+1. Give the GitHub CLI the `workflow` scope, and run `tsune init`. It writes Tsune's configuration
+   to `~/.tsune`. Replace `owner/name` with a repository that you control.
 
    ```sh
    gh auth refresh -s workflow
-   mkdir my-tsune && cd my-tsune
-   git init
    tsune init --repo owner/name --handle "$(gh api user --jq .login)" --login
    ```
 
    `tsune init` writes the files in [What `tsune init` writes](#what-tsune-init-writes).
-2. Commit the files. Run every later command from this directory, or pass `--config`.
+2. If you want a history of the files, run `git init` in `~/.tsune`, and commit them. Each later
+   command finds `~/.tsune` by itself, whatever directory you are in.
 3. Create an operator token and print it. You use it to sign in to the web app, and as `$TOKEN`
    in the shell.
 
@@ -86,7 +85,7 @@ curl -sS -X POST http://127.0.0.1:7331/api/tsune.v1.JobService/CreateJob \
 
 ## What `tsune init` writes
 
-`tsune init` writes these files, and you commit all of them:
+`tsune init` writes these files to `~/.tsune`, or to the directory that you name:
 
 ```text
 .gitignore           the rule that hides state/
@@ -101,13 +100,14 @@ says.
 
 It also creates `state/`, which holds the database and a token for the local runner. Git does not see
 what is in it, because `tsune init` adds `/state/` to `.gitignore`, and `state/` has a `.gitignore` of
-its own. Tsune runs from the directory that holds its configuration, so keep that directory in git.
+its own. If you named a directory, pass its `config.yaml` or `runner.yaml` to each command with
+`--config`.
 
 | Flag | What it does |
 | --- | --- |
 | `--login` | Sets `credentials: []` and `login: true` in `runner.yaml`, so that steps reuse the CLI logins in your real home directory. See [Login mode](credentials.md#login-mode) |
 | `--sandbox` | Sets `sandbox.enabled: true` in `runner.yaml`. Each step then runs in Seatbelt on macOS or bubblewrap on Linux, and can write only its own run. See [Sandbox](sandbox.md) |
-| No flags | Writes starter templates, where you set `github.handle`, `github.repositories` and `credentials` by hand. See [Credentials](credentials.md) |
+| No flags | Writes starter templates, where you set `github.repositories` and `credentials` by hand. See [Credentials](credentials.md) |
 
 - **Logins in the sandbox.** With `--login` and the sandbox, steps get a private home that holds a
   copy of your Codex and Pi logins. Claude Code then needs `CLAUDE_CODE_OAUTH_TOKEN`, from

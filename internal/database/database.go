@@ -34,6 +34,7 @@ type DB struct {
 	sql      *sql.DB
 	engine   Engine
 	postgres *pgx.ConnConfig
+	made     bool
 }
 
 func Open(path string) (*DB, error) {
@@ -47,7 +48,8 @@ func openSQLite(path string) (*DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	if err := restrictSQLiteFiles(path); err != nil {
+	made, err := restrictSQLiteFiles(path)
+	if err != nil {
 		return nil, err
 	}
 	// The pragmas go in the DSN, since SQLite ignores foreign_keys inside a
@@ -68,28 +70,35 @@ func openSQLite(path string) (*DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("migrate sqlite database: %w", err)
 	}
-	return &DB{sql: db, engine: SQLite}, nil
+	return &DB{sql: db, engine: SQLite, made: made}, nil
 }
 
 // SQLite gives a -wal or -shm file the mode of the database, so the database is
 // made before SQLite opens it.
-func restrictSQLiteFiles(path string) error {
+func restrictSQLiteFiles(path string) (made bool, err error) {
 	file, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE, 0o600)
 	if err != nil {
-		return err
+		return false, err
 	}
+	info, err := file.Stat()
 	file.Close()
+	if err != nil {
+		return false, err
+	}
 	for _, name := range []string{path, path + "-wal", path + "-shm"} {
 		if err := os.Chmod(name, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
+			return false, err
 		}
 	}
-	return nil
+	return info.Size() == 0, nil
 }
 
 func (d *DB) Close() error { return d.sql.Close() }
 
 func (d *DB) Engine() Engine { return d.engine }
+
+// Made reports whether Open made this database. It is false for each PostgreSQL database, which a person makes.
+func (d *DB) Made() bool { return d.made }
 
 // A statement must use the placeholders of d's engine.
 func (d *DB) Pool() *sql.DB { return d.sql }

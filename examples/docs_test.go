@@ -46,6 +46,9 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 				if folder := cfg.Server.FactoryFolder(); folder.NamedBy != "" {
 					t.Fatalf("the config names the factory folder with %s, so a person cannot remove the folder", folder.NamedBy)
 				}
+				if cfg.GitHub.Handle != "" {
+					t.Fatalf("the config names the account %s, so a person who changes nothing commits as somebody else", cfg.GitHub.Handle)
+				}
 				if len(cfg.Projects) != 0 {
 					t.Fatalf("projects = %+v, want none, so every project is in observe mode", cfg.Projects)
 				}

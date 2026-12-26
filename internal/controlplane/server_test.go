@@ -31,6 +31,8 @@ func TestHealthzIsOpenAndSaysOnlyThatTheServerAnswers(t *testing.T) {
 }
 
 func TestNewRejectsMissingHandleAndUnknownDefaultPipeline(t *testing.T) {
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("GITHUB_TOKEN", "")
 	loaded := planetest.Steps(runnerv1.Step{Name: "work", Run: "true"})
 	refusesToStart(t, controlplane.Stores{}, loaded, "handle", func(settings *config.Config) { settings.GitHub.Handle = "" })
 	refusesToStart(t, controlplane.Stores{}, loaded, "default_pipeline", startsWith("ghost"))

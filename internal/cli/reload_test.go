@@ -53,7 +53,7 @@ func (n *listenNotifier) String() string {
 
 func TestReloadCLIGoodBadAndRestartRequired(t *testing.T) {
 	fakegh.Install(t, "tsune-bot")
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 
 	writeConfigFile(t, directory, "factory/agents/implement.md", "---\nharness: claude\n---\nImplement v1.\n")
 	writeConfigFile(t, directory, "factory/pipelines/default.yaml", "description: Default.\nsteps:\n  - name: work\n    agent: implement\n")

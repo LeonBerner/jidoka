@@ -186,7 +186,7 @@ func TestOnlyStepUsersMakeARunnerOpenItsStateFolderToPassThrough(t *testing.T) {
 }
 
 func TestACloneOfTheConfigurationHidesATokenBeforeTheFirstCommand(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 	if code, output := runUntilListening(t, "init"); code != 0 {
 		t.Fatalf("init exits with %d:\n%s", code, output)
 	}
@@ -216,7 +216,7 @@ func TestInitHidesTheStateFolderInTheGitignoreOfTheConfigurationOnce(t *testing.
 		"a rule for one file": {"state/jobs.db\n", "state/jobs.db\n/state/\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			directory := inTempDirectory(t)
+			directory := personFolder(t)
 			if test.before != "" {
 				writeConfigFile(t, directory, ".gitignore", test.before)
 			}

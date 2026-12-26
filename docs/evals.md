@@ -71,8 +71,8 @@ variants of a factory, starts an eval of each over the same jobs, and compares t
      j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d j_51d2a8e09c3b7f41
    ```
 
-   It reaches the control plane with `$TSUNE_URL` and `$TSUNE_TOKEN`. In the directory that holds
-   `config.yaml`, a control plane with SQLite needs neither. The factory directory must be on disk, and
+   It reaches the control plane with `$TSUNE_URL` and `$TSUNE_TOKEN`. For a control plane
+   with SQLite that runs from `~/.tsune`, it needs neither. The factory directory must be on disk, and
    must hold every file of the factory. If yours holds only your changes, use `examples/factory` with
    `--skills skills`.
 3. Read the comparison of the variants.

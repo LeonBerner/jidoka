@@ -84,13 +84,11 @@ CLI, signed in with `gh auth login`, and a supported coding agent CLI on your `P
 The agents run with your own logins. To keep them away from your home folder, run Tsune in one
 container instead, as [Docker](docs/docker.md) says.
 
-1. Make a directory for Tsune's configuration, and run `tsune init` in it. Replace `owner/name`
-   with a repository that you control.
+1. Run `tsune init`. It writes Tsune's configuration to `~/.tsune`. Replace `owner/name` with a
+   repository that you control.
 
    ```sh
    gh auth refresh -s workflow
-   mkdir my-tsune && cd my-tsune
-   git init
    tsune init --repo owner/name --handle "$(gh api user --jq .login)" --login
    ```
 
@@ -101,7 +99,7 @@ container instead, as [Docker](docs/docker.md) says.
    GH_TOKEN=$(gh auth token) tsune start
    ```
 
-3. Start the local runner in another terminal, in the same directory.
+3. Start the local runner in another terminal.
 
    ```sh
    GH_TOKEN=$(gh auth token) tsune runner start

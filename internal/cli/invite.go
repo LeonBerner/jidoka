@@ -31,7 +31,7 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			db, err := openDatabaseOf(cfg)
+			db, err := openDatabaseOf(cfg, options.stderr)
 			if err != nil {
 				return err
 			}
@@ -47,7 +47,7 @@ func newInviteCommand(options *commandOptions) *cobra.Command {
 			}
 			inv, secret, err := store.CreateInvite(command.Context(), strings.TrimSpace(role), account, email, "cli")
 			if errors.Is(err, identity.ErrInviteConflict) {
-				return errors.New("a user matching that target already exists; update or re-enable them with tsune user")
+				return fmt.Errorf("a user matching that target already exists; update or re-enable them with tsune user%s", configFlag(options.configPath))
 			}
 			if err != nil {
 				return err

@@ -153,13 +153,15 @@ This works only on Linux, with a runner that runs as root.
 a step user runs.
 
 1. Create one OS user without privileges for each slot.
-2. Let each user pass through every directory above `data_directory`. Otherwise the runner refuses
-   to start.
+2. In `runner.yaml`, set `data_directory` to a directory that each user can pass through, such as
+   `/var/lib/tsune-runner`. The default is in `~/.tsune`, which only its owner can pass through. If a
+   user cannot reach the directory, the runner refuses to start.
 3. Make `token_file` readable only by the runner's user.
 4. Name the users in `runner.yaml`, one for each slot:
 
    ```yaml
    slots: 2
+   data_directory: /var/lib/tsune-runner
    step_users: [tsune-step-1, tsune-step-2]
    ```
 
@@ -322,6 +324,7 @@ keeps none. When the runner starts, it refuses `step_users` in each of these cas
 - It names a user twice, or two users with the same UID.
 - A user does not exist, or is root.
 - The runner does not run as root.
+- A user cannot reach `data_directory`.
 
 A run takes a user that no other running run holds, and gives it back when it ends. The run's steps
 run as that user, with its primary group and no other groups. The git that the runner runs on the

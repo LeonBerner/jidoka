@@ -45,12 +45,6 @@ func TestEachCommandSaysWhatIsWrongInItsFileOfSettings(t *testing.T) {
 		}
 		missing := filepath.Join(t.TempDir(), kind.file)
 		refuses(t, append(kind.command, "--config", missing), `read config "`+missing+`": open `+missing+": no such file or directory")
-		inTempDirectory(t)
-		directory, err := os.Getwd()
-		if err != nil {
-			t.Fatal(err)
-		}
-		refuses(t, kind.command, "no "+kind.file+" in "+directory+". Run Tsune from the directory that holds its configuration, create one there with tsune init, or pass --config")
 	}
 }
 
@@ -242,7 +236,6 @@ var wrongRunners = []wrongFile{
 	{"control_plane: [", `parse config "FILE": yaml: line 1: did not find expected node content`, nil},
 	{"slots: 1\n---\nslots: 2\n", `parse config "FILE": only one YAML document is allowed`, nil},
 	{"name: worker\ntoken: secret\n", `parse config "FILE": unknown key name on line 1; unknown key token on line 2`, nil},
-	{"{}\n", "control_plane must be an http or https URL with no user name or password", nil},
 	{"control_plane: 10.0.0.5:7331\n", "control_plane must be an http or https URL with no user name or password", nil},
 	{"control_plane: ftp://10.0.0.5\n", "control_plane must be an http or https URL with no user name or password", nil},
 	{"control_plane: http://a:b@10.0.0.5\n", "control_plane must be an http or https URL with no user name or password", nil},
@@ -297,7 +290,8 @@ var wrongRunners = []wrongFile{
 	{aRunner + "docker: {image: img, harnesses: [unknown]}\n", `docker.harnesses: harness must be one of agy, claude, codex, pi or acp:<program>, not "unknown"`, nil},
 	{aRunner + "docker: {image: img, harnesses: [acp]}\n", `docker.harnesses: harness must be one of agy, claude, codex, pi or acp:<program>, not "acp"`, nil},
 	{aRunner + "docker: {image: img, harnesses: [\"acp:bin/opencode\"]}\n", `docker.harnesses: the program in "acp:bin/opencode" must be a plain name: letters, digits and . _ -, starting with a letter or digit`, nil},
-	{"slots: -1\n", "control_plane must be an http or https URL with no user name or password", nil},
+	{"slots: -1\n", "slots must be positive", nil},
+	{"control_plane: 10.0.0.5:7331\nslots: -1\n", "control_plane must be an http or https URL with no user name or password", nil},
 	{aRunner + "slots: -1\nenv: [BAD=NAME]\n", "slots must be positive", nil},
 	{aRunner + "env: [BAD=NAME]\ncredentials: [{name: A_KEY}]\n", `env: invalid environment variable name "BAD=NAME"`, nil},
 	{aRunner + "credentials: [{name: A_KEY}]\nlabels: [\"\"]\n", "credentials: A_KEY needs hosts, the hosts that may receive it, such as [api.anthropic.com]", nil},
