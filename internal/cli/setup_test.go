@@ -330,7 +330,7 @@ func TestSetupDiffOfOneFile(t *testing.T) {
 		},
 		{
 			"agents/review.md", "agents/review.md comes from the program.\n",
-			[]object{},
+			[]object{{"path": "agents/review.md", "origin": "program"}},
 		},
 	} {
 		if got := requireSetup(t, "diff", test.path); got != test.text {
