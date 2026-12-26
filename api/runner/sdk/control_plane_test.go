@@ -29,6 +29,7 @@ type fakeControlPlane struct {
 	refusingStreams bool
 	heartbeat       func(runID string) (bool, error)
 	complete        func(ctx context.Context, completion runnerv1.Completion) runnerv1.Ack
+	store           func(ctx context.Context, events runnerv1.Events) runnerv1.Ack
 }
 
 func newFakeControlPlane(queue ...string) *fakeControlPlane {
@@ -38,6 +39,7 @@ func newFakeControlPlane(queue ...string) *fakeControlPlane {
 	}
 	plane.heartbeat = func(string) (bool, error) { return false, nil }
 	plane.complete = func(_ context.Context, completion runnerv1.Completion) runnerv1.Ack { return plane.record(completion) }
+	plane.store = func(_ context.Context, events runnerv1.Events) runnerv1.Ack { return stored(events) }
 	return plane
 }
 
@@ -55,6 +57,14 @@ func (p *fakeControlPlane) record(completion runnerv1.Completion) runnerv1.Ack {
 	p.mu.Unlock()
 	p.done <- completion.RunID
 	return runnerv1.Ack{RunID: completion.RunID, Of: runnerv1.AckCompletion}
+}
+
+func stored(events runnerv1.Events) runnerv1.Ack {
+	var last runnerv1.RunEvent
+	if count := len(events.Events); count > 0 {
+		_ = json.Unmarshal(events.Events[count-1], &last)
+	}
+	return runnerv1.Ack{RunID: events.RunID, Of: runnerv1.AckEvents, Cursor: last.Sequence}
 }
 
 func (p *fakeControlPlane) completion(id string) runnerv1.Completion {
@@ -176,11 +186,8 @@ func (p *fakeControlPlane) answer(ctx context.Context, message runnerv1.RunnerMe
 		}
 		return &runnerv1.ControlMessage{Cancel: &runnerv1.Cancel{RunID: runID}}, nil
 	case message.Events != nil:
-		var last runnerv1.RunEvent
-		if events := message.Events.Events; len(events) > 0 {
-			_ = json.Unmarshal(events[len(events)-1], &last)
-		}
-		return &runnerv1.ControlMessage{Ack: &runnerv1.Ack{RunID: message.Events.RunID, Of: runnerv1.AckEvents, Cursor: last.Sequence}}, nil
+		ack := p.store(ctx, *message.Events)
+		return &runnerv1.ControlMessage{Ack: &ack}, nil
 	case message.Completion != nil:
 		ack := p.complete(ctx, *message.Completion)
 		return &runnerv1.ControlMessage{Ack: &ack}, nil
