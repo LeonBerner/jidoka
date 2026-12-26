@@ -43,14 +43,19 @@ func commandsOfTheMovePage(t *testing.T) string {
 	return strings.Join(commands, "\n")
 }
 
-func renameOfTheMovePage(t *testing.T) string {
+func blockOfTheMovePage(t *testing.T, command string) string {
 	t.Helper()
 	_, blocks := moveOfTheConfigurationFolder(t)
-	at := slices.IndexFunc(blocks, func(block string) bool { return strings.Contains(block, "mv .jidoka ") })
+	at := slices.IndexFunc(blocks, func(block string) bool { return strings.Contains(block, command) })
 	if at < 0 {
-		t.Fatal("the page has no command that renames the state folder")
+		t.Fatalf("the page has no block with %q", command)
 	}
 	return blocks[at]
+}
+
+func renameOfTheMovePage(t *testing.T) string {
+	t.Helper()
+	return blockOfTheMovePage(t, "mv .jidoka ")
 }
 
 func writeFiles(t *testing.T, folder string, files map[string]string) {
@@ -194,11 +199,7 @@ func TestTheRenameOfTheMovePageSaysThatItIsDone(t *testing.T) {
 }
 
 func TestTheMovePageKeepsAStateFromBeforeTheMove(t *testing.T) {
-	section, _ := moveOfTheConfigurationFolder(t)
-	const aside = "mv state state-before-move"
-	if !strings.Contains(section, aside) {
-		t.Fatalf("the page does not say %q", aside)
-	}
+	aside := blockOfTheMovePage(t, "mv state state-before-move")
 	folder := t.TempDir()
 	writeFiles(t, folder, map[string]string{
 		".gitignore":  "/.jidoka/\n/state/\n",
@@ -221,6 +222,99 @@ func TestTheMovePageKeepsAStateFromBeforeTheMove(t *testing.T) {
 	seen := inShell(t, folder, "git init --quiet && git status --porcelain --untracked-files=all")
 	if !strings.Contains(seen, "config.yaml") || strings.Contains(seen, "state") {
 		t.Errorf("git offers this, want the configuration and no state:\n%s", seen)
+	}
+}
+
+func oldInstallation() map[string]string {
+	return map[string]string{
+		"config.yaml":     "server:\n  database: .jidoka/jobs.db\ngithub:\n  app:\n    private_key_file: .jidoka/github-app.pem\n",
+		"runner.yaml":     "token_file: .jidoka/runner.token\ndata_directory: .jidoka/runner\n",
+		".jidoka/jobs.db": "old", ".jidoka/runner.token": "old",
+	}
+}
+
+func wantSettingsForState(t *testing.T, folder string) {
+	t.Helper()
+	files := readFiles(t, folder)
+	for name, want := range map[string]string{"config.yaml": "database: state/jobs.db", "runner.yaml": "token_file: state/runner.token"} {
+		if !strings.Contains(files[name], want) || strings.Contains(files[name], ".jidoka") {
+			t.Errorf("%s is %q, want %q and no .jidoka", name, files[name], want)
+		}
+	}
+}
+
+func TestAStopAfterTheRenameOfTheMovePageLeavesSettingsForTheNewName(t *testing.T) {
+	folder := t.TempDir()
+	writeFiles(t, folder, oldInstallation())
+
+	inShell(t, folder, renameOfTheMovePage(t))
+
+	wantSettingsForState(t, folder)
+	if files := readFiles(t, folder); files["state/jobs.db"] != "old" || files["state/runner.token"] != "old" {
+		t.Errorf("the folder holds %v, want the old jobs and token in state", files)
+	}
+}
+
+func TestARenameThatFailsKeepsTheOldJobsAndCanRunAgain(t *testing.T) {
+	rename := renameOfTheMovePage(t)
+	for program, settingsChange := range map[string]bool{"perl": false, "mv": true} {
+		t.Run(program, func(t *testing.T) {
+			folder, broken := t.TempDir(), t.TempDir()
+			writeFiles(t, folder, oldInstallation())
+			if err := os.WriteFile(filepath.Join(broken, program), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+
+			inShell(t, folder, "PATH='"+broken+"':\"$PATH\"\n"+rename)
+
+			if files := readFiles(t, folder); files[".jidoka/jobs.db"] != "old" || files["state/jobs.db"] != "" {
+				t.Errorf("the folder holds %v, want the old jobs in .jidoka", files)
+			}
+			if settingsChange {
+				wantSettingsForState(t, folder)
+			}
+
+			inShell(t, folder, rename)
+
+			wantSettingsForState(t, folder)
+			if files := readFiles(t, folder); files["state/jobs.db"] != "old" {
+				t.Errorf("after the second run the folder holds %v, want the old jobs in state", files)
+			}
+		})
+	}
+}
+
+func TestToPutAStateAsideASecondTimeChangesNothing(t *testing.T) {
+	aside := blockOfTheMovePage(t, "mv state state-before-move")
+	for stop, done := range map[string][]string{
+		"after the state is aside":    {},
+		"after another early start":   {"mkdir state && echo later > state/commands.token"},
+		"after the rename":            {renameOfTheMovePage(t)},
+		"after all steps":             {renameOfTheMovePage(t), commandsOfTheMovePage(t)},
+		"after the old state is gone": {commandsOfTheMovePage(t), "rm -r state-before-move"},
+	} {
+		t.Run(stop, func(t *testing.T) {
+			folder := t.TempDir()
+			writeFiles(t, folder, oldInstallation())
+			writeFiles(t, folder, map[string]string{"state/.gitignore": "*\n", "state/jobs.db": "new", "state/runner.token": "new"})
+			inShell(t, folder, aside)
+			if files := readFiles(t, folder); files["state-before-move/jobs.db"] != "new" || files[".jidoka/jobs.db"] != "old" {
+				t.Fatalf("the folder holds %v, want the new state aside and the old jobs in place", files)
+			}
+			for _, commands := range done {
+				inShell(t, folder, commands)
+			}
+			before := readFiles(t, folder)
+
+			output := inShell(t, folder, aside)
+
+			if after := readFiles(t, folder); !maps.Equal(before, after) {
+				t.Errorf("the folder holds %v, want what it had: %v", after, before)
+			}
+			if output == "" {
+				t.Error("the command does not say that it changed nothing")
+			}
+		})
 	}
 }
 
