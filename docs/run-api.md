@@ -274,6 +274,10 @@ it, and splits it by the step that printed it. `step` keeps the output of one st
 caps a page: 32768 by default, and 131072 at most. While `hasMore` is true, call it again with
 `nextCursor`.
 
+A byte that is not UTF-8 becomes U+FFFD in this text. `ListRunEvents` returns the bytes that the
+run printed. If a page ends inside a character, it leaves out the start of that character. The next
+page then has all of it.
+
 <!-- tsune.v1.RunService/GetRunOutput request -->
 ```json
 {"runId": "r_5d2b1e90", "afterCursor": 0}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 
@@ -67,16 +68,18 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[tsune
 	if err != nil {
 		return nil, err
 	}
-	step, err := a.store.StepAt(ctx, run.ID, after)
+	from := max(after-(utf8.UTFMax-1), 0)
+	step, err := a.store.StepAt(ctx, run.ID, from)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	reader := outputReader{filter: strings.TrimSpace(msg.GetStep()), step: step, budget: budget, cursor: after}
+	reader := outputReader{filter: strings.TrimSpace(msg.GetStep()), step: step, budget: budget, after: after, cursor: after}
 	for page := range maxOutputPages {
-		events, err := a.store.RunEvents(ctx, run.ID, reader.cursor)
+		events, err := a.store.RunEvents(ctx, run.ID, from)
 		if err != nil {
 			return nil, apicall.Error(err)
 		}
+		from = events.Cursor
 		if reader.read(events.Events) {
 			break
 		}
@@ -98,10 +101,12 @@ func (a runAPI) GetRunOutput(ctx context.Context, request *connect.Request[tsune
 }
 
 type outputReader struct {
-	filter string
-	budget int
-	step   string
-	cursor int64
+	filter     string
+	budget     int
+	after      int64
+	step       string
+	cursor     int64
+	unfinished string
 
 	text      strings.Builder
 	steps     []*tsunev1.StepOutput
@@ -109,41 +114,57 @@ type outputReader struct {
 	truncated bool
 }
 
+// An event up to after gives only its step and an unfinished character, because
+// an earlier page has its text.
 func (r *outputReader) read(raw []json.RawMessage) bool {
 	for index, line := range raw {
 		var event runnerv1.RunEvent
 		if json.Unmarshal(line, &event) != nil {
 			continue
 		}
-		if name, ok := jobstore.EventStepName(event); ok {
-			r.step, r.cursor = name, event.Sequence
-			continue
+		printed := outputText(event)
+		if r.filter != "" && r.step != r.filter {
+			printed = ""
 		}
-		chunk := outputText(event)
-		if chunk == "" || (r.filter != "" && r.step != r.filter) {
-			r.cursor = event.Sequence
-			continue
+		chunk, unfinished := r.unfinished+printed, ""
+		if printed != "" {
+			chunk, unfinished = cutUnfinished(chunk)
 		}
-		if r.text.Len()+len(chunk) > r.budget {
-			if r.text.Len() > 0 {
+		if event.Sequence > r.after {
+			chunk = strings.ToValidUTF8(chunk, "\uFFFD")
+			over := r.text.Len()+len(chunk) > r.budget
+			if over && r.text.Len() > 0 {
 				r.hasMore = true
 				return true
 			}
 			r.add(truncateUTF8(chunk, r.budget))
 			r.cursor = event.Sequence
-			r.truncated = true
-			r.hasMore = index < len(raw)-1 || len(raw) == runnerv1.MaxRunEventBatch
-			return true
+			if over {
+				r.truncated = true
+				r.hasMore = index < len(raw)-1 || len(raw) == runnerv1.MaxRunEventBatch
+				return true
+			}
 		}
-		r.add(chunk)
-		r.cursor = event.Sequence
+		r.unfinished = unfinished
+		if name, ok := jobstore.EventStepName(event); ok {
+			r.step = name
+		}
 	}
 	return false
 }
 
+func cutUnfinished(text string) (whole, unfinished string) {
+	for start := max(len(text)-(utf8.UTFMax-1), 0); start < len(text); start++ {
+		if !utf8.FullRuneInString(text[start:]) {
+			return text[:start], text[start:]
+		}
+	}
+	return text, ""
+}
+
 func (r *outputReader) add(text string) {
 	r.text.WriteString(text)
-	if r.step == "" {
+	if text == "" || r.step == "" {
 		return
 	}
 	if len(r.steps) == 0 || r.steps[len(r.steps)-1].Name != r.step {

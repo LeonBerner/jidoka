@@ -35,7 +35,7 @@ func (a agentAPI) ListAgents(context.Context, *connect.Request[tsunev1.ListAgent
 			Name:    name,
 			Options: optionsToAPI(agent.AgentOptions),
 			Command: agent.Program,
-			Prompt:  agent.Prompt,
+			Prompt:  strings.ToValidUTF8(agent.Prompt, "\uFFFD"),
 			Uses:    uses[name],
 		})
 	}

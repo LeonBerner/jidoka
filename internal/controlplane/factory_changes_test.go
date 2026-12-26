@@ -153,3 +153,13 @@ func TestAFactoryFileWithAByteThatIsNotTextIsShown(t *testing.T) {
 		}
 	})
 }
+
+func TestAFactoryFileNameThatIsNotTextIsNamedInTheProblem(t *testing.T) {
+	r := startReloadable(t, planetest.Options{})
+	if err := os.WriteFile(r.files.path("scripts/caf\xe9.sh"), []byte("echo\n"), 0o600); err != nil {
+		t.Skipf("this file system takes only names that are UTF-8: %v", err)
+	}
+	if problem := r.onDisk(t).Problem; !strings.Contains(problem, "scripts/caf\uFFFD.sh: invalid file name") {
+		t.Fatalf("problem = %q", problem)
+	}
+}

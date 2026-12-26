@@ -329,3 +329,39 @@ func TestGetRunOutputCutsAPieceAfterItReplacesItsBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestGetRunOutputEndsACharacterWhereTheOtherStreamPrints(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	runner, run := startsARun(t, p)
+	sendEvents(t, runner, run, outputEvent(1, "stdout", "caf\xc3"), outputEvent(2, "stderr", "warning\n"), outputEvent(3, "stdout", "\xa9\n"))
+
+	const want = "caf\uFFFDwarning\n\uFFFD\n"
+	if page, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run}); err != nil || page.Output != want {
+		t.Fatalf("page = %v, err = %v, want %q", page, err, want)
+	}
+	first, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run, MaxBytes: 11})
+	if err != nil || !first.HasMore || first.NextCursor != 1 {
+		t.Fatalf("first page = %v, err = %v", first, err)
+	}
+	rest, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run, AfterCursor: first.NextCursor})
+	if err != nil || first.Output+rest.Output != want {
+		t.Fatalf("pages = %q and %q, err = %v, want %q", first.Output, rest.Output, err, want)
+	}
+}
+
+func TestGetRunOutputKeepsACharacterWholeOverTwoReadsOfTheStore(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	runner, run := startsARun(t, p)
+	var events []json.RawMessage
+	for seq := int64(1); seq < runnerv1.MaxRunEventBatch; seq++ {
+		events = append(events, outputEvent(seq, "stdout", "."))
+	}
+	sendEvents(t, runner, run, append(events, outputEvent(runnerv1.MaxRunEventBatch, "stdout", "\xc3"))...)
+	sendEvents(t, runner, run, outputEvent(runnerv1.MaxRunEventBatch+1, "stdout", "\xa9"))
+
+	want := strings.Repeat(".", runnerv1.MaxRunEventBatch-1) + "é"
+	page, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run})
+	if err != nil || page.Output != want || page.NextCursor != runnerv1.MaxRunEventBatch+1 || page.HasMore {
+		t.Fatalf("page = %v, err = %v", page, err)
+	}
+}
