@@ -29,7 +29,7 @@ import (
 )
 
 func stateFileOf(configPath string) string {
-	return filepath.Join(filepath.Dir(configPath), ".tsune", "control-plane.json")
+	return filepath.Join(filepath.Dir(configPath), "state", "control-plane.json")
 }
 
 func lockFile(t *testing.T, path string, how int) (unlock func()) {
@@ -120,7 +120,7 @@ func TestACommandTrustsNoStateFileWithoutALiveServer(t *testing.T) {
 				other := serveReload(t, nil)
 				directory := t.TempDir()
 				configPath := writeConfigFile(t, directory, "config.yaml", "server:\n  listen: "+other.Listener.Addr().String()+"\n  database: jobs.db\ngithub:\n  handle: bot\n")
-				writeConfigFile(t, directory, ".tsune/commands.token", "mch_local\n")
+				writeConfigFile(t, directory, "state/commands.token", "mch_local\n")
 				leave(t, stateFileOf(configPath), other.URL)
 
 				wantNoControlPlane(t, configPath)
@@ -522,7 +522,7 @@ func TestAStartThatCannotWriteTheStateFileSaysSo(t *testing.T) {
 	fakegh.Install(t, "tsune-bot")
 	configPath := writeStartConfig(t)
 	path := stateFileOf(configPath)
-	writeConfigFile(t, filepath.Dir(configPath), ".tsune/control-plane.json/keep", "")
+	writeConfigFile(t, filepath.Dir(configPath), "state/control-plane.json/keep", "")
 
 	logs := startAndStop(t, configPath)
 

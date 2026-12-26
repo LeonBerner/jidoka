@@ -53,7 +53,7 @@ func TestStartWarnsAboutOutdatedFactoryFilesAndNamesUpgradeCommand(t *testing.T)
 	if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
 		t.Fatalf("init exit code = %d", exitCode)
 	}
-	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: .tsune/jobs.db\n  factory: factory\n\ngithub:\n  handle: tsune-bot\n")
+	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: state/jobs.db\n  factory: factory\n\ngithub:\n  handle: tsune-bot\n")
 
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()

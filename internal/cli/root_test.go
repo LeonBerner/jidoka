@@ -36,7 +36,7 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 	}
 	installed := regularFiles(t, directory)
 	for _, name := range []string{
-		"config.yaml", "runner.yaml", ".tsune/runner.token", ".gitignore",
+		"config.yaml", "runner.yaml", "state/runner.token",
 		"factory/pipelines/default.yaml", "factory/prompts/rules.md", "factory/prompts/merge-policy.md", "factory/agents/implement.md", "factory/agents/review.md", "factory/agents/revise.md", "factory/agents/publish.md", "factory/agents/merge-gate.md", "factory/scripts/checkout.sh", "factory/scripts/review.sh", "factory/scripts/revise.sh", "factory/agents/fix-checks.md", "factory/scripts/check.sh", "factory/scripts/publish.sh", "factory/scripts/merge-gate.sh",
 	} {
 		if !slices.Contains(installed, name) {
@@ -68,12 +68,9 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 	if info.Mode().Perm() != 0o600 {
 		t.Fatalf("mode for %s = %o, want 600", path, info.Mode().Perm())
 	}
-	state := filepath.Join(directory, ".tsune")
+	state := filepath.Join(directory, "state")
 	if info, err := os.Stat(state); err != nil || info.Mode().Perm() != 0o700 {
 		t.Fatalf("state directory = %v, err = %v, want mode 700", info, err)
-	}
-	if ignore, err := os.ReadFile(filepath.Join(directory, ".gitignore")); err != nil || string(ignore) != "/.tsune/\n" {
-		t.Fatalf(".gitignore = %q, err = %v", ignore, err)
 	}
 	if _, err := os.Stat(filepath.Join(state, "jobs.db")); err != nil {
 		t.Fatalf("database is not in the state directory: %v", err)
@@ -347,14 +344,14 @@ func assertStarterFactoryAndTokenWork(t *testing.T, directory string) {
 	}
 	store := identityOn(db)
 	defer db.Close()
-	token, err := os.ReadFile(filepath.Join(directory, ".tsune", "runner.token"))
+	token, err := os.ReadFile(filepath.Join(directory, "state", "runner.token"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if auth, err := store.Authenticate(t.Context(), strings.TrimSpace(string(token))); err != nil || auth.Name != "local" || auth.Role != identity.RoleRunner {
 		t.Fatalf("name = %q, err = %v", auth.Name, err)
 	}
-	info, err := os.Stat(filepath.Join(directory, ".tsune", "runner.token"))
+	info, err := os.Stat(filepath.Join(directory, "state", "runner.token"))
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("info = %v, err = %v", info, err)
 	}
@@ -369,7 +366,7 @@ func TestInitReplacesALostRunnerToken(t *testing.T) {
 		if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
 			t.Fatalf("exit code = %d", exitCode)
 		}
-		if err := os.Remove(filepath.Join(directory, ".tsune", "runner.token")); err != nil {
+		if err := os.Remove(filepath.Join(directory, "state", "runner.token")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -444,7 +441,7 @@ func TestInitRejectsExistingNonFile(t *testing.T) {
 }
 
 func TestInitRejectsSymlinkedSetupDirectories(t *testing.T) {
-	for _, name := range []string{".tsune"} {
+	for _, name := range []string{"state"} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(inTempDirectory(t), name)
 			external := t.TempDir()
@@ -469,25 +466,9 @@ func TestInitRejectsSymlinkedSetupDirectories(t *testing.T) {
 	}
 }
 
-func TestInitAddsTheStateDirectoryToAnExistingGitignoreOnce(t *testing.T) {
-	directory := inTempDirectory(t)
-	path := filepath.Join(directory, ".gitignore")
-	if err := os.WriteFile(path, []byte("node_modules"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	for range 2 {
-		if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
-			t.Fatalf("exit code = %d", exitCode)
-		}
-	}
-	if got, _ := os.ReadFile(path); string(got) != "node_modules\n/.tsune/\n" {
-		t.Fatalf(".gitignore = %q", got)
-	}
-}
-
 func TestInitMakesAnExistingStateDirectoryPrivate(t *testing.T) {
 	directory := inTempDirectory(t)
-	state := filepath.Join(directory, ".tsune")
+	state := filepath.Join(directory, "state")
 	if err := os.Mkdir(state, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -505,7 +486,7 @@ func TestInitMakesAnExistingStateDirectoryPrivate(t *testing.T) {
 	if mode := info.Mode().Perm(); mode != 0o711 {
 		t.Fatalf("state directory has mode %o, want 711, so that a step user can pass through", mode)
 	}
-	if !strings.Contains(stdout.String(), "made .tsune/ closed to other users, who can only pass through it") {
+	if !strings.Contains(stdout.String(), "made state/ closed to other users, who can only pass through it") {
 		t.Fatalf("stdout = %q, want it to say who can still use the state directory", stdout.String())
 	}
 }

@@ -59,7 +59,7 @@ func TestReloadCLIGoodBadAndRestartRequired(t *testing.T) {
 	writeConfigFile(t, directory, "factory/pipelines/default.yaml", "description: Default.\nsteps:\n  - name: work\n    agent: implement\n")
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:0
-  database: .tsune/jobs.db
+  database: state/jobs.db
   factory: factory
   default_pipeline: default
 
@@ -88,7 +88,7 @@ github:
 
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:0
-  database: .tsune/jobs.db
+  database: state/jobs.db
   factory: factory
   default_pipeline: default
 
@@ -141,7 +141,7 @@ github:
 
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:9999
-  database: .tsune/other.db
+  database: state/other.db
   factory: factory
   default_pipeline: default
 
@@ -168,7 +168,7 @@ github:
 		}
 	}
 
-	db, err := database.Open(filepath.Join(directory, ".tsune", "jobs.db"))
+	db, err := database.Open(filepath.Join(directory, "state", "jobs.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

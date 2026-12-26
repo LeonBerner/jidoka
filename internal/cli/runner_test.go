@@ -355,7 +355,7 @@ func TestDockerRunnerStartSweepsOrphansAndCheckDoesNot(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-key")
 
 	dir := t.TempDir()
-	dataDir := filepath.Join(dir, ".tsune", "runner")
+	dataDir := filepath.Join(dir, "state", "runner")
 	runnerID := dockerrunner.RunnerID(dataDir)
 	logFile := filepath.Join(t.TempDir(), "docker-calls.log")
 	orphanMarker := filepath.Join(t.TempDir(), "orphan-present")

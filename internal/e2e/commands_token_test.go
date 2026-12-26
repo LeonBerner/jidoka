@@ -34,7 +34,7 @@ func TestAStartOnPostgreSQLMakesNoTokenForTheCommands(t *testing.T) {
 	if tokens, err := identity.New(db, fleet.New(db, store)).ListTokens(t.Context()); err != nil || len(tokens) != 0 {
 		t.Errorf("tokens = %+v, err = %v; want none", tokens, err)
 	}
-	if _, err := os.Lstat(filepath.Join(found.root, ".tsune", "commands.token")); !os.IsNotExist(err) {
+	if _, err := os.Lstat(filepath.Join(found.root, "state", "commands.token")); !os.IsNotExist(err) {
 		t.Errorf("err = %v, want no token file", err)
 	}
 }
