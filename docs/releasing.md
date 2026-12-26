@@ -5,6 +5,10 @@ Jidoka release from the commit titles on `main`. The owner releases a version by
 request. Read this page to title a pull request, to cut a release or to replace the key that signs
 releases.
 
+> **Note:** Releases are paused. Jidoka becomes Tsune, and the first release of Tsune starts the
+> versions again. Until then the `Release` workflow runs only by hand, as a test build, and
+> release-please opens no release PR.
+
 ## Title a pull request
 
 1. Write the title as a Conventional Commit: `type(scope): subject`. The scope is optional.
@@ -21,6 +25,14 @@ The `PR title` check fails on a title that does not follow these rules.
 3. Merge the release PR by hand. The merge is the release.
 
 Nothing merges the release PR automatically.
+
+## Start releases again
+
+1. Close the old release PR, if one is open.
+2. Set the first version in `.release-please-manifest.json`.
+3. Set `bootstrap-sha` in `release-please-config.json` to the commit where the changelog starts.
+   Without it, the first changelog lists the whole history.
+4. Give the `Release` workflow its `push` trigger for `main` back.
 
 ## Pick the version
 

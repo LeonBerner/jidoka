@@ -1,9 +1,7 @@
 name: Release
 
+# Releases are paused until the first release of Tsune, so no push to main starts this workflow.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       version:
