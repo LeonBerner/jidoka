@@ -24,11 +24,13 @@ import (
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 	"github.com/LeonBerner/tsune/internal/dockerrunner"
 	"github.com/LeonBerner/tsune/internal/kuberunner"
+	"github.com/LeonBerner/tsune/internal/porttest"
 	"github.com/LeonBerner/tsune/internal/runner"
 	"github.com/LeonBerner/tsune/internal/splittest"
 )
 
 func TestMain(m *testing.M) {
+	porttest.Refuse()
 	switch os.Getenv("TSUNE_TEST_ROLE") {
 	case "kubectl":
 		os.Exit(fakeKubectl(os.Args[1:]))
@@ -50,7 +52,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	code := splittest.Main(m)
+	code := porttest.Code(splittest.Main(m), "")
 	_ = os.RemoveAll(fixtures)
 	os.Exit(code)
 }

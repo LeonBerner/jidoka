@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/tsune/internal/porttest"
 )
 
 func TestBinaryPrintsVersion(t *testing.T) {
@@ -66,8 +68,13 @@ func TestNoOtherProcessReadsARunnersEnvironment(t *testing.T) {
 func buildBinary(t *testing.T) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "tsune")
-	if output, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-tags", "porttest", "-o", binary, ".").CombinedOutput(); err != nil {
 		t.Fatalf("build tsune: %v: %s", err, output)
 	}
+	t.Cleanup(func() {
+		if porttest.Code(0, filepath.Join(filepath.Dir(binary), "refused")) != 0 {
+			t.Error("the program asked for the default port")
+		}
+	})
 	return binary
 }

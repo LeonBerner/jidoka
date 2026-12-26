@@ -4,9 +4,11 @@ import (
 	"os"
 	"testing"
 
+	"github.com/LeonBerner/tsune/internal/porttest"
 	"github.com/LeonBerner/tsune/internal/splittest"
 )
 
 func TestMain(m *testing.M) {
-	os.Exit(splittest.Main(m))
+	porttest.Refuse()
+	os.Exit(porttest.Code(splittest.Main(m), ""))
 }
