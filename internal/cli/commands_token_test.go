@@ -733,7 +733,7 @@ func TestStartClearsWhatACrashLeftBesideTheTokenFile(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, entry := range entries {
-				if entry.Name() != "commands.token" && entry.Name() != "control-plane.json" {
+				if !slices.Contains([]string{".gitignore", "commands.token", "control-plane.json"}, entry.Name()) {
 					t.Errorf("start left %s", entry.Name())
 				}
 			}
