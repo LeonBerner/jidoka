@@ -184,7 +184,7 @@ func openStoreWithIdentity(t *testing.T) (*Store, *identity.Store) {
 
 func TestRevokingATokenRemovesItsRunner(t *testing.T) {
 	store, people := openStoreWithIdentity(t)
-	if _, err := people.CreateToken(t.Context(), "runner-1", identity.RoleAll); err != nil {
+	if _, err := people.CreateToken(t.Context(), "runner-1", identity.RoleRunner); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.RecordRunner(t.Context(), "runner-1", runnerv1.Hello{Harnesses: []string{"claude"}, Kind: "local", Slots: 1}); err != nil {

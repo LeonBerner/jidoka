@@ -62,7 +62,7 @@ func TestAPersonMergesAPullRequestTheMergeGateHeldFromTsune(t *testing.T) {
 	})
 	entries, err := s.store.Entries(t.Context(), held.ID)
 	if err != nil || !slices.ContainsFunc(entries, func(entry record.Entry) bool {
-		return entry.Author == "runner-1" && entry.Body == "Merged pull request #"+strconv.Itoa(held.PRNumber)+"."
+		return entry.Author == "alice" && entry.Body == "Merged pull request #"+strconv.Itoa(held.PRNumber)+"."
 	}) {
 		t.Fatalf("entries = %+v, err = %v; want who merged it", entries, err)
 	}

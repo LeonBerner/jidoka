@@ -67,14 +67,14 @@ func TestAnExpiringTokenStopsWorkingAndIsPruned(t *testing.T) {
 
 func TestTokensAuthenticateByHashOnly(t *testing.T) {
 	store := openStore(t)
-	token, err := store.CreateToken(t.Context(), "runner-1", RoleAll)
+	token, err := store.CreateToken(t.Context(), "runner-1", RoleRunner)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(token, TokenPrefix) || len(token) != len(TokenPrefix)+64 {
 		t.Fatalf("token = %q", token)
 	}
-	if auth, err := store.Authenticate(t.Context(), token); err != nil || auth.Name != "runner-1" || auth.Role != RoleAll {
+	if auth, err := store.Authenticate(t.Context(), token); err != nil || auth.Name != "runner-1" || auth.Role != RoleRunner {
 		t.Fatalf("name = %q, err = %v", auth.Name, err)
 	}
 	if _, err := store.Authenticate(t.Context(), "wrong"); !errors.Is(err, ErrNotFound) {
@@ -84,7 +84,7 @@ func TestTokensAuthenticateByHashOnly(t *testing.T) {
 	if err := store.q().QueryRowContext(t.Context(), `SELECT token_hash, prefix FROM tokens`).Scan(&stored, &prefix); err != nil || stored == token || prefix != token[:tokenPrefixDisplayLength] {
 		t.Fatalf("stored = %q, prefix = %q, err = %v", stored, prefix, err)
 	}
-	if _, err := store.CreateToken(t.Context(), " ", RoleAll); err == nil {
+	if _, err := store.CreateToken(t.Context(), " ", RoleRunner); err == nil {
 		t.Fatal("empty name accepted")
 	}
 	if _, err := store.CreateToken(t.Context(), "bad/name", RoleOperator); err == nil {
@@ -92,13 +92,13 @@ func TestTokensAuthenticateByHashOnly(t *testing.T) {
 	}
 }
 
-func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T) {
+func TestATokenWorksWithoutAPrefixAndRegenerateKeepsNameAndRole(t *testing.T) {
 	store, runners := openStoreWithRunners(t)
 	legacy := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-	if _, err := store.q().ExecContext(t.Context(), `INSERT INTO tokens(id,name,token_hash,created_at,role) VALUES('old1','legacy',?,?,?)`, hashToken(legacy), database.Stamp(time.Now().UTC()), RoleAll); err != nil {
+	if _, err := store.q().ExecContext(t.Context(), `INSERT INTO tokens(id,name,token_hash,created_at,role) VALUES('old1','legacy',?,?,?)`, hashToken(legacy), database.Stamp(time.Now().UTC()), RoleOperator); err != nil {
 		t.Fatal(err)
 	}
-	if auth, err := store.Authenticate(t.Context(), legacy); err != nil || auth.Name != "legacy" || auth.Role != RoleAll {
+	if auth, err := store.Authenticate(t.Context(), legacy); err != nil || auth.Name != "legacy" || auth.Role != RoleOperator {
 		t.Fatalf("legacy auth = (%q, %q, %v)", auth.Name, auth.Role, err)
 	}
 	tokens, err := store.ListTokens(t.Context())
@@ -116,7 +116,7 @@ func TestLegacyTokensWorkWithoutPrefixAndRegenerateKeepsNameAndRole(t *testing.T
 	if _, err := store.Authenticate(t.Context(), legacy); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("old legacy token still works: %v", err)
 	}
-	if auth, err := store.Authenticate(t.Context(), fresh); err != nil || auth.Name != "legacy" || auth.Role != RoleAll {
+	if auth, err := store.Authenticate(t.Context(), fresh); err != nil || auth.Name != "legacy" || auth.Role != RoleOperator {
 		t.Fatalf("fresh auth = (%q, %q, %v)", auth.Name, auth.Role, err)
 	}
 
@@ -187,7 +187,7 @@ func TestTokenUseIsRecordedAtMostOncePerMinute(t *testing.T) {
 	if store.db.Engine() == database.Postgres {
 		t.Skip("SQLite trigger syntax test")
 	}
-	token, err := store.CreateToken(t.Context(), "runner-1", RoleAll)
+	token, err := store.CreateToken(t.Context(), "runner-1", RoleRunner)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ func TestTokenUseIsRecordedAtMostOncePerMinute(t *testing.T) {
 	} {
 		now := start.Add(step.at)
 		store.SetClock(func() time.Time { return now })
-		if auth, err := store.Authenticate(t.Context(), token); err != nil || auth.Name != "runner-1" || auth.Role != RoleAll {
+		if auth, err := store.Authenticate(t.Context(), token); err != nil || auth.Name != "runner-1" || auth.Role != RoleRunner {
 			t.Fatalf("at %v: name = %q, role = %q, err = %v", step.at, auth.Name, auth.Role, err)
 		}
 		if got := writes(); got != step.writes {
@@ -277,9 +277,6 @@ func TestTokenScopesAndRevocation(t *testing.T) {
 		role, scope, want string
 		ok                bool
 	}{
-		{RoleAll, ScopeAll, ScopeRead, true},
-		{RoleAll, ScopeAll, ScopeRun, true},
-		{RoleAll, ScopeAll, ScopeAll, true},
 		{RoleOperator, ScopeAll, ScopeRead, true},
 		{RoleOperator, ScopeAll, ScopeRun, true},
 		{RoleOperator, ScopeAll, ScopeAll, true},
@@ -557,7 +554,7 @@ func TestAForgeTokenHasAnOwnerAndDoesNothingElse(t *testing.T) {
 			t.Errorf("a forge token has the scope %q", scope)
 		}
 	}
-	if Allows(auth.Role, RoleRunner) || Allows(RoleAll, RoleForge) || Allows(RoleOperator, RoleForge) {
+	if Allows(auth.Role, RoleRunner) || Allows(RoleOperator, RoleForge) {
 		t.Error("the role forge mixes with another role")
 	}
 	for name, make := range map[string]func() error{
@@ -575,6 +572,36 @@ func TestAForgeTokenHasAnOwnerAndDoesNothingElse(t *testing.T) {
 	} {
 		if err := make(); err == nil {
 			t.Errorf("%s: made a forge token", name)
+		}
+	}
+}
+
+func TestNobodyMakesATokenWithoutAKnownRole(t *testing.T) {
+	store := openStore(t)
+	for _, role := range []string{"", "captain"} {
+		if _, err := store.CreateToken(t.Context(), "plain", role); err == nil {
+			t.Errorf("made a token with the role %q", role)
+		}
+		if _, err := store.CreateExpiringToken(t.Context(), "expiring", role, time.Minute); err == nil {
+			t.Errorf("made an expiring token with the role %q", role)
+		}
+	}
+	if tokens, err := store.ListTokens(t.Context()); err != nil || len(tokens) != 0 {
+		t.Errorf("tokens = %+v, err = %v, want none", tokens, err)
+	}
+}
+
+func TestAnUnknownTokenRoleAllowsNothing(t *testing.T) {
+	for _, role := range []string{"", "captain"} {
+		for _, want := range []string{RoleOperator, RoleRunner, RoleForge} {
+			if Allows(role, want) {
+				t.Errorf("the role %q acts as %s", role, want)
+			}
+		}
+		for _, scope := range []string{ScopeRead, ScopeRun, ScopeAll} {
+			if AllowsScope(role, ScopeAll, scope) {
+				t.Errorf("the role %q has the scope %q", role, scope)
+			}
 		}
 	}
 }

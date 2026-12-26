@@ -29,7 +29,6 @@ import (
 	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/LeonBerner/tsune/internal/factory"
 	"github.com/LeonBerner/tsune/internal/fakegh"
-	"github.com/LeonBerner/tsune/internal/identity"
 	"github.com/LeonBerner/tsune/internal/runner"
 )
 
@@ -223,11 +222,8 @@ func startLatencySystem(b *testing.B, executor sdk.Executor) (string, string, *s
 	}()
 	address := (<-listening).String()
 
-	token, err := stores.Identity.CreateToken(b.Context(), "runner-1", identity.RoleAll)
-	if err != nil {
-		b.Fatal(err)
-	}
-	latencyWrite(b, filepath.Join(root, "runner.token"), token+"\n", 0o600)
+	token, runnerToken := newTokens(b, stores.Identity)
+	latencyWrite(b, filepath.Join(root, "runner.token"), runnerToken+"\n", 0o600)
 	runnerPath := filepath.Join(root, "runner.yaml")
 	latencyWrite(b, runnerPath, fmt.Sprintf("control_plane: http://%s\ntoken_file: runner.token\ndata_directory: runner-data\n", address), 0o600)
 	runnerConfig, err := runnerconfig.Load(runnerPath)

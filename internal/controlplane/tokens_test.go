@@ -61,11 +61,8 @@ func TestDisablingAMemberStopsTheTokensTheyMade(t *testing.T) {
 
 func TestTokensListWithoutSecretsAndRevokeFromTheWebApp(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	old, err := p.Stores.Identity.CreateToken(t.Context(), "old", identity.RoleAll)
-	if err != nil {
-		t.Fatal(err)
-	}
-	caller, runnerToken := p.WithToken(old), p.NewRunner(t, "vm-runner").Token
+	caller := p.HostToken(t, "old", identity.ScopeAll)
+	old, runnerToken := caller.Token, p.NewRunner(t, "vm-runner").Token
 	list := planetest.Must(t, caller.Tokens.ListTokens, &tsunev1.ListTokensRequest{})
 	found := list.Tokens
 	if len(found) != 3 {
@@ -73,7 +70,7 @@ func TestTokensListWithoutSecretsAndRevokeFromTheWebApp(t *testing.T) {
 	}
 	operator, me, vm := found[0], found[1], found[2]
 	prefix := func(secret string) string { return secret[:len(identity.TokenPrefix)+4] }
-	if me.Name != "old" || me.Role != tsunev1.TokenRole_TOKEN_ROLE_ANY || me.Scope != tsunev1.TokenScope_TOKEN_SCOPE_FULL || !me.Current || me.LastUsedAt == nil || me.Prefix != prefix(old) || me.CreatedAt == nil || me.RevokedAt != nil {
+	if me.Name != "old" || me.Role != tsunev1.TokenRole_TOKEN_ROLE_OPERATOR || me.Scope != tsunev1.TokenScope_TOKEN_SCOPE_FULL || !me.Current || me.LastUsedAt == nil || me.Prefix != prefix(old) || me.CreatedAt == nil || me.RevokedAt != nil {
 		t.Fatalf("the caller's token = %v", me)
 	}
 	if vm.Role != tsunev1.TokenRole_TOKEN_ROLE_RUNNER || vm.Scope != tsunev1.TokenScope_TOKEN_SCOPE_UNSPECIFIED || vm.Current || vm.LastUsedAt != nil || vm.Prefix != prefix(runnerToken) {
@@ -151,7 +148,7 @@ func TestCreateAndRegenerateTokensFromTheWebApp(t *testing.T) {
 		"a blank name":          {Name: "   ", Role: tsunev1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: tsunev1.TokenScope_TOKEN_SCOPE_FULL},
 		"a slash in the name":   {Name: "bad/name", Role: tsunev1.TokenRole_TOKEN_ROLE_OPERATOR, Scope: tsunev1.TokenScope_TOKEN_SCOPE_FULL},
 		"no role":               {Name: "bob", Scope: tsunev1.TokenScope_TOKEN_SCOPE_FULL},
-		"the any role":          {Name: "bob", Role: tsunev1.TokenRole_TOKEN_ROLE_ANY, Scope: tsunev1.TokenScope_TOKEN_SCOPE_FULL},
+		"an unknown role":       {Name: "bob", Role: tsunev1.TokenRole(3), Scope: tsunev1.TokenScope_TOKEN_SCOPE_FULL},
 		"an operator, no scope": {Name: "bob", Role: tsunev1.TokenRole_TOKEN_ROLE_OPERATOR},
 		"a runner, read scope":  {Name: "bob", Role: tsunev1.TokenRole_TOKEN_ROLE_RUNNER, Scope: tsunev1.TokenScope_TOKEN_SCOPE_READ},
 		"a runner, full scope":  {Name: "bob", Role: tsunev1.TokenRole_TOKEN_ROLE_RUNNER, Scope: tsunev1.TokenScope_TOKEN_SCOPE_FULL},

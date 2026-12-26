@@ -94,7 +94,7 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   let tokens: Token[] = [
     { name: "alice", role: c.TokenRole.OPERATOR, prefix: "mch_1a2b", createdAt: "2026-11-01T12:00:00Z", lastUsedAt: now, current: true },
     { name: "vm-runner", role: c.TokenRole.RUNNER, createdAt: "2026-11-02T12:00:00Z" },
-    { name: "old", role: c.TokenRole.ANY, createdAt: "2026-10-01T12:00:00Z", revokedAt: "2026-10-05T12:00:00Z" },
+    { name: "old", role: c.TokenRole.OPERATOR, createdAt: "2026-10-01T12:00:00Z", revokedAt: "2026-10-05T12:00:00Z" },
   ];
   const tokenList = () => tokens.map(token => c.apiToken(token));
   const api = appApi(session)
@@ -253,7 +253,7 @@ test("Settings: a new install opens on Home with its setup problems, Settings ha
   await click(query("summary", revokedFold()));
   expect(revokedFold().open).toBe(true);
   expect(queryAll('table[aria-label="Revoked tokens"] tr[data-revoked]').length).toBe(1);
-  expect(query('table[aria-label="Revoked tokens"] tr[data-revoked]').textContent).toMatch(/old.*Person and runner/);
+  expect(query('table[aria-label="Revoked tokens"] tr[data-revoked]').textContent).toMatch(/old.*Person/);
   expect(document.querySelector('[aria-label="Revoke old"]'), "a revoked token cannot be revoked again").toBe(null);
   await click(query("summary", revokedFold()));
   expect(revokedFold().open).toBe(false);

@@ -20,10 +20,6 @@ func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 	const signIn = "/api/tsune.v1.IdentityService/SignIn"
 	p := planetest.Start(t, planetest.Options{})
 	runner := p.NewRunner(t, "runner-2").Token
-	old, err := p.Stores.Identity.CreateToken(t.Context(), "old", identity.RoleAll)
-	if err != nil {
-		t.Fatal(err)
-	}
 	for _, test := range []struct {
 		name, path string
 		by         *planetest.Client
@@ -36,7 +32,6 @@ func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
 		{"read token signs in", signIn, p.Anyone(), map[string]string{"token": p.HostToken(t, "watcher", identity.ScopeRead).Token}, http.StatusForbidden},
 		{"run token signs in", signIn, p.Anyone(), map[string]string{"token": p.HostToken(t, "grokbot", identity.ScopeRun).Token}, http.StatusForbidden},
 		{"operator signs in", signIn, p.Anyone(), map[string]string{"token": p.Operator.Token}, http.StatusOK},
-		{"old token asks for a run", planetest.ExchangePath, p.WithToken(old), runnerv1.ExchangeRequest{}, http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if answer := test.by.Post(t, test.path, test.body); answer.Status != test.want {

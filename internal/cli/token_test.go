@@ -3,9 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"database/sql"
-	"encoding/hex"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -71,35 +68,6 @@ func TestTokenLifecycle(t *testing.T) {
 	}
 	if code, _, stderr := runToken(t, path, "create", "alice"); code != 2 || !strings.Contains(stderr, "revoked token had this name") {
 		t.Fatalf("code = %d, stderr = %q", code, stderr)
-	}
-}
-
-func TestTokenListShowsNoPrefixForLegacyTokens(t *testing.T) {
-	path := writeConfigFile(t, t.TempDir(), "config.yaml", "server:\n  database: jobs.db\n\ngithub:\n  handle: bot\n")
-	tsuneConfig, err := config.LoadConfig(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db, err := database.Open(tsuneConfig.Server.Database)
-	if err != nil {
-		t.Fatal(err)
-	}
-	db.Close()
-
-	legacy := "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
-	sum := sha256.Sum256([]byte(legacy))
-	raw, err := sql.Open("sqlite", tsuneConfig.Server.Database)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer raw.Close()
-	if _, err := raw.Exec(`INSERT INTO tokens(id,name,token_hash,created_at,role) VALUES('legacy1','old-token',?,'2026-10-01T12:00:00.000000000Z','')`, hex.EncodeToString(sum[:])); err != nil {
-		t.Fatal(err)
-	}
-
-	code, stdout, stderr := runToken(t, path, "list")
-	if code != 0 || !regexp.MustCompile(`old-token\s+any\s+-\s+No prefix`).MatchString(stdout) {
-		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
 }
 

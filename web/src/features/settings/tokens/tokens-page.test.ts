@@ -12,7 +12,7 @@ const rows = () => queryAll('table[aria-label="Tokens"] tbody tr[data-token]');
 const tokens = [
   apiToken({ name: "build-02", role: TokenRole.RUNNER, prefix: "mch_8d3f", createdAt: "2026-04-02T09:14:00Z", lastUsedAt: "2026-06-01T11:59:53Z" }),
   apiToken({ name: "deploy-bot", role: TokenRole.OPERATOR, scope: TokenScope.RUN, prefix: "mch_c52a", createdAt: "2026-03-11T16:02:00Z" }),
-  apiToken({ name: "old-ci", role: TokenRole.ANY, prefix: "mch_0a1c", createdAt: "2025-11-03T12:00:00Z", revokedAt: "2026-02-20T10:15:00Z" }),
+  apiToken({ name: "old-ci", role: TokenRole.OPERATOR, prefix: "mch_0a1c", createdAt: "2025-11-03T12:00:00Z", revokedAt: "2026-02-20T10:15:00Z" }),
 ];
 
 test("tokens are a Table with neutral badges, a mono prefix and when each was made and used", async () => {

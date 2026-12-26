@@ -61,7 +61,6 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 		{name: "a read token", Client: p.HostToken(t, "ci-read", identity.ScopeRead), holds: tsunev1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
 		{name: "a run token", Client: p.HostToken(t, "ci-run", identity.ScopeRun), holds: tsunev1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
 		{name: "a full operator token", Client: p.HostToken(t, "ci-full", identity.ScopeAll), holds: tsunev1.Access_ACCESS_ADMIN},
-		{name: "a token from before roles", Client: secret(p.Stores.Identity.CreateToken(t.Context(), "old", identity.RoleAll)), holds: tsunev1.Access_ACCESS_ADMIN},
 		{name: "a viewer's session", Client: team.Viewer.Client, holds: tsunev1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
 		{name: "a member's session", Client: team.Member.Client, holds: tsunev1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
 		{name: "an admin's session", Client: team.Admin.Client, holds: tsunev1.Access_ACCESS_ADMIN},
