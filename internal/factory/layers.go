@@ -233,6 +233,10 @@ func hides(unread []string, relative string) bool {
 
 func (r *folderRead) problem(relative string, err error) {
 	r.unread = append(r.unread, relative)
+	if text := err.Error(); strings.Contains(text, "\n") {
+		// A newline in a file name could forge a line of a log or of a check.
+		err = errors.New(strings.ReplaceAll(text, "\n", `\n`))
+	}
 	r.problems = append(r.problems, err)
 }
 

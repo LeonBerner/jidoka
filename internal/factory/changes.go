@@ -1,8 +1,11 @@
 package factory
 
 import (
+	"bytes"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -30,6 +33,12 @@ func (l Layers) Change(path string) Change {
 		return ChangeEqual
 	}
 	return ChangeChanged
+}
+
+// IsOverlay says that a file changes the shared files for one project only.
+func IsOverlay(path string) bool {
+	kind, _ := kindOf(path)
+	return kind == projectsKind
 }
 
 func (l Layers) Diff(path string) string {
@@ -76,7 +85,7 @@ func Eject(builtIn fs.FS, folder Folder, name string) (string, error) {
 			return "", err
 		}
 	}
-	return filepath.Join(folder.Path, filepath.FromSlash(name)), ejectFile(root, name, body)
+	return filepath.Join(folder.Path, filepath.FromSlash(name)), ejectFile(root, name, body, root.Link)
 }
 
 func ejectFolder(root *os.Root, relative string) error {
@@ -89,35 +98,82 @@ func ejectFolder(root *os.Root, relative string) error {
 		return nil
 	case err != nil:
 		return err
+	case info.Mode()&fs.ModeSymlink != 0:
+		return isLink(relative)
 	case !info.IsDir():
 		return fmt.Errorf("%s in the factory folder is not a folder, so nothing was copied", relative)
 	}
 	return nil
 }
 
-func ejectFile(root *os.Root, name string, body []byte) error {
+// ejectPrefix starts with a dot, so the loader leaves out a file that a killed
+// eject did not finish.
+const ejectPrefix = ".tsune-eject-"
+
+func ejectFile(root *os.Root, name string, body []byte, link func(from, to string) error) error {
 	info, err := lstatExact(root, name)
 	switch {
 	case err == nil && info.Mode()&fs.ModeSymlink != 0:
-		return fmt.Errorf("%s in the factory folder is a link, so nothing was copied", name)
+		return isLink(name)
 	case err == nil:
 		return alreadyThere(name)
 	case !errors.Is(err, fs.ErrNotExist):
 		return err
 	}
-	file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, shippedMode(name))
-	if errors.Is(err, fs.ErrExist) {
-		return alreadyThere(name)
+	if err := removeUnfinished(root, path.Dir(name)); err != nil {
+		return err
 	}
+	unfinished := path.Join(path.Dir(name), ejectPrefix+rand.Text())
+	if err := writeNew(root, unfinished, shippedMode(name), bytes.NewReader(body)); err != nil {
+		return err
+	}
+	err = link(unfinished, name)
+	if err != nil && !errors.Is(err, fs.ErrExist) {
+		// Some disks have no hard links.
+		err = writeNew(root, name, shippedMode(name), bytes.NewReader(body))
+	}
+	if errors.Is(err, fs.ErrExist) {
+		err = alreadyThere(name)
+	}
+	// The next eject removes the unfinished file if this fails.
+	_ = root.Remove(unfinished)
+	return err
+}
+
+func removeUnfinished(root *os.Root, directory string) error {
+	entries, err := fs.ReadDir(root.FS(), directory)
+	if err != nil {
+		return fmt.Errorf("read the factory folder: %w", err)
+	}
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), ejectPrefix) || entry.IsDir() {
+			continue
+		}
+		if err := root.Remove(path.Join(directory, entry.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove an unfinished copy from the factory folder: %w", err)
+		}
+	}
+	return nil
+}
+
+func writeNew(root *os.Root, name string, mode fs.FileMode, body io.Reader) error {
+	file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return fmt.Errorf("create a file in the factory folder: %w", err)
 	}
-	_, err = file.Write(body)
+	_, err = io.Copy(file, body)
+	if err == nil {
+		err = file.Sync()
+	}
 	if err = errors.Join(err, file.Close()); err != nil {
 		// A part of a file would replace the whole built-in one.
 		return fmt.Errorf("write a file in the factory folder: %w", errors.Join(err, root.Remove(name)))
 	}
 	return nil
+}
+
+func isLink(relative string) error {
+	return fmt.Errorf("%s in the factory folder is a link, so nothing was copied", relative)
 }
 
 func alreadyThere(name string) error {
