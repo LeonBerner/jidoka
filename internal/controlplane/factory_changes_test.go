@@ -122,3 +122,59 @@ func TestASplitControlPlaneSaysToRestartInsteadOfReloading(t *testing.T) {
 		t.Fatal("a process of every role says to restart")
 	}
 }
+
+func TestAFactoryFileWithAByteThatIsNotTextIsShown(t *testing.T) {
+	r := startReloadable(t, planetest.Options{})
+	r.files.write(t, "scripts/check.sh", "echo caf\xe9\n")
+	r.files.write(t, "agents/implement.md", "---\nharness: claude\n---\nImplement caf\xe9.\n")
+	r.files.write(t, "pipelines/default.yaml", "description: Default.\nsteps:\n  - name: work\n    run: check.sh\n")
+	r.files.write(t, "automations/nightly.md", "---\nrepo: owner/alpha\npipeline: default\n---\nVisit the caf\xe9.\n")
+
+	t.Run("in the changes on disk", func(t *testing.T) {
+		diffs := map[string]string{}
+		for _, change := range r.onDisk(t).Files {
+			diffs[change.Path] = change.Diff
+		}
+		if !strings.Contains(diffs["scripts/check.sh"], "+echo caf\uFFFD\n") || !strings.Contains(diffs["agents/implement.md"], "+Implement caf\uFFFD.\n") || !strings.Contains(diffs["automations/nightly.md"], "+Visit the caf\uFFFD.\n") {
+			t.Fatalf("diffs = %q", diffs)
+		}
+	})
+	r.reload(t)
+	t.Run("in the pipelines", func(t *testing.T) {
+		listed := planetest.Must(t, r.Operator.Pipelines.ListPipelines, &tsunev1.ListPipelinesRequest{})
+		scripts := listed.Pipelines[0].Steps[0].Scripts
+		if len(scripts) != 1 || scripts[0].Content != "echo caf\uFFFD\n" {
+			t.Fatalf("scripts = %v", scripts)
+		}
+	})
+	t.Run("in the agents", func(t *testing.T) {
+		listed := planetest.Must(t, r.Operator.Agents.ListAgents, &tsunev1.ListAgentsRequest{})
+		if len(listed.Agents) != 1 || !strings.Contains(listed.Agents[0].Prompt, "Implement caf\uFFFD.") {
+			t.Fatalf("agents = %v", listed.Agents)
+		}
+	})
+	t.Run("in the automations", func(t *testing.T) {
+		if prompt := automationNamed(t, r.Plane, "nightly").Spec.Prompt; prompt != "Visit the caf\uFFFD." {
+			t.Fatalf("prompt = %q", prompt)
+		}
+	})
+	t.Run("in the job that an automation starts", func(t *testing.T) {
+		ran, err := runAutomation(t, r.Plane, &tsunev1.RunAutomationRequest{Name: "nightly"})
+		if err != nil || !ran.Created {
+			t.Fatalf("run = %v, %v", ran, err)
+		}
+		if request := requestOf(t, r.Plane, ran.Job.Id); request != "Visit the caf\uFFFD." {
+			t.Fatalf("request = %q", request)
+		}
+	})
+}
+
+func TestAFactoryFileNameThatIsNotTextIsNamedInTheProblem(t *testing.T) {
+	r := startReloadable(t, planetest.Options{})
+	if err := os.WriteFile(r.files.path("scripts/caf\xe9.sh"), []byte("echo\n"), 0o600); err != nil {
+		t.Skipf("this file system takes only names that are UTF-8: %v", err)
+	}
+	if problem := r.onDisk(t).Problem; !strings.Contains(problem, "scripts/caf\uFFFD.sh: invalid file name") {
+		t.Fatalf("problem = %q", problem)
+	}
+}

@@ -57,7 +57,7 @@ func (a Automation) Check() (Automation, error) {
 	if len(a.Vars) == 0 {
 		a.Vars = nil
 	}
-	if a.Prompt = strings.TrimSpace(a.Prompt); a.Prompt == "" {
+	if a.Prompt = strings.TrimSpace(strings.ToValidUTF8(a.Prompt, "\uFFFD")); a.Prompt == "" {
 		return Automation{}, errors.New("prompt is empty")
 	}
 	a.Schedule, a.Timezone = strings.TrimSpace(a.Schedule), strings.TrimSpace(a.Timezone)

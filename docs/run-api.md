@@ -270,9 +270,17 @@ time. Output is in `data`, as base64 text in JSON. Take the run ID from the `run
 ```
 
 `tsune.v1.RunService/GetRunOutput` returns the same output as text. It decodes the output, joins
-it, and splits it by the step that printed it. `step` keeps the output of one step. `maxBytes`
-caps a page: 32768 by default, and 131072 at most. While `hasMore` is true, call it again with
-`nextCursor`.
+it, and splits it by the step that printed it. `step` keeps the output of one step. While `hasMore`
+is true, call it again with `nextCursor`.
+
+With no `maxBytes`, a page takes no further event that would put it over 32768 bytes. But it always
+gives its first event whole, up to 131072 bytes. If you set `maxBytes`, from 1 to 131072, no page is
+longer than that. An event that is longer is then cut, and no page has the rest. `truncated` is true
+on a page with a cut event.
+
+A byte that is not UTF-8 becomes U+FFFD in this text. `ListRunEvents` returns the bytes that the
+run printed. If a page ends inside a character, it leaves out the start of that character. The next
+page then has all of it.
 
 <!-- tsune.v1.RunService/GetRunOutput request -->
 ```json

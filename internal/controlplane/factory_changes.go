@@ -3,6 +3,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -28,7 +29,7 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[tsunev1
 	response := &tsunev1.GetFactoryChangesResponse{RestartToApply: a.role != RoleAll}
 	sources, err := factory.ReadSources(directory)
 	if err != nil {
-		response.Problem = factory.WithoutDirectory(err, directory)
+		response.Problem = strings.ToValidUTF8(factory.WithoutDirectory(err, directory), "\uFFFD")
 		return connect.NewResponse(response), nil
 	}
 	if response.Files = factoryFileChanges(live.Sources, sources); len(response.Files) == 0 {
@@ -39,7 +40,7 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[tsunev1
 		err = candidate.Factory.Validate(st.config.Server.EffectiveDefaultPipeline(), st.config.Repositories())
 	}
 	if err != nil {
-		response.Problem = factory.WithoutDirectory(err, directory)
+		response.Problem = strings.ToValidUTF8(factory.WithoutDirectory(err, directory), "\uFFFD")
 		return connect.NewResponse(response), nil
 	}
 	response.Candidate = candidate.Hash
@@ -62,7 +63,8 @@ func factoryFileChanges(live, candidate map[string]string) []*tsunev1.FactoryFil
 		case !has:
 			change.Kind = tsunev1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_REMOVED
 		}
-		if diff := factory.UnifiedDiff("live/"+path, "candidate/"+path, before, after); len(diff) <= left {
+		diff := strings.ToValidUTF8(factory.UnifiedDiff("live/"+path, "candidate/"+path, before, after), "\uFFFD")
+		if len(diff) <= left {
 			change.Diff = diff
 			left -= len(diff)
 		} else {

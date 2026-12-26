@@ -161,8 +161,9 @@ export type GetRunOutputRequest = Message<"tsune.v1.GetRunOutputRequest"> & {
   afterCursor: bigint;
 
   /**
-   * max_bytes is the most output to return. It is from 1 to 131072, and 32768
-   * when it is 0.
+   * max_bytes is the most output to return, from 1 to 131072. When it is 0, a
+   * page takes no further event that would put it over 32768 bytes. But it
+   * gives its first event whole, up to 131072 bytes.
    *
    * @generated from field: int32 max_bytes = 4;
    */
@@ -188,7 +189,8 @@ export type GetRunOutputResponse = Message<"tsune.v1.GetRunOutputResponse"> & {
   runState: RunState;
 
   /**
-   * output is the text the run printed in this page, in order.
+   * output is the text the run printed in this page, in order. U+FFFD replaces
+   * bytes that are not UTF-8. ListRunEvents returns the bytes as they are.
    *
    * @generated from field: string output = 2;
    */
@@ -210,7 +212,7 @@ export type GetRunOutputResponse = Message<"tsune.v1.GetRunOutputResponse"> & {
   nextCursor: bigint;
 
   /**
-   * has_more says the run printed more than fit in max_bytes, so another call
+   * has_more says the run printed more than fit in the page, so another call
    * with next_cursor returns more.
    *
    * @generated from field: bool has_more = 5;
@@ -218,7 +220,9 @@ export type GetRunOutputResponse = Message<"tsune.v1.GetRunOutputResponse"> & {
   hasMore: boolean;
 
   /**
-   * truncated says one piece of output was longer than max_bytes and was cut.
+   * truncated says the first event of the page was longer than max_bytes, or
+   * than 131072 bytes when max_bytes is 0. The page has its start, and no page
+   * has the rest.
    *
    * @generated from field: bool truncated = 6;
    */

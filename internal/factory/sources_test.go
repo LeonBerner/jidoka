@@ -88,3 +88,18 @@ func TestFromSourcesValidatesLikeLoad(t *testing.T) {
 		})
 	}
 }
+
+func TestAnAutomationPromptWithAByteThatIsNotTextLoadsAsText(t *testing.T) {
+	files := validFactory()
+	files["automations/nightly.md"] = "---\nrepo: owner/repo\npipeline: default\n---\nVisit the caf\xe9.\n"
+	loaded, err := FromSources(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if prompt := loaded.Automations[0].Prompt; prompt != "Visit the caf\uFFFD." {
+		t.Fatalf("prompt = %q", prompt)
+	}
+	if loaded.Sources["automations/nightly.md"] != files["automations/nightly.md"] {
+		t.Fatal("the source of the automation is not the file as it is")
+	}
+}

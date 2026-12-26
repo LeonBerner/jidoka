@@ -118,7 +118,7 @@ func stepDefinitions(loaded *factory.Factory, pipeline factory.Pipeline) []*tsun
 			definition.Trigger = &tsunev1.PipelineTrigger{Pipeline: trigger.Pipeline, Inputs: maps.Clone(trigger.Vars), From: trigger.From, Pipelines: slices.Clone(trigger.Pipelines), Max: int32(trigger.Max)}
 		}
 		for _, script := range loaded.StepScripts(effective) {
-			definition.Scripts = append(definition.Scripts, &tsunev1.StepScript{Path: script.Path, Content: script.Content})
+			definition.Scripts = append(definition.Scripts, &tsunev1.StepScript{Path: script.Path, Content: strings.ToValidUTF8(script.Content, "\uFFFD")})
 		}
 		steps = append(steps, definition)
 	}

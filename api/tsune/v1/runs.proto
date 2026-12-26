@@ -90,25 +90,29 @@ message GetRunOutputRequest {
   // after_cursor is the next_cursor of the previous page. It is 0 to read from
   // the start.
   int64 after_cursor = 3;
-  // max_bytes is the most output to return. It is from 1 to 131072, and 32768
-  // when it is 0.
+  // max_bytes is the most output to return, from 1 to 131072. When it is 0, a
+  // page takes no further event that would put it over 32768 bytes. But it
+  // gives its first event whole, up to 131072 bytes.
   int32 max_bytes = 4;
 }
 
 // GetRunOutputResponse is a page of a run's output.
 message GetRunOutputResponse {
   RunState run_state = 1;
-  // output is the text the run printed in this page, in order.
+  // output is the text the run printed in this page, in order. U+FFFD replaces
+  // bytes that are not UTF-8. ListRunEvents returns the bytes as they are.
   string output = 2;
   // steps is the same text split by the step that printed it.
   repeated StepOutput steps = 3;
   // next_cursor is the cursor to read the next page from. It is the request's
   // after_cursor when the run printed nothing more.
   int64 next_cursor = 4;
-  // has_more says the run printed more than fit in max_bytes, so another call
+  // has_more says the run printed more than fit in the page, so another call
   // with next_cursor returns more.
   bool has_more = 5;
-  // truncated says one piece of output was longer than max_bytes and was cut.
+  // truncated says the first event of the page was longer than max_bytes, or
+  // than 131072 bytes when max_bytes is 0. The page has its start, and no page
+  // has the rest.
   bool truncated = 6;
 }
 
