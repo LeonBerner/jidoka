@@ -2,6 +2,52 @@
 
 Every release of Jidoka, newest first. Release-please writes each section from the Conventional Commit titles of the pull requests merged since the last release.
 
+## [0.10.0](https://github.com/LeonBerner/tsune/compare/v0.9.0...v0.10.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **api:** remove the MCP server ([#933](https://github.com/LeonBerner/tsune/issues/933))
+* **api:** give the options of an agent one message ([#895](https://github.com/LeonBerner/tsune/issues/895))
+* **database:** keep the options of an agent in one column ([#893](https://github.com/LeonBerner/tsune/issues/893))
+
+### Features
+
+* **examples:** add a pipeline that learns from review comments ([#772](https://github.com/LeonBerner/tsune/issues/772)) ([701007a](https://github.com/LeonBerner/tsune/commit/701007a8be2ac5b22f6836d3e3e89757b2355252))
+* **site:** replace the site with a placeholder for Tsune ([#932](https://github.com/LeonBerner/tsune/issues/932)) ([8e0cc4e](https://github.com/LeonBerner/tsune/commit/8e0cc4eeb04e7faa60c18c39564d394cdc6ec7d0))
+
+
+### Fixes
+
+* **config:** name no Go type in the message about a wrong file ([#920](https://github.com/LeonBerner/tsune/issues/920)) ([b7c5b0d](https://github.com/LeonBerner/tsune/commit/b7c5b0df3fb62d35d1d79fbf9dcd707b30ce8dcc))
+* **controlplane:** report changed tracker credentials on a reload ([#756](https://github.com/LeonBerner/tsune/issues/756)) ([f264032](https://github.com/LeonBerner/tsune/commit/f264032640917d0be2229c915b6da347b52fe75a))
+* **engine:** find the step after a gate in the engine ([#907](https://github.com/LeonBerner/tsune/issues/907)) ([3d6e55d](https://github.com/LeonBerner/tsune/commit/3d6e55d376e406d4ee6232e9ec297559b39f4605))
+* **engine:** hide a later job that the caller may not read ([#865](https://github.com/LeonBerner/tsune/issues/865)) ([3671184](https://github.com/LeonBerner/tsune/commit/3671184a5235abe960bca2be560fa2856b579027))
+* **engine:** leave the repository out of the merge order messages ([#873](https://github.com/LeonBerner/tsune/issues/873)) ([3b3ed48](https://github.com/LeonBerner/tsune/commit/3b3ed483ad0935f91c0c69e5c37f249f20dbb92b))
+* **engine:** name no hidden repository when a linked job cannot start ([#872](https://github.com/LeonBerner/tsune/issues/872)) ([6d05904](https://github.com/LeonBerner/tsune/commit/6d0590474f1fafcf50aabe871a690635f20bde4f))
+* **engine:** start a job again when its wake came as its workflow ended ([#794](https://github.com/LeonBerner/tsune/issues/794)) ([9ee667c](https://github.com/LeonBerner/tsune/commit/9ee667c8752d0037bd16945f42e8b63679d810c4))
+* **engine:** start no second workflow for a job that just ended ([#833](https://github.com/LeonBerner/tsune/issues/833)) ([bcbc7a0](https://github.com/LeonBerner/tsune/commit/bcbc7a0c2bfb7eb7737e0b637a02895a4a43d3d7))
+* **insights:** count only an exact low-risk approval as one ([#757](https://github.com/LeonBerner/tsune/issues/757)) ([61273c8](https://github.com/LeonBerner/tsune/commit/61273c850433802e74835fc5c1a8de5b105d3827))
+* **jobs:** lock the jobs before retention deletes their data ([#905](https://github.com/LeonBerner/tsune/issues/905)) ([9785ec0](https://github.com/LeonBerner/tsune/commit/9785ec072f16bbc3b3309ca11888b58ba2987088))
+* **mask:** keep every secret pattern in one place ([#870](https://github.com/LeonBerner/tsune/issues/870)) ([1d87927](https://github.com/LeonBerner/tsune/commit/1d87927847854b71fca95f9eccb6469c7d1151c5))
+* **runner:** refuse settings that no file could give ([#925](https://github.com/LeonBerner/tsune/issues/925)) ([ea221cf](https://github.com/LeonBerner/tsune/commit/ea221cf01b7e2b5614950d2dc551a567ffe0203a))
+* **runner:** try the owner scan again when ps hangs ([#929](https://github.com/LeonBerner/tsune/issues/929)) ([c46b751](https://github.com/LeonBerner/tsune/commit/c46b75108fe17b87c71ffd1c4854510928e229aa))
+* **site:** serve the public site at tsune.dev ([#914](https://github.com/LeonBerner/tsune/issues/914)) ([3750d9f](https://github.com/LeonBerner/tsune/commit/3750d9f9876ebd7ae2b2ece6bfb39b5624731eea))
+* **web:** keep the effort of a run on another harness ([#891](https://github.com/LeonBerner/tsune/issues/891)) ([b405747](https://github.com/LeonBerner/tsune/commit/b405747c1cfb1d34a747c3d38c4e01ecf311a1b3))
+* **web:** stop the early load of pages when the app closes ([#902](https://github.com/LeonBerner/tsune/issues/902)) ([a476aa9](https://github.com/LeonBerner/tsune/commit/a476aa95f65e368e1c26e50682bf9326c871bb0c))
+
+
+### Performance
+
+* **web:** load each page of the web app from its own file ([#880](https://github.com/LeonBerner/tsune/issues/880)) ([b3e6d0b](https://github.com/LeonBerner/tsune/commit/b3e6d0bf0a08c6d3988f90d0c141cf5fd435d32c))
+
+
+### Refactoring
+
+* **api:** give the options of an agent one message ([#895](https://github.com/LeonBerner/tsune/issues/895)) ([81972f0](https://github.com/LeonBerner/tsune/commit/81972f09353a627e25396afccb48c00f5c967d15))
+* **api:** remove the MCP server ([#933](https://github.com/LeonBerner/tsune/issues/933)) ([8a0e14e](https://github.com/LeonBerner/tsune/commit/8a0e14e2889ebabe3d77f353860d38f608763397))
+* **database:** keep the options of an agent in one column ([#893](https://github.com/LeonBerner/tsune/issues/893)) ([ebe36f2](https://github.com/LeonBerner/tsune/commit/ebe36f2c2bab2d9244dbfe6764ce42e8bf1a17a5))
+
 ## [0.9.0](https://github.com/LeonBerner/jidoka/compare/v0.8.1...v0.9.0) (2026-12-23)
 
 
