@@ -28,7 +28,7 @@ func HideEnvironment(args []string) error {
 	if descriptor := os.Getenv(environmentFD); descriptor != "" {
 		return takeEnvironment(descriptor)
 	}
-	if !slices.Contains(args, "start") && !slices.Contains(args, "runner") {
+	if !hidesEnvironment(args) {
 		return nil
 	}
 	executable, err := os.Executable()
@@ -61,6 +61,10 @@ func HideEnvironment(args []string) error {
 		return !slices.Contains(shownEnvironment, name)
 	})
 	return fmt.Errorf("hide the environment: %w", syscall.Exec(executable, os.Args, append(shown, environmentFD+"="+strconv.Itoa(pipe[0]))))
+}
+
+func hidesEnvironment(args []string) bool {
+	return slices.Contains(args, "start") || slices.Contains(args, "runner")
 }
 
 // takeEnvironment reads the environment HideEnvironment wrote. os.Setenv

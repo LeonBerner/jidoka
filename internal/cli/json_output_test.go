@@ -61,7 +61,7 @@ func TestTheTextOfAnAnswerHasNoControlCharacters(t *testing.T) {
 				t.Fatalf("got %+v, want an answer", got)
 			}
 			requireNoControls(t, got.stdout)
-			if call.answers != nil && path != "eval compare" && !strings.Contains(got.stdout, hostileLine) {
+			if call.answers != nil && path != "eval compare" && !printsNoTextOfTheServer[path] && !strings.Contains(got.stdout, hostileLine) {
 				t.Errorf("stdout = %q, want %q with a space for each control character", got.stdout, hostileLine)
 			}
 		})

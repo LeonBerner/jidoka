@@ -19,18 +19,23 @@ var listColumns = []string{"ID", "GROUP", "STATE", "REPOSITORY", "PIPELINE", "TI
 
 func tableOf(t *testing.T, stdout string) []map[string]string {
 	t.Helper()
+	return tableWith(t, stdout, listColumns)
+}
+
+func tableWith(t *testing.T, stdout string, columns []string) []map[string]string {
+	t.Helper()
 	requireNoControls(t, stdout)
 	lines := strings.Split(strings.TrimSuffix(stdout, "\n"), "\n")
-	if got := strings.Fields(lines[0]); !slices.Equal(got, listColumns) || strings.Contains(stdout, "\t") {
-		t.Fatalf("the table starts with %q, want the columns %q with spaces between them", lines[0], listColumns)
+	if got := strings.Fields(lines[0]); !slices.Equal(got, columns) || strings.Contains(stdout, "\t") {
+		t.Fatalf("the table starts with %q, want the columns %q with spaces between them", lines[0], columns)
 	}
 	var rows []map[string]string
 	for _, line := range lines[1:] {
 		row, cells := map[string]string{}, []rune(line)
-		for i, name := range listColumns {
+		for i, name := range columns {
 			from, to := strings.Index(lines[0], name), len(cells)
-			if i+1 < len(listColumns) {
-				to = min(to, strings.Index(lines[0], listColumns[i+1]))
+			if i+1 < len(columns) {
+				to = min(to, strings.Index(lines[0], columns[i+1]))
 			}
 			row[name] = strings.TrimSpace(string(cells[min(from, to):to]))
 		}

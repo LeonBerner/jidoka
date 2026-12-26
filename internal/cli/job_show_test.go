@@ -13,7 +13,7 @@ import (
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 )
 
-var namedCommand = regexp.MustCompile(`tsune ((?:job|eval|setup|run|gate|token|user)(?: [a-z][a-z-]*)*)`)
+var namedCommand = regexp.MustCompile(`tsune ((?:job|project|eval|setup|run|gate|token|user)\b(?: [a-z][a-z-]*)*)`)
 
 func planeWith(page *tsunev1.GetJobResponse) *jobsPlane {
 	return &jobsPlane{jobs: []*tsunev1.GetJobResponse{page}}

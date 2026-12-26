@@ -166,6 +166,8 @@ func refuseWith(code connect.Code, message string) http.HandlerFunc {
 	}
 }
 
+var printsNoTextOfTheServer = map[string]bool{"project add": true, "project remove": true}
+
 var addsNotes = map[string]bool{"job list": true, "job log": true}
 
 type commandCase struct {
@@ -213,7 +215,15 @@ func commandCases(t *testing.T) map[string]commandCase {
 	listed := &tsunev1.ListJobsResponse{Jobs: []*tsunev1.Job{page.Job}, Counts: &tsunev1.JobCounts{NeedsPerson: 1}, Total: 1, Limit: 20, DoneLimit: &one, DoneTotal: new(int32)}
 	events := numbered(stepStarts(hostile), outputs("ok\n"))
 	getJob := tsunev1connect.JobServiceGetJobProcedure
+	begun := &tsunev1.CreateJobResponse{Job: page.Job, Created: true}
+	setup := &tsunev1.Setup{Projects: []*tsunev1.Project{{Repository: "owner/repo", Source: tsunev1.ProjectSource_PROJECT_SOURCE_APP, Problem: hostile}}}
+	shownSetup, added, removed := &tsunev1.GetSetupResponse{Setup: setup}, &tsunev1.AddProjectResponse{Setup: setup}, &tsunev1.RemoveProjectResponse{Setup: setup}
 	return map[string]commandCase{
+		"job start":      {[]string{"job", "start", "--repo", "owner/repo", "Fix it"}, apiAnswers{tsunev1connect.JobServiceCreateJobProcedure: begun}, begun},
+		"project list":   {[]string{"project", "list"}, apiAnswers{tsunev1connect.SetupServiceGetSetupProcedure: shownSetup}, shownSetup},
+		"project add":    {[]string{"project", "add", "owner/repo"}, apiAnswers{tsunev1connect.SetupServiceAddProjectProcedure: added}, added},
+		"project remove": {[]string{"project", "remove", "owner/repo", "--yes"}, apiAnswers{tsunev1connect.SetupServiceRemoveProjectProcedure: removed}, removed},
+
 		"job list":     {[]string{"job", "list"}, apiAnswers{tsunev1connect.JobServiceListJobsProcedure: listed}, listed},
 		"job show":     {[]string{"job", "show", jobID}, apiAnswers{getJob: page}, page},
 		"job log":      {[]string{"job", "log", jobID}, apiAnswers{getJob: page, tsunev1connect.RunServiceListRunEventsProcedure: &tsunev1.ListRunEventsResponse{Events: events}}, nil},
