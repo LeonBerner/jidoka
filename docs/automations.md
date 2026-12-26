@@ -10,27 +10,33 @@ plane database. You can also check it into the factory, as `factory/automations/
 
    ```markdown
    ---
-   schedule: "0 9 * * 1-5"   # optional; omit for manual-only
+   schedule: "0 9 * * 1"
    timezone: UTC
    repo: owner/name
-   base_branch: develop      # optional; defaults to the repository's default branch
    pipeline: default
-   harness: codex            # optional; agy, claude, codex or pi
-   model: gpt-5-codex        # optional
-   effort: high              # optional; advisor: too, for claude
-   runs_on: [linux, gpu]     # optional; adds to the pipeline's runs_on
-   vars:                     # optional; pipeline input values (validated against pipeline inputs)
-     environment: staging
-   budget: { tokens: 300000 }   # optional; caps each job, in place of the pipeline's budget
-   daily_budget: { usd: 20 }    # optional; caps all its runs in a UTC day
    ---
-   The prompt goes here.
+   Update each dependency that has a new patch version. Run the tests after each update, and leave out
+   an update that breaks them.
    ```
 
    Quote `schedule`, because a cron line can start with `*`.
 
 2. For an automation that runs only when someone runs it, leave out `schedule` and `timezone`.
-3. Run `tsune reload`.
+3. In the front matter, add the optional [fields](#automation-fields) that the jobs need, such as these:
+
+   ```yaml
+   base_branch: develop
+   harness: codex
+   model: gpt-5-codex
+   effort: high
+   runs_on: [linux, gpu]
+   vars:                     # only inputs that the pipeline declares
+     environment: staging
+   budget: { tokens: 300000 }
+   daily_budget: { usd: 20 }
+   ```
+
+4. Run `tsune setup check`, then `tsune reload`.
 
 ## Run an automation now
 

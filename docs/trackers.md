@@ -11,7 +11,7 @@ to all three.
 A tracker's jobs run the `pipeline` set in its config section, or `server.default_pipeline` when that
 is not set. To run another pipeline for one issue, do these steps:
 
-1. Add a `pipeline:<name>` label to the issue, such as `pipeline:plan-and-build`. The `pipeline:`
+1. Add a `pipeline:<name>` label to the issue, such as `pipeline:cross-model-review`. The `pipeline:`
    prefix matches in any case, and Tsune trims whitespace around the name.
 2. Hand the issue to Tsune as usual. In Linear, a label that was on the issue when someone created
    it counts too.

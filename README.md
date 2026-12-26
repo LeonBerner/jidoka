@@ -214,7 +214,7 @@ workflows and the live updates can run as separate processes from one binary, wi
 | [Pipelines](docs/pipelines.md) | Steps, inputs, retries and timeouts |
 | [Gates](docs/gates.md) | Steps that pause a job until a person approves it |
 | [Linked jobs](docs/linked-jobs.md) | Jobs that start other jobs, such as a deploy after a merge |
-| [Recipes](docs/recipes.md) | Pipelines to copy for cross-model review, approval gates, deploys, inputs, and observe mode |
+| [Recipes](docs/recipes.md) | Pipelines to copy for cross-model review, a change in several repositories, and formal checks |
 | [Merging](docs/merging.md) | The merge gate, merge policies and the tripwire |
 | [Push guard](docs/push-guard.md) | The changes that Tsune holds before a push |
 | [Checks](docs/checks.md) | Repository checks and formal checks |

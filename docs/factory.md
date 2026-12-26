@@ -182,7 +182,6 @@ JSON holds only UTF-8, so a byte that is not UTF-8 becomes the character U+FFFD.
 | The changes that Tsune holds before a push | [Push guard](push-guard.md) |
 | Repository checks and formal checks | [Checks](checks.md) |
 | Failed checks and review comments on an open pull request | [PR Steward](pr-steward.md) |
-| A pipeline that learns from review comments | [Lessons](lessons.md) |
 | Prices and budgets | [Budgets](budgets.md) |
 | Workspaces that stay ready between jobs | [Warm workspaces](warm-workspaces.md) |
 | Work across the projects of a home repository | [Home repository](home-repository.md) |

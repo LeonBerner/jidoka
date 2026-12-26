@@ -39,14 +39,8 @@ For a project added in the web app, an admin chooses its home on Settings → Pr
 A change across repositories starts as one job in the home that plans it. The
 [`plan-across-repos`](../examples/pipelines/plan-across-repos.yaml) recipe does this.
 
-1. Copy the recipe and its agent into the factory, and reload:
-
-   ```sh
-   cp examples/pipelines/plan-across-repos.yaml factory/pipelines/
-   cp examples/pipelines/agents/plan-across-repos.md factory/agents/
-   tsune reload
-   ```
-
+1. Install the [recipe](recipes.md#plan-a-change-across-repositories) and its agent, and run
+   `tsune reload`.
 2. Open an issue in the home, such as "Show the currency of each price everywhere".
 3. Start a job from the issue with `plan-across-repos` as its pipeline. With
    [GitHub Issues](github-issues.md), put the trigger label and a `pipeline:plan-across-repos` label

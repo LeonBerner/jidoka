@@ -62,13 +62,7 @@ Then make a pipeline run the checks.
 **Caution:** Do all of these steps before you rely on a formal check. The `default` pipeline does not
 run formal checks. It merges without them, and it gives no warning.
 
-1. Copy the [`formal-verify` recipe](recipes.md#formal-checks-before-the-merge) into the factory.
-   `<source>` is a checkout of the Tsune repository:
-
-   ```sh
-   cp <source>/examples/pipelines/formal-verify.yaml factory/pipelines/
-   ```
-
+1. Install the [`formal-verify` recipe](recipes.md#formal-checks-before-the-merge).
 2. Set `server.default_pipeline: formal-verify` in `config.yaml`, or name `formal-verify` in a job. If a
    tracker has a `pipeline` setting of its own, change that setting too.
 3. Run `tsune reload`.
