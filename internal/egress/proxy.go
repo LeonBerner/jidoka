@@ -42,6 +42,7 @@ type Options struct {
 // to. It tunnels every other connection unread.
 type Proxy struct {
 	options   Options
+	reach     *reach
 	authority *authority
 	upstream  *http.Transport
 	through   func(*http.Request) (*url.URL, error)
@@ -71,7 +72,13 @@ func New(options Options) (*Proxy, error) {
 	if err != nil {
 		return nil, err
 	}
-	proxy := &Proxy{options: options, authority: made, through: http.ProxyFromEnvironment, read: newQueue(), runs: map[string]*Run{}}
+	var opens *reach
+	if len(options.Reach) > 0 || options.ReachSetting != "" || options.ControlPlane != "" {
+		if opens, err = newReach(options); err != nil {
+			return nil, err
+		}
+	}
+	proxy := &Proxy{options: options, reach: opens, authority: made, through: http.ProxyFromEnvironment, read: newQueue(), runs: map[string]*Run{}}
 	proxy.lookup, proxy.connect, proxy.own = net.DefaultResolver.LookupNetIP, (&net.Dialer{Timeout: dialTimeout}).DialContext, ownAddresses
 	proxy.upstream = &http.Transport{
 		DialContext: func(ctx context.Context, _, address string) (net.Conn, error) {
@@ -130,6 +137,7 @@ type Run struct {
 	credentials []Credential
 	ctx         context.Context
 	end         context.CancelFunc
+	refusals    refusals
 }
 
 func (p *Proxy) Open(credentials []Credential) *Run {
@@ -211,6 +219,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		upstream, err := p.dial(r.Context(), address, public)
+		run.refusals.log(p.options.Log, err)
+		if refused := (*refusal)(nil); errors.As(err, &refused) {
+			refuseConnect(w, refused)
+			return
+		}
 		if err != nil {
 			refuseDial(w, err)
 			return
@@ -261,16 +274,11 @@ func (p *Proxy) dial(ctx context.Context, address string, public bool) (net.Conn
 	if err != nil {
 		return nil, err
 	}
-	if through != nil {
-		// That proxy looks names up itself, so only an address can be checked.
-		host, _ := hostPort(address, "")
-		if ip, err := netip.ParseAddr(host); err == nil && public && !PublicAddress(ip) {
-			return nil, errInternal
-		}
-		return dialThrough(ctx, through, address)
-	}
 	if public {
-		return p.dialPublic(ctx, address)
+		return p.dialChecked(ctx, through, address)
+	}
+	if through != nil {
+		return dialThrough(ctx, through, address)
 	}
 	return p.connect(ctx, "tcp", address)
 }
@@ -354,6 +362,7 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, run *Run, scheme
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			run.refusals.log(p.options.Log, err)
 			if errors.Is(err, errInternal) {
 				http.Error(w, err.Error(), http.StatusForbidden)
 				return

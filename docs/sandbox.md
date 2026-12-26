@@ -61,6 +61,7 @@ container covers them, and so does each of the three systemd settings.
      enabled: true
      read: []    # extra paths steps may read
      write: []   # extra paths steps may read and write
+     reach: []   # private addresses that the runner's proxy opens
    ```
 
 3. If the runner runs Claude Code, put `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` in
@@ -82,6 +83,32 @@ The sandbox is off by default. To run steps without it, set `sandbox.enabled: fa
 3. Restart the runner.
 
 [Sandbox settings](#sandbox-settings) says how the runner reads a path.
+
+## Let steps reach a private address
+
+With the sandbox on, the runner's proxy refuses each address that is not public, such as `localhost`
+or a machine on your network. A refused step gets a message like this one, and the runner's log has it
+too:
+
+```text
+a step cannot reach "forge.home:3000", because its address is not public. The setting sandbox.reach can open this host and port
+```
+
+**Caution:** Do not rely on the proxy alone to protect a service on your network. A step can go around
+it.
+
+1. Add the host and the port to `sandbox.reach`:
+
+   ```yaml
+   sandbox:
+     enabled: true
+     reach: [forge.home:3000, localhost:11434]
+   ```
+
+2. Restart the runner.
+
+The forge of a job and the hosts in `credentials` need no entry.
+[What the proxy opens](#what-the-proxy-opens) gives the rules.
 
 ## Read what the sandbox denied on macOS
 
@@ -206,6 +233,7 @@ weakest first:
 | `sandbox.enabled` | Run every step in the sandbox. Default `false` |
 | `sandbox.read` | More paths that steps can read |
 | `sandbox.write` | More paths that steps can read and write |
+| `sandbox.reach` | The private addresses that the runner's proxy opens, each as `host:port` |
 | `step_users` | One OS user for each slot. Linux only, and the runner must run as root |
 
 The runner reads each path in `sandbox.read` and `sandbox.write` by these rules:
@@ -250,13 +278,40 @@ later agent what to do.
 
 ### What a sandboxed step can reach
 
-- **IP**: any host, including services that listen on the host's `localhost`.
+- **IP**: any host, including services that listen on the host's `localhost`. The runner's proxy
+  [refuses private addresses](#what-the-proxy-opens), but a step can connect without the proxy.
 - **Unix sockets on macOS**: no socket outside its run and its `sandbox.write` paths, except the
   DNS responder. So a local tmux server, ssh agent or gpg agent stays out of reach.
 - **Unix sockets on Linux**: a socket at any path that the step can see, the paths in
   `sandbox.read` included. Keep an agent's socket out of them.
 - **Abstract Unix sockets on Linux**: a Linux step shares the host's network. So it can
   reach an abstract Unix socket, which has no path, such as an X server's.
+
+### What the proxy opens
+
+The runner sets the variables that send tools to its proxy
+([What a local step gets](runners.md#what-a-local-step-gets)). With the sandbox on, the proxy
+looks up each host. It connects only to an address that it checked:
+
+| Destination | What the proxy does |
+| --- | --- |
+| A host with only public addresses | Opens it |
+| A host with an address that is not public | Refuses it, unless `sandbox.reach` names this host and port |
+| The forge of the run, and the hosts in `credentials` | Opens them at their own port, without a check of the address |
+| The address in `control_plane` | Refuses it when it is private or on this machine, whatever `sandbox.reach` says |
+
+- **One name.** An entry opens the name or the address that it gives, and no other name for the same
+  machine. `localhost:11434` does not open `127.0.0.1:11434`.
+- **`localhost`.** Most tools go to `localhost` without the proxy. An entry such as `localhost:11434` is
+  for the tools that ask the proxy anyway.
+- **The control plane.** The runner does not start when an entry shows the address in `control_plane`.
+  For a name, the proxy compares the addresses at each connection. It takes all addresses of this
+  machine as one.
+- **Credentials.** The proxy does not check a host in `credentials`. Never name the control plane there.
+- **The log.** The runner logs at most 20 different refusals for each run, and does not repeat one.
+
+Some tools do not show why the proxy refused an HTTPS host, such as `curl`, `git` and `fetch` of Node.
+Then read the runner's log.
 
 ## How it works
 
@@ -368,8 +423,34 @@ runner that gives the level, or lower the pipeline's `isolation:`.
 - **Reported levels**: the control plane takes the level that a runner reports on trust, as it
   takes its labels. Give runner tokens only to runners whose configuration you control.
 - **Network**: a sandboxed step can reach any host over IP, and on Linux some Unix sockets, as
-  [What a sandboxed step can reach](#what-a-sandboxed-step-can-reach) says.
-  [Runner security](runner-security.md#the-local-sandbox) lists what else the sandbox does not stop.
+  [What a sandboxed step can reach](#what-a-sandboxed-step-can-reach) says. The proxy stops only the
+  tools that use it.
+- **`localhost` in a step**: tools do not use the proxy for `localhost`, the names below it,
+  `127.0.0.1`, `0.0.0.0` and `::1`. So a test can call its own server, and `sandbox.reach` does not
+  close these addresses.
+- **A forge or a credential on this machine**: tools must ask the proxy for its host. So the proxy also
+  refuses each other server at that host, such as one that a test starts. With a forge at `127.0.0.1`,
+  use `localhost` in the test. With a forge at `localhost` or a name below it, use `127.0.0.1`.
+- **A control plane behind another address**: the runner knows only the address in `control_plane`. If
+  that is the name of a proxy in front of the server, the runner does not know where the server itself
+  listens. Do not put that address in `sandbox.reach`.
+- **Sites beside the control plane**: when `control_plane` leads to this machine, the proxy refuses each
+  site on this machine at the same port, such as a second site behind the same HTTPS proxy. When it leads
+  to another machine, `sandbox.reach` cannot open another site at that same address and port. Give that
+  site another port or address. The forge and the hosts in `credentials` still work there.
+- **A proxy in front of the runner**: the runner sends each connection of a step through its own
+  `HTTPS_PROXY`, also for plain HTTP, and does not use its `HTTP_PROXY`. That proxy then looks up the
+  names. The runner then refuses only `localhost` and an address in the text of the request. That
+  proxy decides if a name can lead to a private address or to the control plane. The runner checks a
+  host in its own `NO_PROXY` itself. If the proxy cannot reach a host in `sandbox.reach`, add the host
+  to the runner's `NO_PROXY`.
+- **Public addresses in your network**: a machine at home can have a public IPv6 address. The proxy
+  opens that address like each other public one.
+- **DNS that gives private addresses**: some VPNs and network filters answer each name with a private
+  address. The proxy then refuses almost every host, and the sandbox is nearly unusable. Turn that
+  feature off for this machine, or name each host in `sandbox.reach`.
+- **More gaps**: [Runner security](runner-security.md#the-local-sandbox) lists what else the sandbox
+  does not stop.
 - **Other runners**: the runner rejects `runner.yaml` when the sandbox is on together with a
   `docker:` or `kubernetes:` block. Those runners isolate steps in containers or pods.
 - **Other hosts**: the runner rejects `runner.yaml` when the sandbox is on and the host is not

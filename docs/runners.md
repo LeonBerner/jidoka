@@ -529,6 +529,19 @@ empty `NO_PROXY`, and the variables that tools read certificates from: `SSL_CERT
 `GIT_SSL_CAINFO`, `REQUESTS_CA_BUNDLE` and `NODE_EXTRA_CA_CERTS`. When the runner itself needs a
 proxy or extra certificates, set those variables for the runner. Its own proxy then uses them.
 
+With the [sandbox](sandbox.md) on, more tools go through the proxy, and it
+[refuses private addresses](sandbox.md#what-the-proxy-opens). A step can still connect without the
+proxy. The runner then also sets these variables:
+
+- `HTTP_PROXY`, for plain HTTP
+- `NODE_USE_ENV_PROXY=1`, for the `fetch`, `http` and `https` of a Node version that knows it. Some
+  versions print a warning that this is experimental.
+- `NO_PROXY` with `localhost`, `127.0.0.1`, `0.0.0.0` and `::1`, so that a step reaches a server that
+  it started. The runner [leaves out one that the forge or a credential uses](sandbox.md#limits).
+
+**Caution:** Without the sandbox, do not put a password in the runner's `HTTP_PROXY`. Each step gets
+that variable as it is, unless its forge uses plain HTTP.
+
 `HOME` is a private directory that the runner removes after the job. With `login: true` and no
 sandbox, steps get the OS user's own `HOME`, `USER` and `LOGNAME` instead. A tool such as Claude
 Code can then use a login made on that machine. A step without the sandbox can read that home

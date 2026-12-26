@@ -204,6 +204,11 @@ Such a step can encode the value, commit it, or send it over the network.
 What a step can reach depends on its runner. On a local runner with neither the sandbox nor
 `step_users`, a step can do anything that the runner's OS user can. The sandbox is off by default.
 
+With the sandbox on, the runner's proxy refuses private addresses, also the one in
+`control_plane`. This is not a wall around the network, because a step can still connect without the
+proxy.
+[What the proxy opens](docs/sandbox.md#what-the-proxy-opens) gives the rules.
+
 [Runner security](docs/runner-security.md) says what each kind of runner stops, and lists its gaps,
 such as an open network and a shared kernel. It also says which runner to use for repositories that
 you do not trust, and what a stolen runner token can do.

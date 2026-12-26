@@ -311,6 +311,7 @@ also needs a restart.
 | `sandbox.enabled` | boolean | `false` | Run every step of a local runner in a sandbox: Seatbelt on macOS, bubblewrap on Linux. macOS and Linux only. Not allowed with `docker` or `kubernetes`. See [Sandboxing local runs](sandbox.md) |
 | `sandbox.read` | list of paths | none | More paths that sandboxed steps can read. It accepts `~` and paths relative to `runner.yaml` |
 | `sandbox.write` | list of paths | none | More paths that sandboxed steps can read and write. Every run shares them |
+| `sandbox.reach` | list of `host:port` | none | The private addresses that the runner's proxy opens to sandboxed steps, such as `[forge.home:3000, localhost:11434]`. Each entry opens one host at one port. An entry for the address in `control_plane` is an error. A step can still connect without the proxy. See [Let steps reach a private address](sandbox.md#let-steps-reach-a-private-address) |
 | `step_users` | list of OS users | none, which runs steps as the runner's own user | The OS users that a local runner starts steps as, such as `[tsune-step-1, tsune-step-2]`. See [Step users](#step-users) |
 | `warm_workspaces` | boolean | `false`, for the storage it takes | Keep each project's [warm workspace](warm-workspaces.md), so that the project's runs start from a copy of what its setup left. It is in `data_directory/warm/`. Not allowed with `kubernetes` |
 | `docker.*` | block | none | Make this a hardened Docker container runner. See [Docker settings](#docker-settings) |

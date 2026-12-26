@@ -120,6 +120,7 @@ the other.
 | --- | --- |
 | A runner token calls no method of a person | `TestARunnerTokenCallsNoMethodOfAPerson` in `internal/controlplane` |
 | A placeholder gets its value only at its own hosts, on every kind of runner | `TestEveryRunnerBindsTheSamePlaceholdersToTheSameHosts` in `internal/agentrunner` |
+| The proxy of a sandboxed runner opens no private address that `sandbox.reach` does not name, and never the address in `control_plane` | `TestTheProxyOfASandboxedRunnerOpensOnlyReach` in `internal/agentrunner`, `TestReachNeverOpensTheControlPlane` in `internal/egress` |
 | The list of those hosts holds no other host | `TestATokenGoesOnlyToTheHostsOfItsForge` and `TestTheCredentialsOfARunNameTheirHostsAndNoOther` in `internal/runner`, `TestTheRunsTokensReachNoContainerOfThePod` in `internal/kuberunner` |
 | A run that has no token for a repository starts no step | `TestNoRunnerStartsARunThatCannotReadARepository` in `internal/agentrunner` |
 | No container of a Pod gets a token of its run | `TestTheRunsTokensReachNoContainerOfThePod` in `internal/kuberunner` |
@@ -143,7 +144,12 @@ the other.
 [Runner security](../runner-security.md) says what each kind of runner protects. These limits matter
 when you change `internal/sandbox`, `internal/egress` or a connector:
 
-- A sandboxed step can reach any host over IP.
+- A sandboxed step can reach any host over IP. The proxy of a local runner refuses private addresses,
+  but nothing makes a step use the proxy.
+- Check an address in the proxy, never a name, and connect to the address that you checked. A second
+  lookup can give another one.
+- A tool that goes around the proxy sends a placeholder. So `NO_PROXY` must never name a host that a
+  credential is bound to.
 - Under bubblewrap, a step also reaches each abstract socket of the host, and each socket at a path that
   it can see. Seatbelt lets it reach none outside its run, except the DNS responder.
 - Seatbelt takes the last rule that matches, so the deny rules come last. bubblewrap mounts in order, so
