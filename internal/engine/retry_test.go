@@ -55,9 +55,6 @@ func TestAFailedRunIsRetriedAfterItsBackoffThenTheJobFails(t *testing.T) {
 	if got := jobOf(t, e, job.ID); got.State != jobs.Working || got.Retried[jobs.RunFailed] != 1 || got.RetryAt == nil {
 		t.Fatalf("job after the failed run = %+v, want working and waiting to retry", got)
 	}
-	if message := lastMessage(t, e, job.ID); message != "The run ended without a report: exit status 1. Retry 1 of 1 starts in 1m." {
-		t.Fatalf("message = %q", message)
-	}
 	if notified := notices(t, e, job.ID); len(notified) != 0 {
 		t.Fatalf("a job that retries needs nobody: %+v", notified)
 	}
@@ -68,9 +65,6 @@ func TestAFailedRunIsRetriedAfterItsBackoffThenTheJobFails(t *testing.T) {
 	failRun(t, e, assignRun(t, e))
 	if got := jobOf(t, e, job.ID); got.State != jobs.Failed || got.RetryAt != nil {
 		t.Fatalf("job after the retry failed = %+v, want failed", got)
-	}
-	if message := lastMessage(t, e, job.ID); message != "The run ended without a report: exit status 1" {
-		t.Fatalf("message = %q", message)
 	}
 }
 

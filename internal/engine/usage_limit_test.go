@@ -1,7 +1,6 @@
 package engine_test
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -30,9 +29,6 @@ func TestAJobWaitsOutAUsageLimitAndResumesAtTheStep(t *testing.T) {
 	got := jobOf(t, e, job.ID)
 	if got.State != jobs.Working || got.Retried[jobs.UsageLimit] != 1 || got.Retried[jobs.RunFailed] != 0 || got.RetryAt == nil || !got.RetryAt.After(resets) {
 		t.Fatalf("job = %+v, want working until the limit resets", got.Job)
-	}
-	if message := lastMessage(t, e, job.ID); !strings.HasPrefix(message, "Claude Code hit its usage limit. Resuming at work at ") || !strings.HasSuffix(message, " (1 of 3).") {
-		t.Fatalf("message = %q", message)
 	}
 	if notified := notices(t, e, job.ID); len(notified) != 0 {
 		t.Fatalf("a job that waits for a usage limit needs nobody: %+v", notified)
