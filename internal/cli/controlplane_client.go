@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -75,43 +74,41 @@ func (p controlPlane) checkRevision(ctx context.Context) error {
 
 func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, flagToken string) (controlPlane, error) {
 	target := cmp.Or(strings.TrimSpace(flagURL), strings.TrimSpace(os.Getenv(urlEnv)))
-	if target == "" {
+	token := cmp.Or(strings.TrimSpace(flagToken), strings.TrimSpace(os.Getenv(tokenEnv)))
+	var local string
+	if target == "" || token == "" {
 		var err error
-		if target, err = readControlPlaneURL(options.configPath); err != nil {
+		if local, err = readControlPlaneURL(options.configPath); err != nil {
+			if target != "" {
+				err = fmt.Errorf("found no token for %s: %w", target, err)
+			}
 			return controlPlane{}, err
 		}
 	}
+	target = cmp.Or(target, local)
 	parsed, err := url.Parse(target)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return controlPlane{}, fmt.Errorf("invalid control plane URL %q", target)
 	}
-	plane := controlPlane{url: strings.TrimRight(target, "/"), token: cmp.Or(strings.TrimSpace(flagToken), strings.TrimSpace(os.Getenv(tokenEnv)))}
-	if plane.token == "" && !isLoopbackHost(parsed.Hostname()) {
-		return controlPlane{}, fmt.Errorf("the control plane at %s is not on this machine; pass --url and --token (or set TSUNE_URL and TSUNE_TOKEN) to reach it", plane.url)
+	plane := controlPlane{url: strings.TrimRight(target, "/"), token: token}
+	if token == "" {
+		if plane.token, plane.tokenFile, err = tokenOfThisMachine(options.configPath, target, local); err != nil {
+			return controlPlane{}, err
+		}
 	}
-	if err := plane.checkRevision(ctx); err != nil {
-		return controlPlane{}, err
-	}
-	if plane.token != "" {
-		return plane, nil
-	}
-	if plane.tokenFile, err = statePath(options.configPath, commandsTokenFile); err != nil {
-		return controlPlane{}, err
-	}
-	plane.token, err = readCommandsToken(plane.tokenFile)
-	if errors.Is(err, fs.ErrNotExist) {
-		return controlPlane{}, fmt.Errorf("%s does not exist; tsune start makes it when the database is SQLite. For another control plane, make a token with tsune token create, then pass --token or set TSUNE_TOKEN", plane.tokenFile)
-	}
-	if err != nil {
-		return controlPlane{}, err
-	}
-	return plane, nil
+	return plane, plane.checkRevision(ctx)
 }
 
-func isLoopbackHost(host string) bool {
-	if strings.EqualFold(host, "localhost") {
-		return true
+func tokenOfThisMachine(configPath, target, local string) (token, path string, err error) {
+	if path, err = statePath(configPath, commandsTokenFile); err != nil {
+		return "", "", err
 	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	if !sameLoopbackAddress(target, local) {
+		return "", "", fmt.Errorf("found no token for %s; %s is only for the control plane that runs beside it, at its loopback address. Pass --token or set TSUNE_TOKEN", target, path)
+	}
+	token, err = readCommandsToken(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", "", fmt.Errorf("%s does not exist; tsune start makes it when the database is SQLite. For another control plane, make a token with tsune token create, then pass --token or set TSUNE_TOKEN", path)
+	}
+	return token, path, err
 }

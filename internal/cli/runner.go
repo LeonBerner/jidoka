@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LeonBerner/tsune/api/runner/sdk"
@@ -80,14 +81,28 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			warnNoGitHubAuth := tsuneConfig.GitHub.App == nil &&
 				strings.TrimSpace(os.Getenv(forge.GitHubTokenEnv)) == "" &&
 				strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) == ""
-			var cleanupState func()
-			defer func() {
-				if cleanupState != nil {
-					cleanupState()
+			serving, stopServing := context.WithCancel(context.WithoutCancel(command.Context()))
+			var state sync.Mutex
+			release := func() {}
+			// The address stops counting before the port is free, so no command sends a token to the next program there.
+			stop := func() {
+				state.Lock()
+				defer state.Unlock()
+				release()
+				stopServing()
+			}
+			defer stop()
+			defer context.AfterFunc(command.Context(), stop)()
+			return server.Serve(serving, role, func(address net.Addr) {
+				state.Lock()
+				defer state.Unlock()
+				if serving.Err() == nil {
+					if held, err := writeControlPlaneState(tsuneConfig, address); err == nil {
+						release = held
+					} else {
+						fmt.Fprintf(log, "tsune: warning: the commands on this machine cannot find this control plane: %s\n", err)
+					}
 				}
-			}()
-			return server.Serve(command.Context(), role, func(address net.Addr) {
-				cleanupState, _ = writeControlPlaneState(tsuneConfig, address)
 				listenURL := controlPlaneURL(address.String(), tsuneConfig.Server.TLSCert != "")
 				fmt.Fprintf(log, "tsune: control plane listening on %s\n", listenURL)
 				if role != controlplane.RoleAll {

@@ -919,7 +919,7 @@ func (q *Queries) ListPendingInvites(ctx context.Context, now string) ([]ListPen
 }
 
 const listTokens = `-- name: ListTokens :many
-SELECT name, role, scope, forge_read, created_by, prefix, created_at, last_used_at, revoked_at FROM tokens ORDER BY created_at, id
+SELECT name, role, scope, forge_read, created_by, prefix, created_at, last_used_at, revoked_at, expires_at FROM tokens ORDER BY created_at, id
 `
 
 type ListTokensRow struct {
@@ -932,6 +932,7 @@ type ListTokensRow struct {
 	CreatedAt  string
 	LastUsedAt sql.NullString
 	RevokedAt  sql.NullString
+	ExpiresAt  sql.NullString
 }
 
 func (q *Queries) ListTokens(ctx context.Context) ([]ListTokensRow, error) {
@@ -953,6 +954,7 @@ func (q *Queries) ListTokens(ctx context.Context) ([]ListTokensRow, error) {
 			&i.CreatedAt,
 			&i.LastUsedAt,
 			&i.RevokedAt,
+			&i.ExpiresAt,
 		); err != nil {
 			return nil, err
 		}

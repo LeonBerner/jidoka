@@ -127,7 +127,7 @@ func initializeTsune(ctx context.Context, rawDirectory string, initOpts initOpti
 	if err := os.MkdirAll(directory, 0o755); err != nil {
 		return fmt.Errorf("create directory %s: %w", directory, err)
 	}
-	if err := ensureStateDirectory(filepath.Join(directory, config.StateDir), output); err != nil {
+	if err := ensureStateDirectory(filepath.Join(directory, config.StateDir), "", output); err != nil {
 		return err
 	}
 	if err := ignoreStateDirectory(directory, output); err != nil {
@@ -407,7 +407,7 @@ func installFile(root, name string, body []byte, output io.Writer) error {
 	return nil
 }
 
-func ensureStateDirectory(path string, output io.Writer) error {
+func ensureStateDirectory(path, logPrefix string, output io.Writer) error {
 	if err := ensureDirectory(path); err != nil {
 		return err
 	}
@@ -415,13 +415,16 @@ func ensureStateDirectory(path string, output io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("inspect %s: %w", path, err)
 	}
-	if info.Mode().Perm()&0o077 == 0 {
+	before := info.Mode().Perm()
+	// A step user passes through this directory to its run, so the right to pass through stays.
+	after := before &^ 0o066
+	if before == after {
 		return nil
 	}
-	if err := os.Chmod(path, 0o700); err != nil {
+	if err := os.Chmod(path, after); err != nil {
 		return fmt.Errorf("make %s private: %w", path, err)
 	}
-	fmt.Fprintf(output, "made %s/ private to you (it was %o)\n", config.StateDir, info.Mode().Perm())
+	fmt.Fprintf(output, "%smade %s/ private to you (mode %o, it was %o)\n", logPrefix, config.StateDir, after, before)
 	return nil
 }
 

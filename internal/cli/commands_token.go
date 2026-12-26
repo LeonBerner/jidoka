@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -29,27 +30,51 @@ func ensureCommandsToken(ctx context.Context, people *identity.Store, configPath
 		return "", err
 	}
 	directory := filepath.Dir(path)
-	if err := ensureStateDirectory(directory, io.Discard); err != nil {
+	if err := ensureStateDirectory(directory, "tsune: ", log); err != nil {
 		return "", err
 	}
-	unlock, err := lockDirectory(directory)
+	unlock, err := lockDirectory(ctx, directory)
 	if err != nil {
 		return "", err
 	}
 	defer unlock()
 
-	token, err := readCommandsToken(path)
+	temporary := filepath.Join(directory, "."+commandsTokenFile+".tmp")
+	_ = os.Remove(temporary)
+	secret, err := readCommandsToken(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return installCommandsToken(ctx, people, path)
+		return installCommandsToken(ctx, people, path, temporary)
 	}
 	if err != nil {
 		return "", err
 	}
-	known, err := people.Authenticate(ctx, token)
+	known, err := people.Authenticate(ctx, secret)
 	if errors.Is(err, identity.ErrNotFound) {
 		return "", replaceCommandsToken(path, "holds a token that does not work")
 	}
-	return known.Name, err
+	if err != nil {
+		return "", err
+	}
+	tokens, err := people.ListTokens(ctx)
+	if err != nil {
+		return "", err
+	}
+	if token, found := activeToken(tokens, known.Name); !found || !isCommandsToken(token) {
+		return "", replaceCommandsToken(path, "holds a token of another kind, and the commands need a full operator token with no owner and no end")
+	}
+	return known.Name, nil
+}
+
+func activeToken(tokens []identity.TokenInfo, name string) (identity.TokenInfo, bool) {
+	at := slices.IndexFunc(tokens, func(token identity.TokenInfo) bool { return token.Name == name && token.RevokedAt == nil })
+	if at < 0 {
+		return identity.TokenInfo{}, false
+	}
+	return tokens[at], true
+}
+
+func isCommandsToken(token identity.TokenInfo) bool {
+	return token.Role == identity.RoleOperator && token.Scope == identity.ScopeAll && token.OwnerID == "" && token.ExpiresAt == nil
 }
 
 func replaceCommandsToken(path, problem string) error {
@@ -86,55 +111,68 @@ func readCommandsToken(path string) (string, error) {
 	return token, nil
 }
 
-func installCommandsToken(ctx context.Context, people *identity.Store, path string) (name string, err error) {
+func installCommandsToken(ctx context.Context, people *identity.Store, path, temporary string) (name string, err error) {
 	// The file opens before the token exists, so a folder that refuses it leaves no token that nobody can read.
-	file, err := os.CreateTemp(filepath.Dir(path), "."+commandsTokenFile+"-*")
+	file, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return "", err
 	}
-	defer os.Remove(file.Name())
+	defer os.Remove(temporary)
 	defer file.Close()
-	name, token, err := issueCommandsToken(ctx, people)
+	name, secret, err := issueCommandsToken(ctx, people)
 	if err != nil {
 		return "", fmt.Errorf("make the token of %s: %w", path, err)
 	}
-	if _, err := file.WriteString(token + "\n"); err != nil {
+	if _, err := file.WriteString(secret + "\n"); err != nil {
 		return name, err
 	}
-	if err := file.Close(); err != nil {
+	if err := errors.Join(file.Sync(), file.Close()); err != nil {
 		return name, err
 	}
-	return name, os.Rename(file.Name(), path)
+	return name, os.Rename(temporary, path)
 }
 
-func issueCommandsToken(ctx context.Context, people *identity.Store) (name, token string, err error) {
+func issueCommandsToken(ctx context.Context, people *identity.Store) (name, secret string, err error) {
+	tokens, err := people.ListTokens(ctx)
+	if err != nil {
+		return "", "", err
+	}
 	name = commandsTokenName
 	for next := 2; ; next++ {
-		token, err = people.CreateToken(ctx, name, identity.RoleOperator)
-		if errors.Is(err, identity.ErrTokenExists) {
-			token, err = people.RegenerateToken(ctx, name, identity.Maker{})
+		token, active := activeToken(tokens, name)
+		if active && isCommandsToken(token) {
+			secret, err = people.RegenerateToken(ctx, name, identity.Maker{})
+			return name, secret, err
 		}
-		if !errors.Is(err, identity.ErrTokenNameUsed) {
-			return name, token, err
+		if !active {
+			secret, err = people.CreateToken(ctx, name, identity.RoleOperator)
+			if !errors.Is(err, identity.ErrTokenNameUsed) {
+				return name, secret, err
+			}
 		}
 		name = fmt.Sprintf("%s-%d", commandsTokenName, next)
 	}
 }
 
-func lockDirectory(path string) (unlock func(), err error) {
+func lockDirectory(ctx context.Context, path string) (unlock func(), err error) {
 	directory, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
+	deadline := time.Now().Add(stateLockWait)
 	for {
-		err = syscall.Flock(int(directory.Fd()), syscall.LOCK_EX)
-		if !errors.Is(err, syscall.EINTR) {
-			break
+		err = flock(directory, syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			return func() { directory.Close() }, nil
 		}
-	}
-	if err != nil {
+		if errors.Is(err, syscall.EWOULDBLOCK) && ctx.Err() == nil && time.Now().Before(deadline) {
+			time.Sleep(20 * time.Millisecond)
+			continue
+		}
 		directory.Close()
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, fmt.Errorf("another program holds the lock on %s; stop it, then run tsune start again", path)
+		}
 		return nil, fmt.Errorf("lock %s: %w", path, err)
 	}
-	return func() { directory.Close() }, nil
 }

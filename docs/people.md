@@ -122,8 +122,13 @@ Each start checks the file:
 | The file | What `tsune start` does |
 | --- | --- |
 | Its token works | Keeps it |
-| It does not exist | Makes a new token. The token of the lost file stops working. After you revoke a name, the new token gets the next one, such as `local-commands-2` |
-| Its token does not work, the file is a link, or other users can read it | Prints a warning and changes nothing. Delete the file and start again |
+| It does not exist | Makes a new token, and the token of the lost file stops working. If you revoked the old name, or a token of another kind has it, the new token gets the next name, such as `local-commands-2` |
+| Its token does not work, or is not a full operator token with no owner and no end | Prints a warning and changes nothing. Delete the file and start again |
+| It is a link, or other users can read it | The same |
+
+`tsune start` also takes away the right of other users to list or change the `.tsune/` folder, and says so
+in its log. They can still pass through it, because [step users](sandbox.md#run-steps-as-another-user) need
+that.
 
 A control plane with PostgreSQL makes no such token, because it often runs in a container that starts
 with an empty folder. Each start would then add one more full credential.

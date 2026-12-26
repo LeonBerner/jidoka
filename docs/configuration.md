@@ -39,8 +39,8 @@ token file.
 If anything in `config.yaml` or the factory is not valid, the control plane refuses the reload. It
 keeps what it had, and returns the error.
 
-To reload a control plane on another machine, pass `--url` and `--token` to `tsune reload`, or set
-`TSUNE_URL` and `TSUNE_TOKEN`. A program can call `tsune.v1.PipelineService/Reload` with a full
+To reload a control plane on another machine, pass both `--url` and `--token` to `tsune reload`, or
+set both `TSUNE_URL` and `TSUNE_TOKEN`. A program can call `tsune.v1.PipelineService/Reload` with a full
 operator token.
 
 ### Reload from the web app
@@ -497,12 +497,28 @@ plane. Each one takes the first value that it finds:
 
 | Value | Order |
 | --- | --- |
-| Address | `--url`, `TSUNE_URL`, then `.tsune/control-plane.json` beside `config.yaml`. The control plane writes this file when it starts, and removes it when it stops |
+| Address | `--url`, `TSUNE_URL`, then `.tsune/control-plane.json` beside `config.yaml` |
 | Token | `--token`, `TSUNE_TOKEN`, then `.tsune/commands.token` beside `config.yaml` |
 
-With SQLite, `tsune start` makes [the token in that file](people.md#the-token-for-the-commands-on-this-machine).
-A command sends it only to a control plane on this machine (`localhost` or a loopback address). With
-PostgreSQL there is no such file, so make a token with `tsune token create` and set `TSUNE_TOKEN`.
+The control plane writes its address to `.tsune/control-plane.json` when it starts, and holds a lock on
+the file while it runs. A command uses the address only while a control plane holds the lock. The file
+stays after a stop or a crash, and then the command says that no control plane runs there.
+
+With SQLite, `tsune start` makes [the token in that folder](people.md#the-token-for-the-commands-on-this-machine).
+A command sends it only to the address in `control-plane.json`, and only when that is a loopback address.
+The scheme, the IP address and the port must be the same, so `localhost` does not count. For any other
+address, give both the address and a token: `--url` and `--token`, or `TSUNE_URL` and `TSUNE_TOKEN`. An
+example is a tunnel to another machine.
+
+With PostgreSQL there is no token file, so make a token with `tsune token create` and set `TSUNE_TOKEN`.
+
+Two cases need care:
+
+- If two control planes start from one folder, a command finds only the last one that started. Give each
+  one a folder of its own.
+- If the file system does not support locks, such as some network file systems, a command finds no
+  control plane, and `tsune start` makes no token. `tsune start` prints a warning. Move the configuration
+  directory to a local disk, or give the address and a token.
 
 ## Limits
 

@@ -128,20 +128,24 @@ With SQLite, `tsune start` keeps one full operator token on the disk, in `.tsune
 token.
 
 Only the OS user of the control plane can read the file. A command refuses a file that is a link or
-that other users can read. It sends the token only to a control plane on the same machine.
+that other users can read. It sends the token only to the loopback address of the control plane that runs
+from the same folder. After that control plane stops or crashes, a command sends the token nowhere.
+
+The command checks that the control plane runs before it sends the token, not at the same moment. If
+the control plane ends between the two, another program on the machine could get the token at that
+address. If you think that this happened,
+[replace the token](docs/people.md#replace-the-token-for-the-commands-on-this-machine).
 
 Tsune does not protect the file from a program that runs as that OS user:
 
 - **A local runner with neither the sandbox nor `step_users`.** If it shares the OS user of the control
   plane, a step can read the token. The same step can already read and change the database.
-- **A local runner with the sandbox.** A step cannot read the file in most places. It can read it when
-  the configuration directory is in
-  [a path that a sandboxed step can read](docs/sandbox.md#what-a-sandboxed-step-can-read), such as `/opt`
-  or a path in `sandbox.read`.
+- **A local runner with the sandbox.** A step can read the file only when the configuration directory is
+  in [a path that the sandbox opens](docs/sandbox.md#what-a-sandboxed-step-can-read). Examples are `/opt`
+  and the paths in `sandbox.read`. Keep the configuration directory out of them.
 
-A copy of the token works from any machine that can reach the control plane. Run the runner as another
-OS user, or turn on the sandbox. If the token can be in other hands,
-[replace it](docs/people.md#replace-the-token-for-the-commands-on-this-machine).
+A copy of the token works from any machine that can reach the control plane, until someone revokes it.
+Run the runner as another OS user, or turn on the sandbox.
 
 #### Tokens for a home repository and its projects
 

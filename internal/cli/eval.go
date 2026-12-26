@@ -151,8 +151,8 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-// Each look dials again, so a token that the command makes for itself lives for one call. A first
-// look that fails ends the wait, since that is more often a wrong URL than a busy server.
+// Each look dials again, because a server that restarts can have another address. A first look that
+// fails ends the wait, since that is more often a wrong URL than a busy server.
 func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token string, names []string, wait bool) ([]*tsunev1.GetEvalResponse, error) {
 	answered := false
 	for {
@@ -176,8 +176,8 @@ func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token 
 			if !wait || !slices.ContainsFunc(reports, evalGoing) {
 				return reports, nil
 			}
-		case wait && answered && errors.As(err, &failure) &&
-			(failure.Code() == connect.CodeUnavailable || failure.Code() == connect.CodeDeadlineExceeded):
+		case wait && answered && (errors.Is(err, errNoControlPlane) || errors.As(err, &failure) &&
+			(failure.Code() == connect.CodeUnavailable || failure.Code() == connect.CodeDeadlineExceeded)):
 			fmt.Fprintf(options.stderr, "tsune: the control plane did not answer, so asking again in %s: %v\n", evalPollInterval, err)
 		default:
 			return nil, err
