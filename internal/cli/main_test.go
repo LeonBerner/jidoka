@@ -57,6 +57,7 @@ func TestNoTestReachesTheServerOrTheFolderOfAPerson(t *testing.T) {
 	for name, client := range map[string]*http.Client{
 		"the default client": http.DefaultClient,
 		"a clone":            {Transport: http.DefaultTransport.(*http.Transport).Clone()},
+		"a command":          {Transport: commandTransport()},
 	} {
 		if response, err := client.Get("http://127.0.0.1:" + defaultPort); !errors.Is(err, errDefaultPort) {
 			t.Errorf("%s: response = %v, err = %v; want a refusal before the request", name, response, err)

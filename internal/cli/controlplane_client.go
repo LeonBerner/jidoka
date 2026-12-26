@@ -60,9 +60,11 @@ func newClient[T any](plane controlPlane, timeout time.Duration, create func(con
 	return create(httpClient(timeout), plane.url+"/api", connect.WithInterceptors(calls))
 }
 
+var commandTransport = func() http.RoundTripper { return http.DefaultTransport }
+
 // httpClient follows no redirect, because the token is only for the address that the person gave.
 func httpClient(timeout time.Duration) *http.Client {
-	return &http.Client{Timeout: timeout, CheckRedirect: func(next *http.Request, before []*http.Request) error {
+	return &http.Client{Transport: commandTransport(), Timeout: timeout, CheckRedirect: func(next *http.Request, before []*http.Request) error {
 		to, from := next.URL, before[0].URL
 		if to.Scheme == from.Scheme && to.Host == from.Host {
 			return errors.New("it redirects to another page on the same host, and a command follows no redirect. A proxy in front of it possibly needs a sign-in")

@@ -34,9 +34,7 @@ func TestACommandFollowsNoRedirect(t *testing.T) {
 		"from http to https": func(t *testing.T, handler http.Handler) string {
 			server := httptest.NewTLSServer(handler)
 			t.Cleanup(server.Close)
-			before := http.DefaultTransport
-			http.DefaultTransport = server.Client().Transport
-			t.Cleanup(func() { http.DefaultTransport = before })
+			useTransport(t, server.Client().Transport)
 			return server.URL
 		},
 	} {
@@ -45,6 +43,16 @@ func TestACommandFollowsNoRedirect(t *testing.T) {
 				client := newClient(plane, 20*time.Second, tsunev1connect.NewJobServiceClient)
 				_, err := client.GetJob(t.Context(), connect.NewRequest(&tsunev1.GetJobRequest{JobId: jobID}))
 				return err
+			},
+			"a stream": func(t *testing.T, plane controlPlane) error {
+				client := newClient(plane, 20*time.Second, tsunev1connect.NewJobServiceClient)
+				stream, err := client.WatchJobs(t.Context(), connect.NewRequest(&tsunev1.WatchJobsRequest{}))
+				if err != nil {
+					return err
+				}
+				defer stream.Close()
+				stream.Receive()
+				return stream.Err()
 			},
 			"the check of the revision": func(t *testing.T, plane controlPlane) error {
 				return plane.checkRevision(t.Context(), anyRevision)
