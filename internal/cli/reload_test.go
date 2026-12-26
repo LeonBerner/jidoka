@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -116,8 +115,8 @@ github:
 	if code := Execute(ctx, []string{"token", "list"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
 		t.Fatalf("token list failed: code=%d stderr=%q", code, stderr.String())
 	}
-	if strings.Contains(stdout.String(), "reload-") {
-		t.Fatalf("ephemeral reload token leaked into token list:\n%s", stdout.String())
+	if rows := strings.Split(strings.TrimSpace(stdout.String()), "\n"); len(rows) != 2 || !strings.HasPrefix(rows[1], "local-commands ") {
+		t.Fatalf("the list has more or less than the token of the commands of this machine:\n%s", stdout.String())
 	}
 
 	stdout.Reset()
@@ -198,50 +197,6 @@ github:
 	}
 }
 
-func TestATokenACommandMakesGoesOnlyToThisMachineAndExpires(t *testing.T) {
-	t.Setenv("TSUNE_URL", "")
-	t.Setenv("TSUNE_TOKEN", "")
-	dir := t.TempDir()
-	dbPath := filepath.Join(dir, "jobs.db")
-	options := &commandOptions{configPath: filepath.Join(dir, "config.yaml")}
-	if err := os.WriteFile(options.configPath, []byte("server:\n  database: "+dbPath+"\ngithub:\n  handle: bot\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	for _, remote := range []string{"http://tsune.example.com:8080", "https://10.0.0.5:8080", "http://[2001:db8::1]:8080"} {
-		if _, err := dialControlPlane(t.Context(), options, remote, "", "reload"); err == nil || !strings.Contains(err.Error(), "not on this machine") {
-			t.Fatalf("dial %s with a token of its own: err = %v, want a refusal", remote, err)
-		}
-	}
-	server := serveServer(t, atRevision(clientRevision))
-	port := server.Listener.Addr().(*net.TCPAddr).Port
-	// Go dials the unspecified address as this machine, but it is no loopback address.
-	plane, err := dialControlPlane(t.Context(), options, fmt.Sprintf("http://0.0.0.0:%d", port), "an-operator-token", "reload")
-	if err != nil || plane.token != "an-operator-token" {
-		t.Fatalf("a token the operator gave goes where they say: plane = %+v, err = %v", plane, err)
-	}
-
-	if !isLoopbackHost("::1") {
-		t.Error("::1 is not this machine")
-	}
-	for _, local := range []string{fmt.Sprintf("http://127.0.0.1:%d", port), fmt.Sprintf("http://localhost:%d", port)} {
-		plane, err := dialControlPlane(t.Context(), options, local, "", "reload")
-		if err != nil {
-			t.Fatalf("dial %s: %v", local, err)
-		}
-		db, err := database.Open(dbPath)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var expires *string
-		if err := db.Pool().QueryRowContext(t.Context(), `SELECT expires_at FROM tokens WHERE revoked_at IS NULL`).Scan(&expires); err != nil || expires == nil {
-			t.Fatalf("the token %s made: expires_at = %v, err = %v; want an expiry", local, expires, err)
-		}
-		db.Close()
-		plane.close()
-	}
-}
-
 func TestReloadThatTimesOutNamesTheControlPlane(t *testing.T) {
 	hung := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	defer hung.Close()
@@ -255,34 +210,25 @@ func TestReloadThatTimesOutNamesTheControlPlane(t *testing.T) {
 	}
 }
 
-func TestWriteControlPlaneStateOmitsPostgresURL(t *testing.T) {
-	dir := t.TempDir()
-	cfgPath := filepath.Join(dir, "config.yaml")
-	if err := os.WriteFile(cfgPath, []byte("server:\n  database: postgres://user:supersecret@db.example.com:5432/tsune\ngithub:\n  handle: bot\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	loaded, err := config.LoadConfig(cfgPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer ln.Close()
+func TestTheStateFileHoldsOnlyTheAddressAsAnIP(t *testing.T) {
+	for name, databasePath := range map[string]string{"SQLite": "jobs.db", "PostgreSQL": "postgres://user:supersecret@db.example.com:5432/tsune"} {
+		t.Run(name, func(t *testing.T) {
+			directory := t.TempDir()
+			loaded, err := config.LoadConfig(writeConfigFile(t, directory, "config.yaml", "server:\n  listen: localhost:4321\n  database: "+databasePath+"\ngithub:\n  handle: bot\n"))
+			if err != nil {
+				t.Fatal(err)
+			}
 
-	cleanup := writeControlPlaneState(loaded, ln.Addr())
-	defer cleanup()
+			cleanup := writeControlPlaneState(loaded, &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4321})
+			defer cleanup()
 
-	statePath := filepath.Join(dir, config.StateDir, controlPlaneStateFile)
-	raw, err := os.ReadFile(statePath)
-	if err != nil {
-		t.Fatalf("read state file: %v", err)
-	}
-	if strings.Contains(string(raw), "supersecret") || strings.Contains(string(raw), "postgres://") {
-		t.Fatalf("control-plane.json leaked postgres DSN: %s", string(raw))
-	}
-	if state, ok := findControlPlaneState(cfgPath); !ok || state.Database != "" {
-		t.Fatalf("findControlPlaneState = (%+v, %v), want empty database", state, ok)
+			raw, err := os.ReadFile(filepath.Join(directory, config.StateDir, controlPlaneStateFile))
+			if want := "{\"url\":\"http://127.0.0.1:4321\"}\n"; err != nil || string(raw) != want {
+				t.Errorf("state = %q, err = %v; want %q", raw, err, want)
+			}
+			if _, err := os.Stat(filepath.Join(directory, controlPlaneStateFile)); !os.IsNotExist(err) {
+				t.Errorf("a second state file lies beside the database: err = %v", err)
+			}
+		})
 	}
 }

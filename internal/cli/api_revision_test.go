@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -20,7 +19,6 @@ import (
 	"github.com/LeonBerner/tsune/api/tsune/revision"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
-	"github.com/LeonBerner/tsune/internal/database"
 )
 
 const getServerPath = "/api/tsune.v1.ServerService/GetServer"
@@ -198,38 +196,6 @@ func TestEveryCommandAsksForTheRevisionBeforeItDoesAnything(t *testing.T) {
 				t.Errorf("the server got %+v, want one %s with no token", calls, getServerPath)
 			}
 		})
-	}
-}
-
-func TestARefusedServerLeavesNoToken(t *testing.T) {
-	t.Setenv("TSUNE_URL", "")
-	t.Setenv("TSUNE_TOKEN", "")
-	useClientRevision(t, revision.Side{Revision: 40, OldestAccepted: 30})
-	directory := t.TempDir()
-	databasePath := filepath.Join(directory, "jobs.db")
-	options := &commandOptions{configPath: filepath.Join(directory, "config.yaml")}
-	if err := os.WriteFile(options.configPath, []byte("server:\n  database: "+databasePath+"\ngithub:\n  handle: bot\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	server := serveServer(t, atRevision(revision.Side{Revision: 60, OldestAccepted: 50}))
-
-	plane, err := dialControlPlane(t.Context(), options, server.URL, "", "reload")
-	if err == nil {
-		plane.close()
-		t.Fatal("the client called a server that needs a newer client")
-	}
-	if !strings.Contains(err.Error(), "update the client") {
-		t.Errorf("err = %v, want it to say \"update the client\"", err)
-	}
-
-	db, err := database.Open(databasePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	var tokens int
-	if err := db.Pool().QueryRowContext(t.Context(), `SELECT count(*) FROM tokens WHERE revoked_at IS NULL`).Scan(&tokens); err != nil || tokens != 0 {
-		t.Fatalf("tokens that work = %d, err = %v; want none", tokens, err)
 	}
 }
 
