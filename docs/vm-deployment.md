@@ -253,6 +253,9 @@ sign in to the web app and use the API.
 1. Back up `state/jobs.db` with a consistent SQLite copy.
 2. Back up your factory directory.
 
+If you put the copy into a new `state/` folder, also write the line `*` in `state/.gitignore`. Without that
+file, Tsune takes the folder for one of yours and stops.
+
 GitHub holds the branches and the pull requests, but not the job history or the ledger.
 
 ## Credential files

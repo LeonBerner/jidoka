@@ -76,9 +76,15 @@ writes everything under `state/` beside the configuration: the database, the run
 [token for the commands](people.md#the-token-for-the-commands-on-this-machine) and the run workspaces.
 
 Each command that writes to `state/` first puts a `.gitignore` with the line `*` in it. If a `state/` folder
-has other files and nothing of Tsune, the command stops and changes nothing there, because the folder is not
-for Tsune. Choose another folder for the configuration. If the folder holds only the state of Tsune, write the
-line `*` in `state/.gitignore`.
+looks like one of yours, the command stops and changes nothing there. Tsune takes the folder for one of yours
+in these cases:
+
+- Its `.gitignore` has no line `*`, has a line that starts with `!`, or is a link.
+- It has no `.gitignore`, and it holds files but no `runner.token`, `commands.token` or
+  `control-plane.json`.
+
+Then choose another folder for the configuration. If the folder holds only the state of Tsune, make
+`state/.gitignore` a file with only the line `*`.
 
 A pipeline can inherit from another pipeline with `extends: <pipeline>`. It can set its own
 `harness` and `model`, for the whole pipeline or for one step, and copy no agent or script.

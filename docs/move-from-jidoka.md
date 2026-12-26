@@ -25,8 +25,16 @@ runner on another machine has only `runner.yaml` and the state folder. Do these 
 1. Rename the state folder, and hide it from git:
 
    ```sh
-   mv .jidoka state && echo '*' > state/.gitignore
+   if [ -e state ]; then
+     echo 'state exists, so nothing changed'
+   else
+     mv .jidoka state && echo '*' > state/.gitignore
+   fi
    ```
+
+   If `state` exists, look at what it holds. A Tsune that you started before the move made a new state
+   there. Stop it, delete that folder and run the command again. If the folder is yours, use another folder
+   for the configuration.
 
 2. Run `tsune factory upgrade`. It updates each factory file that you did not edit, and it lists
    each file that you edited.
