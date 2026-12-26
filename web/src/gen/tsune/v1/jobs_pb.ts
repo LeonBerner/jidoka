@@ -3407,7 +3407,8 @@ export enum JobState {
   FAILED = 6,
 
   /**
-   * JOB_STATE_CANCELLED means a person cancelled the job.
+   * JOB_STATE_CANCELLED means a person cancelled or denied the job, or its
+   * gate timed out.
    *
    * @generated from enum value: JOB_STATE_CANCELLED = 7;
    */
@@ -3443,7 +3444,8 @@ export enum JobGroup {
   NEEDS_PERSON = 1,
 
   /**
-   * JOB_GROUP_FAILED means the job ended in failure.
+   * JOB_GROUP_FAILED means the job ended in failure. A person can still have to
+   * decide about it, as held_push and over_budget say.
    *
    * @generated from enum value: JOB_GROUP_FAILED = 2;
    */
@@ -3458,7 +3460,7 @@ export enum JobGroup {
   WORKING = 3,
 
   /**
-   * JOB_GROUP_ENDED means the job ended well, or a person cancelled it.
+   * JOB_GROUP_ENDED means the job ended well or was cancelled.
    *
    * @generated from enum value: JOB_GROUP_ENDED = 4;
    */

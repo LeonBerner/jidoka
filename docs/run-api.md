@@ -723,6 +723,10 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | `JOB_GROUP_FAILED` | The failed jobs |
 | `JOB_GROUP_ENDED` | The done jobs and the cancelled jobs |
 
+A failed job can still wait for a decision of a person. `heldPush` says that a person has to allow its
+push, and `overBudget` says that a run went over its budget. A job of an eval with a pull request stays
+in `JOB_GROUP_NEEDS_PERSON`, although Tsune does not merge it.
+
 `counts.needsPerson` of `ListJobs` is the number of jobs in `JOB_GROUP_NEEDS_PERSON`. It ignores the
 filter by `states`, as each count does.
 

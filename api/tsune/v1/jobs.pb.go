@@ -44,7 +44,8 @@ const (
 	JobState_JOB_STATE_DONE JobState = 5
 	// JOB_STATE_FAILED means the job ended in failure.
 	JobState_JOB_STATE_FAILED JobState = 6
-	// JOB_STATE_CANCELLED means a person cancelled the job.
+	// JOB_STATE_CANCELLED means a person cancelled or denied the job, or its
+	// gate timed out.
 	JobState_JOB_STATE_CANCELLED JobState = 7
 )
 
@@ -109,12 +110,13 @@ const (
 	// JOB_GROUP_NEEDS_PERSON means the job waits for a person, at an approval
 	// gate or with a pull request that a person has to merge.
 	JobGroup_JOB_GROUP_NEEDS_PERSON JobGroup = 1
-	// JOB_GROUP_FAILED means the job ended in failure.
+	// JOB_GROUP_FAILED means the job ended in failure. A person can still have to
+	// decide about it, as held_push and over_budget say.
 	JobGroup_JOB_GROUP_FAILED JobGroup = 2
 	// JOB_GROUP_WORKING means Tsune goes on with the job by itself. The job is
 	// queued, runs, or has a pull request that waits for its checks.
 	JobGroup_JOB_GROUP_WORKING JobGroup = 3
-	// JOB_GROUP_ENDED means the job ended well, or a person cancelled it.
+	// JOB_GROUP_ENDED means the job ended well or was cancelled.
 	JobGroup_JOB_GROUP_ENDED JobGroup = 4
 )
 

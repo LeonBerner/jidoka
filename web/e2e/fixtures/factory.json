@@ -3227,7 +3227,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -3477,7 +3477,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -3725,7 +3725,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -3763,7 +3763,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -3799,7 +3799,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -3968,7 +3968,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -4135,7 +4135,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -4185,7 +4185,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -4233,7 +4233,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -4326,7 +4326,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -4417,7 +4417,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -4454,7 +4454,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -4489,7 +4489,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         },
         "sources": [
@@ -4700,7 +4700,7 @@
         "counts": {
           "running": 1,
           "done": 3,
-          "needsPerson": 2
+          "needsPerson": 1
         },
         "sources": [
           "api",
@@ -4806,7 +4806,7 @@
         "counts": {
           "running": 1,
           "done": 3,
-          "needsPerson": 2
+          "needsPerson": 1
         },
         "sources": [
           "api",
@@ -9939,7 +9939,7 @@
           "waiting": 1,
           "done": 6,
           "failed": 2,
-          "needsPerson": 3,
+          "needsPerson": 2,
           "cancelled": 1
         }
       }

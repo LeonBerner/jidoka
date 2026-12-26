@@ -37,6 +37,11 @@ test("a job that the server says needs a person is not on the line, because Need
   expect(onTheLine.total).toBe(5);
 });
 
+test("a job in a state that this web app does not know is not on the line", () => {
+  const unknown = job({ id: "j_unknown", state: 99 as JobState, group: JobGroup.WORKING });
+  expect(homeJobs({ line: [unknown], now }).onTheLine.total).toBe(0);
+});
+
 test("shipped today is what ended well on today's date, by when its pull request merged, the newest first", () => {
   const { shippedToday } = homeJobs({ line, now });
   expect(shippedToday.rows.map(item => item.id), "a job merged yesterday and touched today did not ship today").toStrictEqual(["j_done_today", "j_merged_today"]);

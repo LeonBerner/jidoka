@@ -13,8 +13,8 @@ One piece of work: one pipeline, one repository and one branch, `tsune/<job id>`
 _Avoid_: ticket, task, build
 
 **Job group**:
-What a job needs next: a person, more work by Tsune, or nothing because it failed or ended. The
-server decides it, and each interface shows it.
+What a job needs next: a person, more work by Tsune, or nothing more by itself because it failed or
+ended. The server decides it, and each interface shows it.
 _Avoid_: category, bucket
 
 **Run**:

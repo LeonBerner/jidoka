@@ -39,7 +39,8 @@ export type HomeJobs = { setup: SetupCheck[]; needsYou: InboxItem[]; onTheLine: 
 function lineState(job: Job): LineState | undefined {
   if (groupOf(job) !== "on_the_line") return undefined;
   if (job.state === JobState.RUNNING) return "running";
-  return job.state === JobState.QUEUED ? "queued" : "waiting_for_ci";
+  if (job.state === JobState.QUEUED) return "queued";
+  return job.state === JobState.PR_READY ? "waiting_for_ci" : undefined;
 }
 
 function shippedAt(job: Job): Timestamp | undefined {

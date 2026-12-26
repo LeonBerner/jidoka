@@ -44,6 +44,10 @@ for (const file of scenarios) {
       for (const job of jobsIn(answer)) {
         expect(schemas.JobGroup[job.group], `${job.id} has the group that the server gives it`).toBe(schemas.JobGroup[schemas.serverGroup(job.state, job.pullRequest?.waitsForChecks)]);
       }
+      if (isMessage(answer, schemas.ListJobsResponseSchema) && !("states" in Object(message))) {
+        const needsPerson = answer.jobs.filter(job => job.group === schemas.JobGroup.NEEDS_PERSON).length;
+        expect(answer.counts?.needsPerson, "the count is that of the jobs in the group").toBe(needsPerson);
+      }
     });
   }
 }
