@@ -146,12 +146,13 @@ no database. They take the directory from `config.yaml`, or from `--dir <directo
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The command did its work. For `diff`, this is so also when files differ |
-| 1 | The factory directory has a problem. `show` and `diff` print it first, then the files that they can read |
-| 2 | The name of a file is wrong, `eject` refused to copy, or a directory that you named does not exist |
+| 1 | The factory does not load, or `eject` could not write the file |
+| 2 | The name of a file is wrong, `eject` refused to copy, a directory that you named does not exist, or `config.yaml` is not valid |
 
-With `--json`, `show` and `diff` print `folder` and `files`. Each file has `path`, `origin` and `change`.
-`show <file>` adds `content`, and `diff` adds `diff` for a changed file. `check` prints `folder`,
-`problems` and `warnings`. Each problem is a text, and each warning has a `path` and a `reason`.
+With `--json`, each command prints `folder` and `problems`. Each problem is a text, and the list is empty
+when the factory loads. `show` and `diff` add `files`. Each file has `path`, `origin` and `change`.
+`show <file>` adds `content`, and `diff` adds `diff` for a changed file. `check` adds `warnings`, each
+with a `path` and a `reason`.
 
 JSON holds only UTF-8, so a byte that is not UTF-8 becomes the character U+FFFD. Without `--json`,
 `show <file>` prints the exact bytes.
@@ -207,10 +208,14 @@ A file can hold control characters that move the cursor or hide text. So `show` 
 text on a terminal, such as `\x1b`. A file or a pipe gets the exact bytes. `check` always prints them as
 text.
 
-### Problems that `show` and `diff` find
+### A factory that does not load
 
-`show` and `diff` find each of the [names that stop the load](#names-that-stop-the-load). They do not
-load the files, so they do not find a mistake in the text of a file. Run `tsune setup check` for that.
+If the factory does not load, none of its files is in effect. `tsune setup show` and `diff` then print
+each problem that `tsune setup check` finds, before the files. They still print the files that they can
+read, so that you can find the mistake, and they exit with 1.
+
+With `--dir`, `show`, `diff` and `eject` also work in a directory with no `config.yaml`. `show` and
+`diff` then cannot find a mistake that depends on it, such as a default pipeline that does not exist.
 
 ### Names that stop the load
 

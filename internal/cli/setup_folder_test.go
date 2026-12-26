@@ -161,3 +161,39 @@ func TestSetupExitsWith1WhenTheFolderIsAFile(t *testing.T) {
 		requireRefusal(t, 1, args, filepath.Base(folder))
 	}
 }
+
+func TestSetupWithDirRefusesAConfigThatIsWrongOrNamedAndMissing(t *testing.T) {
+	directory := inTempDirectory(t)
+	writeConfigFile(t, directory, "ours/prompts/rules.md", "Our rules.\n")
+	writeConfigFile(t, directory, "wrong.yaml", "colour: red\n")
+	for _, args := range [][]string{{"show"}, {"diff"}, {"check"}, {"eject", "agents/review.md"}} {
+		requireRefusal(t, 2, append(args, "--dir", "ours", "--config", "wrong.yaml"), "colour")
+		requireRefusal(t, 2, append(args, "--dir", "ours", "--config", "gone.yaml"), "gone.yaml")
+	}
+	writeConfigFile(t, directory, "config.yaml", "colour: red\n")
+	for _, args := range [][]string{{"show"}, {"diff"}, {"check"}, {"eject", "agents/review.md"}} {
+		requireRefusal(t, 2, append(args, "--dir", "ours"), "colour")
+	}
+}
+
+func TestSetupWithDirAndNoConfigHasNoProblemWithARepository(t *testing.T) {
+	directory := inTempDirectory(t)
+	writeConfigFile(t, directory, "ours/automations/daily.md", "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/app\npipeline: default\n---\nLook.\n")
+	requireSetup(t, "show", "--dir", "ours")
+}
+
+func TestSetupAsJSONNamesTheProblemOfAFileThatItCannotRead(t *testing.T) {
+	folder := folderWith(t, map[string]string{"prompts/Rules.md": "Our rules.\n"})
+	want := object{
+		"folder":   folder,
+		"problems": []string{"prompts/Rules.md and prompts/rules.md differ only in case: rename or remove one of them"},
+		"files":    []object{},
+	}
+	for _, command := range []string{"show", "diff"} {
+		exitCode, stdout, _ := setup(t, command, "prompts/rules.md", "--json")
+		if exitCode != 1 {
+			t.Errorf("setup %s --json exits %d, want 1", command, exitCode)
+		}
+		requireJSON(t, stdout, want)
+	}
+}

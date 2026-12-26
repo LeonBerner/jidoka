@@ -47,21 +47,6 @@ func (l Layers) CouldNotRead(path string) bool {
 	return !inEffect && (builtIn || hides(l.unread, path))
 }
 
-// CheckOverlays finds the project overlays that ReadLayers can read, but that do
-// not load because two paths differ only in case.
-func (l Layers) CheckOverlays() error {
-	factory := &Factory{Files: map[string]string{}, Overlays: map[string]map[string]string{}}
-	for path, body := range l.Sources {
-		factory.carry(path, body)
-	}
-	projects, err := factory.overlaidProjects()
-	problems := []error{err}
-	for _, project := range projects {
-		problems = append(problems, factory.checkOverlayCase(project))
-	}
-	return errors.Join(problems...)
-}
-
 // Eject never replaces a file and never writes through a link in the folder.
 func Eject(builtIn fs.FS, folder Folder, name string) (string, error) {
 	shipped, err := readShippedFiles(builtIn)

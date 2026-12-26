@@ -24,8 +24,9 @@ type setupFile struct {
 }
 
 type setupFiles struct {
-	Folder string      `json:"folder"`
-	Files  []setupFile `json:"files"`
+	Folder   string      `json:"folder"`
+	Problems []string    `json:"problems"`
+	Files    []setupFile `json:"files"`
 }
 
 type setupWarning struct {
@@ -45,8 +46,8 @@ func newSetupCommand(options *commandOptions) *cobra.Command {
 		Short: "Show, compare, check and copy the factory files in effect",
 		Long: "Tsune has built-in factory files, and a file in your factory folder replaces the built-in one with the\n" +
 			"same path. These commands read the folder on this machine. They need no server and no database.\n\n" +
-			"The exit code is 1 when the folder has a problem. It is 2 for a wrong name, for a refused copy, and for\n" +
-			"a folder that you named and that does not exist.",
+			"The exit code is 1 when the factory does not load. It is 2 for a wrong name, for a refused copy, for a\n" +
+			"folder that you named and that does not exist, and for a config.yaml that is not valid.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error { return command.Help() },
 	}
@@ -61,7 +62,8 @@ func newSetupShowCommand(options *commandOptions) *cobra.Command {
 		Short: "List the files in effect and where each comes from, or print one",
 		Long: "List each factory file in effect. A file comes from the program, or from your folder as a changed, a new\n" +
 			"or an equal file. With FILE, print that file.\n\n" +
-			"This command does not find a mistake in the text of a file. Run tsune setup check to see if the files load.\n\n" +
+			"If the factory does not load, no file is in effect. The command then prints each problem that tsune setup\n" +
+			"check finds, still prints the files, and exits with 1.\n\n" +
 			"Only a terminal gets control characters as text, such as \\x1b. A file or a pipe gets the exact bytes.",
 		Example: "  tsune setup show\n  tsune setup show agents/implement.md",
 		Args:    cobra.MaximumNArgs(1),
@@ -69,11 +71,11 @@ func newSetupShowCommand(options *commandOptions) *cobra.Command {
 	addSetupFolderFlag(command)
 	command.Flags().BoolVar(&asJSON, "json", false, "print the answer as JSON")
 	command.RunE = func(command *cobra.Command, args []string) error {
-		layers, paths, problem, err := readSetup(command, options, args)
+		read, paths, err := openSetup(command, options, args)
 		if err != nil {
 			return err
 		}
-		answer := setupFiles{Folder: layers.Folder.Path, Files: []setupFile{}}
+		layers, answer := read.layers, setupFiles{Folder: read.folder, Problems: read.problems, Files: []setupFile{}}
 		for _, path := range paths {
 			file := setupFile{Path: path, Origin: layers.Origins[path], Change: layers.Change(path)}
 			if len(args) == 1 {
@@ -85,12 +87,13 @@ func newSetupShowCommand(options *commandOptions) *cobra.Command {
 		switch {
 		case asJSON:
 			err = printJSON(options.stdout, answer)
+		case len(answer.Files) == 0:
 		case len(args) == 1:
 			err = printText(options.stdout, *answer.Files[0].Content)
 		default:
-			err = printText(options.stdout, setupListing(answer.Files, layers.Folder, problem == nil))
+			err = printText(options.stdout, setupListing(answer.Files, layers.Folder, read.loads()))
 		}
-		return errors.Join(err, problem)
+		return errors.Join(err, read.notInEffect())
 	}
 	return command
 }
@@ -110,7 +113,7 @@ func setupListing(files []setupFile, folder factory.FolderFiles, loads bool) str
 	}
 	count := "%d files in effect"
 	if !loads {
-		count = "%d files, and none is in effect until you fix the folder"
+		count = "%d files, and none is in effect until you fix the problem"
 	}
 	fmt.Fprintf(&text, "\n"+count+". %s.\n", len(files), where)
 	return text.String()
@@ -124,6 +127,8 @@ func newSetupDiffCommand(options *commandOptions) *cobra.Command {
 		Long: "Print a unified diff for each file of your folder that replaces a built-in one. Then list your new files,\n" +
 			"and the copies that are equal to the built-in file. An equal copy gets no updates, so delete it if you do\n" +
 			"not need it. The exit code is 0 also when files differ.\n\n" +
+			"If the factory does not load, no file is in effect. The command then prints each problem that tsune setup\n" +
+			"check finds, still prints the diffs, and exits with 1.\n\n" +
 			"Only a terminal gets control characters as text, such as \\x1b. A file or a pipe gets the exact bytes.",
 		Example: "  tsune setup diff\n  tsune setup diff agents/implement.md",
 		Args:    cobra.MaximumNArgs(1),
@@ -131,11 +136,11 @@ func newSetupDiffCommand(options *commandOptions) *cobra.Command {
 	addSetupFolderFlag(command)
 	command.Flags().BoolVar(&asJSON, "json", false, "print the answer as JSON")
 	command.RunE = func(command *cobra.Command, args []string) error {
-		layers, paths, problem, err := readSetup(command, options, args)
+		read, paths, err := openSetup(command, options, args)
 		if err != nil {
 			return err
 		}
-		answer := setupFiles{Folder: layers.Folder.Path, Files: []setupFile{}}
+		layers, answer := read.layers, setupFiles{Folder: read.folder, Problems: read.problems, Files: []setupFile{}}
 		for _, path := range paths {
 			if change := layers.Change(path); change != "" {
 				answer.Files = append(answer.Files, setupFile{Path: path, Origin: layers.Origins[path], Change: change, Diff: layers.Diff(path)})
@@ -144,12 +149,13 @@ func newSetupDiffCommand(options *commandOptions) *cobra.Command {
 		switch {
 		case asJSON:
 			err = printJSON(options.stdout, answer)
+		case len(paths) == 0:
 		case len(args) == 1:
 			err = printText(options.stdout, setupDiffOf(args[0], answer.Files))
 		default:
-			err = printText(options.stdout, setupDiff(answer.Files, problem == nil))
+			err = printText(options.stdout, setupDiff(answer.Files, read.loads()))
 		}
-		return errors.Join(err, problem)
+		return errors.Join(err, read.notInEffect())
 	}
 	return command
 }
@@ -209,29 +215,21 @@ func newSetupCheckCommand(options *commandOptions) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		folder, named := namedSetupFolder(command)
-		if !named {
-			folder = tsuneConfig.Server.FactoryFolder()
+		read, err := readSetup(setupFolder(command, tsuneConfig), &tsuneConfig)
+		if err != nil {
+			return err
 		}
-		return checkSetup(options, folder, tsuneConfig, asJSON)
+		return printSetupCheck(options, read, asJSON)
 	}
 	return command
 }
 
-func checkSetup(options *commandOptions, folder factory.Folder, tsuneConfig config.Config, asJSON bool) error {
-	layers, err := factory.ReadLayers(factory.Shipped(), folder)
-	if errors.Is(err, factory.ErrFolderMissing) {
-		return errors.New(visibleControls(err.Error()))
-	}
-	answer := setupProblems{Folder: folder.Path, Problems: []string{}, Warnings: []setupWarning{}}
-	for _, path := range layers.Folder.Replaces {
-		if layers.Change(path) == factory.ChangeEqual {
+func printSetupCheck(options *commandOptions, read setupRead, asJSON bool) error {
+	answer := setupProblems{Folder: read.folder, Problems: read.problems, Warnings: []setupWarning{}}
+	for _, path := range read.layers.Folder.Replaces {
+		if read.layers.Change(path) == factory.ChangeEqual {
 			answer.Warnings = append(answer.Warnings, setupWarning{Path: path, Reason: factory.ChangeEqual})
 		}
-	}
-	loaded, err := factory.LoadFor(folder, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
-	for _, problem := range eachProblem(err) {
-		answer.Problems = append(answer.Problems, visibleControls(factory.WithoutDirectory(problem, folder.Path)))
 	}
 	if asJSON {
 		if err := printJSON(options.stdout, answer); err != nil {
@@ -243,15 +241,15 @@ func checkSetup(options *commandOptions, folder factory.Folder, tsuneConfig conf
 			fmt.Fprintln(options.stderr, "  "+warning.Path)
 		}
 	}
-	if err != nil {
-		return &runner.RuntimeError{Cause: errors.New("the factory does not load:\n" + strings.Join(answer.Problems, "\n"))}
+	if !read.loads() {
+		return &runner.RuntimeError{Cause: errors.New(read.problemText())}
 	}
 	if asJSON {
 		return nil
 	}
-	fmt.Fprintf(options.stdout, "factory loads: %s, %s, %s\n", evalCount(len(loaded.Pipelines), "pipeline", "pipelines"),
-		evalCount(len(loaded.Agents), "agent", "agents"), evalCount(len(loaded.Automations), "automation", "automations"))
-	fmt.Fprintln(options.stdout, visibleControls(loaded.Folder.Summary()))
+	fmt.Fprintf(options.stdout, "factory loads: %s, %s, %s\n", evalCount(len(read.loaded.Pipelines), "pipeline", "pipelines"),
+		evalCount(len(read.loaded.Agents), "agent", "agents"), evalCount(len(read.loaded.Automations), "automation", "automations"))
+	fmt.Fprintln(options.stdout, visibleControls(read.loaded.Folder.Summary()))
 	return nil
 }
 
@@ -266,7 +264,7 @@ func newSetupEjectCommand(options *commandOptions) *cobra.Command {
 	}
 	addSetupFolderFlag(command)
 	command.RunE = func(command *cobra.Command, args []string) error {
-		folder, err := setupFolder(command, options)
+		folder, _, err := setupSource(command, options)
 		if err != nil {
 			return err
 		}
@@ -289,50 +287,89 @@ func addSetupFolderFlag(command *cobra.Command) {
 	command.Flags().String(setupFolderFlag, "", "use this factory folder instead of the one that config.yaml gives")
 }
 
-func setupFolder(command *cobra.Command, options *commandOptions) (factory.Folder, error) {
-	if folder, named := namedSetupFolder(command); named {
-		return folder, nil
-	}
+// setupSource has no configuration when --dir names the folder and the directory
+// has no config.yaml.
+func setupSource(command *cobra.Command, options *commandOptions) (factory.Folder, *config.Config, error) {
 	tsuneConfig, err := loadConfig(options)
-	return tsuneConfig.Server.FactoryFolder(), err
-}
-
-func namedSetupFolder(command *cobra.Command) (factory.Folder, bool) {
-	flag := command.Flags().Lookup(setupFolderFlag)
-	return factory.Folder{Path: flag.Value.String(), NamedBy: "--" + setupFolderFlag}, flag.Changed
-}
-
-// readSetup prints what is wrong with the folder, and a caller must return the
-// problem after it prints the files.
-func readSetup(command *cobra.Command, options *commandOptions, args []string) (layers factory.Layers, paths []string, problem, err error) {
-	folder, err := setupFolder(command, options)
-	if err != nil {
-		return layers, nil, nil, err
+	folder := setupFolder(command, tsuneConfig)
+	if _, missing := errors.AsType[noSettingsError](err); missing && command.Flags().Changed(setupFolderFlag) {
+		return folder, nil, nil
 	}
-	layers, err = factory.ReadLayers(factory.Shipped(), folder)
-	if errors.Is(err, factory.ErrFolderMissing) {
-		return layers, nil, nil, errors.New(visibleControls(err.Error()))
+	return folder, &tsuneConfig, err
+}
+
+func setupFolder(command *cobra.Command, tsuneConfig config.Config) factory.Folder {
+	if flag := command.Flags().Lookup(setupFolderFlag); flag.Changed {
+		return factory.Folder{Path: flag.Value.String(), NamedBy: "--" + setupFolderFlag}
+	}
+	return tsuneConfig.Server.FactoryFolder()
+}
+
+type setupRead struct {
+	folder   string
+	layers   factory.Layers
+	loaded   *factory.Factory
+	problems []string
+}
+
+func (r setupRead) loads() bool { return len(r.problems) == 0 }
+
+func (r setupRead) problemText() string {
+	return "the factory does not load:\n" + strings.Join(r.problems, "\n")
+}
+
+func (r setupRead) notInEffect() error {
+	if r.loads() {
+		return nil
+	}
+	return &runner.RuntimeError{Cause: errors.New("the files are not in effect until you fix this")}
+}
+
+func readSetup(folder factory.Folder, tsuneConfig *config.Config) (setupRead, error) {
+	layers, readProblem := factory.ReadLayers(factory.Shipped(), folder)
+	if errors.Is(readProblem, factory.ErrFolderMissing) {
+		return setupRead{}, errors.New(visibleControls(readProblem.Error()))
+	}
+	read := setupRead{folder: folder.Path, layers: layers, problems: []string{}}
+	var err error
+	if tsuneConfig == nil {
+		read.loaded, err = factory.LoadOver(factory.Shipped(), folder)
+	} else {
+		read.loaded, err = factory.LoadFor(folder, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
 	}
 	if err == nil {
-		err = layers.CheckOverlays()
+		// A file can change between the two reads.
+		err = readProblem
 	}
+	for _, problem := range eachProblem(err) {
+		read.problems = append(read.problems, visibleControls(factory.WithoutDirectory(problem, folder.Path)))
+	}
+	return read, nil
+}
+
+// openSetup prints the problems, so that a person reads them before the files.
+func openSetup(command *cobra.Command, options *commandOptions, args []string) (setupRead, []string, error) {
+	folder, tsuneConfig, err := setupSource(command, options)
 	if err != nil {
-		fmt.Fprintln(options.stderr, "tsune: the factory does not load:\n"+visibleControls(factory.WithoutDirectory(err, folder.Path)))
-		problem = &runner.RuntimeError{Cause: errors.New("fix the factory folder, because Tsune does not start or reload with it")}
+		return setupRead{}, nil, err
 	}
-	if len(layers.Sources) == 0 {
-		return layers, nil, nil, problem
+	read, err := readSetup(folder, tsuneConfig)
+	if err != nil {
+		return setupRead{}, nil, err
+	}
+	if !read.loads() {
+		fmt.Fprintln(options.stderr, "tsune: "+read.problemText())
 	}
 	if len(args) == 0 {
-		return layers, slices.Sorted(maps.Keys(layers.Sources)), problem, nil
+		return read, slices.Sorted(maps.Keys(read.layers.Sources)), nil
 	}
-	if _, found := layers.Sources[args[0]]; found {
-		return layers, args, problem, nil
+	if _, found := read.layers.Sources[args[0]]; found {
+		return read, args, nil
 	}
-	if layers.CouldNotRead(args[0]) {
-		return layers, nil, nil, problem
+	if !read.loads() && (len(read.layers.Sources) == 0 || read.layers.CouldNotRead(args[0])) {
+		return read, nil, nil
 	}
-	return layers, nil, nil, fmt.Errorf("%q is not a file in effect. Run tsune setup show to list the files", args[0])
+	return setupRead{}, nil, fmt.Errorf("there is no factory file %q. Run tsune setup show to list the files", args[0])
 }
 
 // eachProblem takes joined errors apart, because the text of one problem can
