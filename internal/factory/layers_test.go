@@ -380,36 +380,12 @@ func TestAFolderReachedThroughALinkLoads(t *testing.T) {
 
 func TestOnlyFactoryFilesOfTheProgramAreInEffect(t *testing.T) {
 	builtIn := builtInFiles()
-	for _, path := range []string{"manifest.yaml", "README.md", "skills/README.md", "scripts/lib/helper.sh"} {
+	for _, path := range []string{"README.md", "skills/README.md", "scripts/lib/helper.sh"} {
 		builtIn[path] = &fstest.MapFile{Data: []byte("Not a factory file.\n")}
 	}
 	loaded := over(t, builtIn, t.TempDir())
 	if want := slices.Sorted(maps.Keys(builtInFiles())); !slices.Equal(slices.Sorted(maps.Keys(loaded.Sources)), want) {
 		t.Errorf("sources = %v, want %v", slices.Sorted(maps.Keys(loaded.Sources)), want)
-	}
-}
-
-func TestNothingReadsTheManifestThatAnOlderInitWrote(t *testing.T) {
-	const name = "manifest.yaml"
-	for what, put := range map[string]func(path string) error{
-		"the hash of a file that the person deleted": func(path string) error {
-			return os.WriteFile(path, []byte("files:\n    agents/implement.md: sha256:0123\n"), 0o600)
-		},
-		"text that is not YAML": func(path string) error { return os.WriteFile(path, []byte("[not closed\n"), 0o600) },
-		"a link to nothing":     func(path string) error { return os.Symlink("gone", path) },
-		"a folder":              func(path string) error { return os.Mkdir(path, 0o700) },
-	} {
-		t.Run(what, func(t *testing.T) {
-			directory := writeFiles(t, map[string]string{"prompts/rules.md": "Our rules.\n"})
-			if err := put(filepath.Join(directory, name)); err != nil {
-				t.Fatal(err)
-			}
-			loaded := over(t, builtInFiles(), directory)
-			if loaded.Sources["prompts/rules.md"] != "Our rules.\n" || loaded.Sources["agents/implement.md"] != builtInAgent {
-				t.Errorf("rules = %q, implement = %q", loaded.Sources["prompts/rules.md"], loaded.Sources["agents/implement.md"])
-			}
-			requireOrigins(t, loaded, "prompts/rules.md")
-		})
 	}
 }
 

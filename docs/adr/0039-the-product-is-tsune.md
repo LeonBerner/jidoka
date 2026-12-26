@@ -29,14 +29,12 @@ rename without aliases.
 
 - The Go module is `github.com/LeonBerner/tsune`, the program is `cmd/tsune`, and the API package
   is `tsune.v1`.
-- An installation of Jidoka does not continue by itself.
-  [Move an installation from Jidoka](../move-from-jidoka.md) has the steps.
-- A job on a `jidoka/` branch does not continue, so a person finishes or cancels each job before
-  the move.
+- An installation of Jidoka does not continue, and no guide moves its data. Nobody depends on one, so a
+  person starts with a new folder and a new database.
 - A link to `github.com/LeonBerner/jidoka` in an old record still works, because GitHub redirects
   it. A new repository with the old name would end the redirect.
 - The index of the records uses the new name in each row. The file name of record 0024 keeps the
   old name.
-- The old name also stays in the guide that moves an installation, in this record and in one
-  sentence of `CHANGELOG.md`. A link to that guide or to record 0024 has the old name in its target.
+- The old name also stays in this record and in one sentence of `CHANGELOG.md`. A link to record 0024 has
+  the old name in its target.
 - Until the first release of Tsune, the install script and `tsune update` cannot install a release.

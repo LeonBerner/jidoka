@@ -11,9 +11,6 @@ import (
 	tsuneskills "github.com/LeonBerner/tsune/skills"
 )
 
-// manifestName is a file that an older init wrote. Nothing reads it.
-const manifestName = "manifest.yaml"
-
 func Shipped() fs.FS {
 	starter, err := fs.Sub(tsuneexamples.Files, "factory")
 	if err != nil {
@@ -44,7 +41,7 @@ func readShippedFiles(shipped fs.FS) (map[string][]byte, error) {
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() || path == manifestName {
+		if entry.IsDir() {
 			return nil
 		}
 		body, err := fs.ReadFile(shipped, path)

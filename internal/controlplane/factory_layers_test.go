@@ -1,9 +1,7 @@
 package controlplane_test
 
 import (
-	"crypto/sha256"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -120,7 +118,6 @@ func TestAnUneditedCopyOfAnOlderVersionGetsNoWarning(t *testing.T) {
 	r := startWithoutFolder(t)
 	r.Log.Forget()
 	r.files.write(t, builtInRules, older)
-	r.files.write(t, "manifest.yaml", fmt.Sprintf("files:\n    %s: sha256:%x\n", builtInRules, sha256.Sum256([]byte(older))))
 	r.changes(t, "prompt updated: rules.md")
 	if strings.Contains(r.Log.String(), "warning") {
 		t.Errorf("the log of the reload = %q, want no warning", r.Log)
