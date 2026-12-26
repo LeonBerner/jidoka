@@ -80,14 +80,6 @@ func TestRerunFromStepHTTP(t *testing.T) {
 	if _, err := rerun(job.Id, "review"); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "checkpoint") {
 		t.Fatalf("expected INVALID_ARGUMENT without checkpoint, got %v", err)
 	}
-
-	full, err := rerun(job.Id, "")
-	if err != nil || full.Job.State != jidokav1.JobState_JOB_STATE_QUEUED {
-		t.Fatalf("full rerun = %v, err = %v", full, err)
-	}
-	if run3 := runner.Next(t); run3.ResumeFromStep != "" || run3.Checkpoint != nil {
-		t.Fatalf("expected full rerun without resume state, got %+v", run3)
-	}
 }
 
 func TestAPipelineWithNoCheckoutCannotResumeFromItsFirstStep(t *testing.T) {

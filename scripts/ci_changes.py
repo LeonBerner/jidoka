@@ -6,12 +6,16 @@ scripts/docs-tests.txt, whose tests read the docs. The site checks run beside ei
 a file that the site or its CI job reads changed.
 
 The macOS, PostgreSQL, web, image and formal checks run for a pull request only when it changes what
-they test. The macOS job of a pull request tests only the runner side. A pull request on top of
-another one gets the same checks, for its own files. A pull request that deletes or moves a file in
-internal/ or api/ runs every check, because a path rule can miss the new place. A draft pull request
-never runs the macOS checks, because GitHub has few Macs. They run when it is ready. The run of each day
-on main and the run before a release leave nothing out. A day without a new commit runs only the
-docs checks.
+they test. A pull request on top of another one gets the same checks, for its own files.
+
+A pull request runs every check when it changes a tool that all checks use, or a file in a place that no
+rule knows. So does one that deletes or moves a file in internal/ or api/, because a path rule can miss
+the new place. But then the macOS and the formal checks still follow the old and the new path.
+
+The macOS job of a pull request tests only the runner side and the commands. A draft pull request never
+runs it, because GitHub has few Macs. It runs when the pull request is ready. The run of each day on main
+and the run before a release leave nothing out, on macOS too. After three days without a new commit, the
+run of each day has only the docs checks.
 
 Writes code, site, postgres, web and images as true or false to $GITHUB_OUTPUT, macos as the Go
 packages to test there, and formal as the names of the formal checks to run.
@@ -64,11 +68,18 @@ EVERYTHING = {
     ".github/actions/go/action.yml", ".github/workflows/ci.yml", ".tool-versions", "go.mod", "go.sum", "scripts/ci_changes.py",
 }
 
-# The code that behaves differently on macOS: processes, sandboxes and the update of the binary.
-MACOS = ("cmd/jidoka/", "internal/agentrunner/", "internal/runner/", "internal/sandbox/", "internal/updater/")
+# The runner side, which starts the macOS job of a pull request: processes, sandboxes, the network of a
+# step and the update of the binary.
+MACOS = (
+    "api/runner/sdk/", "cmd/jidoka/", "internal/agentrunner/", "internal/dockerrunner/", "internal/egress/",
+    "internal/metrics/prometheus/", "internal/runner/", "internal/runnerconfig/", "internal/sandbox/", "internal/updater/",
+)
 
-# What the macOS job of a pull request tests besides MACOS: the rest of the runner side.
-MACOS_ALSO_TESTED = ("internal/cli/", "internal/dockerrunner/", "internal/metrics/prometheus/", "internal/runnerconfig/")
+# The macOS job of a pull request also tests the commands. They change often and seldom differ there, so
+# they do not start the job.
+MACOS_ALSO_TESTED = ("internal/cli/",)
+
+RUNNER_SIDE = [f"./{folder}..." for folder in sorted(MACOS + MACOS_ALSO_TESTED)]
 
 
 def postgres_packages():
@@ -85,6 +96,7 @@ WEB = ("docs/design-system/", "web/")
 # What decides whether the binary in an image has the web app. The Linux checks build the same code
 # outside an image.
 IMAGES = (
+    ".dockerignore",
     "deploy/docker/",
     "deploy/kubernetes/control-plane.Dockerfile",
     "web/files.go",
@@ -100,13 +112,8 @@ IMAGES = (
 
 
 def macos_packages(paths):
-    """The packages to test on macOS. A file for macOS outside the runner side asks for all of them."""
-    tested = MACOS + MACOS_ALSO_TESTED
-    if any("darwin" in path and not path.startswith(tested) for path in paths):
-        return ["./..."]
-    if any(path.startswith(MACOS) or "darwin" in path for path in paths):
-        return [f"./{folder}..." for folder in sorted(tested)]
-    return []
+    """The packages to test on macOS. A test fails when a file for macOS is outside the runner side."""
+    return RUNNER_SIDE if any(path.startswith(MACOS) or "darwin" in path for path in paths) else []
 
 
 def changes_postgres(paths):
@@ -127,13 +134,27 @@ def changes_images(paths):
 FORMAL_TOOLS = {"Justfile", "scripts/tlc.sh", "scripts/verify-mutants.sh"}
 
 
+def searches(check):
+    """The test files that hold the search of a formal check in Go, from the recipe that runs it. `covers`
+    cannot list them, because `jidoka verify` would then hold each change of a test for a person."""
+    recipe = re.search(rf"^verify-{check}:\n    go test (.+?) -run '([^']+)'", (ROOT / "Justfile").read_text(encoding="utf-8"), re.M)
+    if not recipe:
+        return set()
+    folders, tests = recipe[1].split(), recipe[2]
+    return {
+        path.relative_to(ROOT).as_posix() for folder in folders for path in (ROOT / folder).glob("*_test.go")
+        if any(re.search(tests, name) for name in re.findall(r"^func (Test\w+)", path.read_text(encoding="utf-8"), re.M))
+    }
+
+
 def formal_checks():
-    """The files that each formal check covers, from the front matter of its skill."""
+    """The files and folders that start each formal check: what the front matter of its skill covers, and
+    the search itself."""
     covers = {}
     for skill in sorted(ROOT.glob(".jidoka/verify/*/SKILL.md")):
         front = skill.read_text(encoding="utf-8").split("\n---\n")[0]
         listed = front.split("\ncovers:\n")[1]
-        covers[skill.parent.name] = set(re.findall(r"^  - ([^#\n]+)", listed, re.M))
+        covers[skill.parent.name] = set(re.findall(r"^  - ([^#\n]+)", listed, re.M)) | searches(skill.parent.name)
     return covers
 
 
@@ -143,7 +164,7 @@ def changes_formal(paths):
         return list(checks)
     return [
         name for name, covers in checks.items()
-        if any(path in covers or path.startswith(f".jidoka/verify/{name}/") for path in paths)
+        if any(f"{path}/".startswith(f"{cover.rstrip('/')}/") for path in paths for cover in covers | {f".jidoka/verify/{name}"})
     ]
 
 
@@ -160,12 +181,29 @@ def quiet_day():
 
 MOVES = ("internal/", "api/")
 
+# The places of code where the rules above say all that a change needs. A file in any other place runs
+# every check, so a new kind of file gets too many checks at first and never too few.
+PLACES = (
+    ".devcontainer/", ".github/ISSUE_TEMPLATE/", ".github/assets/", ".github/workflows/", ".jidoka/", "api/", "cmd/",
+    "deploy/", "examples/", "internal/", "scripts/", "skills/", "web/",
+)
+FILES = {
+    ".github/PULL_REQUEST_TEMPLATE.md", ".github/dependabot.yml", ".gitignore", "Justfile", "LICENSE", "buf.gen.yaml",
+    "buf.yaml", "install.sh", "release-please-config.json", "sqlc.yaml",
+}
+
+
+def is_known(path):
+    return path in FILES or path.startswith(PLACES + IMAGES + WEB) or is_doc(path) or in_site(path)
+
 
 def pull_request(paths, deleted=(), draft=False):
     if draft:
         return pull_request(paths, deleted) | {"macos": []}
-    if not paths or EVERYTHING.intersection(paths) or any(path.startswith(MOVES) for path in deleted):
-        return full_run()
+    if not paths or EVERYTHING.intersection(paths) or not all(map(is_known, paths)):
+        return full_run() | {"macos": RUNNER_SIDE}
+    if any(path.startswith(MOVES) for path in deleted):
+        return full_run() | {"macos": macos_packages(paths), "formal": changes_formal(paths)}
     return {
         "code": changes_code(paths),
         "site": changes_site(paths),
@@ -203,7 +241,7 @@ def main():
         paths, deleted = changed_files(base, head), changed_files(base, head, only="D")
         print(f"{len(paths)} changed files, {len(deleted)} of them deleted or moved")
         needs = pull_request(paths, deleted, draft=os.environ["DRAFT"] == "true")
-    elif event == "schedule" and not new_commits(hours=26):  # GitHub can start a run late
+    elif event == "schedule" and not new_commits(hours=72):  # GitHub starts runs hours late and repeats no failed one
         needs = quiet_day()
     else:
         needs = full_run()

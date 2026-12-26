@@ -263,7 +263,7 @@ jobs:
         run: test "$(go env GOVERSION)" = "$(awk '$1 == "go" { print "go" $2 }' go.mod)"
       # The Linux tests run every test with the race detector. Hardly any of Jidoka's code is
       # macOS's own, so here the tests run without it, at a fraction of the time.
-      # A pull request tests only the runner side here.
+      # A pull request tests only the runner side and the commands here. The run of each day tests all.
       - name: Run Go tests
         env:
           PACKAGES: ${{ needs.changes.outputs.macos }}

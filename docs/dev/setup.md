@@ -117,6 +117,22 @@ a package that needs a database, `git` or a server.
 | `TEST_POSTGRES_URL` | Runs the store tests on PostgreSQL instead of SQLite. Its user must be able to create databases. |
 | `JIDOKA_TEST_ONLY_POSTGRES=1` | Skips the tests that open only SQLite |
 
+### Which level tests a behavior
+
+This table is about jobs. Test each case of a behavior at the level that owns it. A test at another level
+shows that the parts work together, so one good case is enough there.
+
+| Level | Owns |
+| --- | --- |
+| `internal/jobs`, `internal/runs` | The rules: each state, count, backoff and message that an event leads to |
+| `internal/jobs/store` | What a transaction writes and reads back, locks, leases, unique indexes, stale requests, events and outbox rows |
+| `internal/engine` | The event that a report or a deadline becomes, what a run request holds, and the workflow across a restart |
+| `internal/controlplane` | Status codes, limits of a request, access and the audit log |
+| `internal/e2e` | A few whole journeys with the real runner |
+
+Before you delete a test because another level has the case, break the code. A test at the level that
+owns the behavior must fail. A test of a lock, an access check, a crash or real time is not a duplicate.
+
 ### Tests that you run by hand
 
 | To check | Run |
@@ -175,15 +191,20 @@ differ. `scripts/tlc.sh` runs a model. It downloads the pinned `tla2tools.jar` o
 | --- | --- |
 | `Linux checks`, `Linux tests` | Any code |
 | `Image builds` | A Dockerfile of a deployment, or how the web app is built and embedded |
-| `macOS checks` | `cmd/jidoka`, the runner, the sandbox, the updater or a file for macOS |
+| `macOS checks` | The runner side, without `internal/cli`, or a file for macOS |
 | `PostgreSQL 16 tests` | A package that the job tests, a store or SQL |
 | `Web UI checks` | The web app or `docs/design-system/` |
-| `Formal checks` | A file that a formal check covers |
+| `Formal checks` | A file that a formal check covers, or the test that holds its search |
 | `Site checks` | `site/`, or a file that the checks of the [site](../public-site.md) read, such as `README.md` |
 | `Docs checks` | Only docs or the site |
 
-- A change of `go.mod`, `.tool-versions` or the CI workflow runs them all. So does a deleted or moved
-  file in `internal/` or `api/`. The required check `check` fails unless each needed check passed.
+- A change of `go.mod`, `.tool-versions` or the CI workflow runs them all. So does a file in a place that
+  no rule of the script knows, such as a new folder at the root. The required check `check` fails unless
+  each needed check passed.
+- A deleted or moved file in `internal/` or `api/` also runs them all, apart from two. `macOS checks` and
+  `Formal checks` follow the old and the new path of the file.
+- `macOS checks` tests only the runner side and the commands for a pull request. The run of each day and
+  the run before a release test every package there.
 - A draft skips `macOS checks`, because GitHub has few Macs. They run when you mark it as ready.
 - All checks also run each day on `main` and before a release, but not after a merge. So a fault on
   macOS or PostgreSQL can reach `main`, but not a release. To run them all on a branch, start the `CI`
