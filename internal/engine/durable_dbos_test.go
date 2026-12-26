@@ -236,9 +236,9 @@ func TestAnEndedWorkflowThatStaysPendingDoesNotHoldTheOtherJobs(t *testing.T) {
 	ends(t, d, job.ID)
 	stuck := startDurableJob(t, d, "default")
 	claim(t, e)
-	if status := workflowsOf(t, d, stuck.ID)[0].Status; status != dbos.WorkflowStatusPending {
-		t.Fatalf("workflow = %s, want it pending", status)
-	}
+	within(t, "the workflow of the second job to be pending", func() bool {
+		return workflowsOf(t, d, stuck.ID)[0].Status == dbos.WorkflowStatusPending
+	})
 
 	if _, err := e.Signal(t.Context(), job.ID, orchestrator.Rerun{By: "alice"}); err != nil {
 		t.Fatal(err)
