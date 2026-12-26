@@ -147,7 +147,7 @@ Tsune leaves out these names, so you can keep them in the directory:
 - a name with a dot at the start, such as `.git` or `.DS_Store`
 - a `README.md` directly in the folder of a kind such as `agents/`, or in a project
   overlay. A `README.md` in a skill is a file of the skill
-- at the top: `README` with any extension, `LICENSE`, `CODEOWNERS`, `AGENTS.md` and `CLAUDE.md`, in any
+- at the top: `README` and `LICENSE` with any extension, `CODEOWNERS`, `AGENTS.md` and `CLAUDE.md`, in any
   case, and `manifest.yaml`
 
 ### Files from a repository

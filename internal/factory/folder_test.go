@@ -170,7 +170,7 @@ func TestFilesThatPeopleKeepInTheFolderAreLeftOut(t *testing.T) {
 }
 
 func TestFilesOfARepositoryAreLeftOutOnlyAtTheTop(t *testing.T) {
-	for _, name := range []string{"LICENSE", "license", "CODEOWNERS", "AGENTS.md", "CLAUDE.md", "Claude.md", "README", "README.rst", "Readme.md"} {
+	for _, name := range []string{"LICENSE", "license", "LICENSE.md", "LICENSE.txt", "CODEOWNERS", "AGENTS.md", "CLAUDE.md", "Claude.md", "README", "README.rst", "Readme.md"} {
 		if loaded, err := LoadOver(builtInFiles(), Folder{Path: writeFiles(t, map[string]string{name: "x"})}); err != nil {
 			t.Errorf("%s at the top: %v", name, err)
 		} else if len(loaded.Folder.Adds) != 0 {

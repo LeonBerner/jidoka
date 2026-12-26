@@ -194,7 +194,11 @@ func leftOut(relative string) bool {
 // a name that Tsune reads.
 func leftOutAtTop(name string) bool {
 	name = strings.ToLower(name)
-	return slices.Contains([]string{"license", "codeowners", "agents.md", "claude.md", "readme"}, name) || strings.HasPrefix(name, "readme.")
+	if slices.Contains([]string{"codeowners", "agents.md", "claude.md"}, name) {
+		return true
+	}
+	stem, _, _ := strings.Cut(name, ".")
+	return stem == "license" || stem == "readme"
 }
 
 func topLevel() string {
