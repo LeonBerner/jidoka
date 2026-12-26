@@ -22,7 +22,10 @@ does not continue, and Tsune does not resume its workflow.
 The configuration folder holds `config.yaml`, `runner.yaml`, the factory and the state folder. A
 runner on another machine has only `runner.yaml` and the state folder. Do these steps in each one.
 
-1. Rename the state folder, and hide it from git:
+If the folder is also a connected repository, its `.jidoka/` holds files of that repository too, such as
+`verify/` and `merge-policy.md`. First move only these to `.tsune/` with `git mv`.
+
+1. Rename the state folder in the settings and on the disk, and hide it from git:
 
    ```sh
    if [ ! -e .jidoka ]; then
@@ -30,7 +33,9 @@ runner on another machine has only `runner.yaml` and the state folder. Do these 
    elif [ -e state ]; then
      echo 'Both .jidoka and state exist, so nothing changed.'
    else
-     mv .jidoka state && echo '*' > state/.gitignore
+     grep -ls --null -F .jidoka/ config.yaml runner.yaml |
+       xargs -0 perl -pi -e 's#\.jidoka/#state/#g' &&
+       mv .jidoka state && echo '*' > state/.gitignore
    fi
    ```
 
@@ -40,10 +45,10 @@ runner on another machine has only `runner.yaml` and the state folder. Do these 
    each file that you edited.
 3. Replace the old name in the settings, in the factory files that you edited and in `.gitignore`.
    The commands work on Linux and on macOS, and they skip a file that the folder does not have. The
-   first one gives the state folder its new name in the settings and in the rule of `.gitignore`.
+   first one gives the state folder its new name in the rule of `.gitignore`.
 
    ```sh
-   grep -ls --null -F .jidoka config.yaml runner.yaml .gitignore |
+   grep -ls --null -F .jidoka .gitignore |
      xargs -0 perl -pi -e 's#^/?\.jidoka(/\*?)?\s*$#/state/\n#; s#\.jidoka/#state/#g'
    grep -rIls --null -i jidoka config.yaml runner.yaml factory .gitignore |
      xargs -0 perl -pi -e 's/jidoka/tsune/g; s/Jidoka/Tsune/g; s/JIDOKA/TSUNE/g'
@@ -75,15 +80,25 @@ If it is from Tsune, put it aside and keep it for now:
 2. Rename the folder:
 
    ```sh
-   mv state state-before-move
+   if [ -e .jidoka ] && [ ! -e state-before-move ]; then
+     mv state state-before-move
+   else
+     echo 'Nothing changed. You did this step before.'
+   fi
    ```
 
 3. Do the steps of [Move the configuration folder](#move-the-configuration-folder) from the start.
-4. If you ran `tsune init` or the container before the move, the old runner token does not work now. Delete
-   `state/runner.token` and run `tsune init`, which makes a new one. A runner on another machine or with
-   another home needs a copy of the new token.
+4. If you ran `tsune init` or the container before the move, replace the runner token with the name `local`,
+   as the next part says.
 5. When Tsune shows your old jobs and a runner is online, delete `state-before-move`. It holds tokens, and each
    job that you started before the move.
+
+An early `tsune init` made the old runner token with the name `local` stop working. A runner token with another
+name still works, so keep it. `tsune token list` shows the names. To replace the token `local`:
+
+1. Go to the folder of the control plane.
+2. Delete `state/runner.token` there, and run `tsune init`.
+3. If the runner has another home or another machine, copy the new token to `state/runner.token` there.
 
 ## Rename the environment variables
 
