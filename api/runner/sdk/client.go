@@ -270,6 +270,11 @@ func refusedForGood(err error) bool {
 	return errors.As(err, &refused) && !refused.ack.Retry
 }
 
+func notActive(err error) bool {
+	refused, ok := errors.AsType[*refusal](err)
+	return ok && refused.ack.Error == runnerv1.RunNotActive
+}
+
 func retryable(err error) bool {
 	var ended *streamEnded
 	if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &ended) {
@@ -284,7 +289,8 @@ func retryable(err error) bool {
 		return false
 	}
 	switch failure.Code() {
-	case connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeResourceExhausted, connect.CodeAborted, connect.CodeInternal, connect.CodeUnknown:
+	// connect also gives CodeCanceled to a broken connection. The runner itself cancels no call of retry.
+	case connect.CodeCanceled, connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeResourceExhausted, connect.CodeAborted, connect.CodeInternal, connect.CodeUnknown:
 		return true
 	}
 	return false

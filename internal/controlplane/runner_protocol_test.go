@@ -5,10 +5,13 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
@@ -116,6 +119,61 @@ func TestAHeartbeatEventsAndACompletionCarryARunToItsEnd(t *testing.T) {
 		if ack.Error == "" || ack.Retry {
 			t.Fatalf("%s after the end = %+v, want it refused for good", name, ack)
 		}
+	}
+}
+
+func TestAResultThatArrivesAgainChangesNothing(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	job := p.StartJob(t, planetest.NewJob("k"))
+	runner := p.NewRunner(t, "runner-1")
+	run := runner.Next(t)
+	runner.Complete(t, run.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}, Tokens: new(int64(1200)), Cost: new(1.5)})
+	before := p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_DONE)
+	if len(before.Runs) != 1 || before.Runs[0].GetTokens() != 1200 {
+		t.Fatalf("runs = %+v", before.Runs)
+	}
+
+	for name, again := range map[string]runnerv1.Completion{
+		"the same result": {State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}, Tokens: new(int64(1200)), Cost: new(1.5)},
+		"another result":  {State: string(runs.Failed), Error: "lint failed", Tokens: new(int64(9000)), Cost: new(9.0)},
+	} {
+		if ack := runner.Report(t, run.RunID, again); ack.Error == "" || ack.Retry {
+			t.Errorf("%s = %+v, want it refused for good", name, ack)
+		}
+		if after := p.Job(t, job.Id); !proto.Equal(before, after) {
+			t.Errorf("%s changed the job from\n%v\nto\n%v", name, before, after)
+		}
+	}
+}
+
+func TestAResultThatArrivesSeveralTimesAtOnceIsTakenOnce(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	job := p.StartJob(t, planetest.NewJob("k"))
+	runner := p.NewRunner(t, "runner-1")
+	run := runner.Next(t)
+	completion := runnerv1.Completion{RunID: run.RunID, State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: "no_change", Summary: "Done"}, Tokens: new(int64(1200))}
+
+	var taken atomic.Int64
+	var sending sync.WaitGroup
+	for range 8 {
+		sending.Go(func() {
+			answers, err := runner.Exchange(t, runnerv1.RunnerMessage{Completion: &completion})
+			if err != nil || len(answers) != 1 || answers[0].Ack == nil {
+				t.Errorf("answers = %+v, err = %v, want one ack", answers, err)
+				return
+			}
+			if answers[0].Ack.Error == "" {
+				taken.Add(1)
+			}
+		})
+	}
+	sending.Wait()
+	if taken.Load() != 1 {
+		t.Fatalf("the result was taken %d times, want once", taken.Load())
+	}
+	done := p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_DONE)
+	if len(done.Runs) != 1 || done.Runs[0].GetTokens() != 1200 {
+		t.Fatalf("runs = %+v", done.Runs)
 	}
 }
 

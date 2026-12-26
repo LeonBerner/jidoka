@@ -255,6 +255,9 @@ func (r *runnerSession) complete(ctx context.Context, completion runnerv1.Comple
 
 func refused(ack *runnerv1.Ack, err error) *runnerv1.Ack {
 	ack.Error = err.Error()
+	if errors.Is(err, record.ErrNotActive) {
+		ack.Error = runnerv1.RunNotActive
+	}
 	ack.Retry = mayRetry(err)
 	return ack
 }

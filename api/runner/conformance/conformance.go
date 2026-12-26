@@ -297,11 +297,11 @@ func refusedForGood(c *check) {
 			for _, event := range events {
 				refused[event.Sequence] = true
 			}
-			ack.Cursor, ack.Error, ack.Retry = 0, "the run is not active", false
+			ack.Cursor, ack.Error, ack.Retry = 0, runnerv1.RunNotActive, false
 		}
 	}
 	c.plane.onCompletion = func(_ runnerv1.Completion, ack *runnerv1.Ack) bool {
-		ack.Error, ack.Retry = "the run is not active", false
+		ack.Error, ack.Retry = runnerv1.RunNotActive, false
 		return false
 	}
 	c.plane.give(run)

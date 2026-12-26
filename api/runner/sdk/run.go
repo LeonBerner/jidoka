@@ -278,12 +278,21 @@ func (d *daemon) keepLease(ctx context.Context, runID string) {
 // Events that cannot be sent do not hold the completion back.
 func (d *daemon) report(ctx context.Context, events *spool, completion runnerv1.Completion) error {
 	eventsErr := d.retry(ctx, d.callTimeout, min(d.retryTimeout, eventRetryTimeout), events.flush)
+	unanswered := false
 	err := d.retry(ctx, d.completeTimeout, d.retryTimeout, func(call context.Context) error {
-		return d.link.complete(call, completion)
+		err := d.link.complete(call, completion)
+		if _, answered := errors.AsType[*refusal](err); err != nil && !answered {
+			unanswered = true
+		}
+		return err
 	})
 	// A run the control plane no longer knows refuses both for one reason.
 	if eventsErr != nil && !(refusedForGood(eventsErr) && refusedForGood(err)) {
 		fmt.Fprintf(d.log, "tsune: send events for run %s: %v\n", completion.RunID, eventsErr)
+	}
+	if unanswered && notActive(err) {
+		fmt.Fprintf(d.log, "tsune: the control plane says that run %s is over. An earlier try to send its result got no answer, so the control plane took the result then, or it ended the run before and the result is lost\n", completion.RunID)
+		return nil
 	}
 	return err
 }

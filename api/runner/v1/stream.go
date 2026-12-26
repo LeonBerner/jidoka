@@ -104,6 +104,10 @@ const (
 	AckCompletion AckOf = "completion"
 )
 
+// RunNotActive is the Error of an Ack for a run that already ended. A Completion that the control plane
+// recorded before gets it too.
+const RunNotActive = "run is not active"
+
 // Ack answers one Events or Completion message of a run. Error is empty when
 // the control plane recorded it. Retry says a failed one may succeed if sent
 // again, and is false when sending it again cannot help.
