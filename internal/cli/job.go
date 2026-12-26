@@ -28,6 +28,7 @@ const jobNameHelp = "Name the job by its ID, by the start of its ID with at leas
 func newJobCommand(options *commandOptions) *cobra.Command {
 	group := newGroup("job", "Start jobs and look at them", "Start jobs on a control plane, and look at them.")
 	group.AddCommand(newJobStartCommand(options), newJobListCommand(options), newJobShowCommand(options), newJobLogCommand(options))
+	addJobChangeCommands(group, options)
 	return group
 }
 

@@ -218,6 +218,9 @@ func commandCases(t *testing.T) map[string]commandCase {
 	begun := &tsunev1.CreateJobResponse{Job: page.Job, Created: true}
 	setup := &tsunev1.Setup{Projects: []*tsunev1.Project{{Repository: "owner/repo", Source: tsunev1.ProjectSource_PROJECT_SOURCE_APP, Problem: hostile}}}
 	shownSetup, added, removed := &tsunev1.GetSetupResponse{Setup: setup}, &tsunev1.AddProjectResponse{Setup: setup}, &tsunev1.RemoveProjectResponse{Setup: setup}
+	acts := func(command, procedure string, answer proto.Message, more ...string) commandCase {
+		return commandCase{append([]string{"job", command, jobID}, more...), apiAnswers{getJob: page, procedure: answer}, answer}
+	}
 	return map[string]commandCase{
 		"job start":      {[]string{"job", "start", "--repo", "owner/repo", "Fix it"}, apiAnswers{tsunev1connect.JobServiceCreateJobProcedure: begun}, begun},
 		"project list":   {[]string{"project", "list"}, apiAnswers{tsunev1connect.SetupServiceGetSetupProcedure: shownSetup}, shownSetup},
@@ -235,6 +238,12 @@ func commandCases(t *testing.T) map[string]commandCase {
 		"setup show":   {[]string{"setup", "show", config}, nil, nil},
 		"setup diff":   {[]string{"setup", "diff", config}, nil, nil},
 		"setup check":  {[]string{"setup", "check", config}, nil, nil},
+
+		"job cancel": acts("cancel", tsunev1connect.JobServiceCancelJobProcedure, &tsunev1.CancelJobResponse{Job: page.Job}),
+		"job rerun":  acts("rerun", tsunev1connect.JobServiceRerunJobProcedure, &tsunev1.RerunJobResponse{Job: page.Job}),
+		"job reply":  acts("reply", tsunev1connect.JobServiceReplyJobProcedure, &tsunev1.ReplyJobResponse{Job: page.Job}, "Use the other API"),
+		"job fork":   acts("fork", tsunev1connect.JobServiceForkJobProcedure, &tsunev1.ForkJobResponse{Job: page.Job, Created: true}),
+		"job delete": acts("delete", tsunev1connect.JobServiceDeleteJobProcedure, &tsunev1.DeleteJobResponse{}, "--yes"),
 	}
 }
 
