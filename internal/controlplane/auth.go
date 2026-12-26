@@ -246,9 +246,5 @@ func (s *Server) isCrossOrigin(r *http.Request) bool {
 		// The standard check lets every GET, HEAD and OPTIONS pass.
 		checked.Method = http.MethodPost
 	}
-	switch checked.Method {
-	case http.MethodGet, http.MethodHead, http.MethodOptions:
-		return false
-	}
-	return strings.EqualFold(r.Header.Get("Origin"), "null") || s.csrf.Check(&checked) != nil
+	return s.csrf.Check(&checked) != nil
 }

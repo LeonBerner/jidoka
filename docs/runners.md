@@ -447,7 +447,7 @@ any other name, also with a valid token.
 | The control plane | What `control_plane` can name |
 | --- | --- |
 | Listens on loopback | `localhost`, `127.0.0.1`, `[::1]` or the host of `server.public_url` |
-| Listens beyond loopback, with `server.public_url` | The name in `server.public_url`, or an IP address of the control plane, such as `http://10.0.0.5:7331` |
+| Listens beyond loopback, with `server.public_url` | The name in `server.public_url`, or an IP address of the control plane, such as `http://10.0.0.5:7331`. On the same machine, also `localhost`, `127.0.0.1` or `[::1]` |
 | Listens beyond loopback, with `auth.allow_token_only_public` and no `server.public_url` | Any name that reaches it, such as the name of a Kubernetes Service or of a machine on your network |
 
 A name that only your network knows, such as `tsune.internal`, is not the name in

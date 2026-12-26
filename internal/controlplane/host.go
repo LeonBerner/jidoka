@@ -128,7 +128,7 @@ func isPort(value string) bool {
 func loopbackHostOnly(allowedPublicHost string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !isLoopbackHost(r.Host) && (allowedPublicHost == "" || !strings.EqualFold(r.Host, allowedPublicHost)) {
-			http.Error(w, "misdirected request: this control plane only answers to localhost, 127.0.0.1 or [::1]", http.StatusMisdirectedRequest)
+			refuseRequest(w, http.StatusMisdirectedRequest, connect.CodeUnknown, "misdirected request: this control plane answers only to localhost, 127.0.0.1, [::1] or the host of server.public_url")
 			return
 		}
 		next.ServeHTTP(w, r)

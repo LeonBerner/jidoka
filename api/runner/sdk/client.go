@@ -82,10 +82,7 @@ func (t *transport) pick(ctx context.Context) (link, error) {
 		return t.stream, err
 	}
 	if _, polled := t.poll.exchange(ctx, 0); polled != nil {
-		if rejectedToken(polled) {
-			return nil, polled
-		}
-		return nil, err
+		return nil, polled
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()

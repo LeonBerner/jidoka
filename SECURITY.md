@@ -291,9 +291,10 @@ changes neither check:
   `server.public_url`. Beyond loopback with `server.public_url`, a token works only at that name, at a
   loopback name or at an IP address. The API answers 421 to any other name.
 
-Over plain HTTP, except on loopback, a browser does not always say which page sent a read. The origin
-check then lets the read pass, but the browser does not show the answer to a page of another origin.
-Use HTTPS beyond loopback.
+Over plain HTTP, except on loopback, a browser does not always say which page sent a read. A browser too
+old to send `Sec-Fetch-Site` does not say it over HTTPS either. The origin check then lets the read pass,
+but the browser does not show the answer to a page of another origin. Use HTTPS beyond loopback, and a
+current browser.
 
 - Tsune limits sign-in attempts per address, across every replica.
 - Over HTTPS, session cookies are `Secure` and `__Host-`.
