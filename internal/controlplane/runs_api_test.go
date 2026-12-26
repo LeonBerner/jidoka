@@ -249,10 +249,13 @@ func TestGetRunOutputKeepsACharacterWholeForAReaderThatFollows(t *testing.T) {
 	}{
 		{stepEvent(1, "build"), ""},
 		{outputEvent(2, "stdout", "caf\xc3"), "caf"},
-		{outputEvent(3, "stdout", "\xa9 \xf0\x9f"), "café "},
-		{outputEvent(4, "stdout", "\x98"), "café "},
-		{outputEvent(5, "stdout", "\x80 \xe2\x82"), "café 😀 "},
-		{lifecycleEvent(6, "run.completed"), "café 😀 \uFFFD"},
+		{outputEvent(3, "stdout", "\xa9 "), "café "},
+		{outputEvent(4, "stdout", "\xf0"), "café "},
+		{outputEvent(5, "stdout", "\x9f"), "café "},
+		{outputEvent(6, "stdout", "\x98"), "café "},
+		{outputEvent(7, "stdout", "\x80"), "café 😀"},
+		{outputEvent(8, "stdout", " \xe2\x82"), "café 😀 "},
+		{lifecycleEvent(9, "run.completed"), "café 😀 \uFFFD"},
 	} {
 		sendEvents(t, runner, run, event.raw)
 		for range 2 {
@@ -363,5 +366,104 @@ func TestGetRunOutputKeepsACharacterWholeOverTwoReadsOfTheStore(t *testing.T) {
 	page, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run})
 	if err != nil || page.Output != want || page.NextCursor != runnerv1.MaxRunEventBatch+1 || page.HasMore {
 		t.Fatalf("page = %v, err = %v", page, err)
+	}
+}
+
+const (
+	runnerChunk = 32 << 10
+	defaultPage = 32 << 10
+	biggestPage = 128 << 10
+)
+
+func printsInChunks(t *testing.T, runner *planetest.Runner, run, printed string) (last int64) {
+	t.Helper()
+	events := []json.RawMessage{stepEvent(1, "build")}
+	for chunk := range slices.Chunk([]byte(printed), runnerChunk) {
+		events = append(events, outputEvent(int64(len(events)+1), "stdout", string(chunk)))
+	}
+	sendEvents(t, runner, run, events...)
+	return int64(len(events))
+}
+
+func TestGetRunOutputLosesNoTextOnPagesOfTheDefaultSize(t *testing.T) {
+	for name, test := range map[string]struct{ printed, want string }{
+		"characters of three bytes": {strings.Repeat("€", 40_000), strings.Repeat("€", 40_000)},
+		"characters of four bytes":  {strings.Repeat("😀\n", 24_000), strings.Repeat("😀\n", 24_000)},
+		"Latin-1":                   {strings.Repeat("caf\xe9 ", 24_000), strings.Repeat("caf\uFFFD ", 24_000)},
+		"each second byte not text": {strings.Repeat("\xffa", 60_000), strings.Repeat("\uFFFDa", 60_000)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := planetest.Start(t, planetest.Options{})
+			runner, run := startsARun(t, p)
+			last := printsInChunks(t, runner, run, test.printed)
+
+			var read strings.Builder
+			cursor := int64(1)
+			for more := true; more; {
+				page, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run, AfterCursor: cursor})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if page.Truncated || joinedSteps(page) != page.Output || page.HasMore && page.NextCursor <= cursor {
+					t.Fatalf("after cursor %d: %d bytes to cursor %d, truncated = %v", cursor, len(page.Output), page.NextCursor, page.Truncated)
+				}
+				if len(page.Output) > defaultPage && page.NextCursor != cursor+1 {
+					t.Fatalf("after cursor %d: %d bytes of more than one event", cursor, len(page.Output))
+				}
+				read.WriteString(page.Output)
+				cursor, more = page.NextCursor, page.HasMore
+			}
+			if read.String() != test.want || cursor != last {
+				t.Fatalf("all pages gave %d bytes to cursor %d, want the %d bytes to cursor %d", read.Len(), cursor, len(test.want), last)
+			}
+		})
+	}
+}
+
+func TestGetRunOutputTakesNoFurtherEventPastTheDefaultSize(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	runner, run := startsARun(t, p)
+	full := strings.Repeat("a", runnerChunk)
+	sendEvents(t, runner, run, outputEvent(1, "stdout", "short\n"), outputEvent(2, "stdout", full), outputEvent(3, "stdout", "end\n"))
+
+	for cursor, want := range []string{"short\n", full, "end\n"} {
+		page, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run, AfterCursor: int64(cursor)})
+		if err != nil || page.Output != want || page.Truncated || page.NextCursor != int64(cursor+1) || page.HasMore != (cursor < 2) {
+			t.Fatalf("after cursor %d: %d bytes to cursor %d, truncated = %v, has_more = %v, err = %v, want %d bytes", cursor, len(page.GetOutput()), page.GetNextCursor(), page.GetTruncated(), page.GetHasMore(), err, len(want))
+		}
+	}
+}
+
+func TestGetRunOutputCutsAnEventPastItsLimit(t *testing.T) {
+	euros := strings.Repeat("€", runnerChunk)
+	for name, test := range map[string]struct {
+		events    []string
+		after     int64
+		maxBytes  int32
+		want      string
+		truncated bool
+	}{
+		"as long as the biggest page":   {[]string{strings.Repeat("a\xff", biggestPage/4)}, 0, 0, strings.Repeat("a\uFFFD", biggestPage/4), false},
+		"longer than the biggest page":  {[]string{strings.Repeat("a\xff", biggestPage/4+1)}, 0, 0, strings.Repeat("a\uFFFD", biggestPage/4), true},
+		"longer than the size asked":    {[]string{euros[:runnerChunk], euros[runnerChunk : 2*runnerChunk]}, 1, defaultPage, strings.Repeat("€", defaultPage/3), true},
+		"longer than the default alone": {[]string{euros[:runnerChunk], euros[runnerChunk : 2*runnerChunk]}, 1, 0, strings.Repeat("€", defaultPage/3+1), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := planetest.Start(t, planetest.Options{})
+			runner, run := startsARun(t, p)
+			var events []json.RawMessage
+			for index, text := range append(test.events, "next\n") {
+				events = append(events, outputEvent(int64(index+1), "stdout", text))
+			}
+			sendEvents(t, runner, run, events...)
+
+			page, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run, AfterCursor: test.after, MaxBytes: test.maxBytes})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if page.Output != test.want || page.Truncated != test.truncated || !page.HasMore || page.NextCursor != test.after+1 {
+				t.Fatalf("%d bytes to cursor %d, truncated = %v, has_more = %v, want %d bytes to cursor %d, truncated = %v", len(page.Output), page.NextCursor, page.Truncated, page.HasMore, len(test.want), test.after+1, test.truncated)
+			}
+		})
 	}
 }
