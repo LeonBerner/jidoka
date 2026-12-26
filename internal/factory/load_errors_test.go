@@ -494,7 +494,7 @@ func TestABrokenFactoryFailsTheLoad(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := Load(writeFiles(t, test.files))
+			_, err := loadAlone(writeFiles(t, test.files))
 			if err == nil {
 				t.Fatalf("Load() err = nil, want one that says %q", test.want)
 			}

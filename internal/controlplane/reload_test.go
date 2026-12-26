@@ -53,7 +53,7 @@ func startReloadable(t *testing.T, options planetest.Options, sections ...string
 	files := newFactoryFiles(t)
 	files.write(t, "agents/implement.md", "---\nharness: claude\nmodel: sonnet\n---\nImplement v1.\n")
 	files.write(t, "prompts/rules.md", "Old rules v1.\n")
-	files.write(t, "scripts/check.sh", "#!/bin/sh\necho check-v1\n")
+	files.write(t, "scripts/ours.sh", "#!/bin/sh\necho check-v1\n")
 	files.write(t, "pipelines/default.yaml", "description: Default v1.\nsteps:\n  - name: work\n    run: echo old-step\n")
 	files.write(t, "pipelines/legacy.yaml", "description: Legacy pipeline.\nsteps:\n  - name: legacy-step\n    run: echo legacy-run\n")
 	files.configure(t, withSections(sections...))
@@ -148,10 +148,10 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
     ENG: owner/beta
 `)
 	r.files.write(t, "agents/implement.md", "---\nharness: codex\nmodel: gpt-5-codex\n---\nImplement v2.\n")
-	r.files.write(t, "agents/review.md", "---\nharness: claude\n---\nReview v1.\n")
+	r.files.write(t, "agents/audit.md", "---\nharness: claude\n---\nAudit v1.\n")
 	r.files.write(t, "prompts/rules.md", "New rules v2.\n")
 	r.files.write(t, "scripts/lint.sh", "#!/bin/sh\necho lint\n")
-	r.files.write(t, "skills/core/SKILL.md", "---\nname: core\ndescription: Read first.\n---\n")
+	r.files.write(t, "skills/tidy/SKILL.md", "---\nname: tidy\ndescription: Tidy the code.\n---\n")
 	r.files.write(t, "projects/owner/beta/prompts/rules.md", "Beta's rules.\n")
 	r.files.write(t, "pipelines/fast.yaml", "description: Fast pipeline.\nsteps:\n  - name: work\n    agent: implement\n")
 	r.files.write(t, "pipelines/default.yaml", "description: Default v2.\nsteps:\n  - name: work\n    run: echo new-step\n")
@@ -170,11 +170,11 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 		"linear: enabled",
 		"pipeline added: fast",
 		"pipeline updated: default",
-		"agent added: review",
+		"agent added: audit",
 		"agent updated: implement",
 		"prompt updated: rules.md",
 		"script added: lint.sh",
-		"skill file added: core/SKILL.md",
+		"skill file added: tidy/SKILL.md",
 		"project overlay file added: owner/beta/prompts/rules.md",
 		"automation added: nightly",
 	)
@@ -187,7 +187,11 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 	if pipelines := pipelinesOf(t, r.Plane); pipelines.DefaultPipeline != "fast" || r.pipeline(t, "fast") == nil {
 		t.Fatalf("pipelines = %v", pipelines)
 	}
-	if agents := planetest.Must(t, r.Operator.Agents.ListAgents, &tsunev1.ListAgentsRequest{}).Agents; len(agents) != 2 || agents[0].Name != "implement" || agents[0].Options.GetHarness() != "codex" || agents[1].Name != "review" {
+	agents := map[string]string{}
+	for _, agent := range planetest.Must(t, r.Operator.Agents.ListAgents, &tsunev1.ListAgentsRequest{}).Agents {
+		agents[agent.Name] = agent.Options.GetHarness()
+	}
+	if agents["implement"] != "codex" || agents["audit"] != "claude" {
 		t.Fatalf("agents = %v", agents)
 	}
 	automationNamed(t, r.Plane, "nightly")

@@ -42,13 +42,14 @@ service PipelineService {
     option (tsune.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
   }
 
-  // GetFactoryChanges compares the factory directory with the factory the
-  // control plane runs, the live one. The directory is the candidate factory:
-  // what a reload would apply, and what an eval of it would try. It names each
-  // file that differs with a diff, the pipelines the changes touch, and why the
-  // files would not load, if they would not. It is empty when nothing differs,
-  // or when the control plane was not started from a configuration file and so
-  // has nothing to reload from.
+  // GetFactoryChanges compares the files on disk with the factory the control
+  // plane runs, the live one. The built-in files of the program, with those of
+  // the factory directory over them, are the candidate factory: what a reload
+  // would apply, and what an eval of it would try. So a built-in file that is
+  // not in the directory is no change. It names each file that differs with a
+  // diff, the pipelines the changes touch, and why the files would not load, if
+  // they would not. It is empty when nothing differs, or when the control plane
+  // was not started from a configuration file and so has nothing to reload from.
   rpc GetFactoryChanges(GetFactoryChangesRequest) returns (GetFactoryChangesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (tsune.v1.access) = ACCESS_READ;
@@ -64,9 +65,9 @@ message ListPipelinesResponse {
   repeated Pipeline pipelines = 1;
   // default_pipeline is the name of the pipeline a job runs when it names none.
   string default_pipeline = 2;
-  // factory_updates lists the shipped factory files that are out of date or
-  // missing. It is empty when every shipped file is as the binary ships it, or
-  // has only been customized on top of the current version.
+  // factory_updates lists the files that tsune init installed in the factory
+  // directory and that are out of date now. A built-in file that is not in the
+  // directory is never out of date, because it comes from the program.
   repeated FactoryUpdate factory_updates = 3;
 }
 
@@ -225,8 +226,8 @@ message ReloadResponse {
 
 message GetFactoryChangesRequest {}
 
-// GetFactoryChangesResponse is how the factory directory differs from the live
-// factory.
+// GetFactoryChangesResponse is how the candidate factory on disk differs from
+// the live factory.
 message GetFactoryChangesResponse {
   // files lists each file that differs, by path. It is empty when none does.
   repeated FactoryFileChange files = 1;
@@ -252,7 +253,7 @@ message GetFactoryChangesResponse {
   bool restart_to_apply = 5;
 }
 
-// FactoryFileChange is one file of the factory directory that differs from the
+// FactoryFileChange is one file of the candidate factory that differs from the
 // live factory.
 message FactoryFileChange {
   // path is the file's path, relative to the factory directory.
@@ -267,16 +268,17 @@ message FactoryFileChange {
   bool too_large = 4;
 }
 
-// FactoryFileChangeKind is how a file of the factory directory differs from
-// the live factory.
+// FactoryFileChangeKind is how a file of the candidate factory differs from the
+// live factory.
 enum FactoryFileChangeKind {
   // FACTORY_FILE_CHANGE_KIND_UNSPECIFIED is a kind this version does not know.
   FACTORY_FILE_CHANGE_KIND_UNSPECIFIED = 0;
   // FACTORY_FILE_CHANGE_KIND_ADDED is a file the live factory does not have.
   FACTORY_FILE_CHANGE_KIND_ADDED = 1;
-  // FACTORY_FILE_CHANGE_KIND_REMOVED is a file the factory directory no longer
-  // has.
+  // FACTORY_FILE_CHANGE_KIND_REMOVED is a file that neither the factory
+  // directory nor the program has any more.
   FACTORY_FILE_CHANGE_KIND_REMOVED = 2;
   // FACTORY_FILE_CHANGE_KIND_CHANGED is a file both have, with other contents.
+  // It is also a file that starts or stops to replace a built-in one.
   FACTORY_FILE_CHANGE_KIND_CHANGED = 3;
 }

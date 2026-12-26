@@ -534,6 +534,44 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	}
 }
 
+func TestAJobPassesWithNoFactoryFolderAndTakesNoFactoryFileFromItsRepository(t *testing.T) {
+	s := startWith(t, options{claude: claudeScript, factory: func(t *testing.T, directory string) {
+		if err := os.RemoveAll(directory); err != nil {
+			t.Fatal(err)
+		}
+	}})
+	seed := t.TempDir()
+	git(t, seed, "clone", "--quiet", s.remote, ".")
+	for _, folder := range []string{"factory", ".tsune/factory", ".tsune"} {
+		writeFile(t, filepath.Join(seed, folder, "agents", "implement.md"), "---\nharness: claude\n---\nFROM THE REPOSITORY\n", 0o600)
+		writeFile(t, filepath.Join(seed, folder, "prompts", "rules.md"), "FROM THE REPOSITORY\n", 0o600)
+		writeFile(t, filepath.Join(seed, folder, "scripts", "check.sh"), "#!/bin/sh\nexit 1\n", 0o700)
+		writeFile(t, filepath.Join(seed, folder, "pipelines", "default.yaml"), "description: From the repository.\nsteps:\n  - name: bad\n    run: exit 1\n", 0o600)
+	}
+	git(t, seed, "add", ".")
+	git(t, seed, "commit", "--quiet", "-m", "Try to replace the factory")
+	git(t, seed, "push", "--quiet", "origin", "main")
+
+	created := s.createPromptJob(t, "api:no-folder", "", "Add a thing")
+	s.waitForState(t, created.Id, jobs.Done)
+	history, err := s.store.RunsOf(t.Context(), created.Id)
+	if err != nil || len(history) != 2 {
+		t.Fatalf("runs = %+v, err = %v", history, err)
+	}
+	if got := stepStates(history[0]); got != "checkout=succeeded implement=succeeded check=succeeded publish=succeeded" {
+		t.Errorf("steps = %s, want those of the built-in default pipeline", got)
+	}
+	if got := stepStates(history[1]); got != "checkout=succeeded merge-gate=succeeded merge=succeeded" {
+		t.Errorf("merge gate run = %s", got)
+	}
+	if merged := s.github.Merged(); len(merged) != 1 {
+		t.Errorf("merged = %v", merged)
+	}
+	if args := s.read(t, "args"); strings.Contains(args, "FROM THE REPOSITORY") || !strings.Contains(args, "Your step is the whole change") {
+		t.Errorf("the agent did not get the built-in prompt alone:\n%s", args)
+	}
+}
+
 func stepStates(run record.Run) string {
 	states := []string{}
 	for _, stage := range run.Stages {

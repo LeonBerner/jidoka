@@ -99,12 +99,68 @@ func TestStartWarnsAboutOutdatedFactoryFilesAndNamesUpgradeCommand(t *testing.T)
 		"tsune: warning:",
 		"agents/publish.md (edited)",
 		"scripts/publish.sh",
-		"scripts/revise.sh (missing)",
 		"tsune factory upgrade",
 	} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("start stderr missing %q:\n%s", want, output)
 		}
+	}
+	if strings.Contains(output, "scripts/revise.sh") {
+		t.Fatalf("start warns about a file that now comes from the program:\n%s", output)
+	}
+}
+
+func TestStartAndCheckNeedNoFactoryFolder(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
+	directory := initFactory(t)
+	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: .tsune/jobs.db\n\ngithub:\n  handle: tsune-bot\n")
+	if err := os.RemoveAll(filepath.Join(directory, "factory")); err != nil {
+		t.Fatal(err)
+	}
+	requireStarts := func(when string) {
+		t.Helper()
+		if exitCode, stdout, stderr := factoryCheck(t); exitCode != 0 || !strings.HasPrefix(stdout, "factory loads: ") {
+			t.Errorf("%s, factory check exits %d, stdout = %q, stderr = %q", when, exitCode, stdout, stderr)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+		defer cancel()
+		stderr := &cancelOnListen{cancel: cancel}
+		if exitCode := Execute(ctx, []string{"start"}, strings.NewReader(""), &bytes.Buffer{}, stderr, "test"); exitCode != 0 || strings.Contains(stderr.body.String(), "factory file") {
+			t.Errorf("%s, start exits %d, stderr = %q; want a start with no warning about factory files", when, exitCode, stderr.body.String())
+		}
+	}
+	requireStarts("with no folder")
+	writeConfigFile(t, directory, "factory/prompts/rules.md", "Our rules.\n")
+	requireStarts("with one replaced prompt")
+}
+
+func TestAFactoryFolderThatTheConfigNamesMustExist(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
+	directory := initFactory(t)
+	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: .tsune/jobs.db\n  factory: misspelled\n\ngithub:\n  handle: tsune-bot\n")
+	if exitCode, _, stderr := factoryCheck(t); exitCode == 0 || !strings.Contains(stderr, "misspelled") {
+		t.Errorf("factory check exits %d, stderr = %q; want it to say that the folder does not exist", exitCode, stderr)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	stderr := &cancelOnListen{cancel: cancel}
+	if exitCode := Execute(ctx, []string{"start"}, strings.NewReader(""), &bytes.Buffer{}, stderr, "test"); exitCode == 0 || !strings.Contains(stderr.body.String(), "misspelled") {
+		t.Errorf("start exits %d, stderr = %q; want it to refuse, because the person's files are not in effect", exitCode, stderr.body.String())
+	}
+}
+
+func TestAFactoryFolderNamedOnTheCommandLineMustExist(t *testing.T) {
+	initFactory(t)
+	for name, args := range map[string][]string{
+		"factory check": {"factory", "check", "--dir", "misspelled"},
+		"eval start":    {"eval", "start", "--dry-run", "--factory", "misspelled"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if exitCode := Execute(t.Context(), args, strings.NewReader(""), &stdout, &stderr, "test"); exitCode == 0 || !strings.Contains(stderr.String(), "misspelled") || strings.Contains(stderr.String(), "no pipelines") {
+				t.Fatalf("exit = %d, stdout = %q, stderr = %q; want it to say that the folder does not exist", exitCode, stdout.String(), stderr.String())
+			}
+		})
 	}
 }
 

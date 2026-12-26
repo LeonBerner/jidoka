@@ -82,7 +82,8 @@ service EvalService {
 // StartEvalRequest is a candidate factory and the past jobs to replay with it.
 message StartEvalRequest {
   // factory_files are the candidate's files by their path inside factory/,
-  // such as pipelines/default.yaml or prompts/plan.md.
+  // such as pipelines/default.yaml or prompts/plan.md. They are the whole
+  // candidate: the control plane adds no built-in file.
   map<string, string> factory_files = 1;
   // job_ids are the jobs to replay, each named once. When it is empty, the
   // control plane picks them.

@@ -22,7 +22,7 @@ prices:
 func TestPricesLoadIntoTheFactoryAndItsSources(t *testing.T) {
 	files := validFactory()
 	files["prices.yaml"] = pricesYAML
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestPricesLoadIntoTheFactoryAndItsSources(t *testing.T) {
 }
 
 func TestAFactoryWithNoPricesLoads(t *testing.T) {
-	loaded, err := Load(writeFiles(t, validFactory()))
+	loaded, err := loadAlone(writeFiles(t, validFactory()))
 	if err != nil || loaded.Prices != nil {
 		t.Fatalf("prices = %+v, err = %v", loaded.Prices, err)
 	}
@@ -64,7 +64,7 @@ func TestPricesThatCannotPriceAreRefused(t *testing.T) {
 			files := validFactory()
 			files["prices.yaml"] = tc.body
 			for _, load := range []func() error{
-				func() error { _, err := Load(writeFiles(t, files)); return err },
+				func() error { _, err := loadAlone(writeFiles(t, files)); return err },
 				func() error { _, err := FromSources(files); return err },
 			} {
 				if err := load(); err == nil || !strings.Contains(err.Error(), tc.want) {

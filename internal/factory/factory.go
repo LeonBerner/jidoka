@@ -50,6 +50,7 @@ type Factory struct {
 	Files    map[string]string
 	Overlays map[string]map[string]string
 	Sources  map[string]string
+	Origins  map[string]Origin
 	Prices   []runnerv1.Price
 	Updates  []FileUpdate
 }

@@ -62,7 +62,7 @@ steps:
 `,
 	})
 
-	loaded, err := Load(dir)
+	loaded, err := loadAlone(dir)
 	if err != nil {
 		t.Fatalf("Load() unexpected error: %v", err)
 	}
@@ -163,7 +163,7 @@ on_merge: null
 `,
 	})
 
-	loaded, err := Load(dir)
+	loaded, err := loadAlone(dir)
 	if err != nil {
 		t.Fatalf("Load() unexpected error: %v", err)
 	}
@@ -323,7 +323,7 @@ inputs:
 `,
 	})
 
-	loaded, err := Load(dir)
+	loaded, err := loadAlone(dir)
 	if err != nil {
 		t.Fatalf("Load() unexpected error: %v", err)
 	}
@@ -376,7 +376,7 @@ inputs:
 		"pipelines/default.yaml": "description: Default.\ninputs:\n  environment:\n    default: staging\n  region:\n    default: us-east-1\nsteps:\n  - name: kick\n    trigger: deploy\n",
 		"automations/bad.md":     "---\nrepo: owner/repo\npipeline: default\nvars:\n  environment: \"\"\n  region: \"\"\n---\nRun deploy.\n",
 	})
-	autoLoaded, err := Load(autoDir)
+	autoLoaded, err := loadAlone(autoDir)
 	if err != nil {
 		t.Fatalf("Load(autoDir) unexpected error: %v", err)
 	}
@@ -389,7 +389,7 @@ inputs:
 		"pipelines/base.yaml":   "description: Base.\ninputs:\n  environment:\n    default: \"\"\nsteps:\n  - name: work\n    run: true\n",
 		"pipelines/child.yaml":  "extends: base\ninputs:\n  environment:\n    default: staging\nsteps:\n  - name: kick\n    trigger: deploy\n",
 	})
-	overrideLoaded, err := Load(overrideDir)
+	overrideLoaded, err := loadAlone(overrideDir)
 	if err != nil {
 		t.Fatalf("Load(overrideDir) unexpected error: %v", err)
 	}

@@ -121,19 +121,22 @@ func kindOf(path string) (sourceKind, bool) {
 	return sourceKind{}, false
 }
 
-func Load(directory string) (*Factory, error) {
-	sources, err := ReadSources(directory)
+func Load(directory string) (*Factory, error) { return LoadOver(Shipped(), directory) }
+
+func LoadOver(builtIn fs.FS, directory string) (*Factory, error) {
+	layers, err := ReadLayers(builtIn, directory)
 	if err != nil {
 		return nil, err
 	}
-	factory, err := parse(sources)
+	factory, err := parse(layers.Sources)
 	if errors.Is(err, errNoPipelines) {
 		return nil, fmt.Errorf("factory %s %w", directory, err)
 	}
 	if err != nil {
 		return nil, err
 	}
-	updates, err := Check(directory)
+	factory.Origins = layers.Origins
+	updates, err := CheckAgainst(directory, builtIn)
 	if err != nil {
 		return nil, fmt.Errorf("manifest: %w", err)
 	}
@@ -141,7 +144,7 @@ func Load(directory string) (*Factory, error) {
 	return factory, nil
 }
 
-// FromSources carries no Updates, which only a directory can tell.
+// FromSources carries no Origins and no Updates, which only a directory can tell.
 func FromSources(sources map[string]string) (*Factory, error) {
 	factory, err := parse(sources)
 	if errors.Is(err, errNoPipelines) {
@@ -150,7 +153,7 @@ func FromSources(sources map[string]string) (*Factory, error) {
 	return factory, err
 }
 
-func ReadSources(directory string) (map[string]string, error) {
+func readSources(directory string) (map[string]string, error) {
 	sources := map[string]string{}
 	total := 0
 	for _, kind := range sourceKinds {

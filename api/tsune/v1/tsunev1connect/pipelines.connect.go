@@ -65,13 +65,14 @@ type PipelineServiceClient interface {
 	// FAILED_PRECONDITION when the control plane runs as processes of separate
 	// roles. Restart them to apply a change (ADR 0016).
 	Reload(context.Context, *connect.Request[v1.ReloadRequest]) (*connect.Response[v1.ReloadResponse], error)
-	// GetFactoryChanges compares the factory directory with the factory the
-	// control plane runs, the live one. The directory is the candidate factory:
-	// what a reload would apply, and what an eval of it would try. It names each
-	// file that differs with a diff, the pipelines the changes touch, and why the
-	// files would not load, if they would not. It is empty when nothing differs,
-	// or when the control plane was not started from a configuration file and so
-	// has nothing to reload from.
+	// GetFactoryChanges compares the files on disk with the factory the control
+	// plane runs, the live one. The built-in files of the program, with those of
+	// the factory directory over them, are the candidate factory: what a reload
+	// would apply, and what an eval of it would try. So a built-in file that is
+	// not in the directory is no change. It names each file that differs with a
+	// diff, the pipelines the changes touch, and why the files would not load, if
+	// they would not. It is empty when nothing differs, or when the control plane
+	// was not started from a configuration file and so has nothing to reload from.
 	GetFactoryChanges(context.Context, *connect.Request[v1.GetFactoryChangesRequest]) (*connect.Response[v1.GetFactoryChangesResponse], error)
 }
 
@@ -153,13 +154,14 @@ type PipelineServiceHandler interface {
 	// FAILED_PRECONDITION when the control plane runs as processes of separate
 	// roles. Restart them to apply a change (ADR 0016).
 	Reload(context.Context, *connect.Request[v1.ReloadRequest]) (*connect.Response[v1.ReloadResponse], error)
-	// GetFactoryChanges compares the factory directory with the factory the
-	// control plane runs, the live one. The directory is the candidate factory:
-	// what a reload would apply, and what an eval of it would try. It names each
-	// file that differs with a diff, the pipelines the changes touch, and why the
-	// files would not load, if they would not. It is empty when nothing differs,
-	// or when the control plane was not started from a configuration file and so
-	// has nothing to reload from.
+	// GetFactoryChanges compares the files on disk with the factory the control
+	// plane runs, the live one. The built-in files of the program, with those of
+	// the factory directory over them, are the candidate factory: what a reload
+	// would apply, and what an eval of it would try. So a built-in file that is
+	// not in the directory is no change. It names each file that differs with a
+	// diff, the pipelines the changes touch, and why the files would not load, if
+	// they would not. It is empty when nothing differs, or when the control plane
+	// was not started from a configuration file and so has nothing to reload from.
 	GetFactoryChanges(context.Context, *connect.Request[v1.GetFactoryChangesRequest]) (*connect.Response[v1.GetFactoryChangesResponse], error)
 }
 

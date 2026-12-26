@@ -28,7 +28,7 @@ base_branch: release/1.2
 Audit the release branch.
 `)
 
-	loaded, err := Load(dir)
+	loaded, err := loadAlone(dir)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -43,7 +43,7 @@ base_branch: -bad
 ---
 Should fail.
 `)
-	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), "base_branch") {
+	if _, err := loadAlone(dir); err == nil || !strings.Contains(err.Error(), "base_branch") {
 		t.Fatalf("Load error = %v, want base_branch validation error", err)
 	}
 }

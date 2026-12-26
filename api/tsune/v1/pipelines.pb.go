@@ -90,8 +90,8 @@ func (FactoryFileStatus) EnumDescriptor() ([]byte, []int) {
 	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{0}
 }
 
-// FactoryFileChangeKind is how a file of the factory directory differs from
-// the live factory.
+// FactoryFileChangeKind is how a file of the candidate factory differs from the
+// live factory.
 type FactoryFileChangeKind int32
 
 const (
@@ -99,10 +99,11 @@ const (
 	FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_UNSPECIFIED FactoryFileChangeKind = 0
 	// FACTORY_FILE_CHANGE_KIND_ADDED is a file the live factory does not have.
 	FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_ADDED FactoryFileChangeKind = 1
-	// FACTORY_FILE_CHANGE_KIND_REMOVED is a file the factory directory no longer
-	// has.
+	// FACTORY_FILE_CHANGE_KIND_REMOVED is a file that neither the factory
+	// directory nor the program has any more.
 	FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_REMOVED FactoryFileChangeKind = 2
 	// FACTORY_FILE_CHANGE_KIND_CHANGED is a file both have, with other contents.
+	// It is also a file that starts or stops to replace a built-in one.
 	FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_CHANGED FactoryFileChangeKind = 3
 )
 
@@ -192,9 +193,9 @@ type ListPipelinesResponse struct {
 	Pipelines []*Pipeline `protobuf:"bytes,1,rep,name=pipelines,proto3" json:"pipelines,omitempty"`
 	// default_pipeline is the name of the pipeline a job runs when it names none.
 	DefaultPipeline string `protobuf:"bytes,2,opt,name=default_pipeline,json=defaultPipeline,proto3" json:"default_pipeline,omitempty"`
-	// factory_updates lists the shipped factory files that are out of date or
-	// missing. It is empty when every shipped file is as the binary ships it, or
-	// has only been customized on top of the current version.
+	// factory_updates lists the files that tsune init installed in the factory
+	// directory and that are out of date now. A built-in file that is not in the
+	// directory is never out of date, because it comes from the program.
 	FactoryUpdates []*FactoryUpdate `protobuf:"bytes,3,rep,name=factory_updates,json=factoryUpdates,proto3" json:"factory_updates,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -983,8 +984,8 @@ func (*GetFactoryChangesRequest) Descriptor() ([]byte, []int) {
 	return file_tsune_v1_pipelines_proto_rawDescGZIP(), []int{11}
 }
 
-// GetFactoryChangesResponse is how the factory directory differs from the live
-// factory.
+// GetFactoryChangesResponse is how the candidate factory on disk differs from
+// the live factory.
 type GetFactoryChangesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// files lists each file that differs, by path. It is empty when none does.
@@ -1078,7 +1079,7 @@ func (x *GetFactoryChangesResponse) GetRestartToApply() bool {
 	return false
 }
 
-// FactoryFileChange is one file of the factory directory that differs from the
+// FactoryFileChange is one file of the candidate factory that differs from the
 // live factory.
 type FactoryFileChange struct {
 	state protoimpl.MessageState `protogen:"open.v1"`

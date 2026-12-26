@@ -25,7 +25,7 @@ func withOverlays() map[string]string {
 
 func TestAProjectOverlayAppendsPromptsAndReplacesSkills(t *testing.T) {
 	files := withOverlays()
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestAMalformedOverlayStopsTheFactory(t *testing.T) {
 		t.Run(test.path, func(t *testing.T) {
 			files := validFactory()
 			files[test.path] = "Rules.\n"
-			if _, err := Load(writeFiles(t, files)); err == nil || !strings.Contains(err.Error(), test.path+": "+test.want) {
+			if _, err := loadAlone(writeFiles(t, files)); err == nil || !strings.Contains(err.Error(), test.path+": "+test.want) {
 				t.Errorf("load: err = %v, want %q", err, test.want)
 			}
 			if _, err := FromSources(files); err == nil || !strings.Contains(err.Error(), test.path+": "+test.want) {

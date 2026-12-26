@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
@@ -78,19 +79,19 @@ func TestTouchedNamesThePipelinesAChangeCouldRunDifferently(t *testing.T) {
 	}
 }
 
-func TestReadSourcesReadsFilesThatDoNotLoad(t *testing.T) {
+func TestReadLayersReadsFilesThatDoNotLoad(t *testing.T) {
 	files := touchedFactory()
 	files["pipelines/lint.yaml"] = "description: [not closed\n"
 	directory := writeFiles(t, files)
-	if _, err := Load(directory); err == nil {
+	if _, err := loadAlone(directory); err == nil {
 		t.Fatal("a pipeline that does not parse loaded")
 	}
-	sources, err := ReadSources(directory)
+	layers, err := ReadLayers(fstest.MapFS{}, directory)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !maps.Equal(sources, files) {
-		t.Fatalf("sources = %v", sources)
+	if !maps.Equal(layers.Sources, files) {
+		t.Fatalf("sources = %v", layers.Sources)
 	}
 }
 

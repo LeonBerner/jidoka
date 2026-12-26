@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
@@ -23,6 +24,10 @@ func writeFiles(t *testing.T, files map[string]string) string {
 		}
 	}
 	return root
+}
+
+func loadAlone(directory string) (*Factory, error) {
+	return LoadOver(fstest.MapFS{}, directory)
 }
 
 const defaultPipeline = `description: >
@@ -53,7 +58,7 @@ func validFactory() map[string]string {
 }
 
 func TestLoadReadsPipelinesAndAutomations(t *testing.T) {
-	factory, err := Load(writeFiles(t, validFactory()))
+	factory, err := loadAlone(writeFiles(t, validFactory()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +88,7 @@ func TestAgentStepRunsTheAgent(t *testing.T) {
 	files := validFactory()
 	files["agents/review.md"] = "---\nharness: codex\nmodel: gpt-5\n---\nReview the branch.\n"
 	files["pipelines/default.yaml"] = "description: Review.\nsteps:\n  - name: review\n    agent: review\n"
-	factory, err := Load(writeFiles(t, files))
+	factory, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +104,7 @@ func TestAgentStepRunsTheAgent(t *testing.T) {
 }
 
 func TestPipelineTimeoutIsOptional(t *testing.T) {
-	factory, err := Load(writeFiles(t, map[string]string{"pipelines/quick.yaml": "description: Quick.\nsteps:\n  - name: only\n    run: \"true\"\n"}))
+	factory, err := loadAlone(writeFiles(t, map[string]string{"pipelines/quick.yaml": "description: Quick.\nsteps:\n  - name: only\n    run: \"true\"\n"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +218,7 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			files := validFactory()
 			test.change(files)
-			if _, err := Load(writeFiles(t, files)); err == nil || !strings.Contains(err.Error(), test.want) {
+			if _, err := loadAlone(writeFiles(t, files)); err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("error = %v, want %q", err, test.want)
 			}
 		})
@@ -229,13 +234,13 @@ func TestLoadRejectsSymlinkedPipeline(t *testing.T) {
 	if err := os.Symlink("/etc/hosts", path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load(root); err == nil || !strings.Contains(err.Error(), "regular file") {
+	if _, err := loadAlone(root); err == nil || !strings.Contains(err.Error(), "regular file") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
 func TestValidateChecksConfigurationReferences(t *testing.T) {
-	factory, err := Load(writeFiles(t, validFactory()))
+	factory, err := loadAlone(writeFiles(t, validFactory()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +257,7 @@ func TestValidateChecksConfigurationReferences(t *testing.T) {
 }
 
 func TestValidateReportsEveryProblem(t *testing.T) {
-	factory, err := Load(writeFiles(t, validFactory()))
+	factory, err := loadAlone(writeFiles(t, validFactory()))
 	if err != nil {
 		t.Fatal(err)
 	}

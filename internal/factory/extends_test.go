@@ -67,7 +67,7 @@ model: gemini-4-neon-high
 `,
 	}
 
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ model: gemini-4-neon-high
 `,
 	}
 
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +297,7 @@ Run nightly checks.
 `,
 	})
 
-	loaded, err := Load(dir)
+	loaded, err := loadAlone(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ Run nightly checks.
 }
 
 func TestPipelineIsolationInheritanceAndOverride(t *testing.T) {
-	loaded, err := Load(writeFiles(t, map[string]string{
+	loaded, err := loadAlone(writeFiles(t, map[string]string{
 		"pipelines/base.yaml": `description: Untrusted input.
 isolation: gvisor
 steps:

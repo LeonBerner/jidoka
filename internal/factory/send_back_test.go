@@ -25,7 +25,7 @@ steps:
 func loadSendBack(t *testing.T, files map[string]string) (*Factory, error) {
 	t.Helper()
 	files["agents/work.md"] = "---\nharness: claude\n---\nDo the work.\n"
-	return Load(writeFiles(t, files))
+	return loadAlone(writeFiles(t, files))
 }
 
 func TestAGateGoesBackToItsStepOrTheLastAgent(t *testing.T) {

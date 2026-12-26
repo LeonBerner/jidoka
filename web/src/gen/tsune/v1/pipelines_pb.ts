@@ -53,9 +53,9 @@ export type ListPipelinesResponse = Message<"tsune.v1.ListPipelinesResponse"> & 
   defaultPipeline: string;
 
   /**
-   * factory_updates lists the shipped factory files that are out of date or
-   * missing. It is empty when every shipped file is as the binary ships it, or
-   * has only been customized on top of the current version.
+   * factory_updates lists the files that tsune init installed in the factory
+   * directory and that are out of date now. A built-in file that is not in the
+   * directory is never out of date, because it comes from the program.
    *
    * @generated from field: repeated tsune.v1.FactoryUpdate factory_updates = 3;
    */
@@ -493,8 +493,8 @@ export const GetFactoryChangesRequestSchema: GenMessage<GetFactoryChangesRequest
   messageDesc(file_tsune_v1_pipelines, 11);
 
 /**
- * GetFactoryChangesResponse is how the factory directory differs from the live
- * factory.
+ * GetFactoryChangesResponse is how the candidate factory on disk differs from
+ * the live factory.
  *
  * @generated from message tsune.v1.GetFactoryChangesResponse
  */
@@ -555,7 +555,7 @@ export const GetFactoryChangesResponseSchema: GenMessage<GetFactoryChangesRespon
   messageDesc(file_tsune_v1_pipelines, 12);
 
 /**
- * FactoryFileChange is one file of the factory directory that differs from the
+ * FactoryFileChange is one file of the candidate factory that differs from the
  * live factory.
  *
  * @generated from message tsune.v1.FactoryFileChange
@@ -658,8 +658,8 @@ export const FactoryFileStatusSchema: GenEnum<FactoryFileStatus> = /*@__PURE__*/
   enumDesc(file_tsune_v1_pipelines, 0);
 
 /**
- * FactoryFileChangeKind is how a file of the factory directory differs from
- * the live factory.
+ * FactoryFileChangeKind is how a file of the candidate factory differs from the
+ * live factory.
  *
  * @generated from enum tsune.v1.FactoryFileChangeKind
  */
@@ -679,8 +679,8 @@ export enum FactoryFileChangeKind {
   ADDED = 1,
 
   /**
-   * FACTORY_FILE_CHANGE_KIND_REMOVED is a file the factory directory no longer
-   * has.
+   * FACTORY_FILE_CHANGE_KIND_REMOVED is a file that neither the factory
+   * directory nor the program has any more.
    *
    * @generated from enum value: FACTORY_FILE_CHANGE_KIND_REMOVED = 2;
    */
@@ -688,6 +688,7 @@ export enum FactoryFileChangeKind {
 
   /**
    * FACTORY_FILE_CHANGE_KIND_CHANGED is a file both have, with other contents.
+   * It is also a file that starts or stops to replace a built-in one.
    *
    * @generated from enum value: FACTORY_FILE_CHANGE_KIND_CHANGED = 3;
    */
@@ -745,13 +746,14 @@ export const PipelineService: GenService<{
     output: typeof ReloadResponseSchema;
   },
   /**
-   * GetFactoryChanges compares the factory directory with the factory the
-   * control plane runs, the live one. The directory is the candidate factory:
-   * what a reload would apply, and what an eval of it would try. It names each
-   * file that differs with a diff, the pipelines the changes touch, and why the
-   * files would not load, if they would not. It is empty when nothing differs,
-   * or when the control plane was not started from a configuration file and so
-   * has nothing to reload from.
+   * GetFactoryChanges compares the files on disk with the factory the control
+   * plane runs, the live one. The built-in files of the program, with those of
+   * the factory directory over them, are the candidate factory: what a reload
+   * would apply, and what an eval of it would try. So a built-in file that is
+   * not in the directory is no change. It names each file that differs with a
+   * diff, the pipelines the changes touch, and why the files would not load, if
+   * they would not. It is empty when nothing differs, or when the control plane
+   * was not started from a configuration file and so has nothing to reload from.
    *
    * @generated from rpc tsune.v1.PipelineService.GetFactoryChanges
    */

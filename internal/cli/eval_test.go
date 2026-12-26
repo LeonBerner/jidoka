@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io/fs"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -18,6 +20,7 @@ import (
 	"github.com/LeonBerner/tsune/api/tsune/revision"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/factory"
 )
 
 func TestTheEvalReportComparesEachJobAndPrintsTheTotals(t *testing.T) {
@@ -78,8 +81,8 @@ func TestADryRunChecksTheCandidateAndStartsNothing(t *testing.T) {
 		code := Execute(t.Context(), []string{"eval", "start", "--dry-run", "--factory", candidate, "--url", "http://127.0.0.1:1", "j_1"}, strings.NewReader(""), &stdout, &stderr, "test")
 		return code, stdout.String() + stderr.String()
 	}
-	if code, out := dryRun(); code != 0 || !strings.Contains(out, "The candidate factory in "+candidate+" loads: 1 pipeline, 6 agents and 0 files in skills/. Started nothing.") {
-		t.Fatalf("code = %d, output = %q", code, out)
+	if code, out := dryRun(); code != 0 || !strings.Contains(out, "The candidate factory in "+candidate+" loads: ") || !strings.Contains(out, " 6 agents and ") || strings.Contains(out, " 0 files in skills/") || !strings.Contains(out, "Started nothing.") {
+		t.Fatalf("code = %d, output = %q, want the built-in skills counted", code, out)
 	}
 	skill := filepath.Join(candidate, "skills", "core")
 	if err := os.MkdirAll(skill, 0o700); err != nil {
@@ -91,6 +94,40 @@ func TestADryRunChecksTheCandidateAndStartsNothing(t *testing.T) {
 	}
 	if code, out := dryRun(); code == 0 || !strings.Contains(out, "references/gone.md") {
 		t.Fatalf("a skill that links to nothing: code = %d, output = %q, want it refused", code, out)
+	}
+}
+
+type evalStarts struct {
+	tsunev1connect.UnimplementedEvalServiceHandler
+	files chan map[string]string
+}
+
+func (s *evalStarts) StartEval(_ context.Context, request *connect.Request[tsunev1.StartEvalRequest]) (*connect.Response[tsunev1.StartEvalResponse], error) {
+	s.files <- request.Msg.FactoryFiles
+	return connect.NewResponse(&tsunev1.StartEvalResponse{Eval: "9c1e"}), nil
+}
+
+func TestAnEvalSendsTheFilesInEffectAndNotOnlyTheFolder(t *testing.T) {
+	directory := inTempDirectory(t)
+	writeConfigFile(t, directory, "candidate/prompts/rules.md", "Our rules.\n")
+	starts := &evalStarts{files: make(chan map[string]string, 1)}
+	path, handler := tsunev1connect.NewEvalServiceHandler(starts)
+	mux := http.NewServeMux()
+	mux.Handle("/api"+path, http.StripPrefix("/api", handler))
+	plane := httptest.NewServer(mux)
+	t.Cleanup(plane.Close)
+
+	var stdout, stderr bytes.Buffer
+	if code := Execute(t.Context(), []string{"eval", "start", "--factory", "candidate", "--url", plane.URL, "--token", "operator", "j_1"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
+		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+	}
+	files := <-starts.files
+	want, err := fs.ReadFile(factory.Shipped(), "pipelines/default.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files["prompts/rules.md"] != "Our rules.\n" || files["pipelines/default.yaml"] != string(want) {
+		t.Fatalf("the command sent %d files with the rules %q, want the person's rules over the built-in files", len(files), files["prompts/rules.md"])
 	}
 }
 

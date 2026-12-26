@@ -57,7 +57,7 @@ steps:
     run: finish.sh
 `,
 	}
-	loaded, err := Load(writeFiles(t, files))
+	loaded, err := loadAlone(writeFiles(t, files))
 	if err != nil {
 		t.Fatalf("Load() err = %v", err)
 	}

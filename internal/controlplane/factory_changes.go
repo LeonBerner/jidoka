@@ -27,15 +27,15 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[tsunev1
 	}
 	directory := st.config.Server.Factory
 	response := &tsunev1.GetFactoryChangesResponse{RestartToApply: a.role != RoleAll}
-	sources, err := factory.ReadSources(directory)
+	onDisk, err := factory.ReadLayers(factory.Shipped(), directory)
 	if err != nil {
 		response.Problem = strings.ToValidUTF8(factory.WithoutDirectory(err, directory), "\uFFFD")
 		return connect.NewResponse(response), nil
 	}
-	if response.Files = factoryFileChanges(live.Sources, sources); len(response.Files) == 0 {
+	if response.Files = factoryFileChanges(live.Sources, onDisk.Sources); len(response.Files) == 0 {
 		return connect.NewResponse(&tsunev1.GetFactoryChangesResponse{}), nil
 	}
-	candidate, err := a.engine.Candidate(sources)
+	candidate, err := a.engine.Candidate(onDisk.Sources)
 	if err == nil {
 		err = candidate.Factory.Validate(st.config.Server.EffectiveDefaultPipeline(), st.config.Repositories())
 	}
