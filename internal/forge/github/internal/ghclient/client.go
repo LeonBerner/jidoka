@@ -258,6 +258,11 @@ func HTTPStatus(err error) int {
 	return code
 }
 
+func IsAuthentication(err error) bool {
+	var failure *Error
+	return errors.As(err, &failure) && failure.Kind == ErrorAuth
+}
+
 func IsRateLimit(err error) bool {
 	if err == nil {
 		return false
@@ -761,6 +766,25 @@ func (c *Client) TokenScopes(ctx context.Context) ([]string, error) {
 		}
 	}
 	return scopes, nil
+}
+
+// TokenLogin asks github.com only, because for another host gh would use the login that a person stored.
+func (c *Client) TokenLogin(ctx context.Context) (string, error) {
+	const operation = "read the account of the token"
+	output, err := c.run(ctx, "", operation, nil, "api", "--hostname", "github.com", "--method", "GET", "user")
+	if err != nil {
+		return "", err
+	}
+	var found struct {
+		Login string `json:"login"`
+	}
+	if err := decode(operation, output, &found); err != nil {
+		return "", err
+	}
+	if !forge.ValidLogin(found.Login) {
+		return "", &Error{Kind: ErrorMalformed, Operation: operation, Detail: "the answer names no account"}
+	}
+	return found.Login, nil
 }
 
 // The caller checks the login, and the process's own gh login asks, because the lookup names no

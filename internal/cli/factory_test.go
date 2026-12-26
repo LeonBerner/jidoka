@@ -28,7 +28,7 @@ func initIn(t *testing.T) string {
 }
 
 func TestInitCopiesNoFactoryFile(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 	stdout := initIn(t)
 	if _, err := os.Lstat(filepath.Join(directory, "factory")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("init made a factory folder (%v), and each copy in it would get no update", err)
@@ -39,7 +39,7 @@ func TestInitCopiesNoFactoryFile(t *testing.T) {
 }
 
 func TestInitLeavesTheFactoryFolderOfAPersonAlone(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 	want := map[string]string{
 		"pipelines/ours.yaml": ourPipeline,
 		"prompts/rules.md":    "Our rules.\n",
@@ -76,7 +76,7 @@ func nextVersion(t *testing.T) fstest.MapFS {
 
 func TestTheNextVersionReachesAPersonWhoRanInitExceptInTheFilesThatTheyReplaced(t *testing.T) {
 	const replaced = "agents/review.md"
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 	initIn(t)
 	writeConfigFile(t, directory, "factory/"+replaced, theirAgent)
 	next := nextVersion(t)
@@ -146,7 +146,7 @@ func TestAFactoryFolderThatTheConfigNamesMustExist(t *testing.T) {
 	fakegh.Install(t, "tsune-bot")
 	for _, name := range []string{"misspelled", "factory"} {
 		t.Run(name, func(t *testing.T) {
-			directory := inTempDirectory(t)
+			directory := personFolder(t)
 			writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: state/jobs.db\n  factory: "+name+"\n\ngithub:\n  handle: tsune-bot\n")
 			requireRefused := func(command string, exitCode int, stderr string) {
 				t.Helper()
@@ -177,7 +177,7 @@ func TestTheInstalledConfigNeedsNoFactoryFolder(t *testing.T) {
 
 func TestStartAndCheckSayWhatComesFromTheFolder(t *testing.T) {
 	fakegh.Install(t, "tsune-bot")
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: state/jobs.db\n\ngithub:\n  handle: tsune-bot\n")
 	folder := filepath.Join(directory, "factory")
 	requireLine := func(want string) {
@@ -221,7 +221,8 @@ func TestAFactoryFolderNamedOnTheCommandLineMustExist(t *testing.T) {
 
 func initFactory(t *testing.T) string {
 	t.Helper()
-	directory := inTempDirectory(t)
+	fakegh.Install(t, "tsune-bot")
+	directory := personFolder(t)
 	if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
 		t.Fatalf("init exit code = %d", exitCode)
 	}
@@ -232,11 +233,10 @@ func TestStartNamesEveryFactoryProblemAndTheCheckCommand(t *testing.T) {
 	directory := initFactory(t)
 	writeConfigFile(t, directory, "factory/agents/review.md", "no front matter\n")
 	writeConfigFile(t, directory, "factory/agents/publish.md", "no front matter\n")
-	var stderr bytes.Buffer
-	exitCode := Execute(t.Context(), []string{"start"}, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test")
+	exitCode, output := run(t, "start")
 	for _, want := range []string{"\nagents/publish.md: ", "\nagents/review.md: ", "\nRun tsune setup check to check a fix without starting"} {
-		if exitCode == 0 || !strings.Contains(stderr.String(), want) {
-			t.Errorf("exit = %d, stderr = %q, want %q", exitCode, stderr.String(), want)
+		if exitCode == 0 || !strings.Contains(output, want) {
+			t.Errorf("exit = %d, output = %q, want %q", exitCode, output, want)
 		}
 	}
 }

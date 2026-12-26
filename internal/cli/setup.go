@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -48,8 +49,8 @@ func newSetupCommand(options *commandOptions) *cobra.Command {
 		Long: "Tsune has built-in factory files, and a file in your factory folder replaces the built-in one with the\n" +
 			"same path. These commands read the folder on this machine. They need no server and no database.\n\n" +
 			"The exit code is 1 when the factory does not load against config.yaml, and when eject cannot read or\n" +
-			"write the folder. It is 2 for a wrong name, for a refused copy, for a folder that you named and that does\n" +
-			"not exist, and for a config.yaml that is missing or not valid.",
+			"write the folder. It is 2 for a wrong name, for a refused copy, for a folder or a config.yaml that you\n" +
+			"named and that does not exist, and for a config.yaml that is not valid.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error { return command.Help() },
 	}
@@ -286,8 +287,13 @@ func newSetupEjectCommand(options *commandOptions) *cobra.Command {
 			return err
 		}
 		created, err := factory.Eject(factory.Shipped(), folder, args[0])
+		if errors.Is(err, fs.ErrNotExist) && folder.NamedBy == "" {
+			if home := filepath.Dir(folder.Path); isAbsent(home) {
+				err = noFolder(home)
+			}
+		}
 		if err != nil {
-			problem := errors.New(visibleControls(err.Error()))
+			problem := errors.New(visibleControls(err.Error() + ejectRemedy(err, args[0], setupFlags(command, options))))
 			if _, disk := errors.AsType[*fs.PathError](err); disk {
 				return &runner.RuntimeError{Cause: problem}
 			}
@@ -298,21 +304,47 @@ func newSetupEjectCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
+func ejectRemedy(err error, name, flags string) string {
+	switch {
+	case errors.Is(err, factory.ErrNotBuiltIn):
+		return ". Run tsune setup show" + flags + " to list the files"
+	case errors.Is(err, factory.ErrAlreadyThere):
+		return ". Run tsune setup diff " + name + flags + " to compare it with the built-in file"
+	}
+	return ""
+}
+
 const setupFolderFlag = "dir"
 
 func addSetupFolderFlag(command *cobra.Command) {
 	command.Flags().String(setupFolderFlag, "", "use this factory folder instead of the one that config.yaml gives")
 }
 
-// setupSource has no configuration when --dir names the folder and the directory
+// setupFlags are the flags of the call that a command in a hint needs too.
+func setupFlags(command *cobra.Command, options *commandOptions) string {
+	flags := configFlag(options.configPath)
+	if flag := command.Flags().Lookup(setupFolderFlag); flag.Changed {
+		flags = " --" + setupFolderFlag + " " + shellWord(flag.Value.String()) + flags
+	}
+	return flags
+}
+
+// setupSource has no configuration when --dir names the folder and the person
 // has no config.yaml.
 func setupSource(command *cobra.Command, options *commandOptions) (factory.Folder, *config.Config, error) {
 	tsuneConfig, err := loadConfig(options)
 	folder := setupFolder(command, tsuneConfig)
-	if _, missing := errors.AsType[noSettingsError](err); missing && command.Flags().Changed(setupFolderFlag) {
-		return folder, nil, nil
+	if err == nil && command.Flags().Changed(setupFolderFlag) {
+		if isAbsent(tsuneConfig.Path()) {
+			return folder, nil, nil
+		}
 	}
 	return folder, &tsuneConfig, err
+}
+
+func isAbsent(path string) bool {
+	_, err := os.Lstat(path)
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 func setupFolder(command *cobra.Command, tsuneConfig config.Config) factory.Folder {
@@ -395,7 +427,7 @@ func openSetup(command *cobra.Command, options *commandOptions, args []string) (
 	if !read.loads() && (len(read.layers.Sources) == 0 || read.layers.CouldNotRead(args[0])) {
 		return read, nil, nil
 	}
-	return setupRead{}, nil, fmt.Errorf("there is no factory file %q. Run tsune setup show to list the files", args[0])
+	return setupRead{}, nil, fmt.Errorf("there is no factory file %q. Run tsune setup show%s to list the files", args[0], setupFlags(command, options))
 }
 
 // eachProblem takes joined errors apart, because the text of one problem can

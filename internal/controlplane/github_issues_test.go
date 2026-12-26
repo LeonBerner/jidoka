@@ -47,6 +47,11 @@ func TestGitHubIssuesPollerWiringAndValidation(t *testing.T) {
 	t.Setenv(forge.GitHubTokenEnv, "")
 	t.Setenv("GITHUB_TOKEN", "")
 	refusesToStart(t, stores, loaded, forge.GitHubTokenEnv, watching(config.GitHubIssues{}))
+	t.Setenv(forge.GitHubTokenEnv, " ")
+	t.Setenv("GITHUB_TOKEN", "ghp_test")
+	refusesToStart(t, stores, loaded, forge.GitHubTokenEnv, watching(config.GitHubIssues{}))
+	t.Setenv(forge.GitHubTokenEnv, "")
+	t.Setenv("GITHUB_TOKEN", "")
 
 	github := planetest.NewGitHubAPI(t)
 	app := github.App(t)

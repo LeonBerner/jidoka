@@ -189,7 +189,7 @@ func New(tsuneConfig config.Config, stores Stores, loaded *factory.Factory, vers
 	outside := newOutside(options)
 	store := stores.Jobs
 	if tsuneConfig.GitHub.Handle == "" {
-		return nil, errors.New("github.handle is required")
+		return nil, errors.New("github.handle is required, or the variable " + config.GitHubHandleEnv)
 	}
 	if err := validateAuthStartup(tsuneConfig); err != nil {
 		return nil, err
@@ -396,10 +396,7 @@ func githubIssuesPoller(tsuneConfig config.Config, loaded *factory.Factory, app 
 	}
 	token := ghIssues.Token
 	if app == nil && token == "" {
-		token = strings.TrimSpace(os.Getenv(forge.GitHubTokenEnv))
-		if token == "" {
-			token = strings.TrimSpace(os.Getenv("GITHUB_TOKEN"))
-		}
+		token = forge.GitHubToken(os.Getenv)
 	}
 	if app == nil && token == "" {
 		return nil, fmt.Errorf("github_issues: configure github.app or set %s in the environment", forge.GitHubTokenEnv)

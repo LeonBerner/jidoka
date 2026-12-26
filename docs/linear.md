@@ -52,9 +52,8 @@ On a VM, do this step:
 
 On your own machine, do these steps instead:
 
-1. In the directory that you run `tsune start` from, add `.env` to `.gitignore`, before you write
-   the secret.
-2. Put the same two lines in a `.env` file in that directory.
+1. Go to `~/.tsune`. Add `.env` to `.gitignore`, before you write the secret.
+2. Put the same two lines in a `.env` file there.
 3. Load `.env` into the shell, and start Tsune. Tsune does not read `.env` itself.
 
    ```sh

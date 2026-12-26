@@ -47,6 +47,7 @@ contract internal/identity
 contract internal/insights
 contract internal/jobs/store
 contract internal/kuberunner
+contract internal/porttest
 contract internal/runner
 contract internal/sandbox
 contract internal/ship

@@ -22,9 +22,9 @@ const (
 	maxCommandsToken  = 4 << 10
 )
 
-var stateLockWait = 5 * time.Second
+var errLocked = errors.New("another program holds the lock")
 
-var errDirectoryLocked = errors.New("another program holds the lock")
+var stateLockWait = 5 * time.Second
 
 func ensureCommandsToken(ctx context.Context, people *identity.Store, configPath string, log io.Writer) (name string, err error) {
 	path, err := statePath(configPath, commandsTokenFile)
@@ -35,24 +35,27 @@ func ensureCommandsToken(ctx context.Context, people *identity.Store, configPath
 	if err := ensureStateDirectory(directory, "tsune: ", log); err != nil {
 		return "", err
 	}
+	startAgain := "tsune start" + configFlagFor(configPath)
 	unlock, err := lockDirectory(ctx, directory)
+	if errors.Is(err, errLocked) {
+		return "", fmt.Errorf("%w; stop it, then run %s again", err, startAgain)
+	}
 	if err != nil {
 		return "", err
 	}
 	defer unlock()
 
-	temporary := filepath.Join(directory, "."+commandsTokenFile+".tmp")
-	_ = os.Remove(temporary)
+	temporary := temporaryFor(path)
 	secret, err := readCommandsToken(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return installCommandsToken(ctx, people, path, temporary)
 	}
 	if err != nil {
-		return "", err
+		return "", replaceCommandsToken(err, startAgain)
 	}
 	known, err := people.Authenticate(ctx, secret)
 	if errors.Is(err, identity.ErrNotFound) {
-		return "", replaceCommandsToken(path, "holds a token that does not work")
+		return "", replaceCommandsToken(unusableToken{path, "holds a token that does not work"}, startAgain)
 	}
 	if err != nil {
 		return "", err
@@ -62,7 +65,7 @@ func ensureCommandsToken(ctx context.Context, people *identity.Store, configPath
 		return "", err
 	}
 	if token, found := activeToken(tokens, known.Name); !found || !isCommandsToken(token) {
-		return "", replaceCommandsToken(path, "holds a token of another kind, and the commands need a full operator token with no owner and no end")
+		return "", replaceCommandsToken(unusableToken{path, "holds a token of another kind, and the commands need a full operator token with no owner and no end"}, startAgain)
 	}
 	return known.Name, nil
 }
@@ -79,14 +82,21 @@ func isCommandsToken(token identity.TokenInfo) bool {
 	return token.Role == identity.RoleOperator && token.Scope == identity.ScopeAll && token.OwnerID == "" && token.ExpiresAt == nil
 }
 
-func replaceCommandsToken(path, problem string) error {
-	return fmt.Errorf("%s %s; delete it, then run tsune start again to get a new token", path, problem)
+type unusableToken struct{ path, problem string }
+
+func (u unusableToken) Error() string { return u.path + " " + u.problem }
+
+func replaceCommandsToken(err error, startAgain string) error {
+	if unusable := (unusableToken{}); !errors.As(err, &unusable) {
+		return err
+	}
+	return fmt.Errorf("%w; delete it, then run %s again to get a new token", err, startAgain)
 }
 
 func readCommandsToken(path string) (string, error) {
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if errors.Is(err, syscall.ELOOP) {
-		return "", replaceCommandsToken(path, "is a link")
+		return "", unusableToken{path, "is a link"}
 	}
 	if err != nil {
 		return "", err
@@ -97,10 +107,10 @@ func readCommandsToken(path string) (string, error) {
 		return "", err
 	}
 	if !info.Mode().IsRegular() {
-		return "", replaceCommandsToken(path, "is not a regular file")
+		return "", unusableToken{path, "is not a regular file"}
 	}
 	if info.Mode().Perm()&0o077 != 0 {
-		return "", replaceCommandsToken(path, "is open to other users of this machine")
+		return "", unusableToken{path, "is open to other users of this machine"}
 	}
 	body, err := io.ReadAll(io.LimitReader(file, maxCommandsToken))
 	if err != nil {
@@ -108,30 +118,45 @@ func readCommandsToken(path string) (string, error) {
 	}
 	token := strings.TrimSpace(string(body))
 	if token == "" {
-		return "", replaceCommandsToken(path, "is empty")
+		return "", unusableToken{path, "is empty"}
 	}
 	return token, nil
 }
 
+// temporaryFor also removes the file that a stopped command left.
+func temporaryFor(path string) string {
+	temporary := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".tmp")
+	_ = os.Remove(temporary)
+	return temporary
+}
+
 func installCommandsToken(ctx context.Context, people *identity.Store, path, temporary string) (name string, err error) {
-	// The file opens before the token exists, so a folder that refuses it leaves no token that nobody can read.
+	err = writeToken(path, temporary, func() (secret string, err error) {
+		name, secret, err = issueCommandsToken(ctx, people)
+		return secret, err
+	})
+	return name, err
+}
+
+func writeToken(path, temporary string, issue func() (secret string, err error)) error {
+	// The file opens first, so a folder that refuses it ends no old token and leaves no new one that nobody can read.
 	file, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer os.Remove(temporary)
 	defer file.Close()
-	name, secret, err := issueCommandsToken(ctx, people)
+	secret, err := issue()
 	if err != nil {
-		return "", fmt.Errorf("make the token of %s: %w", path, err)
+		return fmt.Errorf("make the token of %s: %w", path, err)
 	}
 	if _, err := file.WriteString(secret + "\n"); err != nil {
-		return name, err
+		return err
 	}
 	if err := errors.Join(file.Sync(), file.Close()); err != nil {
-		return name, err
+		return err
 	}
-	return name, os.Rename(temporary, path)
+	return os.Rename(temporary, path)
 }
 
 func issueCommandsToken(ctx context.Context, people *identity.Store) (name, secret string, err error) {
@@ -173,7 +198,7 @@ func lockDirectory(ctx context.Context, path string) (unlock func(), err error) 
 		}
 		directory.Close()
 		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, fmt.Errorf("%w on %s; stop it, then try again", errDirectoryLocked, path)
+			return nil, fmt.Errorf("%w on %s", errLocked, path)
 		}
 		return nil, fmt.Errorf("lock %s: %w", path, err)
 	}

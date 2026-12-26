@@ -19,6 +19,8 @@ const (
 	TrustedProxiesEnv       = "TSUNE_TRUSTED_PROXIES"
 	GitHubSignInEnv         = "TSUNE_GITHUB_SIGNIN"
 	AllowTokenOnlyPublicEnv = "TSUNE_ALLOW_TOKEN_ONLY_PUBLIC"
+	GitHubHandleEnv         = "TSUNE_GITHUB_HANDLE"
+	GitHubHandleSetting     = "github.handle"
 )
 
 // A request from an address outside Proxies is counted as its sender's, whatever X-Forwarded-For

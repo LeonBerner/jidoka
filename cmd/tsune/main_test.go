@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/LeonBerner/tsune/internal/porttest"
 )
 
 func TestBinaryPrintsVersion(t *testing.T) {
@@ -34,7 +36,7 @@ func TestNoOtherProcessReadsARunnersEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	command := exec.Command(binary, "runner", "start", "--config", filepath.Join(directory, "runner.yaml"))
-	command.Env = append(os.Environ(), "HIDDEN_KEY=hidden-value", "GH_TOKEN=hidden-token", "GH_CONFIG_DIR="+directory, "GODEBUG=http2debug=0")
+	command.Env = append(os.Environ(), "HOME="+t.TempDir(), "HIDDEN_KEY=hidden-value", "GH_TOKEN=hidden-token", "GH_CONFIG_DIR="+directory, "GODEBUG=http2debug=0")
 	stderr, err := command.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -66,8 +68,13 @@ func TestNoOtherProcessReadsARunnersEnvironment(t *testing.T) {
 func buildBinary(t *testing.T) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "tsune")
-	if output, err := exec.Command("go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
+	if output, err := exec.Command("go", "build", "-tags", "porttest", "-o", binary, ".").CombinedOutput(); err != nil {
 		t.Fatalf("build tsune: %v: %s", err, output)
 	}
+	t.Cleanup(func() {
+		if porttest.Code(0, filepath.Join(filepath.Dir(binary), "refused")) != 0 {
+			t.Error("the program asked for the default port")
+		}
+	})
 	return binary
 }

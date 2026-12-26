@@ -60,7 +60,7 @@ user. Copy `config.yaml` out, edit it, copy it back and reload:
 
 ```sh
 docker exec tsune cat /data/config.yaml > config.yaml
-# Set github.handle and github.repositories, then:
+# Set github.repositories, then:
 docker exec -i -u tsune tsune sh -c 'cat > /data/config.yaml' < config.yaml
 docker exec tsune tsune reload
 ```
@@ -72,10 +72,10 @@ end up owned by UID 7331, so edit them through `docker exec` too.
 
 ## Check that steps reach a repository
 
-1. Run the runner's check as root, with the repository that you want to check:
+1. Run the runner's check, with the repository that you want to check:
 
    ```sh
-   docker exec tsune /usr/local/bin/tsune runner check --repo owner/name --config /etc/tsune/runner.yaml
+   docker exec tsune tsune runner check --repo owner/name
    ```
 
    The check uses `GH_TOKEN`, as a step does.
@@ -138,7 +138,7 @@ The container makes `/data/state/runner.token` when it starts and the file is mi
 
    ```sh
    docker run --rm -v tsune-data:/data --entrypoint sh ghcr.io/leonberner/tsune \
-     -c 'cd /data && (umask 077; tsune token create local-2 --runner > state/runner.token)'
+     -c '(umask 077; tsune token create local-2 --runner --config /data/config.yaml > /data/state/runner.token)'
    ```
 
    The command replaces an empty file. If it says that a token had the name, run it again with another
@@ -167,7 +167,8 @@ runner's `runner.yaml` from the container's environment, so there is no `runner.
 
 | Variable | Who gets it | What it does |
 | --- | --- | --- |
-| `GH_TOKEN` | The control plane and the runner | The bot's GitHub token. Steps hold a placeholder for it, scoped to the job's repository. Not needed with a [GitHub App](github-app.md) |
+| `GH_TOKEN` | The control plane and the runner | The bot's GitHub token. Steps hold a placeholder for it, scoped to the job's repository. With a [GitHub App](github-app.md) it is not needed, but `TSUNE_GITHUB_HANDLE` or `github.handle` is |
+| `TSUNE_GITHUB_HANDLE` | The control plane | The login of the account that Tsune works as, in place of `github.handle`. Without it, Tsune uses the account of `GH_TOKEN`. With neither, the control plane stops, and Docker starts the container again and again |
 | `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | The runner, each one that is set | The agents' credentials. Steps hold a placeholder. The runner [fills in the value](credentials.md#keep-keys-out-of-steps) only for `api.anthropic.com`, or for `api.openai.com` and `chatgpt.com`. To send one to another host, such as a gateway, name it in `TSUNE_RUNNER_ENV` too. Steps then get the value |
 | `TSUNE_RUNNER_ENV` | Steps, which can read them | More variables for steps, named and separated by commas, such as `LINEAR_API_KEY,NPM_TOKEN`. Each one must be set. If one is not set, the container stops at start and names it |
 | `TSUNE_RUNNER_ACP` | The runner | The programs that speak the Agent Client Protocol that the runner offers, separated by commas, such as `opencode,gemini`. This image has none, so build an image on it that installs them. See [Any agent that speaks ACP](agents-and-skills.md#run-any-agent-that-speaks-acp) |
@@ -188,8 +189,9 @@ names. The runner never gets `TSUNE_PROXY_SECRET`, and `TSUNE_RUNNER_ENV` cannot
 | `root` | 0 | The runner | Everything, including its token in `/data` |
 | `tsune-step-1` to `tsune-step-N`, one for each slot | 2001 to 2000+N | The steps of one run at a time, and every agent that they start | Its own run, the system and the programs on its `PATH` |
 
-`docker exec tsune tsune ...` runs `tsune` as the user `tsune` in `/data`, so the database
-and its WAL keep their owner. The binary itself is `/usr/local/bin/tsune`.
+`docker exec tsune tsune ...` runs `tsune` as the user `tsune` with `/data/config.yaml`, so the
+database and its WAL keep their owner. `docker exec -u tsune` gives the same result. A `runner` command runs as
+root with `/etc/tsune/runner.yaml`, which only root can read. The binary itself is `/usr/local/bin/tsune`.
 
 ## Slots
 

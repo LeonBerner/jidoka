@@ -43,6 +43,14 @@ func TokenScopes(ctx context.Context) ([]string, error) {
 	return scopes, classify(err)
 }
 
+func TokenLogin(ctx context.Context) (string, error) {
+	login, err := ghclient.New().TokenLogin(ctx)
+	return login, classify(err)
+}
+
+// RefusesToken is false for an answer that says nothing about the token, such as none at all.
+func RefusesToken(err error) bool { return ghclient.IsAuthentication(err) }
+
 func (f *Forge) FindPR(ctx context.Context, repo forge.RepoRef, branch, base string) (*forge.PR, error) {
 	found, err := f.client.FindPR(ctx, repo.Path(), branch, base)
 	return pullRef(found), classify(err)

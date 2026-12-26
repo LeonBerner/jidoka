@@ -19,7 +19,7 @@ func newReloadCommand(options *commandOptions) *cobra.Command {
 		Use:   "reload",
 		Short: "Reload config.yaml and the factory on a running control plane",
 		Long: "Ask a running Tsune control plane to read config.yaml and the factory directory again, without a restart. " +
-			"By default the command reaches the control plane that runs from the current configuration directory (or --config). " +
+			"By default the command reaches the control plane that runs from ~/.tsune, or from the directory of the file in --config. " +
 			"It uses the token in state/commands.token there, which tsune start makes when the database is SQLite. To reload " +
 			"another control plane, pass --url and --token (or set TSUNE_URL and TSUNE_TOKEN).",
 		Args: cobra.NoArgs,
@@ -27,7 +27,7 @@ func newReloadCommand(options *commandOptions) *cobra.Command {
 			return runReload(cmd.Context(), options, serverURL, token)
 		},
 	}
-	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or the control plane that runs from the configuration directory)")
+	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or the control plane that runs from ~/.tsune or from the directory of --config)")
 	command.Flags().StringVar(&token, "token", "", "operator API token (default $TSUNE_TOKEN or the token in state/commands.token)")
 	return command
 }

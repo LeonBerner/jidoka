@@ -173,6 +173,78 @@ class StepUserTests(unittest.TestCase):
         self.assertEqual(self.create_step_users("3"), [])
 
 
+class WrapperTests(unittest.TestCase):
+    """docker exec runs tsune in the container through the wrapper, as root or as the user tsune."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name).resolve()
+        self.data = root / "data"
+        self.data.mkdir()
+        self.bin = root / "bin"
+        self.bin.mkdir()
+        self.calls = root / "calls"
+        self.program = root / "tsune-program"
+        text = (HERE / "tsune").read_text(encoding="utf-8")
+        for path, fake in (("/usr/local/bin/tsune", self.program), ("/data", self.data)):
+            self.assertIn(path, text)
+            text = re.sub(re.escape(path) + r"(?![\w-])", str(fake), text)
+        self.wrapper = root / "wrapper"
+        fakes = {
+            self.wrapper: text,
+            self.program: '#!/bin/sh\necho "HOME=$HOME"\nfor word in "$@"; do echo "$word"; done\n',
+            self.bin / "id": '#!/bin/sh\necho "$FAKE_UID"\n',
+            self.bin / "setpriv": '#!/bin/sh\nwhile [ "${1#--}" != "$1" ]; do echo "$1" >>"$CALLS"; shift; done\nexec "$@"\n',
+        }
+        for path, body in fakes.items():
+            path.write_text(body, encoding="utf-8")
+            path.chmod(0o755)
+
+    def run_wrapper(self, uid, *arguments):
+        self.calls.unlink(missing_ok=True)
+        result = subprocess.run(
+            ["/bin/sh", str(self.wrapper), *arguments],
+            env={"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": "/root", "FAKE_UID": str(uid), "CALLS": str(self.calls)},
+            cwd="/",
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        home, *words = result.stdout.splitlines()
+        dropped = self.calls.read_text(encoding="utf-8").split() if self.calls.exists() else []
+        return home, words, dropped
+
+    def test_a_command_of_root_runs_as_tsune_with_the_configuration_of_the_container(self):
+        home, words, dropped = self.run_wrapper(0, "token", "create", "two words")
+        self.assertEqual(home, f"HOME={self.data}")
+        self.assertEqual(words, ["--config", f"{self.data}/config.yaml", "token", "create", "two words"])
+        for option in ("--reuid=tsune", "--regid=tsune", "--init-groups", "--bounding-set=-all", "--no-new-privs"):
+            self.assertIn(option, dropped)
+
+    def test_a_command_of_the_user_tsune_has_the_same_configuration(self):
+        home, words, dropped = self.run_wrapper(7331, "token", "list")
+        self.assertEqual(home, f"HOME={self.data}")
+        self.assertEqual(words, ["--config", f"{self.data}/config.yaml", "token", "list"])
+        self.assertEqual(dropped, [], "the user tsune cannot change to another user")
+
+    def test_init_writes_to_the_folder_that_the_container_reads(self):
+        data = str(self.data)
+        for given, want in (
+            (["init"], ["init", data]),
+            (["init", "--repo", "owner/name"], ["init", data, "--repo", "owner/name"]),
+            (["init", data, "--repo", "owner/name"], ["init", data, "--repo", "owner/name"]),
+        ):
+            for uid in (0, 7331):
+                with self.subTest(given=given, uid=uid):
+                    self.assertEqual(self.run_wrapper(uid, *given)[1], want)
+
+    def test_a_runner_command_reads_the_file_of_the_runner_as_root(self):
+        _, words, dropped = self.run_wrapper(0, "runner", "check", "--repo", "owner/name")
+        self.assertEqual(words, ["--config", "/etc/tsune/runner.yaml", "runner", "check", "--repo", "owner/name"])
+        self.assertEqual(dropped, [], "only root can read the file of the runner")
+
+
 class ImageTests(unittest.TestCase):
     def test_the_release_publishes_tsune_and_both_runners_from_this_dockerfile(self):
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")

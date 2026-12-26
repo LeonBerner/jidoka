@@ -105,10 +105,10 @@ func TestTheHelpOfEvalStartHidesFolderOnly(t *testing.T) {
 }
 
 func TestAnEvalOfTheFolderOnlyHasNoBuiltInFile(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 	writeConfigFile(t, directory, "candidate/pipelines/default.yaml", "description: Ours.\nsteps:\n  - name: only\n    run: \"true\"\n")
 	var stdout, stderr bytes.Buffer
-	code := Execute(t.Context(), []string{"eval", "start", "--dry-run", "--factory", "candidate", "--folder-only"}, strings.NewReader(""), &stdout, &stderr, "test")
+	code := Execute(t.Context(), []string{"eval", "start", "--dry-run", "--factory", filepath.Join(directory, "candidate"), "--folder-only"}, strings.NewReader(""), &stdout, &stderr, "test")
 	if code != 0 || !strings.Contains(stdout.String(), "loads: 1 pipeline, 0 agents and 0 files in skills/.") {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q, want only the pipeline of the folder", code, stdout.String(), stderr.String())
 	}
@@ -125,14 +125,14 @@ func (s *evalStarts) StartEval(_ context.Context, request *connect.Request[tsune
 }
 
 func TestAnEvalSendsTheFilesInEffectAndNotOnlyTheFolder(t *testing.T) {
-	directory := inTempDirectory(t)
+	directory := personFolder(t)
 	writeConfigFile(t, directory, "candidate/prompts/rules.md", "Our rules.\n")
 	starts := &evalStarts{files: make(chan map[string]string, 1)}
 	path, handler := tsunev1connect.NewEvalServiceHandler(starts)
 	plane := serveAPI(t, atRevision(revision.Server()), path, handler)
 
 	var stdout, stderr bytes.Buffer
-	if code := Execute(t.Context(), []string{"eval", "start", "--factory", "candidate", "--url", plane.URL, "--token", "operator", "j_1"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
+	if code := Execute(t.Context(), []string{"eval", "start", "--factory", filepath.Join(directory, "candidate"), "--url", plane.URL, "--token", "operator", "j_1"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
 		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
 	}
 	files := <-starts.files

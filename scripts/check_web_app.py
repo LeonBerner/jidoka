@@ -53,7 +53,7 @@ def check_page(base, page):
 
 def check(binary):
     with tempfile.TemporaryDirectory() as directory:
-        subprocess.run([binary, "init", directory], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run([binary, "init", "--handle", "tsune-bot", directory], check=True, stdout=subprocess.DEVNULL)
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             address = f"127.0.0.1:{probe.getsockname()[1]}"
@@ -61,7 +61,7 @@ def check(binary):
         text = config.read_text(encoding="utf-8")
         config.write_text(text.replace("listen: 127.0.0.1:7331", f"listen: {address}"), encoding="utf-8")
         with open(pathlib.Path(directory, "start.log"), "w+", encoding="utf-8") as log:
-            process = subprocess.Popen([binary, "start"], cwd=directory, stdout=log, stderr=log)
+            process = subprocess.Popen([binary, "start", "--config", config], cwd=directory, stdout=log, stderr=log)
             try:
                 return check_page(f"http://{address}", wait_for(f"http://{address}/", process))
             except SystemExit:

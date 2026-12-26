@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -15,6 +17,7 @@ import (
 
 	"github.com/LeonBerner/tsune/api/runner/sdk"
 	"github.com/LeonBerner/tsune/internal/agentrunner"
+	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/controlplane"
 	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/LeonBerner/tsune/internal/database/dsn"
@@ -47,12 +50,23 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			folder := tsuneConfig.Server.FactoryFolder()
 			loaded, err := factory.LoadFor(folder, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
 			if err != nil {
-				return fmt.Errorf("load factory:\n%s\nRun tsune setup check to check a fix without starting", factory.WithoutDirectory(err, folder.Path))
+				return fmt.Errorf("load factory:\n%s\nRun tsune setup check%s to check a fix without starting", factory.WithoutDirectory(err, folder.Path), configFlag(options.configPath))
+			}
+			if tsuneConfig, err = controlplane.NameAccount(command.Context(), tsuneConfig); errors.Is(err, controlplane.ErrNoGitHubToken) {
+				return fmt.Errorf("%w. To use the token of the GitHub CLI, run GH_TOKEN=$(gh auth token) tsune start%s", err, configFlag(options.configPath))
+			} else if err != nil {
+				return err
+			}
+			log := newTimestampWriter(options.stderr, time.Now)
+			if options.configPath == "" {
+				if err := prepareDefaultFolder(log); err != nil {
+					return err
+				}
 			}
 			if err := refuseForeignState(tsuneConfig.Path()); err != nil {
 				return err
 			}
-			db, err := openDatabaseOf(tsuneConfig)
+			db, err := openDatabaseOf(tsuneConfig, log)
 			if err != nil {
 				return err
 			}
@@ -65,8 +79,8 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			runners := fleet.New(db, store)
 			people := identity.New(db, runners)
 			saved := factory.NewStore(db, store)
-			log := newTimestampWriter(options.stderr, time.Now)
 			fmt.Fprintf(log, "tsune: %s\n", loaded.Folder.Summary())
+			fmt.Fprintf(log, "tsune: works on GitHub as %s, %s\n", tsuneConfig.GitHub.Handle, whatNamesTheAccount(tsuneConfig.GitHub))
 			var outside []controlplane.Option
 			// Linux lets no other program take the loopback address beside a wildcard, and refuses a second listener of our own.
 			if runtime.GOOS != "linux" {
@@ -91,9 +105,8 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 				}
 			}
 			warnNoOperatorToken := !tsuneConfig.Auth.GitHub.Enabled && !hasActiveOperatorToken(command.Context(), people, commandsToken)
-			warnNoGitHubAuth := tsuneConfig.GitHub.App == nil &&
-				strings.TrimSpace(os.Getenv(forge.GitHubTokenEnv)) == "" &&
-				strings.TrimSpace(os.Getenv("GITHUB_TOKEN")) == ""
+			warnNoGitHubAuth := tsuneConfig.GitHub.App == nil && forge.GitHubTokenVariable(os.Getenv) == ""
+			hintNoRepository := connectsNoRepository(command.Context(), tsuneConfig, saved)
 			serving, stopServing := context.WithCancel(context.WithoutCancel(command.Context()))
 			var state sync.Mutex
 			release := func() {}
@@ -122,7 +135,10 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 					fmt.Fprintf(log, "tsune: running the %s role\n", role)
 				}
 				if warnNoOperatorToken {
-					fmt.Fprintln(log, "tsune: hint: you have no operator token to sign in with yet; create one: tsune token create <name>")
+					fmt.Fprintf(log, "tsune: hint: you have no operator token to sign in with yet; create one: tsune token create <name>%s\n", configFlag(options.configPath))
+				}
+				if hintNoRepository {
+					fmt.Fprintf(log, "tsune: hint: no repository is connected, so no job can start; add one to github.repositories in %s, then run tsune reload%s\n", tsuneConfig.Path(), configFlag(options.configPath))
 				}
 				if warnNoGitHubAuth {
 					fmt.Fprintln(log, "tsune: warning: neither github.app nor GH_TOKEN is configured; configure github.app in config.yaml or export GH_TOKEN so GitHub operations work")
@@ -132,6 +148,39 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 	}
 	start.Flags().StringVar(&roleName, "role", controlplane.RoleAll.String(), "the part of the control plane to run: "+controlplane.Roles()+". A role other than all needs PostgreSQL")
 	return start
+}
+
+func whatNamesTheAccount(github config.GitHub) string {
+	switch from := github.HandleFrom(); from {
+	case config.GitHubHandleSetting, config.GitHubHandleEnv:
+		return "the account that " + from + " names"
+	default:
+		return "the account of the token in " + from
+	}
+}
+
+func prepareDefaultFolder(log io.Writer) error {
+	made, err := makeDefaultFolder()
+	if err != nil {
+		return err
+	}
+	folder, err := defaultFolder()
+	if err != nil {
+		return err
+	}
+	if made {
+		fmt.Fprintf(log, "tsune: made %[1]s, a new folder with no settings. If your configuration is in another folder, stop Tsune. Then start it with --config, or give %[1]s another name and rename that folder to %[1]s\n", folder)
+		return nil
+	}
+	if info, err := os.Stat(folder); err == nil && info.Mode().Perm()&0o022 != 0 {
+		fmt.Fprintf(log, "tsune: warning: %s is open to changes by other users, who can then decide what Tsune runs; run chmod go-w %s\n", folder, shellWord(folder))
+	}
+	return nil
+}
+
+func connectsNoRepository(ctx context.Context, tsuneConfig config.Config, saved *factory.Store) bool {
+	added, err := saved.Projects(ctx)
+	return err == nil && len(added)+len(tsuneConfig.Repositories()) == 0
 }
 
 func hasActiveOperatorToken(ctx context.Context, people *identity.Store, except string) bool {
@@ -154,10 +203,28 @@ func newRunnerCommand(options *commandOptions) *cobra.Command {
 		Short: "Start taking work from the control plane",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			runnerConfig, executor, err := loadRunner(command.Context(), options)
+			runnerConfig, err := loadRunnerConfig(options)
 			if err != nil {
 				return err
 			}
+			settings, err := settingsPath(options.configPath, runnerFile)
+			if err != nil {
+				return err
+			}
+			if err := prepareRunnerState(options, runnerConfig); errors.Is(err, errNoFolder) {
+				// A machine that only runs steps needs a token, and the advice of errNoFolder is for a server.
+				return cmp.Or(checkRunnerToken(runnerConfig, settings), err)
+			} else if err != nil {
+				return err
+			}
+			executor, err := newExecutor(command.Context(), options, runnerConfig)
+			if err != nil {
+				return err
+			}
+			if err := checkRunnerToken(runnerConfig, settings); err != nil {
+				return err
+			}
+			warnAboutSignIn(options.stderr, runnerConfig, settings)
 			daemon, err := agentrunner.NewDaemon(runnerConfig, executor, options.stderr)
 			if err != nil {
 				return err
@@ -173,7 +240,14 @@ func newRunnerCommand(options *commandOptions) *cobra.Command {
 		Short: "Run one step that reaches a repository, to prove this runner works",
 		Args:  cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error {
-			runnerConfig, executor, err := loadRunner(command.Context(), options)
+			runnerConfig, err := loadRunnerConfig(options)
+			if err != nil {
+				return err
+			}
+			if err := prepareRunnerState(options, runnerConfig); err != nil {
+				return err
+			}
+			executor, err := newExecutor(command.Context(), options, runnerConfig)
 			if err != nil {
 				return err
 			}
@@ -186,40 +260,64 @@ func newRunnerCommand(options *commandOptions) *cobra.Command {
 	return root
 }
 
-func loadRunner(ctx context.Context, options *commandOptions) (agentrunner.Settings, sdk.Executor, error) {
-	runnerConfig, err := loadRunnerConfig(options)
-	if err != nil {
-		return agentrunner.Settings{}, nil, err
+func checkRunnerToken(runnerConfig agentrunner.Settings, settings string) error {
+	_, err := runnerConfig.Token()
+	if errors.Is(err, fs.ErrNotExist) {
+		var flag string
+		server := filepath.Join(filepath.Dir(settings), configFile)
+		if _, err := os.Stat(server); err == nil {
+			flag = configFlagFor(server)
+		}
+		var elsewhere string
+		if _, err := os.Stat(filepath.Dir(settings)); errors.Is(err, fs.ErrNotExist) {
+			elsewhere = ". If your settings are in another folder, name the runner.yaml there with --config"
+		}
+		return fmt.Errorf("%w. Make a token on the machine of the server with tsune token create <name> --runner%s, and save it in that file. For a server on another machine, set control_plane in %s%s", err, flag, settings, elsewhere)
 	}
+	return err
+}
+
+func warnAboutSignIn(stderr io.Writer, runnerConfig agentrunner.Settings, settings string) {
+	if len(runnerConfig.Credentials)+len(runnerConfig.EffectiveEnv()) > 0 || runnerConfig.Login.Enabled {
+		return
+	}
+	remedy := "name a key in credentials"
+	if runnerConfig.Local() {
+		remedy += ", or set login: true to use the logins on this machine,"
+	}
+	fmt.Fprintf(stderr, "tsune: warning: the agents of this runner have no way to sign in; %s in %s\n", remedy, settings)
+}
+
+func prepareRunnerState(options *commandOptions, runnerConfig agentrunner.Settings) error {
 	mode := fs.FileMode(0o700)
 	if len(runnerConfig.StepUsers) > 0 {
 		mode = 0o711
 	}
-	if err := prepareStateFor(options.configPath, mode, runnerConfig.TokenFile, runnerConfig.DataDirectory); errors.Is(err, errForeignState) {
-		return agentrunner.Settings{}, nil, err
-	} else if err != nil {
-		fmt.Fprintf(options.stderr, "tsune: warning: %s\n", err)
+	err := prepareStateFor(options.configPath, mode, runnerConfig.TokenFile, runnerConfig.DataDirectory)
+	if err == nil || errors.Is(err, errNoFolder) || errors.Is(err, errForeignState) {
+		return err
 	}
-	var executor sdk.Executor
+	fmt.Fprintf(options.stderr, "tsune: warning: %s\n", err)
+	return nil
+}
+
+func newExecutor(ctx context.Context, options *commandOptions, runnerConfig agentrunner.Settings) (executor sdk.Executor, err error) {
 	switch {
 	case runnerConfig.Kubernetes != nil:
-		executor, err = agentrunner.NewKubernetes(runnerConfig)
+		return agentrunner.NewKubernetes(runnerConfig)
 	case runnerConfig.Docker != nil:
 		executor, err = agentrunner.NewDocker(ctx, runnerConfig, options.stderr)
 	default:
 		executor, err = agentrunner.NewLocal(runnerConfig, options.stderr)
 	}
-	if err != nil {
-		return runnerConfig, executor, err
-	}
-	if runnerConfig.Kubernetes == nil {
+	if err == nil {
 		warnAboutAgentToken(options.stderr, os.Getenv)
 		// A failed scope lookup must not prevent the runner from taking work.
 		if scopes, scopeErr := githubforge.TokenScopes(ctx); scopeErr == nil {
 			warnAboutTokenScopes(options.stderr, scopes)
 		}
 	}
-	return runnerConfig, executor, nil
+	return executor, err
 }
 
 func warnAboutAgentToken(stderr io.Writer, getenv func(string) string) {

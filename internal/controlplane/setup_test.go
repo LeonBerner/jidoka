@@ -161,6 +161,13 @@ func TestSetupSaysWhenTheAppIsBrokenOrMissing(t *testing.T) {
 	if !setup.Ready || !check(setup, "GitHub").Ok {
 		t.Fatalf("GITHUB_TOKEN fallback: setup = %+v", setup)
 	}
+
+	// gh takes a blank GH_TOKEN for a token and does not read GITHUB_TOKEN.
+	t.Setenv("GH_TOKEN", " ")
+	setup = getSetup(t, p, false)
+	if gh := check(setup, "GitHub"); setup.Ready || gh.Ok || !strings.Contains(gh.Detail, "GH_TOKEN") {
+		t.Errorf("blank GH_TOKEN beside GITHUB_TOKEN: setup = %+v, gh = %+v; want the check to fail as gh does", setup, gh)
+	}
 }
 
 func TestSetupRunnerCheckIncludesRepoFlagHint(t *testing.T) {

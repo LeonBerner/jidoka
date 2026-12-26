@@ -22,11 +22,11 @@ build: frontend
 # Start the local control plane.
 control-plane: build
     ./bin/tsune init "${TSUNE_DIR:-../tsune-dev}" > /dev/null
-    cd "${TSUNE_DIR:-../tsune-dev}" && "$OLDPWD/bin/tsune" start
+    ./bin/tsune start --config "${TSUNE_DIR:-../tsune-dev}/config.yaml"
 
 # Start a local runner.
 runner: build
-    cd "${TSUNE_DIR:-../tsune-dev}" && "$OLDPWD/bin/tsune" runner start
+    ./bin/tsune runner start --config "${TSUNE_DIR:-../tsune-dev}/runner.yaml"
 
 # Start the local control plane and a runner together.
 local: build
@@ -43,14 +43,13 @@ local: build
     trap cleanup EXIT
     trap 'exit 130' INT TERM
 
-    # Tsune runs from its config directory. init keeps files that exist.
+    # init keeps files that exist.
     directory=${TSUNE_DIR:-../tsune-dev}
     tsune="$PWD/bin/tsune"
     "$tsune" init "$directory" >/dev/null
-    cd "$directory"
-    "$tsune" start &
+    "$tsune" start --config "$directory/config.yaml" &
     control_plane_pid=$!
-    "$tsune" runner start &
+    "$tsune" runner start --config "$directory/runner.yaml" &
     runner_pid=$!
 
     status=0

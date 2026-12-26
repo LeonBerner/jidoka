@@ -5,8 +5,7 @@ and recipes that you copy by hand.
 
 ## Files that `tsune init` writes
 
-`tsune init [directory]` writes these files to the current directory, or to the directory that you
-name.
+`tsune init [directory]` writes these files to `~/.tsune`, or to the directory that you name.
 
 | Path | What it holds |
 | --- | --- |

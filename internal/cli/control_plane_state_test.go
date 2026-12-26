@@ -55,10 +55,15 @@ type runningStart struct {
 
 func startInBackground(t *testing.T, configPath string) *runningStart {
 	t.Helper()
+	return startWith(t, "--config="+configPath)
+}
+
+func startWith(t *testing.T, flags ...string) *runningStart {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	s := &runningStart{stop: cancel, done: make(chan int, 1), log: newListenNotifier()}
 	go func() {
-		s.done <- Execute(ctx, []string{"start", "--config=" + configPath}, strings.NewReader(""), io.Discard, s.log, "test")
+		s.done <- Execute(ctx, append([]string{"start"}, flags...), strings.NewReader(""), io.Discard, s.log, "test")
 	}()
 	t.Cleanup(cancel)
 	select {
@@ -413,9 +418,8 @@ func TestAStartOrAStopLeavesTheAddressOfAnotherLiveServer(t *testing.T) {
 	first := startInBackground(t, configPath)
 
 	t.Setenv(config.ListenEnv, strings.TrimPrefix(first.url, "http://"))
-	var stderr bytes.Buffer
-	if code := Execute(t.Context(), []string{"start", "--config=" + configPath}, strings.NewReader(""), io.Discard, &stderr, "test"); code == 0 || !strings.Contains(stderr.String(), "address already in use") {
-		t.Fatalf("code = %d, stderr = %q; want the port in use", code, stderr.String())
+	if code, output := run(t, "start", "--config="+configPath); code == 0 || !strings.Contains(output, "address already in use") {
+		t.Fatalf("code = %d, output = %q; want the port in use", code, output)
 	}
 	t.Setenv(config.ListenEnv, "127.0.0.1:0")
 	if code, output := runLocalReload(t, configPath, "--url="+first.url); code != 0 {

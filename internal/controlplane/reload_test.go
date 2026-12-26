@@ -227,6 +227,8 @@ func TestReloadAppliesConfigAndFactoryChanges(t *testing.T) {
 }
 
 func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) {
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("GITHUB_TOKEN", "")
 	r := startReloadable(t, planetest.Options{GitHubAPI: planetest.NewGitHubAPI(t)})
 	for _, test := range []struct {
 		name, file, content string
@@ -238,7 +240,7 @@ func TestReloadRejectsInvalidConfigOrFactoryAndKeepsPreviousState(t *testing.T) 
 		{name: "unknown key in config.yaml", config: withSections() + "\nbogus_key: true\n", want: "unknown key bogus_key"},
 		{name: "out of range github.steward_retries", config: strings.Replace(withSections(), "github:\n", "github:\n  steward_retries: 9\n", 1), want: "github.steward_retries"},
 		{name: "automation references removed repository", file: "automations/bad.md", content: "---\nschedule: \"0 9 * * *\"\ntimezone: UTC\nrepo: owner/unknown\npipeline: default\n---\nCheck things.\n", want: "owner/unknown"},
-		{name: "missing github.handle", config: "server:\n  listen: 127.0.0.1:0\n  factory: factory\n", want: "github.handle"},
+		{name: "missing github.handle and no token to ask", config: "server:\n  listen: 127.0.0.1:0\n  factory: factory\n", want: "github.handle"},
 		{name: "github app rejects step longer than token lifetime", config: withSections("server:\n  listen: 127.0.0.1:0\n  factory: factory\n  run_timeout: 2h\n",
 			"github:\n  handle: tsune-bot\n  repositories:\n    - owner/alpha\n  app:\n    id: 7\n    private_key_file: "+planetest.NewGitHubAPI(t).App(t).PrivateKeyFile+"\n"), want: "GitHub App tokens last"},
 	} {

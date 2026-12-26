@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -22,19 +21,29 @@ const (
 
 var errForeignState = errors.New("so the folder does not belong to Tsune. Choose another folder for the configuration. If this one holds only the state of Tsune, make its .gitignore a file with only the line *")
 
+var errNoFolder = errors.New("there is no folder of Tsune")
+
+func noFolder(path string) error {
+	return fmt.Errorf("%w at %s; run tsune start or tsune init to make it, or name a settings file elsewhere with --config", errNoFolder, path)
+}
+
 func statePath(configPath, name string) (string, error) {
-	path, err := filepath.Abs(cmp.Or(configPath, "config.yaml"))
+	path, err := settingsPath(configPath, configFile)
 	if err != nil {
 		return "", err
 	}
 	return filepath.Join(filepath.Dir(path), config.StateDir, name), nil
 }
 
-func openDatabaseOf(tsuneConfig config.Config) (*database.DB, error) {
+func openDatabaseOf(tsuneConfig config.Config, log io.Writer) (*database.DB, error) {
 	if err := prepareStateFor(tsuneConfig.Path(), 0o700, tsuneConfig.Server.Database); err != nil {
 		return nil, err
 	}
-	return database.Open(tsuneConfig.Server.Database)
+	db, err := database.Open(tsuneConfig.Server.Database)
+	if err == nil && db.Made() {
+		fmt.Fprintf(log, "tsune: made a new, empty database at %s\n", tsuneConfig.Server.Database)
+	}
+	return db, err
 }
 
 func prepareStateFor(configPath string, mode fs.FileMode, paths ...string) error {
@@ -44,7 +53,11 @@ func prepareStateFor(configPath string, mode fs.FileMode, paths ...string) error
 	}
 	for _, path := range paths {
 		if inside, err := filepath.Rel(state, path); err == nil && filepath.IsLocal(inside) {
-			if err := os.Mkdir(state, mode); err != nil && !errors.Is(err, fs.ErrExist) {
+			err := os.Mkdir(state, mode)
+			if errors.Is(err, fs.ErrNotExist) {
+				return noFolder(filepath.Dir(state))
+			}
+			if err != nil && !errors.Is(err, fs.ErrExist) {
 				return fmt.Errorf("make the state folder: %w", err)
 			}
 			return hideFromGit(state)
@@ -98,7 +111,7 @@ func checkState(state string) (hidden bool, err error) {
 	foreign := false
 	for _, entry := range entries {
 		switch entry.Name() {
-		case filepath.Base(runnerTokenFile), commandsTokenFile, controlPlaneStateFile:
+		case runnerTokenFile, commandsTokenFile, controlPlaneStateFile:
 			return false, nil
 		case gitignoreFile, ".DS_Store", "lost+found":
 		default:

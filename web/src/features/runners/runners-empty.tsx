@@ -22,10 +22,10 @@ export function ConnectRunner({ isAdmin }: { isAdmin: boolean }) {
   return <>
     <p>
       {isAdmin
-        ? <>Runners poll this control plane and execute job steps. Create a runner token on <TextLink href="#/settings/tokens">Tokens</TextLink> (or run <Code>tsune token create &lt;name&gt; --runner</Code>), make the state folder beside <Code>runner.yaml</Code>, save the token to <Code>state/runner.token</Code>, then start a runner.</>
+        ? <>Runners poll this control plane and execute job steps. Create a runner token on <TextLink href="#/settings/tokens">Tokens</TextLink> (or run <Code>tsune token create &lt;name&gt; --runner</Code>). On the machine of the runner, make the state folder, save the token to <Code>~/.tsune/state/runner.token</Code>, then start a runner.</>
         : <>Runners poll this control plane and execute job steps. Ask an admin to create a runner token and connect a runner before jobs can start.</>}
     </p>
-    <Snippet label={<>Minimal <Code>runner.yaml</Code></>} code={runnerConfigSnippet(origin)} copyLabel="Copy runner.yaml" />
+    <Snippet label={<>Minimal <Code>~/.tsune/runner.yaml</Code></>} code={runnerConfigSnippet(origin)} copyLabel="Copy runner.yaml" />
     <Snippet label="Make the state folder, which git ignores" code={makeStateFolderCommand} copyLabel="Copy the command for the state folder" />
     <Snippet label="Start the runner" code={runnerStartCommand} copyLabel="Copy start command" />
   </>;

@@ -211,6 +211,18 @@ func TestTokenScopes(t *testing.T) {
 	}
 }
 
+func TestTokenLoginAsksGitHubAndNoOtherHost(t *testing.T) {
+	t.Setenv("GH_HOST", "ghe.example.test")
+	github := fakegh.Install(t, "octo")
+	login, err := New().TokenLogin(t.Context())
+	if err != nil || login != "octo" {
+		t.Fatalf("login = %q, err = %v; want octo", login, err)
+	}
+	if calls := github.Calls(); len(calls) != 1 || calls[0] != "api --hostname github.com --method GET user" {
+		t.Fatalf("calls = %q, want one that names github.com", calls)
+	}
+}
+
 func TestWithTokenGivesEachCommandATokenForItsRepository(t *testing.T) {
 	directory := t.TempDir()
 	script := filepath.Join(directory, "gh")

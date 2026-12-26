@@ -35,7 +35,7 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 			"as eval jobs. Tsune never merges an eval job, and an eval job starts no linked job and tells no tracker or " +
 			"webhook. tsune eval report compares each job with its replay.",
 	}
-	command.PersistentFlags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or the control plane that runs from the configuration directory)")
+	command.PersistentFlags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or the control plane that runs from ~/.tsune or from the directory of --config)")
 	command.PersistentFlags().StringVar(&token, "token", "", "operator API token (default $TSUNE_TOKEN or the token in state/commands.token)")
 
 	var factoryDir string
@@ -68,7 +68,7 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 				if err != nil {
 					return plane.failed(err)
 				}
-				printEvalStarted(options.stdout, response.Msg)
+				printEvalStarted(options.stdout, response.Msg, configFlag(options.configPath))
 				return nil
 			})
 		},
@@ -234,12 +234,12 @@ func withEvalService(ctx context.Context, options *commandOptions, flagURL, flag
 	return call(tsunev1connect.NewEvalServiceClient(&http.Client{Timeout: operatorCallTimeout}, plane.url+"/api"), plane)
 }
 
-func printEvalStarted(out io.Writer, started *tsunev1.StartEvalResponse) {
+func printEvalStarted(out io.Writer, started *tsunev1.StartEvalResponse, configFlag string) {
 	fmt.Fprintf(out, "Started eval %s with %s:\n", started.Eval, evalCount(len(started.Jobs), "eval job", "eval jobs"))
 	for _, pair := range started.Jobs {
 		fmt.Fprintf(out, "  %s → %s, trial %d\n", pair.OriginalJobId, pair.EvalJobId, pair.Trial)
 	}
-	fmt.Fprintf(out, "Compare them with: tsune eval report --wait %s\n", started.Eval)
+	fmt.Fprintf(out, "Compare them with: tsune eval report --wait%s %s\n", configFlag, started.Eval)
 }
 
 func evalGoing(report *tsunev1.GetEvalResponse) bool {

@@ -48,9 +48,10 @@ test("Runners empty state shows role-aware Tokens CTA and copyable runner.yaml a
   const panel = query('[data-slot="empty-state"]');
   expect(panel, "expected structured runners-empty panel").toBeTruthy();
   expect(panel.querySelector('a[href="#/settings/tokens"]'), "admin sees Tokens CTA").toBeTruthy();
-  // The whole value, up to the next line, so an origin that only starts like this one does not pass.
-  const controlPlane = `control_plane: ${window.location.origin}\ntoken_file:`;
+  // The whole values, up to the next line, so an origin that only starts like this one does not pass.
+  const controlPlane = `control_plane: ${window.location.origin}\ntoken_file: state/runner.token\n`;
   expect(panel.textContent).toContain(controlPlane);
+  expect(panel.textContent).toContain("> ~/.tsune/state/.gitignore");
   expect(panel.textContent).toMatch(/tsune runner start/);
 
   const copyYamlBtn = query('button[aria-label="Copy runner.yaml"]', panel);

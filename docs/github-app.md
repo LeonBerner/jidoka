@@ -42,26 +42,26 @@ has these values before you create the app:
 
 1. On the app's page, under **Private keys**, select **Generate a private key**. Your browser
    downloads a `.pem` file.
-2. If the folder `state/` does not exist beside `config.yaml`, make it. The second command hides
-   everything in it from git:
+2. If the folder `~/.tsune/state` does not exist, make it. The last command hides everything in it from
+   git:
 
    ```sh
-   mkdir -m 700 state && echo '*' > state/.gitignore
+   mkdir -p -m 700 ~/.tsune ~/.tsune/state && echo '*' > ~/.tsune/state/.gitignore
    ```
 
-3. Move the key into `state/`. Make it readable only by the user that runs the control plane:
+3. Move the key into that folder. Make it readable only by the user that runs the control plane:
 
    ```sh
-   mv ~/Downloads/tsune-yourname.*.private-key.pem state/github-app.pem
-   chmod 600 state/github-app.pem
+   mv ~/Downloads/tsune-yourname.*.private-key.pem ~/.tsune/state/github-app.pem
+   chmod 600 ~/.tsune/state/github-app.pem
    ```
 
    For a [VM](vm-deployment.md), copy the key over, give it to the `tsune` user, and delete the
    downloaded copy:
 
    ```sh
-   scp ~/Downloads/tsune-yourname.*.private-key.pem VM_HOST:/home/tsune/state/github-app.pem
-   ssh VM_HOST 'chown tsune:tsune /home/tsune/state/github-app.pem && chmod 600 /home/tsune/state/github-app.pem'
+   scp ~/Downloads/tsune-yourname.*.private-key.pem VM_HOST:/home/tsune/.tsune/state/github-app.pem
+   ssh VM_HOST 'chown tsune:tsune /home/tsune/.tsune/state/github-app.pem && chmod 600 /home/tsune/.tsune/state/github-app.pem'
    rm ~/Downloads/tsune-yourname.*.private-key.pem
    ```
 

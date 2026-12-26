@@ -57,9 +57,16 @@ func requireRefusal(t *testing.T, wantExit int, args []string, wants ...string) 
 	}
 }
 
+func standInFolder(t *testing.T) string {
+	t.Helper()
+	folder := personFolder(t)
+	t.Chdir(folder)
+	return folder
+}
+
 func configured(t *testing.T) (directory, folder string) {
 	t.Helper()
-	directory = inTempDirectory(t)
+	directory = standInFolder(t)
 	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: jobs.db\n\ngithub:\n  handle: tsune-bot\n")
 	return directory, filepath.Join(directory, "factory")
 }

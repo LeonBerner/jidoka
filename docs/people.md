@@ -32,18 +32,19 @@ starts.
 
 1. Run `tsune token revoke local-commands`. If `tsune token list` shows a later name, such as
    `local-commands-2`, revoke that one.
-2. Delete `state/commands.token` in the configuration directory.
+2. Delete `~/.tsune/state/commands.token`.
 3. Restart `tsune start`. It makes a new token.
 
 To have no such token, do only the first step. Then `tsune start` prints a warning and makes none.
 
 ## Replace a lost runner token
 
-These steps are only for a runner that reads `state/runner.token` in the configuration folder.
+These steps are only for a runner on the machine of the control plane, with its `runner.yaml` in the
+configuration folder, which is `~/.tsune` by default.
 `tsune init` ends the token `local`, so a runner that has a copy of it in another folder stops working.
 
-1. If `state/runner.token` is missing, run `tsune init` in the configuration folder. It makes a new token
-   `local`.
+1. If the file that `token_file` names is missing, run `tsune init`. For another folder than `~/.tsune`, run
+   `tsune init <folder>`. It makes a new token `local`.
 2. If `tsune init` stops and prints a command that makes a token, run that command.
 3. Start the runner again.
 

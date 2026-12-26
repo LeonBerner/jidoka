@@ -56,6 +56,11 @@ func (l Layers) CouldNotRead(path string) bool {
 	return !inEffect && (builtIn || hides(l.unread, path))
 }
 
+var (
+	ErrNotBuiltIn   = errors.New("there is no built-in file")
+	ErrAlreadyThere = errors.New("already exists in the factory folder, and eject never replaces a file")
+)
+
 // Eject never replaces a file and never writes through a link in the folder.
 func Eject(builtIn fs.FS, folder Folder, name string) (string, error) {
 	shipped, err := readShippedFiles(builtIn)
@@ -64,7 +69,7 @@ func Eject(builtIn fs.FS, folder Folder, name string) (string, error) {
 	}
 	body, found := shipped[name]
 	if _, known := kindOf(name); !found || !known {
-		return "", fmt.Errorf("there is no built-in file %q. Run tsune setup show to list the files", name)
+		return "", fmt.Errorf("%w %q", ErrNotBuiltIn, name)
 	}
 	if _, err := os.Lstat(folder.Path); errors.Is(err, fs.ErrNotExist) {
 		if err := folder.missing(); err != nil {
@@ -177,7 +182,7 @@ func isLink(relative string) error {
 }
 
 func alreadyThere(name string) error {
-	return fmt.Errorf("%s already exists in the factory folder, and eject never replaces a file. Run tsune setup diff %s to compare it with the built-in file", name, name)
+	return fmt.Errorf("%s %w", name, ErrAlreadyThere)
 }
 
 // lstatExact refuses a name in another case, which some disks take for the same

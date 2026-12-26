@@ -23,17 +23,17 @@ func openDatabase(options *commandOptions) (*database.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	return openDatabaseOf(tsuneConfig)
+	return openDatabaseOf(tsuneConfig, options.stderr)
 }
 
 func identityOn(db *database.DB) *identity.Store {
 	return identity.New(db, fleet.New(db, jobstore.New(db)))
 }
 
-func createForgeToken(ctx context.Context, store *identity.Store, name string, read []string, owner string) (string, error) {
+func createForgeToken(ctx context.Context, store *identity.Store, name string, read []string, owner, configFlag string) (string, error) {
 	user, err := store.FindUserByIDOrLogin(ctx, owner)
 	if errors.Is(err, identity.ErrNotFound) || err == nil && user.DisabledAt != nil {
-		return "", fmt.Errorf("no active team member matches %q; tsune user list shows them", owner)
+		return "", fmt.Errorf("no active team member matches %q; tsune user list%s shows them", owner, configFlag)
 	}
 	if err != nil {
 		return "", err
@@ -83,7 +83,7 @@ func newTokenCommand(options *commandOptions) *cobra.Command {
 			var token string
 			switch {
 			case len(forgeRead) > 0:
-				token, err = createForgeToken(command.Context(), store, args[0], forgeRead, owner)
+				token, err = createForgeToken(command.Context(), store, args[0], forgeRead, owner, configFlag(options.configPath))
 			case runner:
 				token, err = store.CreateToken(command.Context(), args[0], identity.RoleRunner)
 			default:

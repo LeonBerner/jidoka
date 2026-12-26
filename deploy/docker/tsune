@@ -1,12 +1,31 @@
 #!/bin/sh
-# docker exec runs a command as root, so `docker exec tsune tsune ...` lands
-# here first on PATH and runs tsune as the control plane's user in /data. The
-# database and its WAL then keep their owner. /usr/local/bin/tsune is the
-# binary itself.
+# docker exec runs a command as root, or as tsune with -u, so
+# `docker exec tsune tsune ...` lands here first on PATH and runs tsune as the
+# control plane's user in /data. The database and its WAL then keep their
+# owner. /usr/local/bin/tsune is the binary itself. init takes a directory in
+# place of --config, and only root can read the settings of the runner.
 set -e
-if [ "$(id -u)" != 0 ]; then
+user=$(id -u)
+if [ "$user" != 0 ] && [ "$user" != "$(id -u tsune)" ]; then
 	exec /usr/local/bin/tsune "$@"
 fi
+case ${1-} in
+runner)
+	exec /usr/local/bin/tsune --config /etc/tsune/runner.yaml "$@"
+	;;
+init)
+	shift
+	case ${1-} in
+	'' | -*) set -- /data "$@" ;;
+	esac
+	set -- init "$@"
+	;;
+*)
+	set -- --config /data/config.yaml "$@"
+	;;
+esac
 cd /data
+export HOME=/data
+[ "$user" = 0 ] || exec /usr/local/bin/tsune "$@"
 exec setpriv --reuid=tsune --regid=tsune --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs \
-	env HOME=/data /usr/local/bin/tsune "$@"
+	/usr/local/bin/tsune "$@"
