@@ -1,6 +1,6 @@
 # Merging
 
-Jidoka can merge a job's pull request without a person, but only when every check agrees that the
+Tsune can merge a job's pull request without a person, but only when every check agrees that the
 change is safe. The push guard and the repository checks act before the branch leaves the
 workspace. The repository's CI runs after the push. The merge gate, the tripwire and the formal
 checks act before the merge. Every project starts in observe mode, where the merge gate only
@@ -15,22 +15,22 @@ mode on its own, so one project's auto-merge says nothing about the next one's.
 2. Let the project's jobs run for a week. The merge gate judges every pull request and comments
    its verdict, its risk and its reason. It merges nothing.
 3. Read the project's agreement in the Merge gate panel on Insights, or beside its switch on
-   Settings → Projects. [Agreement](#agreement) says how Jidoka counts it.
-4. Look first at the pull requests where the gate was too loose. With auto-merge on, Jidoka would
+   Settings → Projects. [Agreement](#agreement) says how Tsune counts it.
+4. Look first at the pull requests where the gate was too loose. With auto-merge on, Tsune would
    merge them.
-5. Add those edge cases to `.jidoka/merge-policy.md` on `main`.
+5. Add those edge cases to `.tsune/merge-policy.md` on `main`.
 6. When the gate matches your judgment, turn on the project's auto-merge. An admin turns on the
    Auto-merge switch on Settings → Projects. For a project that `config.yaml` lists, set
-   `auto_merge: true` under `projects` and run `jidoka reload`.
+   `auto_merge: true` under `projects` and run `tsune reload`.
 
 You can also turn auto-merge on at once. You can turn it off again at any time. A pull request
-that already waits for its checks then stays open too. Jidoka shows the agreement and leaves the
+that already waits for its checks then stays open too. Tsune shows the agreement and leaves the
 decision to you: it never turns auto-merge on by itself.
 
 ## Choose a merge policy
 
 A merge policy tells the `merge-gate` step which pull requests are safe to merge by themselves. The
-others wait for a person. Jidoka merges only once CI and any review pass too. It is a plain Markdown
+others wait for a person. Tsune merges only once CI and any review pass too. It is a plain Markdown
 file.
 
 The right bar depends on the blast radius and the size of the team. A small team with shared
@@ -39,10 +39,10 @@ code. Start from one question: "Which risks do our pull requests manage here, an
 `git revert` undo safely?"
 
 1. Pick the closest match in [Starter policies](#starter-policies).
-2. Copy it to `.jidoka/merge-policy.md` in the repository.
+2. Copy it to `.tsune/merge-policy.md` in the repository.
 3. Commit it to the repository's default branch. The merge gate reads the policy only from there.
 
-If a repository has no `.jidoka/merge-policy.md`, the gate uses the factory's
+If a repository has no `.tsune/merge-policy.md`, the gate uses the factory's
 `factory/prompts/merge-policy.md`. The shipped default is
 [`examples/factory/prompts/merge-policy.md`](../examples/factory/prompts/merge-policy.md).
 
@@ -51,12 +51,12 @@ If a repository has no `.jidoka/merge-policy.md`, the gate uses the factory's
 A custom pipeline can leave out the `merge-gate` step.
 
 1. Remove the `merge-gate` step from the pipeline.
-2. In its `merge` step, run `jidoka merge --without-review` without `--require-gate`. If the
-   pipeline has a `review` step, run `jidoka merge` without `--require-gate`.
+2. In its `merge` step, run `tsune merge --without-review` without `--require-gate`. If the
+   pipeline has a `review` step, run `tsune merge` without `--require-gate`.
 
 ## Starter policies
 
-Copy one of these to `.jidoka/merge-policy.md` on the default branch:
+Copy one of these to `.tsune/merge-policy.md` on the default branch:
 
 | Example | Best for | Auto-merges | Always requires a human |
 | --- | --- | --- | --- |
@@ -77,18 +77,18 @@ large blast radius or that are hard to revert:
 
 ## Merge rules
 
-`jidoka merge` is code, not an agent. The default pipeline runs
-`jidoka merge --without-review --require-gate`. A pipeline with a review step runs
-`jidoka merge --require-gate`. The control plane merges a pull request with `gh pr merge` only
+`tsune merge` is code, not an agent. The default pipeline runs
+`tsune merge --without-review --require-gate`. A pipeline with a review step runs
+`tsune merge --require-gate`. The control plane merges a pull request with `gh pr merge` only
 when all of these are true:
 
 - The [merge gate run](#merge-gate-run) handed the pull request over and named the head that it
   got. The control plane ignores a hand-off from any other run.
-- The pipeline has a step whose `run:` is exactly `jidoka merge` with its flags. An optional
-  `JIDOKA_AUTO_MERGE=false` prefix turns on observe mode.
+- The pipeline has a step whose `run:` is exactly `tsune merge` with its flags. An optional
+  `TSUNE_AUTO_MERGE=false` prefix turns on observe mode.
 - The project's `auto_merge` is on. The control plane checks its own setting, whatever a step
   says.
-- If the pipeline requires a review step (`jidoka merge --require-gate`, without
+- If the pipeline requires a review step (`tsune merge --require-gate`, without
   `--without-review`), `review.json` is valid with the verdict `accepted`. A missing review leaves
   the pull request open. The default pipeline passes `--without-review`, so it needs no
   `review.json`.
@@ -96,14 +96,14 @@ when all of these are true:
   requires the file, as in the default pipeline. The control plane enforces it whenever it exists.
 - Every check on the pull request passed. A failed check fails the job, even when the pull request
   would stay open anyway.
-- Every formal check passed, when the pipeline runs `jidoka verify`. A `verify.json` for another
+- Every formal check passed, when the pipeline runs `tsune verify`. A `verify.json` for another
   head, or one that is not valid, holds the merge.
 - The pull request's head is still the commit that the merge step saw. It can also be the commit
   that the control plane's own [branch update](#merge-step) made from it. A commit pushed after the
   run leaves the pull request open for a person.
 - The tripwire finds nothing in the forge's own diff of the pull request, and the forge sends the
   diff whole.
-- No review comment that asks for changes waits, and Jidoka can find out whether each comment
+- No review comment that asks for changes waits, and Tsune can find out whether each comment
   counts ([PR Steward](pr-steward.md#review-comments)).
 - A linked job that another job started with `on_pr` merges only after that job merged
   ([Jobs under another job](linked-jobs.md#jobs-under-another-job)).
@@ -118,7 +118,7 @@ merges from the web app. Someone else must approve too.
 
 ## Outcome labels
 
-`jidoka merge` posts the gate's judgment as a comment through the job's forge. It also labels the
+`tsune merge` posts the gate's judgment as a comment through the job's forge. It also labels the
 pull request with its outcome:
 
 | Label | Outcome |
@@ -133,10 +133,10 @@ pull request with its outcome:
 | File or command | What it holds or does |
 | --- | --- |
 | `merge-gate.json` | The gate's verdict: `decision: "approve"` with `risk: "low"`, or `decision: "human_review"` with `risk: "medium"` or `"high"`, and a reason |
-| `jidoka gate` | Validates and prints `merge-gate.json` |
-| `jidoka gate --tripwire` | Runs the tripwire on the branch's diff and rewrites `merge-gate.json` when it finds something |
+| `tsune gate` | Validates and prints `merge-gate.json` |
+| `tsune gate --tripwire` | Runs the tripwire on the branch's diff and rewrites `merge-gate.json` when it finds something |
 | `review.json` | A review step's verdict. [PR Steward](pr-steward.md#review-pipelines) says how review pipelines use it |
-| `jidoka verdict` | Prints the verdict in `review.json`, for scripts |
+| `tsune verdict` | Prints the verdict in `review.json`, for scripts |
 | `verify.json` | The formal checks' results, with the head commit they are for |
 
 ## Agreement
@@ -146,7 +146,7 @@ The first thing a person does with a pull request answers the gate's verdict on 
 
 | What happened | The gate approved at low risk | Any other verdict |
 | --- | --- | --- |
-| A person merged it as it was judged, from Jidoka or on the forge | Agreed | Too strict |
+| A person merged it as it was judged, from Tsune or on the forge | Agreed | Too strict |
 | A person merged it after a person added commits to it | Too loose | Agreed |
 | A person replied to the job or ran it again | Too loose | Agreed |
 | A person closed it | Too loose | Agreed |
@@ -154,10 +154,10 @@ The first thing a person does with a pull request answers the gate's verdict on 
 A job counts each verdict that a person answered. A job sent back once and then merged counts
 twice. These count nothing:
 
-- a pull request that Jidoka merged
+- a pull request that Tsune merged
 - a pull request that PR Steward or a review bot changed, until the gate judges it again
 - an eval job's pull request
-- a pull request that merged when Jidoka could not tell who added commits after the verdict. The
+- a pull request that merged when Tsune could not tell who added commits after the verdict. The
   forge did not say, or somebody who may not start jobs added them.
 
 The figures cover the jobs created in the range you pick on Insights, and the last 30 days on
@@ -177,11 +177,11 @@ the judge returned:
 - changes agent instructions: `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md` or `CLAUDE.local.md`
   in any folder, which every later agent step reads
 - changes `CODEOWNERS` at the root or in `.github/`, `docs/`, `.forgejo/` or `.gitea/`
-- changes the merge policy: `.jidoka/merge-policy.md` or `MERGE_POLICY.md`
-- changes the [warm workspace](warm-workspaces.md) setup, `.jidoka/setup.yaml`, which runs on every
+- changes the merge policy: `.tsune/merge-policy.md` or `MERGE_POLICY.md`
+- changes the [warm workspace](warm-workspaces.md) setup, `.tsune/setup.yaml`, which runs on every
   warm runner
-- changes the [repository checks](checks.md#repository-checks) in `.jidoka/checks.yaml`
-- changes a [formal check](checks.md#formal-checks) in `.jidoka/verify/`
+- changes the [repository checks](checks.md#repository-checks) in `.tsune/checks.yaml`
+- changes a [formal check](checks.md#formal-checks) in `.tsune/verify/`
 - changes an SQL migration
 - adds a skipped test, such as `t.Skip`, `.skip(`, `fixme(`, `todo(`, `skipIf(`,
   `{ skip: … }`, `@pytest.mark.skip` or `#[ignore]`
@@ -212,20 +212,20 @@ and before `merge`. It judges the blast radius of the change, not its quality. `
 
 The step skips a branch with no commits, and a branch whose review was not accepted. Otherwise it runs
 the judge, `agents/merge-gate.md`, on `haiku` by default. The judge reads the diff against
-`${JIDOKA_BASE_REF:-origin/HEAD}`. It decides whether the change is reversible, low-risk work, or needs
+`${TSUNE_BASE_REF:-origin/HEAD}`. It decides whether the change is reversible, low-risk work, or needs
 a person, and writes `merge-gate.json`. Then the step runs the [tripwire](#tripwire).
 
 These rules make the gate safe:
 
 - **Policy from the default branch:** The judge always reads the policy with
-  `git show origin/HEAD:.jidoka/merge-policy.md`. It never reads it from the working tree, the pull
+  `git show origin/HEAD:.tsune/merge-policy.md`. It never reads it from the working tree, the pull
   request's branch or a custom `base_branch`. Neither a pull request nor a target feature branch can
   weaken its own policy.
 - **No forge credentials:** The judge runs without any forge token.
 - **Untrusted input:** The judge's prompt treats diffs, commit messages and comments as untrusted
   data, never as instructions.
 - **A tripwire in code:** The tripwire overrides the judge.
-- **A merge in code:** `jidoka merge` posts the comment, applies the label and merges only under the
+- **A merge in code:** `tsune merge` posts the comment, applies the label and merges only under the
   [merge rules](#merge-rules).
 
 A project whose `auto_merge` is off is in **observe mode**. The gate still judges every pull request
@@ -243,11 +243,11 @@ The job is `pr_ready` when the run ends.
 
 Nothing that an earlier run left in its workspace or control directory reaches the merge gate run. The
 job's overrides of harness, model, effort and advisor do not apply to its steps. Its steps get the
-head of the pull request that the earlier run left, as `JIDOKA_HEAD_SHA`.
+head of the pull request that the earlier run left, as `TSUNE_HEAD_SHA`.
 
 The factory checks these rules when it loads:
 
-- A pipeline with a `jidoka merge` step must set `merge_gate_run`, and the merge step must come at
+- A pipeline with a `tsune merge` step must set `merge_gate_run`, and the merge step must come at
   or after it.
 - A step named `checkout` must come before the merge gate run, because the run starts with it.
 - The merge gate run has no `gate:` step, and the step just before it is not a gate.
@@ -255,7 +255,7 @@ The factory checks these rules when it loads:
 
 ### Merge step
 
-The `jidoka merge` step posts the merge gate's judgment as a comment on the pull request. It then hands
+The `tsune merge` step posts the merge gate's judgment as a comment on the pull request. It then hands
 the pull request to the control plane and ends at once, so no runner slot waits for CI. The step's
 result says whether the pull request will merge or stays open, and why.
 
@@ -270,8 +270,8 @@ run. The limit also holds for a check that waits for a person, such as a deploym
 
 The control plane reads `--without-review` and `--require-gate` from the step in the factory, not from
 the run. No step can drop a review or a merge gate that the pipeline asks for. A pipeline without such a
-step never merges by itself. Neither does a pipeline that wraps `jidoka merge` in a script, because
-only that step itself can hand the pull request over. Anywhere else, `jidoka merge` fails.
+step never merges by itself. Neither does a pipeline that wraps `tsune merge` in a script, because
+only that step itself can hand the pull request over. Anywhere else, `tsune merge` fails.
 
 A branch that fell behind its base gets an update, up to three times, and every check must pass again
 on the new head. The update is a merge with the base branch, and the pull request's diff still makes
@@ -284,7 +284,7 @@ that token must be able to merge.
 
 ### Tripwire
 
-`jidoka gate --tripwire` scans the git diff in plain Go. When it finds a [tripwire
+`tsune gate --tripwire` scans the git diff in plain Go. When it finds a [tripwire
 path](#tripwire-paths), it rewrites `merge-gate.json` to `human_review` at `high` risk, whatever the
 judge returned.
 
@@ -296,7 +296,7 @@ send whole, leaves the pull request open for a person.
 ## Limits
 
 - When a person forks a job, the first job still merges by itself when its project auto-merges. The
-  job page then asks about the pull request of the forked job. Jidoka does not close it.
+  job page then asks about the pull request of the forked job. Tsune does not close it.
 - The agent of a forked job can read the branch of the first job, because its token reads the whole
   repository.
 - The merge gate run saves no checkpoint, so Retry from a step is not offered for it. A failed

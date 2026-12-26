@@ -26,7 +26,7 @@ name keys of one Secret, as [What steps can use](runners.md#add-a-kubernetes-run
        hosts: [api.anthropic.com]
      - name: OPENAI_API_KEY
        hosts: [api.openai.com, chatgpt.com]
-       file: /etc/jidoka/openai.key
+       file: /etc/tsune/openai.key
    ```
 
 2. Give the runner each value. Export the variable for the runner, or write the value to the file
@@ -148,7 +148,7 @@ Without an app, steps use the runner's `GH_TOKEN`, so `gh` and `git` can clone, 
 requests. On a local, Docker or Kubernetes runner, steps hold a placeholder for it. Use a token
 limited to the repositories that the bot works on.
 
-`jidoka runner check` and `jidoka runner start` check a classic token's scopes and print a warning
+`tsune runner check` and `tsune runner start` check a classic token's scopes and print a warning
 in these cases:
 
 | The classic token | The warning |
@@ -169,19 +169,19 @@ Each run has two tokens for its repository, and an agent gets the one that only 
 
 | Step | The token |
 | --- | --- |
-| A `run:` step, such as `publish.sh` | The run's token, which writes. `jidoka push` and `jidoka pr open` use it |
+| A `run:` step, such as `publish.sh` | The run's token, which writes. `tsune push` and `tsune pr open` use it |
 | An `agent:` step | The token that only reads, in place of the run's |
-| An agent that a script starts with `jidoka agent` or `jidoka agent-log` | The token that only reads. The script keeps the run's |
+| An agent that a script starts with `tsune agent` or `tsune agent-log` | The token that only reads. The script keeps the run's |
 | An eval job's `agent:` step, and the merge gate's agent | None |
 
 | Forge | The token that only reads |
 | --- | --- |
-| GitHub, with a [GitHub App](github-app.md) | One made for the run, with `contents`, `pull_requests`, `issues`, `checks`, `statuses` and `actions` at `read`. It lasts an hour, and Jidoka refreshes it as it refreshes the run's |
-| GitHub, without an app | The runner's `JIDOKA_READ_TOKEN`, a token that you make that only reads the repositories that the bot works on. Jidoka cannot narrow a `GH_TOKEN`. Without `JIDOKA_READ_TOKEN`, agents keep `GH_TOKEN` and the runner warns when it starts. A Kubernetes runner has no such setting |
+| GitHub, with a [GitHub App](github-app.md) | One made for the run, with `contents`, `pull_requests`, `issues`, `checks`, `statuses` and `actions` at `read`. It lasts an hour, and Tsune refreshes it as it refreshes the run's |
+| GitHub, without an app | The runner's `TSUNE_READ_TOKEN`, a token that you make that only reads the repositories that the bot works on. Tsune cannot narrow a `GH_TOKEN`. Without `TSUNE_READ_TOKEN`, agents keep `GH_TOKEN` and the runner warns when it starts. A Kubernetes runner has no such setting |
 | [Forgejo](forgejo.md) | None: Forgejo cannot narrow the bot's token, so agents keep it |
 
-Steps get the token that only reads as `JIDOKA_FORGE_AGENT_TOKEN`. It is a placeholder on a local,
-Docker or Kubernetes runner. `jidoka agent` puts it in `JIDOKA_FORGE_TOKEN`, `GH_TOKEN` and
+Steps get the token that only reads as `TSUNE_FORGE_AGENT_TOKEN`. It is a placeholder on a local,
+Docker or Kubernetes runner. `tsune agent` puts it in `TSUNE_FORGE_TOKEN`, `GH_TOKEN` and
 `GITHUB_TOKEN` before it starts the agent.
 
 ## The home repository's token
@@ -192,14 +192,14 @@ home repository with. `git` gets each token only for its own repository.
 | Forge | The token | Can it write? |
 | --- | --- | --- |
 | GitHub, with a [GitHub App](github-app.md) | One made for the run, with `contents: read` on the home repository alone. It lasts an hour | No |
-| GitHub, without an app | The runner's `GH_TOKEN`, which must reach the home repository | Where that token can. Jidoka cannot narrow it |
+| GitHub, without an app | The runner's `GH_TOKEN`, which must reach the home repository | Where that token can. Tsune cannot narrow it |
 | [Forgejo](forgejo.md) | The bot's own token | Where the bot can. If no job works in the home repository, give the bot read access only |
 
 Local, Docker and Kubernetes runners keep both tokens from steps, with a placeholder for each.
 
 A run of a job in a home repository can read
 [the projects that name it](home-repository.md#the-projects-of-a-home-repository), and the same
-table holds for them. With a GitHub App, Jidoka makes one token for all the projects of one owner.
+table holds for them. With a GitHub App, Tsune makes one token for all the projects of one owner.
 It has `contents: read` on those repositories and nothing else. `git` still gets it only for those
 repositories.
 
@@ -231,7 +231,7 @@ placeholders therefore work for that run alone, as a local or Docker run's do.
 ### Why an agent gets the token that only reads
 
 A step that pushes or opens a pull request needs a token that writes, and an agent does not. An
-agent reads issues, pull requests, checks and the repository, and Jidoka's own commands do the
+agent reads issues, pull requests, checks and the repository, and Tsune's own commands do the
 writing. With the token that only reads, the forge refuses a push, a comment or a merge, whatever
 command the agent makes it with. `git fetch`, `gh pr view`, `gh pr diff`, `gh pr checks`,
 `gh run view --log-failed` and `gh issue view` keep working. An agent that cannot push also cannot
@@ -299,7 +299,7 @@ The token that only reads stops an agent's own push. It does not stop all pushes
 - **A script holds the token that writes while its agent runs.** An agent may be able to read the
   token from that process, such as from `/proc` on Linux or with `ps` on macOS.
 - **A later step runs what an agent left.** An agent can change a script, a build file or a check
-  in the workspace that a later step runs with the token that writes. `jidoka push` itself runs no
+  in the workspace that a later step runs with the token that writes. `tsune push` itself runs no
   hook, filter, fsmonitor or other program that the repository's `.git` names.
 - **A local runner without the sandbox** gives steps the user's own `gh` login and SSH keys.
 

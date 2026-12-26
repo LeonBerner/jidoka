@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState, type ReactNode } from "react";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { HistoryKind, type GetJobResponse } from "@/gen/jidoka/v1/jobs_pb";
-import { UserRole } from "@/gen/jidoka/v1/identity_pb";
+import { HistoryKind, type GetJobResponse } from "@/gen/tsune/v1/jobs_pb";
+import { UserRole } from "@/gen/tsune/v1/identity_pb";
 import { timestampISO } from "@/shared/timestamp";
 import { useNow } from "@/shared/relative-time";
 import { useLiveJob } from "@/api/live";

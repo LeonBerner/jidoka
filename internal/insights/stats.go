@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 type JobCounts struct {
@@ -610,7 +610,7 @@ func (b *builder) countMergeGate() {
 		}
 		if runnerv1.MergeGateAllows(job.MergeGate.Decision, job.MergeGate.Risk) {
 			mg.Approved++
-			if job.MergedBy == jobs.MergedByJidoka && job.HumanReviews == 0 && job.FirstReviewAt == nil {
+			if job.MergedBy == jobs.MergedByTsune && job.HumanReviews == 0 && job.FirstReviewAt == nil {
 				mg.AutoMerged++
 			}
 			continue

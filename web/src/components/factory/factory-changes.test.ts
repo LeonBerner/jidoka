@@ -140,7 +140,7 @@ test("Run eval replays the newest finished jobs of the touched pipelines, warns 
   const dialog = query("[data-run-eval]");
   expect(query("h2", dialog).textContent).toBe("Run eval");
   expect(query("form p", dialog).textContent).toBe("It replays the newest jobs that finished on default and web, the pipelines these changes touch.");
-  expect(query("[data-slot='notice']", dialog).textContent).toBe("Each replay opens a real pull request on its repository. Jidoka closes it once the replay ends, never merges it, starts no linked job and tells no tracker.");
+  expect(query("[data-slot='notice']", dialog).textContent).toBe("Each replay opens a real pull request on its repository. Tsune closes it once the replay ends, never merges it, starts no linked job and tells no tracker.");
   const count = query<HTMLInputElement>("input", dialog);
   expect(count.value, "an eval replays 20 jobs unless asked").toBe("20");
 

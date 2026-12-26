@@ -8,16 +8,16 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func TestANewProjectIsInObserveModeUntilItsAutoMergeIsTurnedOn(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript, repositories: "[]", projects: "projects: {}\n"})
-	setup := jidokav1connect.NewSetupServiceClient(http.DefaultClient, "http://"+s.address+"/api")
-	if _, err := setup.AddProject(t.Context(), withToken(connect.NewRequest(&jidokav1.AddProjectRequest{Repository: "owner/repo"}), s.token)); err != nil {
+	setup := tsunev1connect.NewSetupServiceClient(http.DefaultClient, "http://"+s.address+"/api")
+	if _, err := setup.AddProject(t.Context(), withToken(connect.NewRequest(&tsunev1.AddProjectRequest{Repository: "owner/repo"}), s.token)); err != nil {
 		t.Fatal(err)
 	}
 	observed := s.createPromptJob(t, "api:observed", "default", "Add a thing")
@@ -29,8 +29,8 @@ func TestANewProjectIsInObserveModeUntilItsAutoMergeIsTurnedOn(t *testing.T) {
 		t.Fatalf("merged = %v, labels = %+v, want the pull request left open with merge-gate:observe", merged, s.github.RepoLabels())
 	}
 
-	on := connect.NewRequest(&jidokav1.UpdateProjectRequest{
-		Project:    &jidokav1.Project{Repository: "owner/repo", AutoMerge: true},
+	on := connect.NewRequest(&tsunev1.UpdateProjectRequest{
+		Project:    &tsunev1.Project{Repository: "owner/repo", AutoMerge: true},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"auto_merge"}},
 	})
 	if _, err := setup.UpdateProject(t.Context(), withToken(on, s.token)); err != nil {

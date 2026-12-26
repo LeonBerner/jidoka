@@ -48,7 +48,7 @@ test("a paused automation is not due, and says whose account holds it", () => {
   expect(query("[data-paused]", due).title).toBe("Paused while alice cannot start jobs");
 });
 
-test("an automation from a file is badged and read only, and one saved in Jidoka can be edited and deleted", () => {
+test("an automation from a file is badged and read only, and one saved in Tsune can be edited and deleted", () => {
   const list = listOf([weekdays, manual]);
   const file = query('tr[data-automation="nightly-review"]', list);
   const saved = query('tr[data-automation="triage"]', list);

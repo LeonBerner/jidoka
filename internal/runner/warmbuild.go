@@ -13,10 +13,10 @@ import (
 	"strings"
 	"syscall"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/egress"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forgeauth"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/egress"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forgeauth"
 )
 
 // minWarmSecret is the shortest secret value a build is checked for. It is
@@ -39,7 +39,7 @@ func (c *WarmCloner) CloneFrom(url, remote string) {
 	c.config = append(c.config, [2]string{"url." + remote + ".insteadOf", url})
 }
 
-// origin stays the repository's own URL, so jidoka checkout knows the clone.
+// origin stays the repository's own URL, so tsune checkout knows the clone.
 func (c WarmCloner) Clone(ctx context.Context, request runnerv1.RunRequest, workspace, token string) (WarmMeta, error) {
 	commit := request.Warm.Commit
 	if commit == "" || runnerv1.ValidateBaseSHA(commit) != nil {
@@ -55,7 +55,7 @@ func (c WarmCloner) Clone(ctx context.Context, request runnerv1.RunRequest, work
 	}
 	environment := c.Environment
 	if c.Access != nil {
-		trusted, err := os.MkdirTemp("", "jidoka-certificates-")
+		trusted, err := os.MkdirTemp("", "tsune-certificates-")
 		if err != nil {
 			return WarmMeta{}, err
 		}

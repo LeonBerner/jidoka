@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	jidokaexamples "github.com/LeonBerner/jidoka/examples"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/runnerconfig"
+	tsuneexamples "github.com/LeonBerner/tsune/examples"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/githubapp"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/runnerconfig"
 )
 
 func inTempDirectory(t *testing.T) string {
@@ -36,7 +36,7 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 	}
 	installed := regularFiles(t, directory)
 	for _, name := range []string{
-		"config.yaml", "runner.yaml", ".jidoka/runner.token", ".gitignore",
+		"config.yaml", "runner.yaml", ".tsune/runner.token", ".gitignore",
 		"factory/pipelines/default.yaml", "factory/prompts/rules.md", "factory/prompts/merge-policy.md", "factory/agents/implement.md", "factory/agents/review.md", "factory/agents/revise.md", "factory/agents/publish.md", "factory/agents/merge-gate.md", "factory/scripts/checkout.sh", "factory/scripts/review.sh", "factory/scripts/revise.sh", "factory/agents/fix-checks.md", "factory/scripts/check.sh", "factory/scripts/publish.sh", "factory/scripts/merge-gate.sh",
 	} {
 		if !slices.Contains(installed, name) {
@@ -49,7 +49,7 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 		}
 	}
 	assertStarterFactoryAndTokenWork(t, directory)
-	want, err := jidokaexamples.Files.ReadFile("config.yaml")
+	want, err := tsuneexamples.Files.ReadFile("config.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,11 +68,11 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 	if info.Mode().Perm() != 0o600 {
 		t.Fatalf("mode for %s = %o, want 600", path, info.Mode().Perm())
 	}
-	state := filepath.Join(directory, ".jidoka")
+	state := filepath.Join(directory, ".tsune")
 	if info, err := os.Stat(state); err != nil || info.Mode().Perm() != 0o700 {
 		t.Fatalf("state directory = %v, err = %v, want mode 700", info, err)
 	}
-	if ignore, err := os.ReadFile(filepath.Join(directory, ".gitignore")); err != nil || string(ignore) != "/.jidoka/\n" {
+	if ignore, err := os.ReadFile(filepath.Join(directory, ".gitignore")); err != nil || string(ignore) != "/.tsune/\n" {
 		t.Fatalf(".gitignore = %q, err = %v", ignore, err)
 	}
 	if _, err := os.Stat(filepath.Join(state, "jobs.db")); err != nil {
@@ -81,7 +81,7 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 	if _, err := config.LoadConfig(path); err != nil {
 		t.Fatalf("load installed configuration: %v", err)
 	}
-	wantRunner, err := jidokaexamples.Files.ReadFile("runner.yaml")
+	wantRunner, err := tsuneexamples.Files.ReadFile("runner.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,9 +95,9 @@ func TestInitInstallsDefaultConfiguration(t *testing.T) {
 	for _, wantText := range []string{
 		"created config.yaml",
 		"Set github.handle and repositories in config.yaml",
-		`jidoka token create "$USER"`,
-		"GH_TOKEN=$(gh auth token) jidoka start",
-		"GH_TOKEN=$(gh auth token) jidoka runner start",
+		`tsune token create "$USER"`,
+		"GH_TOKEN=$(gh auth token) tsune start",
+		"GH_TOKEN=$(gh auth token) tsune runner start",
 	} {
 		if !strings.Contains(stdout.String(), wantText) {
 			t.Fatalf("stdout missing %q:\n%s", wantText, stdout.String())
@@ -184,11 +184,11 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 		out := stdout.String()
 		for _, wantText := range []string{
 			"1. Create an operator token to sign in:",
-			`jidoka token create "$USER"`,
+			`tsune token create "$USER"`,
 			"2. Start the control plane:",
-			"GH_TOKEN=$(gh auth token) jidoka start",
+			"GH_TOKEN=$(gh auth token) tsune start",
 			"3. In another terminal, start the local runner:",
-			"GH_TOKEN=$(gh auth token) jidoka runner start",
+			"GH_TOKEN=$(gh auth token) tsune runner start",
 		} {
 			if !strings.Contains(out, wantText) {
 				t.Fatalf("stdout missing %q:\n%s", wantText, out)
@@ -240,14 +240,14 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 		working := inTempDirectory(t)
 		var stdout, stderr bytes.Buffer
 
-		exitCode := Execute(t.Context(), []string{"init", "deploy/jidoka", "--repo", "owner/name", "--handle", "bot", "--login"}, strings.NewReader(""), &stdout, &stderr, "test")
+		exitCode := Execute(t.Context(), []string{"init", "deploy/tsune", "--repo", "owner/name", "--handle", "bot", "--login"}, strings.NewReader(""), &stdout, &stderr, "test")
 		if exitCode != 0 {
 			t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), "1. Enter the configuration directory:\n       cd deploy/jidoka\n") {
+		if !strings.Contains(stdout.String(), "1. Enter the configuration directory:\n       cd deploy/tsune\n") {
 			t.Fatalf("stdout missing cd step:\n%s", stdout.String())
 		}
-		assertStarterFactoryAndTokenWork(t, filepath.Join(working, "deploy", "jidoka"))
+		assertStarterFactoryAndTokenWork(t, filepath.Join(working, "deploy", "tsune"))
 		if _, err := os.Stat(filepath.Join(working, "config.yaml")); err == nil {
 			t.Fatal("init wrote to the current directory instead of the named one")
 		}
@@ -267,8 +267,8 @@ func TestInitFlagsPrePopulateConfigAndRunner(t *testing.T) {
 			{name: "handle with slash", args: []string{"init", "--handle", "owner/bot"}, want: "invalid --handle"},
 			{name: "listen without a port", args: []string{"init", "--listen", "0.0.0.0"}, want: "invalid --listen"},
 			{name: "listen on a port out of range", args: []string{"init", "--listen", "0.0.0.0:70000"}, want: "invalid --listen"},
-			{name: "public URL without a scheme", args: []string{"init", "--public-url", "jidoka.example.com"}, want: "invalid --public-url"},
-			{name: "public URL on another scheme", args: []string{"init", "--public-url", "ftp://jidoka.example.com"}, want: "invalid --public-url"},
+			{name: "public URL without a scheme", args: []string{"init", "--public-url", "tsune.example.com"}, want: "invalid --public-url"},
+			{name: "public URL on another scheme", args: []string{"init", "--public-url", "ftp://tsune.example.com"}, want: "invalid --public-url"},
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				directory := inTempDirectory(t)
@@ -337,24 +337,24 @@ func assertStarterFactoryAndTokenWork(t *testing.T, directory string) {
 			t.Fatalf("%s pipeline timeout = %s, want at most %s", name, timeout, githubapp.TokenLifetime)
 		}
 	}
-	jidokaConfig, err := config.LoadConfig(filepath.Join(directory, "config.yaml"))
+	tsuneConfig, err := config.LoadConfig(filepath.Join(directory, "config.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := database.Open(jidokaConfig.Server.Database)
+	db, err := database.Open(tsuneConfig.Server.Database)
 	if err != nil {
 		t.Fatal(err)
 	}
 	store := identityOn(db)
 	defer db.Close()
-	token, err := os.ReadFile(filepath.Join(directory, ".jidoka", "runner.token"))
+	token, err := os.ReadFile(filepath.Join(directory, ".tsune", "runner.token"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if auth, err := store.Authenticate(t.Context(), strings.TrimSpace(string(token))); err != nil || auth.Name != "local" || auth.Role != identity.RoleRunner {
 		t.Fatalf("name = %q, err = %v", auth.Name, err)
 	}
-	info, err := os.Stat(filepath.Join(directory, ".jidoka", "runner.token"))
+	info, err := os.Stat(filepath.Join(directory, ".tsune", "runner.token"))
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("info = %v, err = %v", info, err)
 	}
@@ -369,7 +369,7 @@ func TestInitReplacesALostRunnerToken(t *testing.T) {
 		if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
 			t.Fatalf("exit code = %d", exitCode)
 		}
-		if err := os.Remove(filepath.Join(directory, ".jidoka", "runner.token")); err != nil {
+		if err := os.Remove(filepath.Join(directory, ".tsune", "runner.token")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -444,7 +444,7 @@ func TestInitRejectsExistingNonFile(t *testing.T) {
 }
 
 func TestInitRejectsSymlinkedSetupDirectories(t *testing.T) {
-	for _, name := range []string{".jidoka"} {
+	for _, name := range []string{".tsune"} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(inTempDirectory(t), name)
 			external := t.TempDir()
@@ -480,14 +480,14 @@ func TestInitAddsTheStateDirectoryToAnExistingGitignoreOnce(t *testing.T) {
 			t.Fatalf("exit code = %d", exitCode)
 		}
 	}
-	if got, _ := os.ReadFile(path); string(got) != "node_modules\n/.jidoka/\n" {
+	if got, _ := os.ReadFile(path); string(got) != "node_modules\n/.tsune/\n" {
 		t.Fatalf(".gitignore = %q", got)
 	}
 }
 
 func TestInitMakesAnExistingStateDirectoryPrivate(t *testing.T) {
 	directory := inTempDirectory(t)
-	state := filepath.Join(directory, ".jidoka")
+	state := filepath.Join(directory, ".tsune")
 	if err := os.Mkdir(state, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -505,7 +505,7 @@ func TestInitMakesAnExistingStateDirectoryPrivate(t *testing.T) {
 	if mode := info.Mode().Perm(); mode != 0o700 {
 		t.Fatalf("state directory has mode %o, want 700", mode)
 	}
-	if !strings.Contains(stdout.String(), "made .jidoka/ private") {
+	if !strings.Contains(stdout.String(), "made .tsune/ private") {
 		t.Fatalf("stdout = %q, want it to say the state directory was made private", stdout.String())
 	}
 }
@@ -514,7 +514,7 @@ func TestCommandsExplainAMissingConfiguration(t *testing.T) {
 	inTempDirectory(t)
 	var stderr bytes.Buffer
 	exitCode := Execute(t.Context(), []string{"token", "create", "someone"}, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test")
-	if exitCode == 0 || !strings.Contains(stderr.String(), "no config.yaml in") || !strings.Contains(stderr.String(), "jidoka init") {
+	if exitCode == 0 || !strings.Contains(stderr.String(), "no config.yaml in") || !strings.Contains(stderr.String(), "tsune init") {
 		t.Fatalf("exit code = %d, stderr = %q", exitCode, stderr.String())
 	}
 }

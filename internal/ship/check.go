@@ -13,7 +13,7 @@ import (
 
 // VerifyDir holds a folder for each formal check, named after it, with a
 // SKILL.md whose front matter FormalCheck reads.
-const VerifyDir = ".jidoka/verify"
+const VerifyDir = ".tsune/verify"
 
 type FormalCheck struct {
 	Name        string

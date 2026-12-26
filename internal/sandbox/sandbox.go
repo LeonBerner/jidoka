@@ -123,7 +123,7 @@ func New(options Options) (*Sandbox, error) {
 			sandbox.deny = append(sandbox.deny, resolved)
 		}
 	}
-	// The runner puts its own directory on PATH so steps can run jidoka.
+	// The runner puts its own directory on PATH so steps can run tsune.
 	// Only the binary is readable, never what sits beside it.
 	if executable, err := os.Executable(); err == nil {
 		sandbox.read = append(sandbox.read, canonicalPath(executable))
@@ -190,7 +190,7 @@ func (s *Sandbox) Prepare(root string, readOnly, environment []string) (Policy, 
 		ReadOnly: fixed,
 		Pinned:   pinned(root, fixed),
 		Deny:     slices.Clone(s.deny),
-		Tag:      "jidoka-" + hex.EncodeToString(tag),
+		Tag:      "tsune-" + hex.EncodeToString(tag),
 		backend:  s.backend,
 		launcher: s.launcher,
 	}

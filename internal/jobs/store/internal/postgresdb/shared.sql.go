@@ -9,7 +9,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
 )
 
 const appendJobEvent = `-- name: AppendJobEvent :exec

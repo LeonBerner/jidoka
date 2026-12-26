@@ -1,6 +1,6 @@
 import { GitMerge, GitPullRequest, GitPullRequestClosed } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
+import type { Job } from "@/gen/tsune/v1/jobs_pb";
 import { prChip } from "@/shared/jobs";
 
 const states: Record<string, { icon: typeof GitPullRequest; andon?: "done" | "cancelled" }> = {

@@ -8,16 +8,16 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func TestTokensOnlyDoWhatTheirRoleAllows(t *testing.T) {
-	const signIn = "/api/jidoka.v1.IdentityService/SignIn"
+	const signIn = "/api/tsune.v1.IdentityService/SignIn"
 	p := planetest.Start(t, planetest.Options{})
 	runner := p.NewRunner(t, "runner-2").Token
 	old, err := p.Stores.Identity.CreateToken(t.Context(), "old", identity.RoleAll)
@@ -61,8 +61,8 @@ func TestARunnerCanOnlyReportOnItsOwnRuns(t *testing.T) {
 			t.Fatalf("%s by another runner = %+v", name, ack)
 		}
 	}
-	output, err := outputOf(t, p, &jidokav1.GetRunOutputRequest{RunId: run})
-	if err != nil || output.RunState != jidokav1.RunState_RUN_STATE_RUNNING {
+	output, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run})
+	if err != nil || output.RunState != tsunev1.RunState_RUN_STATE_RUNNING {
 		t.Fatalf("run = %v, err = %v", output, err)
 	}
 	if runner.Heartbeat(t, run) {

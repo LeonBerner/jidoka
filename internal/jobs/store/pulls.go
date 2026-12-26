@@ -6,9 +6,9 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
 )
 
 // JobsWithOpenPRs includes failed and cancelled jobs.
@@ -80,7 +80,7 @@ func (s *Store) SetShipping(ctx context.Context, listed record.Job, shipped reco
 	return s.watch(ctx, listed.ID, event, linked{onMerge: shipped.Triggers}, false)
 }
 
-// RecordMerge moves nothing: the job moves when Jidoka sees the merge, as after
+// RecordMerge moves nothing: the job moves when Tsune sees the merge, as after
 // a merge on the forge.
 func (s *Store) RecordMerge(ctx context.Context, jobID, by, user, login string, number int, head string) (record.Job, error) {
 	event := jobs.Merged{By: strings.TrimSpace(by), User: user, Login: login, Number: number, Head: head}

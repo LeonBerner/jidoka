@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/sandbox"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/sandbox"
 )
 
 var sandboxDenial = regexp.MustCompile(`Operation not permitted`)
@@ -76,7 +76,7 @@ func TestSandboxedStepThatFailsRecordsWhatTheSandboxDenied(t *testing.T) {
 	}
 	recorded := s.recordedStderr(t, request.RunID)
 	for _, want := range []string{
-		"jidoka: sandbox denied ",
+		"tsune: sandbox denied ",
 		"  file-read-data " + secret + " (cat)\n",
 		"Allow paths with sandbox.read / sandbox.write in runner.yaml.\n",
 	} {
@@ -87,7 +87,7 @@ func TestSandboxedStepThatFailsRecordsWhatTheSandboxDenied(t *testing.T) {
 }
 
 func TestSandboxCheckHelper(t *testing.T) {
-	if os.Getenv("JIDOKA_SANDBOX_CHECK_HELPER") == "" {
+	if os.Getenv("TSUNE_SANDBOX_CHECK_HELPER") == "" {
 		t.Skip("helper process")
 	}
 	_, err := NewLocal(Settings{DataDirectory: t.TempDir(), Sandbox: Sandbox{Enabled: true}}, io.Discard)
@@ -101,9 +101,9 @@ func TestSandboxCheckHelper(t *testing.T) {
 
 func TestSandboxRefusesToStartInsideAnotherSandbox(t *testing.T) {
 	// Anything but (allow default) alone stops Seatbelt applying a second profile.
-	outer := `(version 1)(allow default)(deny file-write* (literal "/private/var/empty/jidoka"))`
+	outer := `(version 1)(allow default)(deny file-write* (literal "/private/var/empty/tsune"))`
 	command := exec.Command(sandbox.SandboxExec, "-p", outer, os.Args[0], "-test.run=^TestSandboxCheckHelper$")
-	command.Env = append(os.Environ(), "JIDOKA_SANDBOX_CHECK_HELPER=1")
+	command.Env = append(os.Environ(), "TSUNE_SANDBOX_CHECK_HELPER=1")
 	output, err := command.Output()
 	if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 3 {
 		t.Fatalf("the runner started inside a sandbox: %v\n%s", err, output)

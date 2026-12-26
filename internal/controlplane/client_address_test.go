@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/tsune/internal/config"
 )
 
 func proxiesOf(cidrs ...string) config.Proxies {

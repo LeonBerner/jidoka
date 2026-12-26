@@ -1,16 +1,13 @@
-# <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/jidoka-mark-dark.svg"><img src=".github/assets/jidoka-mark-light.svg" alt="" width="32" align="top"></picture> Jidoka
+# <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/tsune-mark-dark.svg"><img src=".github/assets/tsune-mark-light.svg" alt="" width="32" align="top"></picture> Tsune
 
-Jidoka is a job runner for coding agents. Your team assigns work in one place. Every job runs the
+Tsune is a job runner for coding agents. Your team assigns work in one place. Every job runs the
 same steps on machines that you control: a laptop, a VM, Docker with optional gVisor, or
-Kubernetes. Everyone sees what each job does, and which jobs wait on a person. Jidoka is
+Kubernetes. Everyone sees what each job does, and which jobs wait on a person. Tsune is
 early-access, open-source software.
 
 Read the [guides](docs/README.md).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/jobs-dark.png"><img src=".github/assets/jobs-light.png" alt="The list of jobs in the web app, with sample data. It has the groups Needs a person, Failed, On the line and Finished." width="640"></picture>
-
-Jidoka is the Toyota rule that a machine stops itself when something goes wrong, and a person
-comes to look. The mark is the andon cord that any worker on the line can pull, drawn as a J.
 
 - **One place for the team.** One control plane holds every job. Anyone who is signed in sees each
   job step by step, with live output, and opens its pull request from there.
@@ -24,22 +21,29 @@ comes to look. The mark is the andon cord that any worker on the line can pull, 
   inbound route. Start one on a Mac or a Linux VM (in a sandbox if you like), Docker or Kubernetes.
 - **Any trigger.** A job starts from the web app, a schedule, an issue tracker, or `curl`
   against the run API.
-- **Code that you can trace.** `jidoka blame` says which job each line of a file came from, and why
+- **Code that you can trace.** `tsune blame` says which job each line of a file came from, and why
   that job ran.
 - **Changes you can measure.** **Insights** compares harnesses and models by success rate, time to
-  merge and cost. `jidoka eval` replays past jobs with a changed prompt, model or pipeline before
-  you ship the change. Jidoka can send each job to your OpenTelemetry collector as one trace.
+  merge and cost. `tsune eval` replays past jobs with a changed prompt, model or pipeline before
+  you ship the change. Tsune can send each job to your OpenTelemetry collector as one trace.
 
-**Supported harnesses:** <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-claude-dark.svg"><img src=".github/assets/harness-claude-light.svg" alt="Claude logo" height="20" align="top"></picture> Claude Code by Anthropic, <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-openai-dark.svg"><img src=".github/assets/harness-openai-light.svg" alt="OpenAI logo" height="20" align="top"></picture> Codex by OpenAI, <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-google-dark.svg"><img src=".github/assets/harness-google-light.svg" alt="Google logo" height="20" align="top"></picture> Antigravity by Google, and Pi. Logos belong to their owners. Jidoka is not made by or tied to these companies.
+**Supported harnesses:** <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-claude-dark.svg"><img src=".github/assets/harness-claude-light.svg" alt="Claude logo" height="20" align="top"></picture> Claude Code by Anthropic, <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-openai-dark.svg"><img src=".github/assets/harness-openai-light.svg" alt="OpenAI logo" height="20" align="top"></picture> Codex by OpenAI, <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/harness-google-dark.svg"><img src=".github/assets/harness-google-light.svg" alt="Google logo" height="20" align="top"></picture> Antigravity by Google, and Pi. Logos belong to their owners. Tsune is not made by or tied to these companies.
 
-[Vision](VISION.md) says what Jidoka is for, where it goes, and what is built.
+[Vision](VISION.md) says what Tsune is for, where it goes, and what is built.
 
 ## Install
+
+> **Note:** No release of Tsune exists yet. The install script and `tsune update` cannot install
+> one, and the images in the guides do not exist. The version `v0.9.0` in the commands below is not
+> a release of Tsune.
+
+Until the first release, build Tsune from source, as
+[Set up and contribute](docs/dev/setup.md#build-and-run-tsune) says.
 
 Install the latest stable release for Linux or macOS (`amd64` or `arm64`):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/LeonBerner/jidoka/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/LeonBerner/tsune/main/install.sh | sh
 ```
 
 The script checks the download against the release's SHA-256 checksums. When the GitHub CLI is
@@ -52,8 +56,8 @@ that this repository's release workflow built a download, run:
 
 <!-- x-release-please-start-version -->
 ```sh
-gh attestation verify jidoka_0.9.0_linux_amd64.tar.gz --repo LeonBerner/jidoka
-gh attestation verify oci://ghcr.io/leonberner/jidoka:v0.9.0 --repo LeonBerner/jidoka
+gh attestation verify tsune_0.9.0_linux_amd64.tar.gz --repo LeonBerner/tsune
+gh attestation verify oci://ghcr.io/leonberner/tsune:v0.9.0 --repo LeonBerner/tsune
 ```
 <!-- x-release-please-end -->
 
@@ -63,12 +67,12 @@ Upgrade an install in place:
 
 <!-- x-release-please-start-version -->
 ```sh
-jidoka update                   # latest release
-jidoka update --version=v0.9.0  # a specific release
+tsune update                   # latest release
+tsune update --version=v0.9.0  # a specific release
 ```
 <!-- x-release-please-end -->
 
-`jidoka update` installs a release only when Jidoka's release key signed its checksums. It refuses
+`tsune update` installs a release only when Tsune's release key signed its checksums. It refuses
 an older release unless you pass `--allow-downgrade`.
 
 ## Quick start
@@ -77,38 +81,38 @@ These steps run the control plane and one local runner on your machine. You need
 CLI, signed in with `gh auth login`, and a supported coding agent CLI on your `PATH`: `claude`,
 `codex`, `pi` or `agy`.
 
-The agents run with your own logins. To keep them away from your home folder, run Jidoka in one
+The agents run with your own logins. To keep them away from your home folder, run Tsune in one
 container instead, as [Docker](docs/docker.md) says.
 
-1. Make a directory for Jidoka's configuration, and run `jidoka init` in it. Replace `owner/name`
+1. Make a directory for Tsune's configuration, and run `tsune init` in it. Replace `owner/name`
    with a repository that you control.
 
    ```sh
    gh auth refresh -s workflow
-   mkdir my-jidoka && cd my-jidoka
+   mkdir my-tsune && cd my-tsune
    git init
-   jidoka init --repo owner/name --handle "$(gh api user --jq .login)" --login
+   tsune init --repo owner/name --handle "$(gh api user --jq .login)" --login
    ```
 
 2. Print a token, and start the control plane.
 
    ```sh
-   jidoka token create "$USER"
-   GH_TOKEN=$(gh auth token) jidoka start
+   tsune token create "$USER"
+   GH_TOKEN=$(gh auth token) tsune start
    ```
 
 3. Start the local runner in another terminal, in the same directory.
 
    ```sh
-   GH_TOKEN=$(gh auth token) jidoka runner start
+   GH_TOKEN=$(gh auth token) tsune runner start
    ```
 
 4. Open `http://127.0.0.1:7331`, sign in with the token, and select **New job**.
 
-The [quick start](docs/quick-start.md) explains each step. It also says what `jidoka init` writes,
+The [quick start](docs/quick-start.md) explains each step. It also says what `tsune init` writes,
 how to use API keys, and what to set up for a team.
 
-## Use Jidoka
+## Use Tsune
 
 Jobs start from these places:
 
@@ -129,7 +133,7 @@ headless and never stop to ask a question. When an agent has to guess, it lists 
 
 - **Stop a job.** Call `JobService/CancelJob`.
 - **Run an ended job again.** Call `JobService/RerunJob`, as the [run API](docs/run-api.md) says.
-- **Apply a change.** After you edit `config.yaml` or `factory/`, run `jidoka reload`. The change
+- **Apply a change.** After you edit `config.yaml` or `factory/`, run `tsune reload`. The change
   applies without a restart.
 - **Get alerts.** To send a Slack-compatible webhook when a job needs a person or fails, set
   `notify.webhook` and `server.public_url` in `config.yaml`.
@@ -160,9 +164,9 @@ Every job uses the `default` pipeline unless it names another.
 | --- | --- |
 | `checkout` | Clones the repository onto the job's branch |
 | `implement` | Plans briefly, writes tests, runs the repository's checks, and reviews its own diff |
-| `check` | Runs the checks that the repository declares in `.jidoka/checks.yaml`, if any. When one fails, an agent gets one round to fix it. Jidoka never pushes a change that still fails ([repository checks](docs/checks.md#repository-checks)) |
+| `check` | Runs the checks that the repository declares in `.tsune/checks.yaml`, if any. When one fails, an agent gets one round to fix it. Tsune never pushes a change that still fails ([repository checks](docs/checks.md#repository-checks)) |
 | `publish` | Opens one pull request. `factory/agents/publish.md` says how to write it |
-| `merge-gate` | Runs without GitHub credentials. It rates the risk of the change against `.jidoka/merge-policy.md` on the default branch, or `factory/prompts/merge-policy.md` when the repository has none |
+| `merge-gate` | Runs without GitHub credentials. It rates the risk of the change against `.tsune/merge-policy.md` on the default branch, or `factory/prompts/merge-policy.md` when the repository has none |
 | `merge` | Posts the merge-gate comment, and hands the pull request to the control plane so that the runner does not wait on CI |
 
 - **Observe mode.** Every project starts in observe mode: the merge gate comments on every pull
@@ -179,7 +183,7 @@ Every job uses the `default` pipeline unless it names another.
   the same branch. It stops when a person pushed to the branch. It tries as often as the
   pipeline's `retry.checks_failed` says, or `github.steward_retries` times (`2` by default).
 - **Reviewers.** Reviewers can send a job back to work from its pull request. They request
-  changes, comment on the diff, or write `/jidoka fix`, `/jidoka stop` or `/jidoka retry`
+  changes, comment on the diff, or write `/tsune fix`, `/tsune stop` or `/tsune retry`
   ([PR Steward](docs/pr-steward.md#review-comments)).
 - **Second model.** Opt-in pipelines such as
   [`cross-model-review.yaml`](examples/pipelines/cross-model-review.yaml) add `review` and
@@ -198,7 +202,7 @@ stream open to the control plane, and take runs from it
 ([runner protocol](docs/runner-protocol.md)). To run steps somewhere else, write your own runner
 with the Go runner SDK, and check it with the conformance suite. On PostgreSQL, the API, the job
 workflows and the live updates can run as separate processes from one binary, with
-`jidoka start --role`. [Architecture](ARCHITECTURE.md) says more.
+`tsune start --role`. [Architecture](ARCHITECTURE.md) says more.
 
 ## Guides
 
@@ -212,7 +216,7 @@ workflows and the live updates can run as separate processes from one binary, wi
 | [Linked jobs](docs/linked-jobs.md) | Jobs that start other jobs, such as a deploy after a merge |
 | [Recipes](docs/recipes.md) | Pipelines to copy for cross-model review, approval gates, deploys, inputs, and observe mode |
 | [Merging](docs/merging.md) | The merge gate, merge policies and the tripwire |
-| [Push guard](docs/push-guard.md) | The changes that Jidoka holds before a push |
+| [Push guard](docs/push-guard.md) | The changes that Tsune holds before a push |
 | [Checks](docs/checks.md) | Repository checks and formal checks |
 | [Runners](docs/runners.md) | Local runners, Docker (with optional gVisor) and Kubernetes |
 | [Configuration](docs/configuration.md) | Every setting |
@@ -223,7 +227,7 @@ workflows and the live updates can run as separate processes from one binary, wi
 | [Runner protocol](docs/runner-protocol.md) | Writing your own runner with the Go SDK and the conformance suite |
 | [Skills](skills/README.md) | The router skill, playbooks and principles. Every factory ships them |
 
-## Work on Jidoka
+## Work on Tsune
 
 ```sh
 just test-unit   # seconds
@@ -233,7 +237,7 @@ just check       # most of what CI runs
 The Go tests run whole jobs end to end, with fake `claude` and `gh` commands and a local Git
 remote. See [Set up and contribute](docs/dev/setup.md).
 
-Jidoka does not accept outside contributions yet. Bug reports are welcome. Report a vulnerability
+Tsune does not accept outside contributions yet. Bug reports are welcome. Report a vulnerability
 through [SECURITY.md](SECURITY.md), not a public issue.
 
-Jidoka uses the [MIT License](LICENSE).
+Tsune uses the [MIT License](LICENSE).

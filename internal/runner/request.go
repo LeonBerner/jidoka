@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/githubapp"
 )
 
 func ForgeEndpoint(request runnerv1.RunRequest, repo forge.RepoRef) forge.Endpoint {
@@ -59,7 +59,7 @@ func endedState(ctx context.Context) string {
 	return StateFailed
 }
 
-const ReadTokenEnv = "JIDOKA_READ_TOKEN"
+const ReadTokenEnv = "TSUNE_READ_TOKEN"
 
 var ErrNoForgeToken = errors.New("no forge token: give the control plane a GitHub App (github.app), or set GH_TOKEN on the runner")
 

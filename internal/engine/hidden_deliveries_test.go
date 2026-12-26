@@ -7,13 +7,13 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func TestHideTriggerErrors(t *testing.T) {
-	const hidden = "Jidoka could not start a linked job in a repository that it cannot show you"
+	const hidden = "Tsune could not start a linked job in a repository that it cannot show you"
 	deliveries := []record.Delivery{
 		{ID: 1, Kind: record.DeliverTrigger, LastError: "open failed", Payload: json.RawMessage(`{"repo":"acme/open"}`)},
 		{ID: 2, Kind: record.DeliverTrigger, LastError: "secret failed", Payload: json.RawMessage(`{"repo":"acme/secret"}`)},

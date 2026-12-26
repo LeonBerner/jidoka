@@ -1,6 +1,6 @@
 // Package runnerv1 is the runner protocol: every payload the control plane
 // and its runners send each other, and the checks that make one valid. It
-// imports nothing else from Jidoka, so a runner outside Jidoka can use it.
+// imports nothing else from Tsune, so a runner outside Tsune can use it.
 package runnerv1
 
 import (
@@ -73,50 +73,50 @@ type RunRequest struct {
 	BaseBranch  string `json:"base_branch,omitempty"`
 	// BaseSHA is the commit the job starts from in place of BaseBranch's tip,
 	// such as the commit an eval job's original job started from. Steps get it
-	// as JIDOKA_BASE_SHA and as JIDOKA_BASE_REF. Empty starts from the tip.
+	// as TSUNE_BASE_SHA and as TSUNE_BASE_REF. Empty starts from the tip.
 	BaseSHA string `json:"base_sha,omitempty"`
 	// StartSHA is the commit that a forked job's new branch starts from. It is
 	// the commit that the job it was forked from started from. Steps get it as
-	// JIDOKA_START_SHA. They still diff against BaseBranch, which the job can
+	// TSUNE_START_SHA. They still diff against BaseBranch, which the job can
 	// merge into its branch later. Empty for any other job.
 	StartSHA string `json:"start_sha,omitempty"`
 	// HeadSHA is set only for a merge gate run. It is the head of the job's
 	// pull request that the runs before it left. The run checks it out and
-	// judges it. Steps get it as JIDOKA_HEAD_SHA. The run restores no checkpoint
+	// judges it. Steps get it as TSUNE_HEAD_SHA. The run restores no checkpoint
 	// and saves none.
 	HeadSHA string `json:"head_sha,omitempty"`
 	// ReplayPR is set only for an eval job's merge gate run. It is the number
 	// of the pull request that merged the work of the job the eval job
 	// replays. That pull request holds the tests that work added. Steps get it
-	// as JIDOKA_REPLAY_PR. No
+	// as TSUNE_REPLAY_PR. No
 	// other run gets it, so the agent an eval tries cannot look up the change
 	// it is meant to make.
 	ReplayPR int `json:"replay_pr,omitempty"`
 	// PullRequest is the number of the pull request that the job recorded, or
-	// 0 when it recorded none. Steps get it as JIDOKA_PR. A step that edits or
+	// 0 when it recorded none. Steps get it as TSUNE_PR. A step that edits or
 	// merges the job's pull request reads that one, and checks that its head
 	// is still the job's branch.
 	PullRequest int `json:"pull_request,omitempty"`
 	// Issue names the issue the job works on, the way its pull request links
 	// it. That is #12 in the job's own repository, owner/repo#12 in another,
-	// or a tracker's identifier such as ENG-123. Steps get it as JIDOKA_ISSUE.
+	// or a tracker's identifier such as ENG-123. Steps get it as TSUNE_ISSUE.
 	// Empty when the job works on no issue, as an eval job never does.
 	Issue string `json:"issue,omitempty"`
 	// PartOf names, in the same forms as Issue, the issue the job's work is a
 	// part of. The job's pull request must not close it. For a linked job, it
 	// is the issue of the job that planned it. For a job that plans linked
-	// jobs, it is the job's own issue. Steps get it as JIDOKA_PART_OF. A job
+	// jobs, it is the job's own issue. Steps get it as TSUNE_PART_OF. A job
 	// with it has no Issue.
 	//
 	// It is empty when there is none, or when the job's repository is public
 	// and the planning job's repository is not.
 	PartOf string `json:"part_of,omitempty"`
 	// ParentJobURL links the job's parent job in the web app, for its pull
-	// request to name. Steps get it as JIDOKA_PARENT_JOB_URL. Empty for a job
+	// request to name. Steps get it as TSUNE_PARENT_JOB_URL. Empty for a job
 	// with no parent, and when the control plane has no public URL.
 	ParentJobURL string `json:"parent_job_url,omitempty"`
 	// JobURL links the job in the web app, for its pull request to name. Steps
-	// get it as JIDOKA_JOB_URL. Empty for an eval job, and when the control
+	// get it as TSUNE_JOB_URL. Empty for an eval job, and when the control
 	// plane has no public URL.
 	JobURL string `json:"job_url,omitempty"`
 	// StartedBy is the person who started the job, for its commits and its pull
@@ -146,40 +146,40 @@ type RunRequest struct {
 	// AgentToken is the token the run's agents get for Repository, which only
 	// reads: on GitHub, a short-lived one with the GitHub App's read
 	// permissions. It is empty when the forge cannot make one, and then a
-	// runner may use its own JIDOKA_READ_TOKEN, or its agents keep ForgeToken.
+	// runner may use its own TSUNE_READ_TOKEN, or its agents keep ForgeToken.
 	AgentToken string `json:"agent_token,omitempty"`
 	// Read are the other repositories the run may read, and never write to.
 	Read []ReadRepository `json:"read,omitempty"`
 	// Unreadable are the projects that a run in their home repository would
 	// read, and does not. Either whoever the job acts for may not read them on
-	// the forge, or the control plane got no token for them. Steps get them as JIDOKA_UNREADABLE_REPOS,
+	// the forge, or the control plane got no token for them. Steps get them as TSUNE_UNREADABLE_REPOS,
 	// so an agent can say what it could not see.
 	Unreadable []string `json:"unreadable,omitempty"`
 	// Siblings are the other linked jobs of the work a job in a home repository
 	// planned, in the repositories the run may read. Only a linked job of that
-	// work gets them. Steps get them as JIDOKA_SIBLINGS, and jidoka checkout --read
+	// work gets them. Steps get them as TSUNE_SIBLINGS, and tsune checkout --read
 	// --branch clones the Branch of one.
 	Siblings []Sibling `json:"siblings,omitempty"`
 	// FailedCheck names the failed check that PR Steward sent this run to fix,
 	// or is empty. The run's agent may say in check-cause.json why the check
 	// failed. A cause other than CauseRegression ends the run after that step,
-	// with nothing pushed. Steps get it as JIDOKA_FAILED_CHECK.
+	// with nothing pushed. Steps get it as TSUNE_FAILED_CHECK.
 	FailedCheck string `json:"failed_check,omitempty"`
 	// ResumeFromStep, when set, runs checkout (if present), restores
 	// Checkpoint, skips earlier steps, and executes from this step onward.
 	ResumeFromStep string      `json:"resume_from_step,omitempty"`
 	Checkpoint     *Checkpoint `json:"checkpoint,omitempty"`
-	// PushGuard is what jidoka push checks the change against. Steps get it as
-	// JIDOKA_PUSH_GUARD. Without it, jidoka push uses its own defaults.
+	// PushGuard is what tsune push checks the change against. Steps get it as
+	// TSUNE_PUSH_GUARD. Without it, tsune push uses its own defaults.
 	PushGuard *PushGuard `json:"push_guard,omitempty"`
 	// PushAllowedBy is the person who let through the push that held the run
 	// this one resumes. Only the step ResumeFromStep gets it, as
-	// JIDOKA_PUSH_ALLOWED_BY, so a later step's push is checked again.
+	// TSUNE_PUSH_ALLOWED_BY, so a later step's push is checked again.
 	PushAllowedBy string `json:"push_allowed_by,omitempty"`
 	// Warm, when set, starts the run from a copy of its project's warm
 	// workspace. See Warm.
 	Warm *Warm `json:"warm,omitempty"`
-	// Prices are the factory's prices.yaml. Steps get them as JIDOKA_PRICES, so
+	// Prices are the factory's prices.yaml. Steps get them as TSUNE_PRICES, so
 	// an agent whose harness reports no cost is priced by its tokens.
 	Prices []Price `json:"prices,omitempty"`
 	// Budget is what the run may spend: what is left of its job's budget. Nil
@@ -189,8 +189,8 @@ type RunRequest struct {
 }
 
 // ReadRepository is a repository other than the job's own that a run may read.
-// jidoka checkout clones the home repository into the control directory, and
-// jidoka checkout --read each of the others a step asks for.
+// tsune checkout clones the home repository into the control directory, and
+// tsune checkout --read each of the others a step asks for.
 type ReadRepository struct {
 	Repository string `json:"repository"`
 	// Commit is the one commit the run gets, with no history. The home
@@ -230,7 +230,7 @@ type Sibling struct {
 var jobID = regexp.MustCompile(`^j_[0-9a-f]{16}$`)
 
 // ValidateSibling checks a sibling's job and its branch, which git gets as an
-// argument: the job's own branch, jidoka/ and its ID, or none.
+// argument: the job's own branch, tsune/ and its ID, or none.
 func ValidateSibling(sibling Sibling) error {
 	if sibling.Repository == "" || !jobID.MatchString(sibling.JobID) {
 		return fmt.Errorf("sibling %q needs a job ID and a repository", sibling.JobID)
@@ -238,7 +238,7 @@ func ValidateSibling(sibling Sibling) error {
 	if sibling.Branch == "" {
 		return nil
 	}
-	if sibling.Branch != "jidoka/"+sibling.JobID {
+	if sibling.Branch != "tsune/"+sibling.JobID {
 		return fmt.Errorf("sibling %s has branch %q, not its own", sibling.JobID, sibling.Branch)
 	}
 	return ValidateBaseBranch(sibling.Branch)
@@ -266,13 +266,13 @@ func (r RunRequest) WithoutTokens() RunRequest {
 
 // StartedBy is a person's account on the forge of a job they started.
 type StartedBy struct {
-	// Login is the account's login now. Steps get it as JIDOKA_STARTED_BY.
+	// Login is the account's login now. Steps get it as TSUNE_STARTED_BY.
 	Login string `json:"login"`
 	// Email is the forge's no-reply address for the account, never the person's
-	// own. Steps get it as JIDOKA_STARTED_BY_EMAIL.
+	// own. Steps get it as TSUNE_STARTED_BY_EMAIL.
 	Email string `json:"email"`
 	// From is how they started the job, such as "from the web app". Steps get it
-	// as JIDOKA_STARTED_FROM.
+	// as TSUNE_STARTED_FROM.
 	From string `json:"from,omitempty"`
 }
 

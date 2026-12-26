@@ -35,7 +35,7 @@ var secretShapes = []secretShape{
 	{gitHubToken, "ghu_", "[A-Za-z0-9]", 36}, {gitHubToken, "ghr_", "[A-Za-z0-9]", 36},
 	{gitHubToken, "github_pat_", "[A-Za-z0-9_]", 60}, // fine-grained
 	{"an Anthropic or OpenAI key", "sk-", "[A-Za-z0-9_-]", 20},
-	{"a Jidoka token", "mch_", "[0-9a-f]", 32},
+	{"a Tsune token", "mch_", "[0-9a-f]", 32},
 	{"an AWS access key ID", "AKIA", "[0-9A-Z]", 16},
 }
 
@@ -89,7 +89,7 @@ func ReplaceGitHubTokens(text, with string) string {
 	return anyGitHubToken.ReplaceAllLiteralString(text, with)
 }
 
-// Quote is text as Jidoka quotes it: with its secrets masked, and cut to at
+// Quote is text as Tsune quotes it: with its secrets masked, and cut to at
 // most limit bytes on a character's edge.
 func Quote(text string, limit int) string {
 	text = strings.TrimSpace(MaskSecrets(text))

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 type Host interface {
@@ -82,7 +82,7 @@ type Review struct {
 	Lines   []forge.ReviewComment
 }
 
-const bot = "jidoka"
+const bot = "tsune"
 
 func Contract(t *testing.T, newHost func(t *testing.T) Host) {
 	t.Helper()
@@ -124,15 +124,15 @@ var cases = []struct {
 
 func closeOnce(t *testing.T, h Host) {
 	ctx, repo := t.Context(), h.Repo()
-	open := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	open := h.AddPull("tsune/j_1", forge.PROpen, false)
 	fork := h.AddPull("feature", forge.PROpen, true)
-	merged := h.AddPull("jidoka/j_2", forge.PRMerged, false)
+	merged := h.AddPull("tsune/j_2", forge.PRMerged, false)
 	for _, number := range []int{open, open, fork, merged} {
 		if err := h.Forge().Close(ctx, repo, number); err != nil {
 			t.Fatalf("Close(%d) = %v", number, err)
 		}
 	}
-	if found, err := h.Forge().FindPR(ctx, repo, "jidoka/j_1", ""); err != nil || found == nil || found.Number != open || !found.Closed || found.Merged {
+	if found, err := h.Forge().FindPR(ctx, repo, "tsune/j_1", ""); err != nil || found == nil || found.Number != open || !found.Closed || found.Merged {
 		t.Fatalf("FindPR after Close = %+v, %v", found, err)
 	}
 	for number, want := range map[int]forge.PRState{fork: forge.PRClosed, merged: forge.PRMerged} {
@@ -140,14 +140,14 @@ func closeOnce(t *testing.T, h Host) {
 			t.Errorf("PullRequest(%d) = %+v, %v; want %s", number, found, err, want)
 		}
 	}
-	if closed, deleted := h.Closed(), h.DeletedBranches(); !slices.Equal(closed, []int{open, fork}) || !slices.Equal(deleted, []string{"jidoka/j_1"}) {
-		t.Fatalf("closed %v and deleted %q; want %d and the fork's %d closed once and only jidoka/j_1 deleted", closed, deleted, open, fork)
+	if closed, deleted := h.Closed(), h.DeletedBranches(); !slices.Equal(closed, []int{open, fork}) || !slices.Equal(deleted, []string{"tsune/j_1"}) {
+		t.Fatalf("closed %v and deleted %q; want %d and the fork's %d closed once and only tsune/j_1 deleted", closed, deleted, open, fork)
 	}
 }
 
 func pullsIntoTwoBases(t *testing.T, h Host) {
 	ctx, repo := t.Context(), h.Repo()
-	const head = "jidoka/j_1"
+	const head = "tsune/j_1"
 	intoMain := h.AddPullInto(head, "main", forge.PROpen)
 	intoRelease := h.AddPullInto(head, "release-2", forge.PROpen)
 	// A newer pull request into another base never comes before the open one.
@@ -174,7 +174,7 @@ func pullsIntoTwoBases(t *testing.T, h Host) {
 
 func pullByNumber(t *testing.T, h Host) {
 	ctx, repo := t.Context(), h.Repo()
-	const head = "jidoka/j_1"
+	const head = "tsune/j_1"
 	h.AddPullInto(head, "main", forge.PROpen)
 	moved := h.AddPullInto(head, "release-2", forge.PRClosed)
 	fork := h.AddPull("feature", forge.PROpen, true)
@@ -199,8 +199,8 @@ func pullByNumber(t *testing.T, h Host) {
 }
 
 func closeRefused(t *testing.T, h Host) {
-	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
-	const refusal = "branch jidoka/j_1 is protected"
+	number := h.AddPull("tsune/j_1", forge.PROpen, false)
+	const refusal = "branch tsune/j_1 is protected"
 	h.RefuseBranchDeletion(refusal)
 	if err := h.Forge().Close(t.Context(), h.Repo(), number); !forge.IsPermanent(err) || !strings.Contains(err.Error(), refusal) {
 		t.Fatalf("Close = %v (%s), want a permanent failure that says %q", err, forge.KindOf(err), refusal)
@@ -209,7 +209,7 @@ func closeRefused(t *testing.T, h Host) {
 
 func mergeWithNoQueue(t *testing.T, h Host) {
 	ctx, repo := t.Context(), h.Repo()
-	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	number := h.AddPull("tsune/j_1", forge.PROpen, false)
 	open, err := h.Forge().PullRequest(ctx, repo, number)
 	if err != nil || open.Queued {
 		t.Fatalf("PullRequest = %+v, %v; want one not in a queue", open, err)
@@ -225,21 +225,21 @@ func mergeWithNoQueue(t *testing.T, h Host) {
 
 func deleteBranch(t *testing.T, h Host) {
 	ctx, repo := t.Context(), h.Repo()
-	open := h.AddPull("jidoka/j_1", forge.PROpen, false)
-	merged := h.AddPull("jidoka/j_2", forge.PRMerged, false)
+	open := h.AddPull("tsune/j_1", forge.PROpen, false)
+	merged := h.AddPull("tsune/j_2", forge.PRMerged, false)
 	fork := h.AddPull("feature", forge.PRMerged, true)
 	for _, number := range []int{open, merged, merged, fork} {
 		if err := h.Forge().DeleteBranch(ctx, repo, number); err != nil {
 			t.Fatalf("DeleteBranch(%d) = %v", number, err)
 		}
 	}
-	if deleted := h.DeletedBranches(); !slices.Equal(deleted, []string{"jidoka/j_2"}) {
+	if deleted := h.DeletedBranches(); !slices.Equal(deleted, []string{"tsune/j_2"}) {
 		t.Fatalf("deleted %q; want only the branch of merged pull request %d, once", deleted, merged)
 	}
 }
 
 func checkOutput(t *testing.T, h Host) {
-	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	number := h.AddPull("tsune/j_1", forge.PROpen, false)
 	check := h.FailCheck(number, "\x1b[31m--- FAIL: TestAdd\x1b[0m\n    add_test.go:7: got 3\n")
 	output, err := h.Forge().CheckOutput(t.Context(), h.Repo(), number, check)
 	if err != nil || output.Truncated || !strings.Contains(output.Log, "--- FAIL: TestAdd") || !strings.Contains(output.Log, "add_test.go:7: got 3\n") {
@@ -252,7 +252,7 @@ func checkOutput(t *testing.T, h Host) {
 }
 
 func rerunCheck(t *testing.T, h Host) {
-	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	number := h.AddPull("tsune/j_1", forge.PROpen, false)
 	check := h.FailCheck(number, "--- FAIL: TestAdd\n")
 	err := h.Forge().RerunCheck(t.Context(), h.Repo(), number, check)
 	switch {
@@ -275,7 +275,7 @@ func rerunCheck(t *testing.T, h Host) {
 
 func requiredChecks(t *testing.T, h Host) {
 	ctx, repo := t.Context(), h.Repo()
-	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	number := h.AddPull("tsune/j_1", forge.PROpen, false)
 	h.PassCheck(number, "lint")
 	if required, err := h.Forge().RequiredChecks(ctx, repo, number); err != nil || len(required) != 0 {
 		t.Fatalf("RequiredChecks with no rules = %+v, %v; want none", required, err)
@@ -308,18 +308,18 @@ func mergeAnswerLost(t *testing.T, h Host) {
 	remote, work := newRemote(t)
 	Git(t, work, "commit", "--quiet", "--allow-empty", "-m", "init")
 	heads := map[string]string{}
-	for _, branch := range []string{"jidoka/j_1", "jidoka/j_2"} {
+	for _, branch := range []string{"tsune/j_1", "tsune/j_2"} {
 		Git(t, work, "switch", "--quiet", "-c", branch, "main")
 		Git(t, work, "commit", "--quiet", "--allow-empty", "-m", branch)
 		heads[branch] = Git(t, work, "rev-parse", "HEAD")
 	}
-	Git(t, work, "push", "--quiet", remote, "main", "jidoka/j_1", "jidoka/j_2")
+	Git(t, work, "push", "--quiet", remote, "main", "tsune/j_1", "tsune/j_2")
 	h.SetRemote(remote)
 	ctx, repo := t.Context(), h.Repo()
 
-	landed := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	landed := h.AddPull("tsune/j_1", forge.PROpen, false)
 	h.FailMerge(landed, true)
-	merged, err := forge.PullOn(h.Forge(), repo, landed).Merge(ctx, heads["jidoka/j_1"])
+	merged, err := forge.PullOn(h.Forge(), repo, landed).Merge(ctx, heads["tsune/j_1"])
 	if err != nil || merged.Queued || merged.MergeSHA == "" {
 		t.Fatalf("Merge of a merge that landed = %+v, %v; want its merge commit and no error", merged, err)
 	}
@@ -327,9 +327,9 @@ func mergeAnswerLost(t *testing.T, h Host) {
 		t.Fatalf("PullRequest after Merge = %+v, %v; want merged with merge commit %q", found, err, merged.MergeSHA)
 	}
 
-	open := h.AddPull("jidoka/j_2", forge.PROpen, false)
+	open := h.AddPull("tsune/j_2", forge.PROpen, false)
 	h.FailMerge(open, false)
-	if merged, err := forge.PullOn(h.Forge(), repo, open).Merge(ctx, heads["jidoka/j_2"]); !forge.IsTransient(err) || merged != (forge.MergeResult{}) {
+	if merged, err := forge.PullOn(h.Forge(), repo, open).Merge(ctx, heads["tsune/j_2"]); !forge.IsTransient(err) || merged != (forge.MergeResult{}) {
 		t.Fatalf("Merge of a merge that did not land = %+v, %v (%s); want the transient error", merged, err, forge.KindOf(err))
 	}
 	if found, err := h.Forge().PullRequest(ctx, repo, open); err != nil || found.State != forge.PROpen {
@@ -340,18 +340,18 @@ func mergeAnswerLost(t *testing.T, h Host) {
 func parentsAndOnBase(t *testing.T, h Host) {
 	remote, work := newRemote(t)
 	Git(t, work, "commit", "--quiet", "--allow-empty", "-m", "init")
-	Git(t, work, "switch", "--quiet", "-c", "jidoka/j_1")
+	Git(t, work, "switch", "--quiet", "-c", "tsune/j_1")
 	Git(t, work, "commit", "--quiet", "--allow-empty", "-m", "change")
 	old := Git(t, work, "rev-parse", "HEAD")
 	Git(t, work, "switch", "--quiet", "main")
 	Git(t, work, "commit", "--quiet", "--allow-empty", "-m", "the base moves")
 	base := Git(t, work, "rev-parse", "HEAD")
-	Git(t, work, "switch", "--quiet", "jidoka/j_1")
+	Git(t, work, "switch", "--quiet", "tsune/j_1")
 	Git(t, work, "merge", "--quiet", "--no-edit", "main")
 	merged := Git(t, work, "rev-parse", "HEAD")
-	Git(t, work, "push", "--quiet", remote, "main", "jidoka/j_1")
+	Git(t, work, "push", "--quiet", remote, "main", "tsune/j_1")
 	h.SetRemote(remote)
-	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	number := h.AddPull("tsune/j_1", forge.PROpen, false)
 	ctx, repo := t.Context(), h.Repo()
 
 	if parents, err := h.Forge().Parents(ctx, repo, merged); err != nil || !slices.Equal(parents, []string{old, base}) {
@@ -401,7 +401,7 @@ func blobsAndFile(t *testing.T, h Host) {
 		Git(t, work, "push", "--quiet", remote, "main")
 		return Git(t, work, "rev-parse", "HEAD")
 	}
-	const setup, setupBefore = ".jidoka/setup.yaml", "run: npm ci\n"
+	const setup, setupBefore = ".tsune/setup.yaml", "run: npm ci\n"
 	setupAfter := "run: |\n  echo \"warm\" \\\n    && npm ci\n"
 	old := commit(map[string]string{setup: setupBefore, "go.sum": "v1\n", "tools/x": "x\n"})
 	tip := commit(map[string]string{setup: setupAfter, "package-lock.json": "{}"})
@@ -446,9 +446,9 @@ func blobsAndFile(t *testing.T, h Host) {
 }
 
 func reviewComments(t *testing.T, h Host) {
-	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	number := h.AddPull("tsune/j_1", forge.PROpen, false)
 	at := func(minute int) time.Time { return time.Date(2026, 11, 20, 10, minute, 0, 0, time.UTC) }
-	alice, jidoka, carol := forge.Account{Login: "alice"}, forge.Account{Login: bot, Bot: true}, forge.Account{Login: "carol"}
+	alice, tsune, carol := forge.Account{Login: "alice"}, forge.Account{Login: bot, Bot: true}, forge.Account{Login: "carol"}
 	h.Discuss(number, []Review{
 		{Login: "alice", State: forge.ReviewChangesRequested, Body: "Wrap the error.", At: at(3), Lines: []forge.ReviewComment{{Path: "main.go", Line: 12, Body: "Use errors.Is here.", At: at(1)}}},
 		{Login: "alice", State: forge.ReviewCommented, At: at(5)},
@@ -456,7 +456,7 @@ func reviewComments(t *testing.T, h Host) {
 		{Login: "carol", State: forge.ReviewApproved, Body: "Ship it.", At: at(7), Lines: []forge.ReviewComment{{Path: "go.mod", Body: "Nice.", At: at(7)}}},
 		{Login: "carol", State: forge.ReviewCommented, Body: "One question.", At: at(8)},
 	}, []forge.ReviewComment{
-		{Account: jidoka, Body: "Merge gate: low risk.", At: at(2)},
+		{Account: tsune, Body: "Merge gate: low risk.", At: at(2)},
 		{Body: "From an account that is gone.", At: at(4)},
 		{Account: carol, Body: "Please keep the old flag.", At: at(6)},
 	})
@@ -467,7 +467,7 @@ func reviewComments(t *testing.T, h Host) {
 	const review, diff, conversation = forge.CommentReview, forge.CommentDiff, forge.CommentConversation
 	want := []forge.ReviewComment{
 		{Account: alice, Kind: diff, Review: forge.ReviewChangesRequested, Body: "Use errors.Is here.", Path: "main.go", Line: 12, At: at(1), PostedAt: at(3)},
-		{Account: jidoka, Kind: conversation, Body: "Merge gate: low risk.", At: at(2), PostedAt: at(2)},
+		{Account: tsune, Kind: conversation, Body: "Merge gate: low risk.", At: at(2), PostedAt: at(2)},
 		{Account: alice, Kind: review, Review: forge.ReviewChangesRequested, Body: "Wrap the error.", At: at(3), PostedAt: at(3)},
 		{Kind: conversation, Body: "From an account that is gone.", At: at(4), PostedAt: at(4)},
 		{Account: carol, Kind: conversation, Body: "Please keep the old flag.", At: at(6), PostedAt: at(6)},
@@ -499,7 +499,7 @@ func reviewComments(t *testing.T, h Host) {
 }
 
 func pullCommits(t *testing.T, h Host) {
-	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	number := h.AddPull("tsune/j_1", forge.PROpen, false)
 	at := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
 	want := []forge.Commit{
 		{SHA: "aaa", Login: bot, Bot: true, At: at, Message: "Add the feature"},
@@ -633,7 +633,7 @@ func credit(t *testing.T, h Host) {
 
 func assign(t *testing.T, h Host) {
 	ctx, repo, step := t.Context(), h.Repo(), h.Step()
-	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	number := h.AddPull("tsune/j_1", forge.PROpen, false)
 	for _, login := range []string{"ana", "ben"} {
 		if err := step.Assign(ctx, repo, number, login); err != nil {
 			t.Fatal(err)
@@ -650,8 +650,8 @@ func assign(t *testing.T, h Host) {
 
 func commentsAndLabels(t *testing.T, h Host) {
 	ctx, repo, f, step := t.Context(), h.Repo(), h.Forge(), h.Step()
-	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
-	gate := forge.Label{Name: "jidoka: merge gate", Color: "0e8a16", Description: "Jidoka's merge gate"}
+	number := h.AddPull("tsune/j_1", forge.PROpen, false)
+	gate := forge.Label{Name: "tsune: merge gate", Color: "0e8a16", Description: "Tsune's merge gate"}
 	for range 2 {
 		if err := step.EnsureLabel(ctx, repo, gate); err != nil {
 			t.Fatal(err)
@@ -686,7 +686,7 @@ func commentsAndLabels(t *testing.T, h Host) {
 }
 
 func prURL(t *testing.T, h Host) {
-	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	number := h.AddPull("tsune/j_1", forge.PROpen, false)
 	found, err := h.Forge().PullRequest(t.Context(), h.Repo(), number)
 	if err != nil || found.URL == "" || h.Forge().PRURL(h.Repo(), number) != found.URL || h.Step().PRURL(h.Repo(), number) != found.URL {
 		t.Fatalf("PRURL = %q and a step's %q, want the forge's link %q (%v)", h.Forge().PRURL(h.Repo(), number), h.Step().PRURL(h.Repo(), number), found.URL, err)
@@ -694,7 +694,7 @@ func prURL(t *testing.T, h Host) {
 }
 
 func stepEdits(t *testing.T, h Host) {
-	number := h.AddPull("jidoka/j_1", forge.PROpen, false)
+	number := h.AddPull("tsune/j_1", forge.PROpen, false)
 	for _, edit := range []struct{ change, want forge.PRChange }{
 		{forge.PRChange{Title: "New title", Body: "New body"}, forge.PRChange{Base: "main", Title: "New title", Body: "New body"}},
 		{forge.PRChange{Base: "release", Title: "Newer title", Body: "Newer body"}, forge.PRChange{Base: "release", Title: "Newer title", Body: "Newer body"}},

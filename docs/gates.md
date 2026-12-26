@@ -14,7 +14,7 @@ job goes on. The job holds no runner slot while it waits.
    ```
 
 2. If the gate needs a timeout or details, use the full form.
-   `details` names a file in `$JIDOKA_DIR` that an earlier step writes, such as a test report.
+   `details` names a file in `$TSUNE_DIR` that an earlier step writes, such as a test report.
 
    ```yaml
    - name: approve-production
@@ -54,9 +54,9 @@ To answer, you need the `run` scope: an `admin` or `member` user, or a `full` or
 
 | Field | Value |
 | --- | --- |
-| `message` | Required. A string that is not empty, valid UTF-8, with no NUL bytes and at most `1024` bytes. Jidoka trims it |
+| `message` | Required. A string that is not empty, valid UTF-8, with no NUL bytes and at most `1024` bytes. Tsune trims it |
 | `timeout` | Optional. A Go duration of `1s` or more, such as `24h` or `72h`. Without it, a job from the web app, the Run API, GitHub Issues or Linear waits until a person approves, denies or cancels it |
-| `details` | Optional. One file name in `$JIDOKA_DIR` that matches `^[A-Za-z0-9][A-Za-z0-9_.-]*$`, with no `/`, no `..` and no symlink |
+| `details` | Optional. One file name in `$TSUNE_DIR` that matches `^[A-Za-z0-9][A-Za-z0-9_.-]*$`, with no `/`, no `..` and no symlink |
 | `send_back_to` | Optional. The step that a job goes back to when a person sends it back. Without it, that is the last `agent:` step before the gate |
 
 - The step in `send_back_to` must be a `run` or `agent` step after `checkout` and before the gate. It
@@ -66,7 +66,7 @@ To answer, you need the `run` scope: an `admin` or `member` user, or a `full` or
 - If a gate has no `send_back_to` and no such `agent:` step before it, it takes only an approval or
   a denial.
 - `gate` cannot go with `run`, `agent` or `trigger` in one step.
-- Jidoka reads the `details` file as a regular file of up to `64 KiB`. If no step wrote it,
+- Tsune reads the `details` file as a regular file of up to `64 KiB`. If no step wrote it,
   `details` is empty. If it is not a regular file, or it is over `64 KiB`, the run fails.
 - A gate cannot be the first or the last step of a pipeline.
 - If the pipeline has a `checkout` step, every gate must come after it.
@@ -79,7 +79,7 @@ To answer, you need the `run` scope: an `admin` or `member` user, or a `full` or
   [control files](step-reference.md#control-files). The runner frees its slot, and the job is
   `waiting`.
 - **Show the details.** The job page shows the `details` file as plain text, never as HTML.
-- **Tell people.** The waiting count on the Dashboard goes up. If `notify.webhook` is set, Jidoka
+- **Tell people.** The waiting count on the Dashboard goes up. If `notify.webhook` is set, Tsune
   posts an alert with the fixed `gate.message` and the URL of the job, never `details`. A job from
   [GitHub Issues](github-issues.md) or [Linear](linear.md) also comments on its issue.
 - **Approve.** The job is `working` again, and a run resumes at the step after the gate. Any online
@@ -96,14 +96,14 @@ any number of times. Each time starts its [budget](budgets.md) from zero, as a r
 
 ## Limits
 
-- If the checkpoint is over `4 MiB`, or its git snapshot fails, the run fails at once. Jidoka does
+- If the checkpoint is over `4 MiB`, or its git snapshot fails, the run fails at once. Tsune does
   not pause a job that it cannot resume. A run also fails when its runner reports a pause with
-  no checkpoint, or at a step that is not a gate. Jidoka does not retry such a run.
-- Jidoka uses the pipeline as it is when you answer. If the gate is no longer in it, you can only
+  no checkpoint, or at a step that is not a gate. Tsune does not retry such a run.
+- Tsune uses the pipeline as it is when you answer. If the gate is no longer in it, you can only
   deny the gate or cancel the job.
 - If a commit or a change not committed adds what looks like a secret, the run fails at the gate.
-  Its error says where the secret is. Jidoka does not look inside binary files. In the control
+  Its error says where the secret is. Tsune does not look inside binary files. In the control
   files, it replaces each secret with `***`.
-- Of the files in `$JIDOKA_DIR`, a checkpoint keeps only the
+- Of the files in `$TSUNE_DIR`, a checkpoint keeps only the
   [control files](step-reference.md#control-files), the `details` file and the files that triggers
   read. If the step in `send_back_to` reads another file, name that file in `details`.

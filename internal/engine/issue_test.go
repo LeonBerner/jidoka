@@ -3,7 +3,7 @@ package engine_test
 import (
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func TestARunCarriesTheIssueItsJobWorksOn(t *testing.T) {

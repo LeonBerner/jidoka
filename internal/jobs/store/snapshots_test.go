@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func openStoreWithFactory(t *testing.T) (*Store, *factory.Store) {

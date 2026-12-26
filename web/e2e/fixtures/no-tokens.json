@@ -2,7 +2,7 @@
   "description": "The factory, signed in with GitHub, after every token was revoked: Tokens has nothing active and one revoked token folded away.",
   "extends": "factory",
   "responses": {
-    "GET /api/jidoka.v1.TokenService/ListTokens": {
+    "GET /api/tsune.v1.TokenService/ListTokens": {
       "body": {
         "tokens": [
           {

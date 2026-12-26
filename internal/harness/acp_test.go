@@ -15,13 +15,13 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const (
-	fakeACP    = "JIDOKA_FAKE_ACP"
-	fakeACPLog = "JIDOKA_FAKE_ACP_LOG"
+	fakeACP    = "TSUNE_FAKE_ACP"
+	fakeACPLog = "TSUNE_FAKE_ACP_LOG"
 )
 
 func TestMain(m *testing.M) {
@@ -375,7 +375,7 @@ func TestAgentFailsOnAModelItCannotSet(t *testing.T) {
 
 func TestAgentFailsATurnThatStopsShort(t *testing.T) {
 	result, err := acpRun(t, Agent{Agent: contract.Agent{Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}}}, "max_tokens")
-	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `it asked for "fs/read_text_file", which Jidoka does not offer`) {
+	if result.code != 1 || err == nil || !strings.Contains(err.Error(), `it asked for "fs/read_text_file", which Tsune does not offer`) {
 		t.Fatalf("code = %d, err = %v", result.code, err)
 	}
 	if !strings.HasSuffix(result.stdout, "\nStopped (max_tokens) after 0s, $0.01\n") {
@@ -473,7 +473,7 @@ func TestAFailedTurnNamesWhatTheAgentAskedFor(t *testing.T) {
 	if result.code != 1 || result.got.Refused != -32601 || err == nil {
 		t.Fatalf("code = %d, refused with %d, err = %v", result.code, result.got.Refused, err)
 	}
-	if want := program + `: send the task: could not read the repository; it asked for "fs/read_text_file", which Jidoka does not offer`; !strings.HasSuffix(err.Error(), want) {
+	if want := program + `: send the task: could not read the repository; it asked for "fs/read_text_file", which Tsune does not offer`; !strings.HasSuffix(err.Error(), want) {
 		t.Errorf("err = %v, want it to end %q", err, want)
 	}
 }

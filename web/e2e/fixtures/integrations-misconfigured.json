@@ -2,7 +2,7 @@
   "description": "The working install with its integrations set up wrong: the GitHub App cannot be reached, the Forgejo token is refused, a branch has no protection and the login is an admin there, one repository cannot be read, and Linear is on with no project or team mapped.",
   "extends": "factory",
   "responses": {
-    "GET /api/jidoka.v1.SetupService/GetSetup": {
+    "GET /api/tsune.v1.SetupService/GetSetup": {
       "body": {
         "setup": {
           "ready": false,
@@ -11,15 +11,15 @@
               "name": "GitHub",
               "ok": false,
               "required": true,
-              "detail": "Jidoka cannot reach the GitHub App: the private key was rejected: 401 A JSON web token could not be decoded",
+              "detail": "Tsune cannot reach the GitHub App: the private key was rejected: 401 A JSON web token could not be decoded",
               "fix": "Check github.app.id and the private key file in config.yaml."
             },
             {
               "name": "git.acme.dev",
               "ok": false,
               "required": true,
-              "detail": "Jidoka cannot sign in to git.acme.dev: 401 Unauthorized",
-              "fix": "Check that FORGEJO_TOKEN holds an access token of acme-jidoka, and the forge's api_url and handle in config.yaml (forges, token_env).",
+              "detail": "Tsune cannot sign in to git.acme.dev: 401 Unauthorized",
+              "fix": "Check that FORGEJO_TOKEN holds an access token of acme-tsune, and the forge's api_url and handle in config.yaml (forges, token_env).",
               "link": "https://github.com/LeonBerner/tsune/blob/main/docs/forgejo.md"
             },
             {
@@ -44,7 +44,7 @@
               "name": "Linear",
               "ok": true,
               "required": false,
-              "detail": "On. Issues assigned to the Jidoka app start jobs."
+              "detail": "On. Issues assigned to the Tsune app start jobs."
             },
             {
               "name": "GitHub Issues",
@@ -85,16 +85,16 @@
         }
       }
     },
-    "GET /api/jidoka.v1.SetupService/GetGitHubSettings": {
+    "GET /api/tsune.v1.SetupService/GetGitHubSettings": {
       "body": {
-        "handle": "acme-jidoka",
+        "handle": "acme-tsune",
         "app": {
           "id": "918273",
           "error": "the private key was rejected: 401 A JSON web token could not be decoded"
         },
         "issues": {
           "enabled": true,
-          "label": "jidoka",
+          "label": "tsune",
           "inProgressLabel": "in-progress",
           "allowedApps": [
             "41898282"
@@ -131,7 +131,7 @@
             "protected": false,
             "admin": false,
             "warnings": [],
-            "problem": "Jidoka could not read this repository from GitHub: 404 Not Found"
+            "problem": "Tsune could not read this repository from GitHub: 404 Not Found"
           },
           {
             "repository": "git.acme.dev/ops/deploy",
@@ -145,7 +145,7 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.SetupService/GetLinearSettings": {
+    "GET /api/tsune.v1.SetupService/GetLinearSettings": {
       "body": {
         "enabled": true,
         "appUserId": "5b0f3c6e-2d8a-4e71-9c14-7a3e5d9b1f02",

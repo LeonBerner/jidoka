@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 type Step struct {

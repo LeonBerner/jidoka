@@ -11,8 +11,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 )
 
 func git(t *testing.T, directory string, args ...string) (string, error) {
@@ -27,7 +27,7 @@ func git(t *testing.T, directory string, args ...string) (string, error) {
 
 func link(t *testing.T, p *planetest.Plane, member *planetest.Person, login string) {
 	t.Helper()
-	planetest.Must(t, p.Operator.Team.LinkForgeAccount, &jidokav1.LinkForgeAccountRequest{MemberId: member.User.ID, Host: forgejoHost, Login: login})
+	planetest.Must(t, p.Operator.Team.LinkForgeAccount, &tsunev1.LinkForgeAccountRequest{MemberId: member.User.ID, Host: forgejoHost, Login: login})
 }
 
 func TestHalfAnAnswerOfForgejoIsAnError(t *testing.T) {
@@ -78,7 +78,7 @@ func TestAForgeTokenReadsForgejoThroughTheControlPlane(t *testing.T) {
 	forgejo.Update(func() { app.Remote, app.Private = remote, true })
 	token := newForgeToken(t, p, boss, "forgejo.test/owner/app", "forgejo.test/owner/other")
 	at := func(path string) string {
-		return strings.Replace(p.URL, "http://", "http://jidoka:"+token+"@", 1) + "/forge/forgejo.test/" + path
+		return strings.Replace(p.URL, "http://", "http://tsune:"+token+"@", 1) + "/forge/forgejo.test/" + path
 	}
 	clone := func(path string) (string, string, error) {
 		into := filepath.Join(t.TempDir(), "clone")

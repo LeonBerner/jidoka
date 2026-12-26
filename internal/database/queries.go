@@ -1,8 +1,8 @@
 package database
 
 import (
-	"github.com/LeonBerner/jidoka/internal/database/internal/postgresdb"
-	"github.com/LeonBerner/jidoka/internal/database/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/database/internal/postgresdb"
+	"github.com/LeonBerner/tsune/internal/database/internal/sqlitedb"
 )
 
 type (

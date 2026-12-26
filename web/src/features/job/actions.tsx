@@ -4,7 +4,7 @@ import { createConnectQueryKey } from "@connectrpc/connect-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
-import { JobService } from "@/gen/jidoka/v1/jobs_pb";
+import { JobService } from "@/gen/tsune/v1/jobs_pb";
 import { keyOf, useAction, useWrite } from "@/api/query";
 import { newJobHref } from "@/routes";
 import { useConfirmButton } from "@/components/use-confirm-button";

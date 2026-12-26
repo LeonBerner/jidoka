@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const outboxSource = `package engine
@@ -53,7 +53,7 @@ func verifyRepo(t *testing.T, base, change func(repo string)) (string, string) {
 	}
 	run(t, repo, "add", "--all")
 	run(t, repo, "commit", "--quiet", "--allow-empty", "-m", "Check")
-	run(t, repo, "checkout", "--quiet", "-b", "jidoka/j_1")
+	run(t, repo, "checkout", "--quiet", "-b", "tsune/j_1")
 	if change != nil {
 		change(repo)
 	}
@@ -249,7 +249,7 @@ func TestVerifyCoversAMethodByItsType(t *testing.T) {
 
 func TestVerifyWithNoChecksWritesAnEmptyVerification(t *testing.T) {
 	repo, _ := verifyRepo(t, func(repo string) {
-		if err := os.RemoveAll(filepath.Join(repo, ".jidoka")); err != nil {
+		if err := os.RemoveAll(filepath.Join(repo, ".tsune")); err != nil {
 			t.Fatal(err)
 		}
 	}, func(repo string) {

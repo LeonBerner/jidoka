@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 const (
@@ -64,7 +64,7 @@ func TestARunThatAddsASecretSavesNoCheckpoint(t *testing.T) {
 func TestACheckpointMasksTheSecretsInItsControlFiles(t *testing.T) {
 	result := runWithSecret(t, stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: checkoutScript(initBareRemote(t))},
-		runnerv1.Step{Name: "plan", Run: `echo "use $MY_API_KEY and ` + leakedToken + `" | tee "$JIDOKA_DIR/plan.md" > "$JIDOKA_DIR/assumptions.md"`},
+		runnerv1.Step{Name: "plan", Run: `echo "use $MY_API_KEY and ` + leakedToken + `" | tee "$TSUNE_DIR/plan.md" > "$TSUNE_DIR/assumptions.md"`},
 		runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Approve?", Details: "plan.md"}},
 		runnerv1.Step{Name: "after", Run: "true"},
 	))
@@ -81,7 +81,7 @@ func TestACheckpointMasksTheSecretsInItsControlFiles(t *testing.T) {
 func TestAPersonCanStillAllowAPushThatWasHeldForASecret(t *testing.T) {
 	bare := initBareRemote(t)
 	const commit = `echo ` + leakedToken + ` > fixture.txt; git add fixture.txt; git commit -qm fixture`
-	const hold = `echo '{"findings":["adds what looks like a GitHub token at fixture.txt:1"]}' > "$JIDOKA_DIR/push-held.json"; exit 1`
+	const hold = `echo '{"findings":["adds what looks like a GitHub token at fixture.txt:1"]}' > "$TSUNE_DIR/push-held.json"; exit 1`
 	held := func(implement string) runnerv1.Completion {
 		return runWithSecret(t, stepsRequest(
 			runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},

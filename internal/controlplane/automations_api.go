@@ -9,14 +9,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/sources"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/sources"
 )
 
 type automationAPI struct {
@@ -32,15 +32,15 @@ type automationAPI struct {
 	auditLog     *apicall.AuditLog
 }
 
-func (a automationAPI) ListAutomations(ctx context.Context, _ *connect.Request[jidokav1.ListAutomationsRequest]) (*connect.Response[jidokav1.ListAutomationsResponse], error) {
+func (a automationAPI) ListAutomations(ctx context.Context, _ *connect.Request[tsunev1.ListAutomationsRequest]) (*connect.Response[tsunev1.ListAutomationsResponse], error) {
 	automations, err := a.automationMessages(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return connect.NewResponse(&jidokav1.ListAutomationsResponse{Automations: automations}), nil
+	return connect.NewResponse(&tsunev1.ListAutomationsResponse{Automations: automations}), nil
 }
 
-func (a automationAPI) CreateAutomation(ctx context.Context, request *connect.Request[jidokav1.CreateAutomationRequest]) (*connect.Response[jidokav1.CreateAutomationResponse], error) {
+func (a automationAPI) CreateAutomation(ctx context.Context, request *connect.Request[tsunev1.CreateAutomationRequest]) (*connect.Response[tsunev1.CreateAutomationResponse], error) {
 	msg := request.Msg
 	automation, err := a.checkedAutomation(ctx, msg.Name, msg.Spec)
 	if err != nil {
@@ -64,7 +64,7 @@ func (a automationAPI) CreateAutomation(ctx context.Context, request *connect.Re
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return connect.NewResponse(&jidokav1.CreateAutomationResponse{Automation: saved}), nil
+	return connect.NewResponse(&tsunev1.CreateAutomationResponse{Automation: saved}), nil
 }
 
 func (a automationAPI) maySaveAutomation(ctx context.Context, automation *factory.Automation) error {
@@ -90,7 +90,7 @@ func (a automationAPI) checkAutomation(ctx context.Context, name, action string)
 	return a.callers.CheckExisting(ctx, access.Request{ActsFor: actsFor, Repo: automation.Repo, Reads: true, Action: action, Target: name})
 }
 
-func (a automationAPI) UpdateAutomation(ctx context.Context, request *connect.Request[jidokav1.UpdateAutomationRequest]) (*connect.Response[jidokav1.UpdateAutomationResponse], error) {
+func (a automationAPI) UpdateAutomation(ctx context.Context, request *connect.Request[tsunev1.UpdateAutomationRequest]) (*connect.Response[tsunev1.UpdateAutomationResponse], error) {
 	msg := request.Msg
 	if err := a.checkAutomation(ctx, msg.Name, "change an automation"); err != nil {
 		return nil, automationError(err, msg.Name)
@@ -114,10 +114,10 @@ func (a automationAPI) UpdateAutomation(ctx context.Context, request *connect.Re
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return connect.NewResponse(&jidokav1.UpdateAutomationResponse{Automation: saved}), nil
+	return connect.NewResponse(&tsunev1.UpdateAutomationResponse{Automation: saved}), nil
 }
 
-func (a automationAPI) DeleteAutomation(ctx context.Context, request *connect.Request[jidokav1.DeleteAutomationRequest]) (*connect.Response[jidokav1.DeleteAutomationResponse], error) {
+func (a automationAPI) DeleteAutomation(ctx context.Context, request *connect.Request[tsunev1.DeleteAutomationRequest]) (*connect.Response[tsunev1.DeleteAutomationResponse], error) {
 	name := request.Msg.GetName()
 	if _, err := a.automationMessage(ctx, name); err != nil {
 		return nil, automationError(err, name)
@@ -133,10 +133,10 @@ func (a automationAPI) DeleteAutomation(ctx context.Context, request *connect.Re
 		return nil, automationError(factory.ErrNotFound, name)
 	}
 	a.auditLog.Succeeded(ctx, request, "automation.deleted", name)
-	return connect.NewResponse(&jidokav1.DeleteAutomationResponse{}), nil
+	return connect.NewResponse(&tsunev1.DeleteAutomationResponse{}), nil
 }
 
-func (a automationAPI) RunAutomation(ctx context.Context, request *connect.Request[jidokav1.RunAutomationRequest]) (*connect.Response[jidokav1.RunAutomationResponse], error) {
+func (a automationAPI) RunAutomation(ctx context.Context, request *connect.Request[tsunev1.RunAutomationRequest]) (*connect.Response[tsunev1.RunAutomationResponse], error) {
 	msg := request.Msg
 	if err := a.checkAutomation(ctx, msg.Name, "run an automation"); err != nil {
 		return nil, automationError(err, msg.Name)
@@ -160,7 +160,7 @@ func (a automationAPI) RunAutomation(ctx context.Context, request *connect.Reque
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return connect.NewResponse(&jidokav1.RunAutomationResponse{Job: job, Created: created}), nil
+	return connect.NewResponse(&tsunev1.RunAutomationResponse{Job: job, Created: created}), nil
 }
 
 func automationError(err error, name string) error {
@@ -170,7 +170,7 @@ func automationError(err error, name string) error {
 	return apicall.Error(err)
 }
 
-func (a automationAPI) checkedAutomation(ctx context.Context, name string, spec *jidokav1.AutomationSpec) (factory.Automation, error) {
+func (a automationAPI) checkedAutomation(ctx context.Context, name string, spec *tsunev1.AutomationSpec) (factory.Automation, error) {
 	automation, err := automationFromAPI(name, spec).Check()
 	if err != nil {
 		return factory.Automation{}, apicall.Invalid("%w", err)
@@ -190,7 +190,7 @@ func (a automationAPI) checkedAutomation(ctx context.Context, name string, spec 
 	return automation, nil
 }
 
-func automationFromAPI(name string, spec *jidokav1.AutomationSpec) factory.Automation {
+func automationFromAPI(name string, spec *tsunev1.AutomationSpec) factory.Automation {
 	return factory.Automation{
 		Name:         name,
 		Repo:         spec.GetRepository(),
@@ -207,8 +207,8 @@ func automationFromAPI(name string, spec *jidokav1.AutomationSpec) factory.Autom
 	}
 }
 
-func automationToAPI(automation factory.Automation) *jidokav1.AutomationSpec {
-	return &jidokav1.AutomationSpec{
+func automationToAPI(automation factory.Automation) *tsunev1.AutomationSpec {
+	return &tsunev1.AutomationSpec{
 		Repository:  automation.Repo,
 		BaseBranch:  automation.BaseBranch,
 		Pipeline:    automation.Pipeline,
@@ -223,7 +223,7 @@ func automationToAPI(automation factory.Automation) *jidokav1.AutomationSpec {
 	}
 }
 
-func runOverrides(msg *jidokav1.RunAutomationRequest) sources.RunOverrides {
+func runOverrides(msg *tsunev1.RunAutomationRequest) sources.RunOverrides {
 	overrides := sources.RunOverrides{
 		Prompt:     msg.Prompt,
 		Repo:       msg.Repository,
@@ -240,7 +240,7 @@ func runOverrides(msg *jidokav1.RunAutomationRequest) sources.RunOverrides {
 	return overrides
 }
 
-func (a automationAPI) automationMessages(ctx context.Context) ([]*jidokav1.Automation, error) {
+func (a automationAPI) automationMessages(ctx context.Context) ([]*tsunev1.Automation, error) {
 	statuses, err := a.schedule.Status(ctx)
 	if err != nil {
 		return nil, err
@@ -271,12 +271,12 @@ func (a automationAPI) automationMessages(ctx context.Context) ([]*jidokav1.Auto
 	}
 	members := memberNames(users)
 	loaded := a.current.Settings().Factory
-	automations := make([]*jidokav1.Automation, 0, len(statuses))
+	automations := make([]*tsunev1.Automation, 0, len(statuses))
 	for _, status := range statuses {
 		if !readable.Has(status.Repo) {
 			continue
 		}
-		automation := &jidokav1.Automation{
+		automation := &tsunev1.Automation{
 			Name:      status.Name,
 			Spec:      automationToAPI(status.Automation),
 			NextDue:   timestampPointer(status.NextDue),
@@ -287,14 +287,14 @@ func (a automationAPI) automationMessages(ctx context.Context) ([]*jidokav1.Auto
 		// The automation may be one that moved here from a repository they may not read.
 		if last := status.LastJob; last != nil && readable.Has(last.Job.Repo) {
 			job := a.views.jobMessage(last.Job, jobStateOf(last.Job.State, running[last.ID]), effectiveRunsOnFrom(loaded, last.Job), members)
-			automation.LastJob = &jidokav1.LastJob{Job: job, Outcome: last.Outcome}
+			automation.LastJob = &tsunev1.LastJob{Job: job, Outcome: last.Outcome}
 		}
 		automations = append(automations, automation)
 	}
 	return automations, nil
 }
 
-func (a automationAPI) automationMessage(ctx context.Context, name string) (*jidokav1.Automation, error) {
+func (a automationAPI) automationMessage(ctx context.Context, name string) (*tsunev1.Automation, error) {
 	automations, err := a.automationMessages(ctx)
 	if err != nil {
 		return nil, err

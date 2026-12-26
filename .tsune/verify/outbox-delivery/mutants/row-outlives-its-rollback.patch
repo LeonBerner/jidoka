@@ -1,0 +1,15 @@
+Breaks: record writes the outbox row in a transaction of its own before the event's, so an event that rolls back leaves its row behind.
+Expect: Invariant RowIffCommitted is violated
+
+diff --git a/.tsune/verify/outbox-delivery/OutboxDelivery.tla b/.tsune/verify/outbox-delivery/OutboxDelivery.tla
+--- a/.tsune/verify/outbox-delivery/OutboxDelivery.tla
++++ b/.tsune/verify/outbox-delivery/OutboxDelivery.tla
+@@ -109,7 +109,7 @@ Commit(r) ==
+ RollBack(r) ==
+     /\ row[r] = "unwritten"
+     /\ \A e \in Earlier(r) : row[e] # "unwritten"
+-    /\ row' = [row EXCEPT ![r] = "rolledback"]
++    /\ row' = [row EXCEPT ![r] = "pending"]
+     /\ UNCHANGED <<committed, due, claimer, sent, phase, held, holdLeft, elapsed, stands, crashes>>
+
+ (***************************************************************************)

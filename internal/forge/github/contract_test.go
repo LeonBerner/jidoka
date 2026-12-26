@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
 )
 
 func TestContract(t *testing.T) {
 	forgetest.Contract(t, func(t *testing.T) forgetest.Host {
-		return &host{github: fakegh.Install(t, "jidoka")}
+		return &host{github: fakegh.Install(t, "tsune")}
 	})
 }
 

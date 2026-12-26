@@ -3,7 +3,7 @@ import { LoaderCircle, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { JobService, type HeldPush, type Job } from "@/gen/jidoka/v1/jobs_pb";
+import { JobService, type HeldPush, type Job } from "@/gen/tsune/v1/jobs_pb";
 import { cn } from "@/components/class-names";
 import { errorText, useWrite } from "@/api/query";
 import { sentence } from "@/shared/sentence";

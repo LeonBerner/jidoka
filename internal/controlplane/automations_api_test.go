@@ -4,13 +4,13 @@ import (
 	"testing"
 	"time"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
-func automationNamed(t *testing.T, p *planetest.Plane, name string) *jidokav1.Automation {
+func automationNamed(t *testing.T, p *planetest.Plane, name string) *tsunev1.Automation {
 	t.Helper()
 	for _, automation := range automationsOf(t, p) {
 		if automation.Name == name {
@@ -21,7 +21,7 @@ func automationNamed(t *testing.T, p *planetest.Plane, name string) *jidokav1.Au
 	return nil
 }
 
-func startsAJobOnce(t *testing.T, p *planetest.Plane, name string, isDue func()) *jidokav1.Job {
+func startsAJobOnce(t *testing.T, p *planetest.Plane, name string, isDue func()) *tsunev1.Job {
 	t.Helper()
 	before := automationNamed(t, p, name).LastJob.GetJob().GetId()
 	isDue()
@@ -42,7 +42,7 @@ func TestASavedAutomationPausesWhileItsCreatorCannotStartJobs(t *testing.T) {
 	p.GitHub.SetPermission(2, "write")
 	spec := onDefault("Review the open pull requests.")
 	spec.Schedule, spec.Timezone = "0 9 * * *", "UTC"
-	planetest.Must(t, p.TokenOf(t, dev, identity.ScopeRun).Automations.CreateAutomation, &jidokav1.CreateAutomationRequest{Name: "nightly", Spec: spec})
+	planetest.Must(t, p.TokenOf(t, dev, identity.ScopeRun).Automations.CreateAutomation, &tsunev1.CreateAutomationRequest{Name: "nightly", Spec: spec})
 	if _, err := createAutomation(t, p, "sweep", spec); err != nil {
 		t.Fatal(err)
 	}
@@ -71,18 +71,18 @@ func TestASavedAutomationPausesWhileItsCreatorCannotStartJobs(t *testing.T) {
 			}
 		}
 	}
-	update := func(request *jidokav1.UpdateMemberRequest) {
+	update := func(request *tsunev1.UpdateMemberRequest) {
 		t.Helper()
 		planetest.Must(t, p.Operator.Team.UpdateMember, request)
 	}
 
 	update(turned(dev.User.ID, true))
 	staysOff("a disabled member")
-	update(withRole(dev.User.ID, jidokav1.UserRole_USER_ROLE_VIEWER))
+	update(withRole(dev.User.ID, tsunev1.UserRole_USER_ROLE_VIEWER))
 	update(turned(dev.User.ID, false))
 	staysOff("a viewer")
 
-	started := startsAJobOnce(t, p, "nightly", func() { update(withRole(dev.User.ID, jidokav1.UserRole_USER_ROLE_MEMBER)) })
+	started := startsAJobOnce(t, p, "nightly", func() { update(withRole(dev.User.ID, tsunev1.UserRole_USER_ROLE_MEMBER)) })
 	if automationNamed(t, p, "nightly").Paused {
 		t.Fatal("the automation is still paused once dev may start jobs")
 	}
@@ -91,7 +91,7 @@ func TestASavedAutomationPausesWhileItsCreatorCannotStartJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	update(turned(dev.User.ID, true))
-	ran, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "nightly"})
+	ran, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "nightly"})
 	if err != nil || !ran.Created {
 		t.Fatalf("run by hand: %v, %v", ran, err)
 	}

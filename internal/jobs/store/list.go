@@ -5,9 +5,9 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
 )
 
 const maxListedJobs = record.DefaultJobLimit

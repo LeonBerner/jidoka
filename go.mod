@@ -1,4 +1,4 @@
-module github.com/LeonBerner/jidoka
+module github.com/LeonBerner/tsune
 
 go 1.26.12
 

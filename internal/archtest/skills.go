@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory"
 )
 
 const skillsRoot = "skills"
 
-var jidokaOnly = []string{"JIDOKA_", "factory/"}
+var tsuneOnly = []string{"TSUNE_", "factory/"}
 
 func checkSkills(files map[string][]byte) []string {
 	var problems []string
@@ -37,9 +37,9 @@ func isBinary(content []byte) bool {
 func checkPortable(name, content string) []string {
 	var problems []string
 	for i, line := range strings.Split(content, "\n") {
-		for _, word := range jidokaOnly {
+		for _, word := range tsuneOnly {
 			if strings.Contains(line, word) {
-				problems = append(problems, fmt.Sprintf("%s:%d mentions %s: a skill must work in any harness, so put Jidoka's own rules in the factory overlay", name, i+1, word))
+				problems = append(problems, fmt.Sprintf("%s:%d mentions %s: a skill must work in any harness, so put Tsune's own rules in the factory overlay", name, i+1, word))
 			}
 		}
 	}

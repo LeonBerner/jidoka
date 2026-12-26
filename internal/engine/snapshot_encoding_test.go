@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/factory"
 )
 
 func gatedSources(rules string) map[string]string {

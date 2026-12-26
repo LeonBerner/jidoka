@@ -13,10 +13,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 type teamAPI struct {
@@ -35,10 +35,10 @@ func (a teamAPI) inviteURL(secret string) string {
 	return path
 }
 
-func memberMessage(user identity.User) *jidokav1.Member {
-	return &jidokav1.Member{
+func memberMessage(user identity.User) *tsunev1.Member {
+	return &tsunev1.Member{
 		Id:          user.ID,
-		Role:        userRoles.value(user.Role, jidokav1.UserRole_USER_ROLE_UNSPECIFIED),
+		Role:        userRoles.value(user.Role, tsunev1.UserRole_USER_ROLE_UNSPECIFIED),
 		GithubLogin: user.GitHubLogin(),
 		Email:       user.Email,
 		Name:        user.Name,
@@ -52,10 +52,10 @@ func memberMessage(user identity.User) *jidokav1.Member {
 	}
 }
 
-func accountMessages(accounts []identity.ForgeAccount) []*jidokav1.ForgeAccount {
-	messages := make([]*jidokav1.ForgeAccount, len(accounts))
+func accountMessages(accounts []identity.ForgeAccount) []*tsunev1.ForgeAccount {
+	messages := make([]*tsunev1.ForgeAccount, len(accounts))
 	for i, account := range accounts {
-		messages[i] = &jidokav1.ForgeAccount{Host: account.Host, AccountId: account.ID, Login: account.Login}
+		messages[i] = &tsunev1.ForgeAccount{Host: account.Host, AccountId: account.ID, Login: account.Login}
 	}
 	return messages
 }
@@ -72,10 +72,10 @@ func linkableForge(forges forge.Forges, host string) (forge.Forge, error) {
 	return forges[host], nil
 }
 
-func inviteMessage(invite identity.Invite) *jidokav1.Invite {
-	return &jidokav1.Invite{
+func inviteMessage(invite identity.Invite) *tsunev1.Invite {
+	return &tsunev1.Invite{
 		Id:          invite.ID,
-		Role:        userRoles.value(invite.Role, jidokav1.UserRole_USER_ROLE_UNSPECIFIED),
+		Role:        userRoles.value(invite.Role, tsunev1.UserRole_USER_ROLE_UNSPECIFIED),
 		GithubLogin: invite.GitHubLogin,
 		Email:       invite.Email,
 		CreatedBy:   invite.CreatedBy,
@@ -84,12 +84,12 @@ func inviteMessage(invite identity.Invite) *jidokav1.Invite {
 	}
 }
 
-func (a teamAPI) ListMembers(ctx context.Context, _ *connect.Request[jidokav1.ListMembersRequest]) (*connect.Response[jidokav1.ListMembersResponse], error) {
+func (a teamAPI) ListMembers(ctx context.Context, _ *connect.Request[tsunev1.ListMembersRequest]) (*connect.Response[tsunev1.ListMembersResponse], error) {
 	users, err := a.identity.ListUsers(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	response := &jidokav1.ListMembersResponse{LinkableHosts: linkableHosts(a.current.Settings().Forges)}
+	response := &tsunev1.ListMembersResponse{LinkableHosts: linkableHosts(a.current.Settings().Forges)}
 	for _, user := range users {
 		response.Members = append(response.Members, memberMessage(user))
 	}
@@ -97,7 +97,7 @@ func (a teamAPI) ListMembers(ctx context.Context, _ *connect.Request[jidokav1.Li
 	return reply, nil
 }
 
-func (a teamAPI) UpdateMember(ctx context.Context, request *connect.Request[jidokav1.UpdateMemberRequest]) (*connect.Response[jidokav1.UpdateMemberResponse], error) {
+func (a teamAPI) UpdateMember(ctx context.Context, request *connect.Request[tsunev1.UpdateMemberRequest]) (*connect.Response[tsunev1.UpdateMemberResponse], error) {
 	msg := request.Msg
 	if msg.Role == nil && msg.Disabled == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("specify role or disabled"))
@@ -127,15 +127,15 @@ func (a teamAPI) UpdateMember(ctx context.Context, request *connect.Request[jido
 		}
 		a.auditLog.Succeeded(ctx, request, action, updated.ID)
 	}
-	return connect.NewResponse(&jidokav1.UpdateMemberResponse{Member: memberMessage(updated)}), nil
+	return connect.NewResponse(&tsunev1.UpdateMemberResponse{Member: memberMessage(updated)}), nil
 }
 
-func (a teamAPI) ListInvites(ctx context.Context, _ *connect.Request[jidokav1.ListInvitesRequest]) (*connect.Response[jidokav1.ListInvitesResponse], error) {
+func (a teamAPI) ListInvites(ctx context.Context, _ *connect.Request[tsunev1.ListInvitesRequest]) (*connect.Response[tsunev1.ListInvitesResponse], error) {
 	invites, err := a.identity.ListPendingInvites(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	response := &jidokav1.ListInvitesResponse{}
+	response := &tsunev1.ListInvitesResponse{}
 	for _, invite := range invites {
 		response.Invites = append(response.Invites, inviteMessage(invite))
 	}
@@ -143,7 +143,7 @@ func (a teamAPI) ListInvites(ctx context.Context, _ *connect.Request[jidokav1.Li
 	return reply, nil
 }
 
-func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[jidokav1.CreateInviteRequest]) (*connect.Response[jidokav1.CreateInviteResponse], error) {
+func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[tsunev1.CreateInviteRequest]) (*connect.Response[tsunev1.CreateInviteResponse], error) {
 	msg := request.Msg
 	role, ok := userRoles.name(msg.Role)
 	if !ok {
@@ -175,11 +175,11 @@ func (a teamAPI) CreateInvite(ctx context.Context, request *connect.Request[jido
 		target = invite.Email
 	}
 	a.auditLog.Succeeded(ctx, request, "invite.created", invite.ID, slog.String("role", invite.Role), slog.String("invite_target", target))
-	reply := connect.NewResponse(&jidokav1.CreateInviteResponse{Invite: inviteMessage(invite), InviteUrl: a.inviteURL(secret)})
+	reply := connect.NewResponse(&tsunev1.CreateInviteResponse{Invite: inviteMessage(invite), InviteUrl: a.inviteURL(secret)})
 	return reply, nil
 }
 
-func (a teamAPI) RegenerateInvite(ctx context.Context, request *connect.Request[jidokav1.RegenerateInviteRequest]) (*connect.Response[jidokav1.RegenerateInviteResponse], error) {
+func (a teamAPI) RegenerateInvite(ctx context.Context, request *connect.Request[tsunev1.RegenerateInviteRequest]) (*connect.Response[tsunev1.RegenerateInviteResponse], error) {
 	invite, secret, err := a.identity.RegenerateInvite(ctx, request.Msg.Id)
 	if errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("invite not found"))
@@ -188,11 +188,11 @@ func (a teamAPI) RegenerateInvite(ctx context.Context, request *connect.Request[
 		return nil, apicall.Error(err)
 	}
 	a.auditLog.Succeeded(ctx, request, "invite.regenerated", invite.ID)
-	reply := connect.NewResponse(&jidokav1.RegenerateInviteResponse{Invite: inviteMessage(invite), InviteUrl: a.inviteURL(secret)})
+	reply := connect.NewResponse(&tsunev1.RegenerateInviteResponse{Invite: inviteMessage(invite), InviteUrl: a.inviteURL(secret)})
 	return reply, nil
 }
 
-func (a teamAPI) RevokeInvite(ctx context.Context, request *connect.Request[jidokav1.RevokeInviteRequest]) (*connect.Response[jidokav1.RevokeInviteResponse], error) {
+func (a teamAPI) RevokeInvite(ctx context.Context, request *connect.Request[tsunev1.RevokeInviteRequest]) (*connect.Response[tsunev1.RevokeInviteResponse], error) {
 	id := request.Msg.Id
 	if err := a.identity.RevokeInvite(ctx, id); errors.Is(err, identity.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("invite not found"))
@@ -200,10 +200,10 @@ func (a teamAPI) RevokeInvite(ctx context.Context, request *connect.Request[jido
 		return nil, apicall.Error(err)
 	}
 	a.auditLog.Succeeded(ctx, request, "invite.revoked", id)
-	return connect.NewResponse(&jidokav1.RevokeInviteResponse{}), nil
+	return connect.NewResponse(&tsunev1.RevokeInviteResponse{}), nil
 }
 
-func (a teamAPI) LinkForgeAccount(ctx context.Context, request *connect.Request[jidokav1.LinkForgeAccountRequest]) (*connect.Response[jidokav1.LinkForgeAccountResponse], error) {
+func (a teamAPI) LinkForgeAccount(ctx context.Context, request *connect.Request[tsunev1.LinkForgeAccountRequest]) (*connect.Response[tsunev1.LinkForgeAccountResponse], error) {
 	msg := request.Msg
 	host, err := linkableForge(a.current.Settings().Forges, msg.Host)
 	if err != nil {
@@ -214,7 +214,7 @@ func (a teamAPI) LinkForgeAccount(ctx context.Context, request *connect.Request[
 	found, err := host.Account(ctx, login)
 	switch {
 	case errors.Is(err, forge.ErrNoAccount):
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("%s has no account %q that Jidoka can see", msg.Host, login))
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("%s has no account %q that Tsune can see", msg.Host, login))
 	case forge.IsTransient(err):
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s could not be reached to look up %q, so try again: %w", msg.Host, login, err))
 	case err != nil:
@@ -230,10 +230,10 @@ func (a teamAPI) LinkForgeAccount(ctx context.Context, request *connect.Request[
 		return nil, apicall.Error(err)
 	}
 	a.auditLog.Succeeded(ctx, request, "member.account_linked", linked.ID, slog.String("host", msg.Host), slog.String("account_id", found.ID), slog.String("login", found.Login))
-	return connect.NewResponse(&jidokav1.LinkForgeAccountResponse{Member: memberMessage(linked)}), nil
+	return connect.NewResponse(&tsunev1.LinkForgeAccountResponse{Member: memberMessage(linked)}), nil
 }
 
-func (a teamAPI) UnlinkForgeAccount(ctx context.Context, request *connect.Request[jidokav1.UnlinkForgeAccountRequest]) (*connect.Response[jidokav1.UnlinkForgeAccountResponse], error) {
+func (a teamAPI) UnlinkForgeAccount(ctx context.Context, request *connect.Request[tsunev1.UnlinkForgeAccountRequest]) (*connect.Response[tsunev1.UnlinkForgeAccountResponse], error) {
 	msg := request.Msg
 	unlinked, err := a.identity.UnlinkForgeAccount(ctx, msg.MemberId, msg.Host)
 	switch {
@@ -245,5 +245,5 @@ func (a teamAPI) UnlinkForgeAccount(ctx context.Context, request *connect.Reques
 		return nil, apicall.Error(err)
 	}
 	a.auditLog.Succeeded(ctx, request, "member.account_unlinked", unlinked.ID, slog.String("host", msg.Host))
-	return connect.NewResponse(&jidokav1.UnlinkForgeAccountResponse{Member: memberMessage(unlinked)}), nil
+	return connect.NewResponse(&tsunev1.UnlinkForgeAccountResponse{Member: memberMessage(unlinked)}), nil
 }

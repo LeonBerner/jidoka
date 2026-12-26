@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
-func TestParsePushHeldTakesOnlyWhatJidokaPushWrites(t *testing.T) {
+func TestParsePushHeldTakesOnlyWhatTsunePushWrites(t *testing.T) {
 	many, err := json.Marshal(runnerv1.PushHeld{Findings: slices.Repeat([]string{"x"}, runnerv1.MaxPushFindings+1)})
 	if err != nil {
 		t.Fatal(err)

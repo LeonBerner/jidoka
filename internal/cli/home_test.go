@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const homeCommit = "0123456789abcdef0123456789abcdef01234567"
@@ -43,10 +43,10 @@ func homeControl(t *testing.T, files map[string]string) (control, home string) {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("JIDOKA_REPO", "acme/storefront")
-	t.Setenv("JIDOKA_BRANCH", "jidoka/7")
-	t.Setenv("JIDOKA_BASE_BRANCH", "")
-	for _, name := range []string{"JIDOKA_HARNESS", "JIDOKA_MODEL", "JIDOKA_EFFORT", "JIDOKA_ADVISOR", contract.ReadReposEnv, contract.UnreadableReposEnv} {
+	t.Setenv("TSUNE_REPO", "acme/storefront")
+	t.Setenv("TSUNE_BRANCH", "tsune/7")
+	t.Setenv("TSUNE_BASE_BRANCH", "")
+	for _, name := range []string{"TSUNE_HARNESS", "TSUNE_MODEL", "TSUNE_EFFORT", "TSUNE_ADVISOR", contract.ReadReposEnv, contract.UnreadableReposEnv} {
 		t.Setenv(name, "")
 	}
 	t.Setenv(contract.HomeRepoEnv, "acme/home")
@@ -72,7 +72,7 @@ func TestAgentNamesTheHomeAndItsDocsAtTheTop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "You are working in a clone of acme/storefront on branch jidoka/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\n" +
+	want := "You are working in a clone of acme/storefront on branch tsune/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\n" +
 		"This project's home repository is acme/home: it holds what the team's projects share. Its clone is at " + home + ", at commit " + homeCommit + " of its default branch, for you to read. You cannot change it.\n" +
 		"Read " + filepath.Join(home, "AGENTS.md") + " before you start. Paths there, such as where the other repositories are kept, are for people's machines and not for this run. " +
 		"Where they and this repository's own instructions disagree, follow this repository's: they are closer to the code.\n" +
@@ -175,7 +175,7 @@ func TestAgentWithoutAHomeClone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "You are working in a clone of acme/storefront on branch jidoka/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\n" +
+	want := "You are working in a clone of acme/storefront on branch tsune/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\n" +
 		"Run headless.\n\n" +
 		"Skills you can read. Open a SKILL.md when its description fits the task:\n" +
 		"- core: Read first. (" + filepath.Join(control, "skills", "core", "SKILL.md") + ")\n\n" +

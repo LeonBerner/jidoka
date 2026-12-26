@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { job, JobSort, JobState, me as meMessage, UserRole } from "@/testing/fixtures";
 import { canDecideGates, failedWindowMillis, inboxItems, inboxRequest, viewerHandle } from "./inbox";
 import { create } from "@bufbuild/protobuf";
-import { OverBudgetSchema } from "@/gen/jidoka/v1/jobs_pb";
+import { OverBudgetSchema } from "@/gen/tsune/v1/jobs_pb";
 
 const now = Date.parse("2026-06-01T12:00:00Z");
 const me = meMessage({ user: { githubLogin: "maya" } });

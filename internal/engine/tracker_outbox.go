@@ -6,11 +6,11 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/platform/mask"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/platform/mask"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 const maxReason = 500
@@ -33,13 +33,13 @@ func (e *Engine) sendTracker(ctx context.Context, row record.Delivery) error {
 	case jobs.MilestoneGate:
 		err = target.Comment(ctx, issue, gateComment(row.JobID, message.Text, e.PublicURL), key)
 	case jobs.MilestonePR:
-		err = target.Review(ctx, issue, "Jidoka opened a pull request: "+e.forges().PRURL(message.Repo, message.PR), key)
+		err = target.Review(ctx, issue, "Tsune opened a pull request: "+e.forges().PRURL(message.Repo, message.PR), key)
 	case jobs.MilestoneMerged:
 		err = target.Finish(ctx, issue, key)
 	case jobs.MilestoneClosed:
-		err = target.Comment(ctx, issue, "Jidoka's pull request was closed without merging: "+e.forges().PRURL(message.Repo, message.PR), key)
+		err = target.Comment(ctx, issue, "Tsune's pull request was closed without merging: "+e.forges().PRURL(message.Repo, message.PR), key)
 	case jobs.MilestoneFinished:
-		err = target.Return(ctx, issue, "Jidoka finished without a pull request: "+clip(message.Text, "Every step passed.")+"\n\nReply here to give it more to go on, and it will run again.", key)
+		err = target.Return(ctx, issue, "Tsune finished without a pull request: "+clip(message.Text, "Every step passed.")+"\n\nReply here to give it more to go on, and it will run again.", key)
 	case jobs.MilestoneFailed:
 		err = target.Fail(ctx, issue, clip(message.Text, "The job failed."), key)
 	default:
@@ -79,7 +79,7 @@ func gateComment(jobID, message, publicURL string) string {
 	msg := clip(message, "Approval required.")
 	if base := strings.TrimRight(strings.TrimSpace(publicURL), "/"); base != "" {
 		link := base + "/#/jobs/" + url.PathEscape(jobID)
-		return "Jidoka is waiting for approval: " + msg + "\n\nApprove or deny this job in Jidoka: " + link
+		return "Tsune is waiting for approval: " + msg + "\n\nApprove or deny this job in Tsune: " + link
 	}
-	return "Jidoka is waiting for approval: " + msg + "\n\nApprove or deny job " + jobID + " in Jidoka."
+	return "Tsune is waiting for approval: " + msg + "\n\nApprove or deny job " + jobID + " in Tsune."
 }

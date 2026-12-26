@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/platform/mask"
-	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/platform/mask"
+	"github.com/LeonBerner/tsune/internal/ship"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 	"github.com/spf13/cobra"
 )
 
@@ -30,9 +30,9 @@ func newHoldoutCommand(options *commandOptions) *cobra.Command {
 		Use:   "holdout [--timeout DURATION] -- COMMAND [ARG...]",
 		Short: "Run the tests that the replayed job added on an eval job's work and write holdout.json, inside a step",
 		Long: "Run the held-out tests in an eval job's merge gate run:\n" +
-			"  1. Fetch the pull request that merged the work of the job it replays ($JIDOKA_REPLAY_PR), with the step's own token.\n" +
+			"  1. Fetch the pull request that merged the work of the job it replays ($TSUNE_REPLAY_PR), with the step's own token.\n" +
 			"  2. Copy the test files that its own commits changed over the workspace, and remove the ones they deleted.\n" +
-			"  3. Run COMMAND from the repository's root, without the step's forge token. $JIDOKA_HOLDOUT_FILES holds the files, one to a line.\n" +
+			"  3. Run COMMAND from the repository's root, without the step's forge token. $TSUNE_HOLDOUT_FILES holds the files, one to a line.\n" +
 			"  4. Write " + contract.HoldoutFile + " with the files, the command, its exit code and the end of its output.\n\n" +
 			"A test file is one of these: a Go _test.go file or a file under testdata/, a Python test_*.py or *_test.py, " +
 			"a *.test.* or *.spec.* file, or a JavaScript or TypeScript file under __tests__/. With no merged pull request, " +
@@ -52,12 +52,12 @@ func newHoldoutCommand(options *commandOptions) *cobra.Command {
 			number := 0
 			if raw := os.Getenv(contract.ReplayPREnv); raw != "" {
 				if number, err = strconv.Atoi(raw); err != nil || number < 1 {
-					return fmt.Errorf("JIDOKA_REPLAY_PR is %q, not a pull request number", raw)
+					return fmt.Errorf("TSUNE_REPLAY_PR is %q, not a pull request number", raw)
 				}
 			}
 			var root bytes.Buffer
 			if stderr, err := runGit(cmd.Context(), &root, "rev-parse", "--show-toplevel"); err != nil {
-				return fmt.Errorf("jidoka holdout runs in a repository: %s", strings.TrimSpace(stderr))
+				return fmt.Errorf("tsune holdout runs in a repository: %s", strings.TrimSpace(stderr))
 			}
 			top := strings.TrimSpace(root.String())
 			holdout, err := ship.Holdout(cmd.Context(), ship.HoldoutOptions{
@@ -108,12 +108,12 @@ func holdoutCommand(directory string, args []string, timeout time.Duration, opti
 		switch {
 		case ctx.Err() != nil:
 			code = -1
-			fmt.Fprintf(output, "\njidoka holdout: stopped the command after %s\n", timeout)
+			fmt.Fprintf(output, "\ntsune holdout: stopped the command after %s\n", timeout)
 		case errors.As(err, &exit):
 			code = exit.ExitCode()
 		case err != nil:
 			code = -1
-			fmt.Fprintf(output, "\njidoka holdout: %v\n", err)
+			fmt.Fprintf(output, "\ntsune holdout: %v\n", err)
 		}
 		var secrets []string
 		for _, name := range tokenVariables() {

@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/egress"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/egress"
 )
 
 var githubHosts = []string{"github.com", "api.github.com", "codeload.github.com", "uploads.github.com"}

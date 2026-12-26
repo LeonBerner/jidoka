@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database/dsn"
+	"github.com/LeonBerner/tsune/internal/database/dsn"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "modernc.org/sqlite"

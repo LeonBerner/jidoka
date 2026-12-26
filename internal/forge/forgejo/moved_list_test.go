@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/fakeforgejo"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 // afterFirstPage makes change once, right after the server answers with page 1
@@ -138,7 +138,7 @@ func deleteFirstReview(server *fakeforgejo.Server, pull *fakeforgejo.Pull, times
 func TestReviewCommentsReadEveryTextWhenAListMoves(t *testing.T) {
 	for _, count := range []int{3, 4} {
 		server, app := newServer(t)
-		pull := server.AddPull(app, "jidoka/j_1", "main")
+		pull := server.AddPull(app, "tsune/j_1", "main")
 		reviewed(server, pull, count)
 		deleteFirstReview(server, pull, 1)
 		comments, err := newForge(server).ReviewComments(t.Context(), repo, pull.Number)
@@ -160,7 +160,7 @@ func TestReviewCommentsReadEveryTextWhenAListMoves(t *testing.T) {
 
 func TestReviewCommentsFailWhenAListMovesDuringEachRead(t *testing.T) {
 	server, app := newServer(t)
-	pull := server.AddPull(app, "jidoka/j_1", "main")
+	pull := server.AddPull(app, "tsune/j_1", "main")
 	reviewed(server, pull, 20)
 	deleteFirstReview(server, pull, 10)
 	if comments, err := newForge(server).ReviewComments(t.Context(), repo, pull.Number); !forge.IsTransient(err) || comments != nil {

@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Problem } from "@/components/ui/problem";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
-import type { RepositoryAccess } from "@/gen/jidoka/v1/setup_pb";
+import type { RepositoryAccess } from "@/gen/tsune/v1/setup_pb";
 import { branchProblems, protection } from "../integrations";
 
 const shields: Partial<Record<string, LucideIcon>> = { done: ShieldCheck, attention: ShieldOff };
@@ -19,7 +19,7 @@ export function Branches({ repositories, app }: { repositories: RepositoryAccess
   }
   return <Panel title="Default branches" titleId="branches-title" data-github-branches>
     <PanelSection>
-      <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">Branch protection is what stops a pull request merging before its checks pass. Jidoka does not change it.</p>
+      <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">Branch protection is what stops a pull request merging before its checks pass. Tsune does not change it.</p>
     </PanelSection>
     <Table label="Default branches" flush className="border-t border-border-subtle rounded-b-container">
       <TableHeader className="static">

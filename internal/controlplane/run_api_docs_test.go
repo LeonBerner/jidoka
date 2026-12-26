@@ -9,10 +9,10 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 )
 
-var docExample = regexp.MustCompile("(?s)<!-- (jidoka\\.v1\\.\\w+)/(\\w+) (request|response) -->\\n```json\\n(.*?)\\n```")
+var docExample = regexp.MustCompile("(?s)<!-- (tsune\\.v1\\.\\w+)/(\\w+) (request|response) -->\\n```json\\n(.*?)\\n```")
 
 func TestRunAPIDocExamples(t *testing.T) {
 	page, err := os.ReadFile("../../docs/run-api.md")
@@ -47,7 +47,7 @@ func TestRunAPIDocExamples(t *testing.T) {
 		}
 		documented[service+"/"+method+" "+direction] = true
 	}
-	for _, file := range []protoreflect.FileDescriptor{jidokav1.File_jidoka_v1_jobs_proto, jidokav1.File_jidoka_v1_runs_proto} {
+	for _, file := range []protoreflect.FileDescriptor{tsunev1.File_tsune_v1_jobs_proto, tsunev1.File_tsune_v1_runs_proto} {
 		for i := range file.Services().Len() {
 			service := file.Services().Get(i)
 			for j := range service.Methods().Len() {

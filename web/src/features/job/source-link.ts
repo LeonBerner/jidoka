@@ -1,4 +1,4 @@
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
+import type { Job } from "@/gen/tsune/v1/jobs_pb";
 
 // Only a web link is followed, so stored text can never become script.
 export function sourceLink(job: Pick<Job, "sourceUrl"> | undefined): string {

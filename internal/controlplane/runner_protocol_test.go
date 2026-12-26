@@ -10,11 +10,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func TestARunnerIsGivenNoRunWhenNoneIsQueued(t *testing.T) {
@@ -31,7 +31,7 @@ func TestAHelloRecordsTheRunnerAndItsRunIsNamedAfterItsToken(t *testing.T) {
 	if listed := p.Job(t, job.Id).Runs; len(listed) != 1 || listed[0].Id != run.RunID || listed[0].Runner != "runner-1" {
 		t.Fatalf("runs = %v", listed)
 	}
-	fleet := planetest.Must(t, p.Operator.Runners.ListRunners, &jidokav1.ListRunnersRequest{})
+	fleet := planetest.Must(t, p.Operator.Runners.ListRunners, &tsunev1.ListRunnersRequest{})
 	if len(fleet.Runners) != 1 || fleet.Runners[0].Name != "runner-1" || !slices.Equal(fleet.Runners[0].Harnesses, []string{"steps"}) {
 		t.Fatalf("runners = %v", fleet.Runners)
 	}
@@ -104,7 +104,7 @@ func TestAHeartbeatEventsAndACompletionCarryARunToItsEnd(t *testing.T) {
 	if ack := runner.Report(t, run.RunID, completion); ack != (runnerv1.Ack{RunID: run.RunID, Of: runnerv1.AckCompletion}) {
 		t.Fatalf("completion ack = %+v", ack)
 	}
-	p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_DONE)
+	p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_DONE)
 
 	if !runner.Heartbeat(t, run.RunID) {
 		t.Fatal("the heartbeat of an ended run was not answered with a cancel")
@@ -153,7 +153,7 @@ func TestAHeartbeatOfACancelledRunIsAnsweredWithACancel(t *testing.T) {
 	job := p.StartJob(t, planetest.NewJob("k"))
 	runner := p.NewRunner(t, "runner-1")
 	run := runner.Next(t)
-	planetest.Must(t, p.Operator.Jobs.CancelJob, &jidokav1.CancelJobRequest{JobId: job.Id})
+	planetest.Must(t, p.Operator.Jobs.CancelJob, &tsunev1.CancelJobRequest{JobId: job.Id})
 	if !runner.Heartbeat(t, run.RunID) {
 		t.Fatal("the heartbeat of a cancelled run was not answered with a cancel")
 	}

@@ -1,5 +1,5 @@
 """Tests that measure_router.py builds the variants it says, the same way every time, and that
-each one loads with jidoka's own check."""
+each one loads with tsune's own check."""
 
 import contextlib
 import io
@@ -93,7 +93,7 @@ class HoldoutTest(unittest.TestCase):
 
     def test_every_variant_ends_its_merge_gate_run_with_the_same_held_out_tests(self):
         measure_router.build(FACTORY, SKILLS, self.out, with_prune=False, holdout='go test ./... -run "Test.*"')
-        step = '  - name: holdout\n    run: "jidoka holdout -- go test ./... -run \\"Test.*\\""\n'
+        step = '  - name: holdout\n    run: "tsune holdout -- go test ./... -run \\"Test.*\\""\n'
         default = (FACTORY / "pipelines/default.yaml").read_text(encoding="utf-8")
         for variant in ("router", "implement", "baseline"):
             pipelines = tree(self.out / variant / "pipelines")
@@ -109,11 +109,11 @@ class HoldoutTest(unittest.TestCase):
         return factory
 
     def test_the_step_takes_the_indent_of_the_list_and_ends_it(self):
-        factory = self.factory("merge_gate_run: merge\nsteps:\n- name: merge\n  run: jidoka merge\n# The end.\non_merge: []\n")
+        factory = self.factory("merge_gate_run: merge\nsteps:\n- name: merge\n  run: tsune merge\n# The end.\non_merge: []\n")
         measure_router.with_holdout(factory, "make test")
         self.assertEqual(
             (factory / "pipelines/default.yaml").read_text(encoding="utf-8"),
-            'merge_gate_run: merge\nsteps:\n- name: merge\n  run: jidoka merge\n# The end.\n- name: holdout\n  run: "jidoka holdout -- make test"\non_merge: []\n',
+            'merge_gate_run: merge\nsteps:\n- name: merge\n  run: tsune merge\n# The end.\n- name: holdout\n  run: "tsune holdout -- make test"\non_merge: []\n',
         )
 
     def test_a_pipeline_it_cannot_add_to_is_refused(self):
@@ -130,13 +130,13 @@ class HoldoutTest(unittest.TestCase):
 
 
 class RunTest(unittest.TestCase):
-    """Runs the script against a fake jidoka that records its calls."""
+    """Runs the script against a fake tsune that records its calls."""
 
     def setUp(self):
         self.bin = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.bin)
         self.calls = self.bin / "calls"
-        fake = self.bin / "jidoka"
+        fake = self.bin / "tsune"
         fake.write_text(
             "#!/bin/sh\n"
             f'echo "$*" >> "{self.calls}"\n'
@@ -150,7 +150,7 @@ class RunTest(unittest.TestCase):
 
     def main(self, *args):
         with contextlib.redirect_stdout(io.StringIO()):
-            return measure_router.main(["--factory", str(FACTORY), "--skills", str(SKILLS), "--jidoka", str(self.bin / "jidoka"), *args])
+            return measure_router.main(["--factory", str(FACTORY), "--skills", str(SKILLS), "--tsune", str(self.bin / "tsune"), *args])
 
     def test_it_starts_an_eval_of_each_variant_over_the_same_jobs_and_compares_them(self):
         self.assertEqual(self.main("--trials", "3", "--prune", "j_1", "j_2"), 0)
@@ -172,19 +172,19 @@ class RunTest(unittest.TestCase):
             self.assertTrue(call.startswith("eval start --dry-run --factory "), call)
 
 
-@unittest.skipUnless(shutil.which("go"), "needs go to build jidoka")
+@unittest.skipUnless(shutil.which("go"), "needs go to build tsune")
 class LoadTest(unittest.TestCase):
-    """Builds jidoka and has it load every variant, as eval start would."""
+    """Builds tsune and has it load every variant, as eval start would."""
 
     def test_every_variant_loads_with_and_without_held_out_tests(self):
         binary = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, binary)
-        jidoka = binary / "jidoka"
-        subprocess.run(["go", "build", "-o", str(jidoka), "./cmd/jidoka"], cwd=REPO_ROOT, check=True)
+        tsune = binary / "tsune"
+        subprocess.run(["go", "build", "-o", str(tsune), "./cmd/tsune"], cwd=REPO_ROOT, check=True)
         for extra in ([], ["--holdout-command", "go test ./..."]):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                code = measure_router.main(["--factory", str(FACTORY), "--skills", str(SKILLS), "--prune", "--dry-run", "--jidoka", str(jidoka), *extra, "j_1"])
+                code = measure_router.main(["--factory", str(FACTORY), "--skills", str(SKILLS), "--prune", "--dry-run", "--tsune", str(tsune), *extra, "j_1"])
             self.assertEqual(code, 0, out.getvalue())
             self.assertEqual(out.getvalue().count(" loads: "), 12, out.getvalue())
             self.assertIn("Dry run: 12 variants load.", out.getvalue())

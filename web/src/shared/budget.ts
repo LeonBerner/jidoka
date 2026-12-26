@@ -1,4 +1,4 @@
-import type { Budget, OverBudget } from "@/gen/jidoka/v1/jobs_pb";
+import type { Budget, OverBudget } from "@/gen/tsune/v1/jobs_pb";
 import { formatUSD } from "./stats";
 
 export type BudgetFields = { tokens: string; usd: string };

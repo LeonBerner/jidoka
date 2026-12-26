@@ -5,11 +5,11 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 // SessionCookie holds a session when the control plane serves plain HTTP.
-const SessionCookie = "jidoka_session"
+const SessionCookie = "tsune_session"
 
 // Person is a member of the team who is signed in to the web app.
 type Person struct {
@@ -64,7 +64,7 @@ func (p *Plane) signIn(t testing.TB, user identity.User) *Person {
 // SignIn signs a browser in with an operator token.
 func (p *Plane) SignIn(t testing.TB, token string) *Client {
 	t.Helper()
-	answer := p.Anyone().Post(t, "/api/jidoka.v1.IdentityService/SignIn", map[string]string{"token": token})
+	answer := p.Anyone().Post(t, "/api/tsune.v1.IdentityService/SignIn", map[string]string{"token": token})
 	for _, cookie := range (&http.Response{Header: answer.Header}).Cookies() {
 		if cookie.Name == SessionCookie {
 			return p.WithSession(cookie)

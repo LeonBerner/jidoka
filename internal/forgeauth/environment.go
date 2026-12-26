@@ -9,21 +9,21 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 const (
-	HostEnv   = "JIDOKA_FORGE_HOST"
-	KindEnv   = "JIDOKA_FORGE_KIND"
-	TokenEnv  = "JIDOKA_FORGE_TOKEN"
-	APIURLEnv = "JIDOKA_FORGE_API_URL"
+	HostEnv   = "TSUNE_FORGE_HOST"
+	KindEnv   = "TSUNE_FORGE_KIND"
+	TokenEnv  = "TSUNE_FORGE_TOKEN"
+	APIURLEnv = "TSUNE_FORGE_API_URL"
 )
 
 var TokenVariables = []string{TokenEnv, "GH_TOKEN", "GITHUB_TOKEN"}
 
-const AgentTokenEnv = "JIDOKA_FORGE_AGENT_TOKEN"
+const AgentTokenEnv = "TSUNE_FORGE_AGENT_TOKEN"
 
-const readTokenPrefix = "JIDOKA_FORGE_READ_TOKEN_"
+const readTokenPrefix = "TSUNE_FORGE_READ_TOKEN_"
 
 func ReadTokenVariable(index int) string { return readTokenPrefix + strconv.Itoa(index) }
 

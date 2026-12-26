@@ -16,7 +16,7 @@ type wrongFile struct {
 
 func TestEachCommandSaysWhatIsWrongInItsFileOfSettings(t *testing.T) {
 	for _, entry := range os.Environ() {
-		if name, _, _ := strings.Cut(entry, "="); strings.HasPrefix(name, "JIDOKA_") || name == "NOTIFY_WEBHOOK_URL" {
+		if name, _, _ := strings.Cut(entry, "="); strings.HasPrefix(name, "TSUNE_") || name == "NOTIFY_WEBHOOK_URL" {
 			t.Setenv(name, "")
 		}
 	}
@@ -45,7 +45,7 @@ func TestEachCommandSaysWhatIsWrongInItsFileOfSettings(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		refuses(t, kind.command, "no "+kind.file+" in "+directory+". Run Jidoka from the directory that holds its configuration, create one there with jidoka init, or pass --config")
+		refuses(t, kind.command, "no "+kind.file+" in "+directory+". Run Tsune from the directory that holds its configuration, create one there with tsune init, or pass --config")
 	}
 }
 
@@ -53,13 +53,13 @@ func refuses(t *testing.T, command []string, message string) {
 	t.Helper()
 	var stderr bytes.Buffer
 	exitCode := Execute(t.Context(), command, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test")
-	if want := "jidoka: " + message + "\n"; exitCode != 2 || stderr.String() != want {
-		t.Errorf("jidoka %s exits with %d and says\n%swant 2 and\n%s", strings.Join(command, " "), exitCode, stderr.String(), want)
+	if want := "tsune: " + message + "\n"; exitCode != 2 || stderr.String() != want {
+		t.Errorf("tsune %s exits with %d and says\n%swant 2 and\n%s", strings.Join(command, " "), exitCode, stderr.String(), want)
 	}
 }
 
 const (
-	aForge  = "forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n"
+	aForge  = "forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n"
 	aGitHub = "github:\n  repositories: [owner/one, owner/two]\n"
 	aRunner = "control_plane: http://10.0.0.5:7331\ntoken_file: runner.token\n"
 )
@@ -114,9 +114,9 @@ var wrongConfigs = []wrongFile{
 	{"server: {checkpoint_retention_days: 3651}\n", "server.checkpoint_retention_days must be between 1 and 3650", nil},
 	{"server: {tls_cert: tls.crt}\n", "tls_cert and tls_key must be set together", nil},
 	{"server: {tls_key: tls.key}\n", "tls_cert and tls_key must be set together", nil},
-	{"server: {public_url: \"jidoka.example.com\"}\n", "server.public_url must be an http or https URL with no user name or password", nil},
-	{"server: {public_url: \"ftp://jidoka.example.com\"}\n", "server.public_url must be an http or https URL with no user name or password", nil},
-	{"server: {public_url: \"https://a:b@jidoka.example.com\"}\n", "server.public_url must be an http or https URL with no user name or password", nil},
+	{"server: {public_url: \"tsune.example.com\"}\n", "server.public_url must be an http or https URL with no user name or password", nil},
+	{"server: {public_url: \"ftp://tsune.example.com\"}\n", "server.public_url must be an http or https URL with no user name or password", nil},
+	{"server: {public_url: \"https://a:b@tsune.example.com\"}\n", "server.public_url must be an http or https URL with no user name or password", nil},
 	{"server: {trusted_proxies: x}\n", `parse config "FILE": server.trusted_proxies on line 1 must be a list of addresses and CIDRs`, nil},
 	{"server: {trusted_proxies: [a.example.com]}\n", `parse config "FILE": server.trusted_proxies: "a.example.com" is not an address or a CIDR`, nil},
 	{"server: {trusted_proxies: [0.0.0.0/0]}\n", `parse config "FILE": server.trusted_proxies: 0.0.0.0/0 is wider than a /16 of public addresses, so anyone in it could name any address; list the addresses your proxies connect from`, nil},
@@ -129,50 +129,50 @@ var wrongConfigs = []wrongFile{
 	{"auth: {bootstrap_admin: github-id:octocat}\n", `auth.bootstrap_admin must be "github-id:<your GitHub user ID>"; "gh api users/<login> --jq .id" prints the ID`, nil},
 	{"auth: {bootstrap_admin: \"github-id:\"}\n", `auth.bootstrap_admin must be "github-id:<your GitHub user ID>"; "gh api users/<login> --jq .id" prints the ID`, nil},
 	{"auth: {proxy: {header: X-Email, match: login}}\n", `auth.proxy.match must be github-id or email, not "login"`, nil},
-	{"auth: {proxy: {header: X-Email}}\n", "auth.proxy.header needs auth.proxy.match or JIDOKA_PROXY_MATCH: github-id when the header holds the person's GitHub user ID, email when it holds their email", nil},
+	{"auth: {proxy: {header: X-Email}}\n", "auth.proxy.header needs auth.proxy.match or TSUNE_PROXY_MATCH: github-id when the header holds the person's GitHub user ID, email when it holds their email", nil},
 	{"auth: {proxy: {header: X-Forwarded-User, match: github-id}}\n", "auth.proxy.match: X-Forwarded-User holds a login at the common proxies, and a person who renames their GitHub login to another member's user ID would sign in as them; use email with the header that holds the email", nil},
 	{"auth: {proxy: {match: email}}\n", "auth.proxy.match needs auth.proxy.header, the header the proxy names the person in", nil},
 	{"auth: {proxy: {header: \"X Email\"}}\n", `auth.proxy.header: "X Email" is not a header name`, nil},
-	{"auth: {proxy: {header: authorization, match: email}}\n", "auth.proxy.header: Jidoka reads Authorization for something else; name the header the proxy puts the person in", nil},
-	{"{}\n", "JIDOKA_PUBLIC_URL must be an http or https URL with no user name or password", map[string]string{"JIDOKA_PUBLIC_URL": "ftp://jidoka.example.net"}},
-	{"{}\n", "JIDOKA_TRUSTED_PROXIES: 0.0.0.0/1 is wider than a /16 of public addresses, so anyone in it could name any address; list the addresses your proxies connect from", map[string]string{"JIDOKA_TRUSTED_PROXIES": "0.0.0.0/1"}},
-	{"{}\n", `JIDOKA_TRUSTED_PROXIES: "" is not an address or a CIDR`, map[string]string{"JIDOKA_TRUSTED_PROXIES": "10.0.0.1,,10.0.0.2"}},
-	{"{}\n", `JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC must be true or false, not "yes please"`, map[string]string{"JIDOKA_ALLOW_TOKEN_ONLY_PUBLIC": "yes please"}},
-	{"{}\n", `JIDOKA_GITHUB_SIGNIN must be true or false, not "on"`, map[string]string{"JIDOKA_GITHUB_SIGNIN": "on"}},
-	{"{}\n", `auth.bootstrap_admin must be "github-id:<your GitHub user ID>"; "gh api users/<login> --jq .id" prints the ID`, map[string]string{"JIDOKA_BOOTSTRAP_ADMIN": "octocat"}},
-	{"{}\n", "JIDOKA_PROXY_HEADER needs auth.proxy.match or JIDOKA_PROXY_MATCH: github-id when the header holds the person's GitHub user ID, email when it holds their email", map[string]string{"JIDOKA_PROXY_HEADER": "X-Email"}},
-	{"{}\n", "JIDOKA_PROXY_MATCH needs auth.proxy.header, the header the proxy names the person in", map[string]string{"JIDOKA_PROXY_MATCH": "email"}},
-	{"{}\n", "JIDOKA_PROXY_HEADER: Jidoka reads Cookie for something else; name the header the proxy puts the person in", map[string]string{"JIDOKA_PROXY_HEADER": "Cookie"}},
-	{"{}\n", `JIDOKA_PROXY_MATCH must be github-id or email, not "Email"`, map[string]string{"JIDOKA_PROXY_HEADER": "X-Email", "JIDOKA_PROXY_MATCH": "Email"}},
-	{"{}\n", "JIDOKA_PROXY_MATCH: Remote-User holds a login at the common proxies, and a person who renames their GitHub login to another member's user ID would sign in as them; use email with the header that holds the email", map[string]string{"JIDOKA_PROXY_HEADER": "Remote-User", "JIDOKA_PROXY_MATCH": "github-id"}},
+	{"auth: {proxy: {header: authorization, match: email}}\n", "auth.proxy.header: Tsune reads Authorization for something else; name the header the proxy puts the person in", nil},
+	{"{}\n", "TSUNE_PUBLIC_URL must be an http or https URL with no user name or password", map[string]string{"TSUNE_PUBLIC_URL": "ftp://tsune.example.net"}},
+	{"{}\n", "TSUNE_TRUSTED_PROXIES: 0.0.0.0/1 is wider than a /16 of public addresses, so anyone in it could name any address; list the addresses your proxies connect from", map[string]string{"TSUNE_TRUSTED_PROXIES": "0.0.0.0/1"}},
+	{"{}\n", `TSUNE_TRUSTED_PROXIES: "" is not an address or a CIDR`, map[string]string{"TSUNE_TRUSTED_PROXIES": "10.0.0.1,,10.0.0.2"}},
+	{"{}\n", `TSUNE_ALLOW_TOKEN_ONLY_PUBLIC must be true or false, not "yes please"`, map[string]string{"TSUNE_ALLOW_TOKEN_ONLY_PUBLIC": "yes please"}},
+	{"{}\n", `TSUNE_GITHUB_SIGNIN must be true or false, not "on"`, map[string]string{"TSUNE_GITHUB_SIGNIN": "on"}},
+	{"{}\n", `auth.bootstrap_admin must be "github-id:<your GitHub user ID>"; "gh api users/<login> --jq .id" prints the ID`, map[string]string{"TSUNE_BOOTSTRAP_ADMIN": "octocat"}},
+	{"{}\n", "TSUNE_PROXY_HEADER needs auth.proxy.match or TSUNE_PROXY_MATCH: github-id when the header holds the person's GitHub user ID, email when it holds their email", map[string]string{"TSUNE_PROXY_HEADER": "X-Email"}},
+	{"{}\n", "TSUNE_PROXY_MATCH needs auth.proxy.header, the header the proxy names the person in", map[string]string{"TSUNE_PROXY_MATCH": "email"}},
+	{"{}\n", "TSUNE_PROXY_HEADER: Tsune reads Cookie for something else; name the header the proxy puts the person in", map[string]string{"TSUNE_PROXY_HEADER": "Cookie"}},
+	{"{}\n", `TSUNE_PROXY_MATCH must be github-id or email, not "Email"`, map[string]string{"TSUNE_PROXY_HEADER": "X-Email", "TSUNE_PROXY_MATCH": "Email"}},
+	{"{}\n", "TSUNE_PROXY_MATCH: Remote-User holds a login at the common proxies, and a person who renames their GitHub login to another member's user ID would sign in as them; use email with the header that holds the email", map[string]string{"TSUNE_PROXY_HEADER": "Remote-User", "TSUNE_PROXY_MATCH": "github-id"}},
 	{"{}\n", "notify.webhook must be an http or https URL with no user name or password", map[string]string{"NOTIFY_WEBHOOK_URL": "hooks.example.com"}},
 	{"github: {steward_retries: -1}\n", "github.steward_retries must be between 0 and 5", nil},
 	{"github: {steward_retries: 6}\n", "github.steward_retries must be between 0 and 5", nil},
 	{"github: {review_bots: [\"*\"]}\n", `github.review_bots: "*" is not a login; list each bot by its own`, nil},
-	{"github: {handle: bot, review_bots: [lint, Bot]}\n", "github.review_bots: Bot is Jidoka's own account, whose comments never count", nil},
+	{"github: {handle: bot, review_bots: [lint, Bot]}\n", "github.review_bots: Bot is Tsune's own account, whose comments never count", nil},
 	{"github: {app: {private_key_file: app.pem}}\n", "github.app.id is required: the App ID from the app's settings page", nil},
 	{"github: {app: {id: 1}}\n", "github.app.private_key_file or github.app.private_key_command is required: the path to the app's private key, or a command that prints it", nil},
 	{"github: {app: {id: 1, private_key_command: [\"\", read]}}\n", "github.app.private_key_command must start with the name of a program", nil},
 	{"github: {app: {id: 1, private_key_file: app.pem, private_key_command: [op]}}\n", "github.app.private_key_file and github.app.private_key_command cannot both be set", nil},
-	{"forges:\n  - host: \"\"\n    kind: forgejo\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", "forges[0].host is required", nil},
-	{"forges:\n  - host: not a host\n    kind: forgejo\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", `forges[0].host "not a host" is not a host name`, nil},
-	{"forges:\n  - host: github.com\n    kind: forgejo\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", "forges[0].host github.com is the github section's forge; list its repositories in github.repositories", nil},
-	{"forges:\n  - host: git.example.com\n    kind: \"\"\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", `forges[0].kind must be "forgejo"`, nil},
-	{"forges:\n  - host: git.example.com\n    kind: gitlab\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", `forges[0].kind must be "forgejo", not "gitlab"`, nil},
+	{"forges:\n  - host: \"\"\n    kind: forgejo\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", "forges[0].host is required", nil},
+	{"forges:\n  - host: not a host\n    kind: forgejo\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", `forges[0].host "not a host" is not a host name`, nil},
+	{"forges:\n  - host: github.com\n    kind: forgejo\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", "forges[0].host github.com is the github section's forge; list its repositories in github.repositories", nil},
+	{"forges:\n  - host: git.example.com\n    kind: \"\"\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", `forges[0].kind must be "forgejo"`, nil},
+	{"forges:\n  - host: git.example.com\n    kind: gitlab\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", `forges[0].kind must be "forgejo", not "gitlab"`, nil},
 	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: \"\"\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", "forges[0].handle is required: the bot account's login", nil},
-	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: [app]\n", `forges[0].repositories: "app" is not a repository like owner/name`, nil},
-	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: [other.example.com/team/app]\n", `forges[0].repositories: "other.example.com/team/app" is not on git.example.com`, nil},
-	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app, Team/App]\n", "forges[0].repositories lists git.example.com/Team/App twice", nil},
-	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: jidoka\n    token_env: \"\"\n    repositories: [team/app]\n", "forges[0].token_env is required: the environment variable that holds the bot's access token", nil},
-	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: jidoka\n    token_env: UNSET_TOKEN\n    repositories: [team/app]\n", "forges[0]: set UNSET_TOKEN to the bot's access token for git.example.com", nil},
+	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [app]\n", `forges[0].repositories: "app" is not a repository like owner/name`, nil},
+	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [other.example.com/team/app]\n", `forges[0].repositories: "other.example.com/team/app" is not on git.example.com`, nil},
+	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app, Team/App]\n", "forges[0].repositories lists git.example.com/Team/App twice", nil},
+	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: tsune\n    token_env: \"\"\n    repositories: [team/app]\n", "forges[0].token_env is required: the environment variable that holds the bot's access token", nil},
+	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: tsune\n    token_env: UNSET_TOKEN\n    repositories: [team/app]\n", "forges[0]: set UNSET_TOKEN to the bot's access token for git.example.com", nil},
 	{aForge + "    api_url: ftp://git.example.com\n", "forges[0].api_url must be an http or https URL with no user name or password", nil},
 	{aForge + "    review_bots: [\"*\"]\n", `forges[0].review_bots: "*" is not a login; list each bot by its own`, nil},
-	{aForge + "  - host: git.example.com\n    kind: forgejo\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", "forges[1].host git.example.com is already forges[0]", nil},
-	{aForge + "    issues: {in_progress_label: Jidoka}\n", "forges[0].issues.in_progress_label must differ from label", nil},
+	{aForge + "  - host: git.example.com\n    kind: forgejo\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", "forges[1].host git.example.com is already forges[0]", nil},
+	{aForge + "    issues: {in_progress_label: Tsune}\n", "forges[0].issues.in_progress_label must differ from label", nil},
 	{aForge + "    issues: {poll_seconds: 5}\n", "forges[0].issues.poll_seconds must be at least 10", nil},
 	{aForge + "    issues: {max_jobs_per_hour: -1}\n", "forges[0].issues.max_jobs_per_hour must be positive", nil},
 	{aForge + "    issues: {repositories: [team/other]}\n", "forges[0].issues.repositories: team/other must also be listed in the forge's repositories", nil},
-	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: []\n    issues: {}\n", "forges[0].issues: list the forge's repositories, whose issues Jidoka watches", nil},
+	{"forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: []\n    issues: {}\n", "forges[0].issues: list the forge's repositories, whose issues Tsune watches", nil},
 	{aGitHub + "projects: {owner/other: {}}\n", "projects: owner/other is not in github.repositories or a forge's repositories. A project added in the web app has its settings in Settings", nil},
 	{aGitHub + "projects: {owner/one: {max_running_jobs: 0}}\n", "projects: owner/one.max_running_jobs must be at least 1. Leave it out for no cap", nil},
 	{aGitHub + "projects: {owner/one: {}, OWNER/ONE: {}}\n", "projects names owner/one twice", nil},
@@ -190,11 +190,11 @@ var wrongConfigs = []wrongFile{
 	{aGitHub + "github_issues: {max_jobs_per_hour: -1}\n", "github_issues: max_jobs_per_hour must be positive", nil},
 	{aGitHub + "github_issues: {repositories: [owner/other]}\n", "github_issues.repositories: owner/other must also be listed in github.repositories", nil},
 	{aGitHub + "github_issues: {repositories: [other]}\n", `github_issues.repositories: invalid repository "other"`, nil},
-	{aGitHub + "github_issues: {in_progress_label: Jidoka}\n", "github_issues: in_progress_label must differ from label", nil},
+	{aGitHub + "github_issues: {in_progress_label: Tsune}\n", "github_issues: in_progress_label must differ from label", nil},
 	{"github_issues: {}\n", "github_issues: set at least one repository in github.repositories", nil},
 	{"linear: {app_user_id: app}\n", "linear: set projects or teams to take work from Linear, or remove the linear section", nil},
 	{"linear:\n  app_user_id: app\n  teams: {ENG: owner/one}\n", "linear: list the Linear user IDs allowed to assign work in allowed_users", nil},
-	{"linear: {allowed_users: [a], teams: {ENG: owner/one}}\n", "linear: set app_user_id to the Jidoka app's Linear user, so only issues assigned to it start jobs", nil},
+	{"linear: {allowed_users: [a], teams: {ENG: owner/one}}\n", "linear: set app_user_id to the Tsune app's Linear user, so only issues assigned to it start jobs", nil},
 	{"linear:\n  app_user_id: app\n  teams: {ENG: owner/one}\n  allowed_users: [a]\n  poll_interval: 1s\n", "linear: poll_interval must be a duration of at least 10s, such as 60s", nil},
 	{"linear:\n  app_user_id: app\n  teams: {ENG: owner/one}\n  allowed_users: [a]\n  max_jobs_per_hour: -1\n", "linear: max_jobs_per_hour must be positive", nil},
 	{"linear:\n  app_user_id: app\n  teams: {ENG: owner/one}\n  allowed_users: [a]\n  projects: {Airtime: \"\"}\n", "linear: each project needs a name or ID and a repository", nil},
@@ -205,8 +205,8 @@ var wrongConfigs = []wrongFile{
 	{"server: {listen: \"127.0.0.1:7331\"}\ntelemetry: {metrics_listen: \"127.0.0.1:7331\"}\n", "telemetry.metrics_listen must differ from server.listen: metrics get a listener of their own", nil},
 	{"server: {run_timeout: soon, public_url: x}\nauth: {bootstrap_admin: x}\n", "server.public_url must be an http or https URL with no user name or password", nil},
 	{"auth: {bootstrap_admin: x}\ngithub: {steward_retries: 9}\n", `auth.bootstrap_admin must be "github-id:<your GitHub user ID>"; "gh api users/<login> --jq .id" prints the ID`, nil},
-	{"github: {steward_retries: 9}\nforges:\n  - host: git.example.com\n    kind: x\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", "github.steward_retries must be between 0 and 5", nil},
-	{"forges:\n  - host: git.example.com\n    kind: x\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\nprojects: {owner: {}}\n", `forges[0].kind must be "forgejo", not "x"`, nil},
+	{"github: {steward_retries: 9}\nforges:\n  - host: git.example.com\n    kind: x\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\n", "github.steward_retries must be between 0 and 5", nil},
+	{"forges:\n  - host: git.example.com\n    kind: x\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: [team/app]\nprojects: {owner: {}}\n", `forges[0].kind must be "forgejo", not "x"`, nil},
 	{aGitHub + "projects: {owner: {}}\ngithub_issues: {poll_seconds: 5}\n", `projects: "owner" is not a repository like owner/name`, nil},
 	{aGitHub + "github_issues: {poll_seconds: 5}\nlinear: {app_user_id: app}\n", "github_issues: poll_seconds must be at least 10", nil},
 	{"linear: {app_user_id: app}\nnotify: {webhook: x}\n", "linear: set projects or teams to take work from Linear, or remove the linear section", nil},
@@ -241,15 +241,15 @@ var wrongRunners = []wrongFile{
 	{"control_plane: http://a:b@10.0.0.5\n", "control_plane must be an http or https URL with no user name or password", nil},
 	{aRunner + "slots: -1\n", "slots must be positive", nil},
 	{aRunner + "env: [BAD=NAME]\n", `env: invalid environment variable name "BAD=NAME"`, nil},
-	{aRunner + "env: [A_KEY, JIDOKA_PROXY_SECRET]\n", "JIDOKA_PROXY_SECRET proves a request came through the proxy in front of the control plane, so a step that held it could sign in as any member; remove it from env and docker.env", nil},
-	{aRunner + "docker: {image: img, env: [JIDOKA_PROXY_SECRET]}\n", "JIDOKA_PROXY_SECRET proves a request came through the proxy in front of the control plane, so a step that held it could sign in as any member; remove it from env and docker.env", nil},
+	{aRunner + "env: [A_KEY, TSUNE_PROXY_SECRET]\n", "TSUNE_PROXY_SECRET proves a request came through the proxy in front of the control plane, so a step that held it could sign in as any member; remove it from env and docker.env", nil},
+	{aRunner + "docker: {image: img, env: [TSUNE_PROXY_SECRET]}\n", "TSUNE_PROXY_SECRET proves a request came through the proxy in front of the control plane, so a step that held it could sign in as any member; remove it from env and docker.env", nil},
 	{aRunner + "credentials: [{name: A-KEY, hosts: [a.example.com]}]\n", `credentials: invalid environment variable name "A-KEY"`, nil},
 	{aRunner + "credentials: [{name: A_KEY, hosts: [a.example.com]}, {name: A_KEY, hosts: [b.example.com]}]\n", "credentials: A_KEY is listed twice", nil},
 	{aRunner + "credentials: [{name: A_KEY, hosts: [a.example.com]}]\nenv: [A_KEY]\n", "credentials: A_KEY is in env too, which gives every step its value; remove it from env", nil},
 	{aRunner + "credentials: [{name: A_KEY, hosts: [a.example.com]}]\ndocker: {image: img, env: [A_KEY]}\n", "credentials: A_KEY is in env too, which gives every step its value; remove it from env", nil},
-	{aRunner + "credentials: [{name: GH_TOKEN, hosts: [github.com]}]\n", "credentials: Jidoka sets GH_TOKEN itself; the forge token already stays with the runner, so remove it", nil},
-	{aRunner + "credentials: [{name: GITHUB_TOKEN, hosts: [github.com]}]\n", "credentials: Jidoka sets GITHUB_TOKEN itself; the forge token already stays with the runner, so remove it", nil},
-	{aRunner + "credentials: [{name: JIDOKA_READ_TOKEN, hosts: [github.com]}]\n", "credentials: Jidoka sets JIDOKA_READ_TOKEN itself; the forge token already stays with the runner, so remove it", nil},
+	{aRunner + "credentials: [{name: GH_TOKEN, hosts: [github.com]}]\n", "credentials: Tsune sets GH_TOKEN itself; the forge token already stays with the runner, so remove it", nil},
+	{aRunner + "credentials: [{name: GITHUB_TOKEN, hosts: [github.com]}]\n", "credentials: Tsune sets GITHUB_TOKEN itself; the forge token already stays with the runner, so remove it", nil},
+	{aRunner + "credentials: [{name: TSUNE_READ_TOKEN, hosts: [github.com]}]\n", "credentials: Tsune sets TSUNE_READ_TOKEN itself; the forge token already stays with the runner, so remove it", nil},
 	{aRunner + "credentials: [{name: A_KEY, hosts: [a.example.com], file: a.key}]\nkubernetes: {secret: s}\n", "credentials: A_KEY: a Kubernetes runner reads it from the key A_KEY of the Secret s; remove file", nil},
 	{aRunner + "credentials: [{name: A_KEY}]\n", "credentials: A_KEY needs hosts, the hosts that may receive it, such as [api.anthropic.com]", nil},
 	{aRunner + "credentials: [{name: A_KEY, hosts: [\"*.example.com\"]}]\n", `credentials: A_KEY: "*.example.com" is not a host name; a wildcard or a URL does not work here`, nil},
@@ -299,8 +299,8 @@ var wrongRunners = []wrongFile{
 	{aRunner + "acp: [-opencode]\nlogin: true\nkubernetes: {secret: s}\n", `acp: the program in "acp:-opencode" must be a plain name: letters, digits and . _ -, starting with a letter or digit`, nil},
 	{aRunner + "login: true\nstep_users: [nobody]\nkubernetes: {secret: s}\n", "login: Kubernetes runners do not support login", nil},
 	{aRunner + "step_users: [nobody]\nwarm_workspaces: true\nkubernetes: {secret: s}\n", "step_users: only a local runner starts steps as another user, and this runner is kubernetes", nil},
-	{aRunner + "warm_workspaces: true\nenv: [JIDOKA_PROXY_SECRET]\nkubernetes: {secret: s}\n", "warm_workspaces: a Kubernetes runner does not support warm workspaces; remove the setting", nil},
-	{aRunner + "env: [JIDOKA_PROXY_SECRET]\nlogin: {copy: [.]}\n", "JIDOKA_PROXY_SECRET proves a request came through the proxy in front of the control plane, so a step that held it could sign in as any member; remove it from env and docker.env", nil},
+	{aRunner + "warm_workspaces: true\nenv: [TSUNE_PROXY_SECRET]\nkubernetes: {secret: s}\n", "warm_workspaces: a Kubernetes runner does not support warm workspaces; remove the setting", nil},
+	{aRunner + "env: [TSUNE_PROXY_SECRET]\nlogin: {copy: [.]}\n", "TSUNE_PROXY_SECRET proves a request came through the proxy in front of the control plane, so a step that held it could sign in as any member; remove it from env and docker.env", nil},
 	{aRunner + "login: {copy: [.]}\nsandbox: {enabled: true}\ndocker: {image: img}\n", "login: Docker runners do not support login", nil},
 	{aRunner + "sandbox: {enabled: true}\ndocker: {}\n", "sandbox: Docker runners isolate steps in containers; remove the sandbox block", nil},
 }

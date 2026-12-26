@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const (
@@ -37,7 +37,7 @@ type shownScreen struct {
 // it stays out of branch lists and default clones. It is never deleted, so the
 // commit that a pull request's images link to is not collected after a merge.
 func ScreenshotsRef(jobID string) string {
-	return "refs/jidoka/screenshots/" + jobID
+	return "refs/tsune/screenshots/" + jobID
 }
 
 type ScreenshotOptions struct {
@@ -81,7 +81,7 @@ func pushScreenshots(ctx context.Context, options ScreenshotOptions, screens []c
 	if options.JobID == "" {
 		return "", nil, errors.New("the step has no job ID to name their ref after")
 	}
-	stage, err := os.MkdirTemp("", "jidoka-screenshots-")
+	stage, err := os.MkdirTemp("", "tsune-screenshots-")
 	if err != nil {
 		return "", nil, errors.New("there is no room to stage them")
 	}
@@ -246,7 +246,7 @@ func loggedGit(options ScreenshotOptions) Git {
 	return func(ctx context.Context, stdout io.Writer, args ...string) (string, error) {
 		stderr, err := options.Git(ctx, stdout, args...)
 		if err != nil && options.Log != nil {
-			fmt.Fprintf(options.Log, "jidoka: git %s: %s\n", args[0], firstLine(stderr, err))
+			fmt.Fprintf(options.Log, "tsune: git %s: %s\n", args[0], firstLine(stderr, err))
 		}
 		return stderr, err
 	}

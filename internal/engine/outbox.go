@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/traces"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/traces"
 )
 
 const (
@@ -77,7 +77,7 @@ func (e *Engine) runDeliveries(ctx context.Context) {
 				delete(busy, kind)
 				mu.Unlock()
 				if err != nil && ctx.Err() == nil {
-					fmt.Fprintf(e.Log, "jidoka: deliver: %v\n", err)
+					fmt.Fprintf(e.Log, "tsune: deliver: %v\n", err)
 				}
 			})
 		}
@@ -167,14 +167,14 @@ func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows
 			return false, nil
 		case permanent(err):
 			e.measured.attempts.Inc(kind, attemptDropped)
-			fmt.Fprintf(e.Log, "jidoka: drop %s %s for job %s: %v\n", kind, row.Key, row.JobID, err)
+			fmt.Fprintf(e.Log, "tsune: drop %s %s for job %s: %v\n", kind, row.Key, row.JobID, err)
 			if err := e.Store.DropDelivery(ctx, row, err.Error()); err != nil {
 				return false, fmt.Errorf("drop %s row %d: %w", kind, row.ID, err)
 			}
 		default:
 			clean = false
 			e.measured.attempts.Inc(kind, attemptFailed)
-			fmt.Fprintf(e.Log, "jidoka: deliver %s %s for job %s (attempt %d): %v\n", kind, row.Key, row.JobID, row.Attempts+1, err)
+			fmt.Fprintf(e.Log, "tsune: deliver %s %s for job %s (attempt %d): %v\n", kind, row.Key, row.JobID, row.Attempts+1, err)
 			if err := e.Store.RetryDelivery(ctx, row, err.Error(), e.now().Add(retryAfter(row.Attempts+1))); err != nil {
 				return false, fmt.Errorf("retry %s row %d: %w", kind, row.ID, err)
 			}

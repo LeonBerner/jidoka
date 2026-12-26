@@ -10,10 +10,10 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 const (
@@ -81,7 +81,7 @@ func (o *watchStream[Message]) follow(w *watcher, onBatch func([]change) error) 
 			case <-o.ctx.Done():
 				return o.ctx.Err()
 			case <-o.closed:
-				return connect.NewError(connect.CodeUnavailable, errors.New("jidoka is shutting down"))
+				return connect.NewError(connect.CodeUnavailable, errors.New("tsune is shutting down"))
 			case <-o.quiet.C:
 				// A heartbeat keeps the stream open past a proxy's idle timeout, so the caller
 				// must still be allowed to watch.
@@ -118,15 +118,15 @@ func (o *watchStream[Message]) follow(w *watcher, onBatch func([]change) error) 
 	}
 }
 
-func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.WatchJobsRequest], stream *connect.ServerStream[jidokav1.WatchJobsResponse]) error {
+func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[tsunev1.WatchJobsRequest], stream *connect.ServerStream[tsunev1.WatchJobsResponse]) error {
 	// Subscribe before the first message, so a client that reads its jobs after
 	// it misses no change.
 	w, cancel := a.feed.watch("")
 	defer cancel()
-	out := newWatchStream(ctx, a.feed, stream, func() *jidokav1.WatchJobsResponse {
-		return &jidokav1.WatchJobsResponse{Heartbeat: true}
+	out := newWatchStream(ctx, a.feed, stream, func() *tsunev1.WatchJobsResponse {
+		return &tsunev1.WatchJobsResponse{Heartbeat: true}
 	})
-	if err := out.send(&jidokav1.WatchJobsResponse{}); err != nil {
+	if err := out.send(&tsunev1.WatchJobsResponse{}); err != nil {
 		return err
 	}
 	return out.follow(w, func(batch []change) error {
@@ -150,7 +150,7 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 			if err != nil && !errors.Is(err, record.ErrNotFound) {
 				return apicall.Error(err)
 			}
-			if err := out.send(&jidokav1.WatchJobsResponse{JobId: c.job}); err != nil {
+			if err := out.send(&tsunev1.WatchJobsResponse{JobId: c.job}); err != nil {
 				return err
 			}
 		}
@@ -158,7 +158,7 @@ func (a jobAPI) WatchJobs(ctx context.Context, _ *connect.Request[jidokav1.Watch
 	})
 }
 
-func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.WatchJobRequest], stream *connect.ServerStream[jidokav1.WatchJobResponse]) error {
+func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[tsunev1.WatchJobRequest], stream *connect.ServerStream[tsunev1.WatchJobResponse]) error {
 	jobID := request.Msg.JobId
 	// Subscribe before reading anything. Then a change that commits after this
 	// point is read below or wakes the loop.
@@ -177,10 +177,10 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("since_seq %d is not in the log of job %q, which ends at %d", sent, jobID, last))
 		}
 	}
-	out := newWatchStream(ctx, a.feed, stream, func() *jidokav1.WatchJobResponse {
-		return &jidokav1.WatchJobResponse{Seq: sent, Heartbeat: true}
+	out := newWatchStream(ctx, a.feed, stream, func() *tsunev1.WatchJobResponse {
+		return &tsunev1.WatchJobResponse{Seq: sent, Heartbeat: true}
 	})
-	if err := out.send(&jidokav1.WatchJobResponse{Seq: sent}); err != nil {
+	if err := out.send(&tsunev1.WatchJobResponse{Seq: sent}); err != nil {
 		return err
 	}
 	catchUp := func() error {
@@ -190,7 +190,7 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 				return apicall.Error(err)
 			}
 			for _, record := range records {
-				if err := out.send(&jidokav1.WatchJobResponse{Seq: record.Seq, Event: jobEvent(record)}); err != nil {
+				if err := out.send(&tsunev1.WatchJobResponse{Seq: record.Seq, Event: jobEvent(record)}); err != nil {
 					return err
 				}
 				sent = record.Seq
@@ -215,7 +215,7 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 			if c.run != "" {
 				if !runs[c.run] {
 					runs[c.run] = true
-					if err := out.send(&jidokav1.WatchJobResponse{Seq: sent, RunId: c.run}); err != nil {
+					if err := out.send(&tsunev1.WatchJobResponse{Seq: sent, RunId: c.run}); err != nil {
 						return err
 					}
 				}
@@ -225,8 +225,8 @@ func (a jobAPI) WatchJob(ctx context.Context, request *connect.Request[jidokav1.
 	})
 }
 
-func jobEvent(record eventsv1.Record) *jidokav1.JobEvent {
-	return &jidokav1.JobEvent{
+func jobEvent(record eventsv1.Record) *tsunev1.JobEvent {
+	return &tsunev1.JobEvent{
 		Seq:     record.Seq,
 		Type:    string(record.Type),
 		Version: int32(record.Version),

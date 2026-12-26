@@ -3,7 +3,7 @@ package harness
 import (
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // toolLog never keeps a tool's input, output or error text, only their hashes

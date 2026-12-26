@@ -43,7 +43,7 @@ def host_target():
 def build_tarball(binary_bytes):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tf:
-        info = tarfile.TarInfo(name="jidoka")
+        info = tarfile.TarInfo(name="tsune")
         info.size = len(binary_bytes)
         info.mode = 0o755
         tf.addfile(info, io.BytesIO(binary_bytes))
@@ -93,7 +93,7 @@ class InstallScriptTest(unittest.TestCase):
 
     def register_release(self, version, payload, corrupt_checksum=False):
         release_name = version.removeprefix("v")
-        archive_name = f"jidoka_{release_name}_{self.goos}_{self.goarch}.tar.gz"
+        archive_name = f"tsune_{release_name}_{self.goos}_{self.goarch}.tar.gz"
         archive = build_tarball(payload)
         digest = "0" * 64 if corrupt_checksum else hashlib.sha256(archive).hexdigest()
         self.routes[f"/downloads/{version}/checksums.txt"] = f"{digest}  {archive_name}\n"
@@ -119,11 +119,11 @@ class InstallScriptTest(unittest.TestCase):
         env = {
             **os.environ,
             "PATH": f"{self.fake_bin}:{os.environ.get('PATH', '')}",
-            "JIDOKA_INSTALL_DIR": str(self.install_dir),
+            "TSUNE_INSTALL_DIR": str(self.install_dir),
         }
         if local_server:
-            env["JIDOKA_API_BASE"] = f"http://127.0.0.1:{self.port}/api"
-            env["JIDOKA_RELEASE_BASE"] = f"http://127.0.0.1:{self.port}/downloads"
+            env["TSUNE_API_BASE"] = f"http://127.0.0.1:{self.port}/api"
+            env["TSUNE_RELEASE_BASE"] = f"http://127.0.0.1:{self.port}/downloads"
         if extra_env:
             env.update(extra_env)
         return subprocess.run(
@@ -139,24 +139,24 @@ class InstallScriptTest(unittest.TestCase):
 
         res = self.run_installer()
         self.assertEqual(res.returncode, 0, res.stderr)
-        installed = self.install_dir / "jidoka"
+        installed = self.install_dir / "tsune"
         self.assertEqual(installed.read_bytes(), b"#!/bin/sh\necho stable-0.5.0\n")
         self.assertEqual(installed.stat().st_mode & 0o777, 0o755)
-        self.assertIn("Installed jidoka v0.5.0", res.stdout)
+        self.assertIn("Installed tsune v0.5.0", res.stdout)
 
     def test_installs_pinned_version(self):
         self.register_release("v0.4.2", b"pinned-binary")
-        res = self.run_installer({"JIDOKA_VERSION": "v0.4.2"})
+        res = self.run_installer({"TSUNE_VERSION": "v0.4.2"})
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual((self.install_dir / "jidoka").read_bytes(), b"pinned-binary")
+        self.assertEqual((self.install_dir / "tsune").read_bytes(), b"pinned-binary")
 
     def test_checksum_mismatch_leaves_existing_binary_untouched(self):
         self.install_dir.mkdir(parents=True)
-        existing = self.install_dir / "jidoka"
+        existing = self.install_dir / "tsune"
         existing.write_bytes(b"original-binary")
         self.register_release("v0.5.0", b"tampered-binary", corrupt_checksum=True)
 
-        res = self.run_installer({"JIDOKA_VERSION": "v0.5.0"})
+        res = self.run_installer({"TSUNE_VERSION": "v0.5.0"})
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("checksum mismatch", res.stderr)
         self.assertEqual(existing.read_bytes(), b"original-binary")
@@ -165,22 +165,22 @@ class InstallScriptTest(unittest.TestCase):
         self.fake_gh(signed_in=True, verifies=True)
         self.register_release("v0.5.0", b"attested-binary")
 
-        res = self.run_installer({"JIDOKA_VERSION": "v0.5.0"})
+        res = self.run_installer({"TSUNE_VERSION": "v0.5.0"})
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertEqual((self.install_dir / "jidoka").read_bytes(), b"attested-binary")
+        self.assertEqual((self.install_dir / "tsune").read_bytes(), b"attested-binary")
         [call] = self.recorded_calls("gh attestation")
-        self.assertIn(f"jidoka_0.5.0_{self.goos}_{self.goarch}.tar.gz", call)
-        self.assertIn("--repo LeonBerner/jidoka", call)
-        self.assertIn("--signer-workflow LeonBerner/jidoka/.github/workflows/release.yml", call)
+        self.assertIn(f"tsune_0.5.0_{self.goos}_{self.goarch}.tar.gz", call)
+        self.assertIn("--repo LeonBerner/tsune", call)
+        self.assertIn("--signer-workflow LeonBerner/tsune/.github/workflows/release.yml", call)
 
     def test_refuses_an_archive_whose_provenance_does_not_verify(self):
         self.install_dir.mkdir(parents=True)
-        existing = self.install_dir / "jidoka"
+        existing = self.install_dir / "tsune"
         existing.write_bytes(b"original-binary")
         self.fake_gh(signed_in=True, verifies=False)
         self.register_release("v0.5.0", b"unattested-binary")
 
-        res = self.run_installer({"JIDOKA_VERSION": "v0.5.0"})
+        res = self.run_installer({"TSUNE_VERSION": "v0.5.0"})
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("build provenance", res.stderr)
         self.assertEqual(existing.read_bytes(), b"original-binary")
@@ -188,7 +188,7 @@ class InstallScriptTest(unittest.TestCase):
     def test_skips_the_provenance_check_without_a_signed_in_gh(self):
         self.register_release("v0.5.0", b"binary")
 
-        res = self.run_installer({"JIDOKA_VERSION": "v0.5.0"})
+        res = self.run_installer({"TSUNE_VERSION": "v0.5.0"})
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("Skipping the build provenance check", res.stdout)
         self.assertEqual(self.recorded_calls("gh attestation"), [])
@@ -196,13 +196,13 @@ class InstallScriptTest(unittest.TestCase):
     def test_downloads_only_over_https_with_tls_1_2_or_newer(self):
         self.fake_command("curl", "exit 22")
 
-        res = self.run_installer({"JIDOKA_VERSION": "v0.5.0"}, local_server=False)
+        res = self.run_installer({"TSUNE_VERSION": "v0.5.0"}, local_server=False)
         self.assertNotEqual(res.returncode, 0)
         calls = self.recorded_calls("curl")
         self.assertTrue(calls, res.stderr)
         for call in calls:
             self.assertIn("--proto =https --tlsv1.2", call)
-            self.assertIn("https://github.com/LeonBerner/jidoka/releases/download/v0.5.0/", call)
+            self.assertIn("https://github.com/LeonBerner/tsune/releases/download/v0.5.0/", call)
 
     def test_runs_nothing_until_the_whole_script_has_arrived(self):
         lines = [line for line in (SCRIPTS / "install.sh").read_text().splitlines() if line.strip()]

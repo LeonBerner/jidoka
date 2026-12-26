@@ -6,11 +6,11 @@ import (
 	"reflect"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func writeHoldout(body string) runnerv1.Step {
-	return runnerv1.Step{Name: "holdout", Run: `printf '%s' '` + body + `' > "$JIDOKA_DIR/holdout.json"`}
+	return runnerv1.Step{Name: "holdout", Run: `printf '%s' '` + body + `' > "$TSUNE_DIR/holdout.json"`}
 }
 
 func TestARunReportsItsHeldOutTestsHoweverItEnds(t *testing.T) {
@@ -33,7 +33,7 @@ func TestARunReportsItsHeldOutTestsHoweverItEnds(t *testing.T) {
 	if err := os.WriteFile(outside, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	linked, _ := run(t, stepsRequest(runnerv1.Step{Name: "holdout", Run: `ln -s '` + outside + `' "$JIDOKA_DIR/holdout.json"`}))
+	linked, _ := run(t, stepsRequest(runnerv1.Step{Name: "holdout", Run: `ln -s '` + outside + `' "$TSUNE_DIR/holdout.json"`}))
 	if linked.Holdout != nil {
 		t.Fatalf("a holdout.json that is a link is followed: %+v", linked.Holdout)
 	}
@@ -45,7 +45,7 @@ func TestARunReportsItsHeldOutTestsHoweverItEnds(t *testing.T) {
 
 func TestHeldOutTestOutputHidesSecrets(t *testing.T) {
 	const token = "forge-token-0123456789abcdef"
-	request := stepsRequest(runnerv1.Step{Name: "holdout", Run: `printf '{"pull_request":7,"files":["a_test.go"],"command":["curl","%s"],"exit_code":1,"passed":false,"output":"token %s"}' "$GH_TOKEN" "$GH_TOKEN" > "$JIDOKA_DIR/holdout.json"`})
+	request := stepsRequest(runnerv1.Step{Name: "holdout", Run: `printf '{"pull_request":7,"files":["a_test.go"],"command":["curl","%s"],"exit_code":1,"passed":false,"output":"token %s"}' "$GH_TOKEN" "$GH_TOKEN" > "$TSUNE_DIR/holdout.json"`})
 	root := t.TempDir()
 	workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: token, Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home")})
 	if err != nil {

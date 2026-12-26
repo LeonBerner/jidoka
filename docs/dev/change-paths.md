@@ -44,7 +44,7 @@ changes. A **lifecycle** field, such as `awaits_merge`, changes when `jobs.Decid
 5. Add a state to `decide_test.go`. Rewrite `testdata/decide.golden` with
    `go test ./internal/jobs -update`, and read the diff.
 6. Say in `wellFormed` in `search_test.go` which jobs can have the field.
-7. Update `.jidoka/verify/jobs-decide`: the property in `SKILL.md`, `sync_commit`, and a mutant that
+7. Update `.tsune/verify/jobs-decide`: the property in `SKILL.md`, `sync_commit`, and a mutant that
    breaks the property.
 
 ### Record it
@@ -57,7 +57,7 @@ changes. A **lifecycle** field, such as `awaits_merge`, changes when `jobs.Decid
 
 Do this only if a caller must see the field:
 
-1. Add it to `api/jidoka/v1/jobs.proto`, and run `just generate`.
+1. Add it to `api/tsune/v1/jobs.proto`, and run `just generate`.
 2. Fill it in `jobMessage` in `internal/controlplane/jobs_api.go`. If a caller can set it, also read it
    from the request there.
 3. Show it in `web/src/features/job/`, such as in `facts.tsx`. Add it to a fixture in
@@ -66,7 +66,7 @@ Do this only if a caller must see the field:
    `components/new-job/` and `features/new-job/`. `draftFrom` in `features/new-job/draft.ts` copies the
    fields for **Start one like this**, and drops a field that it does not name.
 5. If a change of the field makes another read stale, add that read to `web/src/api/live.ts`.
-6. If `jidoka blame` shows it, change `internal/cli/blame.go`.
+6. If `tsune blame` shows it, change `internal/cli/blame.go`.
 7. Document it in `docs/run-api.md`.
 
 ### Give it to a step
@@ -93,9 +93,9 @@ change of their own.
 2. In `internal/step/contract/agent_options.go`, add it to `AgentOptionChanges` with its two functions and
    to `agentFile`, and check its value. `TestEachOptionIsInEachList` finds a list that you miss.
 3. If only some harnesses take it, say so in `internal/step/contract/harness.go`, and in `Harness` in
-   `api/jidoka/v1/runners.proto` and `internal/controlplane/runners_api.go`.
+   `api/tsune/v1/runners.proto` and `internal/controlplane/runners_api.go`.
 4. Give it to each harness program in `internal/harness`.
-5. Add it to `api/jidoka/v1/agent_options.proto`, run `just generate`, and change
+5. Add it to `api/tsune/v1/agent_options.proto`, run `just generate`, and change
    `internal/controlplane/agent_options.go`.
 6. In `web/src`, add it to `shared/agent-options.ts` and `components/agent-option-fields.tsx`. If only
    some harnesses take it, add that rule to `shared/harnesses.ts`.
@@ -106,7 +106,7 @@ Three places show only some of the options. Decide if the new one belongs there:
 
 - the composer of Home, in `web/src/features/home/composer.tsx`
 - the comparison of jobs, in `web/src/features/job/compared.tsx`
-- `jidoka blame`, in `internal/cli/blame.go`
+- `tsune blame`, in `internal/cli/blame.go`
 
 ## Add a setting
 
@@ -114,7 +114,7 @@ Three places show only some of the options. Decide if the new one belongs there:
    `settings.go` of `internal/agentrunner`, `dockerrunner` or `kuberunner`. A secret comes from the
    environment or a file, so its field is `yaml:"-"`.
 2. Add it to `examples/config.yaml` or `examples/runner.yaml`, and to `docs/configuration.md`.
-3. Decide if `jidoka reload` can apply it. `internal/controlplane/reload.go` lists each live setting in
+3. Decide if `tsune reload` can apply it. `internal/controlplane/reload.go` lists each live setting in
    `diffReload` and each other one in `restartSettingsDiff`. If it needs a restart, add it to
    [the one list](../configuration.md#settings-that-need-a-restart).
 4. Use it. `internal/controlplane` builds the modules and gives them their settings.
@@ -125,13 +125,13 @@ the rule changes a field in place, clone that field in `copied`, in the same fil
 A setting of a project also needs these files, because an admin can change it in the web app:
 
 - `internal/factory/projects.go`, which has the type and the check, with its queries and a migration
-- `api/jidoka/v1/setup.proto`, and `setup_api.go` and `project_*.go` in `internal/controlplane`
+- `api/tsune/v1/setup.proto`, and `setup_api.go` and `project_*.go` in `internal/controlplane`
 - `web/src/features/settings/projects.tsx`
 
 ## Add a harness
 
 An agent that speaks the Agent Client Protocol needs no code. A factory names it with `harness: acp` and
-`command:` ([Agents and skills](../agents-and-skills.md)). For a harness that Jidoka knows by name:
+`command:` ([Agents and skills](../agents-and-skills.md)). For a harness that Tsune knows by name:
 
 1. Add `internal/harness/<name>.go`. `Command` makes the arguments, and `Format` reads the output and
    reports the use of tokens.
@@ -154,7 +154,7 @@ Take the test data for `Format` from a real run of the harness, a failed one inc
 
 ## Change a merge rule
 
-`ship.Blocker` is the one rule for a merge that Jidoka does by itself. Several callers ask it, so a
+`ship.Blocker` is the one rule for a merge that Tsune does by itself. Several callers ask it, so a
 rule that you add to one caller only leaves a way around it. The code that reads the files of the merge
 gate and the review is in `internal/step/contract`.
 
@@ -164,12 +164,12 @@ gate and the review is in `internal/step/contract`.
    `api/runner/v1/merge.go`. The step, the control plane and Insights share it.
 3. Look at each caller in `internal/engine`: `pulls.go`, `merge_gate.go`, `merge_order.go`, and
    `Complete` in `engine.go`.
-4. Look at a person's merge in `internal/engine/person_merge.go`. A person can overrule Jidoka's
+4. Look at a person's merge in `internal/engine/person_merge.go`. A person can overrule Tsune's
    judgment, but never the rules of the forge.
 5. If a factory can set the rule, change `MergePolicy` in `internal/factory/merge.go`.
 6. Add the case to `merge_rule_test.go` in `internal/ship` and in `internal/engine`. These tests search
    histories of a pull request against the real code.
-7. Update `.jidoka/verify/merge-rule`: `SKILL.md`, `sync_commit` and a mutant. Then run
+7. Update `.tsune/verify/merge-rule`: `SKILL.md`, `sync_commit` and a mutant. Then run
    `just verify-mutants merge-rule`.
 8. Document the rule in `docs/merging.md`.
 

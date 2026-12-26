@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/dockerrunner"
-	"github.com/LeonBerner/jidoka/internal/kuberunner"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/dockerrunner"
+	"github.com/LeonBerner/tsune/internal/kuberunner"
 )
 
 type executorFunc func(context.Context, runnerv1.RunRequest) runnerv1.Completion
@@ -100,7 +100,7 @@ func TestALocalRunnerOffersTheACPProgramsOnItsPath(t *testing.T) {
 	if hello := daemon.hello(); strings.Join(hello.Harnesses, ",") != "steps,claude,acp:opencode" || !hello.Probed {
 		t.Fatalf("hello = %+v", hello)
 	}
-	if want := "jidoka: warning: acp: gemini is not on PATH, so this runner takes no agent that runs it\n"; !strings.HasSuffix(log.String(), want) || strings.Contains(log.String(), "opencode") {
+	if want := "tsune: warning: acp: gemini is not on PATH, so this runner takes no agent that runs it\n"; !strings.HasSuffix(log.String(), want) || strings.Contains(log.String(), "opencode") {
 		t.Fatalf("log = %q, want %q", log.String(), want)
 	}
 }

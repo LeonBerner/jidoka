@@ -10,7 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 )
 
 func TestAJobsChangeReachesAWatchingClientInUnderASecond(t *testing.T) {
@@ -23,7 +23,7 @@ func TestAJobsChangeReachesAWatchingClientInUnderASecond(t *testing.T) {
 
 	ctx, cancel := context.WithDeadline(t.Context(), waitDeadline(t))
 	defer cancel()
-	stream, err := s.jobClient().WatchJob(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobRequest{JobId: created.Id}), s.token))
+	stream, err := s.jobClient().WatchJob(ctx, withToken(connect.NewRequest(&tsunev1.WatchJobRequest{JobId: created.Id}), s.token))
 	if err != nil {
 		t.Fatal(err)
 	}

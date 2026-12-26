@@ -1,5 +1,5 @@
-import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
-import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
+import type { AgentRef } from "@/gen/tsune/v1/runners_pb";
+import type { Pipeline } from "@/gen/tsune/v1/pipelines_pb";
 import { agentKey } from "@/shared/agents";
 
 export function pipelineAgents(pipeline: Pipeline | undefined): AgentRef[] {

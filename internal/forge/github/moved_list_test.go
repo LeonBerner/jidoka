@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/labeltracker"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/labeltracker"
 )
 
 func paged(items []map[string]any) [][]map[string]any {
@@ -48,10 +48,10 @@ func TestGitHubIssuesReadEveryIssueWhenTheListMoves(t *testing.T) {
 		{"the only issue of the last page moves up", numberedIssues(1, pageSize+1), numberedIssues(2, pageSize+1), pageSize},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			github := fakegh.Install(t, "jidoka-bot")
+			github := fakegh.Install(t, "tsune-bot")
 			setPages(github, "issues", paged(test.before))
 			github.ChangePagesAfter("issues", 1, paged(test.after)...)
-			found, more, err := issues{client: New(nil).client}.Labelled(t.Context(), repo, "jidoka", since)
+			found, more, err := issues{client: New(nil).client}.Labelled(t.Context(), repo, "tsune", since)
 			if err != nil || more || len(found) != test.want {
 				t.Fatalf("read %d issues, more = %v, %v; want %d", len(found), more, err, test.want)
 			}
@@ -64,7 +64,7 @@ func TestGitHubIssuesReadEveryIssueWhenTheListMoves(t *testing.T) {
 
 func TestGitHubIssuesReadEveryCommentWhenOneIsDeleted(t *testing.T) {
 	for _, last := range []int{pageSize + 1, pageSize + 2} {
-		github := fakegh.Install(t, "jidoka-bot")
+		github := fakegh.Install(t, "tsune-bot")
 		setPages(github, "comments", paged(numberedComments(1, last)))
 		github.ChangePagesAfter("comments", 1, paged(numberedComments(2, last))...)
 		found, err := issues{client: New(nil).client}.Comments(t.Context(), repo, since, time.Time{})
@@ -87,11 +87,11 @@ func TestGitHubIssuesReadEveryCommentWhenOneIsDeleted(t *testing.T) {
 func TestGitHubIssuesReadWhoLabelledLastWhenACommentIsDeleted(t *testing.T) {
 	github, issues, _ := newIssues(t)
 	github.SetPage("issues", 1, labelledIssue(5, since.Add(time.Hour)))
-	timeline := []map[string]any{labelled("labeled", 7, "jidoka", 1)}
+	timeline := []map[string]any{labelled("labeled", 7, "tsune", 1)}
 	for second := 2; second <= pageSize; second++ {
 		timeline = append(timeline, map[string]any{"event": "commented", "actor": person(7, "alice"), "created_at": since.Add(time.Duration(second) * time.Second)})
 	}
-	timeline = append(timeline, labelled("labeled", 11, "jidoka", pageSize+1))
+	timeline = append(timeline, labelled("labeled", 11, "tsune", pageSize+1))
 	setPages(github, "timeline-5", paged(timeline))
 	github.ChangePagesAfter("timeline-5", 1, paged(slices.Delete(slices.Clone(timeline), 1, 2))...)
 	assignments, err := issues.Assignments(t.Context(), since)
@@ -127,7 +127,7 @@ func TestReviewCommentsReadEveryTextWhenAListMoves(t *testing.T) {
 	for list, kind := range map[string]forge.CommentKind{"reviews-7": forge.CommentReview, "review-comments-7": forge.CommentDiff, "issue-comments-7": forge.CommentConversation} {
 		for _, last := range []int{pageSize + 1, pageSize + 2} {
 			t.Run(fmt.Sprintf("%s to %d", list, last), func(t *testing.T) {
-				github := fakegh.Install(t, "jidoka-bot")
+				github := fakegh.Install(t, "tsune-bot")
 				setPages(github, list, paged(texts[:last]))
 				github.ChangePagesAfter(list, 1, paged(texts[1:last])...)
 				comments, err := New(nil).ReviewComments(t.Context(), repo, 7)
@@ -150,7 +150,7 @@ func TestReviewCommentsReadEveryTextWhenAListMoves(t *testing.T) {
 }
 
 func TestReviewCommentsFailWhenAListMovesDuringEachRead(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	last := pageSize + 20
 	setPages(github, "issue-comments-7", paged(numberedComments(1, last)))
 	for first := 2; first <= 10; first++ {
@@ -162,7 +162,7 @@ func TestReviewCommentsFailWhenAListMovesDuringEachRead(t *testing.T) {
 }
 
 func TestReviewCommentsReadOnPastAShortPage(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	setPages(github, "issue-comments-7", [][]map[string]any{numberedComments(1, 3), numberedComments(4, 5)})
 	if comments, err := New(nil).ReviewComments(t.Context(), repo, 7); err != nil || len(comments) != 5 {
 		t.Fatalf("read %d comments, %v; want 5", len(comments), err)

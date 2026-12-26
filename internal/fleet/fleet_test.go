@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 type runs map[string]int

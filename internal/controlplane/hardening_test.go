@@ -11,18 +11,18 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 const (
-	listJobs    = "/api/jidoka.v1.JobService/ListJobs?encoding=json&message=%7B%7D"
-	signInPath  = "/api/jidoka.v1.IdentityService/SignIn"
-	createToken = "/api/jidoka.v1.TokenService/CreateToken"
+	listJobs    = "/api/tsune.v1.JobService/ListJobs?encoding=json&message=%7B%7D"
+	signInPath  = "/api/tsune.v1.IdentityService/SignIn"
+	createToken = "/api/tsune.v1.TokenService/CreateToken"
 )
 
 func onPublicURL(settings *config.Config) {
@@ -76,7 +76,7 @@ func TestProxyAwareHostCookieAndSecurityHeaders(t *testing.T) {
 }
 
 func TestHealthzOmitsVersionOnPublicNonLoopback(t *testing.T) {
-	answer := serveWithHost(handlerOf(t, onPublicURL), "/healthz", "jidoka.example.com")
+	answer := serveWithHost(handlerOf(t, onPublicURL), "/healthz", "tsune.example.com")
 	if answer.Code != http.StatusOK || strings.Contains(answer.Body.String(), planetest.Version) || !strings.Contains(answer.Body.String(), `"ok":true`) {
 		t.Fatalf("public healthz = %d: %s", answer.Code, answer.Body)
 	}
@@ -96,13 +96,13 @@ func TestCanonicalHostAndLoopbackProxyHost(t *testing.T) {
 		path, host string
 		want       int
 	}{
-		{"public_url host on loopback proxy", loopback, "/", "jidoka.example.com", http.StatusOK},
+		{"public_url host on loopback proxy", loopback, "/", "tsune.example.com", http.StatusOK},
 		{"loopback host on loopback proxy", loopback, "/healthz", "127.0.0.1:7331", http.StatusOK},
 		{"evil host on loopback proxy", loopback, "/", "evil.example", http.StatusMisdirectedRequest},
-		{"healthz on an alias", wildcard, "/healthz", "jidoka.alias.example", http.StatusOK},
-		{"the web app on an alias", wildcard, "/?foo=bar", "jidoka.alias.example", http.StatusTemporaryRedirect},
-		{"API on an alias", wildcard, listJobs, "jidoka.alias.example", http.StatusMisdirectedRequest},
-		{"OAuth callback on an alias", wildcard, "/auth/github/callback", "jidoka.alias.example", http.StatusMisdirectedRequest},
+		{"healthz on an alias", wildcard, "/healthz", "tsune.alias.example", http.StatusOK},
+		{"the web app on an alias", wildcard, "/?foo=bar", "tsune.alias.example", http.StatusTemporaryRedirect},
+		{"API on an alias", wildcard, listJobs, "tsune.alias.example", http.StatusMisdirectedRequest},
+		{"OAuth callback on an alias", wildcard, "/auth/github/callback", "tsune.alias.example", http.StatusMisdirectedRequest},
 		{"loopback API on a wildcard listener reaches the sign-in check", wildcard, listJobs, "127.0.0.1:8080", http.StatusUnauthorized},
 	} {
 		answer := serveWithHost(test.handler, test.path, test.host)
@@ -132,7 +132,7 @@ func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
 		return by.Do(t, request).Status
 	}
 
-	if got := send(browser, http.MethodPost, "/api/jidoka.v1.IdentityService/SignOut", `{}`, "Sec-Fetch-Site", "cross-site"); got != http.StatusForbidden {
+	if got := send(browser, http.MethodPost, "/api/tsune.v1.IdentityService/SignOut", `{}`, "Sec-Fetch-Site", "cross-site"); got != http.StatusForbidden {
 		t.Fatalf("cross-site cookie mutation = %d, want 403", got)
 	}
 	if got := send(p.Anyone(), http.MethodPost, signInPath, `{"token":"`+p.Operator.Token+`"}`, "Origin", "null"); got != http.StatusForbidden {
@@ -141,7 +141,7 @@ func TestCSRFProtectionBlocksCrossOriginAndAllowsBearer(t *testing.T) {
 	if got := send(browser, http.MethodPost, createToken, newToken, "Origin", "https://evil.example"); got != http.StatusForbidden {
 		t.Fatalf("cross-origin cookie POST = %d, want 403", got)
 	}
-	if tokens := planetest.Must(t, p.Operator.Tokens.ListTokens, &jidokav1.ListTokensRequest{}).Tokens; tokenNamed(tokens, "x") != nil {
+	if tokens := planetest.Must(t, p.Operator.Tokens.ListTokens, &tsunev1.ListTokensRequest{}).Tokens; tokenNamed(tokens, "x") != nil {
 		t.Fatalf("the refused call made a token: %v", tokens)
 	}
 	if got := send(browser, http.MethodPost, createToken, newToken, "Content-Type", "text/plain"); got != http.StatusUnsupportedMediaType {
@@ -212,14 +212,14 @@ func TestDisableTokenSigninBlocksSignIn(t *testing.T) {
 	if answer.Status != http.StatusForbidden || sessionIn(answer.Header) != nil {
 		t.Fatalf("disabled token sign-in = %d: %s", answer.Status, answer.Body)
 	}
-	if status := planetest.Must(t, p.Anyone().Identity.GetAuthStatus, &jidokav1.GetAuthStatusRequest{}); slices.Contains(status.Methods, jidokav1.AuthMethod_AUTH_METHOD_TOKEN) {
+	if status := planetest.Must(t, p.Anyone().Identity.GetAuthStatus, &tsunev1.GetAuthStatusRequest{}); slices.Contains(status.Methods, tsunev1.AuthMethod_AUTH_METHOD_TOKEN) {
 		t.Fatalf("status = %v", status)
 	}
 }
 
 func TestSignOutAllowedForReadScopedToken(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	planetest.Must(t, p.HostToken(t, "viewer-tok", identity.ScopeRead).Identity.SignOut, &jidokav1.SignOutRequest{})
+	planetest.Must(t, p.HostToken(t, "viewer-tok", identity.ScopeRead).Identity.SignOut, &tsunev1.SignOutRequest{})
 }
 
 func limitedAfter(t *testing.T, call func() error, refused connect.Code) {
@@ -239,7 +239,7 @@ func limitedAfter(t *testing.T, call func() error, refused connect.Code) {
 func TestSignInIsLimitedByClientAddress(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	with := func(token string) error {
-		_, err := planetest.Call(t, p.Anyone().Identity.SignIn, &jidokav1.SignInRequest{Token: token})
+		_, err := planetest.Call(t, p.Anyone().Identity.SignIn, &tsunev1.SignInRequest{Token: token})
 		return err
 	}
 	limitedAfter(t, func() error { return with("wrong") }, connect.CodeUnauthenticated)
@@ -251,7 +251,7 @@ func TestSignInIsLimitedByClientAddress(t *testing.T) {
 func TestPrepareInviteIsRateLimitedByAddress(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	limitedAfter(t, func() error {
-		_, err := planetest.Call(t, p.Anyone().Identity.PrepareInvite, &jidokav1.PrepareInviteRequest{Token: "mjv_wrong"})
+		_, err := planetest.Call(t, p.Anyone().Identity.PrepareInvite, &tsunev1.PrepareInviteRequest{Token: "mjv_wrong"})
 		return err
 	}, connect.CodeNotFound)
 }
@@ -259,7 +259,7 @@ func TestPrepareInviteIsRateLimitedByAddress(t *testing.T) {
 func TestAWildcardListenerNeedsPublicURLAndLogsNoDatabaseSecret(t *testing.T) {
 	settings := planetest.Config()
 	settings.Server.Listen = ":8080"
-	settings.Server.Database = "postgres://jidoka:secret@db.example.com:5432/jidoka?sslmode=require"
+	settings.Server.Database = "postgres://tsune:secret@db.example.com:5432/tsune?sslmode=require"
 	if _, err := controlplane.New(settings, controlplane.Stores{}, planetest.Steps(), planetest.Version, io.Discard); err == nil || !strings.Contains(err.Error(), "server.public_url") {
 		t.Fatalf("expected empty public_url guardrail error, got: %v", err)
 	}

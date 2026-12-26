@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/identity/internal/sqlitedb"
 )
 
 var ErrTokenExists = errors.New("an active token with this name exists")
@@ -21,7 +21,7 @@ var ErrTokenExists = errors.New("an active token with this name exists")
 // A name stays with one token and the tokens regenerated from it. So a runner's
 // runs never pass to a later token with the same name.
 // ErrForgeTokenKept is why nobody regenerates a forge token: the new secret would act as its owner for somebody else.
-var ErrForgeTokenKept = errors.New("nobody can regenerate a forge access token, because it acts as its owner; revoke it, and make a new one on the host with jidoka token create")
+var ErrForgeTokenKept = errors.New("nobody can regenerate a forge access token, because it acts as its owner; revoke it, and make a new one on the host with tsune token create")
 
 var ErrTokenNameUsed = errors.New("a revoked token had this name; choose another name")
 

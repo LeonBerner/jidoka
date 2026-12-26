@@ -6,11 +6,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
 )
 
 func threePipelines() *factory.Factory {
@@ -61,7 +61,7 @@ func TestCreateJobPipelineIsRunAndListed(t *testing.T) {
 
 	request := planetest.NewJob("run-with-pipeline")
 	request.Pipeline = "fast"
-	request.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Run on fast pipeline"}
+	request.Work = &tsunev1.CreateJobRequest_Prompt{Prompt: "Run on fast pipeline"}
 	response, err := create(t, p, request)
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +77,7 @@ func TestCreateJobPipelineIsRunAndListed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	list := listed(t, p, &jidokav1.ListJobsRequest{})
+	list := listed(t, p, &tsunev1.ListJobsRequest{})
 	if len(list.Jobs) != 2 {
 		t.Fatalf("list jobs = %v", list)
 	}
@@ -106,7 +106,7 @@ func TestCreateJobUnknownPipelineAndChildPipeline(t *testing.T) {
 
 	parentRequest := planetest.NewJob("parent-child-pipeline")
 	parentRequest.Pipeline = "default"
-	parentRequest.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Parent job"}
+	parentRequest.Work = &tsunev1.CreateJobRequest_Prompt{Prompt: "Parent job"}
 	created, err := create(t, p, parentRequest)
 	if err != nil {
 		t.Fatal(err)
@@ -147,12 +147,12 @@ func TestAutomationsTakeAPipelineOnCreateUpdateListAndRun(t *testing.T) {
 	}
 
 	override := "fast"
-	started, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "nightly-fast", Pipeline: &override})
+	started, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "nightly-fast", Pipeline: &override})
 	if err != nil || !started.Created || started.Job.Pipeline != "fast" {
 		t.Fatalf("run with pipeline override = %v, err = %v, want a job on fast", started, err)
 	}
 	unknown := "nonexistent"
-	if _, err := runAutomation(t, p, &jidokav1.RunAutomationRequest{Name: "nightly-fast", Pipeline: &unknown}); planetest.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := runAutomation(t, p, &tsunev1.RunAutomationRequest{Name: "nightly-fast", Pipeline: &unknown}); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("run with unknown pipeline: err = %v", err)
 	}
 }
@@ -172,7 +172,7 @@ func TestSettingsReportThePipelineGitHubIssuesAndLinearUse(t *testing.T) {
 	if issues := githubSettings(t, p, false).Issues; issues.Pipeline != "issues-pipe" {
 		t.Fatalf("github issues settings = %v", issues)
 	}
-	if linear := planetest.Must(t, p.Operator.Setup.GetLinearSettings, &jidokav1.GetLinearSettingsRequest{}); linear.Pipeline != "linear-pipe" {
+	if linear := planetest.Must(t, p.Operator.Setup.GetLinearSettings, &tsunev1.GetLinearSettingsRequest{}); linear.Pipeline != "linear-pipe" {
 		t.Fatalf("linear settings = %v", linear)
 	}
 }

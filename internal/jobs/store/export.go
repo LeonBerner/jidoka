@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func (s *Store) ExportEvents(ctx context.Context, jobID string) ([]record.ExportedEvent, error) {

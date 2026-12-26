@@ -3,7 +3,7 @@ kind: Kustomization
 resources:
   - ../control-plane-gke
 replicas:
-  - name: jidoka-control-plane
+  - name: tsune-control-plane
     count: 0
-  - name: jidoka-runner
+  - name: tsune-runner
     count: 0

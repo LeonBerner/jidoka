@@ -1,5 +1,5 @@
 import React from "react";
-import { HistoryKind, type HistoryEntry } from "@/gen/jidoka/v1/jobs_pb";
+import { HistoryKind, type HistoryEntry } from "@/gen/tsune/v1/jobs_pb";
 import { timestampISO } from "@/shared/timestamp";
 import { relativeTime } from "@/shared/relative-time";
 import { Section } from "@/components/section";

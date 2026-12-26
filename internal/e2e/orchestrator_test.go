@@ -9,10 +9,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func (s *system) startJob(t *testing.T, key, pipeline string) record.Job {
@@ -31,7 +31,7 @@ func gatedFactory(output string) func(t *testing.T, directory string) {
 timeout: 5m
 steps:
   - name: checkout
-    run: gh repo clone "$JIDOKA_REPO" . -- --quiet
+    run: gh repo clone "$TSUNE_REPO" . -- --quiet
   - name: before
     run: echo before >> %[1]s/steps
   - name: approve
@@ -49,7 +49,7 @@ func TestAnApprovedGateRunsTheRestOfThePipeline(t *testing.T) {
 	s.output = output
 	job := s.startJob(t, "api:gated", "gated")
 	s.waitForState(t, job.ID, jobs.Waiting)
-	if _, err := s.jobClient().ApproveGate(t.Context(), withToken(connect.NewRequest(&jidokav1.ApproveGateRequest{JobId: job.ID}), s.token)); err != nil {
+	if _, err := s.jobClient().ApproveGate(t.Context(), withToken(connect.NewRequest(&tsunev1.ApproveGateRequest{JobId: job.ID}), s.token)); err != nil {
 		t.Fatal(err)
 	}
 	s.waitForState(t, job.ID, jobs.Done)
@@ -69,14 +69,14 @@ func TestAJobSentBackFromItsGateFixesItsOwnWorkAndReachesTheGateAgain(t *testing
 timeout: 5m
 steps:
   - name: checkout
-    run: gh repo clone "$JIDOKA_REPO" . -- --quiet
+    run: gh repo clone "$TSUNE_REPO" . -- --quiet
   - name: plan
     run: echo plan >> %[1]s/steps
   - name: implement
     run: |
       echo implement >> %[1]s/steps
-      if grep -q "Sent back gate" "$JIDOKA_DIR/prompt.md"; then
-        cp "$JIDOKA_DIR/prompt.md" %[1]s/second-prompt
+      if grep -q "Sent back gate" "$TSUNE_DIR/prompt.md"; then
+        cp "$TSUNE_DIR/prompt.md" %[1]s/second-prompt
         cat greeting.txt draft.txt > %[1]s/kept
         echo hello > greeting.txt
       else
@@ -96,9 +96,9 @@ steps:
 	s.output = output
 	job := s.startJob(t, "api:reviewed", "reviewed")
 	s.waitForState(t, job.ID, jobs.Waiting)
-	change := func() *jidokav1.GetGateChangeResponse {
+	change := func() *tsunev1.GetGateChangeResponse {
 		t.Helper()
-		response, err := s.jobClient().GetGateChange(t.Context(), withToken(connect.NewRequest(&jidokav1.GetGateChangeRequest{JobId: job.ID}), s.token))
+		response, err := s.jobClient().GetGateChange(t.Context(), withToken(connect.NewRequest(&tsunev1.GetGateChangeRequest{JobId: job.ID}), s.token))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,14 +110,14 @@ steps:
 		t.Fatalf("change = %v", first)
 	}
 
-	sent, err := s.jobClient().SendBackGate(t.Context(), withToken(connect.NewRequest(&jidokav1.SendBackGateRequest{
+	sent, err := s.jobClient().SendBackGate(t.Context(), withToken(connect.NewRequest(&tsunev1.SendBackGateRequest{
 		JobId: job.ID, Message: "Almost.", RunId: first.RunId,
-		Comments: []*jidokav1.LineComment{
+		Comments: []*tsunev1.LineComment{
 			{Commit: first.Commits[0].Sha, Path: "greeting.txt", Line: 1, Body: "Fix the spelling."},
 			{Path: "draft.txt", Line: 1, Body: "Is this needed?"},
 		},
 	}), s.token))
-	if err != nil || sent.Msg.Job.Gate.GetDecision() != jidokav1.GateDecision_GATE_DECISION_SENT_BACK {
+	if err != nil || sent.Msg.Job.Gate.GetDecision() != tsunev1.GateDecision_GATE_DECISION_SENT_BACK {
 		t.Fatalf("SendBackGate = %v, %v", sent, err)
 	}
 	eventually(t, "the job to reach its gate again", func() bool {
@@ -143,7 +143,7 @@ steps:
 		t.Fatalf("the change after the fix = %v", second)
 	}
 
-	if _, err := s.jobClient().ApproveGate(t.Context(), withToken(connect.NewRequest(&jidokav1.ApproveGateRequest{JobId: job.ID}), s.token)); err != nil {
+	if _, err := s.jobClient().ApproveGate(t.Context(), withToken(connect.NewRequest(&tsunev1.ApproveGateRequest{JobId: job.ID}), s.token)); err != nil {
 		t.Fatal(err)
 	}
 	s.waitForState(t, job.ID, jobs.Done)
@@ -167,7 +167,7 @@ steps:
 		_, err := os.Stat(filepath.Join(output, "started"))
 		return err == nil
 	})
-	if _, err := s.jobClient().CancelJob(t.Context(), withToken(connect.NewRequest(&jidokav1.CancelJobRequest{JobId: job.ID}), s.token)); err != nil {
+	if _, err := s.jobClient().CancelJob(t.Context(), withToken(connect.NewRequest(&tsunev1.CancelJobRequest{JobId: job.ID}), s.token)); err != nil {
 		t.Fatal(err)
 	}
 	s.waitForState(t, job.ID, jobs.Cancelled)

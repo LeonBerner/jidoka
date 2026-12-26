@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/tsune/internal/ship"
 )
 
 // The rule reads sync_commit only for its form: CI's shallow clone has no older commit to look up.

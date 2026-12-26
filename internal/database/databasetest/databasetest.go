@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 )
 
 const Env = "TEST_POSTGRES_URL"
 
-const onlyPostgresEnv = "JIDOKA_TEST_ONLY_POSTGRES"
+const onlyPostgresEnv = "TSUNE_TEST_ONLY_POSTGRES"
 
 func Open(t testing.TB) *database.DB {
 	t.Helper()
@@ -31,7 +31,7 @@ func Open(t testing.TB) *database.DB {
 
 func SQLitePath(t testing.TB) string {
 	t.Helper()
-	return filepath.Join(t.TempDir(), "jidoka.db")
+	return filepath.Join(t.TempDir(), "tsune.db")
 }
 
 func RequirePostgres(t testing.TB) string {
@@ -124,12 +124,12 @@ type Template struct {
 // prepare must close what it opened, so the whole database is in the one file.
 func NewTemplate(prepare func(path string) error) *Template {
 	return &Template{file: sync.OnceValues(func() ([]byte, error) {
-		directory, err := os.MkdirTemp("", "jidoka-databasetest-")
+		directory, err := os.MkdirTemp("", "tsune-databasetest-")
 		if err != nil {
 			return nil, err
 		}
 		defer os.RemoveAll(directory)
-		path := filepath.Join(directory, "jidoka.db")
+		path := filepath.Join(directory, "tsune.db")
 		if err := prepare(path); err != nil {
 			return nil, err
 		}

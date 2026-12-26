@@ -1,5 +1,5 @@
 import { Code } from "@/components/ui/code";
-import type { Automation } from "@/gen/jidoka/v1/automations_pb";
+import type { Automation } from "@/gen/tsune/v1/automations_pb";
 import { timestampISO } from "@/shared/timestamp";
 import { formatDueAt, formatNextDue } from "@/shared/automations";
 import { describeCron } from "./schedule";

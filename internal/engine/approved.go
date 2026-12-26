@@ -7,10 +7,10 @@ import (
 	"errors"
 	"fmt"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // The gate shows each GateTrigger's jobs, so a person approves the jobs that
@@ -64,7 +64,7 @@ func (e *Engine) changedSinceGate(ctx context.Context, fac *factory.Factory, par
 	}
 	checkpoint, err := e.Store.RunCheckpoint(ctx, run.CheckpointRunID)
 	if errors.Is(err, record.ErrNotFound) {
-		return &refusedTrigger{step: reported.Step, reason: "Jidoka no longer has the checkpoint this run resumed from, so it cannot tell whether a gate approved these jobs"}, nil
+		return &refusedTrigger{step: reported.Step, reason: "Tsune no longer has the checkpoint this run resumed from, so it cannot tell whether a gate approved these jobs"}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read the checkpoint of run %s: %w", run.CheckpointRunID, err)

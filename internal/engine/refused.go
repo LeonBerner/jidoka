@@ -2,7 +2,7 @@ package engine
 
 import "fmt"
 
-// RefusedError says why Jidoka does not do what a person asked of a job.
+// RefusedError says why Tsune does not do what a person asked of a job.
 type RefusedError struct {
 	Because Because
 	err     error

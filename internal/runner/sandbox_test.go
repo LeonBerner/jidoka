@@ -66,18 +66,18 @@ func TestExecuteReportsASandboxedProgramItCannotFind(t *testing.T) {
 	result, err := Execute(t.Context(), Options{
 		Directory:     t.TempDir(),
 		DataDirectory: t.TempDir(),
-		Command:       Command{Name: "missing", Args: []string{"jidoka-no-such-program"}, Timeout: testTimeout},
+		Command:       Command{Name: "missing", Args: []string{"tsune-no-such-program"}, Timeout: testTimeout},
 		Stdout:        &bytes.Buffer{},
 		Stderr:        &bytes.Buffer{},
 		Sandbox:       &prefixSandbox{},
 	})
-	if err == nil || result.State != StateFailed || !strings.Contains(err.Error(), `start command "jidoka-no-such-program"`) {
+	if err == nil || result.State != StateFailed || !strings.Contains(err.Error(), `start command "tsune-no-such-program"`) {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
 }
 
 func TestExecuteAppendsWhatTheSandboxDeniedAFailedProcess(t *testing.T) {
-	const denied = "jidoka: sandbox denied 1 operation during this step:\n  file-read-data /secret (cat)\n"
+	const denied = "tsune: sandbox denied 1 operation during this step:\n  file-read-data /secret (cat)\n"
 	sandbox := &prefixSandbox{denied: denied}
 	var stderr bytes.Buffer
 	result, err := Execute(t.Context(), Options{
@@ -103,7 +103,7 @@ func TestExecuteAppendsWhatTheSandboxDeniedAFailedProcess(t *testing.T) {
 }
 
 func TestExecuteDoesNotAskWhatTheSandboxDeniedASucceededProcess(t *testing.T) {
-	sandbox := &prefixSandbox{denied: "jidoka: sandbox denied 1 operation during this step:\n"}
+	sandbox := &prefixSandbox{denied: "tsune: sandbox denied 1 operation during this step:\n"}
 	result, err := Execute(t.Context(), Options{
 		Directory:     t.TempDir(),
 		DataDirectory: t.TempDir(),
@@ -124,7 +124,7 @@ func TestExecuteDoesNotAskWhatTheSandboxDeniedASucceededProcess(t *testing.T) {
 }
 
 func TestExecuteDoesNotAskWhatTheSandboxDeniedACancelledProcess(t *testing.T) {
-	sandbox := &prefixSandbox{denied: "jidoka: sandbox denied 1 operation during this step:\n"}
+	sandbox := &prefixSandbox{denied: "tsune: sandbox denied 1 operation during this step:\n"}
 	ctx, cancel := context.WithCancel(t.Context())
 	time.AfterFunc(200*time.Millisecond, cancel)
 	result, _ := Execute(ctx, Options{

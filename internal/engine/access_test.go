@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/orchestrator"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 type fakeAccess struct {
@@ -155,7 +155,7 @@ func TestAHeartbeatStopsARunOfWhoMayNoLongerWrite(t *testing.T) {
 	}
 }
 
-func TestJidokaMergesOnlyForWhoMayStillWrite(t *testing.T) {
+func TestTsuneMergesOnlyForWhoMayStillWrite(t *testing.T) {
 	for _, test := range []struct {
 		name            string
 		answer, advance error

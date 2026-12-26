@@ -4,12 +4,12 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/ship"
 )
 
-// A JSON-encoded ship.Watch with an empty or absent hold means Jidoka will
+// A JSON-encoded ship.Watch with an empty or absent hold means Tsune will
 // merge once checks pass, rather than hold the pull request for a person.
 func WaitsForChecks(job record.Job) bool {
 	if job.State != jobs.PRReady {
@@ -26,7 +26,7 @@ func WaitsForChecks(job record.Job) bool {
 	return watch.Hold == ""
 }
 
-// HoldOf is why Jidoka left the pull request of a job to a person.
+// HoldOf is why Tsune left the pull request of a job to a person.
 func HoldOf(job record.Job, entries []record.Entry) string {
 	if job.State != jobs.PRReady || WaitsForChecks(job) {
 		return ""

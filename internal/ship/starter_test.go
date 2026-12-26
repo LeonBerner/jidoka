@@ -15,7 +15,7 @@ var ana = Starter{Login: "ana", Email: "5+ana@users.noreply.github.com", From: "
 const anasTrailer = "Co-authored-by: ana <5+ana@users.noreply.github.com>"
 
 func TestAddJobEndsTheBodyWithTheJobAndWhoStartedIt(t *testing.T) {
-	const link = "https://jidoka.example.com/#/jobs/j_1"
+	const link = "https://tsune.example.com/#/jobs/j_1"
 	for _, test := range []struct {
 		starter     Starter
 		jobID, link string
@@ -27,7 +27,7 @@ func TestAddJobEndsTheBodyWithTheJobAndWhoStartedIt(t *testing.T) {
 		{Starter{Login: "ana"}, "j_1", "", "Body\n\nJob j_1\n"},
 		{Starter{Login: "ana", Email: "a@b>\nInjected: yes"}, "j_1", "", "Body\n\nJob j_1\n"},
 		{Starter{Login: "ana\nInjected: yes", Email: "a@b"}, "j_1", "", "Body\n\nJob j_1\n"},
-		{Starter{}, "j_1", "https://jidoka.example.com/) [x](y", "Body\n\nJob j_1\n"},
+		{Starter{}, "j_1", "https://tsune.example.com/) [x](y", "Body\n\nJob j_1\n"},
 		{ana, "", link, "Body\n"},
 	} {
 		if got := AddJob("Body\n", test.starter, test.jobID, test.link); got != test.want {
@@ -67,14 +67,14 @@ func branchToPush(t *testing.T) (repo, pushed string) {
 	}
 	commit("start", "Start")
 	run(t, repo, "push", "--quiet", "origin", "HEAD:main")
-	run(t, repo, "switch", "--quiet", "-c", "jidoka/j_1")
+	run(t, repo, "switch", "--quiet", "-c", "tsune/j_1")
 	commit("first", "First")
 	run(t, repo, "push", "--quiet", "origin", "HEAD")
 	pushed = run(t, repo, "rev-parse", "HEAD")
 	commit("second", "Second\n\nPiece: T2")
 	run(t, repo, "switch", "--quiet", "-c", "theirs", pushed)
 	commit("third", "Third", "-c", "user.email=somebody@example.com")
-	run(t, repo, "switch", "--quiet", "jidoka/j_1")
+	run(t, repo, "switch", "--quiet", "tsune/j_1")
 	run(t, repo, "merge", "--quiet", "--no-edit", "theirs")
 	commit("fourth", "Fourth")
 	return repo, pushed
@@ -113,7 +113,7 @@ func TestPushCreditsWhoStartedTheJob(t *testing.T) {
 		"First":  "First",
 		"Second": "Second\n\nPiece: T2\n" + anasTrailer,
 		"Third":  "Third",
-		"Merge":  "Merge branch 'theirs' into jidoka/j_1",
+		"Merge":  "Merge branch 'theirs' into tsune/j_1",
 		"Fourth": "Fourth\n\n" + anasTrailer,
 	} {
 		if got := run(t, repo, "log", "--format=%B", "--grep=^"+subject, "HEAD"); got != want {
@@ -124,7 +124,7 @@ func TestPushCreditsWhoStartedTheJob(t *testing.T) {
 		run(t, repo, "merge-base", "--is-ancestor", kept, "HEAD")
 	}
 	head := run(t, repo, "rev-parse", "HEAD")
-	if on := run(t, repo, "ls-remote", "origin", "refs/heads/jidoka/j_1"); !strings.HasPrefix(on, head) {
+	if on := run(t, repo, "ls-remote", "origin", "refs/heads/tsune/j_1"); !strings.HasPrefix(on, head) {
 		t.Fatalf("origin has %q, want %s", on, head)
 	}
 	if status := run(t, repo, "status", "--porcelain"); status != "" || !strings.Contains(log, "Credited ana on ") {

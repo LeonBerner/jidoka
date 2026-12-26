@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
+	"github.com/LeonBerner/tsune/internal/config"
 )
 
 // AppSlug is the name of the GitHub App in its address on github.com.
-const AppSlug = "jidokaagent"
+const AppSlug = "tsuneagent"
 
 // AppToken is what the GitHub App gives for a repository.
 const AppToken = "ghs_for_a_step"
@@ -79,7 +79,7 @@ func (g *GitHubAPI) RefuseApp(message string) {
 	g.app.refusal = message
 }
 
-// Looks counts how often Jidoka asked whether the app is on a repository.
+// Looks counts how often Tsune asked whether the app is on a repository.
 func (g *GitHubAPI) Looks(repository string) int {
 	g.mu.Lock()
 	defer g.mu.Unlock()

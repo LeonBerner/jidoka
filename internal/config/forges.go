@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 const ForgeKindForgejo = forge.KindForgejo
@@ -151,7 +151,7 @@ func checkReviewBots(bots []string, handle string) error {
 		case !forge.ValidLogin(login) || strings.Contains(login, "*"):
 			return fmt.Errorf("%q is not a login; list each bot by its own", login)
 		case strings.EqualFold(login, strings.TrimSpace(handle)):
-			return fmt.Errorf("%s is Jidoka's own account, whose comments never count", login)
+			return fmt.Errorf("%s is Tsune's own account, whose comments never count", login)
 		}
 		bots[index] = login
 	}
@@ -181,7 +181,7 @@ func applyForgeIssuesDefaults(issues ForgeIssues, entry Forge) (ForgeIssues, err
 	}
 	if len(issues.Repositories) == 0 {
 		if len(entry.Repositories) == 0 {
-			return ForgeIssues{}, errors.New(": list the forge's repositories, whose issues Jidoka watches")
+			return ForgeIssues{}, errors.New(": list the forge's repositories, whose issues Tsune watches")
 		}
 		issues.Repositories = slices.Clone(entry.Repositories)
 		return issues, nil

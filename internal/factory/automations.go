@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/factory/internal/sqlitedb"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/factory/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func automationOf(row sqlitedb.Automation) (Automation, error) {

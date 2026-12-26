@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Code } from "@/components/ui/code";
 import { TableCell, TableRow } from "@/components/ui/table";
-import type { Automation } from "@/gen/jidoka/v1/automations_pb";
+import type { Automation } from "@/gen/tsune/v1/automations_pb";
 import { agentOptions } from "@/shared/agents";
 import { HarnessMark } from "@/components/harness-mark";
 import { harnessLabel, useHarnesses } from "@/shared/harnesses";

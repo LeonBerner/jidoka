@@ -9,8 +9,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 )
 
 // ExchangePath is the long poll of the runner protocol.
@@ -30,7 +30,7 @@ type Runner struct {
 // NewRunner registers a runner with a runner token of its own.
 func (p *Plane) NewRunner(t testing.TB, name string) *Runner {
 	t.Helper()
-	created := Must(t, p.Operator.Tokens.CreateToken, &jidokav1.CreateTokenRequest{Name: name, Role: jidokav1.TokenRole_TOKEN_ROLE_RUNNER})
+	created := Must(t, p.Operator.Tokens.CreateToken, &tsunev1.CreateTokenRequest{Name: name, Role: tsunev1.TokenRole_TOKEN_ROLE_RUNNER})
 	return p.RunnerWith(name, created.Secret)
 }
 

@@ -7,15 +7,15 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func judgedPull(e *engine.Engine) *forgetest.Pull {
@@ -36,7 +36,7 @@ func opened(t *testing.T, e *engine.Engine, run *runnerv1.RunRequest) {
 func TestAPullRequestIsJudgedByAMergeGateRunAtItsHead(t *testing.T) {
 	e := newEngine(t)
 	pipeline := mergingPipeline()
-	pipeline.Steps[1].Run, pipeline.Steps[2] = "jidoka agent implement", runnerv1.Step{Name: "merge", Run: "jidoka agent judge"}
+	pipeline.Steps[1].Run, pipeline.Steps[2] = "tsune agent implement", runnerv1.Step{Name: "merge", Run: "tsune agent judge"}
 	setFactory(e, &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{"default": pipeline},
 		Agents:    map[string]contract.Agent{"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}}, "judge": {Name: "judge", AgentOptions: contract.AgentOptions{Harness: "claude", Model: "haiku"}}},

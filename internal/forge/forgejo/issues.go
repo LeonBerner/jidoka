@@ -10,9 +10,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/labeltracker"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/labeltracker"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 const TrackerName = "forgejo"
@@ -34,7 +34,7 @@ const (
 // options' Name, Server, Assignee and Connect.
 func NewIssues(server Options, names tracker.LabelNames, options labeltracker.Options) (*labeltracker.Tracker, error) {
 	options.Name, options.Server, options.Assignee = TrackerName, server.Host, server.Handle
-	options.Connect = "List the repository in the `issues.repositories` of the forge for " + server.Host + " in Jidoka's config, then hand the issue to Jidoka again."
+	options.Connect = "List the repository in the `issues.repositories` of the forge for " + server.Host + " in Tsune's config, then hand the issue to Tsune again."
 	return labeltracker.New(issues{host: server.Host, client: newClient(server.APIURL, server.Token), names: names}, options)
 }
 

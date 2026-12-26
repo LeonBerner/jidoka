@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 const readHeaderTimeout = 5 * time.Minute
 
-// readable are the API paths of a repository that Jidoka passes on. A * is one
+// readable are the API paths of a repository that Tsune passes on. A * is one
 // part and ** is one part or more. The bot can write, so Forgejo shows it more
 // than a reader sees. What names other repositories or needs more than read
 // access, such as a timeline or a draft release, must stay out of the list.

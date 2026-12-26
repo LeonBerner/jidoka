@@ -4,119 +4,119 @@ import (
 	"encoding/json"
 	"fmt"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 const (
 	// VariablePrefix starts the variable of each of a run's vars, and
 	// InputPrefix that of each input. The name follows in upper case.
-	VariablePrefix = "JIDOKA_"
-	InputPrefix    = "JIDOKA_INPUT_"
+	VariablePrefix = "TSUNE_"
+	InputPrefix    = "TSUNE_INPUT_"
 )
 
 // The variables that say what the run is. internal/forgeauth has those that
 // hold a credential.
 const (
 	// DirectoryEnv names the control directory.
-	DirectoryEnv = "JIDOKA_DIR"
-	RunIDEnv     = "JIDOKA_RUN_ID"
-	JobIDEnv     = "JIDOKA_JOB_ID"
-	PipelineEnv  = "JIDOKA_PIPELINE"
-	RepoEnv      = "JIDOKA_REPO"
-	BranchEnv    = "JIDOKA_BRANCH"
+	DirectoryEnv = "TSUNE_DIR"
+	RunIDEnv     = "TSUNE_RUN_ID"
+	JobIDEnv     = "TSUNE_JOB_ID"
+	PipelineEnv  = "TSUNE_PIPELINE"
+	RepoEnv      = "TSUNE_REPO"
+	BranchEnv    = "TSUNE_BRANCH"
 	// BaseBranchEnv is empty for the repository's default branch.
-	BaseBranchEnv = "JIDOKA_BASE_BRANCH"
+	BaseBranchEnv = "TSUNE_BASE_BRANCH"
 	// BaseRefEnv is what the steps branch from and diff against.
-	BaseRefEnv  = "JIDOKA_BASE_REF"
-	BaseSHAEnv  = "JIDOKA_BASE_SHA"
-	StartSHAEnv = "JIDOKA_START_SHA"
-	HeadSHAEnv  = "JIDOKA_HEAD_SHA"
-	MergeSHAEnv = "JIDOKA_MERGE_SHA"
+	BaseRefEnv  = "TSUNE_BASE_REF"
+	BaseSHAEnv  = "TSUNE_BASE_SHA"
+	StartSHAEnv = "TSUNE_START_SHA"
+	HeadSHAEnv  = "TSUNE_HEAD_SHA"
+	MergeSHAEnv = "TSUNE_MERGE_SHA"
 	// PullRequestEnv holds the number of the pull request that the job
 	// recorded. A run of a job with none does not have it.
-	PullRequestEnv  = "JIDOKA_PR"
-	ReplayPREnv     = "JIDOKA_REPLAY_PR"
-	IssueEnv        = "JIDOKA_ISSUE"
-	PartOfEnv       = "JIDOKA_PART_OF"
-	JobURLEnv       = "JIDOKA_JOB_URL"
-	ParentJobIDEnv  = "JIDOKA_PARENT_JOB_ID"
-	ParentJobURLEnv = "JIDOKA_PARENT_JOB_URL"
+	PullRequestEnv  = "TSUNE_PR"
+	ReplayPREnv     = "TSUNE_REPLAY_PR"
+	IssueEnv        = "TSUNE_ISSUE"
+	PartOfEnv       = "TSUNE_PART_OF"
+	JobURLEnv       = "TSUNE_JOB_URL"
+	ParentJobIDEnv  = "TSUNE_PARENT_JOB_ID"
+	ParentJobURLEnv = "TSUNE_PARENT_JOB_URL"
 
-	StartedByEnv      = "JIDOKA_STARTED_BY"
-	StartedByEmailEnv = "JIDOKA_STARTED_BY_EMAIL"
-	StartedFromEnv    = "JIDOKA_STARTED_FROM"
+	StartedByEnv      = "TSUNE_STARTED_BY"
+	StartedByEmailEnv = "TSUNE_STARTED_BY_EMAIL"
+	StartedFromEnv    = "TSUNE_STARTED_FROM"
 
 	// FailedCheckEnv names the failed check PR Steward sent the run to fix. A
 	// run with none does not have it.
-	FailedCheckEnv = "JIDOKA_FAILED_CHECK"
-	AutoMergeEnv   = "JIDOKA_AUTO_MERGE"
+	FailedCheckEnv = "TSUNE_FAILED_CHECK"
+	AutoMergeEnv   = "TSUNE_AUTO_MERGE"
 )
 
 const (
 	// BudgetEnv tells a step what it may still spend, as a runnerv1.Budget in
-	// JSON. jidoka agent stops an agent that passes it. It is unset when nothing
+	// JSON. tsune agent stops an agent that passes it. It is unset when nothing
 	// caps the step.
-	BudgetEnv = "JIDOKA_BUDGET"
+	BudgetEnv = "TSUNE_BUDGET"
 	// PricesEnv holds the run's prices, as a JSON list of runnerv1.Price. With
-	// it, jidoka agent can price what an agent spent when its harness reports no
+	// it, tsune agent can price what an agent spent when its harness reports no
 	// cost.
-	PricesEnv = "JIDOKA_PRICES"
+	PricesEnv = "TSUNE_PRICES"
 )
 
 // The variables that tell a step of the project's home repository: its name,
 // where its clone is and the commit the clone is at. A run without one has none
 // of them.
 const (
-	HomeRepoEnv       = "JIDOKA_HOME_REPO"
-	HomeRepoDirEnv    = "JIDOKA_HOME_REPO_DIR"
-	HomeRepoCommitEnv = "JIDOKA_HOME_REPO_SHA"
+	HomeRepoEnv       = "TSUNE_HOME_REPO"
+	HomeRepoDirEnv    = "TSUNE_HOME_REPO_DIR"
+	HomeRepoCommitEnv = "TSUNE_HOME_REPO_SHA"
 )
 
 // The variables that tell a step in a home repository of its projects. Each is
 // a list of repository names with a space between them. ReadReposEnv lists
-// those the run may read, which jidoka checkout --read clones.
+// those the run may read, which tsune checkout --read clones.
 // UnreadableReposEnv lists those left out of them. A run with none has
 // neither.
 const (
-	ReadReposEnv       = "JIDOKA_READ_REPOS"
-	UnreadableReposEnv = "JIDOKA_UNREADABLE_REPOS"
+	ReadReposEnv       = "TSUNE_READ_REPOS"
+	UnreadableReposEnv = "TSUNE_UNREADABLE_REPOS"
 )
 
 // SiblingsEnv tells a step of the run's siblings, as a JSON list of
 // runnerv1.Sibling. A run with none gets an empty value.
-const SiblingsEnv = "JIDOKA_SIBLINGS"
+const SiblingsEnv = "TSUNE_SIBLINGS"
 
-// The variables jidoka push reads besides the job's own.
+// The variables tsune push reads besides the job's own.
 const (
 	// PushGuardEnv holds the run's runnerv1.PushGuard as JSON. It is in the
 	// environment, not in the control directory, which a step can rewrite for
 	// the steps after it.
-	PushGuardEnv = "JIDOKA_PUSH_GUARD"
+	PushGuardEnv = "TSUNE_PUSH_GUARD"
 	// PushAllowedByEnv names who let a held push through. Only the step that
 	// held gets it, in the run that carries on from that step.
-	PushAllowedByEnv = "JIDOKA_PUSH_ALLOWED_BY"
+	PushAllowedByEnv = "TSUNE_PUSH_ALLOWED_BY"
 	// SecretNamesEnv names, separated by commas, the variables of the step that
 	// hold the runner's secrets, besides the forge token. It never holds a value.
-	SecretNamesEnv = "JIDOKA_SECRET_NAMES"
+	SecretNamesEnv = "TSUNE_SECRET_NAMES"
 )
 
 const (
-	// HandoffFDEnv names the file descriptor on which jidoka merge hands the pull
+	// HandoffFDEnv names the file descriptor on which tsune merge hands the pull
 	// request to the runner, as a JSON runnerv1.Ship. The runner opens it only for
 	// a merge step. So no other step can hand a pull request over, and nothing
 	// that an earlier step left running can either.
-	HandoffFDEnv = "JIDOKA_HANDOFF_FD"
-	// HoldoutFilesEnv holds the held-out files for the command of jidoka
+	HandoffFDEnv = "TSUNE_HANDOFF_FD"
+	// HoldoutFilesEnv holds the held-out files for the command of tsune
 	// holdout, one to a line.
-	HoldoutFilesEnv = "JIDOKA_HOLDOUT_FILES"
+	HoldoutFilesEnv = "TSUNE_HOLDOUT_FILES"
 	// ProcessOwnerEnv is the mark by which a runner finds what its steps left
 	// running.
-	ProcessOwnerEnv = "JIDOKA_PROCESS_OWNER"
+	ProcessOwnerEnv = "TSUNE_PROCESS_OWNER"
 )
 
 // ProxySecretEnv belongs to the control plane, and no step may hold it: whoever sends its value can
 // sign in as any member.
-const ProxySecretEnv = "JIDOKA_PROXY_SECRET"
+const ProxySecretEnv = "TSUNE_PROXY_SECRET"
 
 // ParseBudget reads the budget BudgetEnv carries. Empty is no budget.
 func ParseBudget(value string) (*runnerv1.Budget, error) {

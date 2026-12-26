@@ -53,7 +53,7 @@ func Push(ctx context.Context, options PushOptions) error {
 	if options.Starter.Known() {
 		// Work is never held back for want of a credit.
 		if err := creditStarter(ctx, options, log); err != nil {
-			fmt.Fprintf(log, "jidoka: the commits do not name who started the job: %v\n", err)
+			fmt.Fprintf(log, "tsune: the commits do not name who started the job: %v\n", err)
 		}
 	}
 	if options.Guard != nil {
@@ -64,7 +64,7 @@ func Push(ctx context.Context, options PushOptions) error {
 	rejected, moved := send(ctx, options, log)
 	if moved {
 		if err := rebaseOntoMoved(ctx, options, log); err != nil {
-			fmt.Fprintf(log, "jidoka: the job's work was not rebased: %v\n", err)
+			fmt.Fprintf(log, "tsune: the job's work was not rebased: %v\n", err)
 		} else {
 			if options.Guard != nil {
 				if err := guard(ctx, options, log); err != nil {
@@ -115,7 +115,7 @@ func guard(ctx context.Context, options PushOptions, log io.Writer) error {
 	keepPatch(ctx, options, log)
 	held := heldFindings(findings)
 	if err := writePushHeld(options.Held, held); err != nil {
-		fmt.Fprintf(log, "jidoka: the findings were not saved: %v\n", err)
+		fmt.Fprintf(log, "tsune: the findings were not saved: %v\n", err)
 	}
 	return &PushHeldError{Findings: held}
 }
@@ -126,7 +126,7 @@ func keepPatch(ctx context.Context, options PushOptions, log io.Writer) {
 	}
 	fmt.Fprintln(log, "▸ Save the change as a patch")
 	if err := savePatch(ctx, options, log); err != nil {
-		fmt.Fprintf(log, "jidoka: the change was not saved as a patch: %v\n", err)
+		fmt.Fprintf(log, "tsune: the change was not saved as a patch: %v\n", err)
 	}
 }
 

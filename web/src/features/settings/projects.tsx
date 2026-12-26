@@ -14,8 +14,8 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TextLink } from "@/components/ui/text-link";
-import { InsightsService } from "@/gen/jidoka/v1/insights_pb";
-import { GetSetupResponseSchema, ProjectSource, SetupService, type Project, type Setup } from "@/gen/jidoka/v1/setup_pb";
+import { InsightsService } from "@/gen/tsune/v1/insights_pb";
+import { GetSetupResponseSchema, ProjectSource, SetupService, type Project, type Setup } from "@/gen/tsune/v1/setup_pb";
 import { jobsAtOnce } from "@/shared/jobs";
 import { useAction, useSeed, useWrite } from "@/api/query";
 import { sentence } from "@/shared/sentence";
@@ -78,7 +78,7 @@ function RemoveProject({ repo, busy, removing, onRemove }: { repo: string; busy:
   return <span ref={group} onKeyDown={event => { if (event.key === "Escape" && !removing) cancel(); }}>
     <ConfirmInline
       label={`Remove ${repo}?`}
-      message="Jidoka stops working on it"
+      message="Tsune stops working on it"
       confirmLabel="Remove repository"
       busyLabel="Removing"
       busy={removing}
@@ -287,15 +287,15 @@ export function ProjectsPage() {
     {loading && <ProjectsSkeleton />}
     {setup && <section aria-label="Projects" className="flex flex-col gap-6">
       <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">
-        A project is a repository Jidoka can work on.{setup.installUrl && " The GitHub App must be installed on it first."}
+        A project is a repository Tsune can work on.{setup.installUrl && " The GitHub App must be installed on it first."}
         {" "}A project's home repository is another project that holds the instructions, skills and docs several projects share.
-        {" "}With auto-merge on, Jidoka merges a pull request the merge gate rates low risk once its checks pass. In observe mode the merge gate only comments its verdict, and a person merges.
+        {" "}With auto-merge on, Tsune merges a pull request the merge gate rates low risk once its checks pass. In observe mode the merge gate only comments its verdict, and a person merges.
       </p>
       <AddProject busy={busy} adding={busyAction === "add"} onAdd={add} />
       {actionError && <ErrorBanner message={actionError} />}
       {projects.length > 0
         ? <ProjectsTable projects={projects} agreement={stats && (repository => agreementFor(stats.byRepository, repository))} busy={busy} busyAction={busyAction} onRemove={remove} onSetCap={setCap} onSetDailyBudget={setDailyBudget} onSetHome={setHome} onSetAutoMerge={setAutoMerge} />
-        : <EmptyState title="No projects yet" figure="projects"><p>Add a repository above, and Jidoka can start work on it.</p></EmptyState>}
+        : <EmptyState title="No projects yet" figure="projects"><p>Add a repository above, and Tsune can start work on it.</p></EmptyState>}
     </section>}
   </>;
 }

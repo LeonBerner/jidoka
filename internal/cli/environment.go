@@ -10,10 +10,10 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
-const environmentFD = "JIDOKA_ENVIRONMENT_FD"
+const environmentFD = "TSUNE_ENVIRONMENT_FD"
 
 // shownEnvironment are the variables that stay where other processes can read
 // them. The Go runtime reads all but the last before any code here runs. The
@@ -48,7 +48,7 @@ func HideEnvironment(args []string) error {
 	for body := []byte(strings.Join(environment, "\x00")); len(body) > 0; {
 		written, err := syscall.Write(pipe[1], body)
 		if errors.Is(err, syscall.EAGAIN) {
-			return errors.New("the environment is too large to hide from other processes, over 64 KiB; start jidoka with fewer variables")
+			return errors.New("the environment is too large to hide from other processes, over 64 KiB; start tsune with fewer variables")
 		}
 		if err != nil && !errors.Is(err, syscall.EINTR) {
 			return fmt.Errorf("hide the environment: %w", err)

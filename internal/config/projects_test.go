@@ -8,12 +8,12 @@ import (
 func TestProjectsKeyEachCapByTheListedRepository(t *testing.T) {
 	t.Setenv("FORGEJO_TOKEN", "token")
 	loaded, err := loadForges(t, `github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories: [Octo/App, octo/site]
 forges:
   - host: git.example.com
     kind: forgejo
-    handle: jidoka
+    handle: tsune
     repositories: [team/app]
     token_env: FORGEJO_TOKEN
 projects:
@@ -54,7 +54,7 @@ func TestProjectsRejectWhatIsNotACapOfAListedRepository(t *testing.T) {
 		{"daily budget in an unknown unit", "  octo/app:\n    daily_budget: {dollars: 5}\n", "dollars"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := loadForges(t, "github:\n  handle: jidoka-bot\n  repositories: [octo/app]\nprojects:\n"+tc.projects)
+			_, err := loadForges(t, "github:\n  handle: tsune-bot\n  repositories: [octo/app]\nprojects:\n"+tc.projects)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
 			}
@@ -64,7 +64,7 @@ func TestProjectsRejectWhatIsNotACapOfAListedRepository(t *testing.T) {
 
 func TestAProjectNamesItsHomeRepositoryAsItIsListed(t *testing.T) {
 	loaded, err := loadForges(t, `github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories: [Octo/Home, octo/app, octo/site]
 projects:
   octo/app:
@@ -91,7 +91,7 @@ func TestProjectsRejectAHomeRepositoryThatCannotBeOne(t *testing.T) {
 		{"two", "  octo/app:\n    home: [octo/site, octo/home]\n", "cannot unmarshal !!seq into string"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := loadForges(t, "github:\n  handle: jidoka-bot\n  repositories: [octo/app, octo/site, octo/home]\nprojects:\n"+tc.projects)
+			_, err := loadForges(t, "github:\n  handle: tsune-bot\n  repositories: [octo/app, octo/site, octo/home]\nprojects:\n"+tc.projects)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
 			}
@@ -101,7 +101,7 @@ func TestProjectsRejectAHomeRepositoryThatCannotBeOne(t *testing.T) {
 
 func TestOnlyAProjectThatSaysSoAutoMerges(t *testing.T) {
 	loaded, err := loadForges(t, `github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories: [Octo/App, octo/site, octo/docs]
 projects:
   octo/app:
@@ -119,7 +119,7 @@ projects:
 
 func TestAProjectsDailyBudgetParses(t *testing.T) {
 	loaded, err := loadForges(t, `github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories: [octo/app]
 projects:
   octo/app:

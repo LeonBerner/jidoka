@@ -1,0 +1,1478 @@
+syntax = "proto3";
+
+package tsune.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "tsune/v1/access.proto";
+import "tsune/v1/agent_options.proto";
+import "tsune/v1/runners.proto";
+
+option go_package = "github.com/LeonBerner/tsune/api/tsune/v1;tsunev1";
+
+// JobService is the work Tsune does. A job runs one pipeline on one
+// repository, as one or more runs, and ends in a pull request, a failure or a
+// cancellation.
+service JobService {
+  // CreateJob starts a job. A repeated key returns the job the first call
+  // created, so a caller can retry safely. The response's created is true for a
+  // new job, and false or left out for one the key had already. It fails with INVALID_ARGUMENT when
+  // the key, repository, pipeline, inputs or work are not valid, such as a
+  // repository that is not connected.
+  rpc CreateJob(CreateJobRequest) returns (CreateJobResponse) {
+    option (tsune.v1.access) = ACCESS_RUN;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_WRITE;
+  }
+
+  // ListJobs returns jobs, newest first unless sorted otherwise, either as a
+  // page of the full list or as the board.
+  rpc ListJobs(ListJobsRequest) returns (ListJobsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (tsune.v1.access) = ACCESS_READ;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_READ;
+  }
+
+  // GetJob returns everything about one job. It returns the job, its history,
+  // its runs and their steps, and the jobs it started. It also returns what
+  // keeps a queued run from starting. It fails with NOT_FOUND when no job has
+  // that ID.
+  rpc GetJob(GetJobRequest) returns (GetJobResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (tsune.v1.access) = ACCESS_READ;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_READ;
+  }
+
+  // FindJobsByCommit finds the jobs whose merged pull requests brought commits
+  // into a repository. With git blame, it answers which job a line of code came
+  // from. A merge commit, a squash and a rebase all lead back to their job.
+  //
+  // It fails with these codes:
+  //   - INVALID_ARGUMENT when the repository is not valid, when there is no
+  //     commit or more than 100, or when a commit is not a full SHA
+  //   - NOT_FOUND when the repository has no job that the caller can read
+  //   - UNAVAILABLE when the forge cannot be reached
+  rpc FindJobsByCommit(FindJobsByCommitRequest) returns (FindJobsByCommitResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (tsune.v1.access) = ACCESS_READ;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_READ;
+  }
+
+  // CancelJob stops a job that did not end, or holds a pull request for
+  // review. Its runner stops the work. It fails with NOT_FOUND when no job has
+  // that ID, and with FAILED_PRECONDITION when the job ended already.
+  rpc CancelJob(CancelJobRequest) returns (CancelJobResponse) {
+    option (tsune.v1.access) = ACCESS_RUN;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_READ;
+  }
+
+  // RerunJob runs a job that ended again, from its first step or from the step
+  // that failed. allow_held_push lets a push through that the push guard held.
+  // It fails with NOT_FOUND when no job has that ID. It fails with
+  // FAILED_PRECONDITION while the job is still `running` or `waiting`. It fails
+  // with INVALID_ARGUMENT when from_step cannot be resumed from, or no push was
+  // held there to allow.
+  rpc RerunJob(RerunJobRequest) returns (RerunJobResponse) {
+    option (tsune.v1.access) = ACCESS_RUN;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_WRITE;
+  }
+
+  // ForkJob starts a new job that tries the work of another job another way, with
+  // a different prompt, harness or model. The new job has its own branch, which
+  // starts from the commit that the first job started from. It runs the first
+  // job's pipeline, inputs and labels with the factory as it is now. The first
+  // job keeps its branch and its pull request. The new job does not take the
+  // first job's issue, and Tsune never merges its pull request without a
+  // person. A repeated key returns the job the first call created.
+  //
+  // It fails with these codes:
+  //   - NOT_FOUND when no job has that ID
+  //   - INVALID_ARGUMENT when the key, harness, model, effort or advisor is not
+  //     valid, or when the job's pipeline or inputs no longer are
+  //   - FAILED_PRECONDITION for an eval job, or for a job with no run that ended
+  //     with a checkout, because Tsune does not know its start commit
+  rpc ForkJob(ForkJobRequest) returns (ForkJobResponse) {
+    option (tsune.v1.access) = ACCESS_RUN;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_WRITE;
+  }
+
+  // ReplyJob adds a note from the caller to a job, which the job's next run
+  // reads. It never stops a run. A job with no run going runs again at once, on
+  // the same branch. A job whose run is queued, running or waiting at a gate
+  // keeps the note for its next run. When that run ends, the job runs again
+  // instead of ending.
+  //
+  // It fails with these codes:
+  //   - NOT_FOUND when no job has that ID
+  //   - INVALID_ARGUMENT when the message is empty or over 4096 bytes
+  //   - FAILED_PRECONDITION for an eval job, or for a job that ended while a
+  //     run of it, or of another job of its automation, still goes
+  rpc ReplyJob(ReplyJobRequest) returns (ReplyJobResponse) {
+    option (tsune.v1.access) = ACCESS_RUN;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_WRITE;
+  }
+
+  // ApproveGate lets a job that waits at an approval gate carry on with the
+  // step after it. It fails with NOT_FOUND when no job has that ID. It fails
+  // with FAILED_PRECONDITION when the job does not wait at a gate, or the gate's
+  // step is no longer in its pipeline.
+  rpc ApproveGate(ApproveGateRequest) returns (ApproveGateResponse) {
+    option (tsune.v1.access) = ACCESS_RUN;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_WRITE;
+  }
+
+  // DenyGate ends a job that waits at an approval gate. It fails with
+  // NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the
+  // job does not wait at a gate.
+  rpc DenyGate(DenyGateRequest) returns (DenyGateResponse) {
+    option (tsune.v1.access) = ACCESS_RUN;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_WRITE;
+  }
+
+  // GetGateChange returns the change of a job that waits at an approval gate:
+  // its commits, and apart from them what it did not commit. It fails with
+  // NOT_FOUND when no job has that ID. It fails with FAILED_PRECONDITION when
+  // the job does not wait at a gate, or its run saved no checkpoint.
+  rpc GetGateChange(GetGateChangeRequest) returns (GetGateChangeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (tsune.v1.access) = ACCESS_READ;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_READ;
+  }
+
+  // SendBackGate sends a job that waits at an approval gate back to work, with
+  // comments on its change. The job keeps its work and resumes at the gate's
+  // send_back_to step. The next run reads the message and each comment with the
+  // line that it is about. The job then stops at the gate again.
+  //
+  // It fails with these codes:
+  //   - NOT_FOUND when no job has that ID
+  //   - INVALID_ARGUMENT when there is no message and no comment, when a comment
+  //     names a line that the change does not show, or when the text is too long
+  //   - FAILED_PRECONDITION when the job does not wait at a gate, when the gate
+  //     has no send_back_to step, or when run_id is not the run that paused last
+  rpc SendBackGate(SendBackGateRequest) returns (SendBackGateResponse) {
+    option (tsune.v1.access) = ACCESS_RUN;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_WRITE;
+  }
+
+  // MergePullRequest merges a job's pull request that waits for a person, at
+  // the head commit the merge gate judged, with Tsune's own token. The job's
+  // log and a comment on the pull request say who merged it. The job ends
+  // once Tsune sees the merge, as after a merge on the forge.
+  //
+  // It fails with these codes:
+  //   - NOT_FOUND when no job has that ID
+  //   - FAILED_PRECONDITION when the job's pull request does not wait for a
+  //     person, the merge gate did not judge it, commits were pushed after it
+  //     did, or the forge refuses the merge, with the forge's reason
+  //   - UNAVAILABLE when the forge cannot be reached
+  rpc MergePullRequest(MergePullRequestRequest) returns (MergePullRequestResponse) {
+    option (tsune.v1.access) = ACCESS_RUN;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_WRITE;
+  }
+
+  // DeleteJob removes a job that ended, with its runs, logs and history, for
+  // good. It fails with NOT_FOUND when no job has that ID.
+  rpc DeleteJob(DeleteJobRequest) returns (DeleteJobResponse) {
+    option (tsune.v1.access) = ACCESS_ADMIN;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
+  }
+
+  // WatchJobs streams the ID of each job that changes. A change is a new job, a
+  // new event in its log, a run queued, started or ended, or the job deleted.
+  // A run's output is not a change here. WatchJob streams it.
+  //
+  // The first message has no job_id and says that the stream watches. A client
+  // that reads its jobs again after that message misses no change. A burst of
+  // changes to one job may arrive as one message. A stream that sent nothing
+  // for 30 seconds sends a heartbeat, so a proxy that closes an idle response
+  // keeps it open.
+  rpc WatchJobs(WatchJobsRequest) returns (stream WatchJobsResponse) {
+    option (tsune.v1.access) = ACCESS_READ;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_READ;
+  }
+
+  // WatchJob streams one job's event log and the output of its runs. It sends
+  // the events after since_seq in order, each once, then every new one as it
+  // is written. It names a run each time the run is queued, starts, ends or
+  // sends output. The first message has no event and no run_id and says that
+  // the stream watches. A stream that sent nothing for 30 seconds sends a
+  // heartbeat.
+  //
+  // It fails with NOT_FOUND when no job has that ID or the job is deleted while
+  // watched. It fails with INVALID_ARGUMENT when since_seq is negative or after
+  // the job's last event.
+  rpc WatchJob(WatchJobRequest) returns (stream WatchJobResponse) {
+    option (tsune.v1.access) = ACCESS_READ;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_READ;
+  }
+}
+
+// JobState is where a job is in its life.
+enum JobState {
+  // JOB_STATE_UNSPECIFIED is the zero value. The control plane never sends it.
+  JOB_STATE_UNSPECIFIED = 0;
+  // JOB_STATE_QUEUED means the job waits for a runner to take a run.
+  JOB_STATE_QUEUED = 1;
+  // JOB_STATE_RUNNING means a runner runs the job.
+  JOB_STATE_RUNNING = 2;
+  // JOB_STATE_WAITING means the job is paused at an approval gate and needs a
+  // person to approve or deny it.
+  JOB_STATE_WAITING = 3;
+  // JOB_STATE_PR_READY means the job opened a pull request that is not merged
+  // yet. PullRequest.waits_for_checks says whether Tsune merges it once its
+  // checks pass or a person has to.
+  JOB_STATE_PR_READY = 4;
+  // JOB_STATE_DONE means the job ended well.
+  JOB_STATE_DONE = 5;
+  // JOB_STATE_FAILED means the job ended in failure.
+  JOB_STATE_FAILED = 6;
+  // JOB_STATE_CANCELLED means a person cancelled the job.
+  JOB_STATE_CANCELLED = 7;
+}
+
+// RunState is where one run of a job is.
+enum RunState {
+  // RUN_STATE_UNSPECIFIED is the zero value. The control plane never sends it.
+  RUN_STATE_UNSPECIFIED = 0;
+  // RUN_STATE_QUEUED means no runner took the run yet.
+  RUN_STATE_QUEUED = 1;
+  RUN_STATE_RUNNING = 2;
+  // RUN_STATE_WAITING means it stopped at an approval gate.
+  RUN_STATE_WAITING = 3;
+  // RUN_STATE_SUCCEEDED means every step passed.
+  RUN_STATE_SUCCEEDED = 4;
+  // RUN_STATE_FAILED means a step failed.
+  RUN_STATE_FAILED = 5;
+  // RUN_STATE_CANCELLED means someone cancelled it.
+  RUN_STATE_CANCELLED = 6;
+  // RUN_STATE_TIMED_OUT means it ran out of time.
+  RUN_STATE_TIMED_OUT = 7;
+  // RUN_STATE_INTERRUPTED means its runner went away before it ended.
+  RUN_STATE_INTERRUPTED = 8;
+}
+
+// StepState is where one step of a run is.
+enum StepState {
+  // STEP_STATE_UNSPECIFIED means the runner recorded no state for the step, as
+  // with a run from before states were recorded.
+  STEP_STATE_UNSPECIFIED = 0;
+  // STEP_STATE_PENDING means the step did not start and the run is not over.
+  STEP_STATE_PENDING = 1;
+  STEP_STATE_RUNNING = 2;
+  STEP_STATE_SUCCEEDED = 3;
+  STEP_STATE_FAILED = 4;
+  // STEP_STATE_SKIPPED means the step did not run, or an earlier run already
+  // did it.
+  STEP_STATE_SKIPPED = 5;
+  // STEP_STATE_WAITING means the gate step waits for a decision.
+  STEP_STATE_WAITING = 6;
+  // STEP_STATE_APPROVED means a person approved the gate step.
+  STEP_STATE_APPROVED = 7;
+  // STEP_STATE_DENIED means a person denied the gate step.
+  STEP_STATE_DENIED = 8;
+  // STEP_STATE_TIMED_OUT means the step ran out of time, or nobody decided its
+  // gate in time.
+  STEP_STATE_TIMED_OUT = 9;
+  // STEP_STATE_CANCELLED means the step ended because the run was cancelled.
+  STEP_STATE_CANCELLED = 10;
+  // STEP_STATE_HELD means the step passed but its result waits for a person,
+  // such as a merge step whose pull request is held for review.
+  STEP_STATE_HELD = 11;
+  // STEP_STATE_UNKNOWN means the control plane has no record of what the step
+  // did, such as a step of a run from before steps were recorded.
+  STEP_STATE_UNKNOWN = 12;
+}
+
+// StepKind is what a step does.
+enum StepKind {
+  // STEP_KIND_UNSPECIFIED means the runner did not say, as with a run from
+  // before kinds were recorded.
+  STEP_KIND_UNSPECIFIED = 0;
+  // STEP_KIND_COMMAND runs a command or an agent.
+  STEP_KIND_COMMAND = 1;
+  // STEP_KIND_GATE pauses the run until a person decides.
+  STEP_KIND_GATE = 2;
+  // STEP_KIND_TRIGGER starts another pipeline as a linked job.
+  STEP_KIND_TRIGGER = 3;
+}
+
+// GateDecision is how a person, or time, resolved an approval gate.
+enum GateDecision {
+  // GATE_DECISION_UNSPECIFIED means the gate is not decided yet.
+  GATE_DECISION_UNSPECIFIED = 0;
+  // GATE_DECISION_APPROVED means a person approved the gate.
+  GATE_DECISION_APPROVED = 1;
+  // GATE_DECISION_DENIED means a person denied the gate.
+  GATE_DECISION_DENIED = 2;
+  // GATE_DECISION_TIMED_OUT means nobody decided before the gate's timeout.
+  GATE_DECISION_TIMED_OUT = 3;
+  // GATE_DECISION_SENT_BACK means a person sent the job back to work.
+  GATE_DECISION_SENT_BACK = 4;
+}
+
+// FileChangeKind is what a change did to a file.
+enum FileChangeKind {
+  // FILE_CHANGE_KIND_UNSPECIFIED is never sent.
+  FILE_CHANGE_KIND_UNSPECIFIED = 0;
+  // FILE_CHANGE_KIND_MODIFIED changed the file in place.
+  FILE_CHANGE_KIND_MODIFIED = 1;
+  // FILE_CHANGE_KIND_ADDED added the file.
+  FILE_CHANGE_KIND_ADDED = 2;
+  // FILE_CHANGE_KIND_DELETED deleted the file.
+  FILE_CHANGE_KIND_DELETED = 3;
+  // FILE_CHANGE_KIND_RENAMED renamed the file, and possibly changed it.
+  FILE_CHANGE_KIND_RENAMED = 4;
+}
+
+// DiffSide is a side of a diff.
+enum DiffSide {
+  // DIFF_SIDE_UNSPECIFIED counts as DIFF_SIDE_NEW.
+  DIFF_SIDE_UNSPECIFIED = 0;
+  // DIFF_SIDE_NEW is the file after the change.
+  DIFF_SIDE_NEW = 1;
+  // DIFF_SIDE_OLD is the file before the change.
+  DIFF_SIDE_OLD = 2;
+}
+
+// PullRequestState is what the forge says about a pull request.
+enum PullRequestState {
+  // PULL_REQUEST_STATE_UNSPECIFIED means Tsune did not read the state yet.
+  PULL_REQUEST_STATE_UNSPECIFIED = 0;
+  // PULL_REQUEST_STATE_OPEN means the pull request is open.
+  PULL_REQUEST_STATE_OPEN = 1;
+  // PULL_REQUEST_STATE_MERGED means the pull request merged.
+  PULL_REQUEST_STATE_MERGED = 2;
+  // PULL_REQUEST_STATE_CLOSED means the pull request closed without merging.
+  PULL_REQUEST_STATE_CLOSED = 3;
+}
+
+// MergeDecision is what the merge gate decided about a pull request.
+enum MergeDecision {
+  // MERGE_DECISION_UNSPECIFIED means the merge gate did not run, or said
+  // something this version does not know.
+  MERGE_DECISION_UNSPECIFIED = 0;
+  // MERGE_DECISION_APPROVE means the merge gate found the pull request safe to
+  // merge.
+  MERGE_DECISION_APPROVE = 1;
+  // MERGE_DECISION_HUMAN_REVIEW means the merge gate left the pull request for
+  // a person.
+  MERGE_DECISION_HUMAN_REVIEW = 2;
+}
+
+// MergeRisk is how risky the merge gate judged a pull request.
+enum MergeRisk {
+  // MERGE_RISK_UNSPECIFIED means the merge gate did not run, or said something
+  // this version does not know.
+  MERGE_RISK_UNSPECIFIED = 0;
+  MERGE_RISK_LOW = 1;
+  MERGE_RISK_MEDIUM = 2;
+  MERGE_RISK_HIGH = 3;
+}
+
+// HistoryKind is where an entry in a job's history came from.
+enum HistoryKind {
+  // HISTORY_KIND_UNSPECIFIED is the zero value. The control plane never sends
+  // it.
+  HISTORY_KIND_UNSPECIFIED = 0;
+  // HISTORY_KIND_REQUEST is the request that started the job.
+  HISTORY_KIND_REQUEST = 1;
+  // HISTORY_KIND_COMMENT is a comment a person made on the job.
+  HISTORY_KIND_COMMENT = 2;
+  // HISTORY_KIND_REVIEW is a review of the job's pull request.
+  HISTORY_KIND_REVIEW = 3;
+  // HISTORY_KIND_CI is a result from the pull request's checks.
+  HISTORY_KIND_CI = 4;
+  // HISTORY_KIND_REPORT is what a run reported when it ended.
+  HISTORY_KIND_REPORT = 5;
+  // HISTORY_KIND_MESSAGE is something Tsune said about the job, such as why it
+  // failed.
+  HISTORY_KIND_MESSAGE = 6;
+}
+
+// JobSort orders a list of jobs.
+enum JobSort {
+  // JOB_SORT_UNSPECIFIED is the same as JOB_SORT_CREATED.
+  JOB_SORT_UNSPECIFIED = 0;
+  // JOB_SORT_CREATED puts the job created last first.
+  JOB_SORT_CREATED = 1;
+  // JOB_SORT_UPDATED puts the job that changed last first.
+  JOB_SORT_UPDATED = 2;
+}
+
+// JobListView picks how ListJobs shapes its answer.
+enum JobListView {
+  // JOB_LIST_VIEW_UNSPECIFIED is the same as JOB_LIST_VIEW_LIST.
+  JOB_LIST_VIEW_UNSPECIFIED = 0;
+  // JOB_LIST_VIEW_LIST is one page of every matching job, as limit and offset
+  // say.
+  JOB_LIST_VIEW_LIST = 1;
+  // JOB_LIST_VIEW_BOARD is every job that did not end, plus the jobs that
+  // ended last, as done_limit says.
+  JOB_LIST_VIEW_BOARD = 2;
+}
+
+// CreateJobRequest says what work to do, where, and how. A job either works on
+// an issue of the repository or on a prompt.
+message CreateJobRequest {
+  reserved 6, 7, 12, 13;
+  reserved "harness", "model", "effort", "advisor";
+  // key identifies this request. A retry can have the same key and the same
+  // kind of work (a prompt, or an issue_number). Such a retry gets the same job
+  // instead of starting a second one. It is required, and at most 200 bytes.
+  string key = 1;
+  // repository is the connected repository to work on, as "owner/name".
+  string repository = 2;
+  // pipeline is the pipeline to run. It is empty for the default pipeline.
+  string pipeline = 3;
+  // base_branch is the branch the pull request is based on. It is empty for the
+  // repository's default branch.
+  string base_branch = 4;
+  // inputs are the values of the pipeline's inputs, by name.
+  map<string, string> inputs = 5;
+  // options replace those of the pipeline.
+  AgentOptions options = 14;
+  // runs_on names host labels a runner needs to take the job's runs, on top
+  // of the pipeline's. It is empty when the pipeline's labels are enough.
+  repeated string runs_on = 8;
+  // title is the job's title. It is empty to take the first line of the prompt,
+  // or the issue's title.
+  string title = 9;
+  // work is what the job does.
+  oneof work {
+    // prompt tells the agents what to do.
+    string prompt = 10;
+    // issue_number names an issue of the repository to work on.
+    int32 issue_number = 11;
+  }
+}
+
+// CreateJobResponse is the job a request started or found.
+message CreateJobResponse {
+  // job is the job for the request's key.
+  Job job = 1;
+  // created is false when the key had a job already. JSON leaves out a false
+  // value, so a missing created means the same.
+  bool created = 2;
+}
+
+// ForkJobRequest names a job to fork, and what the new job does differently. A
+// field that is empty keeps the first job's value.
+message ForkJobRequest {
+  reserved 4, 5, 6, 7;
+  reserved "harness", "model", "effort", "advisor";
+  // key identifies this request, as in CreateJobRequest. A retry with the same
+  // job and key gets the same new job. It is required, and at most 200 bytes.
+  string key = 1;
+  // job_id names the job to fork.
+  string job_id = 2;
+  // prompt tells the agents what to do, in place of the first job's request.
+  string prompt = 3;
+  // options replace those of the first job. An option that is not set, or is an
+  // empty string, keeps what the first job has. Another harness clears the
+  // options that the request does not set.
+  AgentOptions options = 8;
+}
+
+// ForkJobResponse is the job a fork started or found.
+message ForkJobResponse {
+  // job is the new job.
+  Job job = 1;
+  // created is false when the key had a job already. JSON leaves out a false
+  // value, so a missing created means the same.
+  bool created = 2;
+}
+
+// ListJobsRequest filters and orders the jobs to list. Every filter is optional.
+message ListJobsRequest {
+  // repository keeps the jobs of one repository, as "owner/name".
+  string repository = 1;
+  // source keeps the jobs that came from one source, such as "web", "api",
+  // "schedule" or a tracker's name such as "linear".
+  string source = 2;
+  // states keeps the jobs in any of these states.
+  repeated JobState states = 3;
+  JobSort sort = 4;
+  // view says how to shape the answer.
+  JobListView view = 5;
+  // limit is the page size of the list view. It is from 1 to 200, and 200 when
+  // it is 0.
+  int32 limit = 6;
+  // offset is how many matching jobs the list view skips.
+  int32 offset = 7;
+  // done_limit is how many ended jobs the board view shows. It is from 1 to
+  // 200, and 20 when it is 0.
+  int32 done_limit = 8;
+}
+
+// ListJobsResponse is the jobs matching a request, with what the filters can
+// offer.
+message ListJobsResponse {
+  // jobs are the matching jobs. The board view lists the jobs that have not
+  // ended first, oldest first.
+  repeated Job jobs = 1;
+  // total is how many jobs match, whatever the page size.
+  int32 total = 2;
+  // limit is the page size used.
+  int32 limit = 3;
+  // offset is how many matching jobs were skipped.
+  int32 offset = 4;
+  // has_more is true when more matching jobs follow this page.
+  bool has_more = 5;
+  // done_total is how many ended jobs match. It is set in the board view only.
+  optional int32 done_total = 6;
+  // done_limit is how many ended jobs the board shows. It is set in the board
+  // view only.
+  optional int32 done_limit = 7;
+  // counts are how many jobs are in each state, within the repository and
+  // source of the request.
+  JobCounts counts = 8;
+  // sources are the sources jobs came from, within the repository of the
+  // request.
+  repeated string sources = 9;
+}
+
+// JobCounts is how many jobs are in each group the web app filters by.
+message JobCounts {
+  // queued is the jobs that wait for a runner.
+  int32 queued = 1;
+  // running is the jobs that a runner runs.
+  int32 running = 2;
+  // waiting is the jobs paused at an approval gate.
+  int32 waiting = 3;
+  // done is the jobs that ended well, or have a pull request that is not merged
+  // yet.
+  int32 done = 4;
+  int32 failed = 5;
+  // needs_person is the jobs paused at a gate or holding a pull request for a
+  // person.
+  int32 needs_person = 6;
+  // cancelled is the jobs a person cancelled.
+  int32 cancelled = 7;
+}
+
+// GetJobRequest names the job.
+message GetJobRequest {
+  string job_id = 1;
+}
+
+// GetJobResponse is one job with everything the job page shows.
+message GetJobResponse {
+  reserved 6, 7, 10;
+  reserved "waiting_for_harnesses", "waiting_for_labels", "waiting_for_isolation";
+
+  Job job = 1;
+  // history is what happened on the job, oldest first.
+  repeated HistoryEntry history = 2;
+  // runs are the job's runs, oldest first.
+  repeated Run runs = 3;
+  // figures say what the job cost and how much help it needed.
+  JobFigures figures = 4;
+  // steps are the steps of the job's pipeline, in order, with the agents each
+  // runs. It is empty when the pipeline no longer exists.
+  repeated PipelineStep steps = 5;
+  // children are the jobs this job started, such as with a trigger step, and
+  // the jobs they started in turn. Each comes after the job that started it. A
+  // job the caller may not read is left out, with the jobs it started.
+  repeated ChildJob children = 8;
+  // deliveries are the messages Tsune sends outside itself for the job that
+  // are not delivered yet or ended with an error, oldest first. Messages that
+  // arrived are left out.
+  repeated Delivery deliveries = 9;
+  // wait says why the job has no runner yet, as a claim would decide it now.
+  // It is unset unless the job is queued.
+  QueueWait wait = 11;
+  // hold says why the job's pull request waits for a person, in Tsune's
+  // words. It is what Tsune said last on the job. Tsune said it when the run
+  // that handed the pull request over, or a later look at its checks, left the
+  // pull request open. It is empty
+  // unless the pull request waits for a person.
+  string hold = 12;
+  // compared lists the jobs that try the same work, when this job is a fork or
+  // has forks. The job that it was forked from comes first. This job is next,
+  // and then its forks, oldest first. It is empty for any other job.
+  repeated ComparedJob compared = 13;
+  // start_commit is the commit that a fork of this job starts from. It is empty
+  // while the job cannot be forked.
+  string start_commit = 14;
+}
+
+// ComparedJob is one of the jobs that tried the same work, with what tells their
+// results apart.
+message ComparedJob {
+  Job job = 1;
+  // figures say what the job took and cost.
+  JobFigures figures = 2;
+  // change is the size of the job's change. It is unset until a run measured it.
+  ChangeSize change = 3;
+  // checks are how the checks of the job's open pull request stand. It is unset
+  // when there is none, or when the forge did not answer in time.
+  ChecksSummary checks = 4;
+}
+
+// ChangeSize is how much a job's branch changes.
+message ChangeSize {
+  int64 files = 1;
+  int64 additions = 2;
+  int64 deletions = 3;
+}
+
+// FindJobsByCommitRequest names commits of one repository.
+message FindJobsByCommitRequest {
+  // repository is the repository of the commits, as "owner/name", or as
+  // "host/owner/name" on a forge other than GitHub.
+  string repository = 1;
+  // commits are the full SHAs of the commits, at most 100. They are commits as
+  // git blame names them on the branch that the pull requests merged into.
+  repeated string commits = 2;
+}
+
+// FindJobsByCommitResponse is the jobs that the commits came from.
+message FindJobsByCommitResponse {
+  // commits has each commit of the request once, in the order of the request.
+  repeated CommitJobs commits = 1;
+  // jobs has each job that a commit names once, oldest first.
+  repeated FoundJob jobs = 2;
+}
+
+// CommitJobs is the jobs that one commit came from.
+message CommitJobs {
+  string commit = 1;
+  // pull_requests are the merged pull requests of jobs that brought the commit
+  // in. There can be more than one, as when one pull request merged into the
+  // branch of another. It is empty when
+  // Tsune found no job, which does not say who wrote the commit. The commit can
+  // be a direct push, or come from a pull request that no job opened or from a
+  // job that someone deleted. On Forgejo, the commit can also be too old to
+  // search for.
+  repeated JobPullRequest pull_requests = 2;
+}
+
+// JobPullRequest is a pull request that a job opened. The job can have a later
+// one, when it ran again.
+message JobPullRequest {
+  // job_id names a job in FindJobsByCommitResponse.jobs.
+  string job_id = 1;
+  int32 number = 2;
+  // url links to the pull request on the forge.
+  string url = 3;
+}
+
+// FoundJob is a job whose pull request brought a commit in, and why the job
+// ran. The commit can hold work of a person too, because people can push to a
+// job's pull request.
+message FoundJob {
+  Job job = 1;
+  // request is the text of the request that started the job, cut to 4096 bytes.
+  string request = 2;
+  // agents are the agents that the job's runs report, each once.
+  repeated AgentRef agents = 3;
+  // route is the last route that a run of the job reported. It is unset when no
+  // run reported one.
+  RunRoute route = 4;
+  // cost_usd is what every run's agents cost in US dollars. It is unset when no
+  // run reported a cost.
+  optional double cost_usd = 5;
+  // url links to the job in the web app. It is empty when the control plane has
+  // no public URL.
+  string url = 6;
+}
+
+// QueueWait is why a queued job has no runner yet.
+message QueueWait {
+  // reasons hold the job back, what lasts longest first: at most one of
+  // no_runner_online, runner_lacks, runners_busy, retry_backoff and
+  // candidate_unread, and project_cap when that holds too. It is empty when
+  // nothing holds the job back, and a runner takes it within seconds.
+  repeated WaitReason reasons = 1;
+  // fails_at is when the job fails if no runner took its run by then, the
+  // run's queue timeout. It is unset when the run waits without limit, or no
+  // run is queued yet.
+  google.protobuf.Timestamp fails_at = 2;
+}
+
+// WaitReason is one thing that holds a queued job back.
+message WaitReason {
+  // reason is what holds it back. A reason this version does not know leaves
+  // it unset.
+  oneof reason {
+    // no_runner_online is set when no runner is online.
+    NoRunnerOnline no_runner_online = 1;
+    // runner_lacks is what the closest online runner lacks of what the run
+    // needs, when no online runner has it all.
+    RunnerLacks runner_lacks = 2;
+    // project_cap is set when the job holds none of its project's places and
+    // the project's jobs hold every one its cap allows.
+    ProjectCap project_cap = 3;
+    // runners_busy names the online runners that could take the run, when each
+    // runs as many runs as it has slots.
+    RunnersBusy runners_busy = 4;
+    // retry_backoff is set while the job waits out the backoff of its retry,
+    // before its next run is queued.
+    RetryBackoff retry_backoff = 5;
+    // candidate_unread is set when an eval job's candidate factory could not be
+    // read yet, so no runner is given its run until it can.
+    CandidateUnread candidate_unread = 6;
+    // usage_limit is set while the job waits for a harness's usage limit to
+    // reset, before it resumes at the step that hit it.
+    UsageLimit usage_limit = 7;
+  }
+}
+
+// NoRunnerOnline says no runner is online to take the run.
+message NoRunnerOnline {}
+
+// RunnerLacks is what the closest online runner lacks of what a queued run
+// needs.
+message RunnerLacks {
+  // harnesses names the harnesses the run's agents need and the runner lacks.
+  repeated string harnesses = 1;
+  // labels names the host labels the run needs and the runner lacks.
+  repeated string labels = 2;
+  // isolation is the least isolation the job's pipeline needs, when the runner
+  // gives less. It is unspecified otherwise.
+  Isolation isolation = 3;
+}
+
+// ProjectCap is a project cap that holds a job back.
+message ProjectCap {
+  // repository is the job's project, as "owner/name".
+  string repository = 1;
+  // cap is how many of the project's jobs may run at once.
+  int32 cap = 2;
+  // held is how many of the project's places its jobs hold, as many as cap or
+  // more.
+  int32 held = 3;
+}
+
+// RunnersBusy names the online runners that could take a queued run, each of
+// which runs as many runs as it has slots.
+message RunnersBusy {
+  // runners are the runners' names, as ListRunners reports them.
+  repeated string runners = 1;
+}
+
+// RetryBackoff is a job's wait for its retry.
+message RetryBackoff {
+  // retry_at is when the job runs again by itself.
+  google.protobuf.Timestamp retry_at = 1;
+}
+
+// CandidateUnread says an eval job's candidate factory could not be read yet.
+message CandidateUnread {}
+
+// UsageLimit is a job's wait for a harness's usage limit to reset.
+message UsageLimit {
+  // harness names the harness that hit the limit as people read it, such as
+  // "Claude Code". It is empty when a step asked to wait without naming one.
+  string harness = 1;
+  // retry_at is when the job runs again by itself, once the limit has reset.
+  google.protobuf.Timestamp retry_at = 2;
+}
+
+// Delivery is a message Tsune sends outside itself for a job, such as a
+// comment on its issue. Tsune did not deliver it yet. Tsune tries again until
+// the target accepts it or says it never will.
+message Delivery {
+  // kind says what the message is:
+  //   - "trigger" starts a linked job.
+  //   - "message" is a comment on the job's issue.
+  //   - "webhook" is the notify.webhook post.
+  //   - "tracker" updates the issue tracker.
+  //   - "work" looks whether a linked job's merge finished the work it is part
+  //     of.
+  //
+  // A kind this list does not name is still sent, as its name.
+  string kind = 1;
+  // attempts counts the failed attempts so far.
+  int32 attempts = 2;
+  // last_error is why the newest attempt failed, as the target said it. It is
+  // empty before an attempt failed. For a linked job in a repository that Tsune
+  // cannot show the caller, it says only that the job did not start.
+  string last_error = 3;
+  // next_attempt_at is when Tsune tries again. It is unset when given_up.
+  google.protobuf.Timestamp next_attempt_at = 4;
+  // created_at is when the message was queued.
+  google.protobuf.Timestamp created_at = 5;
+  // given_up is true when the target refused the message for good, so Tsune
+  // does not try again.
+  bool given_up = 6;
+}
+
+// Job is one job, as a list and the job page show it.
+message Job {
+  reserved 7, 8, 20, 22, 23;
+  reserved "waiting_for_project_cap", "harness", "model", "effort", "advisor";
+
+  string id = 1;
+  // title is a short name for the work.
+  string title = 2;
+  JobState state = 3;
+  // repository is the repository the job works on, as "owner/name".
+  string repository = 4;
+  // base_branch is the branch the pull request is based on. It is empty for the
+  // repository's default branch.
+  string base_branch = 5;
+  string pipeline = 6;
+  // options are what the job asked for in place of its pipeline's.
+  AgentOptions options = 27;
+  // inputs are the values the pipeline's inputs have for this job, by name.
+  map<string, string> inputs = 9;
+  // runs_on names the host labels a runner needs to take the job's runs.
+  repeated string runs_on = 10;
+  // source is where the job came from: "web", "api", "schedule", "trigger", or
+  // a tracker's name such as "linear". A tracker added later sends its own
+  // name, so this is not an enum.
+  string source = 11;
+  // source_url links to the issue or message the job came from. It is empty
+  // when there is none.
+  string source_url = 12;
+  // created_by is the name of the person or token that started the job.
+  string created_by = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+  // gate is the approval gate the job waits at, or the last one it passed. It
+  // is unset when the job never reached a gate.
+  Gate gate = 16;
+  // parent_id is the job that started this one. It is empty for a job a person
+  // or an outside system started.
+  string parent_id = 17;
+  // pull_request is the pull request the job opened. It is unset until there
+  // is one.
+  PullRequest pull_request = 18;
+  // merge_gate is the merge gate's judgment of the pull request. It is unset
+  // when the merge gate did not run.
+  MergeGate merge_gate = 19;
+  // held_push is the push that the push guard held, which failed the job. It is
+  // unset when nothing was held, and once the job runs again.
+  HeldPush held_push = 21;
+  // over_budget is the budget a run of the job went over, which failed it. It
+  // is unset when the job is not failed by a budget, and once it runs again.
+  OverBudget over_budget = 24;
+  // budget is the job's budget in place of its pipeline's, which a person set
+  // when they ran it again. It is unset while the pipeline's budget holds.
+  Budget budget = 25;
+  // forked_from is the job that this one was forked from. It is empty for a job
+  // that is no fork.
+  string forked_from = 26;
+}
+
+// Budget caps what a job may spend, in tokens, in US dollars or both. A unit
+// left unset has no cap.
+message Budget {
+  // tokens is the most tokens the job's agents may use.
+  optional int64 tokens = 1;
+  // usd is the most the job's agents may cost, in US dollars.
+  optional double usd = 2;
+}
+
+// OverBudget is a budget a run went over, or that was spent before the run
+// could start. The job fails and never retries by itself.
+message OverBudget {
+  // scope is whose budget it was: "step" for a step's own, in one run, or
+  // "job" for the job's.
+  string scope = 1;
+  // unit is what the budget counts: "tokens" or "usd".
+  string unit = 2;
+  // limit is the budget, in unit.
+  double limit = 3;
+  // spent is what was spent against it, in unit.
+  double spent = 4;
+  // step is the step that went over. It is empty when the budget was spent
+  // before the run started.
+  string step = 5;
+}
+
+// HeldPush is a push that the push guard held, so nothing reached the forge. A
+// person can run the job again from its step and allow it.
+message HeldPush {
+  // step is the pipeline step that pushed.
+  string step = 1;
+  // findings are what the guard found in the change, such as "changes protected
+  // path .github/workflows/ci.yml". None holds a secret's value.
+  repeated string findings = 2;
+}
+
+// Gate is an approval gate on a job, and how it was decided.
+message Gate {
+  // step is the pipeline step that holds the gate.
+  string step = 1;
+  // message asks the approver what they decide.
+  string message = 2;
+  // details is more for the approver to read, such as the change's diff stat.
+  string details = 3;
+  // waiting_since is when the job started to wait.
+  google.protobuf.Timestamp waiting_since = 4;
+  // timeout_at is when the gate times out. It is unset when it never does.
+  google.protobuf.Timestamp timeout_at = 5;
+  // decided_by is the name of whoever decided. It is empty before a decision
+  // and when time decided.
+  string decided_by = 6;
+  // decided_at is when the gate was decided. It is unset before a decision.
+  google.protobuf.Timestamp decided_at = 7;
+  // decision is how the gate was decided.
+  GateDecision decision = 8;
+  // reason is what the decider said about the decision.
+  string reason = 9;
+  // triggers are the trigger steps after the gate, up to the next one, that
+  // read the jobs they start from a file. Each comes with the jobs it would
+  // start. It is empty when the job does not wait at the gate.
+  repeated GateTrigger triggers = 10;
+  // send_back_to is the step where SendBackGate resumes the job. Only GetJob
+  // sets it. It is empty when the job does not wait at the gate, or when the
+  // gate cannot send it back.
+  string send_back_to = 11;
+}
+
+// PullRequest is the pull request a job opened.
+message PullRequest {
+  // number is the pull request's number on its forge.
+  int32 number = 1;
+  // state is what Tsune last read about it from the forge.
+  PullRequestState state = 2;
+  // state_changed_at is when Tsune saw the state change. It is unset when it
+  // did not.
+  google.protobuf.Timestamp state_changed_at = 3;
+  // url links to the pull request on its forge.
+  string url = 4;
+  // waits_for_checks is true while Tsune holds the pull request until its
+  // checks pass, to merge it. It is false when a person has to merge it.
+  bool waits_for_checks = 5;
+  // merged_by is who merged it. It is "tsune" when Tsune merged it itself.
+  // Else it is the GitHub login of the team member who merged it from Tsune,
+  // or their email when they have no login. Tsune keeps the member's ID and
+  // reads their login when asked, so it follows a renamed account. It is empty
+  // while it is not merged, and for a token that acts for no team member. It is
+  // also empty for a merge on the forge, which Tsune cannot attribute.
+  string merged_by = 6;
+}
+
+// MergeGate is the merge gate's judgment of a job's pull request.
+message MergeGate {
+  MergeDecision decision = 1;
+  // risk is how risky it judged the pull request.
+  MergeRisk risk = 2;
+  // reason is why, in its own words.
+  string reason = 3;
+}
+
+// HistoryEntry is one thing that happened on a job.
+message HistoryEntry {
+  // id orders the entries of a job.
+  int64 id = 1;
+  HistoryKind kind = 2;
+  // author is who or what wrote it.
+  string author = 3;
+  string body = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // consumed_by_run is the run that read it as input. It is empty when no run
+  // did.
+  string consumed_by_run = 6;
+}
+
+// Run is one go at a job's pipeline on a runner. A rerun, and the carrying on
+// after an approved gate, are runs of their own.
+message Run {
+  string id = 1;
+  RunState state = 2;
+  // harness is the agent harness the run used.
+  string harness = 3;
+  // runner is the name of the runner that took the run. It is empty while the
+  // run is queued.
+  string runner = 4;
+  // tokens is the tokens the run's agents used. It is unset until a run
+  // reports them.
+  optional int64 tokens = 5;
+  // cost_usd is what the run's agents cost in US dollars. It is unset until a
+  // run reports it.
+  optional double cost_usd = 6;
+  // report is what the run said when it ended. It is unset before that.
+  RunReport report = 7;
+  // steps are the results of the run's steps, in order. It is empty until the
+  // run ends, or before its runner reports them.
+  repeated StepResult steps = 8;
+  // has_patch is true when the run saved its change as a patch because it
+  // could not push it. GetRunPatch returns it.
+  bool has_patch = 9;
+  // has_checkpoint is true when the run saved its workspace at a failed step,
+  // so a rerun can resume from that step.
+  bool has_checkpoint = 10;
+  // failed_step names the step that failed or timed out. It is empty when none
+  // did.
+  string failed_step = 11;
+  // resume_from_step names the step this run carried on from. It is empty for a
+  // run that started from the first step.
+  string resume_from_step = 12;
+  // cancel_requested is true when someone cancelled the run while it was
+  // running, and it did not stop yet.
+  bool cancel_requested = 13;
+  // started_at is when a runner started the run. It is unset while queued.
+  google.protobuf.Timestamp started_at = 14;
+  // ended_at is when the run ended. It is unset while the run goes.
+  google.protobuf.Timestamp ended_at = 15;
+  // head_sha is set only on a merge gate run. It is the head of the job's pull
+  // request that the runs before it left. The run checked out this head and
+  // judged it.
+  string head_sha = 16;
+  // route is how the run's agent said it did its work, from the route.json it
+  // left. It belongs to the run, not to one step. It is unset when the run
+  // left none, or did not end.
+  RunRoute route = 17;
+  // home_repository is the project's home repository, which the run got a
+  // read-only clone of. It is empty when it got none.
+  string home_repository = 18;
+  // home_sha is the commit of home_repository the run got.
+  string home_sha = 19;
+}
+
+// RunRoute is the route.json a run's agent left. It names the core skill's
+// playbook that the agent followed and why. It also names the principles that
+// changed a decision, and the checks that the agent ran. The screens it changed are in the pull request. A route.json that is
+// not valid leaves only invalid.
+message RunRoute {
+  // playbook names the playbook, as its file in skills/core/playbooks does.
+  string playbook = 1;
+  string playbook_title = 2;
+  // reason says why the playbook fit the job.
+  string reason = 3;
+  // principles are the principles that changed a decision, in the agent's
+  // order.
+  repeated RoutePrinciple principles = 4;
+  // checks are the commands the agent ran to check its work.
+  repeated string checks = 5;
+  // invalid says why route.json is not valid. It is empty when it is.
+  string invalid = 6;
+}
+
+// RoutePrinciple is one of the core skill's principles.
+message RoutePrinciple {
+  // name names the principle, as its file in skills/core/references/principles
+  // does.
+  string name = 1;
+  string title = 2;
+}
+
+// RunReport is what a run said about its work when it ended.
+message RunReport {
+  // outcome is "pr_ready", "no_change" or "failed". The runner reports it.
+  string outcome = 1;
+  // summary says what the run did.
+  string summary = 2;
+  // failed_step names the step that failed. It is empty when none did.
+  string failed_step = 3;
+}
+
+// StepResult is what one step of a run did.
+message StepResult {
+  // name is the step's name in the pipeline.
+  string name = 1;
+  StepKind kind = 2;
+  StepState state = 3;
+  // resumed is true when the step was skipped because an earlier run already
+  // did it, and this run carried on from after it.
+  bool resumed = 4;
+  // tokens is the tokens the step's agents used. It is unset when none were
+  // reported.
+  optional int64 tokens = 5;
+  // cost_usd is what the step's agents cost in US dollars. It is unset when
+  // none was reported.
+  optional double cost_usd = 6;
+  // cost_unknown is true when an agent in the step reported no cost, so
+  // cost_usd is only part of what the step spent.
+  bool cost_unknown = 7;
+  google.protobuf.Duration duration = 8;
+  // error says why the step failed. It is empty when it did not.
+  string error = 9;
+  // agents are the agents the step ran, in order.
+  repeated AgentRef agents = 10;
+  // context_tokens estimates, at four bytes a token, what Tsune put into the
+  // context of the step's agents before their task: the same parts as
+  // ContextTokens. It is 0 when no agent measured it.
+  int64 context_tokens = 11;
+  // repeats are the tool calls the step's agents kept making with the same
+  // input and getting the same result, in the order they were found. A
+  // harness whose stream holds no tool results reports none.
+  repeated ToolRepeat repeats = 12;
+}
+
+// ToolRepeat is a tool call an agent made count times with the same input. The
+// call got the same result each time, other calls in between aside. It is
+// reported after 3 failures in a row or 10 successes.
+message ToolRepeat {
+  // tool is the tool's name, as the harness names it.
+  string tool = 1;
+  // count is how many times in a row the call got the result.
+  int32 count = 2;
+  // failed is true when the result was an error.
+  bool failed = 3;
+}
+
+// PipelineStep is a step of a job's pipeline, before any run does it.
+message PipelineStep {
+  string name = 1;
+  // agents are the agents the step runs, from the factory as it is now.
+  repeated AgentRef agents = 2;
+}
+
+// JobFigures is what a job cost and how much help it needed.
+message JobFigures {
+  // feedback_rounds is how many times people's comments or reviews sent the job
+  // round again.
+  int32 feedback_rounds = 1;
+  // human_commits is how many commits people added to the pull request before it
+  // merged. It is unset until the pull request merged.
+  optional int32 human_commits = 2;
+  // tokens is the tokens every run's agents used.
+  int64 tokens = 3;
+  // cost_usd is what every run's agents cost in US dollars. It is unset until a
+  // run reports a cost.
+  optional double cost_usd = 4;
+  // elapsed is how long the job's runs ran, added up. Time queued, and time
+  // between runs, is not in it.
+  google.protobuf.Duration elapsed = 5;
+  // merged is true when the job's pull request merged.
+  bool merged = 6;
+}
+
+// ChildJob is a job another job started, with where its pipeline is.
+message ChildJob {
+  string id = 1;
+  string pipeline = 2;
+  JobState state = 3;
+  // waits_for_checks is true while the child's pull request waits for its
+  // checks, and Tsune merges it when they pass.
+  bool waits_for_checks = 4;
+  string title = 5;
+  // runner is the name of the runner that took the child's latest run. It is
+  // empty before one did.
+  string runner = 6;
+  // trigger_origin names what started the child: the trigger step's name, or
+  // "on_merge" for a pipeline's on_merge rule. It is empty for neither.
+  string trigger_origin = 7;
+  // summary says what the child did, or why it failed. It is empty when it has
+  // said nothing.
+  string summary = 8;
+  // gate_step names the gate step the child waits at. It is empty when it does
+  // not wait.
+  string gate_step = 9;
+  // gate_message is the gate's question. It is empty when the child does not
+  // wait.
+  string gate_message = 10;
+  // steps are the child's steps in order, with where each is.
+  repeated ChildStep steps = 11;
+  // repo is the repository the child works on.
+  string repo = 12;
+  // parent_id is the job that started the child: the job asked for, or one of
+  // its children.
+  string parent_id = 13;
+  // pull_request is the child's pull request. It is unset before it has one.
+  PullRequest pull_request = 14;
+  // checks are how the open pull request's checks stand on its forge. It is
+  // unset when the pull request is not open, and when the forge did not say.
+  ChecksSummary checks = 15;
+  // later are the jobs the child's plan starts when its pull request opens or
+  // merges, and that did not start. One in a repository that the caller may
+  // not read is left out.
+  repeated LaterJob later = 16;
+}
+
+// ChecksSummary counts a pull request's checks by where they stand.
+message ChecksSummary {
+  // passed counts the checks that passed or were skipped.
+  int32 passed = 1;
+  int32 failed = 2;
+  // pending counts the checks still running or queued.
+  int32 pending = 3;
+}
+
+// LaterJob is a linked job that a job starts when its pull request opens or
+// merges, as the plan listed it, before it starts.
+message LaterJob {
+  // repo is the repository it would work on.
+  string repo = 1;
+  // title is its title, or empty when the plan gave none.
+  string title = 2;
+  // when is "on_pr" when it starts as the pull request opens, and "on_merge"
+  // when it starts as the pull request merges.
+  string when = 3;
+  // will_not_start says why it will never start, such as a pull request that
+  // closed without merging. It is empty while it still may.
+  string will_not_start = 4;
+}
+
+// GateTrigger is a trigger step after a gate that reads the jobs it starts from
+// a file. It has those jobs as the file stood when the run paused at the gate.
+message GateTrigger {
+  // step is the trigger step.
+  string step = 1;
+  // from is the file the step reads.
+  string from = 2;
+  // jobs are the file's entries.
+  repeated PlannedJob jobs = 3;
+  // missing is true when no step wrote the file before the run paused,
+  // so the gate cannot show what the step starts.
+  bool missing = 4;
+  // invalid says why the step would fail on the file. It is empty when the
+  // file is valid.
+  string invalid = 5;
+}
+
+// PlannedJob is one entry of a trigger step's file: a linked job the step asks
+// for. It has the jobs that it starts when its pull request opens or merges.
+message PlannedJob {
+  // repo is the repository the job works on, as the file names it.
+  string repo = 1;
+  // title is its title, or empty.
+  string title = 2;
+  // prompt is what the job is asked to do.
+  string prompt = 3;
+  // pipeline is the pipeline it runs, or empty for the step's first.
+  string pipeline = 4;
+  // vars are its pipeline's inputs.
+  map<string, string> vars = 5;
+  // on_pr start when its pull request opens.
+  repeated PlannedJob on_pr = 6;
+  // on_merge start when its pull request merges.
+  repeated PlannedJob on_merge = 7;
+}
+
+// ChildStep is where one step of a child job's pipeline is.
+message ChildStep {
+  string name = 1;
+  StepState state = 2;
+  // duration is how long the step took. It is unset when no time was recorded.
+  google.protobuf.Duration duration = 3;
+  // error says why the step failed. It is empty when it did not.
+  string error = 4;
+}
+
+// CancelJobRequest names the job to cancel.
+message CancelJobRequest {
+  string job_id = 1;
+}
+
+// CancelJobResponse is the job after it was cancelled.
+message CancelJobResponse {
+  Job job = 1;
+}
+
+// RerunJobRequest names the job to run again.
+message RerunJobRequest {
+  string job_id = 1;
+  // from_step is the step to carry on from, in a workspace saved at that step.
+  // It is empty to run the whole pipeline again. The latest run must have a
+  // checkpoint, and the step must come after checkout and not after the step
+  // that failed.
+  string from_step = 2;
+  // allow_held_push lets the run push what the push guard held, and the job
+  // records that the caller allowed it. from_step must be the step in the job's
+  // held_push.
+  bool allow_held_push = 3;
+  // budget is the job's budget from now on, in place of its pipeline's, such
+  // as a higher one for a job that went over. It is unset to keep the budget
+  // the job has. Each unit must be from 0 up.
+  Budget budget = 4;
+}
+
+// RerunJobResponse is the job as it starts again.
+message RerunJobResponse {
+  Job job = 1;
+}
+
+// ReplyJobRequest is a note for a job's next run.
+message ReplyJobRequest {
+  string job_id = 1;
+  // message is the note, which the next run reads in the job's log. It is
+  // required, and at most 4096 bytes.
+  string message = 2;
+}
+
+// ReplyJobResponse is the job after the reply.
+message ReplyJobResponse {
+  Job job = 1;
+}
+
+// ApproveGateRequest names the job whose gate to approve.
+message ApproveGateRequest {
+  string job_id = 1;
+  // reason says why. It is optional, shown beside the decision, and cut to 1024
+  // bytes.
+  string reason = 2;
+}
+
+// ApproveGateResponse is the job as it carries on.
+message ApproveGateResponse {
+  Job job = 1;
+}
+
+// DenyGateRequest names the job whose gate to deny.
+message DenyGateRequest {
+  string job_id = 1;
+  // reason says why. It is optional, shown beside the decision, and cut to 1024
+  // bytes.
+  string reason = 2;
+}
+
+// DenyGateResponse is the job after it ended.
+message DenyGateResponse {
+  Job job = 1;
+}
+
+// GetGateChangeRequest names the job that waits at a gate.
+message GetGateChangeRequest {
+  string job_id = 1;
+}
+
+// GetGateChangeResponse is the change that the gate is about.
+message GetGateChangeResponse {
+  // run_id is the run that made the change and paused at the gate.
+  string run_id = 1;
+  // commits are the job's commits, oldest first. A commit that changes no file
+  // is left out.
+  repeated CommitChange commits = 2;
+  // uncommitted are the changes that the job did not commit.
+  repeated FileChange uncommitted = 3;
+}
+
+// CommitChange is what one commit changed.
+message CommitChange {
+  string sha = 1;
+  // subject is the first line of the commit's message.
+  string subject = 2;
+  repeated FileChange files = 3;
+}
+
+// FileChange is what a change did to one file.
+message FileChange {
+  // path is the file's path after the change, or before it for a deleted file.
+  string path = 1;
+  // old_path is the path that a renamed file had. It is empty for any other.
+  string old_path = 2;
+  FileChangeKind kind = 3;
+  // binary is true for a file that has no lines to show.
+  bool binary = 4;
+  repeated DiffHunk hunks = 5;
+}
+
+// DiffHunk is a run of lines of a file, some of them changed.
+message DiffHunk {
+  // old_start is the number of the first line before the change.
+  int32 old_start = 1;
+  // new_start is the number of the first line after the change.
+  int32 new_start = 2;
+  // lines are the lines as git diff prints them. Each starts with "+" when it
+  // was added, "-" when it was removed, and a space when it did not change. A
+  // line that starts with a backslash is about the line before it, and has no
+  // number.
+  repeated string lines = 3;
+}
+
+// LineComment is a comment on one line of a change.
+message LineComment {
+  // commit is the sha of the commit that shows the line. It is empty for a
+  // change that the job did not commit.
+  string commit = 1;
+  // path is the file's path, as GetGateChange gives it.
+  string path = 2;
+  // line is the number of the line on side. The change must show it.
+  int32 line = 3;
+  // side is the side of the diff that line counts on. It is DIFF_SIDE_NEW when
+  // it is not set.
+  DiffSide side = 4;
+  // body is the comment. It is required, and at most 4096 bytes.
+  string body = 5;
+}
+
+// SendBackGateRequest says what the job must change.
+message SendBackGateRequest {
+  string job_id = 1;
+  // message is about the whole change. It is required when there are no
+  // comments, and at most 4096 bytes.
+  string message = 2;
+  // comments are about lines of the change. There are at most 50, and with the
+  // message and the quoted lines they are at most 24 KiB.
+  repeated LineComment comments = 3;
+  // run_id is the run_id of the GetGateChange answer that the comments are
+  // about. It is required when there are comments, so that none lands on
+  // another change.
+  string run_id = 4;
+}
+
+// SendBackGateResponse is the job as it goes back to work.
+message SendBackGateResponse {
+  Job job = 1;
+}
+
+// MergePullRequestRequest names the job whose pull request to merge.
+message MergePullRequestRequest {
+  string job_id = 1;
+}
+
+// MergePullRequestResponse is the job once its pull request merged. It ends
+// when Tsune sees the merge, a moment later.
+message MergePullRequestResponse {
+  Job job = 1;
+}
+
+// DeleteJobRequest names the job to delete.
+message DeleteJobRequest {
+  string job_id = 1;
+}
+
+message DeleteJobResponse {}
+
+// WatchJobsRequest asks for every change to any job.
+message WatchJobsRequest {}
+
+// WatchJobsResponse is one change, the first message, which has no job_id, or a
+// heartbeat.
+message WatchJobsResponse {
+  // job_id names the job that changed. It is empty in the first message and in
+  // a heartbeat.
+  string job_id = 1;
+  // heartbeat is true in a message that only keeps the stream open. It names
+  // no change.
+  bool heartbeat = 2;
+}
+
+// WatchJobRequest asks for one job's changes.
+message WatchJobRequest {
+  string job_id = 1;
+  // since_seq is the seq of the last event the client has. The stream sends
+  // every event after it. Left out, the stream sends only events written after
+  // it starts to watch. 0 sends the whole log.
+  optional int64 since_seq = 2;
+}
+
+// WatchJobResponse is one event, one run that changed, the first message, which
+// has neither, or a heartbeat.
+message WatchJobResponse {
+  // seq is the seq of the last event the stream sent, or, in the first
+  // message, the one it starts after. Reconnect with it as since_seq.
+  int64 seq = 1;
+  // event is the job's next event, with seq as its seq.
+  JobEvent event = 2;
+  // run_id names a run of the job that was queued, started, ended or sent
+  // output. Read its output with RunService.ListRunEvents.
+  string run_id = 3;
+  // heartbeat is true in a message that only keeps the stream open. It has no
+  // event and no run_id, and names no change.
+  bool heartbeat = 4;
+}
+
+// JobEvent is one entry in a job's event log. Each job numbers its events from
+// 1 with no gap.
+message JobEvent {
+  // seq is the event's place in the job's log.
+  int64 seq = 1;
+  // type names the event, such as job.created.
+  string type = 2;
+  // version is the version of the body's shape for its type.
+  int32 version = 3;
+  // actor is who caused the event: a person, or tsune.
+  string actor = 4;
+  // at is when the event was written.
+  google.protobuf.Timestamp at = 5;
+  // body is the event as JSON, in the shape its type and version have in
+  // api/events/v1.
+  string body = 6;
+}

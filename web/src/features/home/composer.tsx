@@ -6,7 +6,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TextLink } from "@/components/ui/text-link";
-import { AutomationService } from "@/gen/jidoka/v1/automations_pb";
+import { AutomationService } from "@/gen/tsune/v1/automations_pb";
 import { automationSpec } from "@/shared/automations";
 import { useSubmit } from "@/api/use-submit";
 import { EffortSelect } from "@/components/agent-option-fields";
@@ -76,13 +76,13 @@ function ComposerForm({ options }: { options: RunOptions }) {
   return <div className="flex min-w-0 flex-col gap-3">
     <form data-composer onSubmit={start} onKeyDown={startOnShortcut} noValidate aria-label="Start a job" className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <label htmlFor={promptId} className="sr-only">What should Jidoka do?</label>
+        <label htmlFor={promptId} className="sr-only">What should Tsune do?</label>
         <Textarea
           id={promptId}
           rows={2}
           value={prompt}
           onChange={(event: ChangeEvent<HTMLTextAreaElement>) => draft.setPrompt(event.target.value)}
-          placeholder="What should Jidoka do? Describe the change, or paste a spec."
+          placeholder="What should Tsune do? Describe the change, or paste a spec."
           aria-invalid={errors.prompt ? true : undefined}
           aria-describedby={errors.prompt ? `${promptId}-error` : undefined}
           disabled={pending}

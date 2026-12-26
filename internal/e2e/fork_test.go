@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func TestAForkStartsWhereTheFirstJobStartedAndWaitsForAPerson(t *testing.T) {
@@ -22,7 +22,7 @@ func TestAForkStartsWhereTheFirstJobStartedAndWaitsForAPerson(t *testing.T) {
 	later := git(t, here, "--git-dir", s.remote, "rev-parse", "refs/heads/"+done.Branch())
 	git(t, here, "--git-dir", s.remote, "update-ref", "refs/heads/main", later)
 
-	forked, err := s.jobClient().ForkJob(t.Context(), withToken(connect.NewRequest(&jidokav1.ForkJobRequest{Key: "one", JobId: first.Id, Prompt: "Add it another way"}), s.token))
+	forked, err := s.jobClient().ForkJob(t.Context(), withToken(connect.NewRequest(&tsunev1.ForkJobRequest{Key: "one", JobId: first.Id, Prompt: "Add it another way"}), s.token))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestAForkStartsWhereTheFirstJobStartedAndWaitsForAPerson(t *testing.T) {
 		t.Errorf("the fork's branch starts at %s, want %s", start, base)
 	}
 	environment := s.read(t, "env-"+id)
-	for _, want := range []string{"JIDOKA_START_SHA=" + base, "JIDOKA_BASE_REF=origin/HEAD", "JIDOKA_AUTO_MERGE=false"} {
+	for _, want := range []string{"TSUNE_START_SHA=" + base, "TSUNE_BASE_REF=origin/HEAD", "TSUNE_AUTO_MERGE=false"} {
 		if !strings.Contains(environment, want) {
 			t.Errorf("missing %s in the fork's environment:\n%s", want, environment)
 		}

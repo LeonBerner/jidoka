@@ -23,7 +23,7 @@ dependencies in place.
 1. On the control plane, create a token for the runner:
 
    ```sh
-   jidoka token create mac-mini --runner
+   tsune token create mac-mini --runner
    ```
 
 2. Save the printed token in the file that `token_file` names. Make the file readable only by
@@ -32,8 +32,8 @@ dependencies in place.
 
    ```yaml
    control_plane: http://10.0.0.5:7331
-   token_file: .jidoka/runner.token
-   data_directory: .jidoka/runner
+   token_file: .tsune/runner.token
+   data_directory: .tsune/runner
    slots: 2
    labels: [macos, arm64]   # optional; target this host with runs_on
    credentials:
@@ -42,23 +42,23 @@ dependencies in place.
    ```
 
 4. Set `GH_TOKEN` to a token for the bot.
-5. If the control plane has no [GitHub App](github-app.md), set `JIDOKA_READ_TOKEN` to a second
+5. If the control plane has no [GitHub App](github-app.md), set `TSUNE_READ_TOKEN` to a second
    token that only reads the same repositories. The runs' agents get it in place of `GH_TOKEN`
    ([Which token an agent gets](credentials.md#which-token-an-agent-gets)).
 6. Check the runner:
 
    ```sh
-   jidoka runner check --repo owner/name
+   tsune runner check --repo owner/name
    ```
 
    The check runs one step that reaches the repository with the runner's token.
 7. Start the runner:
 
    ```sh
-   jidoka runner start
+   tsune runner start
    ```
 
-On Linux, start the runner with `deploy/systemd/jidoka-runner.service`, so that the steps of a
+On Linux, start the runner with `deploy/systemd/tsune-runner.service`, so that the steps of a
 runner that crashed stop with it.
 
 Run a local runner under a dedicated OS account. You can also run the control plane and a runner
@@ -67,20 +67,26 @@ each step to its own run, turn on the [sandbox](sandbox.md#turn-on-the-sandbox).
 
 ## Add a Docker runner
 
+> **Note:** No release of Tsune exists yet, so the images `ghcr.io/leonberner/tsune-runner` and
+> `ghcr.io/leonberner/tsune-runner-browser` do not exist.
+
+Until the first release, build the runner image with
+`docker build --target runner -f deploy/docker/Dockerfile -t <image> .`, and name it in `image:`.
+
 1. Create a token and save it in `token_file`, as for a local runner.
 2. Add a `docker:` block to `runner.yaml`:
 
    ```yaml
    control_plane: http://10.0.0.5:7331
-   token_file: .jidoka/runner.token
-   data_directory: .jidoka/runner
+   token_file: .tsune/runner.token
+   data_directory: .tsune/runner
    slots: 2
    credentials:
      - name: ANTHROPIC_API_KEY
        hosts: [api.anthropic.com]
 
    docker:
-     image: ghcr.io/leonberner/jidoka-runner:latest
+     image: ghcr.io/leonberner/tsune-runner:latest
      runtime: ""            # default vanilla Docker (runc); set "runsc" for gVisor
      network: ""            # Docker network; unset reaches what the host reaches (see Network)
      allowed_hosts: []      # the only hosts steps may reach, such as [registry.npmjs.org]; see Network
@@ -96,13 +102,13 @@ each step to its own run, turn on the [sandbox](sandbox.md#turn-on-the-sandbox).
 5. Check the runner:
 
    ```sh
-   jidoka runner check --repo owner/name --config runner.yaml
+   tsune runner check --repo owner/name --config runner.yaml
    ```
 
 6. Start the runner:
 
    ```sh
-   jidoka runner start --config runner.yaml
+   tsune runner start --config runner.yaml
    ```
 
 ## Run Docker steps under gVisor
@@ -115,11 +121,11 @@ Docker uses its standard OCI runtime, `runc`, by default. Use gVisor for untrust
 
    ```yaml
    docker:
-     image: ghcr.io/leonberner/jidoka-runner:latest
+     image: ghcr.io/leonberner/tsune-runner:latest
      runtime: runsc
    ```
 
-3. Run `jidoka runner check` again, then restart the runner. Both commands use `docker info` to
+3. Run `tsune runner check` again, then restart the runner. Both commands use `docker info` to
    check that Docker reports the runtime installed before they take work.
 
 ## Limit what Docker steps reach
@@ -130,15 +136,15 @@ Do this on a cloud VM, or when steps must not reach your local network. The reas
 1. Create an internal Docker network, where the runner's proxy is the only way out:
 
    ```sh
-   docker network create --internal jidoka-egress
+   docker network create --internal tsune-egress
    ```
 
 2. Name the network in `runner.yaml`, and list the hosts that steps may reach:
 
    ```yaml
    docker:
-     image: ghcr.io/leonberner/jidoka-runner:latest
-     network: jidoka-egress
+     image: ghcr.io/leonberner/tsune-runner:latest
+     network: tsune-egress
      allowed_hosts: [registry.npmjs.org, "*.golang.org"]
    ```
 
@@ -166,17 +172,17 @@ The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
 1. Write `runner.yaml`:
 
    ```yaml
-   control_plane: http://jidoka-control-plane.jidoka-system.svc:7341
-   token_file: /etc/jidoka/token/token
-   data_directory: /var/lib/jidoka-runner
+   control_plane: http://tsune-control-plane.tsune-system.svc:7341
+   token_file: /etc/tsune/token/token
+   data_directory: /var/lib/tsune-runner
    slots: 4
 
    kubernetes:
      context: my-cluster
-     namespace: jidoka-runners
+     namespace: tsune-runners
      image: "registry.example/runner@sha256:..."
-     secret: jidoka-agent
-     proxy_url: http://jidoka-egress:3128
+     secret: tsune-agent
+     proxy_url: http://tsune-egress:3128
      # allowed_hosts: [registry.example.com]
 
    # Keys of the Secret that steps never get. The egress proxy fills them in.
@@ -191,27 +197,27 @@ The cluster needs a `gvisor` RuntimeClass and a CNI that enforces NetworkPolicy.
 2. Install the namespace, the network policies and the egress proxy:
 
    ```sh
-   jidoka kubernetes install --config runner.yaml
+   tsune kubernetes install --config runner.yaml
    ```
 
 3. Create the one Secret. It holds a key for each name in `credentials` and `env`. It also holds
    `GH_TOKEN`, unless the control plane uses a [GitHub App](github-app.md).
 
    ```sh
-   kubectl -n jidoka-runners create secret generic jidoka-agent \
+   kubectl -n tsune-runners create secret generic tsune-agent \
      --from-literal=GH_TOKEN=... --from-literal=ANTHROPIC_API_KEY=...
    ```
 
 4. Check the runner:
 
    ```sh
-   jidoka runner check --repo owner/name --config runner.yaml
+   tsune runner check --repo owner/name --config runner.yaml
    ```
 
-5. Start the runner with `jidoka runner start --config runner.yaml`.
+5. Start the runner with `tsune runner start --config runner.yaml`.
 
 To reach more hosts, such as a [Forgejo](forgejo.md) server or a private package registry, add
-them to `allowed_hosts` and run `jidoka kubernetes install` again.
+them to `allowed_hosts` and run `tsune kubernetes install` again.
 
 ### Run the runner in the cluster
 
@@ -223,16 +229,16 @@ control plane image.
 
    | Secret | Namespace | Holds |
    | --- | --- | --- |
-   | `jidoka-github` | `jidoka-system` | `GH_TOKEN` for the control plane |
-   | `jidoka-runner-token` | `jidoka-system` | `token`, from `jidoka token create <name> --runner` |
-   | `jidoka-agent` | `jidoka-runners` | `GH_TOKEN` and a key for each name in `credentials` and `env` |
+   | `tsune-github` | `tsune-system` | `GH_TOKEN` for the control plane |
+   | `tsune-runner-token` | `tsune-system` | `token`, from `tsune token create <name> --runner` |
+   | `tsune-agent` | `tsune-runners` | `GH_TOKEN` and a key for each name in `credentials` and `env` |
 
 ### Change the credentials of a Kubernetes runner
 
 1. Change `credentials` in `runner.yaml`.
 2. Wait until no run is active. The proxy forgets its runs and makes a new certificate when it
    restarts, and an install can restart it. The active runs then fail and say why.
-3. Run `jidoka kubernetes install` again. Until you do, the runner starts no run.
+3. Run `tsune kubernetes install` again. Until you do, the runner starts no run.
 
 A new value in the Secret needs neither step. Kubernetes updates the proxy's copy within a minute
 or so.
@@ -264,12 +270,12 @@ headless Chromium. The runner image has no browser. A frontend pipeline names th
 in `runs_on`, as the [`frontend.yaml`](../examples/pipelines/frontend.yaml) recipe does. Its jobs
 then wait for a runner that has a browser.
 
-Give the label only to Linux runners. Jidoka never loosens the macOS Seatbelt profile so that a
+Give the label only to Linux runners. Tsune never loosens the macOS Seatbelt profile so that a
 browser can start in it.
 
 ### Give a Docker or Kubernetes runner a browser
 
-1. Use `ghcr.io/leonberner/jidoka-runner-browser`, the runner image with Chromium for Playwright
+1. Use `ghcr.io/leonberner/tsune-runner-browser`, the runner image with Chromium for Playwright
    and the system libraries that it needs. To build it from this repository, run
    `docker build --target runner-browser -f deploy/docker/Dockerfile .`.
 2. Name the image and the label in `runner.yaml`:
@@ -278,7 +284,7 @@ browser can start in it.
    labels: [browser]
 
    docker:
-     image: ghcr.io/leonberner/jidoka-runner-browser:latest
+     image: ghcr.io/leonberner/tsune-runner-browser:latest
    ```
 
    A Kubernetes runner names the image in `kubernetes.image` instead.
@@ -302,14 +308,14 @@ any home directory.
    ```
 
 3. Set `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright` in the runner's environment. For
-   `deploy/systemd/jidoka-runner.service`, set it in `/etc/jidoka/runner.env`.
+   `deploy/systemd/tsune-runner.service`, set it in `/etc/tsune/runner.env`.
 4. Set `labels: [browser]` in `runner.yaml`.
 5. Restart the runner. Steps get the variable, and a sandboxed step can read `/opt`.
 
 ### Use another Playwright version
 
 Each Playwright version looks for its own Chromium build. The image has the browser of
-`PLAYWRIGHT_VERSION` in `deploy/docker/Dockerfile`, which is the version that Jidoka's own web app
+`PLAYWRIGHT_VERSION` in `deploy/docker/Dockerfile`, which is the version that Tsune's own web app
 tests with. A repository on another version fails with
 `Executable doesn't exist at /ms-playwright/...`.
 
@@ -341,9 +347,9 @@ responding.
    [API contract](adr/0003-api-contract.md):
 
    ```sh
-   curl -X POST -H "Authorization: Bearer $JIDOKA_TOKEN" -H "Content-Type: application/json" \
+   curl -X POST -H "Authorization: Bearer $TSUNE_TOKEN" -H "Content-Type: application/json" \
      -d '{"name": "old-laptop"}' \
-     http://127.0.0.1:7331/api/jidoka.v1.RunnerService/RemoveRunner
+     http://127.0.0.1:7331/api/tsune.v1.RunnerService/RemoveRunner
    ```
 
    Removing a runner that is online or still holds a run fails with `failed_precondition`.
@@ -430,7 +436,7 @@ the web app or use the API. Upgrade the control plane and its runners together.
 When a local runner starts, it looks for `agy`, `claude`, `codex` and `pi` on its `PATH`. It takes
 only the jobs whose pipeline's agents all use a harness that it found. A job that needs
 Antigravity waits for a runner that has it, and does not fail on one that does not. The runner does
-not check an agent that has its own `command`. A `jidoka agent <name>` call in a shell comment
+not check an agent that has its own `command`. A `tsune agent <name>` call in a shell comment
 does not count. After you install a harness, restart the runner so that it counts.
 
 An [`acp` agent](agents-and-skills.md#run-any-agent-that-speaks-acp) names its program. A runner offers only the
@@ -477,7 +483,7 @@ A step gets only these variables from the runner:
 
 - `PATH`, `LANG`, `TMPDIR` and `PLAYWRIGHT_BROWSERS_PATH` (see
   [Runners with a browser](#runners-with-a-browser))
-- the variables that Jidoka sets (see [What a step gets](step-reference.md#variables))
+- the variables that Tsune sets (see [What a step gets](step-reference.md#variables))
 - the variables named in `env`
 - a placeholder for its forge token and for each entry in
   [`credentials`](credentials.md#keep-keys-out-of-steps)
@@ -502,12 +508,12 @@ refresh inside a run costs.
 
 When a local runner starts, it takes every run that it finds in its `data_directory` as a run that
 was [lost](#when-a-runner-is-lost). So it locks the directory while it runs, and a
-second runner on the same directory refuses to start. `jidoka runner check` can run beside a runner,
+second runner on the same directory refuses to start. `tsune runner check` can run beside a runner,
 but a runner does not start while a check runs.
 
 ### Background work of an agent
 
-Jidoka runs Claude Code with no ceiling on how long it waits for background work after the agent's
+Tsune runs Claude Code with no ceiling on how long it waits for background work after the agent's
 last turn (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0`). The step's `idle_timeout` and `timeout` bound
 that work.
 

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func initBareRemote(t *testing.T) string {
@@ -46,7 +46,7 @@ func initBareRemote(t *testing.T) string {
 }
 
 func checkoutScript(bare string) string {
-	return `git clone --quiet '` + bare + `' . && (git switch "$JIDOKA_BRANCH" 2>/dev/null || git switch -c "$JIDOKA_BRANCH")`
+	return `git clone --quiet '` + bare + `' . && (git switch "$TSUNE_BRANCH" 2>/dev/null || git switch -c "$TSUNE_BRANCH")`
 }
 
 func TestCheckpointCapturesCommitsUncommittedAndControlFilesAndResumes(t *testing.T) {
@@ -59,14 +59,14 @@ git add feature.txt
 git commit -m "Add feature"
 echo "updated readme" >> README.md
 echo "untracked note" > notes.txt
-printf 'Chose compact patch.\n' > "$JIDOKA_DIR/assumptions.md"
+printf 'Chose compact patch.\n' > "$TSUNE_DIR/assumptions.md"
 `},
 		runnerv1.Step{Name: "review", Run: `
-printf '{"verdict":"revision_needed"}\n' > "$JIDOKA_DIR/review.json"
+printf '{"verdict":"revision_needed"}\n' > "$TSUNE_DIR/review.json"
 echo "review failed" >&2
 exit 1
 `},
-		runnerv1.Step{Name: "publish", Run: `echo "published" > "$JIDOKA_DIR/result.md"`},
+		runnerv1.Step{Name: "publish", Run: `echo "published" > "$TSUNE_DIR/result.md"`},
 	)
 
 	res1, _ := run(t, req1)
@@ -100,12 +100,12 @@ test "$(git rev-list --count origin/HEAD..HEAD)" = "1"
 grep -q "feature code" feature.txt
 grep -q "updated readme" README.md
 grep -q "untracked note" notes.txt
-grep -q "Chose compact patch." "$JIDOKA_DIR/assumptions.md"
-printf '{"verdict":"accepted"}\n' > "$JIDOKA_DIR/review.json"
+grep -q "Chose compact patch." "$TSUNE_DIR/assumptions.md"
+printf '{"verdict":"accepted"}\n' > "$TSUNE_DIR/review.json"
 `},
 		runnerv1.Step{Name: "publish", Run: `
-grep -q '"accepted"' "$JIDOKA_DIR/review.json"
-printf 'Published after resume.\n' > "$JIDOKA_DIR/result.md"
+grep -q '"accepted"' "$TSUNE_DIR/review.json"
+printf 'Published after resume.\n' > "$TSUNE_DIR/result.md"
 `},
 	)
 	req2.ResumeFromStep = "review"
@@ -135,8 +135,8 @@ func TestARestoredControlFileReplacesALinkAStepLeft(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := stepsRequest(
-		runnerv1.Step{Name: "checkout", Run: `ln -s '` + outside + `' "$JIDOKA_DIR/assumptions.md"`},
-		runnerv1.Step{Name: "review", Run: `test ! -L "$JIDOKA_DIR/assumptions.md" && grep -qx restored "$JIDOKA_DIR/assumptions.md"`},
+		runnerv1.Step{Name: "checkout", Run: `ln -s '` + outside + `' "$TSUNE_DIR/assumptions.md"`},
+		runnerv1.Step{Name: "review", Run: `test ! -L "$TSUNE_DIR/assumptions.md" && grep -qx restored "$TSUNE_DIR/assumptions.md"`},
 	)
 	request.ResumeFromStep = "review"
 	request.Checkpoint = &runnerv1.Checkpoint{FailedStep: "review", ControlFiles: map[string]string{"assumptions.md": "restored\n"}}
@@ -167,7 +167,7 @@ func TestAMergeGateRunGetsItsHeadAndSavesNoCheckpoint(t *testing.T) {
 	head := strings.Repeat("c", 40)
 	req := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
-		runnerv1.Step{Name: "merge-gate", Run: `test "$JIDOKA_HEAD_SHA" = ` + head + ` || exit 3; echo judged > "$JIDOKA_DIR/merge-gate.json"; exit 1`},
+		runnerv1.Step{Name: "merge-gate", Run: `test "$TSUNE_HEAD_SHA" = ` + head + ` || exit 3; echo judged > "$TSUNE_DIR/merge-gate.json"; exit 1`},
 	)
 	req.HeadSHA = head
 	res, _ := run(t, req)
@@ -199,8 +199,8 @@ git commit -m "Pushed change"
 `},
 		runnerv1.Step{Name: "publish", Run: `
 git push -u origin HEAD
-printf '{"verdict":"accepted"}\n' > "$JIDOKA_DIR/review.json"
-printf '{"decision":"approve","risk":"low","reason":"ok"}\n' > "$JIDOKA_DIR/merge-gate.json"
+printf '{"verdict":"accepted"}\n' > "$TSUNE_DIR/review.json"
+printf '{"decision":"approve","risk":"low","reason":"ok"}\n' > "$TSUNE_DIR/merge-gate.json"
 `},
 		runnerv1.Step{Name: "merge", Run: `echo "transient github error" >&2; exit 1`},
 	)
@@ -209,7 +209,7 @@ printf '{"decision":"approve","risk":"low","reason":"ok"}\n' > "$JIDOKA_DIR/merg
 		t.Fatalf("res1 = %+v", res1)
 	}
 	if len(res1.Checkpoint.Patch) != 0 {
-		t.Fatalf("expected empty patch when commits are already on origin/$JIDOKA_BRANCH, got %d bytes", len(res1.Checkpoint.Patch))
+		t.Fatalf("expected empty patch when commits are already on origin/$TSUNE_BRANCH, got %d bytes", len(res1.Checkpoint.Patch))
 	}
 	if !strings.Contains(res1.Checkpoint.ControlFiles["merge-gate.json"], "approve") {
 		t.Fatalf("merge-gate.json not saved: %+v", res1.Checkpoint.ControlFiles)
@@ -222,9 +222,9 @@ printf '{"decision":"approve","risk":"low","reason":"ok"}\n' > "$JIDOKA_DIR/merg
 		runnerv1.Step{Name: "merge", Run: `
 test "$(git rev-parse HEAD)" = "` + res1.Checkpoint.HeadSHA + `"
 grep -q "pushed change" pushed.txt
-grep -q '"approve"' "$JIDOKA_DIR/merge-gate.json"
-grep -q '"accepted"' "$JIDOKA_DIR/review.json"
-printf 'Merged cleanly.\n' > "$JIDOKA_DIR/result.md"
+grep -q '"approve"' "$TSUNE_DIR/merge-gate.json"
+grep -q '"accepted"' "$TSUNE_DIR/review.json"
+printf 'Merged cleanly.\n' > "$TSUNE_DIR/result.md"
 `},
 	)
 	req2.ResumeFromStep = "merge"
@@ -244,7 +244,7 @@ func TestCheckpointRespectsMaxPatchBytesCap(t *testing.T) {
 	req := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 		runnerv1.Step{Name: "implement", Run: `head -c 4194400 /dev/zero | tr '\0' a > huge.txt`},
-		runnerv1.Step{Name: "review", Run: `printf 'Failed with huge diff.\n' > "$JIDOKA_DIR/result.md"; exit 1`},
+		runnerv1.Step{Name: "review", Run: `printf 'Failed with huge diff.\n' > "$TSUNE_DIR/result.md"; exit 1`},
 	)
 	res, _ := run(t, req)
 	if res.State != StateFailed || res.FailedStep != "review" {
@@ -277,7 +277,7 @@ git checkout -b side origin/main
 echo "side work" > side.txt
 git add side.txt
 git commit -m "Side work"
-git checkout "$JIDOKA_BRANCH"
+git checkout "$TSUNE_BRANCH"
 git merge --no-ff side -m "Merge side"
 `},
 		runnerv1.Step{Name: "publish", Run: `echo "push rejected" >&2; exit 1`},
@@ -293,7 +293,7 @@ git merge --no-ff side -m "Merge side"
 		runnerv1.Step{Name: "publish", Run: `
 grep -q "branch work" work.txt
 grep -q "side work" side.txt
-printf 'Merged commits restored.\n' > "$JIDOKA_DIR/result.md"
+printf 'Merged commits restored.\n' > "$TSUNE_DIR/result.md"
 `},
 	)
 	req2.ResumeFromStep = "publish"
@@ -341,7 +341,7 @@ func TestCheckpointDropsOnGitCaptureErrors(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(control, "assumptions.md"), []byte("note\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		cp, err := captureCheckpoint(Workspace{Directory: dir, Control: control, Environment: testEnv}, "jidoka/j_1", "", "review")
+		cp, err := captureCheckpoint(Workspace{Directory: dir, Control: control, Environment: testEnv}, "tsune/j_1", "", "review")
 		if cp != nil || err == nil {
 			t.Fatalf("expected nil checkpoint and error when rev-parse HEAD fails, got (%+v, %v)", cp, err)
 		}
@@ -352,7 +352,7 @@ func TestCheckpointDropsOnGitCaptureErrors(t *testing.T) {
 		dir := t.TempDir()
 		control := t.TempDir()
 		runTestGit(t, dir, "clone", "--quiet", bare, ".")
-		runTestGit(t, dir, "switch", "-c", "jidoka/j_1")
+		runTestGit(t, dir, "switch", "-c", "tsune/j_1")
 		if err := os.WriteFile(filepath.Join(dir, "feature.txt"), []byte("feature\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -368,7 +368,7 @@ func TestCheckpointDropsOnGitCaptureErrors(t *testing.T) {
 		if err := os.Remove(objPath); err != nil {
 			t.Fatalf("remove blob object %s: %v", objPath, err)
 		}
-		cp, err := captureCheckpoint(Workspace{Directory: dir, Control: control, Environment: testEnv}, "jidoka/j_1", "", "review")
+		cp, err := captureCheckpoint(Workspace{Directory: dir, Control: control, Environment: testEnv}, "tsune/j_1", "", "review")
 		if cp != nil || err == nil {
 			t.Fatalf("expected nil checkpoint and error when commit patch capture fails, got (%+v, %v)", cp, err)
 		}
@@ -379,7 +379,7 @@ func TestCheckpointDropsOnGitCaptureErrors(t *testing.T) {
 		dir := t.TempDir()
 		control := t.TempDir()
 		runTestGit(t, dir, "clone", "--quiet", bare, ".")
-		runTestGit(t, dir, "switch", "-c", "jidoka/j_1")
+		runTestGit(t, dir, "switch", "-c", "tsune/j_1")
 		if err := os.WriteFile(filepath.Join(control, "assumptions.md"), []byte("note\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -394,7 +394,7 @@ func TestCheckpointDropsOnGitCaptureErrors(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("modified\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		cp, err := captureCheckpoint(Workspace{Directory: dir, Control: control, Environment: testEnv}, "jidoka/j_1", "", "review")
+		cp, err := captureCheckpoint(Workspace{Directory: dir, Control: control, Environment: testEnv}, "tsune/j_1", "", "review")
 		if cp != nil || err == nil {
 			t.Fatalf("expected nil checkpoint and error when worktree patch capture fails, got (%+v, %v)", cp, err)
 		}
@@ -418,7 +418,7 @@ git commit --amend -m "Add feature v2 amended"
 echo "uncommitted wip" > wip.txt
 `},
 			runnerv1.Step{Name: "review", Run: `echo "review failed" >&2; exit 1`},
-			runnerv1.Step{Name: "publish", Run: `echo "published" > "$JIDOKA_DIR/result.md"`},
+			runnerv1.Step{Name: "publish", Run: `echo "published" > "$TSUNE_DIR/result.md"`},
 		)
 		res1, _ := run(t, req1)
 		if res1.State != StateFailed || res1.FailedStep != "review" || res1.Checkpoint == nil {
@@ -441,7 +441,7 @@ test "$(cat feature.txt)" = "v2 amended"
 test "$(cat extra.txt)" = "extra"
 test "$(cat wip.txt)" = "uncommitted wip"
 `},
-			runnerv1.Step{Name: "publish", Run: `printf 'Resumed amended branch.\n' > "$JIDOKA_DIR/result.md"`},
+			runnerv1.Step{Name: "publish", Run: `printf 'Resumed amended branch.\n' > "$TSUNE_DIR/result.md"`},
 		)
 		req2.ResumeFromStep = "review"
 		req2.Checkpoint = res1.Checkpoint
@@ -486,7 +486,7 @@ git add feature.txt
 git commit -m "Follow up after rebase"
 `},
 			runnerv1.Step{Name: "review", Run: `echo "review failed" >&2; exit 1`},
-			runnerv1.Step{Name: "publish", Run: `echo "published" > "$JIDOKA_DIR/result.md"`},
+			runnerv1.Step{Name: "publish", Run: `echo "published" > "$TSUNE_DIR/result.md"`},
 		)
 		res1, _ := run(t, req1)
 		if res1.State != StateFailed || res1.FailedStep != "review" || res1.Checkpoint == nil {
@@ -505,7 +505,7 @@ test "$(cat upstream.txt)" = "upstream"
 grep -q "branch feature" feature.txt
 grep -q "post-rebase" feature.txt
 `},
-			runnerv1.Step{Name: "publish", Run: `printf 'Resumed rebased branch.\n' > "$JIDOKA_DIR/result.md"`},
+			runnerv1.Step{Name: "publish", Run: `printf 'Resumed rebased branch.\n' > "$TSUNE_DIR/result.md"`},
 		)
 		req2.ResumeFromStep = "review"
 		req2.Checkpoint = res1.Checkpoint

@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 func TestReadThroughPassesOnOnlyReadsOfTheRepository(t *testing.T) {
 	var got *http.Request
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = r }))
 	t.Cleanup(server.Close)
-	host := New(Options{Host: "forgejo.test", APIURL: server.URL + "/api/v1", Token: token, Handle: "jidoka"})
+	host := New(Options{Host: "forgejo.test", APIURL: server.URL + "/api/v1", Token: token, Handle: "tsune"})
 	fetch := url.Values{"service": {"git-upload-pack"}}
 	for _, test := range []struct {
 		git          bool
@@ -85,7 +85,7 @@ func TestReadThroughFollowsNoRedirectAndHidesARefusalOfTheBot(t *testing.T) {
 		_, _ = io.WriteString(w, "the bot token is bad")
 	}))
 	t.Cleanup(server.Close)
-	host := New(Options{Host: "forgejo.test", APIURL: server.URL + "/api/v1", Token: token, Handle: "jidoka"})
+	host := New(Options{Host: "forgejo.test", APIURL: server.URL + "/api/v1", Token: token, Handle: "tsune"})
 	for _, status = range []int{301, 302, 307, 401, 403, 500, 502} {
 		if _, err := host.ReadThrough(t.Context(), repo, forge.Read{Method: "GET"}); err == nil || strings.Contains(err.Error(), "bot token") {
 			t.Errorf("%d: err = %v", status, err)

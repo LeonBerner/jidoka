@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { CornerDownLeft, Search } from "lucide-react";
-import type { UserRole } from "@/gen/jidoka/v1/identity_pb";
+import type { UserRole } from "@/gen/tsune/v1/identity_pb";
 import { cn } from "@/components/class-names";
 import { Kbd } from "@/components/kbd";
-import { JobService } from "@/gen/jidoka/v1/jobs_pb";
+import { JobService } from "@/gen/tsune/v1/jobs_pb";
 import { useQuery } from "@connectrpc/connect-query";
 import { type InboxItem } from "@/shared/inbox";
 import { recentJobsRequest, filterCommands, paletteCommands, type PaletteCommand } from "./palette";

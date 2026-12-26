@@ -133,11 +133,11 @@ case "$1 $2" in
   exit 0;;
 "pr checks")
   case "$*" in *--required*)
-    if [ ! -f "$dir/required-checks" ]; then echo "no required checks reported on the 'jidoka/j_1' branch" >&2; exit 1; fi
+    if [ ! -f "$dir/required-checks" ]; then echo "no required checks reported on the 'tsune/j_1' branch" >&2; exit 1; fi
     cat "$dir/required-checks"
     exit 0;;
   esac
-  if [ "$(cat "$dir/checks" 2>/dev/null)" = none ]; then echo "no checks reported on the 'jidoka/j_1' branch" >&2; exit 1; fi
+  if [ "$(cat "$dir/checks" 2>/dev/null)" = none ]; then echo "no checks reported on the 'tsune/j_1' branch" >&2; exit 1; fi
   show "$dir/checks" '[{"name":"test","bucket":"pass","link":"https://ci.example.test/1"}]'
   # gh exits 8 while checks are pending.
   if grep -q '"pending"' "$dir/checks" 2>/dev/null; then exit 8; fi

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A mutant is a patch in .jidoka/verify/<check>/mutants/*.patch whose header,
+# A mutant is a patch in .tsune/verify/<check>/mutants/*.patch whose header,
 # before the diff, has two lines:
 #
 #   Breaks: what the patch breaks, in the code's own terms.
@@ -15,7 +15,7 @@ cd "$root"
 
 checks=("$@")
 if [[ ${#checks[@]} -eq 0 ]]; then
-  for skill in .jidoka/verify/*/SKILL.md; do
+  for skill in .tsune/verify/*/SKILL.md; do
     [[ -f "$skill" ]] && checks+=("$(basename "$(dirname "$skill")")")
   done
 fi
@@ -37,16 +37,16 @@ run() {
 
 failed=0
 for check in "${checks[@]}"; do
-  skill=.jidoka/verify/$check/SKILL.md
+  skill=.tsune/verify/$check/SKILL.md
   command=$(awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } sub(/^command: */, "")' "$skill")
   if [[ -z "$command" ]]; then
     echo "$skill names no command" >&2
     failed=1
     continue
   fi
-  patches=(".jidoka/verify/$check/mutants/"*.patch)
+  patches=(".tsune/verify/$check/mutants/"*.patch)
   if [[ ! -f "${patches[0]}" ]]; then
-    echo "$check has no mutants in .jidoka/verify/$check/mutants" >&2
+    echo "$check has no mutants in .tsune/verify/$check/mutants" >&2
     failed=1
     continue
   fi

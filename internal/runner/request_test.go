@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func TestRunTokenPrefersTheRunsOwnToken(t *testing.T) {
@@ -46,7 +46,7 @@ func TestTheRunnersTokenReadsOnlyGitHubRepositories(t *testing.T) {
 }
 
 func TestAgentsGetATokenThatOnlyReads(t *testing.T) {
-	both := runnerEnv(map[string]string{"GH_TOKEN": "runner's", "JIDOKA_READ_TOKEN": "runner's read"})
+	both := runnerEnv(map[string]string{"GH_TOKEN": "runner's", "TSUNE_READ_TOKEN": "runner's read"})
 	for _, test := range []struct {
 		name    string
 		request runnerv1.RunRequest
@@ -57,7 +57,7 @@ func TestAgentsGetATokenThatOnlyReads(t *testing.T) {
 		{"the control plane's", runnerv1.RunRequest{ForgeToken: "app's", AgentToken: "app's read"}, both, "app's", "app's read"},
 		{"the runner's", runnerv1.RunRequest{}, both, "runner's", "runner's read"},
 		{"none beside a token of the run's own", runnerv1.RunRequest{ForgeToken: "bot's"}, both, "bot's", ""},
-		{"none without JIDOKA_READ_TOKEN", runnerv1.RunRequest{}, runnerEnv(map[string]string{"GH_TOKEN": "runner's"}), "runner's", ""},
+		{"none without TSUNE_READ_TOKEN", runnerv1.RunRequest{}, runnerEnv(map[string]string{"GH_TOKEN": "runner's"}), "runner's", ""},
 	} {
 		tokens, err := RunTokens(test.request, test.getenv)
 		if err != nil || tokens.Forge != test.forge || tokens.Agent != test.agent {
@@ -76,7 +76,7 @@ func TestStepsAreToldOfTheProjectsTheyMayRead(t *testing.T) {
 	if err != nil || len(read) != 3 || read[2].Token != "two" {
 		t.Fatalf("read = %+v, err = %v", read, err)
 	}
-	for _, want := range []string{"JIDOKA_HOME_REPO=acme/home", "JIDOKA_READ_REPOS=acme/storefront git.example.test/acme/payments", "JIDOKA_UNREADABLE_REPOS=acme/secret"} {
+	for _, want := range []string{"TSUNE_HOME_REPO=acme/home", "TSUNE_READ_REPOS=acme/storefront git.example.test/acme/payments", "TSUNE_UNREADABLE_REPOS=acme/secret"} {
 		if !slices.Contains(told, want) {
 			t.Errorf("steps are told %q, want %q", told, want)
 		}
@@ -96,7 +96,7 @@ func TestStepsAreToldOfTheProjectsTheyMayRead(t *testing.T) {
 }
 
 func TestStepsAreToldOfTheSiblings(t *testing.T) {
-	sibling := runnerv1.Sibling{JobID: "j_00112233445566aa", Repository: "acme/payments", Title: "Return it", State: "waiting", PullRequest: 9, PullRequestState: "open", Branch: "jidoka/j_00112233445566aa"}
+	sibling := runnerv1.Sibling{JobID: "j_00112233445566aa", Repository: "acme/payments", Title: "Return it", State: "waiting", PullRequest: 9, PullRequestState: "open", Branch: "tsune/j_00112233445566aa"}
 	told, err := siblingsEnvironment([]runnerv1.Sibling{sibling})
 	if err != nil {
 		t.Fatal(err)
@@ -109,8 +109,8 @@ func TestStepsAreToldOfTheSiblings(t *testing.T) {
 		t.Fatalf("a run with no siblings is told %q, %v", told, err)
 	}
 	for name, bad := range map[string]runnerv1.Sibling{
-		"another job's branch":         {JobID: "j_00112233445566aa", Repository: "acme/payments", Branch: "jidoka/j_99999999999999ff"},
-		"an option for a branch":       {JobID: "--upload-pack=x", Repository: "acme/payments", Branch: "jidoka/--upload-pack=x"},
+		"another job's branch":         {JobID: "j_00112233445566aa", Repository: "acme/payments", Branch: "tsune/j_99999999999999ff"},
+		"an option for a branch":       {JobID: "--upload-pack=x", Repository: "acme/payments", Branch: "tsune/--upload-pack=x"},
 		"a name that is no repository": {JobID: "j_00112233445566aa", Repository: "acme/payments; rm -rf /"},
 		"no job":                       {Repository: "acme/payments"},
 	} {

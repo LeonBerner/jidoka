@@ -4,6 +4,6 @@ resources:
   - ../control-plane
   - ../runner-daemon
 images:
-  - name: jidoka-control-plane
-    newName: ghcr.io/leonberner/jidoka-control-plane
+  - name: tsune-control-plane
+    newName: ghcr.io/leonberner/tsune-control-plane
     newTag: latest

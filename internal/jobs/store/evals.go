@@ -3,8 +3,8 @@ package jobstore
 import (
 	"context"
 
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
 )
 
 // An eval is as new as its first eval job.

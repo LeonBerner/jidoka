@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func holdoutOrigin(t *testing.T) (string, string) {
@@ -29,7 +29,7 @@ func holdoutOrigin(t *testing.T) (string, string) {
 	run(t, seed, "commit", "--quiet", "-m", "Start")
 	base := run(t, seed, "rev-parse", "HEAD")
 
-	run(t, seed, "checkout", "--quiet", "-b", "jidoka/j_1")
+	run(t, seed, "checkout", "--quiet", "-b", "tsune/j_1")
 	write(t, filepath.Join(seed, "calc.txt"), "fixed\n")
 	write(t, filepath.Join(seed, "calc.test.sh"), "grep -qx fixed calc.txt && cmp -s calc.txt testdata/want.txt\n")
 	if err := os.MkdirAll(filepath.Join(seed, "testdata"), 0o700); err != nil {
@@ -45,10 +45,10 @@ func holdoutOrigin(t *testing.T) (string, string) {
 	write(t, filepath.Join(seed, "other.test.sh"), "exit 1\n")
 	run(t, seed, "add", ".")
 	run(t, seed, "commit", "--quiet", "-m", "Another pull request")
-	run(t, seed, "checkout", "--quiet", "jidoka/j_1")
+	run(t, seed, "checkout", "--quiet", "tsune/j_1")
 	run(t, seed, "merge", "--quiet", "--no-edit", "main")
 
-	run(t, seed, "push", "--quiet", origin, "main", "jidoka/j_1:refs/pull/7/head")
+	run(t, seed, "push", "--quiet", origin, "main", "tsune/j_1:refs/pull/7/head")
 	return origin, base
 }
 
@@ -56,7 +56,7 @@ func evalWorkspace(t *testing.T, origin, base string, work func(directory string
 	t.Helper()
 	directory := t.TempDir()
 	run(t, directory, "clone", "--quiet", origin, ".")
-	run(t, directory, "checkout", "--quiet", "-b", "jidoka/j_2", base)
+	run(t, directory, "checkout", "--quiet", "-b", "tsune/j_2", base)
 	work(directory)
 	run(t, directory, "add", "--all")
 	run(t, directory, "commit", "--quiet", "--allow-empty", "-m", "Eval work")

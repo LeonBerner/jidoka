@@ -136,7 +136,7 @@ func (w *watch) stop(explain bool) string {
 		return ""
 	}
 	if w.failure != "" {
-		return fmt.Sprintf("jidoka: could not read what the sandbox denied (%s); to see it, run the step again while this runs: log stream --style compact --predicate '%s'\n", w.failure, w.policy.predicate())
+		return fmt.Sprintf("tsune: could not read what the sandbox denied (%s); to see it, run the step again while this runs: log stream --style compact --predicate '%s'\n", w.failure, w.policy.predicate())
 	}
 	return w.block()
 }
@@ -156,7 +156,7 @@ func (w *watch) block() string {
 	if len(w.order) == 1 {
 		noun = "operation"
 	}
-	fmt.Fprintf(&block, "jidoka: sandbox denied %d %s during this step:\n", len(w.order), noun)
+	fmt.Fprintf(&block, "tsune: sandbox denied %d %s during this step:\n", len(w.order), noun)
 	for _, key := range w.order[:min(len(w.order), shownDenials)] {
 		line := strings.TrimSpace(key.operation + " " + shorten(key.target))
 		fmt.Fprintf(&block, "  %s (%s)\n", line, w.seen[key])

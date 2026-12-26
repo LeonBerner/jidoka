@@ -1,7 +1,7 @@
 import { createConnectQueryKey, useQuery } from "@connectrpc/connect-query";
 import { matchQuery, type QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { AuthMethod, IdentityService, type GetAuthStatusResponse } from "@/gen/jidoka/v1/identity_pb";
+import { AuthMethod, IdentityService, type GetAuthStatusResponse } from "@/gen/tsune/v1/identity_pb";
 import { errorText } from "./query";
 
 // Until the control plane says how to sign in, token sign-in is offered, so a

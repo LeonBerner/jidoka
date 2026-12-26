@@ -1,6 +1,6 @@
 import { isMessage } from "@bufbuild/protobuf";
 import { DurationSchema, type Duration } from "@bufbuild/protobuf/wkt";
-import type { GetStatsResponse } from "@/gen/jidoka/v1/insights_pb";
+import type { GetStatsResponse } from "@/gen/tsune/v1/insights_pb";
 import { durationMillis } from "./timestamp";
 import { formatDuration } from "./jobs";
 

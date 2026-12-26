@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/factory"
 )
 
 const maxFactoryDiffBytes = 1 << 20
@@ -15,24 +15,24 @@ const maxFactoryDiffBytes = 1 << 20
 // Each process loaded the factory itself (ADR 0016).
 var errSplitRoles = errors.New("the control plane runs as processes of separate roles, so a reload would reach only the one that answers: restart them to apply config.yaml and the factory")
 
-func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[jidokav1.GetFactoryChangesRequest]) (*connect.Response[jidokav1.GetFactoryChangesResponse], error) {
+func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[tsunev1.GetFactoryChangesRequest]) (*connect.Response[tsunev1.GetFactoryChangesResponse], error) {
 	st := a.current.state.Load()
 	if st.config.Path() == "" {
-		return connect.NewResponse(&jidokav1.GetFactoryChangesResponse{}), nil
+		return connect.NewResponse(&tsunev1.GetFactoryChangesResponse{}), nil
 	}
 	live := st.live.Factory
 	if live == nil {
 		live = &factory.Factory{}
 	}
 	directory := st.config.Server.Factory
-	response := &jidokav1.GetFactoryChangesResponse{RestartToApply: a.role != RoleAll}
+	response := &tsunev1.GetFactoryChangesResponse{RestartToApply: a.role != RoleAll}
 	sources, err := factory.ReadSources(directory)
 	if err != nil {
 		response.Problem = factory.WithoutDirectory(err, directory)
 		return connect.NewResponse(response), nil
 	}
 	if response.Files = factoryFileChanges(live.Sources, sources); len(response.Files) == 0 {
-		return connect.NewResponse(&jidokav1.GetFactoryChangesResponse{}), nil
+		return connect.NewResponse(&tsunev1.GetFactoryChangesResponse{}), nil
 	}
 	candidate, err := a.engine.Candidate(sources)
 	if err == nil {
@@ -47,20 +47,20 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[jidokav
 	return connect.NewResponse(response), nil
 }
 
-func factoryFileChanges(live, candidate map[string]string) []*jidokav1.FactoryFileChange {
-	var changes []*jidokav1.FactoryFileChange
+func factoryFileChanges(live, candidate map[string]string) []*tsunev1.FactoryFileChange {
+	var changes []*tsunev1.FactoryFileChange
 	left := maxFactoryDiffBytes
 	for _, path := range sortedUnionKeys(live, candidate) {
 		before, had := live[path]
 		after, has := candidate[path]
-		change := &jidokav1.FactoryFileChange{Path: path, Kind: jidokav1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_CHANGED}
+		change := &tsunev1.FactoryFileChange{Path: path, Kind: tsunev1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_CHANGED}
 		switch {
 		case had && has && before == after:
 			continue
 		case !had:
-			change.Kind = jidokav1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_ADDED
+			change.Kind = tsunev1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_ADDED
 		case !has:
-			change.Kind = jidokav1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_REMOVED
+			change.Kind = tsunev1.FactoryFileChangeKind_FACTORY_FILE_CHANGE_KIND_REMOVED
 		}
 		if diff := factory.UnifiedDiff("live/"+path, "candidate/"+path, before, after); len(diff) <= left {
 			change.Diff = diff

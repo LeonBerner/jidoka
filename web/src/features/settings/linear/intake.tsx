@@ -1,7 +1,7 @@
 import { Code } from "@/components/ui/code";
 import { Description, DescriptionList } from "@/components/ui/description-list";
 import { Panel } from "@/components/ui/panel";
-import type { GetLinearSettingsResponse } from "@/gen/jidoka/v1/setup_pb";
+import type { GetLinearSettingsResponse } from "@/gen/tsune/v1/setup_pb";
 import { pollLabel } from "../time-labels";
 import { CodeAnd, CodeList } from "../facts";
 
@@ -13,7 +13,7 @@ export function Intake({ linear }: { linear: GetLinearSettingsResponse }) {
       <Description term="Pipeline"><Code>{linear.pipeline}</Code></Description>
       {pollLabel(linear.pollInterval) && <Description term="Poll interval"><span className="tabular-nums">{pollLabel(linear.pollInterval)}</span></Description>}
       {linear.maxJobsPerHour > 0 && <Description term="Limit"><span className="tabular-nums">{linear.maxJobsPerHour} jobs an hour</span></Description>}
-      <Description term="Sign-in" hint={linear.renews ? "Jidoka gets and renews its own access token. The secret is never shown." : "A fixed access token, read from the environment. It is never shown."}>
+      <Description term="Sign-in" hint={linear.renews ? "Tsune gets and renews its own access token. The secret is never shown." : "A fixed access token, read from the environment. It is never shown."}>
         <CodeAnd values={linear.credentialEnv} />
       </Description>
     </DescriptionList>

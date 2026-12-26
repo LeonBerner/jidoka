@@ -39,18 +39,18 @@ func (f *fakeGitHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "" {
 			f.t.Errorf("the users API got an app JWT")
 		}
-		if r.URL.Path != "/users/jidokaagent[bot]" {
+		if r.URL.Path != "/users/tsuneagent[bot]" {
 			w.WriteHeader(http.StatusNotFound)
 			return
 		}
-		_, _ = w.Write([]byte(`{"login":"jidokaagent[bot]","id":359318932,"type":"Bot"}`))
+		_, _ = w.Write([]byte(`{"login":"tsuneagent[bot]","id":359318932,"type":"Bot"}`))
 		return
 	}
 	f.checkJWT(r.Header.Get("Authorization"))
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/app":
 		f.lookups.Add(1)
-		_, _ = w.Write([]byte(`{"id":1,"slug":"jidokaagent"}`))
+		_, _ = w.Write([]byte(`{"id":1,"slug":"tsuneagent"}`))
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/repos/") && strings.HasSuffix(r.URL.Path, "/installation"):
 		f.lookups.Add(1)
 		repository := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/repos/"), "/installation")
@@ -195,7 +195,7 @@ func TestIdentityIsTheAppsBotAccount(t *testing.T) {
 	app, fake := newApp(t)
 	for range 2 {
 		identity, err := app.Identity(t.Context())
-		if err != nil || identity != (Identity{Slug: "jidokaagent", Name: "jidokaagent[bot]", Email: "359318932+jidokaagent[bot]@users.noreply.github.com"}) {
+		if err != nil || identity != (Identity{Slug: "tsuneagent", Name: "tsuneagent[bot]", Email: "359318932+tsuneagent[bot]@users.noreply.github.com"}) {
 			t.Fatalf("identity = %+v, err = %v", identity, err)
 		}
 	}
@@ -222,7 +222,7 @@ func TestInstalledSaysWhyTheAppCannotReachARepository(t *testing.T) {
 	if err := app.Installed(t.Context(), "not a repo"); err == nil || !strings.Contains(err.Error(), "owner/name") {
 		t.Fatalf("err = %v", err)
 	}
-	if url := (Identity{Slug: "jidokaagent"}).InstallURL(); url != "https://github.com/apps/jidokaagent/installations/new" {
+	if url := (Identity{Slug: "tsuneagent"}).InstallURL(); url != "https://github.com/apps/tsuneagent/installations/new" {
 		t.Fatalf("url = %s", url)
 	}
 }

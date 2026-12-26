@@ -6,12 +6,12 @@ import (
 	"slices"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func TestAStepWhosePushWasHeldReportsItWithACheckpoint(t *testing.T) {
 	bare := initBareRemote(t)
-	hold := `echo '{"findings":["changes protected path go.mod","found ghp_0123456789abcdefABCDEF0123456789abcd"]}' > "$JIDOKA_DIR/push-held.json"`
+	hold := `echo '{"findings":["changes protected path go.mod","found ghp_0123456789abcdefABCDEF0123456789abcd"]}' > "$TSUNE_DIR/push-held.json"`
 	request := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: checkoutScript(bare)},
 		runnerv1.Step{Name: "publish", Run: hold + "; echo 'Push held: changes protected path go.mod' >&2; exit 1"},
@@ -27,7 +27,7 @@ func TestAStepWhosePushWasHeldReportsItWithACheckpoint(t *testing.T) {
 	for name, steps := range map[string][]runnerv1.Step{
 		"an earlier step":   {{Name: "early", Run: hold}, {Name: "publish", Run: "exit 1"}},
 		"a step that works": {{Name: "publish", Run: hold}},
-		"an invalid file":   {{Name: "publish", Run: `echo '{"findings":[]}' > "$JIDOKA_DIR/push-held.json"; exit 1`}},
+		"an invalid file":   {{Name: "publish", Run: `echo '{"findings":[]}' > "$TSUNE_DIR/push-held.json"; exit 1`}},
 	} {
 		if result, _ := run(t, stepsRequest(steps...)); result.PushHeld != nil {
 			t.Errorf("%s: held = %+v", name, result.PushHeld)
@@ -36,7 +36,7 @@ func TestAStepWhosePushWasHeldReportsItWithACheckpoint(t *testing.T) {
 }
 
 func TestStepsGetThePushGuardAndOnlyTheResumedOneThePermission(t *testing.T) {
-	const record = `echo "guard=$JIDOKA_PUSH_GUARD names=$JIDOKA_SECRET_NAMES allowed=$JIDOKA_PUSH_ALLOWED_BY" >> "$JIDOKA_DIR/../seen"`
+	const record = `echo "guard=$TSUNE_PUSH_GUARD names=$TSUNE_SECRET_NAMES allowed=$TSUNE_PUSH_ALLOWED_BY" >> "$TSUNE_DIR/../seen"`
 	request := stepsRequest(
 		runnerv1.Step{Name: "checkout", Run: record},
 		runnerv1.Step{Name: "publish", Run: record},
@@ -48,7 +48,7 @@ func TestStepsGetThePushGuardAndOnlyTheResumedOneThePermission(t *testing.T) {
 	root := t.TempDir()
 	workspace, err := PrepareWorkspace(WorkspaceOptions{
 		Request: request, Root: root, GitHubToken: "token", Home: filepath.Join(root, "home"),
-		Environment: []string{"PATH=" + os.Getenv("PATH"), "JIDOKA_PUSH_GUARD={}", "MY_API_KEY=x"}, SecretNames: []string{"MY_API_KEY"},
+		Environment: []string{"PATH=" + os.Getenv("PATH"), "TSUNE_PUSH_GUARD={}", "MY_API_KEY=x"}, SecretNames: []string{"MY_API_KEY"},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/splittest"
+	"github.com/LeonBerner/tsune/internal/splittest"
 )
 
 func TestMain(m *testing.M) {

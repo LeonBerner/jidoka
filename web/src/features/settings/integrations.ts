@@ -1,4 +1,4 @@
-import type { GetGitHubSettingsResponse, GetLinearSettingsResponse, LinearProjectRoute, LinearTeamRoute, RepositoryAccess, SetupCheck } from "@/gen/jidoka/v1/setup_pb";
+import type { GetGitHubSettingsResponse, GetLinearSettingsResponse, LinearProjectRoute, LinearTeamRoute, RepositoryAccess, SetupCheck } from "@/gen/tsune/v1/setup_pb";
 import { sentence } from "@/shared/sentence";
 import { isForgeCheck, isProblem } from "@/shared/setup";
 
@@ -60,7 +60,7 @@ export function integrations({ checks = [] }: { checks?: SetupCheck[] }): Integr
     {
       name: "Linear",
       kind: "Tracker",
-      does: "Starts a job from each issue assigned to the Jidoka app",
+      does: "Starts a job from each issue assigned to the Tsune app",
       state: standing(linear),
       detail: "",
       href: "#/settings/integrations/linear",
@@ -127,7 +127,7 @@ export function githubLine(settings: Pick<GetGitHubSettingsResponse, "app" | "re
 }
 
 export function linearLine(linear: Pick<GetLinearSettingsResponse, "enabled">): string {
-  return linear.enabled ? "Issues assigned to the Jidoka app start jobs" : "Off. Jobs start from the web app, the API and schedules.";
+  return linear.enabled ? "Issues assigned to the Tsune app start jobs" : "Off. Jobs start from the web app, the API and schedules.";
 }
 
 export function routingNote(kind: "projects" | "teams", { projects, teams }: { projects: LinearProjectRoute[]; teams: LinearTeamRoute[] }): string {

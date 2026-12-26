@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 const maxLinkedJobs = 200
@@ -183,9 +183,9 @@ func willNotStart(child record.Job, when string, owes bool) string {
 	case owes:
 		return ""
 	case when == "on_pr" && opened:
-		return "Jidoka did not start it when the pull request opened: its repository or pipeline is no longer allowed"
+		return "Tsune did not start it when the pull request opened: its repository or pipeline is no longer allowed"
 	case when == "on_merge" && child.MergedAt != nil:
-		return "Jidoka did not start it when the pull request merged: its repository or pipeline is no longer allowed"
+		return "Tsune did not start it when the pull request merged: its repository or pipeline is no longer allowed"
 	case when == "on_merge" && child.State == jobs.Cancelled:
 		return "The job before it was cancelled"
 	case when == "on_merge" && child.PRState == jobs.PRClosed:

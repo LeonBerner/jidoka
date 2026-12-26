@@ -9,17 +9,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database/dsn"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/strictyaml"
+	"github.com/LeonBerner/tsune/internal/database/dsn"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/strictyaml"
 )
 
 const (
 	defaultListen     = "127.0.0.1:7331"
 	defaultPipeline   = "default"
 	defaultRunTimeout = 60 * time.Minute
-	StateDir          = ".jidoka"
+	StateDir          = ".tsune"
 	defaultDatabase   = StateDir + "/jobs.db"
 	defaultFactoryDir = "factory"
 
@@ -152,11 +152,11 @@ func (l Linear) CheckCredentials() error {
 	case l.ClientID != "" && l.ClientSecret != "":
 		return nil
 	case l.ClientID != "" || l.ClientSecret != "":
-		return fmt.Errorf("linear: set both %s and %s to the Jidoka app's client credentials", LinearClientIDEnv, LinearClientSecretEnv)
+		return fmt.Errorf("linear: set both %s and %s to the Tsune app's client credentials", LinearClientIDEnv, LinearClientSecretEnv)
 	case l.Token != "":
 		return nil
 	default:
-		return fmt.Errorf("linear: set %s and %s to the Jidoka app's client credentials, or %s to an access token", LinearClientIDEnv, LinearClientSecretEnv, LinearTokenEnv)
+		return fmt.Errorf("linear: set %s and %s to the Tsune app's client credentials, or %s to an access token", LinearClientIDEnv, LinearClientSecretEnv, LinearTokenEnv)
 	}
 }
 
@@ -170,7 +170,7 @@ const (
 	defaultLinearJobsPerHour       = 20
 	defaultLinearPoll              = time.Minute
 	minLinearPoll                  = 10 * time.Second
-	defaultGitHubIssuesLabel       = "jidoka"
+	defaultGitHubIssuesLabel       = "tsune"
 	defaultGitHubIssuesPollSeconds = 60
 	minGitHubIssuesPollSeconds     = 10
 	defaultGitHubIssuesJobsPerHour = 10
@@ -226,7 +226,7 @@ func (g *GitHubIssues) CheckCredentials(hasApp bool) error {
 const (
 	GitHubOAuthClientIDEnv     = "GITHUB_OAUTH_CLIENT_ID"
 	GitHubOAuthClientSecretEnv = "GITHUB_OAUTH_CLIENT_SECRET"
-	BootstrapAdminEnv          = "JIDOKA_BOOTSTRAP_ADMIN"
+	BootstrapAdminEnv          = "TSUNE_BOOTSTRAP_ADMIN"
 )
 
 type AuthGitHub struct {
@@ -242,7 +242,7 @@ type Auth struct {
 	AllowTokenOnlyPublic bool  `yaml:"allow_token_only_public"`
 	// BootstrapAdmin names the one-time initial admin by GitHub user ID, as
 	// "github-id:<id>". A login can change hands, and an ID never does.
-	// JIDOKA_BOOTSTRAP_ADMIN overrides the YAML value when set.
+	// TSUNE_BOOTSTRAP_ADMIN overrides the YAML value when set.
 	BootstrapAdmin string      `yaml:"bootstrap_admin"`
 	GitHub         AuthGitHub  `yaml:"github"`
 	Proxy          ProxySignIn `yaml:"proxy"`
@@ -287,49 +287,49 @@ func (c Config) Path() string { return c.path }
 func LoadConfig(path string) (Config, error) {
 	absPath, err := filepath.Abs(path)
 	if err != nil {
-		return Config{}, fmt.Errorf("resolve Jidoka config: %w", err)
+		return Config{}, fmt.Errorf("resolve Tsune config: %w", err)
 	}
-	jidokaConfig := Config{path: absPath}
-	if err := strictyaml.DecodeFile(absPath, &jidokaConfig); err != nil {
+	tsuneConfig := Config{path: absPath}
+	if err := strictyaml.DecodeFile(absPath, &tsuneConfig); err != nil {
 		return Config{}, err
 	}
-	jidokaConfig.Server.configDir = filepath.Dir(absPath)
-	jidokaConfig.Server, err = applyServerDefaults(jidokaConfig.Server, os.Getenv)
+	tsuneConfig.Server.configDir = filepath.Dir(absPath)
+	tsuneConfig.Server, err = applyServerDefaults(tsuneConfig.Server, os.Getenv)
 	if err != nil {
 		return Config{}, err
 	}
-	jidokaConfig.Auth, err = applyAuthDefaults(jidokaConfig.Auth, os.Getenv)
+	tsuneConfig.Auth, err = applyAuthDefaults(tsuneConfig.Auth, os.Getenv)
 	if err != nil {
 		return Config{}, err
 	}
-	if err := applyGitHubDefaults(jidokaConfig.GitHub, jidokaConfig.Server.configDir); err != nil {
+	if err := applyGitHubDefaults(tsuneConfig.GitHub, tsuneConfig.Server.configDir); err != nil {
 		return Config{}, err
 	}
-	jidokaConfig.Forges, err = applyForgeDefaults(jidokaConfig.Forges, os.Getenv)
+	tsuneConfig.Forges, err = applyForgeDefaults(tsuneConfig.Forges, os.Getenv)
 	if err != nil {
 		return Config{}, err
 	}
-	if jidokaConfig.Projects, err = checkProjects(jidokaConfig.Projects, jidokaConfig.Repositories()); err != nil {
+	if tsuneConfig.Projects, err = checkProjects(tsuneConfig.Projects, tsuneConfig.Repositories()); err != nil {
 		return Config{}, err
 	}
-	if jidokaConfig.GitHubIssues.Enabled() {
-		*jidokaConfig.GitHubIssues, err = applyGitHubIssuesDefaults(*jidokaConfig.GitHubIssues, jidokaConfig.GitHub, os.Getenv)
+	if tsuneConfig.GitHubIssues.Enabled() {
+		*tsuneConfig.GitHubIssues, err = applyGitHubIssuesDefaults(*tsuneConfig.GitHubIssues, tsuneConfig.GitHub, os.Getenv)
 	}
 	if err != nil {
 		return Config{}, err
 	}
-	jidokaConfig.Linear, err = applyLinearDefaults(jidokaConfig.Linear, os.Getenv)
+	tsuneConfig.Linear, err = applyLinearDefaults(tsuneConfig.Linear, os.Getenv)
 	if err != nil {
 		return Config{}, err
 	}
-	jidokaConfig.Notify, err = applyNotifyDefaults(jidokaConfig.Notify, os.Getenv)
+	tsuneConfig.Notify, err = applyNotifyDefaults(tsuneConfig.Notify, os.Getenv)
 	if err != nil {
 		return Config{}, err
 	}
-	if jidokaConfig.Telemetry, err = checkTelemetry(jidokaConfig.Telemetry, jidokaConfig.Server.Listen, os.Getenv); err != nil {
+	if tsuneConfig.Telemetry, err = checkTelemetry(tsuneConfig.Telemetry, tsuneConfig.Server.Listen, os.Getenv); err != nil {
 		return Config{}, err
 	}
-	return jidokaConfig, nil
+	return tsuneConfig, nil
 }
 
 func applyServerDefaults(server Server, getenv func(string) string) (Server, error) {
@@ -430,7 +430,7 @@ func applyAuthDefaults(auth Auth, getenv func(string) string) (Auth, error) {
 }
 
 // A person keeps their user ID when they change their login, and nobody else ever gets it, so
-// Jidoka names people by it.
+// Tsune names people by it.
 func isUserID(id string) bool {
 	number, err := strconv.ParseUint(id, 10, 64)
 	return err == nil && number > 0 && strconv.FormatUint(number, 10) == id
@@ -544,7 +544,7 @@ func applyLinearDefaults(linear Linear, getenv func(string) string) (Linear, err
 	}
 	linear.AppUserID = strings.TrimSpace(linear.AppUserID)
 	if linear.AppUserID == "" {
-		return Linear{}, errors.New("linear: set app_user_id to the Jidoka app's Linear user, so only issues assigned to it start jobs")
+		return Linear{}, errors.New("linear: set app_user_id to the Tsune app's Linear user, so only issues assigned to it start jobs")
 	}
 	allowed := linear.AllowedUsers[:0:0]
 	for _, user := range linear.AllowedUsers {

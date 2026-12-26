@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 const PatchSaved = "The change is saved as a patch: download it from the job page and apply it with git am."
@@ -274,9 +274,9 @@ func transition(job Job, event Event, now time.Time) (Job, []Effect, error) {
 		next.UpdatedAt = now
 		next.MergedBy, next.MergedByUser = MergedByPerson, event.User
 		next.SentMerge = nil
-		merged := "Merged from Jidoka."
+		merged := "Merged from Tsune."
 		if event.Login != "" {
-			merged = fmt.Sprintf("Merged from Jidoka by @%s.", event.Login)
+			merged = fmt.Sprintf("Merged from Tsune by @%s.", event.Login)
 		}
 		return next, []Effect{
 			Note{By: event.By, Comment: Comment{Body: fmt.Sprintf("Merged pull request #%d.", event.Number)}},
@@ -730,7 +730,7 @@ func watchesPR(job Job) bool {
 func prSeen(job Job, e PRSeen, now time.Time) (Job, []Effect) {
 	next := job
 	if !e.OpenedAt.IsZero() {
-		// The forge's time is the true one, so it replaces the time Jidoka
+		// The forge's time is the true one, so it replaces the time Tsune
 		// first saw the pull request.
 		opened := e.OpenedAt
 		next.PROpenedAt = &opened
@@ -818,7 +818,7 @@ func checksSeen(job Job, e ChecksSeen, now time.Time) (Job, []Effect, error) {
 		at := e.At
 		next.State, next.PRState, next.PRStateAt = Done, PRMerged, &at
 		if next.MergedBy == "" {
-			next.MergedBy = MergedByJidoka
+			next.MergedBy = MergedByTsune
 		}
 		if next.MergedAt == nil {
 			next.MergedAt = &at

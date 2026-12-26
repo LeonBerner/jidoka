@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 var testFixing = &FixingCheck{Check: "ci / test", Link: "https://ci/1", Watch: `{"head":"sha1"}`}

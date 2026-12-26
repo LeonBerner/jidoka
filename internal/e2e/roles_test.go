@@ -14,14 +14,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
 )
 
 func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
@@ -81,7 +81,7 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 	})
 
 	for _, c := range []*crashable{fanout, scheduler} {
-		if _, err := c.jobClient().ListJobs(t.Context(), withToken(connect.NewRequest(&jidokav1.ListJobsRequest{}), token)); connect.CodeOf(err) != connect.CodeNotFound && connect.CodeOf(err) != connect.CodeUnimplemented {
+		if _, err := c.jobClient().ListJobs(t.Context(), withToken(connect.NewRequest(&tsunev1.ListJobsRequest{}), token)); connect.CodeOf(err) != connect.CodeNotFound && connect.CodeOf(err) != connect.CodeUnimplemented {
 			t.Fatalf("ListJobs on the %s = %v, want not found", c.role, err)
 		}
 	}
@@ -89,7 +89,7 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 	created := api.createPromptJob(t, "roles-1", "held", "Wait for it")
 	watch, stop := context.WithDeadline(t.Context(), waitDeadline(t))
 	defer stop()
-	stream, err := fanout.jobClient().WatchJob(watch, withToken(connect.NewRequest(&jidokav1.WatchJobRequest{JobId: created.Id}), token))
+	stream, err := fanout.jobClient().WatchJob(watch, withToken(connect.NewRequest(&tsunev1.WatchJobRequest{JobId: created.Id}), token))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,10 +118,10 @@ func TestTheControlPlaneRunsAsSeparateProcessesOnPostgres(t *testing.T) {
 		}
 		for role, address := range scrapes {
 			body := scrapeMetrics(t, address)
-			if leads := strings.Contains(body, "jidoka_runs_queued "); leads != (role == "scheduler") {
+			if leads := strings.Contains(body, "tsune_runs_queued "); leads != (role == "scheduler") {
 				t.Errorf("the %s reports the queue: %v\n%s", role, leads, body)
 			}
-			if claimed := strings.Contains(body, "jidoka_run_claim_seconds_count 1\n"); claimed != (role == "api") {
+			if claimed := strings.Contains(body, "tsune_run_claim_seconds_count 1\n"); claimed != (role == "api") {
 				t.Errorf("the %s counted the claim: %v\n%s", role, claimed, body)
 			}
 		}

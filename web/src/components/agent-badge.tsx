@@ -1,4 +1,4 @@
-import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
+import type { AgentRef } from "@/gen/tsune/v1/runners_pb";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "./class-names";
 import { HarnessMark } from "./harness-mark";

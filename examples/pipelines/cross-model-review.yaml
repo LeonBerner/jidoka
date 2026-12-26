@@ -6,7 +6,7 @@
 # run wrote. So the merge gate run starts with a fresh review of the pull
 # request's head.
 #
-# Copy to factory/pipelines/cross-model-review.yaml and run `jidoka reload`.
+# Copy to factory/pipelines/cross-model-review.yaml and run `tsune reload`.
 # Requires the `codex` CLI on your runners (or switch to `harness: agy` with a
 # Gemini model such as `gemini-4-neon-high`).
 description: Implement with the default agent, review with Codex, revise, publish, then review the pull request again and run the merge gate.
@@ -33,4 +33,4 @@ steps:
     run: review.sh
 
   - name: merge
-    run: jidoka merge --require-gate
+    run: tsune merge --require-gate

@@ -7,15 +7,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 func TestUserCLILifecycle(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.yaml")
-	dbPath := filepath.Join(dir, ".jidoka", "jobs.db")
-	cfgYAML := "github:\n  handle: jidoka-bot\n"
+	dbPath := filepath.Join(dir, ".tsune", "jobs.db")
+	cfgYAML := "github:\n  handle: tsune-bot\n"
 	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}

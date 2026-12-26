@@ -6,19 +6,19 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/factory/live/livetest"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/forge"
+	githubforge "github.com/LeonBerner/tsune/internal/forge/github"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func connected(settings live.Settings, repos ...string) *livetest.Settings {
@@ -38,7 +38,7 @@ func (i *Intake) load(pipelines map[string]factory.Pipeline) {
 
 func newIntake(t *testing.T) (*Intake, *fakegh.GitHub) {
 	t.Helper()
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	db := databasetest.OpenSQLite(t)
 	store := jobstore.New(db)
 	return &Intake{Orchestrator: enginetest.New(t, engine.Options{Store: store}), Store: store, FactoryStore: factory.NewStore(db, store), Live: connected(live.Settings{DefaultPipeline: "default", Forges: forge.Forges{forge.GitHubHost: githubforge.New(nil)}}, "owner/repo")}, github

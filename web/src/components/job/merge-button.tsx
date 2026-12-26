@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
-import { JobService, type Job } from "@/gen/jidoka/v1/jobs_pb";
+import { JobService, type Job } from "@/gen/tsune/v1/jobs_pb";
 import { mergeGate } from "@/shared/jobs";
 import { errorText, useWrite } from "@/api/query";
 import { RiskBadge } from "@/components/risk-badge";
@@ -37,7 +37,7 @@ function MergeDialog({ job, onMerged }: { job: Job; onMerged: () => void }) {
 
   return <DialogContent
     title={`Merge pull request #${number}`}
-    description="Jidoka merges it with its own token, at the commit the merge gate judged, and notes on the pull request that you merged it"
+    description="Tsune merges it with its own token, at the commit the merge gate judged, and notes on the pull request that you merged it"
     data-merge-dialog
     footer={<>
       <DialogClose asChild><Button disabled={merge.isPending}>Cancel</Button></DialogClose>

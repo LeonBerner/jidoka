@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/jobstest"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/store/storetest"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func timedRun(t *testing.T, store fixture, at *time.Time, job record.Job, status runs.State, state jobs.State, waitMinutes, runMinutes int) {
@@ -657,7 +657,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		Shipping:   "watch",
 		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Small doc typo."},
 	})
-	mergeBy(t, store, oldJob, jobs.MergedByJidoka, oldMerged)
+	mergeBy(t, store, oldJob, jobs.MergedByTsune, oldMerged)
 
 	at = time.Date(2026, 6, 15, 9, 0, 0, 0, time.UTC)
 
@@ -674,7 +674,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		Shipping:   "watch",
 		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Covered by unit tests."},
 	})
-	mergeBy(t, store, autoMerged, jobs.MergedByJidoka, t1Merged)
+	mergeBy(t, store, autoMerged, jobs.MergedByTsune, t1Merged)
 
 	reviewedApproved := createInRepo("api:mg-observed", "owner/app")
 	t2Reviewed := at.Add(25 * time.Minute)
@@ -736,7 +736,7 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 		Shipping:   "watch",
 		MergeGate:  &jobs.MergeGate{Decision: "approve", Risk: "low", Reason: "Safe formatting change."},
 	})
-	mergeBy(t, store, apiAuto, jobs.MergedByJidoka, at.Add(40*time.Minute))
+	mergeBy(t, store, apiAuto, jobs.MergedByTsune, at.Add(40*time.Minute))
 
 	all7, err := store.insights.Stats(ctx, 7, "", jobs.EveryRepo())
 	if err != nil {
@@ -808,12 +808,12 @@ func TestStatsMergeGateBreakdown(t *testing.T) {
 
 const hour = int64(time.Hour / time.Millisecond)
 
-func TestStatsCountOnlyJidokasOwnMergeAsAutoMerged(t *testing.T) {
+func TestStatsCountOnlyTsunesOwnMergeAsAutoMerged(t *testing.T) {
 	store := openStore(t)
 	at := time.Date(2026, 6, 15, 9, 0, 0, 0, time.UTC)
 	store.SetClock(func() time.Time { return at })
 
-	for number, who := range map[int]jobs.MergedBy{1: jobs.MergedByJidoka, 2: jobs.MergedByPerson, 3: ""} {
+	for number, who := range map[int]jobs.MergedBy{1: jobs.MergedByTsune, 2: jobs.MergedByPerson, 3: ""} {
 		job := createJob(t, store, "api:merged-by-"+string(who)+"-"+string(rune('0'+number)))
 		runTo(t, store, job, jobstest.RunEnd{
 			State:      jobs.PRReady,

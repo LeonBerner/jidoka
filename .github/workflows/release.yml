@@ -116,7 +116,7 @@ jobs:
         run: |
           bash scripts/release.sh "$RELEASE_VERSION" dist-repeat
           diff -qr dist dist-repeat
-      # jidoka update installs a release only when checksums.txt.sig verifies against
+      # tsune update installs a release only when checksums.txt.sig verifies against
       # internal/updater/release-key.pem, the public half of this key.
       - name: Sign checksums
         env:
@@ -142,7 +142,7 @@ jobs:
       - name: Upload release set
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: jidoka-release-assets
+          name: tsune-release-assets
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -247,7 +247,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: jidoka-release-assets
+          name: tsune-release-assets
           path: dist
       # Release-please created the release as a draft with its notes. It goes public only once
       # every asset and image is out.
@@ -256,4 +256,4 @@ jobs:
         run: |
           set -euo pipefail
           gh release upload "$RELEASE_VERSION" dist/* --clobber
-          gh release edit "$RELEASE_VERSION" --title "Jidoka $RELEASE_VERSION" --draft=false
+          gh release edit "$RELEASE_VERSION" --title "Tsune $RELEASE_VERSION" --draft=false

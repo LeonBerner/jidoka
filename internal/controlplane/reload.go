@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/factory"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/factory"
 )
 
 var errReloadInvalid = errors.New("invalid reload")
@@ -77,7 +77,7 @@ func (s *Server) Reload(ctx context.Context) (ReloadResult, error) {
 
 	warning := factory.WarningLine(nextFactory.Updates)
 	if warning != "" {
-		fmt.Fprintf(s.log, "jidoka: warning: %s\n", warning)
+		fmt.Fprintf(s.log, "tsune: warning: %s\n", warning)
 	}
 
 	return ReloadResult{

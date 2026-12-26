@@ -23,10 +23,10 @@ import (
 )
 
 const (
-	childEnv = "JIDOKA_SPLITTEST_CHILD"
+	childEnv = "TSUNE_SPLITTEST_CHILD"
 	// ProcessesEnv sets how many processes Main runs at once on this machine, for all the
 	// packages go test runs together. 1 runs each package's tests in its own process.
-	ProcessesEnv = "JIDOKA_TEST_PROCESSES"
+	ProcessesEnv = "TSUNE_TEST_PROCESSES"
 )
 
 // Main runs m's tests and returns the exit code for os.Exit. Call it from TestMain where it

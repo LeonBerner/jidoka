@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { useQuery } from "@connectrpc/connect-query";
-import type { Pipeline } from "@/gen/jidoka/v1/pipelines_pb";
-import { PipelineService } from "@/gen/jidoka/v1/pipelines_pb";
-import { RunnerService, type Runner } from "@/gen/jidoka/v1/runners_pb";
-import { SetupService } from "@/gen/jidoka/v1/setup_pb";
+import type { Pipeline } from "@/gen/tsune/v1/pipelines_pb";
+import { PipelineService } from "@/gen/tsune/v1/pipelines_pb";
+import { RunnerService, type Runner } from "@/gen/tsune/v1/runners_pb";
+import { SetupService } from "@/gen/tsune/v1/setup_pb";
 import { errorText, useRetry } from "@/api/query";
 
 export type RunOptions = {

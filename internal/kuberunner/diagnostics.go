@@ -55,7 +55,7 @@ func diagnoseCommand(output string) (string, bool, int) {
 	case strings.Contains(text, "read gh_token"):
 		return "the egress proxy cannot read GH_TOKEN from the Secret", false, 6
 	case strings.Contains(text, "reauthentication failed") || strings.Contains(text, "gcloud auth login"):
-		return "Google Cloud login has expired or is unavailable; run gcloud auth login on the runner host using the same CLOUDSDK_CONFIG as Jidoka, then retry", false, 5
+		return "Google Cloud login has expired or is unavailable; run gcloud auth login on the runner host using the same CLOUDSDK_CONFIG as Tsune, then retry", false, 5
 	case strings.Contains(text, "getting credentials: exec: executable ") && (strings.Contains(text, "not found") || strings.Contains(text, "no such file")):
 		return "the kubeconfig credential plugin is missing; install the cloud provider's authentication plugin on the runner host", false, 4
 	case strings.Contains(text, "(unauthorized)") || strings.Contains(text, "you must be logged in") || strings.Contains(text, "getting credentials"):

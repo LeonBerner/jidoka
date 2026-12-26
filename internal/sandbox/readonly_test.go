@@ -36,10 +36,10 @@ func TestStepsCannotChangeReadOnlyPaths(t *testing.T) {
 	for _, script := range []string{
 		`echo approve > control/scripts/merge-gate.sh`,
 		`rm control/scripts/merge-gate.sh`,
-		`echo planted > control/scripts/jidoka`,
+		`echo planted > control/scripts/tsune`,
 		`mv control/scripts control/old`,
 		`mv control control.old && mkdir -p control/scripts && echo planted > control/scripts/merge-gate.sh`,
-		`echo planted > bin/jidoka`,
+		`echo planted > bin/tsune`,
 		`echo planted > bin/mktemp`,
 		`mkdir -p control/agents && echo planted > control/agents/reviewer.md`,
 		`rmdir control/agents && mkdir control/agents && echo planted > control/agents/reviewer.md`,
@@ -49,7 +49,7 @@ func TestStepsCannotChangeReadOnlyPaths(t *testing.T) {
 	if body, err := os.ReadFile(filepath.Join(scripts, "merge-gate.sh")); err != nil || string(body) != "judge\n" {
 		t.Fatalf("merge-gate.sh = %q, %v", body, err)
 	}
-	for _, planted := range []string{"control/scripts/jidoka", "bin/jidoka", "control/agents/reviewer.md"} {
+	for _, planted := range []string{"control/scripts/tsune", "bin/tsune", "control/agents/reviewer.md"} {
 		if _, err := os.Stat(filepath.Join(root, planted)); err == nil {
 			t.Fatalf("a step planted %s", planted)
 		}

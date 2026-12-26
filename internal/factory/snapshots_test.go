@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
 )
 
 func useSnapshot(t *testing.T, store *Store, db *database.DB, hash string, body []byte) {

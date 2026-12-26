@@ -61,7 +61,7 @@ test("a job that ended without a pull request has none, not none yet", () => {
   expect(noPullRequest("cancelled")).toBe("None");
 });
 
-test("a failed job's reason is the last thing Jidoka said", () => {
+test("a failed job's reason is the last thing Tsune said", () => {
   const history = [
     historyEntry({ kind: HistoryKind.REQUEST, body: "Fix it" }),
     historyEntry({ kind: HistoryKind.MESSAGE, body: "https://github.com/owner/repo/pull/4" }),

@@ -1,0 +1,15 @@
+Breaks: a merge Tsune made itself counts as a person agreeing with the merge gate.
+Expect: a verdict counts once, and only when a person answers it: "checks seen" counted a verdict no person answered
+
+diff --git a/internal/jobs/agreement.go b/internal/jobs/agreement.go
+--- a/internal/jobs/agreement.go
++++ b/internal/jobs/agreement.go
+@@ -80,7 +80,7 @@
+ 		return mergedAsJudged
+ 	case ChecksSeen:
+ 		if e.Merged {
+-			return neverAnswered
++			return mergedAsJudged
+ 		}
+ 	}
+ 	// PR Steward, or a review bot, runs the job again to change what was judged.

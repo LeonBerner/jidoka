@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/metrics"
-	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/internal/traces"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/metrics"
+	"github.com/LeonBerner/tsune/internal/sources"
+	"github.com/LeonBerner/tsune/internal/traces"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 var callBuckets = []float64{0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60}
@@ -33,11 +33,11 @@ type calls struct {
 
 func newCalls(meter metrics.Meter) calls {
 	return calls{
-		forge: meter.Histogram("jidoka_forge_call_seconds",
+		forge: meter.Histogram("tsune_forge_call_seconds",
 			"Seconds a call to a forge took, by the forge's kind, the operation and how it ended.", callBuckets, "service", "operation", "outcome"),
-		tracker: meter.Histogram("jidoka_tracker_call_seconds",
+		tracker: meter.Histogram("tsune_tracker_call_seconds",
 			"Seconds a call to an issue tracker took, by the tracker, the operation and how it ended.", callBuckets, "service", "operation", "outcome"),
-		collector: meter.Histogram("jidoka_collector_call_seconds",
+		collector: meter.Histogram("tsune_collector_call_seconds",
 			"Seconds a call to a trace collector took, by its protocol, the operation and how it ended.", callBuckets, "service", "operation", "outcome"),
 	}
 }

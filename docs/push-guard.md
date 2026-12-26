@@ -38,7 +38,7 @@ A pipeline changes the push guard's rules in its `push_guard:` block.
 
 2. If you name a `scanner`, install it on every runner that takes the pipeline's jobs. A scanner
    that is not there holds every push.
-3. Run `jidoka reload`.
+3. Run `tsune reload`.
 
 ## Apply a saved change yourself
 
@@ -64,7 +64,7 @@ are Git glob patterns from the repository's root, matched in any case. `*` stays
 `**/` is any folder or none. The default protects:
 
 - every folder at the root whose name starts with a dot, such as `.github/`, `.claude/` and
-  `.jidoka/` (`.*/**`)
+  `.tsune/` (`.*/**`)
 - the root's `.mcp.json`, `.npmrc`, `.yarnrc.yml` and `.gitlab-ci.yml`
 - `AGENTS.md` and `CLAUDE.md` in any folder
 - the dependency manifests and lockfiles of npm, Yarn, pnpm, Go, Cargo, Python, Bundler and
@@ -76,12 +76,12 @@ No setting turns off the secret scan.
 
 | Step | Its forge token |
 | --- | --- |
-| A `run:` step, such as `publish.sh`, and so `jidoka push` and `jidoka pr open` | The run's, which writes |
-| An `agent:` step, and an agent a script starts with `jidoka agent` | One that only reads |
+| A `run:` step, such as `publish.sh`, and so `tsune push` and `tsune pr open` | The run's, which writes |
+| An `agent:` step, and an agent a script starts with `tsune agent` | One that only reads |
 | An eval job's `agent:` step, and the merge gate's agent | None |
 
 Some forges cannot make a token that only reads: [Forgejo](forgejo.md), and GitHub without a
-[GitHub App](github-app.md) or the runner's `JIDOKA_READ_TOKEN`. There, agents keep the run's token.
+[GitHub App](github-app.md) or the runner's `TSUNE_READ_TOKEN`. There, agents keep the run's token.
 [Which token an agent gets](credentials.md#which-token-an-agent-gets) says more.
 
 ## How it works
@@ -89,8 +89,8 @@ Some forges cannot make a token that only reads: [Forgejo](forgejo.md), and GitH
 ### What the guard checks
 
 A pushed branch acts before anyone reviews it. CI runs its workflows, and a secret in it stays in
-the forge's history. So `jidoka push` first reads what the branch changes beyond
-`$JIDOKA_BASE_REF`, in plain code. It holds the push when the change:
+the forge's history. So `tsune push` first reads what the branch changes beyond
+`$TSUNE_BASE_REF`, in plain code. It holds the push when the change:
 
 - touches a protected path, including a file moved out of a protected folder
 - changes more files or bytes than the limits allow
@@ -98,31 +98,31 @@ the forge's history. So `jidoka push` first reads what the branch changes beyond
   undoes
 - does not pass the pipeline's own scanner, when it names one
 
-A secret is a token of GitHub, Anthropic, OpenAI, AWS or Jidoka, or a private key. The value of the
+A secret is a token of GitHub, Anthropic, OpenAI, AWS or Tsune, or a private key. The value of the
 step's forge token, or of a variable in the runner's `env` list, is a secret too.
 
 A held push sends nothing. The step fails with `Push held:` and what was found, and saves the change
 as `change.patch`.
 
 The scanner runs with `sh -c` in the workspace. It gets the change as a patch on stdin,
-`$JIDOKA_BASE_REF` set and no forge token. Exit status 0 passes the change. Any other status, or a
+`$TSUNE_BASE_REF` set and no forge token. Exit status 0 passes the change. Any other status, or a
 command that is not there, holds the push. The end of what the scanner prints goes to the step's
-log, with the secrets that Jidoka knows masked.
+log, with the secrets that Tsune knows masked.
 
-The guard is in `jidoka push`, and an agent that runs `git push` itself would go around it. For this
+The guard is in `tsune push`, and an agent that runs `git push` itself would go around it. For this
 reason agents get a token that only reads, and the forge refuses their push whatever command makes
-it. `jidoka push` runs no hook, filter, fsmonitor or other program that the repository's `.git`
+it. `tsune push` runs no hook, filter, fsmonitor or other program that the repository's `.git`
 names. An agent cannot leave one there to run with the token that writes.
 
 ### Pushes and failed steps
 
-`jidoka push` checks the change against the push guard, then pushes the job's branch. When the forge
+`tsune push` checks the change against the push guard, then pushes the job's branch. When the forge
 rejects the push, for example because the token cannot change workflow files, the step fails with
 the forge's answer. The job fails, says why, and the merge step never runs. A job whose branch has
 no commits pushes nothing and is done without a pull request.
 
 The job's branch can move during the run. For example, a reviewer pushes a commit to it, or a person
-clicks **Update branch** on the forge. Then `jidoka push` does these steps once, and the step's log
+clicks **Update branch** on the forge. Then `tsune push` does these steps once, and the step's log
 shows each one:
 
 1. Fetch the job's branch and the base branch.
@@ -141,13 +141,13 @@ cases, and the patch then holds the job's work as it was before the rebase:
 If the forge rejects the second push, the step fails with that answer, and the patch holds the
 rebased work.
 
-Jidoka does not run the repository checks or the [formal checks](checks.md#formal-checks) again after a
+Tsune does not run the repository checks or the [formal checks](checks.md#formal-checks) again after a
 rebase. CI runs on the new head. `verify.json` is for the head before the rebase, so a pull request
 with formal checks then waits for a person.
 
 The runner removes the workspace when the run ends, so a rejected or held push first saves the
 change as `change.patch` in the control directory. It is a `git format-patch` of the commits beyond
-`$JIDOKA_BASE_REF`, which defaults to `origin/HEAD`. `format-patch` skips merge commits. When the
+`$TSUNE_BASE_REF`, which defaults to `origin/HEAD`. `format-patch` skips merge commits. When the
 branch has one, the patch is one commit of everything that the branch changed since it forked. That
 commit includes the merge's resolution. A job merges the base branch in, for example, to resolve a
 conflict.

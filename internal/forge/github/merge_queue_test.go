@@ -5,14 +5,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 func TestMergeOnABranchWithAMergeQueuePutsThePullRequestInTheQueue(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	github.SetMergeQueue()
-	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
+	github.SetBranchPR("tsune/j_1", 7, "OPEN", false)
 	f, ctx := New(nil), t.Context()
 
 	open, err := f.PullRequest(ctx, repo, 7)
@@ -46,7 +46,7 @@ func TestMergeOnABranchWithAMergeQueuePutsThePullRequestInTheQueue(t *testing.T)
 	if err := f.DeleteBranch(ctx, repo, 7); err != nil {
 		t.Fatal(err)
 	}
-	if deleted := github.DeletedBranches(); !slices.Equal(deleted, []string{"jidoka/j_1"}) {
+	if deleted := github.DeletedBranches(); !slices.Equal(deleted, []string{"tsune/j_1"}) {
 		t.Fatalf("deleted %q; want the branch that the queue left", deleted)
 	}
 }
@@ -54,7 +54,7 @@ func TestMergeOnABranchWithAMergeQueuePutsThePullRequestInTheQueue(t *testing.T)
 func TestAPullRequestTheQueueRemovedIsOpenAgain(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	github.SetMergeQueue()
-	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
+	github.SetBranchPR("tsune/j_1", 7, "OPEN", false)
 	f, ctx := New(nil), t.Context()
 	if _, err := f.Merge(ctx, repo, 7, "fakehead"); err != nil {
 		t.Fatal(err)
@@ -68,7 +68,7 @@ func TestAPullRequestTheQueueRemovedIsOpenAgain(t *testing.T) {
 func TestDeleteBranchLeavesItToARepositoryThatDeletesBranchesOnMerge(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	github.SetRepository(map[string]any{"default_branch": "main", "delete_branch_on_merge": true})
-	github.SetBranchPR("jidoka/j_1", 7, "MERGED", false)
+	github.SetBranchPR("tsune/j_1", 7, "MERGED", false)
 	if err := New(nil).DeleteBranch(t.Context(), repo, 7); err != nil {
 		t.Fatal(err)
 	}

@@ -5,18 +5,18 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/traces"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/factory/live/livetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/ship"
+	"github.com/LeonBerner/tsune/internal/traces"
 )
 
 type noExporter struct{}
@@ -68,7 +68,7 @@ func TestAnEngineWithoutAFleetOrSnapshotsRunsJobs(t *testing.T) {
 	}
 }
 
-func TestWithNoWriterJidokaDoesNotMergePastAStop(t *testing.T) {
+func TestWithNoWriterTsuneDoesNotMergePastAStop(t *testing.T) {
 	e := newMergingEngine(t)
 	setAutoMerge(e, "owner/repo", true)
 	pull := judgedPull(e)
@@ -78,14 +78,14 @@ func TestWithNoWriterJidokaDoesNotMergePastAStop(t *testing.T) {
 	completion.Ship = &runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"}
 	complete(t, e, assignRun(t, e).RunID, completion)
 	fakeForge(e).SetReviewComments("owner/repo", jobOf(t, e, job.ID).PRNumber, forge.ReviewComment{
-		ID: "conversation-1", Account: forge.Account{ID: "1", Login: "ana"}, Kind: forge.CommentConversation, Body: "/jidoka stop", PostedAt: time.Now(), At: time.Now(),
+		ID: "conversation-1", Account: forge.Account{ID: "1", Login: "ana"}, Kind: forge.CommentConversation, Body: "/tsune stop", PostedAt: time.Now(), At: time.Now(),
 	})
 
 	storeOf(e).SetClock(func() time.Time { return time.Now().Add(time.Hour) })
 	e.Writer = nil
 	advance(t, e, job.ID)
 	if len(pull.Merged) != 0 {
-		t.Fatal("Jidoka merged past a comment that asks it to stop")
+		t.Fatal("Tsune merged past a comment that asks it to stop")
 	}
 	e.Writer = func(context.Context, forge.RepoRef, forge.Account, string, bool) (ship.Writer, error) {
 		return ship.Writer{By: "ana", User: "u_ana"}, nil

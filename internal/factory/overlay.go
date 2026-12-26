@@ -8,11 +8,11 @@ import (
 	"slices"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
-// overlayPath takes <repo> as Jidoka stores it: owner/name on github.com, and
+// overlayPath takes <repo> as Tsune stores it: owner/name on github.com, and
 // host/owner/name elsewhere.
 func overlayPath(relative string) (repo, shared string, err error) {
 	parts := strings.Split(strings.TrimPrefix(relative, projectsKind.directory+"/"), "/")

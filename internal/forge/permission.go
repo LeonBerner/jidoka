@@ -100,7 +100,7 @@ func (p *Permissions) ask(ctx context.Context, repo RepoRef, account Account, ke
 	switch known.answer.Permission {
 	case PermissionNone, PermissionRead, PermissionWrite:
 	default:
-		return "", fmt.Errorf("the forge says account %s has the permission %q on %s, which Jidoka does not know", account.ID, known.answer.Permission, repo)
+		return "", fmt.Errorf("the forge says account %s has the permission %q on %s, which Tsune does not know", account.ID, known.answer.Permission, repo)
 	}
 	p.remember(key, known)
 	return known.answer.Permission, nil

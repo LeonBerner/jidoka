@@ -1,6 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import type { AutomationSpecSchema } from "@/gen/jidoka/v1/automations_pb";
+import type { AutomationSpecSchema } from "@/gen/tsune/v1/automations_pb";
 import { optionsMessage, type AgentOptions } from "./agent-options";
 import { timestampMillis } from "./timestamp";
 import { readOptionalBudget, type BudgetFields } from "./budget";

@@ -7,11 +7,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
-	"github.com/LeonBerner/jidoka/internal/platform/mask"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/orchestrator"
+	"github.com/LeonBerner/tsune/internal/platform/mask"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const (
@@ -142,7 +142,7 @@ func (p PersonActions) SendBack(ctx context.Context, id, by string, actsFor jobs
 
 var (
 	errChangeRead = refused(StateForbids, "the job ran again since you read its change; read the change again")
-	errMovedOn    = refused(StateForbids, "the job moved on while Jidoka handled your request; read the job again")
+	errMovedOn    = refused(StateForbids, "the job moved on while Tsune handled your request; read the job again")
 )
 
 func quoteLine(change contract.Change, about jobs.LineComment) (jobs.LineComment, error) {

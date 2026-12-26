@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func eventTypes(records []eventsv1.Record) []eventsv1.Type {
@@ -54,7 +54,7 @@ func TestAJobsEventsRecordItsLifeInOrderAndKeepEveryGate(t *testing.T) {
 			t.Errorf("record %d = seq %d, version %d, at %v", i, record.Seq, record.Version, record.At)
 		}
 	}
-	actors := []string{"alice", "jidoka", "jidoka", "alice", "jidoka", "jidoka", "alice", "bob"}
+	actors := []string{"alice", "tsune", "tsune", "alice", "tsune", "tsune", "alice", "bob"}
 	for i, record := range records {
 		if record.Actor != actors[i] {
 			t.Errorf("record %d actor = %q, want %q", i, record.Actor, actors[i])

@@ -8,7 +8,7 @@ package postgresdb
 import (
 	"context"
 
-	"github.com/LeonBerner/jidoka/internal/database/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/database/internal/sqlitedb"
 )
 
 const createLease = `-- name: CreateLease :execrows

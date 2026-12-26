@@ -1,11 +1,11 @@
-// Package insights measures what Jidoka did. It owns no table, and joins the
+// Package insights measures what Tsune did. It owns no table, and joins the
 // facts of the jobs store by job ID.
 package insights
 
 import (
 	"time"
 
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
 )
 
 type Insights struct {

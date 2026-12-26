@@ -1,7 +1,7 @@
 import type { MouseEvent } from "react";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { StepLamp } from "@/components/ui/step-lamp";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
+import type { Job } from "@/gen/tsune/v1/jobs_pb";
 import { timestampISO } from "@/shared/timestamp";
 import { cn } from "@/components/class-names";
 import { relativeTime } from "@/shared/relative-time";

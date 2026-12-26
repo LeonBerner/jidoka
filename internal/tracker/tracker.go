@@ -1,4 +1,4 @@
-// Package tracker is the Tracker port. It depends on nothing else in Jidoka, so
+// Package tracker is the Tracker port. It depends on nothing else in Tsune, so
 // an adapter can implement it without reaching into the intake that drives it.
 package tracker
 
@@ -56,7 +56,7 @@ type Assignment struct {
 	Actor  User
 	Author User
 	Text   Text
-	// GivenAt is when the issue was last handed to Jidoka. It is zero when
+	// GivenAt is when the issue was last handed to Tsune. It is zero when
 	// that could not be found.
 	GivenAt   time.Time
 	UpdatedAt time.Time
@@ -100,7 +100,7 @@ type IssueState struct {
 	Active   bool
 }
 
-// Tracker is one place work comes from, such as Linear. Jidoka, not the
+// Tracker is one place work comes from, such as Linear. Tsune, not the
 // agent, writes to it. The agent reads issue text that anyone in the tracker
 // can write, so it never gets a way to change the tracker.
 //
@@ -124,14 +124,14 @@ type Tracker interface {
 	// cursor to the last UpdatedAt that it read, and the next poll reads the rest.
 	// Oldest applies the rule to a list that a read cut short.
 	Assignments(ctx context.Context, since time.Time) ([]Assignment, error)
-	// Start moves an issue to In Progress and says Jidoka is on it. Where the
-	// tracker can show who has an issue, Start also claims it for Jidoka. A
+	// Start moves an issue to In Progress and says Tsune is on it. Where the
+	// tracker can show who has an issue, Start also claims it for Tsune. A
 	// claim the tracker cannot take is logged, never an error. A rerun after a
 	// reply starts again, so Start leaves alone an issue that is already further
 	// on.
 	Start(ctx context.Context, issue, key string) error
-	// Replies returns every comment that people, not Jidoka, left on issues
-	// assigned to Jidoka, oldest first. It returns those created after since
+	// Replies returns every comment that people, not Tsune, left on issues
+	// assigned to Tsune, oldest first. It returns those created after since
 	// and, unless until is zero, no later than until. It fails with
 	// ErrTooManyReplies rather than return part of them.
 	Replies(ctx context.Context, since, until time.Time) ([]Reply, error)

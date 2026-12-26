@@ -2,7 +2,7 @@ import React, { useState, type ChangeEvent, type FormEvent, type KeyboardEvent }
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
-import { JobService } from "@/gen/jidoka/v1/jobs_pb";
+import { JobService } from "@/gen/tsune/v1/jobs_pb";
 import type { JobStateName } from "@/shared/jobs";
 import { useAction, useWrite } from "@/api/query";
 import { isApplePlatform } from "@/components/shortcuts";

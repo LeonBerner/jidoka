@@ -6,8 +6,8 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { TextLink } from "@/components/ui/text-link";
-import { AgentService } from "@/gen/jidoka/v1/agents_pb";
-import { UserRole } from "@/gen/jidoka/v1/identity_pb";
+import { AgentService } from "@/gen/tsune/v1/agents_pb";
+import { UserRole } from "@/gen/tsune/v1/identity_pb";
 import { agentOptions } from "@/shared/agents";
 import { HarnessMark } from "@/components/harness-mark";
 import { harnessLabel, useHarnesses } from "@/shared/harnesses";
@@ -74,7 +74,7 @@ function AgentsSkeleton() {
 
 function NoAgents() {
   return <EmptyState title="No agents yet">
-    <p>An agent is a prompt in a file under <Code>factory/agents/</Code>. A step runs one with <Code>jidoka agent &lt;name&gt;</Code>.</p>
+    <p>An agent is a prompt in a file under <Code>factory/agents/</Code>. A step runs one with <Code>tsune agent &lt;name&gt;</Code>.</p>
   </EmptyState>;
 }
 

@@ -1,4 +1,4 @@
-# The public API is defined in api/jidoka/v1. See docs/adr/0003-api-contract.md.
+# The public API is defined in api/tsune/v1. See docs/adr/0003-api-contract.md.
 # buf breaking is off: ADR 0002 allows breaking the API until the first users.
 version: v2
 modules:

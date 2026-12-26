@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/api/runner/conformance"
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	"github.com/LeonBerner/jidoka/internal/dockerrunner"
+	"github.com/LeonBerner/tsune/api/runner/conformance"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
+	"github.com/LeonBerner/tsune/internal/dockerrunner"
 )
 
-const realDockerImageEnv = "JIDOKA_TEST_DOCKER_IMAGE"
+const realDockerImageEnv = "TSUNE_TEST_DOCKER_IMAGE"
 
 func TestProtocolConformance(t *testing.T) {
 	for _, kind := range runnerTypes {

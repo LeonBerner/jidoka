@@ -15,19 +15,19 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/egress"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/egress"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 const fixtureRun = "run_0123456789abcdef01234567"
 
 func configuration() Settings {
-	return Settings{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://egress:3128"}
+	return Settings{Context: "test", Namespace: "runners", Image: "example.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "tsune-agent", ProxyURL: "http://egress:3128"}
 }
 
 func fixtureRequest() runnerv1.RunRequest {
-	return runnerv1.RunRequest{RunID: fixtureRun, Repository: "owner/repo", Branch: "jidoka/j_1", TimeoutMillis: time.Minute.Milliseconds()}
+	return runnerv1.RunRequest{RunID: fixtureRun, Repository: "owner/repo", Branch: "tsune/j_1", TimeoutMillis: time.Minute.Milliseconds()}
 }
 
 func TestReceiveAcceptsOneBoundedJSONRequest(t *testing.T) {
@@ -117,8 +117,8 @@ func TestOnlyTheEgressProxyGetsACredential(t *testing.T) {
 		text := string(mustJSON(object))
 		for _, want := range []string{
 			`"--credential=ANTHROPIC_API_KEY"`,
-			`{"name":"credentials","secret":{"items":[{"key":"ANTHROPIC_API_KEY","path":"ANTHROPIC_API_KEY"}],"secretName":"jidoka-agent"}}`,
-			`{"name":"forge-token","secret":{"items":[{"key":"GH_TOKEN","path":"GH_TOKEN"}],"optional":true,"secretName":"jidoka-agent"}}`,
+			`{"name":"credentials","secret":{"items":[{"key":"ANTHROPIC_API_KEY","path":"ANTHROPIC_API_KEY"}],"secretName":"tsune-agent"}}`,
+			`{"name":"forge-token","secret":{"items":[{"key":"GH_TOKEN","path":"GH_TOKEN"}],"optional":true,"secretName":"tsune-agent"}}`,
 			`"mountPath":"/credentials"`,
 			`"mountPath":"/forge"`,
 			`"strategy":{"type":"Recreate"}`,
@@ -153,7 +153,7 @@ func TestAProxyWithOtherCredentialsStopsTheRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, old := range map[string]map[string]any{"without it": installed(Connector{Config: configuration()}), "nothing": {}} {
-		if err := keeping().checkProxy(old); err == nil || !strings.Contains(err.Error(), "run jidoka kubernetes install again") {
+		if err := keeping().checkProxy(old); err == nil || !strings.Contains(err.Error(), "run tsune kubernetes install again") {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
@@ -186,7 +186,7 @@ func TestJobGivesTheSecretOnlyToTheAgentContainer(t *testing.T) {
 	if agent["envFrom"] != nil || !maps.Equal(fromSecret, map[string]bool{"NPM_TOKEN": false}) {
 		t.Fatalf("the agent gets %v from the Secret", fromSecret)
 	}
-	if init := string(mustJSON(pod["initContainers"])); strings.Contains(init, "secretKeyRef") || strings.Contains(init, "jidoka-agent") {
+	if init := string(mustJSON(pod["initContainers"])); strings.Contains(init, "secretKeyRef") || strings.Contains(init, "tsune-agent") {
 		t.Fatal("the init container received credentials")
 	}
 	for _, container := range []map[string]any{agent, pod["initContainers"].([]any)[0].(map[string]any)} {
@@ -263,7 +263,7 @@ func (f *fakeEgress) sealed(result runnerv1.Completion) []byte {
 
 func (f *fakeEgress) answer(line string, input io.Reader) ([]byte, error) {
 	body, _ := io.ReadAll(input)
-	if strings.HasSuffix(line, "jidoka kubernetes register") {
+	if strings.HasSuffix(line, "tsune kubernetes register") {
 		var registration egress.Registration
 		if err := json.Unmarshal(body, &registration); err != nil {
 			return nil, err
@@ -305,7 +305,7 @@ func fakeCluster(c *Connector, deleted *bool, podGone bool, onWait func(context.
 		}
 		line := strings.Join(args, " ")
 		switch {
-		case strings.HasPrefix(line, "exec -i deploy/jidoka-egress -c proxy -- jidoka kubernetes "):
+		case strings.HasPrefix(line, "exec -i deploy/tsune-egress -c proxy -- tsune kubernetes "):
 			return fake.answer(line, input)
 		case strings.HasPrefix(line, "get runtimeclass "), strings.HasPrefix(line, "get networkpolicy "):
 			return []byte(`{}`), nil
@@ -313,7 +313,7 @@ func fakeCluster(c *Connector, deleted *bool, podGone bool, onWait func(context.
 			if !strings.HasSuffix(line, "-o name") {
 				return nil, fmt.Errorf("the runner read the Secret's values: %s", line)
 			}
-			return []byte("secret/jidoka-agent"), nil
+			return []byte("secret/tsune-agent"), nil
 		case strings.HasPrefix(line, "get deployment "):
 			return []byte(`{"status":{"availableReplicas":1}}`), nil
 		case args[0] == "create":
@@ -333,7 +333,7 @@ func fakeCluster(c *Connector, deleted *bool, podGone bool, onWait func(context.
 			return []byte(`{"status":{"phase":"Running"}}`), nil
 		case strings.Contains(line, "/exchange/result.json"):
 			return fake.sealed(runnerv1.Completion{State: runner.StateSucceeded}), nil
-		case strings.HasSuffix(line, "jidoka inside receive"):
+		case strings.HasSuffix(line, "tsune inside receive"):
 			var request podRequest
 			if err := json.NewDecoder(input).Decode(&request); err != nil {
 				return nil, err
@@ -404,7 +404,7 @@ func TestAFailedPodReportsWhyPreparationStopped(t *testing.T) {
 			return []byte(`{"status":{"phase":"Failed"}}`), nil
 		}
 		if args[0] == "logs" {
-			return []byte("jidoka: sandbox egress isolation is not enforced\n"), nil
+			return []byte("tsune: sandbox egress isolation is not enforced\n"), nil
 		}
 		return base(ctx, input, limit, args...)
 	}
@@ -453,7 +453,7 @@ func TestTheRunsTokensReachNoContainerOfThePod(t *testing.T) {
 	c.run = func(ctx context.Context, input io.Reader, limit int, args ...string) ([]byte, error) {
 		line := strings.Join(args, " ")
 		switch {
-		case strings.HasSuffix(line, "-c prepare -- jidoka inside receive"):
+		case strings.HasSuffix(line, "-c prepare -- tsune inside receive"):
 			body, _ := io.ReadAll(input)
 			if err := json.Unmarshal(body, &prepared); err != nil {
 				t.Fatal(err)
@@ -513,7 +513,7 @@ func TestTheRunsTokensReachNoContainerOfThePod(t *testing.T) {
 			t.Errorf("%s is registered as %+v", credential.name, got)
 		}
 	}
-	if len(registered) != len(want) || !strings.HasPrefix(prepared.Environment[0], "ANTHROPIC_API_KEY=jidoka-placeholder-") {
+	if len(registered) != len(want) || !strings.HasPrefix(prepared.Environment[0], "ANTHROPIC_API_KEY=tsune-placeholder-") {
 		t.Errorf("registered = %+v, environment = %q", registered, prepared.Environment)
 	}
 	if !strings.HasPrefix(prepared.Access.Proxy, "http://run:"+fake.registrations[0].Password+"@") || !strings.Contains(prepared.Access.Authority, "BEGIN CERTIFICATE") {

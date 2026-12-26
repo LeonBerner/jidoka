@@ -2,16 +2,16 @@
   "description": "A job whose push the push guard held: Home and the job page say what it found and offer Allow this push.",
   "extends": "factory",
   "responses": {
-    "GET /api/jidoka.v1.JobService/ListJobs": {
+    "GET /api/tsune.v1.JobService/ListJobs": {
       "from": "factory"
     },
-    "GET /api/jidoka.v1.JobService/GetJob": {
+    "GET /api/tsune.v1.JobService/GetJob": {
       "from": "factory"
     },
-    "GET /api/jidoka.v1.RunService/ListRunEvents": {
+    "GET /api/tsune.v1.RunService/ListRunEvents": {
       "from": "factory"
     },
-    "GET /api/jidoka.v1.JobService/ListJobs {\"states\":[\"JOB_STATE_WAITING\",\"JOB_STATE_PR_READY\",\"JOB_STATE_FAILED\"],\"sort\":\"JOB_SORT_UPDATED\",\"limit\":100}": {
+    "GET /api/tsune.v1.JobService/ListJobs {\"states\":[\"JOB_STATE_WAITING\",\"JOB_STATE_PR_READY\",\"JOB_STATE_FAILED\"],\"sort\":\"JOB_SORT_UPDATED\",\"limit\":100}": {
       "body": {
         "jobs": [
           {
@@ -38,7 +38,7 @@
         "limit": 100
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_held\"}": {
+    "GET /api/tsune.v1.JobService/GetJob {\"jobId\":\"j_held\"}": {
       "body": {
         "job": {
           "id": "j_held",
@@ -71,7 +71,7 @@
           {
             "id": "113",
             "kind": "HISTORY_KIND_MESSAGE",
-            "author": "jidoka",
+            "author": "tsune",
             "body": "Push held: changes protected path .github/workflows/ci.yml; changes protected path web/package-lock.json; changes 112 files, over the limit of 100. The change is saved as a patch: download it from the job page and apply it with git am.",
             "createdAt": "2026-06-01T10:31:08Z"
           }
@@ -106,7 +106,7 @@
                 "kind": "STEP_KIND_COMMAND",
                 "state": "STEP_STATE_FAILED",
                 "duration": "1.900s",
-                "error": "command exited with status 2: jidoka: Push held: changes protected path .github/workflows/ci.yml; changes protected path web/package-lock.json; changes 112 files, over the limit of 100"
+                "error": "command exited with status 2: tsune: Push held: changes protected path .github/workflows/ci.yml; changes protected path web/package-lock.json; changes 112 files, over the limit of 100"
               },
               {
                 "name": "merge-gate",
@@ -187,7 +187,7 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_held_1\"}": {
+    "GET /api/tsune.v1.RunService/ListRunEvents {\"runId\":\"run_held_1\"}": {
       "body": {
         "events": [
           {

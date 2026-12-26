@@ -9,25 +9,25 @@ import (
 
 	"connectrpc.com/connect"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 type (
-	jobStream   = planetest.Stream[jidokav1.WatchJobResponse]
-	boardStream = planetest.Stream[jidokav1.WatchJobsResponse]
+	jobStream   = planetest.Stream[tsunev1.WatchJobResponse]
+	boardStream = planetest.Stream[tsunev1.WatchJobsResponse]
 )
 
 func watchJob(t *testing.T, p *planetest.Plane, id string, since *int64) *jobStream {
 	t.Helper()
-	return planetest.Watch(t, p.Operator.Jobs.WatchJob, &jidokav1.WatchJobRequest{JobId: id, SinceSeq: since})
+	return planetest.Watch(t, p.Operator.Jobs.WatchJob, &tsunev1.WatchJobRequest{JobId: id, SinceSeq: since})
 }
 
 func opened(t *testing.T, stream *jobStream, at int64) {
 	t.Helper()
-	first := stream.Next(func(*jidokav1.WatchJobResponse) bool { return true })
+	first := stream.Next(func(*tsunev1.WatchJobResponse) bool { return true })
 	if first.Seq != at || first.Event != nil || first.RunId != "" {
 		t.Fatalf("first message = %v, want one that has no event and no run and starts at %d", first, at)
 	}
@@ -35,14 +35,14 @@ func opened(t *testing.T, stream *jobStream, at int64) {
 
 func lastSeq(t *testing.T, p *planetest.Plane, id string) int64 {
 	t.Helper()
-	return watchJob(t, p, id, nil).Next(func(*jidokav1.WatchJobResponse) bool { return true }).Seq
+	return watchJob(t, p, id, nil).Next(func(*tsunev1.WatchJobResponse) bool { return true }).Seq
 }
 
-func nextEvents(t *testing.T, stream *jobStream, from, to int64) *jidokav1.JobEvent {
+func nextEvents(t *testing.T, stream *jobStream, from, to int64) *tsunev1.JobEvent {
 	t.Helper()
-	var last *jidokav1.JobEvent
+	var last *tsunev1.JobEvent
 	for want := from; want <= to; want++ {
-		message := stream.Next(func(message *jidokav1.WatchJobResponse) bool { return message.Event != nil })
+		message := stream.Next(func(message *tsunev1.WatchJobResponse) bool { return message.Event != nil })
 		if message.Seq != want || message.Event.Seq != want {
 			t.Fatalf("message = %v, want the event at %d", message, want)
 		}
@@ -53,7 +53,7 @@ func nextEvents(t *testing.T, stream *jobStream, from, to int64) *jidokav1.JobEv
 
 func nextRunOf(t *testing.T, stream *jobStream) string {
 	t.Helper()
-	message := stream.Next(func(message *jidokav1.WatchJobResponse) bool { return message.RunId != "" })
+	message := stream.Next(func(message *tsunev1.WatchJobResponse) bool { return message.RunId != "" })
 	if message.Event != nil {
 		t.Fatalf("message = %v, want one that names a run and has no event", message)
 	}
@@ -63,7 +63,7 @@ func nextRunOf(t *testing.T, stream *jobStream) string {
 func flip(t *testing.T, p *planetest.Plane, id string) {
 	t.Helper()
 	change := cancel
-	if p.Job(t, id).Job.State == jidokav1.JobState_JOB_STATE_CANCELLED {
+	if p.Job(t, id).Job.State == tsunev1.JobState_JOB_STATE_CANCELLED {
 		change = rerun
 	}
 	if _, err := change(t, p, id); err != nil {
@@ -167,10 +167,10 @@ func TestWatchJobNamesARunWhenItIsQueuedClaimedAndSendsOutput(t *testing.T) {
 	if run.RunID != queued {
 		t.Fatalf("the stream named run %s when it was queued, want %s", queued, run.RunID)
 	}
-	started := stream.Next(func(message *jidokav1.WatchJobResponse) bool {
+	started := stream.Next(func(message *tsunev1.WatchJobResponse) bool {
 		return message.Event.GetType() == string(eventsv1.RunStarted)
 	})
-	claimed := stream.Next(func(*jidokav1.WatchJobResponse) bool { return true })
+	claimed := stream.Next(func(*tsunev1.WatchJobResponse) bool { return true })
 	if claimed.RunId != run.RunID || claimed.Event != nil || claimed.Seq != started.Seq {
 		t.Fatalf("after the claim = %v, want run %s at seq %d", claimed, run.RunID, started.Seq)
 	}
@@ -187,7 +187,7 @@ func TestWatchJobEndsWithNotFoundWhenTheJobIsDeleted(t *testing.T) {
 	flip(t, p, id)
 	stream := watchJob(t, p, id, nil)
 	opened(t, stream, lastSeq(t, p, id))
-	planetest.Must(t, p.Operator.Jobs.DeleteJob, &jidokav1.DeleteJobRequest{JobId: id})
+	planetest.Must(t, p.Operator.Jobs.DeleteJob, &tsunev1.DeleteJobRequest{JobId: id})
 	if _, err := stream.End(); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("the stream ended with %v, want NOT_FOUND", err)
 	}
@@ -195,8 +195,8 @@ func TestWatchJobEndsWithNotFoundWhenTheJobIsDeleted(t *testing.T) {
 
 func watchBoard(t *testing.T, p *planetest.Plane) *boardStream {
 	t.Helper()
-	stream := planetest.Watch(t, p.Operator.Jobs.WatchJobs, &jidokav1.WatchJobsRequest{})
-	if first := stream.Next(func(*jidokav1.WatchJobsResponse) bool { return true }); first.JobId != "" {
+	stream := planetest.Watch(t, p.Operator.Jobs.WatchJobs, &tsunev1.WatchJobsRequest{})
+	if first := stream.Next(func(*tsunev1.WatchJobsResponse) bool { return true }); first.JobId != "" {
 		t.Fatalf("first message = %v, want none naming a job", first)
 	}
 	return stream
@@ -204,7 +204,7 @@ func watchBoard(t *testing.T, p *planetest.Plane) *boardStream {
 
 func untilNamed(stream *boardStream, id string) (others map[string]int) {
 	others = map[string]int{}
-	stream.Next(func(message *jidokav1.WatchJobsResponse) bool {
+	stream.Next(func(message *tsunev1.WatchJobsResponse) bool {
 		others[message.JobId]++
 		return message.JobId == id
 	})
@@ -225,7 +225,7 @@ func TestWatchJobsOpensEmptyThenNamesAJobOnCreateChangeAndDelete(t *testing.T) {
 	untilNamed(stream, id)
 	flip(t, p, id)
 	settle(t, p, stream, "settled-delete")
-	planetest.Must(t, p.Operator.Jobs.DeleteJob, &jidokav1.DeleteJobRequest{JobId: id})
+	planetest.Must(t, p.Operator.Jobs.DeleteJob, &tsunev1.DeleteJobRequest{JobId: id})
 	untilNamed(stream, id)
 }
 
@@ -272,7 +272,7 @@ func TestAStreamSendsAtMostOneBatchEvery250Milliseconds(t *testing.T) {
 	started := time.Now()
 	go func() {
 		stop := func(job string) error {
-			_, err := p.Operator.Jobs.CancelJob(context.WithoutCancel(t.Context()), connect.NewRequest(&jidokav1.CancelJobRequest{JobId: job}))
+			_, err := p.Operator.Jobs.CancelJob(context.WithoutCancel(t.Context()), connect.NewRequest(&tsunev1.CancelJobRequest{JobId: job}))
 			return err
 		}
 		var err error
@@ -280,7 +280,7 @@ func TestAStreamSendsAtMostOneBatchEvery250Milliseconds(t *testing.T) {
 			if i%2 == 0 {
 				err = stop(id)
 			} else {
-				_, err = p.Operator.Jobs.RerunJob(context.WithoutCancel(t.Context()), connect.NewRequest(&jidokav1.RerunJobRequest{JobId: id}))
+				_, err = p.Operator.Jobs.RerunJob(context.WithoutCancel(t.Context()), connect.NewRequest(&tsunev1.RerunJobRequest{JobId: id}))
 			}
 		}
 		changed <- errors.Join(err, stop(last))
@@ -289,7 +289,7 @@ func TestAStreamSendsAtMostOneBatchEvery250Milliseconds(t *testing.T) {
 	var batches int
 	var first time.Time
 	for ended := false; !ended || batches == 0; {
-		named := stream.Next(func(message *jidokav1.WatchJobsResponse) bool { return message.JobId == id || message.JobId == last })
+		named := stream.Next(func(message *tsunev1.WatchJobsResponse) bool { return message.JobId == id || message.JobId == last })
 		if named.JobId == last {
 			ended = true
 			continue
@@ -313,14 +313,14 @@ func TestAStreamSendsAtMostOneBatchEvery250Milliseconds(t *testing.T) {
 func TestAStreamSendsEachMessageAtOnceWhileItStaysOpen(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	started := time.Now()
-	stream := planetest.Watch(t, p.Operator.Jobs.WatchJobs, &jidokav1.WatchJobsRequest{})
-	first := stream.Next(func(*jidokav1.WatchJobsResponse) bool { return true })
+	stream := planetest.Watch(t, p.Operator.Jobs.WatchJobs, &tsunev1.WatchJobsRequest{})
+	first := stream.Next(func(*tsunev1.WatchJobsResponse) bool { return true })
 	if elapsed := time.Since(started); first.JobId != "" || first.Heartbeat || elapsed > soon {
 		t.Fatalf("the first message = %v after %v, want an empty one at once", first, elapsed)
 	}
 	id := p.StartJob(t, planetest.NewJob("ws-at-once")).Id
 	created := time.Now()
-	named := stream.Next(func(*jidokav1.WatchJobsResponse) bool { return true })
+	named := stream.Next(func(*tsunev1.WatchJobsResponse) bool { return true })
 	if elapsed := time.Since(created); named.JobId != id || elapsed > soon {
 		t.Fatalf("the next message = %v after %v, want one that names job %s at once", named, elapsed, id)
 	}
@@ -345,13 +345,13 @@ func TestAWatchEndsOnceItsTokenIsRevoked(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	id := p.StartJob(t, planetest.NewJob("watched")).Id
 	flip(t, p, id)
-	one := planetest.Watch(t, p.HostToken(t, "job-watcher", identity.ScopeRead).Jobs.WatchJob, &jidokav1.WatchJobRequest{JobId: id})
-	all := planetest.Watch(t, p.HostToken(t, "board-watcher", identity.ScopeRead).Jobs.WatchJobs, &jidokav1.WatchJobsRequest{})
-	one.Next(func(*jidokav1.WatchJobResponse) bool { return true })
-	all.Next(func(*jidokav1.WatchJobsResponse) bool { return true })
+	one := planetest.Watch(t, p.HostToken(t, "job-watcher", identity.ScopeRead).Jobs.WatchJob, &tsunev1.WatchJobRequest{JobId: id})
+	all := planetest.Watch(t, p.HostToken(t, "board-watcher", identity.ScopeRead).Jobs.WatchJobs, &tsunev1.WatchJobsRequest{})
+	one.Next(func(*tsunev1.WatchJobResponse) bool { return true })
+	all.Next(func(*tsunev1.WatchJobsResponse) bool { return true })
 
 	for _, name := range []string{"job-watcher", "board-watcher"} {
-		planetest.Must(t, p.Operator.Tokens.RevokeToken, &jidokav1.RevokeTokenRequest{Name: name})
+		planetest.Must(t, p.Operator.Tokens.RevokeToken, &tsunev1.RevokeTokenRequest{Name: name})
 	}
 	flip(t, p, id)
 	_, oneErr := one.End()

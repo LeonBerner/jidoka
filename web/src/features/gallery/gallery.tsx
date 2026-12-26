@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { create } from "@bufbuild/protobuf";
-import { JobSchema, MergeRisk, PullRequestState } from "@/gen/jidoka/v1/jobs_pb";
-import { HarnessSchema } from "@/gen/jidoka/v1/runners_pb";
+import { JobSchema, MergeRisk, PullRequestState } from "@/gen/tsune/v1/jobs_pb";
+import { HarnessSchema } from "@/gen/tsune/v1/runners_pb";
 import { ChevronRight, CircleDashed, Columns3, GitBranch, List, Minus, Play, RefreshCw, Settings2, Trash2 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -88,7 +88,7 @@ function Buttons() {
     </Row>
     <Row label="Links">
       <p className="text-base">Read the <TextLink href="#/gallery">runner guide</TextLink> first.</p>
-      <TextLink href="https://github.com/LeonBerner/jidoka" external>Read how</TextLink>
+      <TextLink href="https://github.com/LeonBerner/tsune" external>Read how</TextLink>
     </Row>
   </Section>;
 }
@@ -193,17 +193,17 @@ function Containers() {
     </Panel>
     <Panel title="Connection">
       <DescriptionList label="Connection" layout="rows" className="px-4">
-        <Description term="Handle" hint="The login that owns the token"><Code>acme-jidoka</Code></Description>
+        <Description term="Handle" hint="The login that owns the token"><Code>acme-tsune</Code></Description>
         <Description term="Auto-merge"><StatusBadge state="done">On</StatusBadge></Description>
         <Description term="GitHub App">
-          <Problem state="stopped" href="https://github.com/LeonBerner/jidoka" fix="Check the app">Jidoka cannot reach the GitHub App: the private key was rejected.</Problem>
+          <Problem state="stopped" href="https://github.com/LeonBerner/tsune" fix="Check the app">Tsune cannot reach the GitHub App: the private key was rejected.</Problem>
         </Description>
       </DescriptionList>
     </Panel>
     <Panel title="Problems">
       <PanelSection>
-        <Problem href="https://github.com/LeonBerner/jidoka" fix="Protect the branch">main has no branch protection, so nothing requires checks before a pull request merges.</Problem>
-        <Problem state="stopped" href="https://github.com/LeonBerner/jidoka" fix="Install the GitHub App on it">Jidoka could not read this repository from GitHub.</Problem>
+        <Problem href="https://github.com/LeonBerner/tsune" fix="Protect the branch">main has no branch protection, so nothing requires checks before a pull request merges.</Problem>
+        <Problem state="stopped" href="https://github.com/LeonBerner/tsune" fix="Install the GitHub App on it">Tsune could not read this repository from GitHub.</Problem>
       </PanelSection>
     </Panel>
     <Table label="Jobs">
@@ -329,7 +329,7 @@ function States() {
     </EmptyState>
     <Banner title="No runner is online, so waiting runs cannot start">
       <p>2 runs are waiting for a runner, the oldest for 5m 0s.</p>
-      <p>Start one with <Code>jidoka runner start</Code>.</p>
+      <p>Start one with <Code>tsune runner start</Code>.</p>
     </Banner>
     <Banner title="1 run is waiting for a runner with Codex. No online runner has it." action={<Button size="sm">Open pipelines</Button>} />
     <Notice state="attention">No online runner has Codex, which this job’s agents run, so it cannot start. Install it on a runner and restart the runner.</Notice>
@@ -385,7 +385,7 @@ FAIL	github.com/acme/api/internal/queue	1.204s`}</CodeBlock>
       <p className="pb-3 text-base text-pretty">Fix the flaky retry test in the queue worker.</p>
     </Disclosure>
     <Disclosure summary="Workspace restored on build-02" defaultOpen>
-      <CodeBlock>{`Switched to a new branch 'jidoka/j_8f2c41'`}</CodeBlock>
+      <CodeBlock>{`Switched to a new branch 'tsune/j_8f2c41'`}</CodeBlock>
     </Disclosure>
   </Section>;
 }

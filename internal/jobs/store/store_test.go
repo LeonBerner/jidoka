@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/jobstest"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/jobstest"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func openStore(t *testing.T) *Store {
@@ -99,7 +99,7 @@ func reload(t *testing.T, store *Store, id string) record.Job {
 func TestCreateJobHasIDBranchAndFirstEntry(t *testing.T) {
 	store := openStore(t)
 	job := createJob(t, store, "api:1")
-	if len(job.ID) != 18 || !strings.HasPrefix(job.ID, "j_") || job.State != jobs.Working || job.Branch() != "jidoka/"+job.ID {
+	if len(job.ID) != 18 || !strings.HasPrefix(job.ID, "j_") || job.State != jobs.Working || job.Branch() != "tsune/"+job.ID {
 		t.Fatalf("job = %+v", job)
 	}
 	entries, err := store.Entries(t.Context(), job.ID)

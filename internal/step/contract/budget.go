@@ -1,6 +1,6 @@
 package contract
 
-import runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+import runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 
 // Spend is what was spent: every token, and the dollars of the agents whose
 // cost is known.

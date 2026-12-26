@@ -5,7 +5,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { StatusBadge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
-import { EvalService, type Eval } from "@/gen/jidoka/v1/evals_pb";
+import { EvalService, type Eval } from "@/gen/tsune/v1/evals_pb";
 import { timestampISO } from "@/shared/timestamp";
 import { cn, focusRing } from "@/components/class-names";
 import { relativeTime } from "@/shared/relative-time";

@@ -1,6 +1,6 @@
 # Glossary
 
-Jidoka runs coding agents on a team's own machines. Work comes in as jobs, each job runs a
+Tsune runs coding agents on a team's own machines. Work comes in as jobs, each job runs a
 pipeline of steps on a runner, and the result is usually a pull request.
 
 Use these words in code, docs, the UI and issues. Each term has one meaning. The `_Avoid_` line
@@ -9,7 +9,7 @@ under a term lists the words that it replaces.
 ## Work
 
 **Job**:
-One piece of work: one pipeline, one repository and one branch, `jidoka/<job id>`.
+One piece of work: one pipeline, one repository and one branch, `tsune/<job id>`.
 _Avoid_: ticket, task, build
 
 **Run**:
@@ -35,7 +35,7 @@ _Avoid_: channel
 **Eval**:
 A replay of past jobs with a candidate factory, to compare what each job did with what its replay
 does. Each replay is an eval job, which starts from the commit its job started from and keeps the
-candidate for every run. An eval job starts no linked job, and tells no tracker or webhook. Jidoka
+candidate for every run. An eval job starts no linked job, and tells no tracker or webhook. Tsune
 never merges an eval job's pull request, and closes it and deletes its branch once the eval job
 ends. The hash of the candidate's snapshot names the eval.
 _Avoid_: benchmark, experiment, test run
@@ -52,8 +52,8 @@ _Avoid_: attempt, repetition, sample
 
 **Held-out tests**:
 The test files that a job's merged pull request changed. An eval job's merge gate run copies them
-onto the eval job's work and runs them with `jidoka holdout`. They say whether a replay's code
-does what the job's own code did, which the merge gate does not judge. Jidoka judges an eval by
+onto the eval job's work and runs them with `tsune holdout`. They say whether a replay's code
+does what the job's own code did, which the merge gate does not judge. Tsune judges an eval by
 them when the other evals in the comparison ran them for the same jobs.
 _Avoid_: hidden tests, golden tests, oracle tests
 
@@ -123,7 +123,7 @@ A second model that an agent can consult while it works. Only the Claude Code ha
 _Avoid_: reviewer, second agent
 
 **Harness**:
-A coding agent program that Jidoka runs headless, such as Claude Code, Codex, Pi or Antigravity.
+A coding agent program that Tsune runs headless, such as Claude Code, Codex, Pi or Antigravity.
 _Avoid_: agent CLI, tool, model
 
 **Automation**:
@@ -136,11 +136,11 @@ A named value that a pipeline declares and a job supplies, available to every st
 _Avoid_: variable, parameter, argument
 
 **Live settings**:
-What `config.yaml` and the factory say now. A reload replaces them as one value. Jidoka adds what the
+What `config.yaml` and the factory say now. A reload replaces them as one value. Tsune adds what the
 web app saved when it reads them.
 
 **Factory snapshot**:
-The exact factory and run settings that Jidoka queued a run with. Jidoka keeps it so that a reload
+The exact factory and run settings that Tsune queued a run with. Tsune keeps it so that a reload
 never changes a run already queued. An eval job keeps its candidate's snapshot for every run.
 _Avoid_: pin, version
 
@@ -159,7 +159,7 @@ _Avoid_: memory, observation, learned rule, insight
 
 **Project overlay**:
 The prompts and skills in `factory/projects/<repo>/`, which apply only to that project's jobs.
-Jidoka adds its prompt after the shared prompt of the same name. Its skill takes the place of the
+Tsune adds its prompt after the shared prompt of the same name. Its skill takes the place of the
 shared skill of the same name.
 _Avoid_: project factory, override, repo config
 
@@ -175,7 +175,7 @@ principles that apply. Its review mode is for an agent that judges a change inst
 _Avoid_: dispatcher, orchestrator
 
 **Context tokens**:
-An estimate, at four bytes a token, of what Jidoka gives an agent before its task. That is its
+An estimate, at four bytes a token, of what Tsune gives an agent before its task. That is its
 system prompt, the router, and the repository's `CLAUDE.md` and `AGENTS.md`. The system prompt
 holds where the agent works, `prompts/rules.md`, the skills index and the agent file's prompt. A
 run's context tokens are its agents' added up.
@@ -198,14 +198,14 @@ _Avoid_: spec, task list
 **Transcript**:
 An agent step's log, read as what the agent did. It shows what the agent said, each tool call with
 what it acted on and why it failed, and how it ended. The job page reads it from the log, which is
-all that Jidoka keeps of an agent's stream.
+all that Tsune keeps of an agent's stream.
 _Avoid_: trace, conversation, raw stream
 
 **Screenshots ref**:
-`refs/jidoka/screenshots/<job id>`, which holds the screenshots of the screens that a job changed,
+`refs/tsune/screenshots/<job id>`, which holds the screenshots of the screens that a job changed,
 before and after the change. Its pull request can then show them side by side without carrying
 them in its diff. A later run of the job keeps the "before" that an earlier run took. It is not a
-branch, and Jidoka never deletes it, so a merged pull request's images keep working.
+branch, and Tsune never deletes it, so a merged pull request's images keep working.
 _Avoid_: screenshots branch, image branch, assets branch
 
 **Playbook**:
@@ -240,19 +240,19 @@ pipeline can require at least one level with `isolation:`.
 _Avoid_: sandbox level, trust level
 
 **Orchestrator**:
-What starts, signals and cancels jobs, and decides when to look at each. Jidoka has one, the
+What starts, signals and cancels jobs, and decides when to look at each. Tsune has one, the
 durable orchestrator, which runs each job as a workflow.
 _Avoid_: scheduler, coordinator
 
 **Control-plane role**:
-The part of the control plane that one process runs, chosen with `jidoka start --role`: `api`,
+The part of the control plane that one process runs, chosen with `tsune start --role`: `api`,
 `scheduler`, `fanout`, or `all`, the default. The `scheduler` role runs the orchestrator and the
 rest of the leader's work. The `fanout` role serves the streams that watch jobs. It is not the
 fan-out of a pipeline into linked jobs.
 _Avoid_: tier, service, mode
 
 **Building block**:
-A package in `internal/platform` that knows nothing about Jidoka, such as the one that masks secrets in
+A package in `internal/platform` that knows nothing about Tsune, such as the one that masks secrets in
 text. Another Go project could use it as it is.
 _Avoid_: utility, helper, common package
 
@@ -277,7 +277,7 @@ into each later run of that project.
 _Avoid_: snapshot, environment, cache image
 
 **Step contract**:
-What a step and Jidoka agree on. It gives the names of the variables and files of a step, and the way to
+What a step and Tsune agree on. It gives the names of the variables and files of a step, and the way to
 read a file that the step wrote. The code is in `internal/step/contract`.
 _Avoid_: step protocol, step API
 
@@ -300,7 +300,7 @@ _Avoid_: rate limit, quota
 ## Shipping
 
 **Forge**:
-A code host that Jidoka opens and merges pull requests on, such as GitHub or Forgejo.
+A code host that Tsune opens and merges pull requests on, such as GitHub or Forgejo.
 _Avoid_: git host, SCM, provider
 
 **Forge account**:
@@ -313,7 +313,7 @@ An issue tracker that starts jobs and hears back about them, such as Linear or G
 _Avoid_: issue source, ticketing system
 
 **Project**:
-A repository that Jidoka is allowed to work on.
+A repository that Tsune is allowed to work on.
 _Avoid_: repo (in UI copy), workspace
 
 **Home repository**:
@@ -356,12 +356,12 @@ or closed. It is **too strict** when the gate held what the person merged as it 
 _Avoid_: accuracy, precision, confidence
 
 **Merge gate**:
-The step that rates a pull request's risk against the merge policy, and decides whether Jidoka can
+The step that rates a pull request's risk against the merge policy, and decides whether Tsune can
 merge it without a person. It is not a gate, because no person approves it.
 _Avoid_: risk check, auto-merge check
 
 **Push guard**:
-The checks that `jidoka push` makes on a change before it leaves the workspace: protected paths,
+The checks that `tsune push` makes on a change before it leaves the workspace: protected paths,
 size, secrets and the pipeline's own scanner. It holds a push, and the merge gate and the tripwire
 hold a merge. A **held push** waits for a person to allow it.
 _Avoid_: push gate, patch policy, push check
@@ -374,16 +374,16 @@ request over.
 _Avoid_: gate run, ship run, review run
 
 **Repository check**:
-A command that a repository declares in `.jidoka/checks.yaml`, such as its linter or its unit
-tests. `jidoka check` reads them from the base branch, and runs all of them on every change before
+A command that a repository declares in `.tsune/checks.yaml`, such as its linter or its unit
+tests. `tsune check` reads them from the base branch, and runs all of them on every change before
 the push. A check that still fails after a round of fixes fails the job. A formal check is about
 one property and the code it covers, and holds the merge instead.
 _Avoid_: local CI, pre-push hook, test step
 
 **Formal check**:
-A check of one property of a repository's code, in `.jidoka/verify/<name>/SKILL.md`, that covers
+A check of one property of a repository's code, in `.tsune/verify/<name>/SKILL.md`, that covers
 every case in a stated scope. Its front matter names the code that it covers, and the commit at
-which it last described that code. `jidoka verify` reads the checks from the base branch, and runs
+which it last described that code. `tsune verify` reads the checks from the base branch, and runs
 the ones that a change touches. A check that fails or drifted holds the merge.
 _Avoid_: proof, verify skill
 
@@ -393,7 +393,7 @@ did not update the check.
 _Avoid_: stale check, out of sync
 
 **PR Steward**:
-The part of Jidoka that queues a fix run on a job's pull request. It does so when the pull request
+The part of Tsune that queues a fix run on a job's pull request. It does so when the pull request
 fails its checks, conflicts with its base branch, or gets a review that asks for changes.
 _Avoid_: retry bot, fixer
 
@@ -404,6 +404,6 @@ evidence.
 _Avoid_: diagnosis file, verdict
 
 **Rerun of a check**:
-Jidoka asks the forge to run a flaky or cancelled check again at the same head commit, with no
+Tsune asks the forge to run a flaky or cancelled check again at the same head commit, with no
 push. It is not a rerun of a job, which starts a run.
 _Avoid_: retry, retrigger

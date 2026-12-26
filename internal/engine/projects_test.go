@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func asHome(e *engine.Engine) (*forgetest.Forge, *[][]string) {
@@ -102,7 +102,7 @@ func TestAPersonWhoReadsOneProjectGetsOnlyThatOne(t *testing.T) {
 	}
 }
 
-func TestAProjectJidokaGetsNoTokenForIsLeftOutAlone(t *testing.T) {
+func TestAProjectTsuneGetsNoTokenForIsLeftOutAlone(t *testing.T) {
 	e := newEngine(t)
 	fake, _ := asHome(e)
 	fake.ReadTokenFunc = func(_ context.Context, repos []forge.RepoRef) (string, error) {

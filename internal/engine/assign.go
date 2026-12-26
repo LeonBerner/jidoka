@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"sync"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func (e *Engine) Assign(ctx context.Context, runnerName string, hello runnerv1.Hello) (*runnerv1.RunRequest, error) {
@@ -96,7 +96,7 @@ func (e *Engine) runRequest(ctx context.Context, claim record.Claim, claimed res
 		return nil, e.refuse(ctx, claim.Run.ID, candidateLost(claimed.fallback))
 	}
 	if claimed.fallback != nil {
-		fmt.Fprintf(e.Log, "jidoka: run %s uses the current factory: %v\n", claim.Run.ID, claimed.fallback)
+		fmt.Fprintf(e.Log, "tsune: run %s uses the current factory: %v\n", claim.Run.ID, claimed.fallback)
 	}
 	pipeline, ok := cfg.factory.Pipeline(claim.Job.Agent)
 	if !ok {
@@ -143,12 +143,12 @@ func (e *Engine) runRequest(ctx context.Context, claim record.Claim, claimed res
 	}
 	projects, err := e.readProjects(ctx, claim.Job, claim.Run)
 	if err != nil {
-		return nil, e.refuse(ctx, claim.Run.ID, jobs.Sentence(fmt.Sprintf("Jidoka could not look up the projects %s may read: %v", claim.Job.Repo, err)))
+		return nil, e.refuse(ctx, claim.Run.ID, jobs.Sentence(fmt.Sprintf("Tsune could not look up the projects %s may read: %v", claim.Job.Repo, err)))
 	}
 	read = append(read, projects.read...)
 	siblings, err := e.siblingsForRun(ctx, claim.Job, projects.planner, read)
 	if err != nil {
-		return nil, e.refuse(ctx, claim.Run.ID, jobs.Sentence(fmt.Sprintf("Jidoka could not read the other linked jobs of this work: %v", err)))
+		return nil, e.refuse(ctx, claim.Run.ID, jobs.Sentence(fmt.Sprintf("Tsune could not read the other linked jobs of this work: %v", err)))
 	}
 	steps := make([]runnerv1.Step, len(part.Steps))
 	for index, step := range part.Steps {
@@ -159,17 +159,17 @@ func (e *Engine) runRequest(ctx context.Context, claim record.Claim, claimed res
 	if claim.Run.ResumeFromStep != "" {
 		checkpoint, err = e.Store.RunCheckpoint(ctx, claim.Run.CheckpointRunID)
 		if err != nil {
-			message := "Jidoka could not load the saved checkpoint for this run."
+			message := "Tsune could not load the saved checkpoint for this run."
 			return nil, e.refuse(ctx, claim.Run.ID, message)
 		}
 	}
 	files, err := e.withReviewHistory(ctx, cfg.factory.FilesFor(claim.Job.Repo), claim.Job.ID)
 	if err != nil {
-		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the job's earlier reviews.")
+		return nil, e.refuse(ctx, claim.Run.ID, "Tsune could not read the job's earlier reviews.")
 	}
 	replayPR, err := e.replayPR(ctx, claim.Job, claim.Run)
 	if err != nil {
-		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the job this eval job replays.")
+		return nil, e.refuse(ctx, claim.Run.ID, "Tsune could not read the job this eval job replays.")
 	}
 	var inputs map[string]string
 	if len(claim.Job.Vars) > 0 {
@@ -192,7 +192,7 @@ func (e *Engine) runRequest(ctx context.Context, claim record.Claim, claimed res
 	}
 	autoMerge, err := e.autoMerges(ctx, claim.Job)
 	if err != nil {
-		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read whether this project auto-merges.")
+		return nil, e.refuse(ctx, claim.Run.ID, "Tsune could not read whether this project auto-merges.")
 	}
 	guard := pipeline.PushGuard.Policy()
 	// An eval job's clone ends at its base commit. A forked job only starts
@@ -241,7 +241,7 @@ func (e *Engine) runRequest(ctx context.Context, claim record.Claim, claimed res
 		Budget:         contract.Left(budget, contract.Spend(claim.Job.Spent)),
 	}
 	if err := e.withLinks(ctx, request, claim.Job, pipeline); err != nil {
-		return nil, e.refuse(ctx, claim.Run.ID, "Jidoka could not read the issue this job works on.")
+		return nil, e.refuse(ctx, claim.Run.ID, "Tsune could not read the issue this job works on.")
 	}
 	return request, nil
 }

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // Target is the control plane a runner under test is pointed at.
@@ -34,7 +34,7 @@ type Options struct {
 	// skips that case.
 	SecretVariable string
 	// TriggerSteps says the runner runs trigger steps and gives steps
-	// $JIDOKA_DIR. False skips the cases of trigger steps.
+	// $TSUNE_DIR. False skips the cases of trigger steps.
 	TriggerSteps bool
 }
 
@@ -99,11 +99,11 @@ func newRun(steps ...runnerv1.Step) runnerv1.RunRequest {
 		JobID:         "j_0123456789abcdef",
 		Pipeline:      "conformance",
 		Repository:    "owner/repo",
-		Branch:        "jidoka/j_0123456789abcdef",
+		Branch:        "tsune/j_0123456789abcdef",
 		Prompt:        "Pass the runner conformance suite.",
 		Steps:         steps,
 		TimeoutMillis: (5 * time.Minute).Milliseconds(),
-		GitName:       "Jidoka conformance",
+		GitName:       "Tsune conformance",
 		GitEmail:      "conformance@example.test",
 	}
 }

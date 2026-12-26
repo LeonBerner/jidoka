@@ -3,8 +3,8 @@ import { useTransport } from "@connectrpc/connect-query";
 import type { QueryClient } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { InsightsService } from "@/gen/jidoka/v1/insights_pb";
-import { JobService, type GetJobResponse, type WatchJobResponse, type WatchJobsResponse } from "@/gen/jidoka/v1/jobs_pb";
+import { InsightsService } from "@/gen/tsune/v1/insights_pb";
+import { JobService, type GetJobResponse, type WatchJobResponse, type WatchJobsResponse } from "@/gen/tsune/v1/jobs_pb";
 import { eventsKey } from "./use-runs-events";
 import { keyOf, useEndSession } from "./query";
 

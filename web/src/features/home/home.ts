@@ -1,10 +1,10 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import type { Automation } from "@/gen/jidoka/v1/automations_pb";
-import type { GetStatsRequestSchema, GetStatsResponse } from "@/gen/jidoka/v1/insights_pb";
-import { JobListView, JobState, PullRequestState, type GetJobResponse, type Job, type ListJobsRequestSchema } from "@/gen/jidoka/v1/jobs_pb";
-import type { AgentRef, Runner, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
-import type { SetupCheck } from "@/gen/jidoka/v1/setup_pb";
+import type { Automation } from "@/gen/tsune/v1/automations_pb";
+import type { GetStatsRequestSchema, GetStatsResponse } from "@/gen/tsune/v1/insights_pb";
+import { JobListView, JobState, PullRequestState, type GetJobResponse, type Job, type ListJobsRequestSchema } from "@/gen/tsune/v1/jobs_pb";
+import type { AgentRef, Runner, RunnerJob } from "@/gen/tsune/v1/runners_pb";
+import type { SetupCheck } from "@/gen/tsune/v1/setup_pb";
 import type { AndonState } from "@/components/ui/status";
 import { durationMillis, timestampMillis } from "@/shared/timestamp";
 import { formatMillis, formatPercent, formatSpend, formatTokens, formatUSD } from "@/shared/stats";

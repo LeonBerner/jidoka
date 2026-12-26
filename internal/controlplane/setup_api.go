@@ -13,13 +13,13 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/sources"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/sources"
 )
 
 type setupAPI struct {
@@ -31,15 +31,15 @@ type setupAPI struct {
 	now      func() time.Time
 }
 
-func (a setupAPI) GetSetup(ctx context.Context, request *connect.Request[jidokav1.GetSetupRequest]) (*connect.Response[jidokav1.GetSetupResponse], error) {
+func (a setupAPI) GetSetup(ctx context.Context, request *connect.Request[tsunev1.GetSetupRequest]) (*connect.Response[tsunev1.GetSetupResponse], error) {
 	setup, err := a.setup(ctx, request.Msg.Refresh)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return connect.NewResponse(&jidokav1.GetSetupResponse{Setup: setup}), nil
+	return connect.NewResponse(&tsunev1.GetSetupResponse{Setup: setup}), nil
 }
 
-func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidokav1.AddProjectRequest]) (*connect.Response[jidokav1.AddProjectResponse], error) {
+func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[tsunev1.AddProjectRequest]) (*connect.Response[tsunev1.AddProjectResponse], error) {
 	ref, err := forge.ParseRepo(request.Msg.Repository)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%q is not a repository name like owner/name", request.Msg.Repository))
@@ -68,12 +68,12 @@ func (a setupAPI) AddProject(ctx context.Context, request *connect.Request[jidok
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return connect.NewResponse(&jidokav1.AddProjectResponse{Setup: setup}), nil
+	return connect.NewResponse(&tsunev1.AddProjectResponse{Setup: setup}), nil
 }
 
 var errConfigProject = errors.New("this repository is listed in config.yaml; remove it there")
 
-func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[jidokav1.RemoveProjectRequest]) (*connect.Response[jidokav1.RemoveProjectResponse], error) {
+func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[tsunev1.RemoveProjectRequest]) (*connect.Response[tsunev1.RemoveProjectResponse], error) {
 	repository := request.Msg.Repository
 	projects, err := a.projects(ctx)
 	if err != nil {
@@ -99,10 +99,10 @@ func (a setupAPI) RemoveProject(ctx context.Context, request *connect.Request[ji
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return connect.NewResponse(&jidokav1.RemoveProjectResponse{Setup: setup}), nil
+	return connect.NewResponse(&tsunev1.RemoveProjectResponse{Setup: setup}), nil
 }
 
-func (a setupAPI) ListRepositories(ctx context.Context, _ *connect.Request[jidokav1.ListRepositoriesRequest]) (*connect.Response[jidokav1.ListRepositoriesResponse], error) {
+func (a setupAPI) ListRepositories(ctx context.Context, _ *connect.Request[tsunev1.ListRepositoriesRequest]) (*connect.Response[tsunev1.ListRepositoriesResponse], error) {
 	repositories, err := a.intake.Connected(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
@@ -112,7 +112,7 @@ func (a setupAPI) ListRepositories(ctx context.Context, _ *connect.Request[jidok
 		return nil, apicall.Error(err)
 	}
 	repositories = slices.DeleteFunc(repositories, func(repo string) bool { return !readable.Has(repo) })
-	return connect.NewResponse(&jidokav1.ListRepositoriesResponse{Repositories: repositories}), nil
+	return connect.NewResponse(&tsunev1.ListRepositoriesResponse{Repositories: repositories}), nil
 }
 
 func watchedGitHubIssueRepos(cfg config.Config) []string {
@@ -122,11 +122,11 @@ func watchedGitHubIssueRepos(cfg config.Config) []string {
 	return slices.Clone(cfg.GitHub.Repositories)
 }
 
-func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Request[jidokav1.GetGitHubSettingsRequest]) (*connect.Response[jidokav1.GetGitHubSettingsResponse], error) {
+func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Request[tsunev1.GetGitHubSettingsRequest]) (*connect.Response[tsunev1.GetGitHubSettingsResponse], error) {
 	refresh := request.Msg.Refresh
 	st := a.current.state.Load()
 	ghIssues := st.config.GitHubIssues
-	issues := &jidokav1.GitHubIssuesSettings{
+	issues := &tsunev1.GitHubIssuesSettings{
 		Enabled: st.githubIssues != nil,
 		Docs:    docs + "github-issues.md#set-it-up",
 	}
@@ -142,12 +142,12 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 		issues.PollInterval = durationpb.New(ghIssues.PollInterval())
 		issues.MaxJobsPerHour = int32(ghIssues.EffectiveMaxJobsPerHour())
 	}
-	response := &jidokav1.GetGitHubSettingsResponse{
+	response := &tsunev1.GetGitHubSettingsResponse{
 		Handle: st.config.GitHub.Handle,
 		Issues: issues,
 	}
 	if st.config.GitHub.App != nil || st.app != nil {
-		response.App = &jidokav1.GitHubApp{}
+		response.App = &tsunev1.GitHubApp{}
 		if st.config.GitHub.App != nil {
 			response.App.Id = st.config.GitHub.App.ID
 		}
@@ -163,10 +163,10 @@ func (a setupAPI) GetGitHubSettings(ctx context.Context, request *connect.Reques
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	response.Repositories = make([]*jidokav1.RepositoryAccess, len(projects))
+	response.Repositories = make([]*tsunev1.RepositoryAccess, len(projects))
 	var wait sync.WaitGroup
 	for index, project := range projects {
-		response.Repositories[index] = &jidokav1.RepositoryAccess{Repository: project.Repository, Problem: project.Problem}
+		response.Repositories[index] = &tsunev1.RepositoryAccess{Repository: project.Repository, Problem: project.Problem}
 		if project.Problem != "" {
 			continue
 		}
@@ -201,15 +201,15 @@ func (a setupAPI) permissionsReadable(ctx context.Context, ref forge.RepoRef) er
 	return nil
 }
 
-func (a setupAPI) repositoryAccess(ctx context.Context, repository string, autoMerge, refresh bool) *jidokav1.RepositoryAccess {
-	view := &jidokav1.RepositoryAccess{Repository: repository}
+func (a setupAPI) repositoryAccess(ctx context.Context, repository string, autoMerge, refresh bool) *tsunev1.RepositoryAccess {
+	view := &tsunev1.RepositoryAccess{Repository: repository}
 	access, err := a.lookups.repoAccess(ctx, repository, refresh)
 	if err != nil {
 		name := "its forge"
 		if ref, parseErr := forge.ParseRepo(repository); parseErr == nil {
 			name = ref.ForgeName()
 		}
-		view.Problem = "Jidoka could not read this repository from " + name + ": " + err.Error()
+		view.Problem = "Tsune could not read this repository from " + name + ": " + err.Error()
 		return view
 	}
 	view.DefaultBranch, view.Protected, view.Admin = access.DefaultBranch, access.Protected, access.Admin
@@ -222,7 +222,7 @@ func (a setupAPI) repositoryAccess(ctx context.Context, repository string, autoM
 	}
 	if ref, err := forge.ParseRepo(repository); err == nil {
 		if err := a.permissionsReadable(ctx, ref); err != nil {
-			view.Warnings = append(view.Warnings, "Jidoka "+err.Error()+".")
+			view.Warnings = append(view.Warnings, "Tsune "+err.Error()+".")
 		}
 	}
 	if access.Admin {
@@ -231,10 +231,10 @@ func (a setupAPI) repositoryAccess(ctx context.Context, repository string, autoM
 	return view
 }
 
-func (a setupAPI) GetLinearSettings(context.Context, *connect.Request[jidokav1.GetLinearSettingsRequest]) (*connect.Response[jidokav1.GetLinearSettingsResponse], error) {
+func (a setupAPI) GetLinearSettings(context.Context, *connect.Request[tsunev1.GetLinearSettingsRequest]) (*connect.Response[tsunev1.GetLinearSettingsResponse], error) {
 	st := a.current.state.Load()
 	linear := st.config.Linear
-	response := &jidokav1.GetLinearSettingsResponse{
+	response := &tsunev1.GetLinearSettingsResponse{
 		Enabled:       st.linear != nil,
 		CredentialEnv: []string{config.LinearClientIDEnv, config.LinearClientSecretEnv},
 		Renews:        true,
@@ -252,11 +252,11 @@ func (a setupAPI) GetLinearSettings(context.Context, *connect.Request[jidokav1.G
 			response.Pipeline = st.config.Server.EffectiveDefaultPipeline()
 		}
 		for project, repository := range linear.Projects {
-			response.Projects = append(response.Projects, &jidokav1.LinearProjectRoute{Project: project, Repository: repository})
+			response.Projects = append(response.Projects, &tsunev1.LinearProjectRoute{Project: project, Repository: repository})
 		}
 		sort.Slice(response.Projects, func(a, b int) bool { return response.Projects[a].Project < response.Projects[b].Project })
 		for team, repository := range linear.Teams {
-			response.Teams = append(response.Teams, &jidokav1.LinearTeamRoute{Team: team, Repository: repository})
+			response.Teams = append(response.Teams, &tsunev1.LinearTeamRoute{Team: team, Repository: repository})
 		}
 		sort.Slice(response.Teams, func(a, b int) bool { return response.Teams[a].Team < response.Teams[b].Team })
 		response.PollInterval = durationpb.New(time.Duration(linear.Poll))

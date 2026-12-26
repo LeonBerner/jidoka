@@ -6,18 +6,18 @@ import (
 	"slices"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/ship"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
-// .jidoka/verify/merge-rule/SKILL.md states the properties that these tests check.
+// .tsune/verify/merge-rule/SKILL.md states the properties that these tests check.
 
 const (
 	mergeRule     = "a merge needs auto-merge, a low-risk gate and passing checks at the head"
@@ -117,7 +117,7 @@ var (
 
 func TestMergeRuleOnlyAMergeGateRunHandsAPullRequestOver(t *testing.T) {
 	mergeStepAlone := testPipeline()
-	mergeStepAlone.Steps = append(mergeStepAlone.Steps, runnerv1.Step{Name: "merge", Run: "jidoka merge"})
+	mergeStepAlone.Steps = append(mergeStepAlone.Steps, runnerv1.Step{Name: "merge", Run: "tsune merge"})
 	pipelines := []struct {
 		name     string
 		pipeline factory.Pipeline
@@ -180,7 +180,7 @@ func TestMergeRuleNeverStewardsACommitAPersonPushed(t *testing.T) {
 		name string
 		of   func(head string) *runnerv1.Ship
 	}{
-		{"as jidoka merge does", func(head string) *runnerv1.Ship {
+		{"as tsune merge does", func(head string) *runnerv1.Ship {
 			report := approved(head)
 			if head != "sha1" {
 				report.Hold = ship.ErrHeadMoved.Error()
@@ -238,11 +238,11 @@ func TestMergeRuleNeverStewardsACommitAPersonPushed(t *testing.T) {
 
 func TestMergeRuleTheControlPlaneMergesByItsOwnRules(t *testing.T) {
 	steps := []string{
-		"jidoka merge",
-		"jidoka merge --without-review",
-		"jidoka merge --require-gate",
-		"jidoka merge --without-review --require-gate",
-		"JIDOKA_AUTO_MERGE=false jidoka merge --without-review --require-gate",
+		"tsune merge",
+		"tsune merge --without-review",
+		"tsune merge --require-gate",
+		"tsune merge --without-review --require-gate",
+		"TSUNE_AUTO_MERGE=false tsune merge --without-review --require-gate",
 	}
 	reports := []struct {
 		name   string

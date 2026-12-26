@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 )
 
 func TestGetJobShowsWhatItCouldNotSendAndLeavesOutWhatArrived(t *testing.T) {
@@ -27,7 +27,7 @@ func TestGetJobShowsWhatItCouldNotSendAndLeavesOutWhatArrived(t *testing.T) {
 	runner := p.NewRunner(t, "runner-1")
 	runner.Complete(t, runner.Next(t).RunID, broken)
 
-	var unsent []*jidokav1.Delivery
+	var unsent []*tsunev1.Delivery
 	for deadline := time.Now().Add(soon); ; time.Sleep(5 * time.Millisecond) {
 		unsent = p.Job(t, job.Id).Deliveries
 		if len(unsent) == 2 && unsent[0].Attempts > 0 && unsent[1].Attempts > 0 {

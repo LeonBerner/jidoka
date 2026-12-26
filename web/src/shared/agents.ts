@@ -1,4 +1,4 @@
-import type { AgentRef } from "@/gen/jidoka/v1/runners_pb";
+import type { AgentRef } from "@/gen/tsune/v1/runners_pb";
 import { fileKey, optionNames, readOptions, type AgentOptions } from "./agent-options";
 import { harnessLabel, type Harnesses } from "./harnesses";
 

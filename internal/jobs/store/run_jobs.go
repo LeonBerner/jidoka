@@ -3,8 +3,8 @@ package jobstore
 import (
 	"context"
 
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 // A job's active runs only grow while the caller holds the job's row, so the

@@ -7,22 +7,22 @@ import (
 	"testing"
 	"time"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/factory/live/livetest"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/orchestrator"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func (d durableDatabase) engine(t *testing.T) *engine.Engine {
@@ -48,7 +48,7 @@ func (d durableDatabase) engine(t *testing.T) *engine.Engine {
 				RunnerLost: every(1, 100*time.Millisecond),
 				RunFailed:  every(1, time.Second),
 			}),
-		}}, RunTimeout: time.Hour, Handle: "jidoka-bot"}),
+		}}, RunTimeout: time.Hour, Handle: "tsune-bot"}),
 	})
 }
 

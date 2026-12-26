@@ -7,9 +7,9 @@ import (
 	"net/url"
 	"strings"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 const webKeyPrefix = "run:ui-"

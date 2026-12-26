@@ -26,13 +26,13 @@ func TestPostgresMaxOpenConnsValidation(t *testing.T) {
 
 func TestPostgresRefusesARemoteHostWithoutVerifiedTLS(t *testing.T) {
 	for _, dsn := range []string{
-		"postgres://jidoka:secret@db.example.com/jidoka",
-		"postgres://jidoka:secret@db.example.com/jidoka?sslmode=disable",
-		"postgres://jidoka:secret@db.example.com/jidoka?sslmode=allow",
-		"postgres://jidoka:secret@db.example.com/jidoka?sslmode=prefer",
-		"postgres://jidoka:secret@db.example.com/jidoka?sslmode=require",
-		"postgres://jidoka:secret@10.0.0.5:5432/jidoka?sslmode=require",
-		"postgres://jidoka:secret@localhost,db.example.com/jidoka?sslmode=disable",
+		"postgres://tsune:secret@db.example.com/tsune",
+		"postgres://tsune:secret@db.example.com/tsune?sslmode=disable",
+		"postgres://tsune:secret@db.example.com/tsune?sslmode=allow",
+		"postgres://tsune:secret@db.example.com/tsune?sslmode=prefer",
+		"postgres://tsune:secret@db.example.com/tsune?sslmode=require",
+		"postgres://tsune:secret@10.0.0.5:5432/tsune?sslmode=require",
+		"postgres://tsune:secret@localhost,db.example.com/tsune?sslmode=disable",
 	} {
 		t.Run(dsn, func(t *testing.T) {
 			_, err := Open(dsn)
@@ -48,13 +48,13 @@ func TestPostgresRefusesARemoteHostWithoutVerifiedTLS(t *testing.T) {
 
 func TestPostgresAcceptsVerifiedTLSOrALocalConnection(t *testing.T) {
 	for _, dsn := range []string{
-		"postgres://jidoka:secret@db.example.com/jidoka?sslmode=verify-full",
-		"postgres://jidoka:secret@db.example.com/jidoka?sslmode=verify-ca",
-		"postgres://jidoka:secret@db.example.com/jidoka?sslrootcert=system",
-		"postgres://jidoka:secret@localhost/jidoka?sslmode=disable",
-		"postgres://jidoka:secret@127.0.0.1:5432/jidoka?sslmode=disable",
-		"postgres://jidoka:secret@[::1]:5432/jidoka?sslmode=prefer",
-		"postgres://jidoka:secret@/jidoka?host=/cloudsql/project:region:instance",
+		"postgres://tsune:secret@db.example.com/tsune?sslmode=verify-full",
+		"postgres://tsune:secret@db.example.com/tsune?sslmode=verify-ca",
+		"postgres://tsune:secret@db.example.com/tsune?sslrootcert=system",
+		"postgres://tsune:secret@localhost/tsune?sslmode=disable",
+		"postgres://tsune:secret@127.0.0.1:5432/tsune?sslmode=disable",
+		"postgres://tsune:secret@[::1]:5432/tsune?sslmode=prefer",
+		"postgres://tsune:secret@/tsune?host=/cloudsql/project:region:instance",
 	} {
 		t.Run(dsn, func(t *testing.T) {
 			cfg, err := pgx.ParseConfig(dsn)

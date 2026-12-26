@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/platform/mask"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/platform/mask"
 )
 
 const maxLogBytes = 4 << 20

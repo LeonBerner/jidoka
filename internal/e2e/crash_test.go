@@ -14,14 +14,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 type crashable struct {
@@ -86,7 +86,7 @@ func (c *crashable) start(t *testing.T) {
 	if c.role != "" {
 		args = append(args, "--role="+c.role)
 	}
-	c.process = exec.Command(filepath.Join(jidokaBin, "jidoka"), args...)
+	c.process = exec.Command(filepath.Join(tsuneBin, "tsune"), args...)
 	c.process.Dir = filepath.Dir(c.configPath)
 	c.process.Stdout, c.process.Stderr = c.log, c.log
 	if err := c.process.Start(); err != nil {
@@ -183,7 +183,7 @@ func TestKillingTheControlPlaneLeavesItsWaitingJobsUnchanged(t *testing.T) {
 		if got := c.waitForState(t, gated.ID, jobs.Waiting); got.Gate == nil || got.Gate.Decision != "" {
 			t.Fatalf("gate after the restart = %+v", got.Gate)
 		}
-		if _, err := c.jobClient().ApproveGate(t.Context(), withToken(connect.NewRequest(&jidokav1.ApproveGateRequest{JobId: gated.ID}), c.token)); err != nil {
+		if _, err := c.jobClient().ApproveGate(t.Context(), withToken(connect.NewRequest(&tsunev1.ApproveGateRequest{JobId: gated.ID}), c.token)); err != nil {
 			t.Fatal(err)
 		}
 		c.waitForState(t, gated.ID, jobs.Done)

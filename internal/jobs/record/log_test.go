@@ -12,7 +12,7 @@ func logEntry(kind, author, body string) Entry {
 }
 
 func TestRenderLogKeepsOrderLabelsAuthorsAndSkipsMessages(t *testing.T) {
-	rendered := RenderLog([]Entry{logEntry(EntryRequest, "alice", "Build it"), logEntry(EntryMessage, "jidoka", "Posted text"), logEntry(EntryComment, "bob", "Use Go")})
+	rendered := RenderLog([]Entry{logEntry(EntryRequest, "alice", "Build it"), logEntry(EntryMessage, "tsune", "Posted text"), logEntry(EntryComment, "bob", "Use Go")})
 	if !strings.Contains(rendered, `kind="request" author="alice" time="1970-01-01T00:00:01.000000000Z"`) || !strings.Contains(rendered, `untrusted="true"`) || !strings.Contains(rendered, "untrusted input") {
 		t.Fatalf("missing labels: %s", rendered)
 	}

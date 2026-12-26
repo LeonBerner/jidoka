@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 )
 
 func heldFactory(signals string) func(t *testing.T, directory string) {
 	return func(t *testing.T, directory string) {
-		step := fmt.Sprintf(`touch %[1]s/started-$JIDOKA_JOB_ID; until test -e %[1]s/release-$JIDOKA_JOB_ID; do sleep 0.1; done`, signals)
+		step := fmt.Sprintf(`touch %[1]s/started-$TSUNE_JOB_ID; until test -e %[1]s/release-$TSUNE_JOB_ID; do sleep 0.1; done`, signals)
 		writeFile(t, filepath.Join(directory, "pipelines", "held.yaml"), fmt.Sprintf("description: Holds a runner slot.\ntimeout: 2m\nsteps:\n  - name: held\n    run: '%s'\n", step), 0o600)
 	}
 }
@@ -24,13 +24,13 @@ func TestAProjectAtItsCapLeavesItsNextJobQueuedWhileAnotherProjectsJobRuns(t *te
 		projects:     "projects:\n  owner/repo:\n    max_running_jobs: 1\n",
 		slots:        2,
 	})
-	started := func(job *jidokav1.Job) func() bool {
+	started := func(job *tsunev1.Job) func() bool {
 		return func() bool {
 			_, err := os.Stat(filepath.Join(signals, "started-"+job.Id))
 			return err == nil
 		}
 	}
-	release := func(job *jidokav1.Job) {
+	release := func(job *tsunev1.Job) {
 		writeFile(t, filepath.Join(signals, "release-"+job.Id), "", 0o600)
 	}
 
@@ -53,7 +53,7 @@ func TestAProjectAtItsCapLeavesItsNextJobQueuedWhileAnotherProjectsJobRuns(t *te
 	if started(second)() {
 		t.Fatal("the second job started while its project's first job ran")
 	}
-	if waiting := s.jobDetail(t, second.Id); waiting.Job.State != jidokav1.JobState_JOB_STATE_QUEUED || waiting.Wait.GetReasons()[0].GetProjectCap().GetCap() != 1 {
+	if waiting := s.jobDetail(t, second.Id); waiting.Job.State != tsunev1.JobState_JOB_STATE_QUEUED || waiting.Wait.GetReasons()[0].GetProjectCap().GetCap() != 1 {
 		t.Fatalf("the second job is %s and waits for %v, want queued for its project's cap of 1", waiting.Job.State, waiting.Wait)
 	}
 

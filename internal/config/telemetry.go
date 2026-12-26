@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-const MetricsTokenEnv = "JIDOKA_METRICS_TOKEN"
+const MetricsTokenEnv = "TSUNE_METRICS_TOKEN"
 
 type Telemetry struct {
 	OTLPEndpoint  string `yaml:"otlp_endpoint"`

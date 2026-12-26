@@ -11,14 +11,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 const (
 	// forgeReadRoute serves the reads of a forge that has no token that only
-	// reads. Jidoka's own token for that forge never leaves the control plane.
+	// reads. Tsune's own token for that forge never leaves the control plane.
 	forgeReadRoute = "/forge/"
 	// maxFetchBytes is far more than git sends to say what it has and wants.
 	maxFetchBytes = 16 << 20
@@ -27,12 +27,12 @@ const (
 var forgeAnswerHeaders = []string{"Content-Encoding", "Content-Length", "Content-Range", "Content-Type", "ETag", "Last-Modified", "X-Total-Count"}
 
 func (s *Server) readForge(w http.ResponseWriter, r *http.Request) {
-	// What a repository holds must not run as a page of Jidoka.
+	// What a repository holds must not run as a page of Tsune.
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 	caller, status, err := s.forgeReader(r)
 	if err != nil {
 		if status == http.StatusUnauthorized {
-			w.Header().Set("WWW-Authenticate", `Basic realm="Jidoka"`)
+			w.Header().Set("WWW-Authenticate", `Basic realm="Tsune"`)
 		}
 		if status >= http.StatusInternalServerError {
 			err = s.internal(forgeReadRoute, err)
@@ -67,7 +67,7 @@ func (s *Server) readForge(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	case errors.Is(err, forge.ErrNoReadThrough):
-		http.Error(w, fmt.Sprintf("get a token for %s with jidoka forge token --repo %s", repo, repo), http.StatusNotFound)
+		http.Error(w, fmt.Sprintf("get a token for %s with tsune forge token --repo %s", repo, repo), http.StatusNotFound)
 		return
 	case err != nil:
 		http.Error(w, fmt.Sprintf("%s: %v", repo.ForgeName(), err), http.StatusBadGateway)

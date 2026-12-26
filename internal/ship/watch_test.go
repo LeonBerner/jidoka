@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 type fakeGitHub struct {
@@ -248,7 +248,7 @@ func TestLookAdoptsOnlyTheMergeABranchUpdateMade(t *testing.T) {
 	} {
 		github := updatedTo("sha3", parents)
 		got := look(t, github, updated(t, github), start.Add(time.Minute))
-		if got.Outcome != LeftOpen || got.Message != "Left open: the branch has commits pushed after Jidoka updated it. https://github.com/o/r/pull/7" || len(github.merged) != 0 {
+		if got.Outcome != LeftOpen || got.Message != "Left open: the branch has commits pushed after Tsune updated it. https://github.com/o/r/pull/7" || len(github.merged) != 0 {
 			t.Fatalf("%s: look = %+v, merged %v", name, got, github.merged)
 		}
 	}
@@ -404,7 +404,7 @@ func TestLookAdoptsABranchUpdateOnlyWhenThePullRequestsDiffIsUnchanged(t *testin
 				}
 				return
 			}
-			if got.Outcome != LeftOpen || got.Steward != nil || got.Message != "Left open: the pull request's diff changed after Jidoka updated the branch. https://github.com/o/r/pull/7" || len(github.merged) != 0 {
+			if got.Outcome != LeftOpen || got.Steward != nil || got.Message != "Left open: the pull request's diff changed after Tsune updated the branch. https://github.com/o/r/pull/7" || len(github.merged) != 0 {
 				t.Fatalf("look = %+v, merged %v", got, github.merged)
 			}
 		})
@@ -670,7 +670,7 @@ func TestLookAfterAMergeWithNoAnswerReturnsMerged(t *testing.T) {
 		view  forge.PullRequest
 		want  Look
 	}{
-		{"merged at the head Jidoka sent", first.Watch, merged("sha1"), Look{Outcome: Merged, MergeSHA: "merge1", Message: "Merged: https://github.com/o/r/pull/7", Log: "merged"}},
+		{"merged at the head Tsune sent", first.Watch, merged("sha1"), Look{Outcome: Merged, MergeSHA: "merge1", Message: "Merged: https://github.com/o/r/pull/7", Log: "merged"}},
 		{"merged at another head", first.Watch, merged("sha2"), Look{Outcome: Settled}},
 		{"merged with no merge sent", Watch{Since: start, Head: "sha1"}, merged("sha1"), Look{Outcome: Settled}},
 	} {

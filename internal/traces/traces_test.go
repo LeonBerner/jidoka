@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 var (
@@ -171,7 +171,7 @@ func TestAgentAttributesFollowTheGenAIConventions(t *testing.T) {
 	want := map[string]any{
 		"gen_ai.operation.name": "invoke_agent", "gen_ai.agent.name": "coder", "gen_ai.provider.name": "anthropic",
 		"gen_ai.request.model": "sonnet", "gen_ai.usage.input_tokens": int64(1200), "gen_ai.usage.output_tokens": int64(300),
-		"jidoka.agent.harness": "claude", "jidoka.agent.effort": "high", "jidoka.agent.advisor": "opus", "jidoka.agent.tools_dropped": int64(3),
+		"tsune.agent.harness": "claude", "tsune.agent.effort": "high", "tsune.agent.advisor": "opus", "tsune.agent.tools_dropped": int64(3),
 	}
 	if got := attrs(agent); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("agent attributes = %v, want %v", got, want)
@@ -238,7 +238,7 @@ func TestTheJobSpanIsTheRoot(t *testing.T) {
 	if job.Status != (Status{Code: Error, Description: "failed"}) {
 		t.Errorf("a failed job has status %+v", job.Status)
 	}
-	want := "map[jidoka.job.id:j_1 jidoka.job.origin:web jidoka.job.pipeline:fix jidoka.job.repo:acme/api jidoka.job.state:failed]"
+	want := "map[tsune.job.id:j_1 tsune.job.origin:web tsune.job.pipeline:fix tsune.job.repo:acme/api tsune.job.state:failed]"
 	if got := fmt.Sprint(attrs(job)); got != want {
 		t.Errorf("job attributes = %s, want %s", got, want)
 	}
@@ -290,7 +290,7 @@ func TestAtMostMaxToolCallsGetASpan(t *testing.T) {
 	}
 	for _, span := range spans {
 		if span.Name == "invoke_agent a" {
-			if got := attrs(span)["jidoka.agent.tools_dropped"]; got != int64(5) {
+			if got := attrs(span)["tsune.agent.tools_dropped"]; got != int64(5) {
 				t.Errorf("tools_dropped = %v, want the 5 calls past the cap", got)
 			}
 		}
@@ -298,7 +298,7 @@ func TestAtMostMaxToolCallsGetASpan(t *testing.T) {
 	facts.Stages[0].Agents[0].ToolsDropped = 3
 	for _, span := range RunSpans(trace, facts) {
 		if span.Name == "invoke_agent a" {
-			if got := attrs(span)["jidoka.agent.tools_dropped"]; got != int64(8) {
+			if got := attrs(span)["tsune.agent.tools_dropped"]; got != int64(8) {
 				t.Errorf("tools_dropped = %v, want the runner's 3 and the 5 past the cap", got)
 			}
 		}

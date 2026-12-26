@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 func proxiesOf(cidrs ...string) config.Proxies {
@@ -25,7 +25,7 @@ func proxiesOf(cidrs ...string) config.Proxies {
 }
 
 func signInFrom(handler http.Handler, remote string, forwardedFor ...string) int {
-	r := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/SignIn", strings.NewReader(`{"token":"wrong"}`))
+	r := httptest.NewRequest(http.MethodPost, "/api/tsune.v1.IdentityService/SignIn", strings.NewReader(`{"token":"wrong"}`))
 	r.Host = "127.0.0.1"
 	r.RemoteAddr = remote
 	r.Header.Set("Content-Type", "application/json")
@@ -136,7 +136,7 @@ func TestTheLogNamesEachSenderWhoseHeaderItIgnored(t *testing.T) {
 
 	var named []string
 	for _, line := range strings.Split(strings.TrimSpace(log.String()), "\n") {
-		if sender, ok := strings.CutPrefix(line, "jidoka: ignored X-Forwarded-For from "); ok {
+		if sender, ok := strings.CutPrefix(line, "tsune: ignored X-Forwarded-For from "); ok {
 			named = append(named, strings.SplitN(sender, ",", 2)[0])
 		}
 	}
@@ -159,7 +159,7 @@ func interfaceAddrs(cidrs ...string) []net.Addr {
 }
 
 func TestStartWarnsAboutATrustedAddressThisMachineCanConnectFrom(t *testing.T) {
-	// Jidoka's container on the docs' network.
+	// Tsune's container on the docs' network.
 	container := interfaceAddrs("127.0.0.1/8", "::1/128", "172.30.0.2/24", "fe80::42:acff:fe1e:2/64")
 	for _, tc := range []struct {
 		name    string

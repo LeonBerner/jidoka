@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/factory/live/livetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func TestACrashAfterPostingPostsTheMessageTwiceNeverThrice(t *testing.T) {
@@ -57,7 +57,7 @@ func TestACrashAfterPostingPostsTheMessageTwiceNeverThrice(t *testing.T) {
 
 func TestTwoWorkersPostAMessageOnce(t *testing.T) {
 	first := newEngine(t)
-	second := enginetest.New(t, engine.Options{Store: first.Store, Snapshots: first.Snapshots, Live: livetest.New(live.Settings{Factory: factoryOf(first), Forges: first.Live.Settings().Forges, RunTimeout: time.Hour, Handle: "jidoka-bot"})})
+	second := enginetest.New(t, engine.Options{Store: first.Store, Snapshots: first.Snapshots, Live: livetest.New(live.Settings{Factory: factoryOf(first), Forges: first.Live.Settings().Forges, RunTimeout: time.Hour, Handle: "tsune-bot"})})
 	job := newIssueJob(t, first)
 	var mu sync.Mutex
 	posts := 0

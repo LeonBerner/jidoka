@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { Trash2 } from "lucide-react";
-import type { Runner } from "@/gen/jidoka/v1/runners_pb";
+import type { Runner } from "@/gen/tsune/v1/runners_pb";
 import { Button } from "@/components/ui/button";
 import { ConfirmInline } from "@/components/ui/confirm-inline";
 import { timestampISO } from "@/shared/timestamp";

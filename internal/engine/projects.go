@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 type runProjects struct {
@@ -31,7 +31,7 @@ func (e *Engine) projectsForRun(ctx context.Context, job record.Job, run record.
 	}
 	may, err := e.Access.ReadFor(ctx, job.ActsFor, projects)
 	if err != nil {
-		fmt.Fprintf(e.Log, "jidoka: run %s reads none of the projects of %s: %v\n", run.ID, job.Repo, err)
+		fmt.Fprintf(e.Log, "tsune: run %s reads none of the projects of %s: %v\n", run.ID, job.Repo, err)
 		may = nil
 	}
 	found := e.readTokens(ctx, run.ID, may)
@@ -53,7 +53,7 @@ func (e *Engine) readableProjects(ctx context.Context, job record.Job) ([]string
 	}
 	planner, err := e.planner(ctx, job)
 	if errors.Is(err, errLinkedTooDeep) {
-		fmt.Fprintf(e.Log, "jidoka: job %s reads no sibling: %v\n", job.ID, err)
+		fmt.Fprintf(e.Log, "tsune: job %s reads no sibling: %v\n", job.ID, err)
 		return own, nil, nil
 	}
 	if err != nil {
@@ -130,7 +130,7 @@ func (e *Engine) readTokens(ctx context.Context, runID string, repos []string) m
 	for _, repo := range repos {
 		host, ref, err := forges.Resolve(repo)
 		if err != nil {
-			fmt.Fprintf(e.Log, "jidoka: run %s cannot read %s: %v\n", runID, repo, err)
+			fmt.Fprintf(e.Log, "tsune: run %s cannot read %s: %v\n", runID, repo, err)
 			continue
 		}
 		key := ref.Host + "/" + strings.ToLower(ref.Owner)
@@ -159,7 +159,7 @@ func (e *Engine) readTokens(ctx context.Context, runID string, repos []string) m
 				token, err = group.host.ReadToken(ctx, []forge.RepoRef{ref})
 			}
 			if err != nil {
-				fmt.Fprintf(e.Log, "jidoka: run %s cannot read %s: %v\n", runID, ref, err)
+				fmt.Fprintf(e.Log, "tsune: run %s cannot read %s: %v\n", runID, ref, err)
 				continue
 			}
 			keep(index, token)
@@ -171,7 +171,7 @@ func (e *Engine) readTokens(ctx context.Context, runID string, repos []string) m
 func (e *Engine) freshProjectTokens(ctx context.Context, job record.Job, run record.Run) map[string]string {
 	reach, err := e.projectsForRun(ctx, job, run)
 	if err != nil {
-		fmt.Fprintf(e.Log, "jidoka: run %s gets no new tokens for the projects of %s: %v\n", run.ID, job.Repo, err)
+		fmt.Fprintf(e.Log, "tsune: run %s gets no new tokens for the projects of %s: %v\n", run.ID, job.Repo, err)
 		return nil
 	}
 	fresh := map[string]string{}

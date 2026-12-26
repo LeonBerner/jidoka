@@ -1,4 +1,4 @@
-import type { Runner } from "@/gen/jidoka/v1/runners_pb";
+import type { Runner } from "@/gen/tsune/v1/runners_pb";
 
 export type RunnerState = "busy" | "online" | "offline";
 

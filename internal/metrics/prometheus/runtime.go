@@ -11,7 +11,7 @@ import (
 var started = time.Now()
 
 // Dashboards for any Go program read the go_ and process_ names of the
-// Prometheus Go client. They are the one exception to the jidoka_ prefix.
+// Prometheus Go client. They are the one exception to the tsune_ prefix.
 func (r *Registry) CollectRuntime() {
 	r.add("go_", goRuntime{})
 	r.add("process_", process{})

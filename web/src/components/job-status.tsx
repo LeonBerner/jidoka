@@ -1,6 +1,6 @@
 import { StatusBadge } from "@/components/ui/badge";
 import type { AndonState } from "@/components/ui/status";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
+import type { Job } from "@/gen/tsune/v1/jobs_pb";
 import { stateLabels, type JobStateName } from "@/shared/jobs";
 
 const andonOf: Record<JobStateName, AndonState> = {

@@ -64,7 +64,7 @@ of a change across the [projects of a home repository](home-repository.md): one 
 repository that the change touches. Each job has its own branch, pull request, checks and merge
 gate.
 
-1. Add a step, such as a planning agent, that writes the jobs to a file in `$JIDOKA_DIR`.
+1. Add a step, such as a planning agent, that writes the jobs to a file in `$TSUNE_DIR`.
    The file is a JSON array with one entry for each job. See
    [Linked job entries](#linked-job-entries).
 
@@ -81,7 +81,7 @@ gate.
    ```yaml
    - name: start-work
      trigger:
-       from: jobs.json        # a file in $JIDOKA_DIR
+       from: jobs.json        # a file in $TSUNE_DIR
        pipelines: [default]   # what an entry may ask for; the first is the default
        max: 10                # more entries than this fail the step; 10 when unset
    ```
@@ -109,14 +109,14 @@ nothing to change writes `[]`. The trigger step then starts nothing and passes.
 ## Take an issue to production
 
 This example takes an issue to a pull request, merges it, and deploys the merged commit in stages
-on deploy runners. `jidoka init` does not install these pipelines.
+on deploy runners. `tsune init` does not install these pipelines.
 
 1. Copy [`examples/pipelines/agents/plan.md`](../examples/pipelines/agents/plan.md) to
    `factory/agents/plan.md`.
 2. Add your deploy scripts, `deploy.sh` and `smoke-test.sh`, to `factory/scripts/`.
 3. Add the two pipelines below to `factory/pipelines/`.
 4. Give the runners that hold the deploy credentials the label `deploy`.
-5. Run `jidoka factory check`, then `jidoka reload`.
+5. Run `tsune factory check`, then `tsune reload`.
 
 ### `factory/pipelines/feature.yaml`
 
@@ -129,7 +129,7 @@ on_merge:
 steps:
   - name: plan
     before: implement
-    agent: plan            # factory/agents/plan.md writes $JIDOKA_DIR/plan.md
+    agent: plan            # factory/agents/plan.md writes $TSUNE_DIR/plan.md
 ```
 
 ### `factory/pipelines/deploy.yaml`
@@ -146,11 +146,11 @@ steps:
   - name: checkout
     run: |
       checkout.sh
-      git checkout --detach "${JIDOKA_MERGE_SHA:-origin/HEAD}"
+      git checkout --detach "${TSUNE_MERGE_SHA:-origin/HEAD}"
   - name: deploy-staging
-    run: deploy.sh "$JIDOKA_INPUT_ENVIRONMENT"
+    run: deploy.sh "$TSUNE_INPUT_ENVIRONMENT"
   - name: smoke-staging
-    run: smoke-test.sh "$JIDOKA_INPUT_ENVIRONMENT" > "$JIDOKA_DIR/smoke.md"
+    run: smoke-test.sh "$TSUNE_INPUT_ENVIRONMENT" > "$TSUNE_DIR/smoke.md"
   - name: approve-production
     gate:
       message: Promote to production?
@@ -166,15 +166,15 @@ A job goes through the two pipelines like this:
 
 - **Plan and build.** A `feature` job can start from [GitHub Issues](github-issues.md),
   [Linear](linear.md), the web app or the Run API. It checks out the repository, and `plan`
-  writes `$JIDOKA_DIR/plan.md`. `implement` then builds one commit for each piece of the plan.
+  writes `$TSUNE_DIR/plan.md`. `implement` then builds one commit for each piece of the plan.
 - **Pull request.** `publish`, `merge-gate` and `merge` open the pull request, or merge it
   automatically. The pull request lists the pieces, so a person can review it one commit at a
   time. [Plan and build](recipes.md#plan-and-build) describes this recipe.
 - **Deploy.** When the pull request merges, `on_merge` starts a linked `deploy` job, with
-  `JIDOKA_PARENT_JOB_ID` and `JIDOKA_MERGE_SHA` set. Only a runner with the `deploy` label claims
+  `TSUNE_PARENT_JOB_ID` and `TSUNE_MERGE_SHA` set. Only a runner with the `deploy` label claims
   it.
 - **Promote.** `deploy` checks out the exact merged commit, then deploys and smoke-tests
-  `staging`. It writes `$JIDOKA_DIR/smoke.md` and pauses at `approve-production`. An approval
+  `staging`. It writes `$TSUNE_DIR/smoke.md` and pauses at `approve-production`. An approval
   deploys that exact commit to `production` and runs the production smoke tests.
 
 ## Trigger fields
@@ -183,7 +183,7 @@ A job goes through the two pipelines like this:
 | --- | --- |
 | `pipeline` | The pipeline of the linked job. The short form `trigger: <pipeline>` sets only this |
 | `vars` | Values for the inputs of that pipeline. They cannot set `repo` or an input that the pipeline does not declare |
-| `from` | A file name in `$JIDOKA_DIR`, not a path. Each entry of the file starts one linked job |
+| `from` | A file name in `$TSUNE_DIR`, not a path. Each entry of the file starts one linked job |
 | `pipelines` | With `from`: the pipelines that an entry can ask for. The first is the default |
 | `max` | With `from`: the most entries the file can have. The default is 10 |
 
@@ -223,15 +223,15 @@ Each linked job gets:
   `server.public_url` is set
 - each `vars` value of the parent whose name the child pipeline declares in `inputs:`, with the
   `vars:` of the trigger over them
-- `JIDOKA_PARENT_JOB_ID` in each step, and `JIDOKA_MERGE_SHA` for an `on_merge` trigger.
-  `JIDOKA_MERGE_SHA` is the merge commit on the base branch, after a merge commit, a squash merge
+- `TSUNE_PARENT_JOB_ID` in each step, and `TSUNE_MERGE_SHA` for an `on_merge` trigger.
+  `TSUNE_MERGE_SHA` is the merge commit on the base branch, after a merge commit, a squash merge
   or a rebase merge.
 
 The jobs of a `trigger` step start when the run finishes or pauses at a gate, not in the middle of
 the run. The step needs no network, so it works the same on local, Docker and Kubernetes runners.
 
 `on_merge` fires once, when the pull request of the parent job becomes merged. It does not matter
-whether Jidoka or a person merges it. It does not fire in these cases:
+whether Tsune or a person merges it. It does not fire in these cases:
 
 - the pull request stays open
 - the pull request closes without a merge
@@ -260,7 +260,7 @@ The factory checks the triggers when it loads and reloads, after it applies `ext
 
 ### Linked jobs from a file
 
-A step wrote the file, so Jidoka trusts nothing in it. It checks the file twice.
+A step wrote the file, so Tsune trusts nothing in it. It checks the file twice.
 
 The runner checks the file first. The step fails if the file is missing, is not such an array, has
 another field, or has more than `max` entries. The output of the step lists each job that it asks for.
@@ -275,8 +275,8 @@ The control plane then checks each entry:
 
 If any entry fails, none of the linked jobs of the run start. The job fails at the trigger step with
 the reason and does not retry, because half a change across repositories is worse than none. As each
-linked job starts, Jidoka asks whether the person that the job acts for can write to its repository
-([Access](access.md#who-has-jidoka-write)).
+linked job starts, Tsune asks whether the person that the job acts for can write to its repository
+([Access](access.md#who-has-tsune-write)).
 
 Each linked job gets the repository, prompt, title and pipeline of its entry. It also gets the `vars`
 of the parent that the pipeline declares, with the `vars` of the entry over them. Each job starts
@@ -297,15 +297,15 @@ An entry under `on_merge` or `on_pr` forms a tree. The job of each entry starts 
 as its own linked jobs.
 
 - An entry under `on_merge` works as the [`on_merge:`](#triggers-and-on_merge) of a pipeline does,
-  on the same event and with the same `JIDOKA_MERGE_SHA`. A job can have both.
+  on the same event and with the same `TSUNE_MERGE_SHA`. A job can have both.
 - An entry under `on_pr` starts when a run of the job succeeds with its pull request open. The two
   pull requests then move forward side by side, and the one under `on_pr`
   [merges second](#the-merge-waits-for-the-job-above-it).
 - The control plane checks every entry, at every depth, when the trigger step reports them. `max`
   counts them all.
 - A job under another can start days later. When it starts, its repository must still be the
-  repository of the plan or one of its projects, and its pipeline must still exist. If not, Jidoka
-  logs it and leaves it out, and the entries beside it start. Jidoka also asks again whether the
+  repository of the plan or one of its projects, and its pipeline must still exist. If not, Tsune
+  logs it and leaves it out, and the entries beside it start. Tsune also asks again whether the
   person the job acts for can write to its repository.
 
 The entries under `on_merge` do not start if the job fails before its pull request opens. They also
@@ -333,7 +333,7 @@ it, does not wait either.
 
 ### Work across repositories as one piece of work
 
-A change across four repositories is five jobs and four pull requests. Jidoka shows them as one piece
+A change across four repositories is five jobs and four pull requests. Tsune shows them as one piece
 of work.
 
 - **The page of the plan** lists each linked job under the job that started it. It shows the
@@ -344,14 +344,14 @@ of work.
 - **The issue stays open until the work is done.** When the plan works on an issue, each pull request
   of the work says `Part of acme/home#12` in place of `Closes`.
 - **Private issues stay private.** A pull request in a public project never names the issue of a
-  home repository that is not public. It leaves the line out when Jidoka cannot tell whether a
+  home repository that is not public. It leaves the line out when Tsune cannot tell whether a
   repository is public.
 - **The last merge** of the work posts one comment on the issue that lists every pull request of the
   work. A public issue counts the pull requests in repositories that are not public, and names none of
   them.
 
 The work is done when no linked job is still to start. Every job of the work must end with its pull
-request merged, or with nothing to change. Jidoka leaves the issue for a person to close, because a
+request merged, or with nothing to change. Tsune leaves the issue for a person to close, because a
 person knows whether something is missing. An issue on a tracker that is not a forge, such as Linear,
 gets `Part of` lines but no comment.
 

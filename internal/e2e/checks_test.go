@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func checkedClaude(fix string) func(output string) string {
@@ -14,13 +14,13 @@ func checkedClaude(fix string) func(output string) string {
 		return "#!/bin/sh\n" + `case "$*" in
 *"Your step is to fix the repository's failed checks"*)
   cat > /dev/null
-  cp "$JIDOKA_DIR/checks.json" ` + output + `/checks.json
+  cp "$TSUNE_DIR/checks.json" ` + output + `/checks.json
   echo fixed >> ` + output + `/fixes
   ` + fix + `
   exit 0;;
 esac
 ` + fakeLaterSteps(output) + `cat > /dev/null
-echo '- Changed the state, because the request asked.' > "$JIDOKA_DIR/assumptions.md"
+echo '- Changed the state, because the request asked.' > "$TSUNE_DIR/assumptions.md"
 echo unsafe > state.txt
 git commit --quiet --all -m 'change the state'
 `
@@ -32,7 +32,7 @@ func seedRepositoryChecks(t *testing.T, remote, declared string) {
 	seed := t.TempDir()
 	git(t, seed, "clone", "--quiet", remote, ".")
 	writeFile(t, filepath.Join(seed, "state.txt"), "safe\n", 0o644)
-	writeFile(t, filepath.Join(seed, ".jidoka", "checks.yaml"), declared, 0o644)
+	writeFile(t, filepath.Join(seed, ".tsune", "checks.yaml"), declared, 0o644)
 	git(t, seed, "add", ".")
 	git(t, seed, "commit", "--quiet", "-m", "Check the state")
 	git(t, seed, "push", "--quiet", "origin", "main")
@@ -48,7 +48,7 @@ func TestRepositoryChecksRunBeforeThePush(t *testing.T) {
 		{"a fix that works", declared, "echo safe > state.txt; git commit --quiet --all -m 'fix the state'", "", 1},
 		{"a fix that does not work", declared, "git commit --quiet --allow-empty -m 'try'", "1 of 1 repository checks failed: state", 1},
 		{"a fix that is not committed", declared, "echo safe > state.txt", "files still have uncommitted changes after fix-checks", 1},
-		{"a file that does not parse", "checks: [", "true", ".jidoka/checks.yaml on origin/HEAD", 0},
+		{"a file that does not parse", "checks: [", "true", ".tsune/checks.yaml on origin/HEAD", 0},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			s := startWith(t, options{claude: checkedClaude(test.fix)})
@@ -73,7 +73,7 @@ func TestRepositoryChecksRunBeforeThePush(t *testing.T) {
 			if last := entries[len(entries)-1].Body; !strings.Contains(last, test.failure) {
 				t.Fatalf("result = %q, want it to hold %q", last, test.failure)
 			}
-			if pushed := git(t, s.remote, "branch", "--list", "jidoka/*") != ""; test.failure != "" && pushed {
+			if pushed := git(t, s.remote, "branch", "--list", "tsune/*") != ""; test.failure != "" && pushed {
 				t.Fatal("the branch was pushed")
 			}
 			fixes, _ := os.ReadFile(filepath.Join(s.output, "fixes"))

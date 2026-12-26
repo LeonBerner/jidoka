@@ -12,13 +12,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	trackerport "github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/forge"
+	trackerport "github.com/LeonBerner/tsune/internal/tracker"
 )
 
 const (
-	trigger    = "jidoka"
-	inProgress = "jidoka: working"
+	trigger    = "tsune"
+	inProgress = "tsune: working"
 	repo       = "code.test/owner/app"
 )
 
@@ -46,7 +46,7 @@ type memHost struct {
 }
 
 func newMemHost() *memHost {
-	return &memHost{issues: map[string]*memIssue{}, assignable: []string{"jidoka", "alice"}}
+	return &memHost{issues: map[string]*memIssue{}, assignable: []string{"tsune", "alice"}}
 }
 
 func (h *memHost) key(repo forge.RepoRef, number int) string { return issueRef(repo, number) }
@@ -226,7 +226,7 @@ func newTracker(t *testing.T, host *memHost, change func(*Options)) (*Tracker, *
 	t.Helper()
 	log := &bytes.Buffer{}
 	options := Options{Name: "code", Server: "code.test", Connect: "Connect it.", Repositories: []string{repo, "code.test/owner/lib"},
-		Label: trigger, InProgressLabel: inProgress, Assignee: "jidoka", Log: log}
+		Label: trigger, InProgressLabel: inProgress, Assignee: "tsune", Log: log}
 	if change != nil {
 		change(&options)
 	}
@@ -256,7 +256,7 @@ func labelNames(issue *memIssue) []string {
 func TestAssignmentsSayWhoLastPutEachLabelOn(t *testing.T) {
 	host := newMemHost()
 	given := host.add(repo, 1, "Fix the toasts", at(5))
-	host.label(given, "alice", "Jidoka", true, at(1))
+	host.label(given, "alice", "Tsune", true, at(1))
 	host.label(given, "bob", "pipeline:fast", true, at(2))
 	host.label(given, "eve", "bug", true, at(3))
 	relabelled := host.add(repo, 2, "Relabelled", at(6))
@@ -310,7 +310,7 @@ func TestAssignmentsSayWhoLastPutEachLabelOn(t *testing.T) {
 	wantFirst := trackerport.Assignment{
 		Key: "code:code.test/owner/app#1", Issue: "code.test/owner/app#1", Identifier: "code.test/owner/app#1",
 		Title: "Fix the toasts", Body: "About Fix the toasts", URL: "https://code.test/owner/app/issues/1", Repo: repo,
-		Labels: []trackerport.Label{{Name: "Jidoka", By: trackerport.User{ID: "alice"}}, {Name: "pipeline:fast", By: trackerport.User{ID: "bob"}}, {Name: "bug", By: trackerport.User{ID: "eve"}}},
+		Labels: []trackerport.Label{{Name: "Tsune", By: trackerport.User{ID: "alice"}}, {Name: "pipeline:fast", By: trackerport.User{ID: "bob"}}, {Name: "bug", By: trackerport.User{ID: "eve"}}},
 		Actor:  trackerport.User{ID: "alice"}, Author: trackerport.User{ID: "opener"}, Text: trackerport.TextSame, GivenAt: at(1), UpdatedAt: at(5),
 	}
 	if fmt.Sprint(first) != fmt.Sprint(wantFirst) {
@@ -329,10 +329,10 @@ func TestStartTakesTheIssue(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !issue.Open || !slices.Equal(labelNames(issue), []string{trigger, inProgress}) || !slices.Equal(issue.Assignees, []string{"alice", "jidoka"}) || issue.Status != InProgress {
+	if !issue.Open || !slices.Equal(labelNames(issue), []string{trigger, inProgress}) || !slices.Equal(issue.Assignees, []string{"alice", "tsune"}) || issue.Status != InProgress {
 		t.Fatalf("issue = %+v", issue.Issue)
 	}
-	if got := strings.Count(strings.Join(host.calls, "\n"), "assign jidoka"); got != 1 {
+	if got := strings.Count(strings.Join(host.calls, "\n"), "assign tsune"); got != 1 {
 		t.Fatalf("assigned %d times: %q", got, host.calls)
 	}
 	bodies := comments(issue)
@@ -356,7 +356,7 @@ func TestStartLogsOnceWhatTheHostDoesNotTake(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, want := range []string{"cannot assign jidoka", "did not set the status"} {
+	for _, want := range []string{"cannot assign tsune", "did not set the status"} {
 		if got := strings.Count(log.String(), want); got != 1 {
 			t.Fatalf("logged %q %d times:\n%s", want, got, log)
 		}
@@ -392,10 +392,10 @@ func TestMilestonesMoveTheIssue(t *testing.T) {
 	if err := tracker.Start(ctx, reference, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := tracker.Review(ctx, reference, "Jidoka opened a pull request.", ""); err != nil {
+	if err := tracker.Review(ctx, reference, "Tsune opened a pull request.", ""); err != nil {
 		t.Fatal(err)
 	}
-	check("review", InReview, []string{trigger, inProgress}, true, "Jidoka opened a pull request.")
+	check("review", InReview, []string{trigger, inProgress}, true, "Tsune opened a pull request.")
 	if err := tracker.Return(ctx, reference, "Nothing to change.", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -406,7 +406,7 @@ func TestMilestonesMoveTheIssue(t *testing.T) {
 	if err := tracker.Fail(ctx, reference, "Tests failed in pkg/foo", ""); err != nil {
 		t.Fatal(err)
 	}
-	check("fail", Todo, []string{trigger}, true, "Jidoka's job failed: Tests failed in pkg/foo")
+	check("fail", Todo, []string{trigger}, true, "Tsune's job failed: Tests failed in pkg/foo")
 	if err := tracker.Start(ctx, reference, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -422,13 +422,13 @@ func TestMilestonesMoveTheIssue(t *testing.T) {
 	}
 }
 
-func TestRepliesComeOnlyFromIssuesJidokaHas(t *testing.T) {
+func TestRepliesComeOnlyFromIssuesTsuneHas(t *testing.T) {
 	host := newMemHost()
 	mine := host.add(repo, 1, "Mine", at(1))
 	host.label(mine, "alice", trigger, true, at(1))
 	host.comment(mine, "alice", "Before the span.", at(1))
 	host.comment(mine, "alice", "Use the mock clock.", at(3))
-	host.comment(mine, "bot", "Jidoka started a job.\n\n"+forge.Marker, at(3))
+	host.comment(mine, "bot", "Tsune started a job.\n\n"+forge.Marker, at(3))
 	host.comment(mine, "alice", "  ", at(3))
 	host.comment(mine, "", "From an account that is gone.", at(3))
 	host.comment(mine, "mallory", "After the span.", at(9))
@@ -437,8 +437,8 @@ func TestRepliesComeOnlyFromIssuesJidokaHas(t *testing.T) {
 	closed.Open = false
 	host.comment(closed, "alice", "On a closed issue.", at(3))
 	unlabelled := host.add(repo, 3, "Unlabelled", at(1))
-	host.comment(unlabelled, "alice", "On an issue that is not Jidoka's.", at(3))
-	host.comment(host.add("code.test/owner/lib", 1, "Not Jidoka's", at(1)), "alice", "Unread.", at(3))
+	host.comment(unlabelled, "alice", "On an issue that is not Tsune's.", at(3))
+	host.comment(host.add("code.test/owner/lib", 1, "Not Tsune's", at(1)), "alice", "Unread.", at(3))
 
 	tracker, _ := newTracker(t, host, nil)
 	replies, err := tracker.Replies(t.Context(), at(2), at(8))
@@ -450,7 +450,7 @@ func TestRepliesComeOnlyFromIssuesJidokaHas(t *testing.T) {
 		t.Fatalf("replies = %+v\nwant %+v", replies, want)
 	}
 	if slices.Contains(host.calls, "comments code.test/owner/lib") {
-		t.Fatalf("read the comments of a repository with no issue of Jidoka's: %q", host.calls)
+		t.Fatalf("read the comments of a repository with no issue of Tsune's: %q", host.calls)
 	}
 	host.tooManyComments = true
 	if _, err := tracker.Replies(t.Context(), at(2), time.Time{}); !errors.Is(err, trackerport.ErrTooManyReplies) {
@@ -492,7 +492,7 @@ func TestTheServerScopesTheTracker(t *testing.T) {
 		t.Fatal("watched a repository on github.com from code.test")
 	}
 	tracker, _ := newTracker(t, newMemHost(), nil)
-	if tracker.Scope() != "code.test" || tracker.Unrouted(`repository "x" is not connected`) != "Jidoka cannot start a job for this issue: repository \"x\" is not connected.\n\nConnect it." {
+	if tracker.Scope() != "code.test" || tracker.Unrouted(`repository "x" is not connected`) != "Tsune cannot start a job for this issue: repository \"x\" is not connected.\n\nConnect it." {
 		t.Fatalf("scope = %q, unrouted = %q", tracker.Scope(), tracker.Unrouted("x"))
 	}
 }

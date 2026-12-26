@@ -10,13 +10,13 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 const (
@@ -25,7 +25,7 @@ const (
 	aMoment           = 100 * time.Millisecond
 )
 
-func queueJob(t *testing.T, p *planetest.Plane, key string) *jidokav1.Job {
+func queueJob(t *testing.T, p *planetest.Plane, key string) *tsunev1.Job {
 	t.Helper()
 	job := p.StartJob(t, planetest.NewJob(key))
 	p.Queued(t, job.Id)
@@ -37,7 +37,7 @@ func TestAStreamWelcomesItsRunnerAndRecordsIt(t *testing.T) {
 	runner := p.NewRunner(t, "runner-1")
 	runner.Hello = runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Kind: "local", Slots: 2}
 	runner.Welcomed(t)
-	fleet := planetest.Must(t, p.Operator.Runners.ListRunners, &jidokav1.ListRunnersRequest{})
+	fleet := planetest.Must(t, p.Operator.Runners.ListRunners, &tsunev1.ListRunnersRequest{})
 	if len(fleet.Runners) != 1 || fleet.Runners[0].Name != "runner-1" || fleet.Runners[0].Kind != "local" || fleet.Runners[0].Slots != 2 {
 		t.Fatalf("runners = %v", fleet.Runners)
 	}
@@ -78,7 +78,7 @@ func TestAStreamCancelsAHeldRunAsSoonAsItsJobIsCancelled(t *testing.T) {
 	if run == nil {
 		t.Fatal("no run")
 	}
-	planetest.Must(t, p.Operator.Jobs.CancelJob, &jidokav1.CancelJobRequest{JobId: job.Id})
+	planetest.Must(t, p.Operator.Jobs.CancelJob, &tsunev1.CancelJobRequest{JobId: job.Id})
 	if cancel := stream.Receive(beforeTheNextLook).Cancel; cancel == nil || cancel.RunID != run.RunID {
 		t.Fatalf("cancel = %+v, want one of run %s", cancel, run.RunID)
 	}
@@ -92,7 +92,7 @@ func TestAStreamCancelsARunItLearnedOfFromAHeartbeat(t *testing.T) {
 	stream := runner.Welcomed(t)
 	stream.Send(runnerv1.RunnerMessage{Heartbeat: &runnerv1.Heartbeat{RunID: run.RunID}})
 	stream.Quiet(aMoment)
-	planetest.Must(t, p.Operator.Jobs.CancelJob, &jidokav1.CancelJobRequest{JobId: job.Id})
+	planetest.Must(t, p.Operator.Jobs.CancelJob, &tsunev1.CancelJobRequest{JobId: job.Id})
 	if cancel := stream.Receive(beforeTheNextLook).Cancel; cancel == nil || cancel.RunID != run.RunID {
 		t.Fatalf("cancel = %+v, want one of run %s", cancel, run.RunID)
 	}
@@ -117,7 +117,7 @@ func TestAStreamAcknowledgesEventsAndTheCompletion(t *testing.T) {
 	if ack := stream.Receive(soon).Ack; ack == nil || *ack != (runnerv1.Ack{RunID: run.RunID, Of: runnerv1.AckCompletion}) {
 		t.Fatalf("ack = %+v", ack)
 	}
-	p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_DONE)
+	p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_DONE)
 	stream.Quiet(aMoment)
 }
 
@@ -208,7 +208,7 @@ func TestAStreamStartsWithAHello(t *testing.T) {
 func TestAStreamEndsOnceItsTokenIsRevoked(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Intervals: controlplane.Intervals{Runners: 20 * time.Millisecond}})
 	stream := p.NewRunner(t, "runner-2").Welcomed(t)
-	planetest.Must(t, p.Operator.Tokens.RevokeToken, &jidokav1.RevokeTokenRequest{Name: "runner-2"})
+	planetest.Must(t, p.Operator.Tokens.RevokeToken, &tsunev1.RevokeTokenRequest{Name: "runner-2"})
 	if err := stream.End(); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("err = %v, want unauthenticated", err)
 	}

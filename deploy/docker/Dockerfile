@@ -13,7 +13,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=web /web/dist web/dist
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -tags webapp -trimpath -ldflags="-X main.version=${VERSION}" -o /jidoka ./cmd/jidoka
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -tags webapp -trimpath -ldflags="-X main.version=${VERSION}" -o /tsune ./cmd/tsune
 
 FROM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS target-toolchain
 
@@ -39,12 +39,12 @@ RUN test "$(/usr/local/go/bin/go env GOHOSTARCH)" = "${TARGETARCH}" \
     && ln -s /usr/local/go/bin/go /usr/local/bin/go \
     && ln -s /usr/local/go/bin/gofmt /usr/local/bin/gofmt
 RUN command -v ps >/dev/null && ps axeww -o pid=,command= >/dev/null
-COPY --from=build /jidoka /usr/local/bin/jidoka
+COPY --from=build /tsune /usr/local/bin/tsune
 ENV PATH="/usr/local/go/bin:${PATH}" HOME=/home/agent CODEX_HOME=/home/agent/.codex GIT_TERMINAL_PROMPT=0
 USER 1000:1000
 RUN /bin/bash -lc 'test "$(command -v go)" = /usr/local/bin/go && command -v gofmt >/dev/null && go version'
 WORKDIR /source
-ENTRYPOINT ["jidoka"]
+ENTRYPOINT ["tsune"]
 CMD ["inside", "run"]
 
 # PLAYWRIGHT_VERSION is the @playwright/test version in
@@ -62,17 +62,17 @@ USER 1000:1000
 FROM runner
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends tini bubblewrap && rm -rf /var/lib/apt/lists/* \
-    && groupadd --gid 7331 jidoka \
-    && useradd --uid 7331 --gid 7331 --home-dir /data --no-create-home --shell /usr/sbin/nologin jidoka \
+    && groupadd --gid 7331 tsune \
+    && useradd --uid 7331 --gid 7331 --home-dir /data --no-create-home --shell /usr/sbin/nologin tsune \
     && userdel --remove node \
     && rmdir /source \
-    && install -d -o jidoka -g jidoka -m 0700 /data \
+    && install -d -o tsune -g tsune -m 0700 /data \
     && find / -xdev -type f -perm /6000 -exec chmod a-s {} +
-COPY deploy/docker/entrypoint.sh /usr/local/lib/jidoka/entrypoint.sh
-COPY deploy/docker/jidoka /usr/local/sbin/jidoka
+COPY deploy/docker/entrypoint.sh /usr/local/lib/tsune/entrypoint.sh
+COPY deploy/docker/tsune /usr/local/sbin/tsune
 ENV HOME=/root
 WORKDIR /data
 VOLUME /data
 EXPOSE 7331
-ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/lib/jidoka/entrypoint.sh"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/lib/tsune/entrypoint.sh"]
 CMD []

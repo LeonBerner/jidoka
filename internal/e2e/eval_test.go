@@ -10,19 +10,19 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/forgeauth"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/forgeauth"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func changingClaude(output string) string {
 	return strings.Replace(claudeScript(output), "git commit --quiet --allow-empty -m 'use postgres'",
-		"echo \"postgres for $JIDOKA_JOB_ID\" >> database.txt && git add database.txt && git commit --quiet -m 'use postgres'", 1)
+		"echo \"postgres for $TSUNE_JOB_ID\" >> database.txt && git add database.txt && git commit --quiet -m 'use postgres'", 1)
 }
 
 func historyClaude(output string) string {
-	return strings.Replace(changingClaude(output), "env > "+output+"/env\n", "env > "+output+"/env\n"+`job=$JIDOKA_JOB_ID
+	return strings.Replace(changingClaude(output), "env > "+output+"/env\n", "env > "+output+"/env\n"+`job=$TSUNE_JOB_ID
 env > `+output+`/env-$job
 git for-each-ref --format='%(refname) %(objectname)' > `+output+`/refs-$job
 git rev-list --all --reflog > `+output+`/commits-$job
@@ -38,13 +38,13 @@ func sortedLines(text string) []string {
 	return lines
 }
 
-func (s *system) jidokaCLI(t *testing.T, args ...string) string {
+func (s *system) tsuneCLI(t *testing.T, args ...string) string {
 	t.Helper()
 	args = append(args, "--url", "http://"+s.address, "--token", s.token)
-	command := exec.Command(filepath.Join(jidokaBin, "jidoka"), args...)
+	command := exec.Command(filepath.Join(tsuneBin, "tsune"), args...)
 	output, err := command.CombinedOutput()
 	if err != nil {
-		t.Fatalf("jidoka %s: %v\n%s", strings.Join(args, " "), err, output)
+		t.Fatalf("tsune %s: %v\n%s", strings.Join(args, " "), err, output)
 	}
 	return string(output)
 }
@@ -68,7 +68,7 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	implement := filepath.Join(candidate, "agents", "implement.md")
 	writeFile(t, implement, readFile(t, implement)+"\nCANDIDATE MARKER: keep the change small.\n", 0o600)
 
-	started := s.jidokaCLI(t, "eval", "start", "--factory", candidate, original.Id)
+	started := s.tsuneCLI(t, "eval", "start", "--factory", candidate, original.Id)
 	name := regexp.MustCompile(`Started eval ([0-9a-f]{64}) with 1 eval job:`).FindStringSubmatch(started)
 	if name == nil {
 		t.Fatalf("eval start printed:\n%s", started)
@@ -78,8 +78,8 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 		t.Fatalf("eval jobs = %+v, err = %v", replays, err)
 	}
 	replay := s.waitForState(t, replays[0].ID, jobs.Done)
-	report := s.jidokaCLI(t, "eval", "report", "--wait", name[1])
-	t.Logf("jidoka eval report:\n%s", report)
+	report := s.tsuneCLI(t, "eval", "report", "--wait", name[1])
+	t.Logf("tsune eval report:\n%s", report)
 	if replay.BaseSHA != base || replay.ReplayOf != original.Id {
 		t.Fatalf("eval job = %+v, want it to start from %s", replay, base)
 	}
@@ -97,7 +97,7 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 	if objects := sortedLines(s.read(t, "objects-"+replay.ID)); !slices.Equal(objects, reachable) {
 		t.Errorf("the eval job's agent has the objects %v, want only those of base and before, %v", objects, reachable)
 	}
-	wantRefs := []string{"refs/heads/" + replay.Branch() + " " + base, "refs/heads/main " + base, "refs/remotes/origin/HEAD " + base, "refs/remotes/origin/main " + base}
+	wantRefs := []string{"refs/heads/main " + base, "refs/heads/" + replay.Branch() + " " + base, "refs/remotes/origin/HEAD " + base, "refs/remotes/origin/main " + base}
 	if refs := sortedLines(s.read(t, "refs-"+replay.ID)); !slices.Equal(refs, wantRefs) {
 		t.Errorf("the eval job's agent has the refs %q, want %q", refs, wantRefs)
 	}
@@ -132,7 +132,7 @@ func TestAnEvalReplaysAJobWithACandidateFactoryAndNeverMerges(t *testing.T) {
 		t.Fatalf("the eval run did not use the candidate's agent:\n%s", args)
 	}
 	environment := s.read(t, "env")
-	for _, want := range []string{"JIDOKA_BASE_SHA=" + base, "JIDOKA_BASE_REF=" + base, "JIDOKA_AUTO_MERGE=false"} {
+	for _, want := range []string{"TSUNE_BASE_SHA=" + base, "TSUNE_BASE_REF=" + base, "TSUNE_AUTO_MERGE=false"} {
 		if !strings.Contains(environment, want) {
 			t.Fatalf("missing %s in the eval run's environment:\n%s", want, environment)
 		}
@@ -168,7 +168,7 @@ func heldOutCandidate(t *testing.T, marker string) string {
 	pipeline := filepath.Join(candidate, "pipelines", "default.yaml")
 	writeFile(t, pipeline, readFile(t, pipeline)+`
   - name: holdout
-    run: jidoka holdout -- sh -c 'for test in $JIDOKA_HOLDOUT_FILES; do sh "$test" || exit 1; done'
+    run: tsune holdout -- sh -c 'for test in $TSUNE_HOLDOUT_FILES; do sh "$test" || exit 1; done'
 `, 0o600)
 	implement := filepath.Join(candidate, "agents", "implement.md")
 	writeFile(t, implement, readFile(t, implement)+"\n"+marker+"\n", 0o600)
@@ -185,7 +185,7 @@ func TestAnEvalJobRunsTheHeldOutTestsOfTheJobItReplays(t *testing.T) {
 
 	start := func(candidate string) (string, record.Job) {
 		t.Helper()
-		started := s.jidokaCLI(t, "eval", "start", "--factory", candidate, original.Id)
+		started := s.tsuneCLI(t, "eval", "start", "--factory", candidate, original.Id)
 		name := regexp.MustCompile(`Started eval ([0-9a-f]{64}) with 1 eval job:`).FindStringSubmatch(started)
 		if name == nil {
 			t.Fatalf("eval start printed:\n%s", started)
@@ -206,18 +206,18 @@ func TestAnEvalJobRunsTheHeldOutTestsOfTheJobItReplays(t *testing.T) {
 		{name: "the replay that fixes calc", eval: fixed, job: fixedJob, row: "passed", total: "Held-out tests passed - → 1/1"},
 		{name: "the replay that does not", eval: skipped, job: skippedJob, row: "failed", total: "Held-out tests passed - → 0/1"},
 	} {
-		report := strings.Join(strings.Fields(s.jidokaCLI(t, "eval", "report", test.eval)), " ")
+		report := strings.Join(strings.Fields(s.tsuneCLI(t, "eval", "report", test.eval)), " ")
 		row := original.Id + " 1 " + test.job.ID
 		if !strings.Contains(report, test.total) || !regexp.MustCompile(regexp.QuoteMeta(row)+` .* `+test.row+`\b`).MatchString(report) {
 			t.Fatalf("%s: the report lacks %q or %q on its row:\n%s", test.name, test.total, test.row, report)
 		}
 	}
-	compared := strings.Join(strings.Fields(s.jidokaCLI(t, "eval", "compare", "fixed="+fixed, "skipped="+skipped)), " ")
-	t.Logf("jidoka eval compare:\n%s", compared)
+	compared := strings.Join(strings.Fields(s.tsuneCLI(t, "eval", "compare", "fixed="+fixed, "skipped="+skipped)), " ")
+	t.Logf("tsune eval compare:\n%s", compared)
 	if want := "fixed vs skipped: fixed is better on held-out tests. Held-out tests pass a trial 100% against 0%"; !strings.Contains(compared, want) {
 		t.Fatalf("the comparison lacks %q:\n%s", want, compared)
 	}
-	if environment := s.read(t, "env"); strings.Contains(environment, "JIDOKA_REPLAY_PR") || !strings.Contains(environment, "JIDOKA_BASE_SHA") {
+	if environment := s.read(t, "env"); strings.Contains(environment, "TSUNE_REPLAY_PR") || !strings.Contains(environment, "TSUNE_BASE_SHA") {
 		t.Fatalf("the eval job's agent ran with:\n%s", environment)
 	}
 }

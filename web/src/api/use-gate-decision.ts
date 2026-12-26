@@ -1,5 +1,5 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { JobService, type LineCommentSchema } from "@/gen/jidoka/v1/jobs_pb";
+import { JobService, type LineCommentSchema } from "@/gen/tsune/v1/jobs_pb";
 import { useAction, useWrite } from "./query";
 
 type Decision = "approve" | "deny";

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/egress"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/egress"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 type registeredRun struct {
@@ -78,7 +78,7 @@ func (c Connector) register(ctx context.Context, run *registeredRun) error {
 	if err != nil {
 		return err
 	}
-	authority, err := c.command(ctx, bytes.NewReader(body), 1<<16, "exec", "-i", "deploy/"+egressName, "-c", "proxy", "--", "jidoka", "kubernetes", "register")
+	authority, err := c.command(ctx, bytes.NewReader(body), 1<<16, "exec", "-i", "deploy/"+egressName, "-c", "proxy", "--", "tsune", "kubernetes", "register")
 	if err != nil {
 		if strings.Contains(err.Error(), forge.GitHubTokenEnv) {
 			return fmt.Errorf("the run came without a forge token and the Secret %s holds no GH_TOKEN; give the control plane a GitHub App or add GH_TOKEN to the Secret: %w", c.Config.Secret, err)
@@ -86,7 +86,7 @@ func (c Connector) register(ctx context.Context, run *registeredRun) error {
 		return err
 	}
 	if !x509.NewCertPool().AppendCertsFromPEM(authority) {
-		return errors.New("the egress proxy gave no certificate; run jidoka kubernetes install again")
+		return errors.New("the egress proxy gave no certificate; run tsune kubernetes install again")
 	}
 	proxy.User = url.UserPassword("run", run.password)
 	run.pod.Access = egress.Access{Proxy: proxy.String(), Authority: string(authority), Direct: "localhost,127.0.0.1,::1"}
@@ -101,7 +101,7 @@ func (c Connector) unregister(run registeredRun) error {
 		return err
 	}
 	for {
-		_, err := c.command(cleanup, bytes.NewReader(body), 1<<10, "exec", "-i", "deploy/"+egressName, "-c", "proxy", "--", "jidoka", "kubernetes", "unregister")
+		_, err := c.command(cleanup, bytes.NewReader(body), 1<<10, "exec", "-i", "deploy/"+egressName, "-c", "proxy", "--", "tsune", "kubernetes", "unregister")
 		switch {
 		case err == nil:
 			return nil

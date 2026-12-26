@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func TestAJobInTheHomeStartsLinkedJobsInTwoProjects(t *testing.T) {
@@ -20,7 +20,7 @@ func TestAJobInTheHomeStartsLinkedJobsInTwoProjects(t *testing.T) {
 steps:
   - name: plan
     run: |
-      cat > "$JIDOKA_DIR/jobs.json" <<'EOF'
+      cat > "$TSUNE_DIR/jobs.json" <<'EOF'
       [{"repo": "acme/storefront", "title": "Show the currency", "prompt": "Show the currency next to each price."},
        {"repo": "acme/payments-api", "title": "Return the currency", "prompt": "Add currency to GET /prices."}]
       EOF
@@ -33,7 +33,7 @@ steps:
 			writeFile(t, filepath.Join(directory, "pipelines/note.yaml"), `description: Say which repository the job is in.
 steps:
   - name: note
-    run: echo "changed $JIDOKA_REPO" > "$JIDOKA_DIR/result.md"
+    run: echo "changed $TSUNE_REPO" > "$TSUNE_DIR/result.md"
 `, 0o600)
 		},
 	})
@@ -73,7 +73,7 @@ func TestWorkFromAnIssueInTheHomeEndsWithOneCommentOnIt(t *testing.T) {
 steps:
   - name: plan
     run: |
-      cat > "$JIDOKA_DIR/jobs.json" <<'EOF'
+      cat > "$TSUNE_DIR/jobs.json" <<'EOF'
       [{"repo": "acme/storefront", "title": "Show the currency", "prompt": "Show the currency next to each price."},
        {"repo": "acme/payments-api", "title": "Return the currency", "prompt": "Add currency to GET /prices."}]
       EOF
@@ -87,8 +87,8 @@ steps:
 steps:
   - name: part
     run: |
-      until [ -f "`+gates+`/$JIDOKA_JOB_ID" ]; do sleep 0.1; done
-      echo "part of $JIDOKA_PART_OF, issue '$JIDOKA_ISSUE'" > "$JIDOKA_DIR/result.md"
+      until [ -f "`+gates+`/$TSUNE_JOB_ID" ]; do sleep 0.1; done
+      echo "part of $TSUNE_PART_OF, issue '$TSUNE_ISSUE'" > "$TSUNE_DIR/result.md"
 `, 0o600)
 		},
 	})
@@ -140,7 +140,7 @@ steps:
 		}
 	}
 	if slices.Contains(s.github.Closed(), "12") {
-		t.Fatal("Jidoka closed the issue")
+		t.Fatal("Tsune closed the issue")
 	}
 }
 
@@ -155,7 +155,7 @@ func TestALinkedJobRunsItsChecksAgainstASiblingsOpenPullRequest(t *testing.T) {
 steps:
   - name: plan
     run: |
-      cat > "$JIDOKA_DIR/jobs.json" <<'EOF'
+      cat > "$TSUNE_DIR/jobs.json" <<'EOF'
       [{"repo": "acme/payments-api", "title": "Return the currency", "prompt": "Add currency to GET /prices.", "pipeline": "api",
         "on_pr": [{"repo": "acme/storefront", "title": "Show the currency", "prompt": "Show the currency the API returns.", "pipeline": "storefront"}]}]
       EOF
@@ -172,8 +172,8 @@ steps:
       git clone --quiet "`+payments+`" work && cd work
       echo usd > currency.txt && git add currency.txt
       git -c user.name=A -c user.email=a@example.test commit --quiet -m "Return the currency"
-      git push --quiet origin "HEAD:refs/heads/$JIDOKA_BRANCH"
-      until [ -f "`+gates+`/$JIDOKA_JOB_ID" ]; do sleep 0.1; done
+      git push --quiet origin "HEAD:refs/heads/$TSUNE_BRANCH"
+      until [ -f "`+gates+`/$TSUNE_JOB_ID" ]; do sleep 0.1; done
 `, 0o600)
 			writeFile(t, filepath.Join(directory, "pipelines/storefront.yaml"), `description: Show the currency, checked against the API's branch.
 steps:
@@ -181,12 +181,12 @@ steps:
     run: |
       n=${GIT_CONFIG_COUNT:-0}
       export "GIT_CONFIG_KEY_$n=url.`+payments+`.insteadOf" "GIT_CONFIG_VALUE_$n=https://github.com/acme/payments-api.git" "GIT_CONFIG_COUNT=$((n+1))"
-      branch=$(printf '%s' "$JIDOKA_SIBLINGS" | grep -o '"branch":"[^"]*"' | cut -d'"' -f4)
-      if jidoka checkout --read acme/payments-api --branch main; then echo "cloned main"; exit 1; fi
-      out=$(jidoka checkout --read acme/payments-api --branch "$branch")
+      branch=$(printf '%s' "$TSUNE_SIBLINGS" | grep -o '"branch":"[^"]*"' | cut -d'"' -f4)
+      if tsune checkout --read acme/payments-api --branch main; then echo "cloned main"; exit 1; fi
+      out=$(tsune checkout --read acme/payments-api --branch "$branch")
       directory=$(echo "$out" | sed -n 1p)
       grep -qx usd "$directory/currency.txt"
-      echo "checked against $branch at $(echo "$out" | sed -n 2p)" > "$JIDOKA_DIR/result.md"
+      echo "checked against $branch at $(echo "$out" | sed -n 2p)" > "$TSUNE_DIR/result.md"
 `, 0o600)
 		},
 	})

@@ -1,4 +1,4 @@
-// Package skills puts the skills in this folder inside the jidoka binary, so
+// Package skills puts the skills in this folder inside the tsune binary, so
 // every factory it installs or upgrades gets them.
 package skills
 

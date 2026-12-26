@@ -1,29 +1,29 @@
 # Run API
 
 The run API lets any system start and follow jobs with a few HTTP calls: a tracker, a webhook, a
-cron job or `curl`. The API is defined once, in [`api/jidoka/v1/`](../api/jidoka/v1), as protobuf
+cron job or `curl`. The API is defined once, in [`api/tsune/v1/`](../api/tsune/v1), as protobuf
 services served over [Connect](https://connectrpc.com/docs/protocol/). Connect speaks plain HTTP
 and JSON, so you need no client library. The `.proto` files are the full reference: every field
 says what it means and when it is empty.
 
 ## Make a call
 
-1. Create a token with `jidoka token create`. Its scope decides what it can do, as
+1. Create a token with `tsune token create`. Its scope decides what it can do, as
    [Access](#access) says.
-2. Set `JIDOKA_URL` to the control plane's address and `JIDOKA_TOKEN` to the token. The examples
+2. Set `TSUNE_URL` to the control plane's address and `TSUNE_TOKEN` to the token. The examples
    on this page use both.
-3. Send the request to `$JIDOKA_URL/api/jidoka.v1.<Service>/<Method>`, with
-   `Authorization: Bearer $JIDOKA_TOKEN`. [Requests and answers](#requests-and-answers) gives
+3. Send the request to `$TSUNE_URL/api/tsune.v1.<Service>/<Method>`, with
+   `Authorization: Bearer $TSUNE_TOKEN`. [Requests and answers](#requests-and-answers) gives
    the format.
 
 ## Start a job
 
-`jidoka.v1.JobService/CreateJob` starts a job on a connected repository, from a prompt or from
+`tsune.v1.JobService/CreateJob` starts a job on a connected repository, from a prompt or from
 an issue. [CreateJob fields](#createjob-fields) lists what the request can hold.
 
 ```sh
-curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/CreateJob" \
-  -H "Authorization: Bearer $JIDOKA_TOKEN" \
+curl -sS -X POST "$TSUNE_URL/api/tsune.v1.JobService/CreateJob" \
+  -H "Authorization: Bearer $TSUNE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "key": "linear:ENG-142",
@@ -34,7 +34,7 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/CreateJob" \
   }'
 ```
 
-<!-- jidoka.v1.JobService/CreateJob request -->
+<!-- tsune.v1.JobService/CreateJob request -->
 ```json
 {
   "key": "linear:ENG-142",
@@ -48,7 +48,7 @@ curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/CreateJob" \
 The response is the job, and whether this call created it. A repeated key answers with the first
 job and `created` false.
 
-<!-- jidoka.v1.JobService/CreateJob response -->
+<!-- tsune.v1.JobService/CreateJob response -->
 ```json
 {
   "job": {
@@ -69,17 +69,17 @@ job and `created` false.
 
 ## Find jobs
 
-`jidoka.v1.JobService/ListJobs` lists jobs, newest first. Every field of its request is an
+`tsune.v1.JobService/ListJobs` lists jobs, newest first. Every field of its request is an
 optional filter, as [ListJobs filters](#listjobs-filters) says.
 
 ```sh
-curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/ListJobs" \
-  -H "Authorization: Bearer $JIDOKA_TOKEN" \
+curl -sS -G "$TSUNE_URL/api/tsune.v1.JobService/ListJobs" \
+  -H "Authorization: Bearer $TSUNE_TOKEN" \
   --data-urlencode "connect=v1" --data-urlencode "encoding=json" \
   --data-urlencode 'message={"states": ["JOB_STATE_WAITING", "JOB_STATE_FAILED"], "limit": 20}'
 ```
 
-<!-- jidoka.v1.JobService/ListJobs request -->
+<!-- tsune.v1.JobService/ListJobs request -->
 ```json
 {
   "states": ["JOB_STATE_WAITING", "JOB_STATE_FAILED"],
@@ -88,7 +88,7 @@ curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/ListJobs" \
 }
 ```
 
-<!-- jidoka.v1.JobService/ListJobs response -->
+<!-- tsune.v1.JobService/ListJobs response -->
 ```json
 {
   "jobs": [
@@ -119,23 +119,23 @@ curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/ListJobs" \
 
 ## Read a job
 
-`jidoka.v1.JobService/GetJob` returns one job with everything about it. That is its history, its
+`tsune.v1.JobService/GetJob` returns one job with everything about it. That is its history, its
 runs with the result of each step, and the jobs it started (`children`). It also gives the
 pipeline's steps, and what keeps a queued run from starting.
 
 ```sh
-curl -sS -G "$JIDOKA_URL/api/jidoka.v1.JobService/GetJob" \
-  -H "Authorization: Bearer $JIDOKA_TOKEN" \
+curl -sS -G "$TSUNE_URL/api/tsune.v1.JobService/GetJob" \
+  -H "Authorization: Bearer $TSUNE_TOKEN" \
   --data-urlencode "connect=v1" --data-urlencode "encoding=json" \
   --data-urlencode 'message={"jobId": "j_cc205867de0efc0e"}'
 ```
 
-<!-- jidoka.v1.JobService/GetJob request -->
+<!-- tsune.v1.JobService/GetJob request -->
 ```json
 {"jobId": "j_cc205867de0efc0e"}
 ```
 
-<!-- jidoka.v1.JobService/GetJob response -->
+<!-- tsune.v1.JobService/GetJob response -->
 ```json
 {
   "job": {
@@ -193,12 +193,12 @@ each `source` means.
 
 ## Find the jobs behind commits
 
-`jidoka.v1.JobService/FindJobsByCommit` finds the jobs whose merged pull requests brought commits
+`tsune.v1.JobService/FindJobsByCommit` finds the jobs whose merged pull requests brought commits
 into a repository. Send from 1 to 100 full commit SHAs. `git blame --porcelain` names the commit of
 each line, so the answer says which job a line came from.
-[`jidoka blame`](blame.md) does both steps.
+[`tsune blame`](blame.md) does both steps.
 
-<!-- jidoka.v1.JobService/FindJobsByCommit request -->
+<!-- tsune.v1.JobService/FindJobsByCommit request -->
 ```json
 {
   "repository": "owner/name",
@@ -206,7 +206,7 @@ each line, so the answer says which job a line came from.
 }
 ```
 
-<!-- jidoka.v1.JobService/FindJobsByCommit response -->
+<!-- tsune.v1.JobService/FindJobsByCommit response -->
 ```json
 {
   "commits": [
@@ -231,13 +231,13 @@ each line, so the answer says which job a line came from.
       "agents": [{"name": "implementer", "options": {"harness": "claude", "model": "opus"}}],
       "route": {"playbook": "bug-fix", "playbookTitle": "Bug fix", "reason": "The upload fails on a slow line."},
       "costUsd": 1.92,
-      "url": "https://jidoka.example.com/#/jobs/j_cc205867de0efc0e"
+      "url": "https://tsune.example.com/#/jobs/j_cc205867de0efc0e"
     }
   ]
 }
 ```
 
-A commit with no `pullRequests` came from no job that Jidoka knows. That does not say that a person
+A commit with no `pullRequests` came from no job that Tsune knows. That does not say that a person
 wrote it. [Lines with no job](blame.md#lines-with-no-job) gives the reasons.
 
 The call fails with `not_found` when the repository has no job that the caller can read. It fails
@@ -245,7 +245,7 @@ with `unavailable` when the forge does not answer.
 
 ## Read a run's output
 
-`jidoka.v1.RunService/ListRunEvents` returns what a run printed and did, up to 128 events at a
+`tsune.v1.RunService/ListRunEvents` returns what a run printed and did, up to 128 events at a
 time. Output is in `data`, as base64 text in JSON. Take the run ID from the `runs` of
 `JobService/GetJob`.
 
@@ -253,12 +253,12 @@ time. Output is in `data`, as base64 text in JSON. Take the run ID from the `run
 2. Pass the `nextCursor` of each page as the `afterCursor` of the next call. Stop when a page
    comes back empty.
 
-<!-- jidoka.v1.RunService/ListRunEvents request -->
+<!-- tsune.v1.RunService/ListRunEvents request -->
 ```json
 {"runId": "r_5d2b1e90", "afterCursor": 0}
 ```
 
-<!-- jidoka.v1.RunService/ListRunEvents response -->
+<!-- tsune.v1.RunService/ListRunEvents response -->
 ```json
 {
   "events": [
@@ -269,17 +269,17 @@ time. Output is in `data`, as base64 text in JSON. Take the run ID from the `run
 }
 ```
 
-`jidoka.v1.RunService/GetRunOutput` returns the same output as text. It decodes the output, joins
+`tsune.v1.RunService/GetRunOutput` returns the same output as text. It decodes the output, joins
 it, and splits it by the step that printed it. `step` keeps the output of one step. `maxBytes`
 caps a page: 32768 by default, and 131072 at most. While `hasMore` is true, call it again with
 `nextCursor`.
 
-<!-- jidoka.v1.RunService/GetRunOutput request -->
+<!-- tsune.v1.RunService/GetRunOutput request -->
 ```json
 {"runId": "r_5d2b1e90", "afterCursor": 0}
 ```
 
-<!-- jidoka.v1.RunService/GetRunOutput response -->
+<!-- tsune.v1.RunService/GetRunOutput response -->
 ```json
 {
   "runState": "RUN_STATE_RUNNING",
@@ -294,14 +294,14 @@ caps a page: 32768 by default, and 131072 at most. While `hasMore` is true, call
 ## Apply a saved patch
 
 A run that could not push its change saves it as a patch, and the run has `hasPatch`.
-`jidoka.v1.RunService/GetRunPatch` returns the patch, ready for `git am`.
+`tsune.v1.RunService/GetRunPatch` returns the patch, ready for `git am`.
 
-<!-- jidoka.v1.RunService/GetRunPatch request -->
+<!-- tsune.v1.RunService/GetRunPatch request -->
 ```json
 {"runId": "r_5d2b1e90"}
 ```
 
-<!-- jidoka.v1.RunService/GetRunPatch response -->
+<!-- tsune.v1.RunService/GetRunPatch response -->
 ```json
 {"patch": "RnJvbSA3ZjNhMQo=", "fileName": "j_cc205867de0efc0e.patch"}
 ```
@@ -309,14 +309,14 @@ A run that could not push its change saves it as a patch, and the run has `hasPa
 To apply the patch to your clone, run this in it:
 
 ```sh
-curl -sS "$JIDOKA_URL/api/jidoka.v1.RunService/GetRunPatch" \
-  -H "Authorization: Bearer $JIDOKA_TOKEN" -H "Content-Type: application/json" \
+curl -sS "$TSUNE_URL/api/tsune.v1.RunService/GetRunPatch" \
+  -H "Authorization: Bearer $TSUNE_TOKEN" -H "Content-Type: application/json" \
   -d '{"runId": "r_5d2b1e90"}' | jq -r .patch | base64 -d | git am
 ```
 
 ## Watch one job live
 
-`jidoka.v1.JobService/WatchJob` streams one job's event log, and names each of its runs that
+`tsune.v1.JobService/WatchJob` streams one job's event log, and names each of its runs that
 changes. It is a server stream, as [Streams](#streams) says.
 
 1. Open the stream with the job's ID. Leave `sinceSeq` out to start from now, or send `0` for the
@@ -327,16 +327,16 @@ changes. It is a server stream, as [Streams](#streams) says.
 4. When a message has a `runId`, read that run's new output with `ListRunEvents`.
 
 ```sh
-printf '\0\0\0\0\x1e{"jobId":"j_cc205867de0efc0e"}' | curl -sSN "$JIDOKA_URL/api/jidoka.v1.JobService/WatchJob" \
-  -H "Authorization: Bearer $JIDOKA_TOKEN" -H "Content-Type: application/connect+json" --data-binary @-
+printf '\0\0\0\0\x1e{"jobId":"j_cc205867de0efc0e"}' | curl -sSN "$TSUNE_URL/api/tsune.v1.JobService/WatchJob" \
+  -H "Authorization: Bearer $TSUNE_TOKEN" -H "Content-Type: application/connect+json" --data-binary @-
 ```
 
-<!-- jidoka.v1.JobService/WatchJob request -->
+<!-- tsune.v1.JobService/WatchJob request -->
 ```json
 {"jobId": "j_cc205867de0efc0e", "sinceSeq": "3"}
 ```
 
-<!-- jidoka.v1.JobService/WatchJob response -->
+<!-- tsune.v1.JobService/WatchJob response -->
 ```json
 {
   "seq": "4",
@@ -353,7 +353,7 @@ printf '\0\0\0\0\x1e{"jobId":"j_cc205867de0efc0e"}' | curl -sSN "$JIDOKA_URL/api
 
 ## Watch every job live
 
-`jidoka.v1.JobService/WatchJobs` streams the ID of each job that changes. It does not stream a
+`tsune.v1.JobService/WatchJobs` streams the ID of each job that changes. It does not stream a
 run's output.
 
 1. Open the stream with an empty request.
@@ -361,12 +361,12 @@ run's output.
 3. Read the jobs that you show. You then miss no change.
 4. When a message names a job, read that job again.
 
-<!-- jidoka.v1.JobService/WatchJobs request -->
+<!-- tsune.v1.JobService/WatchJobs request -->
 ```json
 {}
 ```
 
-<!-- jidoka.v1.JobService/WatchJobs response -->
+<!-- tsune.v1.JobService/WatchJobs response -->
 ```json
 {"jobId": "j_cc205867de0efc0e"}
 ```
@@ -374,36 +374,36 @@ run's output.
 ## Decide a gate
 
 A job pauses only at a `gate:` step in its pipeline, because steps run headless and never stop
-to ask a question. `jidoka.v1.JobService/ApproveGate` lets a job that waits at a gate carry on
-from the step after the gate. `jidoka.v1.JobService/DenyGate` ends the job.
-`jidoka.v1.JobService/SendBackGate` [sends the job back](#send-a-job-back) to an earlier step.
+to ask a question. `tsune.v1.JobService/ApproveGate` lets a job that waits at a gate carry on
+from the step after the gate. `tsune.v1.JobService/DenyGate` ends the job.
+`tsune.v1.JobService/SendBackGate` [sends the job back](#send-a-job-back) to an earlier step.
 
-An approval and a denial take an optional `reason`, which the web app shows beside the decision. Jidoka trims it, and
+An approval and a denial take an optional `reason`, which the web app shows beside the decision. Tsune trims it, and
 it can hold at most 1024 bytes. Each answers with the job.
 
 ```sh
-curl -sS -X POST "$JIDOKA_URL/api/jidoka.v1.JobService/ApproveGate" \
-  -H "Authorization: Bearer $JIDOKA_TOKEN" \
+curl -sS -X POST "$TSUNE_URL/api/tsune.v1.JobService/ApproveGate" \
+  -H "Authorization: Bearer $TSUNE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"jobId": "j_cc205867de0efc0e", "reason": "Smoke tests look good."}'
 ```
 
-<!-- jidoka.v1.JobService/ApproveGate request -->
+<!-- tsune.v1.JobService/ApproveGate request -->
 ```json
 {"jobId": "j_cc205867de0efc0e", "reason": "Smoke tests look good."}
 ```
 
-<!-- jidoka.v1.JobService/ApproveGate response -->
+<!-- tsune.v1.JobService/ApproveGate response -->
 ```json
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
-<!-- jidoka.v1.JobService/DenyGate request -->
+<!-- tsune.v1.JobService/DenyGate request -->
 ```json
 {"jobId": "j_cc205867de0efc0e", "reason": "Not before the freeze ends."}
 ```
 
-<!-- jidoka.v1.JobService/DenyGate response -->
+<!-- tsune.v1.JobService/DenyGate response -->
 ```json
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
 ```
@@ -413,16 +413,16 @@ fails so when the gate's step is no longer in the pipeline.
 
 ### Send a job back
 
-`jidoka.v1.JobService/GetGateChange` returns what the job changed so far, while it waits at a gate.
+`tsune.v1.JobService/GetGateChange` returns what the job changed so far, while it waits at a gate.
 `commits` has the files of each commit, and `uncommitted` has the files not committed. Each line of
 a hunk starts with its mark in the diff: a space, `+` or `-`.
 
-<!-- jidoka.v1.JobService/GetGateChange request -->
+<!-- tsune.v1.JobService/GetGateChange request -->
 ```json
 {"jobId": "j_cc205867de0efc0e"}
 ```
 
-<!-- jidoka.v1.JobService/GetGateChange response -->
+<!-- tsune.v1.JobService/GetGateChange response -->
 ```json
 {
   "runId": "run_4a7d1ed414474e40",
@@ -443,7 +443,7 @@ that `sendBackTo` of its gate names in `GetJob`. The next prompt quotes the code
   the number before the change.
 - A message or a comment can hold at most 4096 bytes. One call takes at most 50 comments.
 
-<!-- jidoka.v1.JobService/SendBackGate request -->
+<!-- tsune.v1.JobService/SendBackGate request -->
 ```json
 {
   "jobId": "j_cc205867de0efc0e",
@@ -453,7 +453,7 @@ that `sendBackTo` of its gate names in `GetJob`. The next prompt quotes the code
 }
 ```
 
-<!-- jidoka.v1.JobService/SendBackGate response -->
+<!-- tsune.v1.JobService/SendBackGate response -->
 ```json
 {"job": {"id": "j_cc205867de0efc0e", "title": "Load the config once at startup.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "reviewed"}}
 ```
@@ -464,27 +464,27 @@ It also fails so when the job ran again after you read the change.
 
 ## Merge a held pull request
 
-`jidoka.v1.JobService/MergePullRequest` merges a job's pull request that waits for a person. Such
+`tsune.v1.JobService/MergePullRequest` merges a job's pull request that waits for a person. Such
 a job is `JOB_STATE_PR_READY` without `pullRequest.waitsForChecks`, and a merge gate judged its
 pull request. The `hold` of `GetJob` says why the pull request waits.
 
-<!-- jidoka.v1.JobService/MergePullRequest request -->
+<!-- tsune.v1.JobService/MergePullRequest request -->
 ```json
 {"jobId": "j_cc205867de0efc0e"}
 ```
 
-<!-- jidoka.v1.JobService/MergePullRequest response -->
+<!-- tsune.v1.JobService/MergePullRequest response -->
 ```json
 {"job": {"id": "j_cc205867de0efc0e", "title": "Drop the legacy region column.", "state": "JOB_STATE_PR_READY", "repository": "owner/name", "pipeline": "default", "pullRequest": {"number": 42, "state": "PULL_REQUEST_STATE_OPEN", "url": "https://github.com/owner/name/pull/42"}}}
 ```
 
-Jidoka merges with its own token, at the head commit that the merge gate judged. The forge's
-rules apply to this merge as to any merge that Jidoka makes. The job's history, a comment on the
+Tsune merges with its own token, at the head commit that the merge gate judged. The forge's
+rules apply to this merge as to any merge that Tsune makes. The job's history, a comment on the
 pull request and `pullRequest.mergedBy` say who merged it.
 
-The answer is the job, still in review. The job ends `JOB_STATE_DONE` once Jidoka sees the merge,
+The answer is the job, still in review. The job ends `JOB_STATE_DONE` once Tsune sees the merge,
 as after a merge on the forge. The call fails with `failed_precondition` in these cases, and with
-`unavailable` when Jidoka cannot reach the forge:
+`unavailable` when Tsune cannot reach the forge:
 
 - The pull request does not wait for a person.
 - No merge gate judged it.
@@ -493,23 +493,23 @@ as after a merge on the forge. The call fails with `failed_precondition` in thes
 
 ## Cancel a job
 
-`jidoka.v1.JobService/CancelJob` stops an active job, or a job that holds a pull
+`tsune.v1.JobService/CancelJob` stops an active job, or a job that holds a pull
 request for review. The pull request stays open. The call fails with `failed_precondition` for a
 job that ended.
 
-<!-- jidoka.v1.JobService/CancelJob request -->
+<!-- tsune.v1.JobService/CancelJob request -->
 ```json
 {"jobId": "j_cc205867de0efc0e"}
 ```
 
-<!-- jidoka.v1.JobService/CancelJob response -->
+<!-- tsune.v1.JobService/CancelJob response -->
 ```json
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
 ## Run a job again
 
-`jidoka.v1.JobService/RerunJob` runs a job that ended again, on the same branch. It fails with
+`tsune.v1.JobService/RerunJob` runs a job that ended again, on the same branch. It fails with
 `failed_precondition` while the job is `JOB_STATE_QUEUED`, `JOB_STATE_RUNNING` or
 `JOB_STATE_WAITING`.
 
@@ -523,19 +523,19 @@ job that ended.
   `allowHeldPush`. The run then pushes the change, and the job records who allowed it.
 - **Without a held push.** `allowHeldPush` fails with `invalid_argument` where no push was held.
 
-<!-- jidoka.v1.JobService/RerunJob request -->
+<!-- tsune.v1.JobService/RerunJob request -->
 ```json
 {"jobId": "j_cc205867de0efc0e", "fromStep": "implement"}
 ```
 
-<!-- jidoka.v1.JobService/RerunJob response -->
+<!-- tsune.v1.JobService/RerunJob response -->
 ```json
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
 ## Fork a job
 
-`jidoka.v1.JobService/ForkJob` starts a new job that tries the work of another job another way. The
+`tsune.v1.JobService/ForkJob` starts a new job that tries the work of another job another way. The
 forked job has its own branch, which starts from the commit that the first job started from. The
 first job keeps its branch and its pull request.
 
@@ -546,22 +546,22 @@ first job keeps its branch and its pull request.
   and the budget of the first job. It runs with the factory as it is now.
 - **What it does not take.** The forked job has no issue and no parent, and starts none of the
   first job's later linked jobs. It counts toward the limits of its project as any job does.
-- **Its merge.** Jidoka never merges the pull request of a forked job by itself
+- **Its merge.** Tsune never merges the pull request of a forked job by itself
   ([Merge rules](merging.md#merge-rules)).
 
 The `key` works as in [CreateJob](#createjob-fields). A second call with the same `jobId` and `key`
 returns the same forked job.
 
-The call fails with `failed_precondition` for an eval job. It also fails so while Jidoka does not
-know the commit that the job started from. Jidoka knows it after the first run that got past its
+The call fails with `failed_precondition` for an eval job. It also fails so while Tsune does not
+know the commit that the job started from. Tsune knows it after the first run that got past its
 checkout ends. `GetJob` then gives it as `startCommit`.
 
-<!-- jidoka.v1.JobService/ForkJob request -->
+<!-- tsune.v1.JobService/ForkJob request -->
 ```json
 {"key": "fork-codex-1", "jobId": "j_cc205867de0efc0e", "options": {"harness": "codex", "model": "gpt-5"}}
 ```
 
-<!-- jidoka.v1.JobService/ForkJob response -->
+<!-- tsune.v1.JobService/ForkJob response -->
 ```json
 {"job": {"id": "j_7f31b2ad90c4e855", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy", "options": {"harness": "codex", "model": "gpt-5"}, "forkedFrom": "j_cc205867de0efc0e"}, "created": true}
 ```
@@ -572,7 +572,7 @@ size of its `change`, and the `checks` of its open pull request.
 
 ## Reply to a job
 
-`jidoka.v1.JobService/ReplyJob` adds a note from the caller to a job's log, and the job's next
+`tsune.v1.JobService/ReplyJob` adds a note from the caller to a job's log, and the job's next
 run reads it. A reply never stops a run.
 
 - A job with no active run runs again at once, on the same branch.
@@ -583,34 +583,34 @@ run reads it. A reply never stops a run.
 The call fails with `invalid_argument` for an empty message or one over 4096 bytes. It fails with
 `failed_precondition` for an eval job.
 
-<!-- jidoka.v1.JobService/ReplyJob request -->
+<!-- tsune.v1.JobService/ReplyJob request -->
 ```json
 {"jobId": "j_cc205867de0efc0e", "message": "Keep the old endpoint as an alias for one release."}
 ```
 
-<!-- jidoka.v1.JobService/ReplyJob response -->
+<!-- tsune.v1.JobService/ReplyJob response -->
 ```json
 {"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy"}}
 ```
 
 ## Delete a job
 
-`jidoka.v1.JobService/DeleteJob` removes a job with its runs, logs and history for good. It
+`tsune.v1.JobService/DeleteJob` removes a job with its runs, logs and history for good. It
 needs a full-scope token.
 
-<!-- jidoka.v1.JobService/DeleteJob request -->
+<!-- tsune.v1.JobService/DeleteJob request -->
 ```json
 {"jobId": "j_cc205867de0efc0e"}
 ```
 
-<!-- jidoka.v1.JobService/DeleteJob response -->
+<!-- tsune.v1.JobService/DeleteJob response -->
 ```json
 {}
 ```
 
 ## Requests and answers
 
-A procedure is at `$JIDOKA_URL/api/jidoka.v1.<Service>/<Method>`.
+A procedure is at `$TSUNE_URL/api/tsune.v1.<Service>/<Method>`.
 
 | Call | Method | Message |
 | --- | --- | --- |
@@ -639,8 +639,8 @@ the codes that you will meet:
 
 ## Access
 
-Every call needs a token from `jidoka token create`, sent as
-`Authorization: Bearer $JIDOKA_TOKEN`, or the web app's sign-in cookie.
+Every call needs a token from `tsune token create`, sent as
+`Authorization: Bearer $TSUNE_TOKEN`, or the web app's sign-in cookie.
 
 | Token or user | What it can do |
 | --- | --- |
@@ -663,7 +663,7 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | `key` | Your ID for the request, at most 200 bytes. A retry with the same key and the same kind of work (a `prompt` or an `issue_number`) returns the same job, so retries are safe |
 | `repository` | A connected repository, as `owner/name`. It is in `github.repositories`, or added on Settings → Projects |
 | `pipeline` | Optional. A pipeline in the factory. Without one, the job uses `default_pipeline`. That pipeline clones the repository, implements the change, opens one pull request, runs `merge-gate`, and merges when the project's `auto_merge` is on |
-| `baseBranch` | Optional. The branch to fork `jidoka/<job-id>` from and to open the pull request against, such as `develop` or `release/1.2`. Without one, the repository's default branch. An invalid git branch name is `invalid_argument` |
+| `baseBranch` | Optional. The branch to fork `tsune/<job-id>` from and to open the pull request against, such as `develop` or `release/1.2`. Without one, the repository's default branch. An invalid git branch name is `invalid_argument` |
 | `inputs` | Optional. String values for the [pipeline's inputs](pipelines.md#pipeline-inputs). A missing required input, an undeclared name, or a value over 1024 bytes is `invalid_argument`. `repo` is not an input: name the repository in `repository` |
 | `options` | Optional. How the job's agents run, in place of the pipeline's options, such as `{"harness": "claude", "effort": "high"}`. The keys are `harness`, `model`, and [`effort` and `advisor`](agents-and-skills.md#effort-and-advisor). An option that an agent's harness does not take is `invalid_argument` |
 | `runsOn` | Optional. Runner labels, such as `["macos", "arm64"]`, that a runner must advertise to take the job's runs. They add to the pipeline's `runs_on` |
@@ -688,7 +688,7 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | `JOB_STATE_QUEUED` | Waiting for a runner |
 | `JOB_STATE_RUNNING` | A runner holds it |
 | `JOB_STATE_WAITING` | Paused at a human [approval gate](gates.md#pause-a-job-for-approval). `gate` says what it asks. Approve it to resume from the next step, or deny or cancel it |
-| `JOB_STATE_PR_READY` | It opened a pull request that is not merged yet. `pullRequest.waitsForChecks` says whether Jidoka merges it once its checks pass, or a person must |
+| `JOB_STATE_PR_READY` | It opened a pull request that is not merged yet. `pullRequest.waitsForChecks` says whether Tsune merges it once its checks pass, or a person must |
 | `JOB_STATE_DONE` | It finished. `pullRequest`, when set, says whether the pull request is open, merged or closed. `pullRequest.mergedBy` says who merged it, as [Who merged a pull request](#who-merged-a-pull-request) says |
 | `JOB_STATE_FAILED` | It could not finish |
 | `JOB_STATE_CANCELLED` | Someone cancelled or denied it, or a gate timed out |
@@ -709,16 +709,16 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 
 ### Pull request state
 
-Jidoka checks each open pull request on the job's branch every minute, so `pullRequest.state`
-changes within about a minute of a merge or a close. Jidoka stops checking after the pull request
+Tsune checks each open pull request on the job's branch every minute, so `pullRequest.state`
+changes within about a minute of a merge or a close. Tsune stops checking after the pull request
 merges or closes.
 
 ### Who merged a pull request
 
-`pullRequest.mergedBy` is `jidoka` when Jidoka merged by itself. When a team member merged the
-pull request from Jidoka, it is their GitHub login, or their email when they have no login. Jidoka
+`pullRequest.mergedBy` is `tsune` when Tsune merged by itself. When a team member merged the
+pull request from Tsune, it is their GitHub login, or their email when they have no login. Tsune
 keeps the member's ID and reads their login when asked, so a renamed account shows its new login.
-A merge on the forge leaves it empty. A merge from Jidoka with a token that acts for no team
+A merge on the forge leaves it empty. A merge from Tsune with a token that acts for no team
 member leaves it empty too.
 
 ### Streams
@@ -739,7 +739,7 @@ proxy does not close it as idle. A heartbeat names no change.
 
 ### What WatchJob sends
 
-`WatchJob` sends every event after `sinceSeq` in order, each once, then each new event as Jidoka
+`WatchJob` sends every event after `sinceSeq` in order, each once, then each new event as Tsune
 writes it. The first message has no `event` and no `runId`, and its `seq` is where the stream
 starts. A message with a `runId` says that the run was queued, started, ended or printed more. A
 heartbeat's `seq` is the same as the last message's.
@@ -756,6 +756,6 @@ as one message.
 ## Keep the examples true
 
 `internal/controlplane/run_api_docs_test.go` reads this page. Every JSON block that follows a
-`<!-- jidoka.v1.Service/Method request -->` or `response` comment must parse strictly into that
+`<!-- tsune.v1.Service/Method request -->` or `response` comment must parse strictly into that
 method's message, with no unknown field. Every method of `JobService` and `RunService` must have
 both. If you rename a field in the `.proto` files, that test fails until this page follows.

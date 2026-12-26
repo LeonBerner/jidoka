@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forgeauth"
-	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forgeauth"
+	"github.com/LeonBerner/tsune/internal/harness"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func TestAgentBuildsItsTurnFromTheControlDirectory(t *testing.T) {
@@ -34,12 +34,12 @@ func TestAgentBuildsItsTurnFromTheControlDirectory(t *testing.T) {
 	writeControl("agents/review.md", "---\nharness: codex\n---\nReview the branch.\n")
 	writeControl("prompts/rules.md", "Run headless.\n")
 	writeControl("prompt.md", "Fix the toast.")
-	t.Setenv("JIDOKA_REPO", "owner/repo")
-	t.Setenv("JIDOKA_BRANCH", "jidoka/7")
-	t.Setenv("JIDOKA_HARNESS", "")
-	t.Setenv("JIDOKA_MODEL", "")
-	t.Setenv("JIDOKA_EFFORT", "")
-	t.Setenv("JIDOKA_ADVISOR", "")
+	t.Setenv("TSUNE_REPO", "owner/repo")
+	t.Setenv("TSUNE_BRANCH", "tsune/7")
+	t.Setenv("TSUNE_HARNESS", "")
+	t.Setenv("TSUNE_MODEL", "")
+	t.Setenv("TSUNE_EFFORT", "")
+	t.Setenv("TSUNE_ADVISOR", "")
 
 	system, task, agent, err := agentTurn(control, "review", io.Discard)
 	if err != nil {
@@ -48,7 +48,7 @@ func TestAgentBuildsItsTurnFromTheControlDirectory(t *testing.T) {
 	if agent.Harness != "codex" || task != "Fix the toast." {
 		t.Fatalf("agent = %+v, task = %q", agent, task)
 	}
-	want := "You are working in a clone of owner/repo on branch jidoka/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\nRun headless.\n\nReview the branch."
+	want := "You are working in a clone of owner/repo on branch tsune/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\nRun headless.\n\nReview the branch."
 	if system != want {
 		t.Fatalf("system =\n%s\nwant\n%s", system, want)
 	}
@@ -74,20 +74,20 @@ func TestAgentListsTheSkillsAfterTheRulesInEveryHarness(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("JIDOKA_REPO", "owner/repo")
-	t.Setenv("JIDOKA_BRANCH", "jidoka/7")
-	t.Setenv("JIDOKA_MODEL", "")
-	t.Setenv("JIDOKA_EFFORT", "")
-	t.Setenv("JIDOKA_ADVISOR", "")
+	t.Setenv("TSUNE_REPO", "owner/repo")
+	t.Setenv("TSUNE_BRANCH", "tsune/7")
+	t.Setenv("TSUNE_MODEL", "")
+	t.Setenv("TSUNE_EFFORT", "")
+	t.Setenv("TSUNE_ADVISOR", "")
 
-	want := "You are working in a clone of owner/repo on branch jidoka/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\n" +
+	want := "You are working in a clone of owner/repo on branch tsune/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\n" +
 		"Run headless.\n\n" +
 		"Skills you can read. Open a SKILL.md when its description fits the task:\n" +
 		"- core: Read first, then the rest. (" + filepath.Join(control, "skills", "core", "SKILL.md") + ")\n" +
 		"- review: Review a change. (" + filepath.Join(control, "skills", "review", "SKILL.md") + ")\n\n" +
 		"Review the branch."
 	for _, name := range contract.HarnessNames() {
-		t.Setenv("JIDOKA_HARNESS", name)
+		t.Setenv("TSUNE_HARNESS", name)
 		system, _, agent, err := agentTurn(control, "review", io.Discard)
 		if err != nil || agent.Harness != name {
 			t.Fatalf("%s: agent = %+v, err = %v", name, agent, err)
@@ -121,20 +121,20 @@ func TestAgentRecordsAnEstimateOfItsContext(t *testing.T) {
 	}
 	t.Chdir(workspace)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+pathWithoutACP())
-	t.Setenv("JIDOKA_DIR", control)
-	t.Setenv("JIDOKA_REPO", "owner/repo")
-	t.Setenv("JIDOKA_BRANCH", "jidoka/7")
-	t.Setenv("JIDOKA_BASE_BRANCH", "")
-	t.Setenv("JIDOKA_HARNESS", "")
-	t.Setenv("JIDOKA_MODEL", "")
-	t.Setenv("JIDOKA_EFFORT", "")
-	t.Setenv("JIDOKA_ADVISOR", "")
+	t.Setenv("TSUNE_DIR", control)
+	t.Setenv("TSUNE_REPO", "owner/repo")
+	t.Setenv("TSUNE_BRANCH", "tsune/7")
+	t.Setenv("TSUNE_BASE_BRANCH", "")
+	t.Setenv("TSUNE_HARNESS", "")
+	t.Setenv("TSUNE_MODEL", "")
+	t.Setenv("TSUNE_EFFORT", "")
+	t.Setenv("TSUNE_ADVISOR", "")
 
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"agent", "implement"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
 		t.Fatalf("code = %d, stderr = %s", code, stderr.String())
 	}
-	system := "You are working in a clone of owner/repo on branch jidoka/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\n" +
+	system := "You are working in a clone of owner/repo on branch tsune/7.\nThe control directory is " + control + ". Files named below without a path are there.\n\n" +
 		"Run headless.\n\n" +
 		"Skills you can read. Open a SKILL.md when its description fits the task:\n" +
 		"- core: Read first. (" + filepath.Join(control, "skills", "core", "SKILL.md") + ")\n\n" +
@@ -156,8 +156,8 @@ func TestAnAgentAScriptStartsGetsTheTokenThatOnlyReads(t *testing.T) {
 		agent string
 		want  string
 	}{
-		{"with a token that only reads", "read-token", "JIDOKA_FORGE_TOKEN=read-token GH_TOKEN=read-token GITHUB_TOKEN=read-token JIDOKA_FORGE_AGENT_TOKEN=unset"},
-		{"without one", "", "JIDOKA_FORGE_TOKEN=write-token GH_TOKEN=write-token GITHUB_TOKEN=write-token JIDOKA_FORGE_AGENT_TOKEN=unset"},
+		{"with a token that only reads", "read-token", "TSUNE_FORGE_TOKEN=read-token GH_TOKEN=read-token GITHUB_TOKEN=read-token TSUNE_FORGE_AGENT_TOKEN=unset"},
+		{"without one", "", "TSUNE_FORGE_TOKEN=write-token GH_TOKEN=write-token GITHUB_TOKEN=write-token TSUNE_FORGE_AGENT_TOKEN=unset"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			control, bin := t.TempDir(), t.TempDir()
@@ -165,7 +165,7 @@ func TestAnAgentAScriptStartsGetsTheTokenThatOnlyReads(t *testing.T) {
 			for path, body := range map[string]string{
 				filepath.Join(control, "agents", "publish.md"): "---\nharness: claude\n---\nWrite the pull request.\n",
 				filepath.Join(control, "prompt.md"):            "Fix the toast.",
-				filepath.Join(bin, "claude"): "#!/bin/sh\necho \"JIDOKA_FORGE_TOKEN=$JIDOKA_FORGE_TOKEN GH_TOKEN=$GH_TOKEN GITHUB_TOKEN=$GITHUB_TOKEN JIDOKA_FORGE_AGENT_TOKEN=${JIDOKA_FORGE_AGENT_TOKEN-unset}\" > " + seen + "\n" +
+				filepath.Join(bin, "claude"): "#!/bin/sh\necho \"TSUNE_FORGE_TOKEN=$TSUNE_FORGE_TOKEN GH_TOKEN=$GH_TOKEN GITHUB_TOKEN=$GITHUB_TOKEN TSUNE_FORGE_AGENT_TOKEN=${TSUNE_FORGE_AGENT_TOKEN-unset}\" > " + seen + "\n" +
 					"printf '%s\\n' '{\"type\":\"result\",\"usage\":{\"input_tokens\":5}}'\n",
 			} {
 				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -177,8 +177,8 @@ func TestAnAgentAScriptStartsGetsTheTokenThatOnlyReads(t *testing.T) {
 			}
 			t.Chdir(t.TempDir())
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+pathWithoutACP())
-			t.Setenv("JIDOKA_DIR", control)
-			for _, name := range []string{"JIDOKA_HARNESS", "JIDOKA_MODEL", "JIDOKA_EFFORT", "JIDOKA_ADVISOR"} {
+			t.Setenv("TSUNE_DIR", control)
+			for _, name := range []string{"TSUNE_HARNESS", "TSUNE_MODEL", "TSUNE_EFFORT", "TSUNE_ADVISOR"} {
 				t.Setenv(name, "")
 			}
 			for _, name := range forgeauth.TokenVariables {
@@ -203,7 +203,7 @@ func TestAnAgentAScriptStartsGetsTheTokenThatOnlyReads(t *testing.T) {
 }
 
 func TestAgentNeedsAStep(t *testing.T) {
-	t.Setenv("JIDOKA_DIR", "")
+	t.Setenv("TSUNE_DIR", "")
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"agent", "implement"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 || !strings.Contains(stderr.String(), "runs inside a step") {
 		t.Fatalf("code = %d, stderr = %q", code, stderr.String())
@@ -225,10 +225,10 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 		}
 	}
 
-	t.Setenv("JIDOKA_EFFORT", "")
-	t.Setenv("JIDOKA_ADVISOR", "")
-	t.Setenv("JIDOKA_HARNESS", "agy")
-	t.Setenv("JIDOKA_MODEL", "gemini-4-neon-high")
+	t.Setenv("TSUNE_EFFORT", "")
+	t.Setenv("TSUNE_ADVISOR", "")
+	t.Setenv("TSUNE_HARNESS", "agy")
+	t.Setenv("TSUNE_MODEL", "gemini-4-neon-high")
 	_, _, agent, err := agentTurn(control, "review", io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -237,8 +237,8 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 		t.Fatalf("agent = %+v", agent)
 	}
 
-	t.Setenv("JIDOKA_HARNESS", "codex")
-	t.Setenv("JIDOKA_MODEL", "")
+	t.Setenv("TSUNE_HARNESS", "codex")
+	t.Setenv("TSUNE_MODEL", "")
 	_, _, agent, err = agentTurn(control, "review", io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -247,8 +247,8 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 		t.Fatalf("agent = %+v", agent)
 	}
 
-	t.Setenv("JIDOKA_HARNESS", "")
-	t.Setenv("JIDOKA_MODEL", "opus")
+	t.Setenv("TSUNE_HARNESS", "")
+	t.Setenv("TSUNE_MODEL", "opus")
 	_, _, agent, err = agentTurn(control, "review", io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -257,28 +257,28 @@ func TestAgentRespectsHarnessAndModelEnvOverrides(t *testing.T) {
 		t.Fatalf("agent = %+v", agent)
 	}
 
-	t.Setenv("JIDOKA_EFFORT", "high")
-	t.Setenv("JIDOKA_ADVISOR", "fable")
+	t.Setenv("TSUNE_EFFORT", "high")
+	t.Setenv("TSUNE_ADVISOR", "fable")
 	_, _, agent, err = agentTurn(control, "review", io.Discard)
 	if err != nil || agent.Effort != "high" || agent.Advisor != "fable" {
 		t.Fatalf("agent = %+v, err = %v", agent, err)
 	}
-	t.Setenv("JIDOKA_EFFORT", "ultra")
+	t.Setenv("TSUNE_EFFORT", "ultra")
 	if _, _, _, err := agentTurn(control, "review", io.Discard); err == nil || !strings.Contains(err.Error(), "effort on harness claude") {
 		t.Fatalf("error = %v", err)
 	}
-	t.Setenv("JIDOKA_EFFORT", "")
-	t.Setenv("JIDOKA_ADVISOR", "")
+	t.Setenv("TSUNE_EFFORT", "")
+	t.Setenv("TSUNE_ADVISOR", "")
 
-	t.Setenv("JIDOKA_HARNESS", "bogus")
-	t.Setenv("JIDOKA_MODEL", "")
-	if _, _, _, err := agentTurn(control, "review", io.Discard); err == nil || !strings.HasPrefix(err.Error(), "agents/review.md with JIDOKA_HARNESS, JIDOKA_MODEL, JIDOKA_EFFORT and JIDOKA_ADVISOR applied: harness must be one of ") {
+	t.Setenv("TSUNE_HARNESS", "bogus")
+	t.Setenv("TSUNE_MODEL", "")
+	if _, _, _, err := agentTurn(control, "review", io.Discard); err == nil || !strings.HasPrefix(err.Error(), "agents/review.md with TSUNE_HARNESS, TSUNE_MODEL, TSUNE_EFFORT and TSUNE_ADVISOR applied: harness must be one of ") {
 		t.Fatalf("error = %v", err)
 	}
 }
 
-func TestJidokaAgentHelper(t *testing.T) {
-	if os.Getenv("JIDOKA_TEST_CLI") != "1" {
+func TestTsuneAgentHelper(t *testing.T) {
+	if os.Getenv("TSUNE_TEST_CLI") != "1" {
 		return
 	}
 	sep := slices.Index(os.Args, "--")
@@ -303,11 +303,11 @@ func TestRunnerShellScriptsRespectHarnessAndModelOverrides(t *testing.T) {
 		}
 	}
 
-	writeBin("jidoka", fmt.Sprintf(`#!/bin/sh
+	writeBin("tsune", fmt.Sprintf(`#!/bin/sh
 if [ "$1" = "push" ]; then
   exit 0
 fi
-exec env JIDOKA_TEST_CLI=1 %q -test.run=^TestJidokaAgentHelper$ -- "$@"
+exec env TSUNE_TEST_CLI=1 %q -test.run=^TestTsuneAgentHelper$ -- "$@"
 `, testBinary))
 
 	writeBin("agy", fmt.Sprintf(`#!/bin/sh
@@ -320,11 +320,11 @@ for arg in "$@"; do
   prev="$arg"
 done
 printf 'agy %%s\n' "$model" >> %q
-if [ ! -f "$JIDOKA_DIR/review.json" ]; then
-  if [ -f "$JIDOKA_DIR/first-review.json" ]; then
-    printf '{"verdict":"accepted","summary":"All fixed."}\n' > "$JIDOKA_DIR/review.json"
+if [ ! -f "$TSUNE_DIR/review.json" ]; then
+  if [ -f "$TSUNE_DIR/first-review.json" ]; then
+    printf '{"verdict":"accepted","summary":"All fixed."}\n' > "$TSUNE_DIR/review.json"
   else
-    printf '{"verdict":"revision_needed","summary":"Fix one issue."}\n' > "$JIDOKA_DIR/review.json"
+    printf '{"verdict":"revision_needed","summary":"Fix one issue."}\n' > "$TSUNE_DIR/review.json"
   fi
 fi
 printf '{"event":"init","init":{"model":"gemini-4-neon-high"}}\n'
@@ -350,16 +350,16 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		JobID:      "j_1",
 		Pipeline:   "neon",
 		Repository: "owner/repo",
-		Branch:     "jidoka/j_1",
+		Branch:     "tsune/j_1",
 		Vars:       map[string]string{"repo": "owner/repo"},
 		Prompt:     "Add feature X.",
 		Files: map[string]string{
 			"agents/review.md":   "---\nharness: claude\n---\nReview the branch.\n",
 			"agents/revise.md":   "---\nharness: claude\n---\nAddress the review.\n",
 			"agents/publish.md":  "---\nharness: claude\n---\nOpen a PR.\n",
-			"scripts/review.sh":  "#!/bin/sh\nset -e\nrm -f \"$JIDOKA_DIR/review.json\"\njidoka agent review\njidoka verdict\n",
-			"scripts/revise.sh":  "#!/bin/sh\nset -e\n[ \"$(jidoka verdict)\" = revision_needed ] || exit 0\njidoka agent revise\nmv \"$JIDOKA_DIR/review.json\" \"$JIDOKA_DIR/first-review.json\"\njidoka agent review\njidoka verdict\n",
-			"scripts/publish.sh": "#!/bin/sh\nset -e\njidoka push\njidoka agent publish\n",
+			"scripts/review.sh":  "#!/bin/sh\nset -e\nrm -f \"$TSUNE_DIR/review.json\"\ntsune agent review\ntsune verdict\n",
+			"scripts/revise.sh":  "#!/bin/sh\nset -e\n[ \"$(tsune verdict)\" = revision_needed ] || exit 0\ntsune agent revise\nmv \"$TSUNE_DIR/review.json\" \"$TSUNE_DIR/first-review.json\"\ntsune agent review\ntsune verdict\n",
+			"scripts/publish.sh": "#!/bin/sh\nset -e\ntsune push\ntsune agent publish\n",
 		},
 		Steps: []runnerv1.Step{
 			{Name: "review", Run: "review.sh", AgentOptions: runnerv1.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}},
@@ -367,8 +367,8 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 			{Name: "publish", Run: "publish.sh", AgentOptions: runnerv1.AgentOptions{Harness: "claude", Model: "opus"}},
 		},
 		TimeoutMillis: time.Minute.Milliseconds(),
-		GitName:       "jidoka-bot",
-		GitEmail:      "jidoka-bot@users.noreply.github.com",
+		GitName:       "tsune-bot",
+		GitEmail:      "tsune-bot@users.noreply.github.com",
 	}
 
 	root := t.TempDir()
@@ -378,7 +378,7 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		GitHubToken: "token",
 		Environment: []string{"PATH=" + binDir + string(os.PathListSeparator) + pathWithoutACP()},
 		Home:        filepath.Join(root, "home"),
-		Jidoka:      filepath.Join(binDir, "jidoka"),
+		Tsune:       filepath.Join(binDir, "tsune"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -439,9 +439,9 @@ printf '{"type":"result","num_turns":1,"total_cost_usd":0.42,"usage":{"input_tok
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+pathWithoutACP())
-	t.Setenv("JIDOKA_DIR", control)
-	t.Setenv("JIDOKA_HARNESS", "agy")
-	t.Setenv("JIDOKA_MODEL", "gemini-4-neon-high")
+	t.Setenv("TSUNE_DIR", control)
+	t.Setenv("TSUNE_HARNESS", "agy")
+	t.Setenv("TSUNE_MODEL", "gemini-4-neon-high")
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"agent", "review"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
 		t.Fatalf("code = %d, stderr = %s", code, stderr.String())

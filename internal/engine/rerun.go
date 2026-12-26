@@ -5,9 +5,9 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/orchestrator"
 )
 
 func (p PersonActions) Rerun(ctx context.Context, id, by string, actsFor jobs.ActsFor, again record.Again) (record.Job, error) {

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 )
 
 type fakeLinear struct {
@@ -81,7 +81,7 @@ func TestLinearSignsInWithTheCredentialsItWasGiven(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			linear := newLinear(t)
 			planetest.Start(t, planetest.Options{LinearURL: linear.URL, Intervals: controlplane.Intervals{Sources: 20 * time.Millisecond}, Config: func(settings *config.Config) {
-				onLinear(nil, map[string]string{"ENG": "owner/jidoka"})(settings)
+				onLinear(nil, map[string]string{"ENG": "owner/tsune"})(settings)
 				settings.Linear.Token, settings.Linear.ClientID, settings.Linear.ClientSecret = test.token, test.client, test.secret
 			}})
 			linear.asked(t, test.authorization)
@@ -91,7 +91,7 @@ func TestLinearSignsInWithTheCredentialsItWasGiven(t *testing.T) {
 				t.Fatalf("Linear was asked with %q, want only %q", linear.tokens, test.authorization)
 			}
 			if test.signedIn == "" && len(linear.signIns) != 0 || test.signedIn != "" && !slices.Equal(linear.signIns, []string{test.signedIn}) {
-				t.Fatalf("Jidoka signed in as %q, want %q once", linear.signIns, test.signedIn)
+				t.Fatalf("Tsune signed in as %q, want %q once", linear.signIns, test.signedIn)
 			}
 		})
 	}

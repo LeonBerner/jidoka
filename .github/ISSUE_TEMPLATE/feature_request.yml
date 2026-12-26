@@ -1,5 +1,5 @@
 name: Feature request
-description: Propose a focused improvement to Jidoka
+description: Propose a focused improvement to Tsune
 title: "feat: "
 labels:
   - enhancement
@@ -8,7 +8,7 @@ body:
     id: problem
     attributes:
       label: Problem
-      description: What user or operational problem should Jidoka solve?
+      description: What user or operational problem should Tsune solve?
       placeholder: Describe the current limitation and who it affects.
     validations:
       required: true

@@ -103,7 +103,7 @@ func TestLoadSaysWhyAKeyCommandFailedButNotWhatItPrinted(t *testing.T) {
 		"no output":         {shell("true"), "printed nothing"},
 		"no key":            {shell("echo hunter2"), "not in PEM format"},
 		"too much output":   {shell("while :; do echo hunter2hunter2hunter2; done"), "larger than"},
-		"a missing program": {KeySource{Command: []string{"jidoka-no-such-program"}}, "executable file not found"},
+		"a missing program": {KeySource{Command: []string{"tsune-no-such-program"}}, "executable file not found"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			app, _, err := Load(t.Context(), 1, test.source)

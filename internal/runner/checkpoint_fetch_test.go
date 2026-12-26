@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func serveGitOverHTTPS(t *testing.T, bare, token string) (repository, caFile string) {
@@ -74,12 +74,12 @@ func pauseThenOrphanBase(t *testing.T, bare, repository, token, caFile string) (
 	base := runTestGit(t, probe, "rev-parse", "HEAD")
 
 	res, _ := runWithForgeToken(t, forgeRequest(repository,
-		runnerv1.Step{Name: "checkout", Run: `git clone --quiet 'https://` + repository + `.git' . && git switch -c "$JIDOKA_BRANCH"`},
+		runnerv1.Step{Name: "checkout", Run: `git clone --quiet 'https://` + repository + `.git' . && git switch -c "$TSUNE_BRANCH"`},
 		runnerv1.Step{Name: "spec", Run: `
 printf 'agent spec version\n' > README.md
 git add README.md
 git commit -qm "Agent modifies README"
-printf 'Spec details\n' > "$JIDOKA_DIR/spec.md"
+printf 'Spec details\n' > "$TSUNE_DIR/spec.md"
 `},
 		runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Approve?", Details: "spec.md"}},
 		runnerv1.Step{Name: "implement", Run: `true`},
@@ -117,7 +117,7 @@ func TestResumeFetchesAnOrphanedBaseWithTheForgeToken(t *testing.T) {
 	host, _, _ := strings.Cut(repository, "/")
 	request := forgeRequest(repository,
 		runnerv1.Step{Name: "checkout", Run: `
-git clone --quiet --depth=1 'https://` + repository + `.git' . && git switch -c "$JIDOKA_BRANCH" &&
+git clone --quiet --depth=1 'https://` + repository + `.git' . && git switch -c "$TSUNE_BRANCH" &&
 git config credential.helper '!` + trap + ` plain' &&
 git config 'credential.https://` + host + `.helper' '!` + trap + ` host' &&
 git config 'credential.https://` + repository + `.git.helper' '!` + trap + ` path'
@@ -127,7 +127,7 @@ git config 'credential.https://` + repository + `.git.helper' '!` + trap + ` pat
 		runnerv1.Step{Name: "implement", Run: `
 test "$(git rev-parse HEAD~1)" = "` + base + `"
 grep -q "agent spec version" README.md
-printf 'Restored the orphaned base.\n' > "$JIDOKA_DIR/result.md"
+printf 'Restored the orphaned base.\n' > "$TSUNE_DIR/result.md"
 `},
 	)
 	request.ResumeFromStep = "implement"
@@ -152,7 +152,7 @@ func TestResumeWithAWrongTokenSaysWhichBaseItCouldNotFetch(t *testing.T) {
 	// The wrong token cannot clone, so the checkout clones the files and
 	// then points origin at the served repository.
 	request := forgeRequest(repository,
-		runnerv1.Step{Name: "checkout", Run: `git clone --quiet --depth=1 'file://` + bare + `' . && git remote set-url origin 'https://` + repository + `.git' && git switch -c "$JIDOKA_BRANCH"`},
+		runnerv1.Step{Name: "checkout", Run: `git clone --quiet --depth=1 'file://` + bare + `' . && git remote set-url origin 'https://` + repository + `.git' && git switch -c "$TSUNE_BRANCH"`},
 		runnerv1.Step{Name: "spec", Run: `exit 99`},
 		runnerv1.Step{Name: "approve", Gate: &runnerv1.Gate{Message: "Approve?", Details: "spec.md"}},
 		runnerv1.Step{Name: "implement", Run: `echo "must not run" >&2; exit 99`},

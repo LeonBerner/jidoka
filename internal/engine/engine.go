@@ -16,17 +16,17 @@ import (
 	"sync"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/metrics"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/metrics"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/ship"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const tickInterval = time.Second
@@ -61,7 +61,7 @@ type Options struct {
 	Traces       SpanExporter
 	MayStartJobs func(ctx context.Context, login string) (bool, error)
 	// An error from Writer stops work on every comment until a later look. Without
-	// Writer, nobody reads a comment that says stop, so Jidoka merges nothing itself.
+	// Writer, nobody reads a comment that says stop, so Tsune merges nothing itself.
 	Writer     func(ctx context.Context, repo forge.RepoRef, account forge.Account, jobID string, commands bool) (ship.Writer, error)
 	Access     Access
 	PublicURL  string
@@ -176,7 +176,7 @@ func (e *Engine) serve(ctx context.Context) {
 			return
 		case <-ticker.C:
 			if err := e.ExpireLeases(ctx); err != nil && ctx.Err() == nil {
-				fmt.Fprintf(e.Log, "jidoka: engine: %v\n", err)
+				fmt.Fprintf(e.Log, "tsune: engine: %v\n", err)
 			}
 		}
 	}
@@ -301,7 +301,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 		gateStepName = waitingGateStep(completion)
 		gate = lookupGateIn(runFac, loadedJob.Agent, gateStepName)
 		if reason := unapprovable(loadedRun, gateStepName, gate, completion.Checkpoint); reason != "" {
-			fmt.Fprintf(e.Log, "jidoka: job %s run %s does not wait at a gate: %s\n", loadedJob.ID, runID, reason)
+			fmt.Fprintf(e.Log, "tsune: job %s run %s does not wait at a gate: %s\n", loadedJob.ID, runID, reason)
 			failAt(gateStepName, reason, &completion)
 			runStatus, protocolBroken = runs.Failed, true
 		}
@@ -316,7 +316,7 @@ func (e *Engine) Complete(ctx context.Context, runID string, completion runnerv1
 			return err
 		}
 		if refused != nil {
-			fmt.Fprintf(e.Log, "jidoka: job %s run %s starts no linked jobs: step %s: %s\n", loadedJob.ID, runID, refused.step, refused.reason)
+			fmt.Fprintf(e.Log, "tsune: job %s run %s starts no linked jobs: step %s: %s\n", loadedJob.ID, runID, refused.step, refused.reason)
 			failAt(refused.step, refused.reason, &completion)
 			runStatus = runs.Failed
 		}
@@ -461,25 +461,25 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 		return nil, nil, nil
 	}
 	if fac == nil {
-		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: factory is not configured\n", parent.ID, run.ID)
+		fmt.Fprintf(e.Log, "tsune: ignoring triggers for job %s run %s: factory is not configured\n", parent.ID, run.ID)
 		return nil, nil, nil
 	}
 	pipeline, ok := fac.Pipeline(parent.Agent)
 	if !ok {
-		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: parent pipeline %q not found\n", parent.ID, run.ID, parent.Agent)
+		fmt.Fprintf(e.Log, "tsune: ignoring triggers for job %s run %s: parent pipeline %q not found\n", parent.ID, run.ID, parent.Agent)
 		return nil, nil, nil
 	}
 	// A run may report only the trigger steps it carries out.
 	part, ok := runPart(pipeline, run)
 	if !ok {
-		fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: pipeline %q has no merge gate run\n", parent.ID, run.ID, parent.Agent)
+		fmt.Fprintf(e.Log, "tsune: ignoring triggers for job %s run %s: pipeline %q has no merge gate run\n", parent.ID, run.ID, parent.Agent)
 		return nil, nil, nil
 	}
 	minStepIdx := 0
 	if run.ResumeFromStep != "" {
 		minStepIdx = pipelineStepIndex(part.Steps, run.ResumeFromStep)
 		if minStepIdx < 0 {
-			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: resume step %q not in pipeline %q\n", parent.ID, run.ID, run.ResumeFromStep, parent.Agent)
+			fmt.Fprintf(e.Log, "tsune: ignoring triggers for job %s run %s: resume step %q not in pipeline %q\n", parent.ID, run.ID, run.ResumeFromStep, parent.Agent)
 			return nil, nil, nil
 		}
 	}
@@ -493,11 +493,11 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 	if runStatus == runs.Waiting {
 		gateIdx := pipelineStepIndex(part.Steps, gateStepName)
 		if gateStepName == "" || gateIdx < minStepIdx || gateIdx >= len(part.Steps) || part.Steps[gateIdx].Gate == nil {
-			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q not declared in pipeline %q\n", parent.ID, run.ID, gateStepName, parent.Agent)
+			fmt.Fprintf(e.Log, "tsune: ignoring triggers for job %s run %s: waiting gate step %q not declared in pipeline %q\n", parent.ID, run.ID, gateStepName, parent.Agent)
 			return nil, nil, nil
 		}
 		if gateIdx != maxStepIdx {
-			fmt.Fprintf(e.Log, "jidoka: ignoring triggers for job %s run %s: waiting gate step %q skipped earlier gate %q in pipeline %q\n", parent.ID, run.ID, gateStepName, part.Steps[maxStepIdx].Name, parent.Agent)
+			fmt.Fprintf(e.Log, "tsune: ignoring triggers for job %s run %s: waiting gate step %q skipped earlier gate %q in pipeline %q\n", parent.ID, run.ID, gateStepName, part.Steps[maxStepIdx].Name, parent.Agent)
 			return nil, nil, nil
 		}
 	}
@@ -520,7 +520,7 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 		seen[trig.Step] = struct{}{}
 		declared, ok := allowed[trig.Step]
 		if !ok {
-			fmt.Fprintf(e.Log, "jidoka: ignoring unauthorized trigger step %q for job %s run %s (pipeline %q)\n", trig.Step, parent.ID, run.ID, parent.Agent)
+			fmt.Fprintf(e.Log, "tsune: ignoring unauthorized trigger step %q for job %s run %s (pipeline %q)\n", trig.Step, parent.ID, run.ID, parent.Agent)
 			continue
 		}
 		if declared.From != "" {
@@ -532,12 +532,12 @@ func (e *Engine) resolveTriggers(ctx context.Context, fac *factory.Factory, pare
 			continue
 		}
 		if trig.Pipeline != declared.Pipeline || !maps.Equal(trig.Vars, declared.Vars) {
-			fmt.Fprintf(e.Log, "jidoka: ignoring mismatched trigger step %q for job %s run %s (got pipeline %q, want %q)\n", trig.Step, parent.ID, run.ID, trig.Pipeline, declared.Pipeline)
+			fmt.Fprintf(e.Log, "tsune: ignoring mismatched trigger step %q for job %s run %s (got pipeline %q, want %q)\n", trig.Step, parent.ID, run.ID, trig.Pipeline, declared.Pipeline)
 			continue
 		}
 		targetPipeline, ok := fac.Pipeline(declared.Pipeline)
 		if !ok {
-			fmt.Fprintf(e.Log, "jidoka: ignoring trigger step %q for job %s run %s: target pipeline %q not found\n", trig.Step, parent.ID, run.ID, declared.Pipeline)
+			fmt.Fprintf(e.Log, "tsune: ignoring trigger step %q for job %s run %s: target pipeline %q not found\n", trig.Step, parent.ID, run.ID, declared.Pipeline)
 			continue
 		}
 		if !promptLoaded {

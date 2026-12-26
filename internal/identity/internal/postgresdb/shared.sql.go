@@ -9,7 +9,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/identity/internal/sqlitedb"
 )
 
 const acceptInvite = `-- name: AcceptInvite :exec

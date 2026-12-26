@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { UserRole } from "@/gen/jidoka/v1/identity_pb";
+import { UserRole } from "@/gen/tsune/v1/identity_pb";
 import { roles } from "../people";
 import type { NewInvite } from "./use-team";
 

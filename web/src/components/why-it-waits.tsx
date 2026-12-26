@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { PanelSection } from "@/components/ui/panel";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { TextLink } from "@/components/ui/text-link";
-import type { QueueWait } from "@/gen/jidoka/v1/jobs_pb";
+import type { QueueWait } from "@/gen/tsune/v1/jobs_pb";
 import { cn } from "./class-names";
 import { useHarnesses } from "@/shared/harnesses";
 import { clockTime, waitRows } from "@/shared/wait";

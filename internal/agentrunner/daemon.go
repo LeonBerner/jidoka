@@ -8,10 +8,10 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/harness"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 type Daemon struct {
@@ -55,7 +55,7 @@ func NewDaemon(runnerConfig Settings, executor sdk.Executor, log io.Writer) (*Da
 		log = io.Discard
 	}
 	if runnerConfig.Local() && !runnerConfig.Sandbox.Enabled && len(runnerConfig.StepUsers) == 0 {
-		fmt.Fprintln(log, "jidoka: warning: steps run as this runner's own user without a sandbox, so a step can read the runner's credentials from its files and its process; turn on sandbox.enabled, or set step_users (https://github.com/LeonBerner/tsune/blob/main/SECURITY.md#what-a-step-holds)")
+		fmt.Fprintln(log, "tsune: warning: steps run as this runner's own user without a sandbox, so a step can read the runner's credentials from its files and its process; turn on sandbox.enabled, or set step_users (https://github.com/LeonBerner/tsune/blob/main/SECURITY.md#what-a-step-holds)")
 	}
 	daemon := &Daemon{config: runnerConfig, token: token, executor: executor, log: log}
 	switch {
@@ -63,7 +63,7 @@ func NewDaemon(runnerConfig Settings, executor sdk.Executor, log io.Writer) (*Da
 		daemon.installed = harness.Installed(exec.LookPath)
 		for _, program := range runnerConfig.ACP {
 			if _, err := exec.LookPath(program); err != nil {
-				fmt.Fprintf(log, "jidoka: warning: acp: %s is not on PATH, so this runner takes no agent that runs it\n", program)
+				fmt.Fprintf(log, "tsune: warning: acp: %s is not on PATH, so this runner takes no agent that runs it\n", program)
 				continue
 			}
 			daemon.installed = append(daemon.installed, contract.ACPHarness(program))
@@ -74,7 +74,7 @@ func NewDaemon(runnerConfig Settings, executor sdk.Executor, log io.Writer) (*Da
 		if prober, ok := executor.(harnessProber); ok {
 			found, probeErr := prober.ProbeHarnesses(context.Background())
 			if probeErr != nil {
-				fmt.Fprintf(log, "jidoka: warning: could not probe harnesses: %v\n", probeErr)
+				fmt.Fprintf(log, "tsune: warning: could not probe harnesses: %v\n", probeErr)
 			} else {
 				daemon.installed = found
 			}
@@ -105,7 +105,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 	if ctx.Err() == nil {
 		if sweeper, ok := d.executor.(orphanSweeper); ok {
 			if err := sweeper.SweepOrphans(ctx, d.log); err != nil && ctx.Err() == nil {
-				fmt.Fprintf(d.log, "jidoka: warning: could not sweep what a crashed runner left: %v\n", err)
+				fmt.Fprintf(d.log, "tsune: warning: could not sweep what a crashed runner left: %v\n", err)
 			}
 		}
 	}

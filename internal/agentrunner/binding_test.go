@@ -15,10 +15,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/kuberunner"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/kuberunner"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 // echoHosts are HTTPS hosts that keep what each request says it is and the
@@ -81,7 +81,7 @@ func kubernetesKeeping(t *testing.T, credentials []runner.Credential) sdk.Execut
 // and the Kubernetes runner binds them in its registration.
 func TestEveryRunnerBindsTheSamePlaceholdersToTheSameHosts(t *testing.T) {
 	const modelKey, ownToken = "fixture-anthropic", "fixture-github"
-	variables := []string{"ANTHROPIC_API_KEY", "JIDOKA_FORGE_TOKEN", "JIDOKA_FORGE_AGENT_TOKEN", "JIDOKA_FORGE_READ_TOKEN_0", "JIDOKA_FORGE_READ_TOKEN_1"}
+	variables := []string{"ANTHROPIC_API_KEY", "TSUNE_FORGE_TOKEN", "TSUNE_FORGE_AGENT_TOKEN", "TSUNE_FORGE_READ_TOKEN_0", "TSUNE_FORGE_READ_TOKEN_1"}
 	for name, test := range map[string]struct {
 		kind, forge, agent string
 		reads              [2]string
@@ -92,20 +92,20 @@ func TestEveryRunnerBindsTheSamePlaceholdersToTheSameHosts(t *testing.T) {
 		"its own tokens": {
 			kind: "forgejo", forge: "run-token-1a", agent: "agent-token-2b", reads: [2]string{"read-token-3c", "read-token-4d"},
 			want: map[string]string{
-				"ANTHROPIC_API_KEY at model":         modelKey,
-				"JIDOKA_FORGE_TOKEN at forge":        "run-token-1a",
-				"JIDOKA_FORGE_AGENT_TOKEN at forge":  "agent-token-2b",
-				"JIDOKA_FORGE_READ_TOKEN_0 at forge": "read-token-3c",
-				"JIDOKA_FORGE_READ_TOKEN_1 at other": "read-token-4d",
+				"ANTHROPIC_API_KEY at model":        modelKey,
+				"TSUNE_FORGE_TOKEN at forge":        "run-token-1a",
+				"TSUNE_FORGE_AGENT_TOKEN at forge":  "agent-token-2b",
+				"TSUNE_FORGE_READ_TOKEN_0 at forge": "read-token-3c",
+				"TSUNE_FORGE_READ_TOKEN_1 at other": "read-token-4d",
 			},
 		},
 		"the runner's token": {
 			kind: "github",
 			want: map[string]string{
-				"ANTHROPIC_API_KEY at model":         modelKey,
-				"JIDOKA_FORGE_TOKEN at forge":        ownToken,
-				"JIDOKA_FORGE_READ_TOKEN_0 at forge": ownToken,
-				"JIDOKA_FORGE_READ_TOKEN_1 at other": ownToken,
+				"ANTHROPIC_API_KEY at model":        modelKey,
+				"TSUNE_FORGE_TOKEN at forge":        ownToken,
+				"TSUNE_FORGE_READ_TOKEN_0 at forge": ownToken,
+				"TSUNE_FORGE_READ_TOKEN_1 at other": ownToken,
 			},
 		},
 	} {

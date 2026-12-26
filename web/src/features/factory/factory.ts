@@ -1,5 +1,5 @@
-import type { Agent } from "@/gen/jidoka/v1/agents_pb";
-import type { ListPipelinesResponse, Pipeline, StepDefinition } from "@/gen/jidoka/v1/pipelines_pb";
+import type { Agent } from "@/gen/tsune/v1/agents_pb";
+import type { ListPipelinesResponse, Pipeline, StepDefinition } from "@/gen/tsune/v1/pipelines_pb";
 import { changedOptions, fileKey, optionNames, readOptions } from "@/shared/agent-options";
 import type { AgentChoice } from "@/shared/agents";
 import { formatCount, formatMillis, formatPercent, formatUSD, type ModelStats, type StatsGroup, type StatsView } from "@/shared/stats";
@@ -88,7 +88,7 @@ export function stepKind(step: Pick<StepDefinition, "gate" | "trigger" | "agents
   if (step.trigger) return "trigger";
   if (!step.agents.length) return "shell";
   const run = step.run.trim();
-  if (!step.scripts.length && step.agents.length === 1 && (!run || run === `jidoka agent ${step.agents[0].name}`)) return "agent";
+  if (!step.scripts.length && step.agents.length === 1 && (!run || run === `tsune agent ${step.agents[0].name}`)) return "agent";
   return "script_agent";
 }
 

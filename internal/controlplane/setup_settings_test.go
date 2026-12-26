@@ -10,12 +10,12 @@ import (
 	"google.golang.org/protobuf/encoding/prototext"
 	"google.golang.org/protobuf/proto"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func sameMessages[M proto.Message](t *testing.T, want, got []M) {
@@ -30,9 +30,9 @@ func sameMessages[M proto.Message](t *testing.T, want, got []M) {
 	}
 }
 
-func githubSettings(t *testing.T, p *planetest.Plane, refresh bool) *jidokav1.GetGitHubSettingsResponse {
+func githubSettings(t *testing.T, p *planetest.Plane, refresh bool) *tsunev1.GetGitHubSettingsResponse {
 	t.Helper()
-	return planetest.Must(t, p.Operator.Setup.GetGitHubSettings, &jidokav1.GetGitHubSettingsRequest{Refresh: refresh})
+	return planetest.Must(t, p.Operator.Setup.GetGitHubSettings, &tsunev1.GetGitHubSettingsRequest{Refresh: refresh})
 }
 
 func TestGitHubSettingsWarnAboutUnprotectedBranchesAndAdminRights(t *testing.T) {
@@ -75,7 +75,7 @@ func TestGitHubSettingsShowTheAppButNotItsKey(t *testing.T) {
 	}
 	github.RefuseApp("")
 	settings := githubSettings(t, p, false)
-	if settings.App == nil || settings.App.Id != app.ID || settings.App.Name != "jidokaagent[bot]" || settings.App.InstallUrl == "" || settings.App.Error != "" {
+	if settings.App == nil || settings.App.Id != app.ID || settings.App.Name != "tsuneagent[bot]" || settings.App.InstallUrl == "" || settings.App.Error != "" {
 		t.Fatalf("app = %v", settings.App)
 	}
 	if repo := settings.Repositories[0]; !strings.Contains(repo.Problem, "not installed") || repo.DefaultBranch != "" {
@@ -92,7 +92,7 @@ func TestGitHubSettingsChecksInstallationsInParallel(t *testing.T) {
 	met := github.Meet(len(repos))
 	settings := githubSettings(t, p, false)
 	if !met() {
-		t.Fatal("Jidoka did not look at the installations at the same time")
+		t.Fatal("Tsune did not look at the installations at the same time")
 	}
 	if len(settings.Repositories) != 3 {
 		t.Fatalf("repositories = %v", settings.Repositories)
@@ -163,7 +163,7 @@ func TestGitHubSettingsIncludeGitHubIssuesStatusWithoutLeakingToken(t *testing.T
 		t.Fatalf("issues off = %v", off)
 	}
 	work := []runnerv1.Step{{Name: "work", Run: "true"}}
-	with := func(issues config.GitHubIssues) *jidokav1.GetGitHubSettingsResponse {
+	with := func(issues config.GitHubIssues) *tsunev1.GetGitHubSettingsResponse {
 		t.Helper()
 		issues.AllowedApps = append(issues.AllowedApps, "77")
 		settings := githubSettings(t, p.Beside(t, planetest.Options{
@@ -179,7 +179,7 @@ func TestGitHubSettingsIncludeGitHubIssuesStatusWithoutLeakingToken(t *testing.T
 	}
 
 	got := with(config.GitHubIssues{AllowedApps: []string{"78"}, Token: "ghp_super_secret_token"}).Issues
-	if !got.Enabled || got.Label != "jidoka" || got.InProgressLabel != "" || !slices.Equal(got.AllowedApps, []string{"78", "77"}) || !slices.Equal(got.Repositories, []string{"owner/repo", "owner/docs"}) || got.Pipeline != "default" || got.PollInterval.AsDuration() != time.Minute || got.MaxJobsPerHour != 10 {
+	if !got.Enabled || got.Label != "tsune" || got.InProgressLabel != "" || !slices.Equal(got.AllowedApps, []string{"78", "77"}) || !slices.Equal(got.Repositories, []string{"owner/repo", "owner/docs"}) || got.Pipeline != "default" || got.PollInterval.AsDuration() != time.Minute || got.MaxJobsPerHour != 10 {
 		t.Fatalf("issues on (defaults) = %v", got)
 	}
 	custom := with(config.GitHubIssues{
@@ -198,9 +198,9 @@ func TestGitHubSettingsIncludeGitHubIssuesStatusWithoutLeakingToken(t *testing.T
 
 func TestLinearSettingsSayHowToTurnItOnAndNeverShowTheToken(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	settingsOf := func(p *planetest.Plane) *jidokav1.GetLinearSettingsResponse {
+	settingsOf := func(p *planetest.Plane) *tsunev1.GetLinearSettingsResponse {
 		t.Helper()
-		return planetest.Must(t, p.Operator.Setup.GetLinearSettings, &jidokav1.GetLinearSettingsRequest{})
+		return planetest.Must(t, p.Operator.Setup.GetLinearSettings, &tsunev1.GetLinearSettingsRequest{})
 	}
 	off := settingsOf(p)
 	if off.Enabled || !slices.Equal(off.CredentialEnv, []string{"LINEAR_CLIENT_ID", "LINEAR_CLIENT_SECRET"}) || !strings.HasSuffix(off.Docs, "/docs/linear.md#set-it-up") {
@@ -210,21 +210,21 @@ func TestLinearSettingsSayHowToTurnItOnAndNeverShowTheToken(t *testing.T) {
 	linear := config.Linear{
 		AppUserID:      "app-user",
 		AllowedUsers:   []string{"alice-id", "bob-id"},
-		Projects:       map[string]string{"Web App": "owner/web", "Jidoka": "owner/repo"},
+		Projects:       map[string]string{"Web App": "owner/web", "Tsune": "owner/repo"},
 		Teams:          map[string]string{"WEB": "owner/web", "ENG": "owner/repo"},
 		Poll:           90 * time.Second,
 		MaxJobsPerHour: 20,
 		Token:          "lin_api_secret_value",
 	}
-	with := func(linear config.Linear) *jidokav1.GetLinearSettingsResponse {
+	with := func(linear config.Linear) *tsunev1.GetLinearSettingsResponse {
 		t.Helper()
 		return settingsOf(p.Beside(t, planetest.Options{Config: func(settings *config.Config) {
 			settings.GitHub.Repositories, settings.Linear = []string{"owner/repo", "owner/web"}, linear
 		}}))
 	}
 	on := with(linear)
-	wantProjects := []*jidokav1.LinearProjectRoute{{Project: "Jidoka", Repository: "owner/repo"}, {Project: "Web App", Repository: "owner/web"}}
-	wantTeams := []*jidokav1.LinearTeamRoute{{Team: "ENG", Repository: "owner/repo"}, {Team: "WEB", Repository: "owner/web"}}
+	wantProjects := []*tsunev1.LinearProjectRoute{{Project: "Tsune", Repository: "owner/repo"}, {Project: "Web App", Repository: "owner/web"}}
+	wantTeams := []*tsunev1.LinearTeamRoute{{Team: "ENG", Repository: "owner/repo"}, {Team: "WEB", Repository: "owner/web"}}
 	if !on.Enabled || on.AppUserId != "app-user" || !slices.Equal(on.AllowedUsers, []string{"alice-id", "bob-id"}) || on.PollInterval.AsDuration() != 90*time.Second || on.Pipeline != "default" || on.MaxJobsPerHour != 20 {
 		t.Fatalf("settings = %v", on)
 	}
@@ -256,8 +256,8 @@ func TestLinearSettingsSayHowToTurnItOnAndNeverShowTheToken(t *testing.T) {
 
 func TestListAgentsReturnsFrontMatterPromptAndUses(t *testing.T) {
 	loaded := planetest.Pipelines(
-		factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement"}, {Name: "review", Run: "jidoka agent review"}}},
-		factory.Pipeline{Name: "quick", AgentOptions: contract.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}, Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent implement", AgentOptions: runnerv1.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}}}},
+		factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "implement", Run: "tsune agent implement"}, {Name: "review", Run: "tsune agent review"}}},
+		factory.Pipeline{Name: "quick", AgentOptions: contract.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}, Steps: []runnerv1.Step{{Name: "implement", Run: "tsune agent implement", AgentOptions: runnerv1.AgentOptions{Harness: "agy", Model: "gemini-4-neon-high"}}}},
 	)
 	loaded.Agents = map[string]contract.Agent{
 		"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude", Model: "opus"}, Prompt: "Implement the request."},
@@ -265,19 +265,19 @@ func TestListAgentsReturnsFrontMatterPromptAndUses(t *testing.T) {
 		"unused":    {Name: "unused", AgentOptions: contract.AgentOptions{Harness: "pi"}, Prompt: "Unused instructions."},
 	}
 	p := planetest.Start(t, planetest.Options{Factory: loaded})
-	want := []*jidokav1.Agent{
+	want := []*tsunev1.Agent{
 		{
-			Name: "implement", Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus")}, Prompt: "Implement the request.",
-			Uses: []*jidokav1.AgentUse{
-				{Pipeline: "default", Step: "implement", Options: &jidokav1.AgentOptions{Harness: new("claude"), Model: new("opus")}},
-				{Pipeline: "quick", Step: "implement", Options: &jidokav1.AgentOptions{Harness: new("agy"), Model: new("gemini-4-neon-high")}},
+			Name: "implement", Options: &tsunev1.AgentOptions{Harness: new("claude"), Model: new("opus")}, Prompt: "Implement the request.",
+			Uses: []*tsunev1.AgentUse{
+				{Pipeline: "default", Step: "implement", Options: &tsunev1.AgentOptions{Harness: new("claude"), Model: new("opus")}},
+				{Pipeline: "quick", Step: "implement", Options: &tsunev1.AgentOptions{Harness: new("agy"), Model: new("gemini-4-neon-high")}},
 			},
 		},
 		{
-			Name: "review", Options: &jidokav1.AgentOptions{Harness: new("codex")}, Command: "/opt/codex", Prompt: "Review the diff.",
-			Uses: []*jidokav1.AgentUse{{Pipeline: "default", Step: "review", Options: &jidokav1.AgentOptions{Harness: new("codex")}}},
+			Name: "review", Options: &tsunev1.AgentOptions{Harness: new("codex")}, Command: "/opt/codex", Prompt: "Review the diff.",
+			Uses: []*tsunev1.AgentUse{{Pipeline: "default", Step: "review", Options: &tsunev1.AgentOptions{Harness: new("codex")}}},
 		},
-		{Name: "unused", Options: &jidokav1.AgentOptions{Harness: new("pi")}, Prompt: "Unused instructions."},
+		{Name: "unused", Options: &tsunev1.AgentOptions{Harness: new("pi")}, Prompt: "Unused instructions."},
 	}
-	sameMessages(t, want, planetest.Must(t, p.Operator.Agents.ListAgents, &jidokav1.ListAgentsRequest{}).Agents)
+	sameMessages(t, want, planetest.Must(t, p.Operator.Agents.ListAgents, &tsunev1.ListAgentsRequest{}).Agents)
 }

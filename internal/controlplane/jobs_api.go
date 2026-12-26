@@ -13,18 +13,18 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/insights"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/sources"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/insights"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/orchestrator"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/sources"
 )
 
 type jobAPI struct {
@@ -37,7 +37,7 @@ type jobAPI struct {
 	auditLog     *apicall.AuditLog
 }
 
-func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1.CreateJobRequest]) (*connect.Response[jidokav1.CreateJobResponse], error) {
+func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[tsunev1.CreateJobRequest]) (*connect.Response[tsunev1.CreateJobResponse], error) {
 	msg := request.Msg
 	caller, _ := apicall.CallerFrom(ctx)
 	if _, reserved := msg.Inputs["repo"]; reserved {
@@ -50,7 +50,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 	var record record.Job
 	var created bool
 	switch work := msg.Work.(type) {
-	case *jidokav1.CreateJobRequest_IssueNumber:
+	case *tsunev1.CreateJobRequest_IssueNumber:
 		record, created, err = a.intake.Assign(ctx, sources.AssignRequest{
 			Key:          msg.Key,
 			Repo:         msg.Repository,
@@ -63,7 +63,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 			RunsOn:       msg.RunsOn,
 			ActsFor:      actsFor,
 		}, caller.Name)
-	case *jidokav1.CreateJobRequest_Prompt:
+	case *tsunev1.CreateJobRequest_Prompt:
 		vars := make(map[string]string, len(msg.Inputs)+1)
 		for name, value := range msg.Inputs {
 			vars[name] = value
@@ -97,7 +97,7 @@ func (a jobAPI) CreateJob(ctx context.Context, request *connect.Request[jidokav1
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return connect.NewResponse(&jidokav1.CreateJobResponse{Job: job, Created: created}), nil
+	return connect.NewResponse(&tsunev1.CreateJobResponse{Job: job, Created: created}), nil
 }
 
 func requestOrigin(header http.Header) string {
@@ -107,7 +107,7 @@ func requestOrigin(header http.Header) string {
 	return record.OriginWeb
 }
 
-func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.ListJobsRequest]) (*connect.Response[jidokav1.ListJobsResponse], error) {
+func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[tsunev1.ListJobsRequest]) (*connect.Response[tsunev1.ListJobsResponse], error) {
 	msg := request.Msg
 	filter := record.JobFilter{Repo: msg.Repository, Source: msg.Source}
 	for _, state := range msg.States {
@@ -117,7 +117,7 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 		}
 		filter.States = append(filter.States, string(name))
 	}
-	if msg.Sort == jidokav1.JobSort_JOB_SORT_UPDATED {
+	if msg.Sort == tsunev1.JobSort_JOB_SORT_UPDATED {
 		filter.Sort = "updated"
 	}
 	for field, value := range map[string]int32{"limit": msg.Limit, "done_limit": msg.DoneLimit} {
@@ -133,7 +133,7 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 		return nil, apicall.Error(err)
 	}
 	var page record.JobPage
-	if msg.View == jidokav1.JobListView_JOB_LIST_VIEW_BOARD {
+	if msg.View == tsunev1.JobListView_JOB_LIST_VIEW_BOARD {
 		doneLimit := int(msg.DoneLimit)
 		if doneLimit == 0 {
 			doneLimit = record.DefaultBoardDoneLimit
@@ -151,12 +151,12 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 		return nil, apicall.Error(err)
 	}
 	loaded := a.current.Settings().Factory
-	response := &jidokav1.ListJobsResponse{
+	response := &tsunev1.ListJobsResponse{
 		Total:   int32(page.Total),
 		Limit:   int32(page.Limit),
 		Offset:  int32(page.Offset),
 		HasMore: page.HasMore,
-		Counts: &jidokav1.JobCounts{
+		Counts: &tsunev1.JobCounts{
 			Queued:      int32(page.Counts.Queued),
 			Running:     int32(page.Counts.Running),
 			Waiting:     int32(page.Counts.Waiting),
@@ -183,7 +183,7 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[jidokav1.
 	return connect.NewResponse(response), nil
 }
 
-func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.GetJobRequest]) (*connect.Response[jidokav1.GetJobResponse], error) {
+func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[tsunev1.GetJobRequest]) (*connect.Response[tsunev1.GetJobResponse], error) {
 	id := request.Msg.GetJobId()
 	record, err := a.callers.ReadableJob(ctx, id)
 	if err != nil {
@@ -225,7 +225,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 		return nil, apicall.Error(err)
 	}
 	loaded := a.engine.FactoryForJob(ctx, record, history)
-	response := &jidokav1.GetJobResponse{
+	response := &tsunev1.GetJobResponse{
 		Job:         a.jobMessage(record, jobStateOf(record.State, anyRunning(history)), effectiveRunsOnFrom(loaded, record), members),
 		Figures:     figuresMessage(figures),
 		Steps:       pipelineSteps(pipelineStepsFrom(loaded, record.Agent, record.AgentOptions)),
@@ -243,9 +243,9 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 		gate.Triggers = gateTriggers(shown)
 	}
 	for _, entry := range entries {
-		response.History = append(response.History, &jidokav1.HistoryEntry{
+		response.History = append(response.History, &tsunev1.HistoryEntry{
 			Id:            entry.ID,
-			Kind:          historyKinds.value(entry.Kind, jidokav1.HistoryKind_HISTORY_KIND_UNSPECIFIED),
+			Kind:          historyKinds.value(entry.Kind, tsunev1.HistoryKind_HISTORY_KIND_UNSPECIFIED),
 			Author:        entry.Author,
 			Body:          entry.Body,
 			CreatedAt:     timestamp(entry.CreatedAt),
@@ -260,7 +260,7 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 			response.Deliveries = append(response.Deliveries, message)
 		}
 	}
-	if response.Job.State == jidokav1.JobState_JOB_STATE_QUEUED {
+	if response.Job.State == tsunev1.JobState_JOB_STATE_QUEUED {
 		wait, err := a.engine.Wait(ctx, record)
 		if err != nil {
 			return nil, apicall.Error(err)
@@ -270,32 +270,32 @@ func (a jobAPI) GetJob(ctx context.Context, request *connect.Request[jidokav1.Ge
 	return connect.NewResponse(response), nil
 }
 
-func queueWait(wait engine.Wait) *jidokav1.QueueWait {
-	message := &jidokav1.QueueWait{FailsAt: timestampPointer(wait.FailsAt)}
+func queueWait(wait engine.Wait) *tsunev1.QueueWait {
+	message := &tsunev1.QueueWait{FailsAt: timestampPointer(wait.FailsAt)}
 	for _, reason := range wait.Reasons {
-		sent := &jidokav1.WaitReason{}
+		sent := &tsunev1.WaitReason{}
 		switch reason := reason.(type) {
 		case engine.NoRunnerOnline:
-			sent.Reason = &jidokav1.WaitReason_NoRunnerOnline{NoRunnerOnline: &jidokav1.NoRunnerOnline{}}
+			sent.Reason = &tsunev1.WaitReason_NoRunnerOnline{NoRunnerOnline: &tsunev1.NoRunnerOnline{}}
 		case engine.RunnerLacks:
-			sent.Reason = &jidokav1.WaitReason_RunnerLacks{RunnerLacks: &jidokav1.RunnerLacks{Harnesses: reason.Harnesses, Labels: reason.Labels, Isolation: neededIsolation(reason.Isolation)}}
+			sent.Reason = &tsunev1.WaitReason_RunnerLacks{RunnerLacks: &tsunev1.RunnerLacks{Harnesses: reason.Harnesses, Labels: reason.Labels, Isolation: neededIsolation(reason.Isolation)}}
 		case engine.ProjectCap:
-			sent.Reason = &jidokav1.WaitReason_ProjectCap{ProjectCap: &jidokav1.ProjectCap{Repository: reason.Repo, Cap: int32(reason.Cap), Held: int32(reason.Held)}}
+			sent.Reason = &tsunev1.WaitReason_ProjectCap{ProjectCap: &tsunev1.ProjectCap{Repository: reason.Repo, Cap: int32(reason.Cap), Held: int32(reason.Held)}}
 		case engine.RunnersBusy:
-			sent.Reason = &jidokav1.WaitReason_RunnersBusy{RunnersBusy: &jidokav1.RunnersBusy{Runners: reason.Runners}}
+			sent.Reason = &tsunev1.WaitReason_RunnersBusy{RunnersBusy: &tsunev1.RunnersBusy{Runners: reason.Runners}}
 		case engine.RetryBackoff:
-			sent.Reason = &jidokav1.WaitReason_RetryBackoff{RetryBackoff: &jidokav1.RetryBackoff{RetryAt: timestamp(reason.At)}}
+			sent.Reason = &tsunev1.WaitReason_RetryBackoff{RetryBackoff: &tsunev1.RetryBackoff{RetryAt: timestamp(reason.At)}}
 		case engine.UsageLimit:
-			sent.Reason = &jidokav1.WaitReason_UsageLimit{UsageLimit: &jidokav1.UsageLimit{Harness: reason.Harness, RetryAt: timestamp(reason.At)}}
+			sent.Reason = &tsunev1.WaitReason_UsageLimit{UsageLimit: &tsunev1.UsageLimit{Harness: reason.Harness, RetryAt: timestamp(reason.At)}}
 		case engine.CandidateUnread:
-			sent.Reason = &jidokav1.WaitReason_CandidateUnread{CandidateUnread: &jidokav1.CandidateUnread{}}
+			sent.Reason = &tsunev1.WaitReason_CandidateUnread{CandidateUnread: &tsunev1.CandidateUnread{}}
 		}
 		message.Reasons = append(message.Reasons, sent)
 	}
 	return message
 }
 
-func (a jobAPI) finishJobAction(ctx context.Context, request connect.AnyRequest, action, id string, record record.Job, err error) (*jidokav1.Job, error) {
+func (a jobAPI) finishJobAction(ctx context.Context, request connect.AnyRequest, action, id string, record record.Job, err error) (*tsunev1.Job, error) {
 	if err != nil {
 		return nil, apicall.LookupError("job", id, err)
 	}
@@ -307,7 +307,7 @@ func (a jobAPI) finishJobAction(ctx context.Context, request connect.AnyRequest,
 	return job, nil
 }
 
-func (a jobAPI) jobAction(ctx context.Context, request connect.AnyRequest, action, id string, act func(by string, actsFor jobs.ActsFor) (record.Job, error)) (*jidokav1.Job, error) {
+func (a jobAPI) jobAction(ctx context.Context, request connect.AnyRequest, action, id string, act func(by string, actsFor jobs.ActsFor) (record.Job, error)) (*tsunev1.Job, error) {
 	caller, _ := apicall.CallerFrom(ctx)
 	actsFor, err := a.callers.ActsFor(ctx)
 	if err != nil {
@@ -317,7 +317,7 @@ func (a jobAPI) jobAction(ctx context.Context, request connect.AnyRequest, actio
 	return a.finishJobAction(ctx, request, action, id, record, err)
 }
 
-func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1.CancelJobRequest]) (*connect.Response[jidokav1.CancelJobResponse], error) {
+func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[tsunev1.CancelJobRequest]) (*connect.Response[tsunev1.CancelJobResponse], error) {
 	id := request.Msg.GetJobId()
 	caller, _ := apicall.CallerFrom(ctx)
 	if _, err := a.callers.ReadableJob(ctx, id); err != nil {
@@ -328,10 +328,10 @@ func (a jobAPI) CancelJob(ctx context.Context, request *connect.Request[jidokav1
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&jidokav1.CancelJobResponse{Job: job}), nil
+	return connect.NewResponse(&tsunev1.CancelJobResponse{Job: job}), nil
 }
 
-func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.RerunJobRequest]) (*connect.Response[jidokav1.RerunJobResponse], error) {
+func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[tsunev1.RerunJobRequest]) (*connect.Response[tsunev1.RerunJobResponse], error) {
 	msg, fromStep := request.Msg, strings.TrimSpace(request.Msg.GetFromStep())
 	budget, err := budgetFromAPI("budget", msg.GetBudget())
 	if err != nil {
@@ -349,49 +349,49 @@ func (a jobAPI) RerunJob(ctx context.Context, request *connect.Request[jidokav1.
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&jidokav1.RerunJobResponse{Job: job}), nil
+	return connect.NewResponse(&tsunev1.RerunJobResponse{Job: job}), nil
 }
 
-func (a jobAPI) ReplyJob(ctx context.Context, request *connect.Request[jidokav1.ReplyJobRequest]) (*connect.Response[jidokav1.ReplyJobResponse], error) {
+func (a jobAPI) ReplyJob(ctx context.Context, request *connect.Request[tsunev1.ReplyJobRequest]) (*connect.Response[tsunev1.ReplyJobResponse], error) {
 	job, err := a.jobAction(ctx, request, "job.replied", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (record.Job, error) {
 		return a.actions.Reply(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetMessage())
 	})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&jidokav1.ReplyJobResponse{Job: job}), nil
+	return connect.NewResponse(&tsunev1.ReplyJobResponse{Job: job}), nil
 }
 
-func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[jidokav1.ApproveGateRequest]) (*connect.Response[jidokav1.ApproveGateResponse], error) {
+func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[tsunev1.ApproveGateRequest]) (*connect.Response[tsunev1.ApproveGateResponse], error) {
 	job, err := a.jobAction(ctx, request, "gate.approved", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (record.Job, error) {
 		return a.actions.Approve(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetReason())
 	})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&jidokav1.ApproveGateResponse{Job: job}), nil
+	return connect.NewResponse(&tsunev1.ApproveGateResponse{Job: job}), nil
 }
 
-func (a jobAPI) DenyGate(ctx context.Context, request *connect.Request[jidokav1.DenyGateRequest]) (*connect.Response[jidokav1.DenyGateResponse], error) {
+func (a jobAPI) DenyGate(ctx context.Context, request *connect.Request[tsunev1.DenyGateRequest]) (*connect.Response[tsunev1.DenyGateResponse], error) {
 	job, err := a.jobAction(ctx, request, "gate.denied", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (record.Job, error) {
 		return a.actions.Deny(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetReason())
 	})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&jidokav1.DenyGateResponse{Job: job}), nil
+	return connect.NewResponse(&tsunev1.DenyGateResponse{Job: job}), nil
 }
 
-func (a jobAPI) DeleteJob(ctx context.Context, request *connect.Request[jidokav1.DeleteJobRequest]) (*connect.Response[jidokav1.DeleteJobResponse], error) {
+func (a jobAPI) DeleteJob(ctx context.Context, request *connect.Request[tsunev1.DeleteJobRequest]) (*connect.Response[tsunev1.DeleteJobResponse], error) {
 	id := request.Msg.GetJobId()
 	if err := a.store.DeleteJob(ctx, id); err != nil {
 		return nil, apicall.LookupError("job", id, err)
 	}
 	a.auditLog.Succeeded(ctx, request, "job.deleted", id)
-	return connect.NewResponse(&jidokav1.DeleteJobResponse{}), nil
+	return connect.NewResponse(&tsunev1.DeleteJobResponse{}), nil
 }
 
-func (v jobViews) jobFor(ctx context.Context, record record.Job) (*jidokav1.Job, error) {
+func (v jobViews) jobFor(ctx context.Context, record record.Job) (*tsunev1.Job, error) {
 	history, err := v.store.RunsOf(ctx, record.ID)
 	if err != nil {
 		return nil, err
@@ -412,8 +412,8 @@ func anyRunning(history []record.Run) bool {
 	return false
 }
 
-func (v jobViews) jobMessage(record record.Job, state jidokav1.JobState, runsOn []string, members map[string]string) *jidokav1.Job {
-	job := &jidokav1.Job{
+func (v jobViews) jobMessage(record record.Job, state tsunev1.JobState, runsOn []string, members map[string]string) *tsunev1.Job {
+	job := &tsunev1.Job{
 		Id:         record.ID,
 		Title:      record.Title,
 		State:      state,
@@ -432,7 +432,7 @@ func (v jobViews) jobMessage(record record.Job, state jidokav1.JobState, runsOn 
 		ForkedFrom: record.ForkOf,
 	}
 	if gate := record.Gate; gate != nil {
-		job.Gate = &jidokav1.Gate{
+		job.Gate = &tsunev1.Gate{
 			Step:         gate.Step,
 			Message:      gate.Message,
 			Details:      gate.Details,
@@ -440,23 +440,23 @@ func (v jobViews) jobMessage(record record.Job, state jidokav1.JobState, runsOn 
 			TimeoutAt:    timestampPointer(gate.TimeoutAt),
 			DecidedBy:    gate.DecidedBy,
 			DecidedAt:    timestampPointer(gate.DecidedAt),
-			Decision:     gateDecisions.value(gate.Decision, jidokav1.GateDecision_GATE_DECISION_UNSPECIFIED),
+			Decision:     gateDecisions.value(gate.Decision, tsunev1.GateDecision_GATE_DECISION_UNSPECIFIED),
 			Reason:       gate.Reason,
 		}
 	}
 	job.PullRequest = v.pullRequestMessage(record, members)
 	if record.MergeGateDecision != "" || record.MergeGateRisk != "" || record.MergeGateReason != "" {
-		job.MergeGate = &jidokav1.MergeGate{
-			Decision: mergeDecisions.value(strings.ToLower(strings.TrimSpace(record.MergeGateDecision)), jidokav1.MergeDecision_MERGE_DECISION_UNSPECIFIED),
-			Risk:     mergeRisks.value(strings.ToLower(strings.TrimSpace(record.MergeGateRisk)), jidokav1.MergeRisk_MERGE_RISK_UNSPECIFIED),
+		job.MergeGate = &tsunev1.MergeGate{
+			Decision: mergeDecisions.value(strings.ToLower(strings.TrimSpace(record.MergeGateDecision)), tsunev1.MergeDecision_MERGE_DECISION_UNSPECIFIED),
+			Risk:     mergeRisks.value(strings.ToLower(strings.TrimSpace(record.MergeGateRisk)), tsunev1.MergeRisk_MERGE_RISK_UNSPECIFIED),
 			Reason:   record.MergeGateReason,
 		}
 	}
 	if held := record.PushHeld; held != nil {
-		job.HeldPush = &jidokav1.HeldPush{Step: held.Step, Findings: held.Findings}
+		job.HeldPush = &tsunev1.HeldPush{Step: held.Step, Findings: held.Findings}
 	}
 	if over := record.OverBudget; over != nil {
-		job.OverBudget = &jidokav1.OverBudget{Scope: over.Scope, Unit: over.Unit, Limit: over.Limit, Spent: over.Spent, Step: over.Step}
+		job.OverBudget = &tsunev1.OverBudget{Scope: over.Scope, Unit: over.Unit, Limit: over.Limit, Spent: over.Spent, Step: over.Step}
 	}
 	job.Budget = budgetToAPI(record.Budget)
 	return job
@@ -464,8 +464,8 @@ func (v jobViews) jobMessage(record record.Job, state jidokav1.JobState, runsOn 
 
 func mergedBy(job jobs.Job, members map[string]string) string {
 	switch job.MergedBy {
-	case jobs.MergedByJidoka:
-		return "jidoka"
+	case jobs.MergedByTsune:
+		return "tsune"
 	case jobs.MergedByPerson:
 		return members[job.MergedByUser]
 	}
@@ -495,10 +495,10 @@ func memberNames(users []identity.User) map[string]string {
 	return names
 }
 
-func runMessage(run record.Run) *jidokav1.Run {
-	message := &jidokav1.Run{
+func runMessage(run record.Run) *tsunev1.Run {
+	message := &tsunev1.Run{
 		Id:              run.ID,
-		State:           runStates.value(run.Status, jidokav1.RunState_RUN_STATE_UNSPECIFIED),
+		State:           runStates.value(run.Status, tsunev1.RunState_RUN_STATE_UNSPECIFIED),
 		Harness:         run.Harness,
 		Runner:          run.Runner,
 		Tokens:          run.Tokens,
@@ -515,13 +515,13 @@ func runMessage(run record.Run) *jidokav1.Run {
 		HomeSha:         run.Home.SHA,
 	}
 	if report := run.Report; report != nil {
-		message.Report = &jidokav1.RunReport{Outcome: report.Outcome, Summary: report.Summary, FailedStep: report.FailedStep}
+		message.Report = &tsunev1.RunReport{Outcome: report.Outcome, Summary: report.Summary, FailedStep: report.FailedStep}
 	}
 	message.Route = routeMessage(run.Route)
 	for _, stage := range run.Stages {
-		message.Steps = append(message.Steps, &jidokav1.StepResult{
+		message.Steps = append(message.Steps, &tsunev1.StepResult{
 			Name:          stage.Name,
-			Kind:          stepKinds.value(stage.Kind, jidokav1.StepKind_STEP_KIND_UNSPECIFIED),
+			Kind:          stepKinds.value(stage.Kind, tsunev1.StepKind_STEP_KIND_UNSPECIFIED),
 			State:         stepState(stage.State),
 			Resumed:       stage.Outcome == runnerv1.StageOutcomeResumed,
 			Tokens:        stage.Tokens,
@@ -537,23 +537,23 @@ func runMessage(run record.Run) *jidokav1.Run {
 	return message
 }
 
-func routeMessage(route *runnerv1.Route) *jidokav1.RunRoute {
+func routeMessage(route *runnerv1.Route) *tsunev1.RunRoute {
 	if route == nil {
 		return nil
 	}
-	message := &jidokav1.RunRoute{Playbook: route.Playbook, PlaybookTitle: route.PlaybookTitle, Reason: route.Reason, Checks: route.Checks, Invalid: route.Invalid}
+	message := &tsunev1.RunRoute{Playbook: route.Playbook, PlaybookTitle: route.PlaybookTitle, Reason: route.Reason, Checks: route.Checks, Invalid: route.Invalid}
 	for _, principle := range route.Principles {
-		message.Principles = append(message.Principles, &jidokav1.RoutePrinciple{Name: principle.Name, Title: principle.Title})
+		message.Principles = append(message.Principles, &tsunev1.RoutePrinciple{Name: principle.Name, Title: principle.Title})
 	}
 	return message
 }
 
 // The runner's report is untrusted.
-func toolRepeats(agents []runnerv1.Agent) []*jidokav1.ToolRepeat {
-	var repeats []*jidokav1.ToolRepeat
+func toolRepeats(agents []runnerv1.Agent) []*tsunev1.ToolRepeat {
+	var repeats []*tsunev1.ToolRepeat
 	for _, agent := range agents {
 		for _, repeat := range agent.Repeats[:min(len(agent.Repeats), runnerv1.MaxToolRepeats)] {
-			repeats = append(repeats, &jidokav1.ToolRepeat{Tool: repeat.Name, Count: int32(min(max(repeat.Count, 0), math.MaxInt32)), Failed: repeat.Failed})
+			repeats = append(repeats, &tsunev1.ToolRepeat{Tool: repeat.Name, Count: int32(min(max(repeat.Count, 0), math.MaxInt32)), Failed: repeat.Failed})
 		}
 	}
 	return repeats
@@ -566,8 +566,8 @@ func millis(milliseconds int64) *durationpb.Duration {
 	return durationpb.New(time.Duration(milliseconds) * time.Millisecond)
 }
 
-func figuresMessage(figures insights.Figures) *jidokav1.JobFigures {
-	message := &jidokav1.JobFigures{
+func figuresMessage(figures insights.Figures) *tsunev1.JobFigures {
+	message := &tsunev1.JobFigures{
 		FeedbackRounds: int32(figures.FeedbackRounds),
 		Tokens:         figures.Tokens,
 		CostUsd:        figures.Cost,
@@ -580,20 +580,20 @@ func figuresMessage(figures insights.Figures) *jidokav1.JobFigures {
 	return message
 }
 
-func pipelineSteps(steps []stepView) []*jidokav1.PipelineStep {
-	message := make([]*jidokav1.PipelineStep, 0, len(steps))
+func pipelineSteps(steps []stepView) []*tsunev1.PipelineStep {
+	message := make([]*tsunev1.PipelineStep, 0, len(steps))
 	for _, step := range steps {
-		message = append(message, &jidokav1.PipelineStep{Name: step.Name, Agents: agentRefs(step.Agents)})
+		message = append(message, &tsunev1.PipelineStep{Name: step.Name, Agents: agentRefs(step.Agents)})
 	}
 	return message
 }
 
-func deliveryMessage(d record.Delivery) *jidokav1.Delivery {
+func deliveryMessage(d record.Delivery) *tsunev1.Delivery {
 	givenUp := d.DeliveredAt != nil && d.LastError != ""
 	if d.DeliveredAt != nil && !givenUp {
 		return nil
 	}
-	message := &jidokav1.Delivery{
+	message := &tsunev1.Delivery{
 		Kind:      d.Kind,
 		Attempts:  int32(d.Attempts),
 		LastError: d.LastError,

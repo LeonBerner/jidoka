@@ -6,9 +6,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/fakeforgejo"
 )
 
 func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {
@@ -16,10 +16,10 @@ func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Config: onForgejo(forgejo)})
 	setup := getSetup(t, p, false)
 	host := check(setup, "forgejo.test")
-	if !host.Ok || !host.Required || host.Detail != "Connected to Forgejo as jidoka." {
+	if !host.Ok || !host.Required || host.Detail != "Connected to Forgejo as tsune." {
 		t.Fatalf("forgejo check = %v", host)
 	}
-	if len(setup.Projects) != 1 || setup.Projects[0].Repository != "forgejo.test/owner/app" || setup.Projects[0].Source != jidokav1.ProjectSource_PROJECT_SOURCE_CONFIG {
+	if len(setup.Projects) != 1 || setup.Projects[0].Repository != "forgejo.test/owner/app" || setup.Projects[0].Source != tsunev1.ProjectSource_PROJECT_SOURCE_CONFIG {
 		t.Fatalf("projects = %v", setup.Projects)
 	}
 
@@ -33,9 +33,9 @@ func TestSetupChecksEachForgejoAndItsRepositories(t *testing.T) {
 	team := fakeforgejo.Team{ID: 1, Name: "readers", Units: map[string]string{"repo.code": "read", "repo.pulls": "read"}}
 	hidden := forgejo.AddRepo("owner", "hidden")
 	forgejo.Update(func() {
-		hidden.Collaborators, hidden.Teams = map[int64]string{fakeforgejo.UserID("jidoka"): "write"}, []fakeforgejo.Team{team}
+		hidden.Collaborators, hidden.Teams = map[int64]string{fakeforgejo.UserID("tsune"): "write"}, []fakeforgejo.Team{team}
 	})
-	if _, err := add(t, p, "forgejo.test/owner/hidden"); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "add jidoka to that team on forgejo.test") {
+	if _, err := add(t, p, "forgejo.test/owner/hidden"); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "add tsune to that team on forgejo.test") {
 		t.Fatalf("adding a repository with a hidden team: err = %v", err)
 	}
 	removed, err := remove(t, p, "forgejo.test/owner/other")
@@ -61,11 +61,11 @@ func TestSettingsShowForgejoRepositoryAccess(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Config: onForgejo(forgejo)})
 	app := forgejo.AddRepo("owner", "app")
 	forgejo.Update(func() {
-		app.Collaborators = map[int64]string{fakeforgejo.UserID("jidoka"): "write"}
+		app.Collaborators = map[int64]string{fakeforgejo.UserID("tsune"): "write"}
 		app.Teams = []fakeforgejo.Team{{ID: 1, Name: "readers", Units: map[string]string{"repo.pulls": "read"}}}
 	})
 	access := githubSettings(t, p, true).Repositories[0]
-	if len(access.Warnings) != 2 || !strings.Contains(access.Warnings[1], "Jidoka cannot tell who may write code to owner/app") {
+	if len(access.Warnings) != 2 || !strings.Contains(access.Warnings[1], "Tsune cannot tell who may write code to owner/app") {
 		t.Fatalf("access with a hidden team = %v", access)
 	}
 	forgejo.AddRepo("owner", "app").Admin = true

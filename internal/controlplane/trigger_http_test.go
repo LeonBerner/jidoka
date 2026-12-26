@@ -6,23 +6,23 @@ import (
 	"strings"
 	"testing"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 type childStepSummary struct {
 	Name           string
-	State          jidokav1.StepState
+	State          tsunev1.StepState
 	DurationMillis int64
 	Error          string
 }
 
-func childSteps(child *jidokav1.ChildJob) []childStepSummary {
+func childSteps(child *tsunev1.ChildJob) []childStepSummary {
 	var steps []childStepSummary
 	for _, step := range child.Steps {
 		steps = append(steps, childStepSummary{Name: step.Name, State: step.State, DurationMillis: step.Duration.AsDuration().Milliseconds(), Error: step.Error})
@@ -47,7 +47,7 @@ func TestListPipelinesIncludesTriggerOnStep(t *testing.T) {
 		},
 	}
 	p := planetest.Start(t, planetest.Options{Factory: loaded, Config: func(c *config.Config) { c.Server.DefaultPipeline = "release" }})
-	pipelines := planetest.Must(t, p.Operator.Pipelines.ListPipelines, &jidokav1.ListPipelinesRequest{}).Pipelines
+	pipelines := planetest.Must(t, p.Operator.Pipelines.ListPipelines, &tsunev1.ListPipelinesRequest{}).Pipelines
 	if len(pipelines) != 1 {
 		t.Fatalf("pipelines = %v", pipelines)
 	}
@@ -60,9 +60,9 @@ func TestListPipelinesIncludesTriggerOnStep(t *testing.T) {
 	}
 }
 
-func titled(key, title string, inputs map[string]string) *jidokav1.CreateJobRequest {
+func titled(key, title string, inputs map[string]string) *tsunev1.CreateJobRequest {
 	request := planetest.NewJob(key)
-	request.Work, request.Inputs = &jidokav1.CreateJobRequest_Prompt{Prompt: title}, inputs
+	request.Work, request.Inputs = &tsunev1.CreateJobRequest_Prompt{Prompt: title}, inputs
 	return request
 }
 
@@ -112,7 +112,7 @@ func TestTriggerParentChildHTTP(t *testing.T) {
 	if parent := p.Job(t, parentJob.Id).Job; parent.ParentId != "" {
 		t.Fatalf("parent should have empty parent_id, got %q", parent.ParentId)
 	}
-	if child.Pipeline != "deploy" || child.State != jidokav1.JobState_JOB_STATE_QUEUED || child.Title != "Ship trigger test" {
+	if child.Pipeline != "deploy" || child.State != tsunev1.JobState_JOB_STATE_QUEUED || child.Title != "Ship trigger test" {
 		t.Fatalf("child view = %v", child)
 	}
 
@@ -122,7 +122,7 @@ func TestTriggerParentChildHTTP(t *testing.T) {
 	}
 
 	listed := 0
-	for _, item := range planetest.Must(t, p.Operator.Jobs.ListJobs, &jidokav1.ListJobsRequest{}).Jobs {
+	for _, item := range planetest.Must(t, p.Operator.Jobs.ListJobs, &tsunev1.ListJobsRequest{}).Jobs {
 		if item.Id == child.Id && item.ParentId == parentJob.Id {
 			listed++
 		}
@@ -146,7 +146,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
 					{Name: "build", Run: "true"},
-					{Name: "merge", Run: "jidoka merge"},
+					{Name: "merge", Run: "tsune merge"},
 				},
 			},
 			"deploy": {
@@ -166,7 +166,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Factory: fac})
 	runner := p.NewRunner(t, "runner-1")
 	parentJob := p.StartJob(t, titled("on-merge-e2e-auto", "Auto-merge deploy test", nil))
-	p.GitHub.SetBranchPR("jidoka/"+parentJob.Id, 7, "OPEN", false)
+	p.GitHub.SetBranchPR("tsune/"+parentJob.Id, 7, "OPEN", false)
 	p.GitHub.SetMergeSHA(7, "e2eautomerge1234567890")
 
 	runReq := runner.Next(t)
@@ -196,7 +196,7 @@ func TestOnMergeControlPlaneFakeGHCapturesMergeSHA(t *testing.T) {
 	if detail.Children[0].TriggerOrigin != "on_merge" {
 		t.Fatalf("child TriggerOrigin = %q, want on_merge", detail.Children[0].TriggerOrigin)
 	}
-	if got, want := childSteps(detail.Children[0]), []childStepSummary{{Name: "deploy", State: jidokav1.StepState_STEP_STATE_PENDING}}; !slices.Equal(got, want) {
+	if got, want := childSteps(detail.Children[0]), []childStepSummary{{Name: "deploy", State: tsunev1.StepState_STEP_STATE_PENDING}}; !slices.Equal(got, want) {
 		t.Fatalf("child steps = %+v, want %+v", got, want)
 	}
 }
@@ -240,16 +240,16 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		Triggers: []runnerv1.TriggerRequest{{Step: "start-deploy", Pipeline: "deploy"}},
 	})
 
-	fetchChild := func(t *testing.T) *jidokav1.ChildJob {
+	fetchChild := func(t *testing.T) *tsunev1.ChildJob {
 		t.Helper()
 		return p.WaitForChildren(t, parentJob.Id, 1)[0]
 	}
 
 	child := fetchChild(t)
-	if child.Pipeline != "deploy" || child.State != jidokav1.JobState_JOB_STATE_QUEUED || child.Title != "Release v2" || child.TriggerOrigin != "start-deploy" || child.Runner != "" {
+	if child.Pipeline != "deploy" || child.State != tsunev1.JobState_JOB_STATE_QUEUED || child.Title != "Release v2" || child.TriggerOrigin != "start-deploy" || child.Runner != "" {
 		t.Fatalf("queued child = %v", child)
 	}
-	if len(child.Steps) != 4 || child.Steps[0].State != jidokav1.StepState_STEP_STATE_PENDING || child.Steps[3].State != jidokav1.StepState_STEP_STATE_PENDING {
+	if len(child.Steps) != 4 || child.Steps[0].State != tsunev1.StepState_STEP_STATE_PENDING || child.Steps[3].State != tsunev1.StepState_STEP_STATE_PENDING {
 		t.Fatalf("queued child steps = %v", child.Steps)
 	}
 
@@ -261,10 +261,10 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		t.Fatalf("events: %s", ack.Error)
 	}
 	child = fetchChild(t)
-	if child.State != jidokav1.JobState_JOB_STATE_RUNNING || child.Runner != "vm-deploy-1" {
+	if child.State != tsunev1.JobState_JOB_STATE_RUNNING || child.Runner != "vm-deploy-1" {
 		t.Fatalf("running child = %v", child)
 	}
-	wantRunning := []jidokav1.StepState{jidokav1.StepState_STEP_STATE_SUCCEEDED, jidokav1.StepState_STEP_STATE_RUNNING, jidokav1.StepState_STEP_STATE_PENDING, jidokav1.StepState_STEP_STATE_PENDING}
+	wantRunning := []tsunev1.StepState{tsunev1.StepState_STEP_STATE_SUCCEEDED, tsunev1.StepState_STEP_STATE_RUNNING, tsunev1.StepState_STEP_STATE_PENDING, tsunev1.StepState_STEP_STATE_PENDING}
 	for i, want := range wantRunning {
 		if child.Steps[i].State != want {
 			t.Fatalf("running step[%d] (%s) = %s, want %s (all=%v)", i, child.Steps[i].Name, child.Steps[i].State, want, child.Steps)
@@ -283,20 +283,20 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		},
 	})
 	child = fetchChild(t)
-	if child.State != jidokav1.JobState_JOB_STATE_WAITING || child.GateStep != "approve-prod" || child.GateMessage != "Promote to production?" || child.Runner != "vm-deploy-1" {
+	if child.State != tsunev1.JobState_JOB_STATE_WAITING || child.GateStep != "approve-prod" || child.GateMessage != "Promote to production?" || child.Runner != "vm-deploy-1" {
 		t.Fatalf("waiting child = %v", child)
 	}
 	wantWaiting := []childStepSummary{
-		{Name: "checkout", State: jidokav1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 2000},
-		{Name: "stage", State: jidokav1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 5000},
-		{Name: "approve-prod", State: jidokav1.StepState_STEP_STATE_WAITING},
-		{Name: "prod", State: jidokav1.StepState_STEP_STATE_PENDING},
+		{Name: "checkout", State: tsunev1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 2000},
+		{Name: "stage", State: tsunev1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 5000},
+		{Name: "approve-prod", State: tsunev1.StepState_STEP_STATE_WAITING},
+		{Name: "prod", State: tsunev1.StepState_STEP_STATE_PENDING},
 	}
 	if got := childSteps(child); !slices.Equal(got, wantWaiting) {
 		t.Fatalf("waiting child steps = %+v, want %+v", got, wantWaiting)
 	}
 
-	planetest.Must(t, p.Operator.Jobs.ApproveGate, &jidokav1.ApproveGateRequest{JobId: child.Id, Reason: "Ship it"})
+	planetest.Must(t, p.Operator.Jobs.ApproveGate, &tsunev1.ApproveGateRequest{JobId: child.Id, Reason: "Ship it"})
 	childReq2 := deployer2.Next(t)
 	deployer2.Complete(t, childReq2.RunID, runnerv1.Completion{
 		State:  string(runs.Succeeded),
@@ -309,14 +309,14 @@ func TestChildJobViewsEnrichedLifecycle(t *testing.T) {
 		},
 	})
 	child = fetchChild(t)
-	if child.State != jidokav1.JobState_JOB_STATE_DONE || child.Runner != "vm-deploy-2" || child.Summary != "Promoted to production." || child.GateMessage != "" {
+	if child.State != tsunev1.JobState_JOB_STATE_DONE || child.Runner != "vm-deploy-2" || child.Summary != "Promoted to production." || child.GateMessage != "" {
 		t.Fatalf("done child = %v", child)
 	}
 	wantDone := []childStepSummary{
-		{Name: "checkout", State: jidokav1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 2000},
-		{Name: "stage", State: jidokav1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 5000},
-		{Name: "approve-prod", State: jidokav1.StepState_STEP_STATE_APPROVED},
-		{Name: "prod", State: jidokav1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 3000},
+		{Name: "checkout", State: tsunev1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 2000},
+		{Name: "stage", State: tsunev1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 5000},
+		{Name: "approve-prod", State: tsunev1.StepState_STEP_STATE_APPROVED},
+		{Name: "prod", State: tsunev1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 3000},
 	}
 	if got := childSteps(child); !slices.Equal(got, wantDone) {
 		t.Fatalf("done child steps = %+v, want %+v", got, wantDone)
@@ -389,7 +389,7 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 			{Name: "apply", Kind: "step", State: runnerv1.StageSkipped},
 		},
 	})
-	planetest.Must(t, p.Operator.Jobs.DenyGate, &jidokav1.DenyGateRequest{JobId: gatedID, Reason: "Freeze active"})
+	planetest.Must(t, p.Operator.Jobs.DenyGate, &tsunev1.DenyGateRequest{JobId: gatedID, Reason: "Freeze active"})
 
 	runner.Complete(t, simpleReq.RunID, runnerv1.Completion{
 		State: string(runs.Failed),
@@ -405,23 +405,23 @@ func TestChildJobViewsDeniedGateAndFailureSummary(t *testing.T) {
 	}
 
 	denied := detail.Children[0]
-	if denied.State != jidokav1.JobState_JOB_STATE_CANCELLED || denied.TriggerOrigin != "trigger-a" || denied.GateMessage != "" || !strings.Contains(denied.Summary, "Freeze active") {
+	if denied.State != tsunev1.JobState_JOB_STATE_CANCELLED || denied.TriggerOrigin != "trigger-a" || denied.GateMessage != "" || !strings.Contains(denied.Summary, "Freeze active") {
 		t.Fatalf("denied child = %v", denied)
 	}
 	wantDeniedSteps := []childStepSummary{
-		{Name: "plan", State: jidokav1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 1500},
-		{Name: "approve", State: jidokav1.StepState_STEP_STATE_DENIED},
-		{Name: "apply", State: jidokav1.StepState_STEP_STATE_SKIPPED},
+		{Name: "plan", State: tsunev1.StepState_STEP_STATE_SUCCEEDED, DurationMillis: 1500},
+		{Name: "approve", State: tsunev1.StepState_STEP_STATE_DENIED},
+		{Name: "apply", State: tsunev1.StepState_STEP_STATE_SKIPPED},
 	}
 	if got := childSteps(denied); !slices.Equal(got, wantDeniedSteps) {
 		t.Fatalf("denied child steps = %+v, want %+v", got, wantDeniedSteps)
 	}
 
 	failed := detail.Children[1]
-	if failed.State != jidokav1.JobState_JOB_STATE_FAILED || failed.TriggerOrigin != "trigger-b" || !strings.Contains(failed.Summary, "exit status 1") {
+	if failed.State != tsunev1.JobState_JOB_STATE_FAILED || failed.TriggerOrigin != "trigger-b" || !strings.Contains(failed.Summary, "exit status 1") {
 		t.Fatalf("failed child = %v", failed)
 	}
-	if len(failed.Steps) != 1 || failed.Steps[0].Name != "check" || failed.Steps[0].State != jidokav1.StepState_STEP_STATE_FAILED || failed.Steps[0].Error != "exit status 1" {
+	if len(failed.Steps) != 1 || failed.Steps[0].Name != "check" || failed.Steps[0].State != tsunev1.StepState_STEP_STATE_FAILED || failed.Steps[0].Error != "exit status 1" {
 		t.Fatalf("failed child steps = %v", failed.Steps)
 	}
 }

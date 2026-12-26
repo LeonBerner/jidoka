@@ -10,7 +10,7 @@ import (
 	"io"
 	"os"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // ResultKey signs the result of a run in a container. In a container the steps

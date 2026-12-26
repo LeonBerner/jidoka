@@ -13,7 +13,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 const (
@@ -91,7 +91,7 @@ func (t *transport) pick(ctx context.Context) (link, error) {
 	defer t.mu.Unlock()
 	if !t.fallback {
 		t.fallback = true
-		fmt.Fprintf(t.log, "jidoka: the control plane at %s answers, but not over a stream (%v); asking it for runs by long poll instead\n", t.stream.client.base, err)
+		fmt.Fprintf(t.log, "tsune: the control plane at %s answers, but not over a stream (%v); asking it for runs by long poll instead\n", t.stream.client.base, err)
 	}
 	return t.poll, nil
 }

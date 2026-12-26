@@ -8,12 +8,12 @@ import (
 	"net/http"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/metrics"
-	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/metrics"
+	"github.com/LeonBerner/tsune/internal/metrics/prometheus"
 )
 
 // A scrape reads what the last look found, so no number of scrapes can load the
@@ -38,17 +38,17 @@ type queueGauges struct {
 
 func newQueueGauges(meter metrics.Meter) queueGauges {
 	return queueGauges{
-		queued:  meter.Gauge("jidoka_runs_queued", "Runs waiting for a runner. Reported by the leader."),
-		running: meter.Gauge("jidoka_runs_running", "Runs a runner holds. Reported by the leader."),
-		oldest: meter.Gauge("jidoka_oldest_queued_run_age_seconds",
+		queued:  meter.Gauge("tsune_runs_queued", "Runs waiting for a runner. Reported by the leader."),
+		running: meter.Gauge("tsune_runs_running", "Runs a runner holds. Reported by the leader."),
+		oldest: meter.Gauge("tsune_oldest_queued_run_age_seconds",
 			"Seconds the oldest queued run has waited, 0 when none waits. Reported by the leader."),
-		online: meter.Gauge("jidoka_runners_online",
+		online: meter.Gauge("tsune_runners_online",
 			"Runners that made contact in the last 90 seconds, by their isolation. Reported by the leader.", "isolation"),
-		slots: meter.Gauge("jidoka_runner_slots", "Runs the online runners can hold at once. Reported by the leader."),
-		used:  meter.Gauge("jidoka_runner_slots_used", "Runs the online runners hold. Reported by the leader."),
-		undelivered: meter.Gauge("jidoka_outbox_undelivered",
+		slots: meter.Gauge("tsune_runner_slots", "Runs the online runners can hold at once. Reported by the leader."),
+		used:  meter.Gauge("tsune_runner_slots_used", "Runs the online runners hold. Reported by the leader."),
+		undelivered: meter.Gauge("tsune_outbox_undelivered",
 			"Outbox rows not yet delivered or dropped, by their kind. Reported by the leader.", "kind"),
-		oldestDue: meter.Gauge("jidoka_outbox_oldest_due_seconds",
+		oldestDue: meter.Gauge("tsune_outbox_oldest_due_seconds",
 			"Seconds the outbox row of each kind that has waited longest for a worker has been due, 0 when none is due. Reported by the leader.", "kind"),
 	}
 }
@@ -72,7 +72,7 @@ func (s *Server) runQueueGauges(ctx context.Context) {
 	defer ticker.Stop()
 	for {
 		if err := s.readQueueGauges(ctx); err != nil && ctx.Err() == nil {
-			fmt.Fprintf(s.log, "jidoka: read the queue for metrics: %v\n", err)
+			fmt.Fprintf(s.log, "tsune: read the queue for metrics: %v\n", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -172,7 +172,7 @@ func (s *Server) serveMetrics(ctx context.Context, telemetry config.Telemetry, o
 		onListening(listener.Addr())
 	}
 	if telemetry.MetricsToken == "" {
-		fmt.Fprintf(s.log, "jidoka: warning: metrics on %s need no token: set %s, since anything that reaches the address can read them, agent steps on this machine included\n", listener.Addr(), config.MetricsTokenEnv)
+		fmt.Fprintf(s.log, "tsune: warning: metrics on %s need no token: set %s, since anything that reaches the address can read them, agent steps on this machine included\n", listener.Addr(), config.MetricsTokenEnv)
 	}
 	server := &http.Server{
 		Handler:           prometheus.Handler(s.metrics, telemetry.MetricsToken),

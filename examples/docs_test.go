@@ -12,11 +12,11 @@ import (
 	"testing"
 	"unicode"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/runnerconfig"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/runnerconfig"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func repoRoot(t *testing.T) string {
@@ -93,10 +93,10 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 			t.Fatalf("default pipeline steps = %v, want %v", gotSteps, wantSteps)
 		}
 		mergeStep := pipeline.Steps[len(pipeline.Steps)-1]
-		if mergeStep.Run != "jidoka merge --without-review --require-gate" {
-			t.Fatalf("default merge step run = %q, want jidoka merge --without-review --require-gate", mergeStep.Run)
+		if mergeStep.Run != "tsune merge --without-review --require-gate" {
+			t.Fatalf("default merge step run = %q, want tsune merge --without-review --require-gate", mergeStep.Run)
 		}
-		// jidoka init stays small. Its pipelines are the default pipeline,
+		// tsune init stays small. Its pipelines are the default pipeline,
 		// formal-verify. formal-verify does nothing in a repository without
 		// formal checks. Recipes stay in examples/pipelines.
 		if got := slices.Sorted(maps.Keys(loaded.Pipelines)); !slices.Equal(got, []string{"default", "formal-verify"}) {
@@ -112,8 +112,8 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		for _, step := range judged.Steps {
 			gotJudged = append(gotJudged, step.Name)
 		}
-		if !slices.Equal(gotJudged, wantJudged) || judged.Steps[2].Run != "jidoka verify" || judged.Steps[3].Run != mergeStep.Run {
-			t.Fatalf("formal-verify's merge gate run = %v, want %v, with jidoka verify last before the default merge", judged.Steps, wantJudged)
+		if !slices.Equal(gotJudged, wantJudged) || judged.Steps[2].Run != "tsune verify" || judged.Steps[3].Run != mergeStep.Run {
+			t.Fatalf("formal-verify's merge gate run = %v, want %v, with tsune verify last before the default merge", judged.Steps, wantJudged)
 		}
 		for _, agent := range []string{"implement", "fix-checks", "review", "revise", "publish", "merge-gate"} {
 			if _, ok := loaded.Agents[agent]; !ok {
@@ -303,8 +303,8 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("cross-model-review review/revise steps unexpected: %+v", crossModel.Steps)
 	}
 	crossMerge := crossModel.Steps[len(crossModel.Steps)-1]
-	if crossMerge.Name != "merge" || crossMerge.Run != "jidoka merge --require-gate" {
-		t.Fatalf("cross-model-review merge step = %+v, want jidoka merge --require-gate", crossMerge)
+	if crossMerge.Name != "merge" || crossMerge.Run != "tsune merge --require-gate" {
+		t.Fatalf("cross-model-review merge step = %+v, want tsune merge --require-gate", crossMerge)
 	}
 
 	planBuild, ok := loaded.Pipeline("plan-and-build")
@@ -361,8 +361,8 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("pr-only-observe.Extends = %q, want default", prOnly.Extends)
 	}
 	mergeStep := prOnly.Steps[len(prOnly.Steps)-1]
-	if mergeStep.Name != "merge" || !strings.Contains(mergeStep.Run, "JIDOKA_AUTO_MERGE=false") || !strings.Contains(mergeStep.Run, "--without-review") || !strings.Contains(mergeStep.Run, "--require-gate") {
-		t.Fatalf("pr-only-observe merge step = %+v, want JIDOKA_AUTO_MERGE=false with --without-review --require-gate", mergeStep)
+	if mergeStep.Name != "merge" || !strings.Contains(mergeStep.Run, "TSUNE_AUTO_MERGE=false") || !strings.Contains(mergeStep.Run, "--without-review") || !strings.Contains(mergeStep.Run, "--require-gate") {
+		t.Fatalf("pr-only-observe merge step = %+v, want TSUNE_AUTO_MERGE=false with --without-review --require-gate", mergeStep)
 	}
 
 	frontend, ok := loaded.Pipeline("frontend")
@@ -385,8 +385,8 @@ func TestPipelineGalleryLoads(t *testing.T) {
 	if !slices.Equal(gotAcrossSteps, wantAcrossSteps) {
 		t.Fatalf("plan-across-repos steps = %v, want %v", gotAcrossSteps, wantAcrossSteps)
 	}
-	if acrossRepos.Steps[1].Run != "jidoka checkout --read --all" {
-		t.Fatalf("plan-across-repos projects step runs %q, want jidoka checkout --read --all", acrossRepos.Steps[1].Run)
+	if acrossRepos.Steps[1].Run != "tsune checkout --read --all" {
+		t.Fatalf("plan-across-repos projects step runs %q, want tsune checkout --read --all", acrossRepos.Steps[1].Run)
 	}
 	if got := loaded.StepAgents(acrossRepos.Steps[2]); len(got) != 1 || got[0].Name != "plan-across-repos" {
 		t.Fatalf("plan-across-repos plan step agents = %+v, want plan-across-repos", got)
@@ -537,7 +537,7 @@ func TestAllDocLinksResolve(t *testing.T) {
 		}
 		if entry.IsDir() {
 			switch entry.Name() {
-			case ".git", "node_modules", "dist", ".jidoka":
+			case ".git", "node_modules", "dist", ".tsune":
 				return filepath.SkipDir
 			}
 			return nil
@@ -681,7 +681,7 @@ func TestTheContainerExampleTrustsAnAddressNoOtherContainerGets(t *testing.T) {
 	}
 	var example string
 	for _, block := range regexp.MustCompile("(?s)```sh\n(.*?)```").FindAllStringSubmatch(string(raw), -1) {
-		if strings.Contains(block[1], "JIDOKA_TRUSTED_PROXIES=") {
+		if strings.Contains(block[1], "TSUNE_TRUSTED_PROXIES=") {
 			example = strings.ReplaceAll(block[1], "\\\n", " ")
 		}
 	}
@@ -692,16 +692,16 @@ func TestTheContainerExampleTrustsAnAddressNoOtherContainerGets(t *testing.T) {
 		}
 		return match[1]
 	}
-	var subnet, ipRange, jidokaIP string
+	var subnet, ipRange, tsuneIP string
 	var trusted []netip.Addr
 	fixed := map[netip.Addr]bool{}
 	for _, command := range strings.Split(example, "\n") {
 		switch {
 		case strings.HasPrefix(command, "docker network create"):
 			subnet, ipRange = flag(command, "--subnet"), flag(command, "--ip-range")
-		case strings.HasPrefix(command, "docker run") && strings.Contains(command, "JIDOKA_TRUSTED_PROXIES="):
-			jidokaIP = flag(command, "--ip")
-			for _, entry := range strings.Split(flag(command, "-e JIDOKA_TRUSTED_PROXIES"), ",") {
+		case strings.HasPrefix(command, "docker run") && strings.Contains(command, "TSUNE_TRUSTED_PROXIES="):
+			tsuneIP = flag(command, "--ip")
+			for _, entry := range strings.Split(flag(command, "-e TSUNE_TRUSTED_PROXIES"), ",") {
 				trusted = append(trusted, netip.MustParseAddr(entry))
 			}
 		case strings.HasPrefix(command, "docker run"):
@@ -710,8 +710,8 @@ func TestTheContainerExampleTrustsAnAddressNoOtherContainerGets(t *testing.T) {
 			}
 		}
 	}
-	if subnet == "" || ipRange == "" || jidokaIP == "" || len(trusted) == 0 {
-		t.Fatalf("the example sets --subnet %q, --ip-range %q, Jidoka's --ip %q and trusts %v; it needs all four:\n%s", subnet, ipRange, jidokaIP, trusted, example)
+	if subnet == "" || ipRange == "" || tsuneIP == "" || len(trusted) == 0 {
+		t.Fatalf("the example sets --subnet %q, --ip-range %q, Tsune's --ip %q and trusts %v; it needs all four:\n%s", subnet, ipRange, tsuneIP, trusted, example)
 	}
 	network, addresses := netip.MustParsePrefix(subnet), netip.MustParsePrefix(ipRange)
 	for _, address := range trusted {
@@ -719,7 +719,7 @@ func TestTheContainerExampleTrustsAnAddressNoOtherContainerGets(t *testing.T) {
 			t.Errorf("the example trusts %s, which must be a proxy's fixed address in %s and outside --ip-range %s", address, network, addresses)
 		}
 	}
-	if own := netip.MustParseAddr(jidokaIP); slices.Contains(trusted, own) || !network.Contains(own) {
-		t.Errorf("Jidoka's own address %s is trusted or outside %s", own, network)
+	if own := netip.MustParseAddr(tsuneIP); slices.Contains(trusted, own) || !network.Contains(own) {
+		t.Errorf("Tsune's own address %s is trusted or outside %s", own, network)
 	}
 }

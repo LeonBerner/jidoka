@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/platform/mask"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/platform/mask"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func holdoutWorkspace(t *testing.T) (string, string) {
@@ -56,13 +56,13 @@ func readHoldout(control string) (runnerv1.Holdout, error) {
 func TestHoldoutRunsTheTestsFromTheRootWithoutTheTokenAndNeverFailsTheStep(t *testing.T) {
 	clone, base := holdoutWorkspace(t)
 	control := t.TempDir()
-	t.Setenv("JIDOKA_DIR", control)
-	t.Setenv("JIDOKA_BASE_SHA", base)
-	t.Setenv("JIDOKA_REPLAY_PR", "3")
-	t.Setenv("JIDOKA_FORGE_TOKEN", "fixture-forge-token")
+	t.Setenv("TSUNE_DIR", control)
+	t.Setenv("TSUNE_BASE_SHA", base)
+	t.Setenv("TSUNE_REPLAY_PR", "3")
+	t.Setenv("TSUNE_FORGE_TOKEN", "fixture-forge-token")
 	t.Chdir(filepath.Join(clone, "sub"))
 	var stdout, stderr bytes.Buffer
-	command := `printf '%s|%s|%s' "$(pwd -P)" "${JIDOKA_FORGE_TOKEN:-none}" "$JIDOKA_HOLDOUT_FILES" > "$JIDOKA_DIR/seen"; cat sub/token.txt; exit 3`
+	command := `printf '%s|%s|%s' "$(pwd -P)" "${TSUNE_FORGE_TOKEN:-none}" "$TSUNE_HOLDOUT_FILES" > "$TSUNE_DIR/seen"; cat sub/token.txt; exit 3`
 	if code := Execute(t.Context(), []string{"holdout", "--", "sh", "-c", command}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
 		t.Fatalf("holdout exited %d: %s%s", code, stdout.String(), stderr.String())
 	}
@@ -89,9 +89,9 @@ func TestHoldoutRunsTheTestsFromTheRootWithoutTheTokenAndNeverFailsTheStep(t *te
 func TestHeldOutTestsThatRunTooLongFail(t *testing.T) {
 	clone, base := holdoutWorkspace(t)
 	control := t.TempDir()
-	t.Setenv("JIDOKA_DIR", control)
-	t.Setenv("JIDOKA_BASE_SHA", base)
-	t.Setenv("JIDOKA_REPLAY_PR", "3")
+	t.Setenv("TSUNE_DIR", control)
+	t.Setenv("TSUNE_BASE_SHA", base)
+	t.Setenv("TSUNE_REPLAY_PR", "3")
 	t.Chdir(clone)
 	var stdout, stderr bytes.Buffer
 	started := time.Now()
@@ -106,8 +106,8 @@ func TestHeldOutTestsThatRunTooLongFail(t *testing.T) {
 
 func TestHoldoutDoesNothingOutsideAnEvalJob(t *testing.T) {
 	control := t.TempDir()
-	t.Setenv("JIDOKA_DIR", control)
-	t.Setenv("JIDOKA_BASE_SHA", "")
+	t.Setenv("TSUNE_DIR", control)
+	t.Setenv("TSUNE_BASE_SHA", "")
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"holdout", "--", "false"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {
 		t.Fatalf("holdout exited %d: %s%s", code, stdout.String(), stderr.String())

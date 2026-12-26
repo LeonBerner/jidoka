@@ -9,18 +9,18 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
-func theFleet(t *testing.T, p *planetest.Plane) *jidokav1.ListRunnersResponse {
+func theFleet(t *testing.T, p *planetest.Plane) *tsunev1.ListRunnersResponse {
 	t.Helper()
-	return planetest.Must(t, p.Operator.Runners.ListRunners, &jidokav1.ListRunnersRequest{})
+	return planetest.Must(t, p.Operator.Runners.ListRunners, &tsunev1.ListRunnersRequest{})
 }
 
 func isOnline(t *testing.T, runner *planetest.Runner, hello runnerv1.Hello) {
@@ -35,7 +35,7 @@ func laptop(harnesses ...string) runnerv1.Hello {
 	return runnerv1.Hello{Harnesses: append([]string{runnerv1.StepsHarness}, harnesses...), Probed: true, Kind: "local", Slots: 1}
 }
 
-func waitsFor(t *testing.T, p *planetest.Plane, id string) *jidokav1.RunnerLacks {
+func waitsFor(t *testing.T, p *planetest.Plane, id string) *tsunev1.RunnerLacks {
 	t.Helper()
 	for _, reason := range p.Job(t, id).GetWait().GetReasons() {
 		if lacks := reason.GetRunnerLacks(); lacks != nil {
@@ -48,7 +48,7 @@ func waitsFor(t *testing.T, p *planetest.Plane, id string) *jidokav1.RunnerLacks
 func queuedOn(t *testing.T, p *planetest.Plane, key, pipeline, harness string) string {
 	t.Helper()
 	request := planetest.NewJob(key)
-	request.Pipeline, request.Options = pipeline, &jidokav1.AgentOptions{Harness: &harness}
+	request.Pipeline, request.Options = pipeline, &tsunev1.AgentOptions{Harness: &harness}
 	id := p.StartJob(t, request).Id
 	p.Queued(t, id)
 	return id
@@ -61,7 +61,7 @@ func startsWith(pipeline string) func(*config.Config) {
 func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	loaded := planetest.Pipelines(
 		factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}},
-		factory.Pipeline{Name: "review", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent review"}}},
+		factory.Pipeline{Name: "review", Steps: []runnerv1.Step{{Name: "review", Run: "tsune agent review"}}},
 	)
 	loaded.Agents = map[string]contract.Agent{"review": {Name: "review", AgentOptions: contract.AgentOptions{Harness: "codex"}}}
 	p := planetest.Start(t, planetest.Options{Factory: loaded})
@@ -89,9 +89,9 @@ func TestRunnersListShowsSlotsJobsAndQueue(t *testing.T) {
 	}
 }
 
-func TestTheFleetComesWithTheHarnessesThatJidokaKnows(t *testing.T) {
+func TestTheFleetComesWithTheHarnessesThatTsuneKnows(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	served := map[string]*jidokav1.Harness{}
+	served := map[string]*tsunev1.Harness{}
 	for _, known := range theFleet(t, p).Harnesses {
 		served[known.Name] = known
 	}
@@ -129,7 +129,7 @@ func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 	clock := planetest.NewClock(time.Now())
 	p := planetest.Start(t, planetest.Options{Clock: clock})
 	remove := func(name string) error {
-		_, err := planetest.Call(t, p.Operator.Runners.RemoveRunner, &jidokav1.RemoveRunnerRequest{Name: name})
+		_, err := planetest.Call(t, p.Operator.Runners.RemoveRunner, &tsunev1.RemoveRunnerRequest{Name: name})
 		return err
 	}
 	p.StartJob(t, planetest.NewJob("held"))
@@ -156,8 +156,8 @@ func TestRemoveRunnerForgetsOnlyAnIdleOfflineRunner(t *testing.T) {
 func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	loaded := &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
-			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "jidoka agent implement"}}},
-			"review":  {Name: "review", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent review\n# jidoka agent agy"}}},
+			"default": {Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "tsune agent implement"}}},
+			"review":  {Name: "review", Steps: []runnerv1.Step{{Name: "review", Run: "tsune agent review\n# tsune agent agy"}}},
 		},
 		Agents: map[string]contract.Agent{
 			"implement": {Name: "implement", AgentOptions: contract.AgentOptions{Harness: "claude"}},
@@ -169,7 +169,7 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 	queuedOn(t, p, "first", "review", "")
 	review := queuedOn(t, p, "second", "review", "")
 	implement := queuedOn(t, p, "third", "default", "")
-	blocked := func() []*jidokav1.BlockedRuns {
+	blocked := func() []*tsunev1.BlockedRuns {
 		t.Helper()
 		return theFleet(t, p).Queue.Blocked
 	}
@@ -196,8 +196,8 @@ func TestQueuedRunsSayWhichHarnessTheyWaitFor(t *testing.T) {
 func TestBlockedQueueAccountsForJobHarnessOverrides(t *testing.T) {
 	loaded := &factory.Factory{
 		Pipelines: map[string]factory.Pipeline{
-			"claude-pipeline": {Name: "claude-pipeline", Steps: []runnerv1.Step{{Name: "implement", Run: "jidoka agent coder"}}},
-			"codex-pipeline":  {Name: "codex-pipeline", Steps: []runnerv1.Step{{Name: "review", Run: "jidoka agent reviewer"}}},
+			"claude-pipeline": {Name: "claude-pipeline", Steps: []runnerv1.Step{{Name: "implement", Run: "tsune agent coder"}}},
+			"codex-pipeline":  {Name: "codex-pipeline", Steps: []runnerv1.Step{{Name: "review", Run: "tsune agent reviewer"}}},
 		},
 		Agents: map[string]contract.Agent{
 			"coder":    {Name: "coder", AgentOptions: contract.AgentOptions{Harness: "claude"}},
@@ -228,17 +228,17 @@ func TestQueuedRunsSayWhichIsolationTheyWaitFor(t *testing.T) {
 	}
 
 	listed := theFleet(t, p)
-	if len(listed.Runners) != 1 || listed.Runners[0].Isolation != jidokav1.Isolation_ISOLATION_CONTAINER {
+	if len(listed.Runners) != 1 || listed.Runners[0].Isolation != tsunev1.Isolation_ISOLATION_CONTAINER {
 		t.Fatalf("runners = %v, want one that gives container isolation", listed.Runners)
 	}
-	if blocked := listed.Queue.Blocked; len(blocked) != 1 || blocked[0].Isolation != jidokav1.Isolation_ISOLATION_GVISOR || len(blocked[0].Harnesses) != 0 || len(blocked[0].Labels) != 0 || blocked[0].Waiting != 1 {
+	if blocked := listed.Queue.Blocked; len(blocked) != 1 || blocked[0].Isolation != tsunev1.Isolation_ISOLATION_GVISOR || len(blocked[0].Harnesses) != 0 || len(blocked[0].Labels) != 0 || blocked[0].Waiting != 1 {
 		t.Fatalf("blocked = %v, want 1 run waiting for gvisor", blocked)
 	}
-	if got := waitsFor(t, p, job).GetIsolation(); got != jidokav1.Isolation_ISOLATION_GVISOR {
+	if got := waitsFor(t, p, job).GetIsolation(); got != tsunev1.Isolation_ISOLATION_GVISOR {
 		t.Fatalf("the job waits for %v, want gvisor", got)
 	}
-	checks := planetest.Must(t, p.Operator.Setup.GetSetup, &jidokav1.GetSetupRequest{}).Setup.Checks
-	if agents := checks[slices.IndexFunc(checks, func(check *jidokav1.SetupCheck) bool { return check.Name == "Agents" })]; agents.Ok || !strings.Contains(agents.Detail, "untrusted needs isolation gvisor") || !strings.Contains(agents.Fix, "isolation") || strings.Contains(agents.Fix, "harness") {
+	checks := planetest.Must(t, p.Operator.Setup.GetSetup, &tsunev1.GetSetupRequest{}).Setup.Checks
+	if agents := checks[slices.IndexFunc(checks, func(check *tsunev1.SetupCheck) bool { return check.Name == "Agents" })]; agents.Ok || !strings.Contains(agents.Detail, "untrusted needs isolation gvisor") || !strings.Contains(agents.Fix, "isolation") || strings.Contains(agents.Fix, "harness") {
 		t.Fatalf("agents = %+v", agents)
 	}
 
@@ -248,8 +248,8 @@ func TestQueuedRunsSayWhichIsolationTheyWaitFor(t *testing.T) {
 		t.Fatalf("a gVisor runner got %+v, want job %s", run, job)
 	}
 	listed = theFleet(t, p)
-	host := slices.IndexFunc(listed.Runners, func(runner *jidokav1.Runner) bool { return runner.Name == "gvisor-host" })
-	if host < 0 || listed.Runners[host].Isolation != jidokav1.Isolation_ISOLATION_GVISOR || len(listed.Queue.Blocked) != 0 {
+	host := slices.IndexFunc(listed.Runners, func(runner *tsunev1.Runner) bool { return runner.Name == "gvisor-host" })
+	if host < 0 || listed.Runners[host].Isolation != tsunev1.Isolation_ISOLATION_GVISOR || len(listed.Queue.Blocked) != 0 {
 		t.Fatalf("runners = %v, queue = %v", listed.Runners, listed.Queue)
 	}
 }

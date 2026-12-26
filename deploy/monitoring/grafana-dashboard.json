@@ -1,9 +1,9 @@
 {
-  "title": "Jidoka",
-  "uid": "jidoka",
-  "description": "An example dashboard for Jidoka's control plane. docs/monitoring.md#metrics lists the metrics.",
+  "title": "Tsune",
+  "uid": "tsune",
+  "description": "An example dashboard for Tsune's control plane. docs/monitoring.md#metrics lists the metrics.",
   "tags": [
-    "jidoka"
+    "tsune"
   ],
   "schemaVersion": 39,
   "editable": true,
@@ -29,10 +29,10 @@
           "uid": "${datasource}"
         },
         "query": {
-          "query": "label_values(jidoka_runs_ended_total, pipeline)",
+          "query": "label_values(tsune_runs_ended_total, pipeline)",
           "refId": "pipeline"
         },
-        "definition": "label_values(jidoka_runs_ended_total, pipeline)",
+        "definition": "label_values(tsune_runs_ended_total, pipeline)",
         "includeAll": true,
         "multi": true,
         "allValue": ".*",
@@ -95,7 +95,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(jidoka_runs_queued)",
+          "expr": "max(tsune_runs_queued)",
           "legendFormat": "queued",
           "refId": "A"
         },
@@ -104,7 +104,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(jidoka_runs_running)",
+          "expr": "max(tsune_runs_running)",
           "legendFormat": "running",
           "refId": "B"
         }
@@ -148,7 +148,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(jidoka_oldest_queued_run_age_seconds)",
+          "expr": "max(tsune_oldest_queued_run_age_seconds)",
           "legendFormat": "age",
           "refId": "A"
         }
@@ -191,7 +191,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(jidoka_run_claim_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(tsune_run_claim_seconds_bucket[$__rate_interval])))",
           "legendFormat": "p50",
           "refId": "A"
         },
@@ -200,7 +200,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(jidoka_run_claim_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(tsune_run_claim_seconds_bucket[$__rate_interval])))",
           "legendFormat": "p95",
           "refId": "B"
         }
@@ -244,7 +244,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (isolation) (jidoka_runners_online)",
+          "expr": "max by (isolation) (tsune_runners_online)",
           "legendFormat": "{{isolation}}",
           "refId": "A"
         }
@@ -287,7 +287,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(jidoka_runner_slots)",
+          "expr": "max(tsune_runner_slots)",
           "legendFormat": "slots",
           "refId": "A"
         },
@@ -296,7 +296,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(jidoka_runner_slots_used)",
+          "expr": "max(tsune_runner_slots_used)",
           "legendFormat": "used",
           "refId": "B"
         }
@@ -339,7 +339,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(jidoka_runs_lost_total[$__rate_interval]))",
+          "expr": "sum(increase(tsune_runs_lost_total[$__rate_interval]))",
           "legendFormat": "lost",
           "refId": "A"
         }
@@ -395,7 +395,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (outcome) (increase(jidoka_runs_ended_total{pipeline=~\"$pipeline\"}[$__rate_interval]))",
+          "expr": "sum by (outcome) (increase(tsune_runs_ended_total{pipeline=~\"$pipeline\"}[$__rate_interval]))",
           "legendFormat": "{{outcome}}",
           "refId": "A"
         }
@@ -438,7 +438,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, pipeline) (rate(jidoka_run_duration_seconds_bucket{pipeline=~\"$pipeline\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, pipeline) (rate(tsune_run_duration_seconds_bucket{pipeline=~\"$pipeline\"}[$__rate_interval])))",
           "legendFormat": "{{pipeline}}",
           "refId": "A"
         }
@@ -479,7 +479,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "topk(10, sum by (repository) (increase(jidoka_runs_ended_total{pipeline=~\"$pipeline\"}[$__range])))",
+          "expr": "topk(10, sum by (repository) (increase(tsune_runs_ended_total{pipeline=~\"$pipeline\"}[$__range])))",
           "legendFormat": "{{repository}}",
           "refId": "A"
         }
@@ -523,7 +523,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, pipeline, step) (rate(jidoka_step_duration_seconds_bucket{pipeline=~\"$pipeline\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, pipeline, step) (rate(tsune_step_duration_seconds_bucket{pipeline=~\"$pipeline\"}[$__rate_interval])))",
           "legendFormat": "{{pipeline}} / {{step}}",
           "refId": "A"
         }
@@ -566,7 +566,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (pipeline, step) (increase(jidoka_step_duration_seconds_count{pipeline=~\"$pipeline\", outcome=~\"failed|timed_out\"}[$__rate_interval]))",
+          "expr": "sum by (pipeline, step) (increase(tsune_step_duration_seconds_count{pipeline=~\"$pipeline\", outcome=~\"failed|timed_out\"}[$__rate_interval]))",
           "legendFormat": "{{pipeline}} / {{step}}",
           "refId": "A"
         }
@@ -609,7 +609,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (reason) (increase(jidoka_run_retries_total{pipeline=~\"$pipeline\"}[$__rate_interval]))",
+          "expr": "sum by (reason) (increase(tsune_run_retries_total{pipeline=~\"$pipeline\"}[$__rate_interval]))",
           "legendFormat": "retry: {{reason}}",
           "refId": "A"
         },
@@ -618,7 +618,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (reason) (increase(jidoka_steward_runs_total{pipeline=~\"$pipeline\"}[$__rate_interval]))",
+          "expr": "sum by (reason) (increase(tsune_steward_runs_total{pipeline=~\"$pipeline\"}[$__rate_interval]))",
           "legendFormat": "PR Steward: {{reason}}",
           "refId": "B"
         }
@@ -661,7 +661,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, outcome) (rate(jidoka_gate_wait_seconds_bucket{pipeline=~\"$pipeline\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, outcome) (rate(tsune_gate_wait_seconds_bucket{pipeline=~\"$pipeline\"}[$__rate_interval])))",
           "legendFormat": "{{outcome}}",
           "refId": "A"
         }
@@ -704,7 +704,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (harness, model, kind) (rate(jidoka_tokens_total[$__rate_interval]))",
+          "expr": "sum by (harness, model, kind) (rate(tsune_tokens_total[$__rate_interval]))",
           "legendFormat": "{{harness}} {{model}} {{kind}}",
           "refId": "A"
         }
@@ -761,7 +761,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "jidoka_leader",
+          "expr": "tsune_leader",
           "legendFormat": "{{instance}}",
           "refId": "A"
         }
@@ -804,7 +804,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, method) (rate(jidoka_api_request_seconds_bucket{method!=\"jidoka.runner.v1.RunnerProtocol/Exchange\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, method) (rate(tsune_api_request_seconds_bucket{method!=\"tsune.runner.v1.RunnerProtocol/Exchange\"}[$__rate_interval])))",
           "legendFormat": "{{method}}",
           "refId": "A"
         }
@@ -848,7 +848,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (code) (rate(jidoka_api_request_seconds_count{code!=\"ok\"}[$__rate_interval]))",
+          "expr": "sum by (code) (rate(tsune_api_request_seconds_count{code!=\"ok\"}[$__rate_interval]))",
           "legendFormat": "{{code}}",
           "refId": "A"
         }
@@ -891,7 +891,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (kind) (jidoka_streams_open)",
+          "expr": "sum by (kind) (tsune_streams_open)",
           "legendFormat": "{{kind}}",
           "refId": "A"
         }
@@ -934,7 +934,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (kind) (jidoka_outbox_undelivered)",
+          "expr": "max by (kind) (tsune_outbox_undelivered)",
           "legendFormat": "undelivered {{kind}}",
           "refId": "A"
         },
@@ -943,7 +943,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (kind) (jidoka_outbox_oldest_due_seconds)",
+          "expr": "max by (kind) (tsune_outbox_oldest_due_seconds)",
           "legendFormat": "oldest due {{kind}} (s)",
           "refId": "B"
         }
@@ -986,7 +986,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (kind, outcome) (rate(jidoka_outbox_attempts_total[$__rate_interval]))",
+          "expr": "sum by (kind, outcome) (rate(tsune_outbox_attempts_total[$__rate_interval]))",
           "legendFormat": "{{kind}} {{outcome}}",
           "refId": "A"
         }
@@ -1029,7 +1029,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (instance) (jidoka_db_connections_in_use)",
+          "expr": "sum by (instance) (tsune_db_connections_in_use)",
           "legendFormat": "in use {{instance}}",
           "refId": "A"
         },
@@ -1038,7 +1038,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (instance) (jidoka_db_connections_open)",
+          "expr": "sum by (instance) (tsune_db_connections_open)",
           "legendFormat": "open {{instance}}",
           "refId": "B"
         }
@@ -1081,7 +1081,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (instance) (rate(jidoka_db_connection_wait_seconds_total[$__rate_interval]))",
+          "expr": "sum by (instance) (rate(tsune_db_connection_wait_seconds_total[$__rate_interval]))",
           "legendFormat": "{{instance}}",
           "refId": "A"
         }
@@ -1190,7 +1190,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, service, operation) (rate(jidoka_forge_call_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, service, operation) (rate(tsune_forge_call_seconds_bucket[$__rate_interval])))",
           "legendFormat": "{{service}} {{operation}}",
           "refId": "A"
         }
@@ -1233,7 +1233,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, service, operation) (rate(jidoka_tracker_call_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, service, operation) (rate(tsune_tracker_call_seconds_bucket[$__rate_interval])))",
           "legendFormat": "{{service}} {{operation}}",
           "refId": "A"
         }
@@ -1276,7 +1276,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, service, operation) (rate(jidoka_collector_call_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, service, operation) (rate(tsune_collector_call_seconds_bucket[$__rate_interval])))",
           "legendFormat": "{{service}} {{operation}}",
           "refId": "A"
         }
@@ -1319,7 +1319,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (service, outcome) (rate(jidoka_forge_call_seconds_count[$__rate_interval]))",
+          "expr": "sum by (service, outcome) (rate(tsune_forge_call_seconds_count[$__rate_interval]))",
           "legendFormat": "{{service}} {{outcome}}",
           "refId": "A"
         }
@@ -1362,7 +1362,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (service, outcome) (rate(jidoka_tracker_call_seconds_count[$__rate_interval]))",
+          "expr": "sum by (service, outcome) (rate(tsune_tracker_call_seconds_count[$__rate_interval]))",
           "legendFormat": "{{service}} {{outcome}}",
           "refId": "A"
         }
@@ -1405,7 +1405,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (service, outcome) (rate(jidoka_collector_call_seconds_count[$__rate_interval]))",
+          "expr": "sum by (service, outcome) (rate(tsune_collector_call_seconds_count[$__rate_interval]))",
           "legendFormat": "{{service}} {{outcome}}",
           "refId": "A"
         }

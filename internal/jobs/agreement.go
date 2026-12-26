@@ -3,11 +3,11 @@ package jobs
 import (
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // Agreement leaves out a verdict that no person answered, such as one on a pull
-// request that Jidoka merged.
+// request that Tsune merged.
 type Agreement struct {
 	// Agreed counts the verdicts a person bore out: they merged what it would
 	// merge, or changed or closed what it held.
@@ -23,7 +23,7 @@ type answer int
 
 const (
 	noAnswer answer = iota
-	// neverAnswered ends the wait with nothing learned: Jidoka merged or
+	// neverAnswered ends the wait with nothing learned: Tsune merged or
 	// changed the pull request, or nobody can tell who changed it.
 	neverAnswered
 	mergedAsJudged

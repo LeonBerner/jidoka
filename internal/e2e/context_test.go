@@ -7,10 +7,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func TestARunsContextTokensReachInsights(t *testing.T) {
@@ -22,7 +22,7 @@ func TestARunsContextTokensReachInsights(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := s.jobClient().GetJob(t.Context(), withToken(connect.NewRequest(&jidokav1.GetJobRequest{JobId: created.Id}), s.token))
+	page, err := s.jobClient().GetJob(t.Context(), withToken(connect.NewRequest(&tsunev1.GetJobRequest{JobId: created.Id}), s.token))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,8 +45,8 @@ func TestARunsContextTokensReachInsights(t *testing.T) {
 		t.Fatalf("implement context tokens = %d with a %d byte router, runs that measured one = %d; want the implement run and its merge gate run", implement, len(router), runs)
 	}
 
-	client := jidokav1connect.NewInsightsServiceClient(http.DefaultClient, "http://"+s.address+"/api")
-	stats, err := client.GetStats(t.Context(), withToken(connect.NewRequest(&jidokav1.GetStatsRequest{Days: 7}), s.token))
+	client := tsunev1connect.NewInsightsServiceClient(http.DefaultClient, "http://"+s.address+"/api")
+	stats, err := client.GetStats(t.Context(), withToken(connect.NewRequest(&tsunev1.GetStatsRequest{Days: 7}), s.token))
 	if err != nil {
 		t.Fatal(err)
 	}

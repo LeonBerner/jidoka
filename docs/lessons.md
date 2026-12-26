@@ -6,7 +6,7 @@ merged in the last month. An agent finds what people asked for on more than one 
 pipeline then proposes those lessons in one pull request on the factory's own repository. A person
 decides. The pipeline has no merge step, so its pull request never merges by itself.
 
-It is an ordinary pipeline. Jidoka has no code of its own for it. It reads pull requests with `gh`,
+It is an ordinary pipeline. Tsune has no code of its own for it. It reads pull requests with `gh`,
 so it works only on GitHub.
 
 ## Install the pipeline
@@ -24,7 +24,7 @@ so it works only on GitHub.
 4. Copy [`examples/automations/review-lessons.md`](../examples/automations/review-lessons.md) to
    `factory/automations/`. Set `repo` to the repository that holds `factory/`, and `repositories`
    to the ones to learn from.
-5. Run `jidoka reload`, then run the automation from the Automations page.
+5. Run `tsune reload`, then run the automation from the Automations page.
 
 The output of the `collect` step says how many comments count and why it left out the others. If no
 lesson comes up, the job ends with no pull request.
@@ -34,7 +34,7 @@ lesson comes up, the job ends with no pull request.
 | `repositories` | The GitHub repositories to read, with a space between them | The job's own |
 | `days` | How many days back the job reads merged pull requests | `31` |
 | `threshold` | How many pull requests the comments of a lesson must come from, `2` or more | `2` |
-| `branch_prefix` | Which pull requests count, by the start of their branch. Empty reads them all | `jidoka/` |
+| `branch_prefix` | Which pull requests count, by the start of their branch. Empty reads them all | `tsune/` |
 
 ### The token that reads the pull requests
 
@@ -44,7 +44,7 @@ token reaches depends on your setup:
 | Setup | What the job can read |
 | --- | --- |
 | A [GitHub App](github-app.md) | Its own repository. That is enough when one repository holds both the code and `factory/` |
-| No app | Each repository that the runner's `JIDOKA_READ_TOKEN` reads. Without that token, each one that `GH_TOKEN` reads |
+| No app | Each repository that the runner's `TSUNE_READ_TOKEN` reads. Without that token, each one that `GH_TOKEN` reads |
 
 With an app, reading any other repository needs a token of your own:
 
@@ -84,7 +84,7 @@ read, or start this runner only for this pipeline.
 - **The same lesson can come twice.** The pipeline does not know what it proposed before. It can
   propose a lesson again after you closed its pull request, or while that one is still open.
 - **A lesson can be missed.** Two comments that are further apart than `days` never meet.
-- **Comments from the account that opened the pull request do not count.** If Jidoka opens pull
+- **Comments from the account that opened the pull request do not count.** If Tsune opens pull
   requests with your own account, your comments there do not count either.
 
 A comment counts only when a commit followed it before the merge. Bots never count, and the pipeline

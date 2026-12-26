@@ -1,6 +1,6 @@
 package factory
 
-import runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+import runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 
 // OverrideBudget is base with each cap that over sets in place of base's.
 func OverrideBudget(base, over *runnerv1.Budget) *runnerv1.Budget {

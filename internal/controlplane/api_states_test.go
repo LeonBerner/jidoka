@@ -5,7 +5,7 @@ import (
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 )
 
 type protoEnum interface {
@@ -60,23 +60,23 @@ func checkTable[E protoEnum, N ~string](t *testing.T, table names[N, E]) {
 }
 
 func TestEveryEnumValueTheAPISendsHasANameInItsTable(t *testing.T) {
-	checkTable[jidokav1.JobState](t, jobStates)
-	checkTable[jidokav1.RunState](t, runStates)
-	checkTable[jidokav1.StepState](t, stepStates)
-	checkTable[jidokav1.GateDecision](t, gateDecisions)
-	checkTable[jidokav1.PullRequestState](t, pullRequestStates)
-	checkTable[jidokav1.MergeDecision](t, mergeDecisions)
-	checkTable[jidokav1.MergeRisk](t, mergeRisks)
-	checkTable[jidokav1.HistoryKind](t, historyKinds)
-	checkTable[jidokav1.StepKind](t, stepKinds)
-	checkTable[jidokav1.Isolation](t, isolations)
+	checkTable[tsunev1.JobState](t, jobStates)
+	checkTable[tsunev1.RunState](t, runStates)
+	checkTable[tsunev1.StepState](t, stepStates)
+	checkTable[tsunev1.GateDecision](t, gateDecisions)
+	checkTable[tsunev1.PullRequestState](t, pullRequestStates)
+	checkTable[tsunev1.MergeDecision](t, mergeDecisions)
+	checkTable[tsunev1.MergeRisk](t, mergeRisks)
+	checkTable[tsunev1.HistoryKind](t, historyKinds)
+	checkTable[tsunev1.StepKind](t, stepKinds)
+	checkTable[tsunev1.Isolation](t, isolations)
 }
 
 func TestStepStateOfAnUnlistedNameIsUnknownAndOfNoNameIsUnspecified(t *testing.T) {
-	if got := stepState(""); got != jidokav1.StepState_STEP_STATE_UNSPECIFIED {
+	if got := stepState(""); got != tsunev1.StepState_STEP_STATE_UNSPECIFIED {
 		t.Errorf("no name = %s", got)
 	}
-	if got := stepState("exploded"); got != jidokav1.StepState_STEP_STATE_UNKNOWN {
+	if got := stepState("exploded"); got != tsunev1.StepState_STEP_STATE_UNKNOWN {
 		t.Errorf("an unlisted name = %s", got)
 	}
 }

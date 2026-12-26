@@ -7,11 +7,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/ship"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/ship"
 )
 
 func TestAPersonAllowsAHeldPushFromTheStepThatHeldIt(t *testing.T) {
@@ -19,8 +19,8 @@ func TestAPersonAllowsAHeldPushFromTheStepThatHeldIt(t *testing.T) {
 		runnerv1.Step{Name: "checkout", Run: "true"}, runnerv1.Step{Name: "implement", Run: "true"}, runnerv1.Step{Name: "publish", Run: "true"},
 	)})
 	runner := p.NewRunner(t, "runner-1")
-	allow := func(id, fromStep string) (*jidokav1.RerunJobResponse, error) {
-		return planetest.Call(t, p.Operator.Jobs.RerunJob, &jidokav1.RerunJobRequest{JobId: id, FromStep: fromStep, AllowHeldPush: true})
+	allow := func(id, fromStep string) (*tsunev1.RerunJobResponse, error) {
+		return planetest.Call(t, p.Operator.Jobs.RerunJob, &tsunev1.RerunJobRequest{JobId: id, FromStep: fromStep, AllowHeldPush: true})
 	}
 	fail := func(request *runnerv1.RunRequest, held *runnerv1.PushHeld) {
 		t.Helper()
@@ -38,7 +38,7 @@ func TestAPersonAllowsAHeldPushFromTheStepThatHeldIt(t *testing.T) {
 	fail(first, &runnerv1.PushHeld{Findings: []string{"changes protected path go.mod"}})
 
 	held := p.Job(t, job.Id).Job
-	if held.State != jidokav1.JobState_JOB_STATE_FAILED || held.HeldPush.GetStep() != "publish" || strings.Join(held.HeldPush.GetFindings(), ";") != "changes protected path go.mod" {
+	if held.State != tsunev1.JobState_JOB_STATE_FAILED || held.HeldPush.GetStep() != "publish" || strings.Join(held.HeldPush.GetFindings(), ";") != "changes protected path go.mod" {
 		t.Fatalf("job = %v, want it failed with its held push", held)
 	}
 	for step, want := range map[string]string{"": "needs from_step", "implement": "no push was held at that step"} {

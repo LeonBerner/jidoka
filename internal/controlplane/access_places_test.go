@@ -5,14 +5,14 @@ import (
 	"testing"
 	"time"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 const (
@@ -34,7 +34,7 @@ func newPlace(t *testing.T, repository string) *place {
 	at := &place{repository: repository, forgejo: forgetest.New()}
 	at.Plane = planetest.Start(t, planetest.Options{
 		Config: func(settings *config.Config) {
-			settings.Forges = []config.Forge{{Host: elsewhere, Kind: config.ForgeKindForgejo, Handle: "jidoka", Repositories: []string{elsewhereRepo}, APIURL: "https://forgejo.test/api/v1", Token: "forgejo-token"}}
+			settings.Forges = []config.Forge{{Host: elsewhere, Kind: config.ForgeKindForgejo, Handle: "tsune", Repositories: []string{elsewhereRepo}, APIURL: "https://forgejo.test/api/v1", Token: "forgejo-token"}}
 		},
 		Forges: forge.Forges{elsewhere: at.forgejo},
 		Factory: planetest.Pipelines(
@@ -44,7 +44,7 @@ func newPlace(t *testing.T, repository string) *place {
 				{Name: "approve-spec", Gate: &runnerv1.Gate{TimeoutMillis: 1000000, Message: "Review spec"}},
 				{Name: "build", Run: "true"},
 			}},
-			factory.Pipeline{Name: "merging", MergeGateRun: "merge", Steps: []runnerv1.Step{{Name: "checkout", Run: "true"}, {Name: "build", Run: "true"}, {Name: "merge", Run: "jidoka merge"}}},
+			factory.Pipeline{Name: "merging", MergeGateRun: "merge", Steps: []runnerv1.Step{{Name: "checkout", Run: "true"}, {Name: "build", Run: "true"}, {Name: "merge", Run: "tsune merge"}}},
 		),
 	})
 	at.Team = at.NewTeam(t)
@@ -52,27 +52,27 @@ func newPlace(t *testing.T, repository string) *place {
 	return at
 }
 
-func (at *place) start(t *testing.T, key, pipeline string) *jidokav1.Job {
+func (at *place) start(t *testing.T, key, pipeline string) *tsunev1.Job {
 	t.Helper()
 	request := planetest.NewJob(key)
 	request.Repository, request.Pipeline = at.repository, pipeline
 	return at.StartJob(t, request)
 }
 
-func (at *place) running(t *testing.T) (job *jidokav1.Job, runID string) {
+func (at *place) running(t *testing.T) (job *tsunev1.Job, runID string) {
 	t.Helper()
 	job = at.start(t, "running", "default")
 	return job, at.runner.Next(t).RunID
 }
 
-func (at *place) failed(t *testing.T) (job *jidokav1.Job, runID string) {
+func (at *place) failed(t *testing.T) (job *tsunev1.Job, runID string) {
 	t.Helper()
 	job, runID = at.running(t)
 	at.runner.Complete(t, runID, runnerv1.Completion{State: string(runs.Failed), FailedStep: "work", Error: "it broke", Patch: []byte("diff")})
 	return job, runID
 }
 
-func (at *place) waiting(t *testing.T) *jidokav1.Job {
+func (at *place) waiting(t *testing.T) *tsunev1.Job {
 	t.Helper()
 	job := at.start(t, "waiting", "gated")
 	at.runner.Complete(t, at.runner.Next(t).RunID, runnerv1.Completion{
@@ -82,7 +82,7 @@ func (at *place) waiting(t *testing.T) *jidokav1.Job {
 	return job
 }
 
-func (at *place) changed(t *testing.T, merged bool) *jidokav1.Job {
+func (at *place) changed(t *testing.T, merged bool) *tsunev1.Job {
 	t.Helper()
 	job := at.start(t, "changed", "default")
 	if merged {
@@ -92,10 +92,10 @@ func (at *place) changed(t *testing.T, merged bool) *jidokav1.Job {
 		State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomeNoChange, Summary: "Done."}, Tokens: new(int64(700)),
 		Change: &runnerv1.Change{BaseSHA: strings.Repeat("f", 40), Files: 2, Additions: 30, Deletions: 5},
 	})
-	return at.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_DONE).Job
+	return at.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_DONE).Job
 }
 
-func (at *place) heldByItsMergeGate(t *testing.T) *jidokav1.Job {
+func (at *place) heldByItsMergeGate(t *testing.T) *tsunev1.Job {
 	t.Helper()
 	job := at.start(t, "held", "merging")
 	at.setPR(job, forge.PR{Number: 7})
@@ -110,11 +110,11 @@ func (at *place) heldByItsMergeGate(t *testing.T) *jidokav1.Job {
 	at.runner.Complete(t, judged.RunID, runnerv1.Completion{State: string(runs.Succeeded), Report: report("Held for a person."), Ship: &runnerv1.Ship{
 		Verdict: runnerv1.ReviewAccepted, MergeGateDecision: "human_review", MergeGateRisk: "high", MergeGateReason: "Drops a column.", Head: judged.HeadSHA,
 	}})
-	return at.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_PR_READY).Job
+	return at.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_PR_READY).Job
 }
 
-func (at *place) setPR(job *jidokav1.Job, pr forge.PR) {
-	branch := "jidoka/" + job.Id
+func (at *place) setPR(job *tsunev1.Job, pr forge.PR) {
+	branch := "tsune/" + job.Id
 	if at.repository == planetest.Repository {
 		state := "OPEN"
 		if pr.Merged {
@@ -131,18 +131,18 @@ func (at *place) setPR(job *jidokav1.Job, pr forge.PR) {
 	at.forgejo.SetPull(at.repository, at.pull)
 }
 
-func (at *place) spec(prompt string) *jidokav1.AutomationSpec {
-	return &jidokav1.AutomationSpec{Repository: at.repository, Pipeline: "default", Prompt: prompt}
+func (at *place) spec(prompt string) *tsunev1.AutomationSpec {
+	return &tsunev1.AutomationSpec{Repository: at.repository, Pipeline: "default", Prompt: prompt}
 }
 
 func (at *place) saveAutomation(t *testing.T) {
 	t.Helper()
-	planetest.Must(t, at.Operator.Automations.CreateAutomation, &jidokav1.CreateAutomationRequest{Name: "nightly", Spec: at.spec("Look")})
+	planetest.Must(t, at.Operator.Automations.CreateAutomation, &tsunev1.CreateAutomationRequest{Name: "nightly", Spec: at.spec("Look")})
 }
 
-func (at *place) eval(t *testing.T, job *jidokav1.Job, description string) string {
+func (at *place) eval(t *testing.T, job *tsunev1.Job, description string) string {
 	t.Helper()
-	return planetest.Must(t, at.Operator.Evals.StartEval, &jidokav1.StartEvalRequest{
+	return planetest.Must(t, at.Operator.Evals.StartEval, &tsunev1.StartEvalRequest{
 		FactoryFiles: map[string]string{"pipelines/default.yaml": "description: " + description + "\nsteps:\n  - name: work\n    run: candidate.sh\n"},
 		JobIds:       []string{job.Id},
 	}).Eval
@@ -150,7 +150,7 @@ func (at *place) eval(t *testing.T, job *jidokav1.Job, description string) strin
 
 func (at *place) countJobs(t *testing.T) int {
 	t.Helper()
-	return len(planetest.Must(t, at.Operator.Jobs.ListJobs, &jidokav1.ListJobsRequest{}).Jobs)
+	return len(planetest.Must(t, at.Operator.Jobs.ListJobs, &tsunev1.ListJobsRequest{}).Jobs)
 }
 
 func (at *place) merges() int {

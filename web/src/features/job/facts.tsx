@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Code } from "@/components/ui/code";
 import { Description, DescriptionList } from "@/components/ui/description-list";
 import { TextLink } from "@/components/ui/text-link";
-import type { Job, JobFigures, Run } from "@/gen/jidoka/v1/jobs_pb";
+import type { Job, JobFigures, Run } from "@/gen/tsune/v1/jobs_pb";
 import { durationMillis, timestampISO } from "@/shared/timestamp";
 import { relativeTime } from "@/shared/relative-time";
 import { formatDuration, noPullRequest, type JobStateName } from "@/shared/jobs";

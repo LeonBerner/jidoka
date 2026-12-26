@@ -7,13 +7,13 @@ import (
 	"fmt"
 	"strings"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func jobForSourceKey(ctx context.Context, q queries, key string) (record.Job, error) {
@@ -167,7 +167,7 @@ func (s *Store) CreateJob(ctx context.Context, request record.NewJob) (record.Jo
 		}
 		greeting := "Working on this as job " + id + "."
 		if request.IssueNumber != 0 {
-			if err = insertEntry(ctx, tx, id, record.EntryMessage, authorJidoka, greeting, "", now); err != nil {
+			if err = insertEntry(ctx, tx, id, record.EntryMessage, authorTsune, greeting, "", now); err != nil {
 				return err
 			}
 		}

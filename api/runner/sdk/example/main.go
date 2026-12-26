@@ -22,17 +22,17 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func main() {
 	controlPlane := flag.String("control-plane", "http://127.0.0.1:7331", "the control plane's URL")
-	tokenFile := flag.String("token-file", "", "a file holding the runner token; JIDOKA_RUNNER_TOKEN holds it otherwise")
+	tokenFile := flag.String("token-file", "", "a file holding the runner token; TSUNE_RUNNER_TOKEN holds it otherwise")
 	data := flag.String("data", "example-runner", "where runs keep their events and workspaces")
 	slots := flag.Int("slots", 1, "how many runs to execute at once")
 	flag.Parse()
-	token := os.Getenv("JIDOKA_RUNNER_TOKEN")
+	token := os.Getenv("TSUNE_RUNNER_TOKEN")
 	if *tokenFile != "" {
 		body, err := os.ReadFile(*tokenFile)
 		if err != nil {
@@ -104,7 +104,7 @@ func runStep(ctx context.Context, workspace string, run runnerv1.RunRequest, ste
 	}
 	command := exec.CommandContext(ctx, "sh", "-c", step.Run)
 	command.Dir = workspace
-	command.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + workspace, "JIDOKA_RUN_ID=" + run.RunID, "JIDOKA_REPO=" + run.Repository}
+	command.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + workspace, "TSUNE_RUN_ID=" + run.RunID, "TSUNE_REPO=" + run.Repository}
 	command.Stdin = strings.NewReader(run.Prompt)
 	command.Stdout = output{events, "stdout"}
 	command.Stderr = output{events, "stderr"}

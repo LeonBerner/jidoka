@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 func TestAnUnknownRoleGrantsNoAccess(t *testing.T) {

@@ -20,10 +20,10 @@ import (
 	"syscall"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forgeauth"
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forgeauth"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const (
@@ -35,9 +35,9 @@ const (
 	maxDiagnosticBytes    = 4096
 	defaultNonRootUID     = 1000
 	defaultNonRootGID     = 1000
-	containerNamePrefix   = "jidoka-"
-	managedByLabel        = "jidoka.managed-by=jidoka"
-	runnerIDLabel         = "jidoka.runner-id"
+	containerNamePrefix   = "tsune-"
+	managedByLabel        = "tsune.managed-by=tsune"
+	runnerIDLabel         = "tsune.runner-id"
 )
 
 type RunDirs struct {
@@ -199,10 +199,10 @@ func (c Connector) CheckRuntime(ctx context.Context, log io.Writer) error {
 			return fmt.Errorf("docker runtime %q is not installed (available runtimes: %s)", cfg.Runtime, availText)
 		}
 	} else if c.osName() == "linux" && log != nil {
-		fmt.Fprintln(log, "jidoka: note: Docker runner using default runtime (runc); set docker.runtime: runsc (gVisor) for stronger isolation on untrusted repositories")
+		fmt.Fprintln(log, "tsune: note: Docker runner using default runtime (runc); set docker.runtime: runsc (gVisor) for stronger isolation on untrusted repositories")
 	}
 	if cfg.Network == "" && log != nil {
-		fmt.Fprintln(log, "jidoka: warning: docker.network is unset, so steps run on Docker's default bridge and reach what the host reaches, including a cloud metadata address such as 169.254.169.254; set docker.network to a network that blocks it (https://github.com/LeonBerner/tsune/blob/main/docs/runners.md#network)")
+		fmt.Fprintln(log, "tsune: warning: docker.network is unset, so steps run on Docker's default bridge and reach what the host reaches, including a cloud metadata address such as 169.254.169.254; set docker.network to a network that blocks it (https://github.com/LeonBerner/tsune/blob/main/docs/runners.md#network)")
 	}
 	return nil
 }
@@ -293,7 +293,7 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, credentials 
 		"--rm",
 		"--name", containerName,
 		"--label", managedByLabel,
-		"--label", "jidoka.run-id=" + strings.TrimPrefix(containerName, containerNamePrefix),
+		"--label", "tsune.run-id=" + strings.TrimPrefix(containerName, containerNamePrefix),
 	}
 	if runnerID := strings.TrimSpace(c.RunnerID); runnerID != "" {
 		args = append(args, "--label", runnerIDLabel+"="+runnerID)
@@ -303,7 +303,7 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, credentials 
 		"--read-only",
 		"--cap-drop=ALL",
 		"--security-opt=no-new-privileges",
-		// jidoka inside must be the container's first process: see runner.FirstProcess.
+		// tsune inside must be the container's first process: see runner.FirstProcess.
 		"--init=false",
 		"--pids-limit="+strconv.Itoa(cfg.PIDsLimit),
 		"--memory="+cfg.Memory,
@@ -366,7 +366,7 @@ func (c Connector) BuildRunArgs(containerName string, dirs RunDirs, credentials 
 		}
 	}
 
-	args = append(args, "--entrypoint", "jidoka", cfg.Image, "inside", "docker")
+	args = append(args, "--entrypoint", "tsune", cfg.Image, "inside", "docker")
 	return args, mergeEnv(c.baseEnv(), overrides)
 }
 
@@ -658,7 +658,7 @@ func (c Connector) SweepOrphans(ctx context.Context, log io.Writer) ([]string, e
 		if didRemove {
 			removed = append(removed, name)
 			if log != nil {
-				fmt.Fprintf(log, "jidoka: removed orphaned docker container %s\n", name)
+				fmt.Fprintf(log, "tsune: removed orphaned docker container %s\n", name)
 			}
 		}
 	}

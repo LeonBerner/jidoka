@@ -7,21 +7,21 @@ import (
 	"strings"
 	"testing"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func seedCustomBaseBranch(t *testing.T, remote string) {
 	t.Helper()
 	seed := t.TempDir()
 	git(t, seed, "clone", "--quiet", remote, ".")
-	writeFile(t, filepath.Join(seed, ".jidoka", "merge-policy.md"), "STRICT_DEFAULT_BRANCH_POLICY\n", 0o644)
-	git(t, seed, "add", ".jidoka/merge-policy.md")
+	writeFile(t, filepath.Join(seed, ".tsune", "merge-policy.md"), "STRICT_DEFAULT_BRANCH_POLICY\n", 0o644)
+	git(t, seed, "add", ".tsune/merge-policy.md")
 	git(t, seed, "commit", "--quiet", "-m", "Add default branch merge policy")
 	git(t, seed, "push", "--quiet", "origin", "main")
 
 	git(t, seed, "switch", "--quiet", "-c", "feature/batch")
-	writeFile(t, filepath.Join(seed, ".jidoka", "merge-policy.md"), "WEAK_FEATURE_BRANCH_POLICY\n", 0o644)
+	writeFile(t, filepath.Join(seed, ".tsune", "merge-policy.md"), "WEAK_FEATURE_BRANCH_POLICY\n", 0o644)
 	writeFile(t, filepath.Join(seed, ".github", "workflows", "batch.yml"), "name: batch\n", 0o644)
 	writeFile(t, filepath.Join(seed, "batch.txt"), "from feature/batch\n", 0o644)
 	git(t, seed, "add", ".")
@@ -35,20 +35,20 @@ set -e
 case "$*" in
 *"Your step is to write the pull request"*)
   cat > /dev/null
-  echo "Targeted change" > "$JIDOKA_DIR/pr-title.txt"
-  echo "## Summary" > "$JIDOKA_DIR/pr-body.md"
+  echo "Targeted change" > "$TSUNE_DIR/pr-title.txt"
+  echo "## Summary" > "$TSUNE_DIR/pr-body.md"
   exit 0;;
 *"Your step is to judge whether this change is safe to auto-merge"*)
   cat > /dev/null
   printf '%s' "$*" > ` + output + `/merge-gate-args
-  git show origin/HEAD:.jidoka/merge-policy.md > ` + output + `/policy-from-origin-head
-  cat .jidoka/merge-policy.md > ` + output + `/policy-from-worktree
-  git diff --name-only "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD" > ` + output + `/diff-names
-  echo '{"decision":"approve","risk":"low","reason":"Low-risk change against target base branch."}' > "$JIDOKA_DIR/merge-gate.json"
+  git show origin/HEAD:.tsune/merge-policy.md > ` + output + `/policy-from-origin-head
+  cat .tsune/merge-policy.md > ` + output + `/policy-from-worktree
+  git diff --name-only "${TSUNE_BASE_REF:-origin/HEAD}...HEAD" > ` + output + `/diff-names
+  echo '{"decision":"approve","risk":"low","reason":"Low-risk change against target base branch."}' > "$TSUNE_DIR/merge-gate.json"
   exit 0;;
 esac
 cat > /dev/null
-printf '%s|%s\n' "$JIDOKA_BASE_BRANCH" "$JIDOKA_BASE_REF" > ` + output + `/base-env
+printf '%s|%s\n' "$TSUNE_BASE_BRANCH" "$TSUNE_BASE_REF" > ` + output + `/base-env
 test -f batch.txt
 if [ -f work.txt ]; then
   echo "rerun" >> work.txt
@@ -67,9 +67,9 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 	s := startWith(t, options{claude: customBaseClaudeScript})
 	seedCustomBaseBranch(t, s.remote)
 
-	started := s.createJob(t, &jidokav1.CreateJobRequest{
+	started := s.createJob(t, &tsunev1.CreateJobRequest{
 		Key: "e2e:custom-base", Repository: "owner/repo", BaseBranch: "feature/batch",
-		Work: &jidokav1.CreateJobRequest_Prompt{Prompt: "Add work on feature/batch"},
+		Work: &tsunev1.CreateJobRequest_Prompt{Prompt: "Add work on feature/batch"},
 	})
 	if started.BaseBranch != "feature/batch" {
 		t.Fatalf("started.BaseBranch = %q, want feature/batch", started.BaseBranch)
@@ -113,8 +113,8 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(mergeGateArgs), "origin/HEAD:.jidoka/merge-policy.md") ||
-		!strings.Contains(string(mergeGateArgs), "${JIDOKA_BASE_REF:-origin/HEAD}...HEAD") {
+	if !strings.Contains(string(mergeGateArgs), "origin/HEAD:.tsune/merge-policy.md") ||
+		!strings.Contains(string(mergeGateArgs), "${TSUNE_BASE_REF:-origin/HEAD}...HEAD") {
 		t.Fatalf("merge-gate prompt missing expected policy/diff instructions:\n%s", mergeGateArgs)
 	}
 
@@ -125,7 +125,7 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 		t.Fatalf("gh calls missing --base feature/batch:\n%s", strings.Join(calls, "\n"))
 	}
 
-	branch := "jidoka/" + started.Id
+	branch := "tsune/" + started.Id
 	ahead := git(t, s.remote, "rev-list", "--count", "refs/heads/feature/batch..refs/heads/"+branch)
 	if ahead != "1" {
 		t.Fatalf("commits ahead of feature/batch = %q, want 1", ahead)
@@ -144,9 +144,9 @@ func TestEndToEndCustomBaseBranchCheckoutPublishMergeGateAndRerun(t *testing.T) 
 func TestEndToEndMissingRemoteBaseBranchFailsCheckoutClearly(t *testing.T) {
 	s := startWith(t, options{claude: customBaseClaudeScript})
 
-	started := s.createJob(t, &jidokav1.CreateJobRequest{
+	started := s.createJob(t, &tsunev1.CreateJobRequest{
 		Key: "e2e:missing-base", Repository: "owner/repo", BaseBranch: "does-not-exist",
-		Work: &jidokav1.CreateJobRequest_Prompt{Prompt: "Try missing base branch"},
+		Work: &tsunev1.CreateJobRequest_Prompt{Prompt: "Try missing base branch"},
 	})
 
 	failed := s.waitForState(t, started.Id, jobs.Failed)

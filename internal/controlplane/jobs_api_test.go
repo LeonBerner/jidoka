@@ -12,20 +12,20 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
-func issueJob(key string, number int32) *jidokav1.CreateJobRequest {
+func issueJob(key string, number int32) *tsunev1.CreateJobRequest {
 	request := planetest.NewJob(key)
-	request.Work = &jidokav1.CreateJobRequest_IssueNumber{IssueNumber: number}
+	request.Work = &tsunev1.CreateJobRequest_IssueNumber{IssueNumber: number}
 	return request
 }
 
-func create(t *testing.T, p *planetest.Plane, request *jidokav1.CreateJobRequest) (*jidokav1.CreateJobResponse, error) {
+func create(t *testing.T, p *planetest.Plane, request *tsunev1.CreateJobRequest) (*tsunev1.CreateJobResponse, error) {
 	t.Helper()
 	return planetest.Call(t, p.Operator.Jobs.CreateJob, request)
 }
@@ -38,7 +38,7 @@ func TestCreateJobOnAnIssue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !created.Created || created.Job.Title != "Broken login" || created.Job.Repository != "owner/repo" || created.Job.State != jidokav1.JobState_JOB_STATE_QUEUED || created.Job.CreatedBy != planetest.OperatorName {
+	if !created.Created || created.Job.Title != "Broken login" || created.Job.Repository != "owner/repo" || created.Job.State != tsunev1.JobState_JOB_STATE_QUEUED || created.Job.CreatedBy != planetest.OperatorName {
 		t.Fatalf("created = %v", created)
 	}
 	if !strings.HasSuffix(created.Job.SourceUrl, "/owner/repo/issues/5") {
@@ -84,23 +84,23 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Factory: loaded})
 	p.GitHub.SetIssue(5, "Broken login", "Login fails")
 
-	for name, work := range map[string]func(*jidokav1.CreateJobRequest){
-		"prompt": func(r *jidokav1.CreateJobRequest) {
-			r.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: "Deploy it\n\nNow."}
+	for name, work := range map[string]func(*tsunev1.CreateJobRequest){
+		"prompt": func(r *tsunev1.CreateJobRequest) {
+			r.Work = &tsunev1.CreateJobRequest_Prompt{Prompt: "Deploy it\n\nNow."}
 			r.Title = "Deploy to staging"
 		},
-		"issue": func(r *jidokav1.CreateJobRequest) {
-			r.Work = &jidokav1.CreateJobRequest_IssueNumber{IssueNumber: 5}
+		"issue": func(r *tsunev1.CreateJobRequest) {
+			r.Work = &tsunev1.CreateJobRequest_IssueNumber{IssueNumber: 5}
 			r.Title = "Deploy to staging"
 		},
 	} {
-		request := &jidokav1.CreateJobRequest{
+		request := &tsunev1.CreateJobRequest{
 			Key:        "all-" + name,
 			Repository: "owner/repo",
 			Pipeline:   "deploy",
 			BaseBranch: "release/1.2",
 			Inputs:     map[string]string{"environment": "staging"},
-			Options:    &jidokav1.AgentOptions{Harness: new(" codex "), Model: new(" gpt-5-codex "), Effort: new(" ultra ")},
+			Options:    &tsunev1.AgentOptions{Harness: new(" codex "), Model: new(" gpt-5-codex "), Effort: new(" ultra ")},
 			RunsOn:     []string{" GPU ", "linux", "gpu"},
 		}
 		work(request)
@@ -122,8 +122,8 @@ func TestCreateJobTakesEveryOptionForBothKindsOfWork(t *testing.T) {
 		if fetched := p.Job(t, job.Id).Job; !proto.Equal(fetched, job) {
 			t.Fatalf("%s: GetJob = %v, want %v", name, fetched, job)
 		}
-		list := listed(t, p, &jidokav1.ListJobsRequest{}).Jobs
-		if i := slices.IndexFunc(list, func(l *jidokav1.Job) bool { return l.Id == job.Id }); i < 0 || !proto.Equal(list[i], job) {
+		list := listed(t, p, &tsunev1.ListJobsRequest{}).Jobs
+		if i := slices.IndexFunc(list, func(l *tsunev1.Job) bool { return l.Id == job.Id }); i < 0 || !proto.Equal(list[i], job) {
 			t.Fatalf("%s: ListJobs = %v, want %v", name, list, job)
 		}
 	}
@@ -136,25 +136,25 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 	loaded := planetest.Pipelines(spec, factory.Pipeline{Name: "default", Steps: []runnerv1.Step{{Name: "work", Run: "true"}}})
 	p := planetest.Start(t, planetest.Options{Factory: loaded, Clock: clock})
 	runner := p.NewRunner(t, "runner-1")
-	start := func(key, pipeline string) *jidokav1.Job {
+	start := func(key, pipeline string) *tsunev1.Job {
 		t.Helper()
 		clock.Advance(time.Minute)
 		request := planetest.NewJob(key)
 		request.Pipeline = pipeline
 		return p.StartJob(t, request)
 	}
-	ends := func(key, pipeline string, state jidokav1.JobState, completion runnerv1.Completion) *jidokav1.Job {
+	ends := func(key, pipeline string, state tsunev1.JobState, completion runnerv1.Completion) *tsunev1.Job {
 		t.Helper()
 		job := start(key, pipeline)
 		runner.Complete(t, runner.Next(t).RunID, completion)
 		return p.WaitForState(t, job.Id, state).Job
 	}
 
-	failed := ends("failed", "default", jidokav1.JobState_JOB_STATE_FAILED, broken)
-	waiting := ends("waiting", "gated", jidokav1.JobState_JOB_STATE_WAITING, pausedAtTheSpec("Go?"))
+	failed := ends("failed", "default", tsunev1.JobState_JOB_STATE_FAILED, broken)
+	waiting := ends("waiting", "gated", tsunev1.JobState_JOB_STATE_WAITING, pausedAtTheSpec("Go?"))
 	clock.Advance(time.Minute)
 	prReady := p.Job(t, opensPR(t, p, runner, "pr-ready", 3)).Job
-	done := ends("done", "default", jidokav1.JobState_JOB_STATE_DONE, planetest.Succeeded("Done."))
+	done := ends("done", "default", tsunev1.JobState_JOB_STATE_DONE, planetest.Succeeded("Done."))
 	running := start("running", "default")
 	runner.Next(t)
 	queued := start("queued", "default")
@@ -163,7 +163,7 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ids := func(request *jidokav1.ListJobsRequest) []string {
+	ids := func(request *tsunev1.ListJobsRequest) []string {
 		t.Helper()
 		var found []string
 		for _, job := range listed(t, p, request).Jobs {
@@ -177,32 +177,32 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 		return list
 	}
 	for name, test := range map[string]struct {
-		states     []jidokav1.JobState
+		states     []tsunev1.JobState
 		repository string
 		want       []string
 	}{
-		"queued":                {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_QUEUED}, "", []string{queued.Id}},
-		"running":               {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_RUNNING}, "", []string{running.Id}},
-		"queued and running":    {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_QUEUED, jidokav1.JobState_JOB_STATE_RUNNING}, "", sorted(queued.Id, running.Id)},
-		"waiting":               {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_WAITING}, "", []string{waiting.Id}},
-		"waiting and failed":    {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_WAITING, jidokav1.JobState_JOB_STATE_FAILED}, "", sorted(waiting.Id, failed.Id)},
-		"pr ready":              {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_PR_READY}, "", []string{prReady.Id}},
-		"done":                  {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_DONE}, "", []string{done.Id}},
-		"cancelled":             {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_CANCELLED}, "", []string{cancelled.Id}},
+		"queued":                {[]tsunev1.JobState{tsunev1.JobState_JOB_STATE_QUEUED}, "", []string{queued.Id}},
+		"running":               {[]tsunev1.JobState{tsunev1.JobState_JOB_STATE_RUNNING}, "", []string{running.Id}},
+		"queued and running":    {[]tsunev1.JobState{tsunev1.JobState_JOB_STATE_QUEUED, tsunev1.JobState_JOB_STATE_RUNNING}, "", sorted(queued.Id, running.Id)},
+		"waiting":               {[]tsunev1.JobState{tsunev1.JobState_JOB_STATE_WAITING}, "", []string{waiting.Id}},
+		"waiting and failed":    {[]tsunev1.JobState{tsunev1.JobState_JOB_STATE_WAITING, tsunev1.JobState_JOB_STATE_FAILED}, "", sorted(waiting.Id, failed.Id)},
+		"pr ready":              {[]tsunev1.JobState{tsunev1.JobState_JOB_STATE_PR_READY}, "", []string{prReady.Id}},
+		"done":                  {[]tsunev1.JobState{tsunev1.JobState_JOB_STATE_DONE}, "", []string{done.Id}},
+		"cancelled":             {[]tsunev1.JobState{tsunev1.JobState_JOB_STATE_CANCELLED}, "", []string{cancelled.Id}},
 		"no filter lists every": {nil, "", sorted(queued.Id, running.Id, failed.Id, waiting.Id, prReady.Id, done.Id, cancelled.Id)},
-		"failed in owner/repo":  {[]jidokav1.JobState{jidokav1.JobState_JOB_STATE_FAILED}, "owner/repo", []string{failed.Id}},
+		"failed in owner/repo":  {[]tsunev1.JobState{tsunev1.JobState_JOB_STATE_FAILED}, "owner/repo", []string{failed.Id}},
 		"another repository":    {nil, "other/repo", nil},
 	} {
-		if got := ids(&jidokav1.ListJobsRequest{States: test.states, Repository: test.repository}); !slices.Equal(got, test.want) {
+		if got := ids(&tsunev1.ListJobsRequest{States: test.states, Repository: test.repository}); !slices.Equal(got, test.want) {
 			t.Errorf("%s = %v, want %v", name, got, test.want)
 		}
 	}
 
-	list := listed(t, p, &jidokav1.ListJobsRequest{})
-	want := map[string]jidokav1.JobState{
-		queued.Id: jidokav1.JobState_JOB_STATE_QUEUED, running.Id: jidokav1.JobState_JOB_STATE_RUNNING, failed.Id: jidokav1.JobState_JOB_STATE_FAILED,
-		waiting.Id: jidokav1.JobState_JOB_STATE_WAITING, prReady.Id: jidokav1.JobState_JOB_STATE_PR_READY, done.Id: jidokav1.JobState_JOB_STATE_DONE,
-		cancelled.Id: jidokav1.JobState_JOB_STATE_CANCELLED,
+	list := listed(t, p, &tsunev1.ListJobsRequest{})
+	want := map[string]tsunev1.JobState{
+		queued.Id: tsunev1.JobState_JOB_STATE_QUEUED, running.Id: tsunev1.JobState_JOB_STATE_RUNNING, failed.Id: tsunev1.JobState_JOB_STATE_FAILED,
+		waiting.Id: tsunev1.JobState_JOB_STATE_WAITING, prReady.Id: tsunev1.JobState_JOB_STATE_PR_READY, done.Id: tsunev1.JobState_JOB_STATE_DONE,
+		cancelled.Id: tsunev1.JobState_JOB_STATE_CANCELLED,
 	}
 	for _, job := range list.Jobs {
 		if job.State != want[job.Id] {
@@ -221,8 +221,8 @@ func TestListJobsFiltersByStateAndSorts(t *testing.T) {
 	if _, err := reply(t, p, done.Id, "One more thing."); err != nil {
 		t.Fatal(err)
 	}
-	byCreated := listed(t, p, &jidokav1.ListJobsRequest{Sort: jidokav1.JobSort_JOB_SORT_CREATED}).Jobs
-	byUpdated := listed(t, p, &jidokav1.ListJobsRequest{Sort: jidokav1.JobSort_JOB_SORT_UPDATED}).Jobs
+	byCreated := listed(t, p, &tsunev1.ListJobsRequest{Sort: tsunev1.JobSort_JOB_SORT_CREATED}).Jobs
+	byUpdated := listed(t, p, &tsunev1.ListJobsRequest{Sort: tsunev1.JobSort_JOB_SORT_UPDATED}).Jobs
 	if byCreated[0].Id != cancelled.Id || byUpdated[0].Id != done.Id {
 		t.Errorf("by created first = %s, by updated first = %s; want %s and %s", byCreated[0].Id, byUpdated[0].Id, cancelled.Id, done.Id)
 	}
@@ -246,7 +246,7 @@ func TestListJobsBoardShowsActiveJobsAndTheLatestFinishedOnes(t *testing.T) {
 		t.Fatalf("board = %v", latest)
 	}
 	for _, job := range latest.Jobs[1:] {
-		if job.State != jidokav1.JobState_JOB_STATE_CANCELLED || !slices.Contains(finished[3:], job.Id) {
+		if job.State != tsunev1.JobState_JOB_STATE_CANCELLED || !slices.Contains(finished[3:], job.Id) {
 			t.Fatalf("board job = %v, want one of the two that ended last", job)
 		}
 	}
@@ -262,7 +262,7 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	p.Queued(t, created.Id)
 
 	queued := p.Job(t, created.Id)
-	if len(queued.Steps) != 3 || queued.Steps[1].Name != "work" || len(queued.Runs) != 1 || queued.Runs[0].State != jidokav1.RunState_RUN_STATE_QUEUED || queued.Runs[0].Runner != "" {
+	if len(queued.Steps) != 3 || queued.Steps[1].Name != "work" || len(queued.Runs) != 1 || queued.Runs[0].State != tsunev1.RunState_RUN_STATE_QUEUED || queued.Runs[0].Runner != "" {
 		t.Fatalf("queued = %v", queued)
 	}
 
@@ -290,12 +290,12 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	}
 	runner.Complete(t, run.RunID, completion)
 
-	detail := p.WaitForState(t, created.Id, jidokav1.JobState_JOB_STATE_FAILED)
-	if detail.Job.State != jidokav1.JobState_JOB_STATE_FAILED {
+	detail := p.WaitForState(t, created.Id, tsunev1.JobState_JOB_STATE_FAILED)
+	if detail.Job.State != tsunev1.JobState_JOB_STATE_FAILED {
 		t.Fatalf("job = %v", detail.Job)
 	}
-	if len(detail.History) == 0 || detail.History[0].Kind != jidokav1.HistoryKind_HISTORY_KIND_REQUEST || !strings.Contains(detail.History[0].Body, "See ENG-142.") || !slices.ContainsFunc(detail.History, func(e *jidokav1.HistoryEntry) bool {
-		return e.Kind == jidokav1.HistoryKind_HISTORY_KIND_MESSAGE || e.Kind == jidokav1.HistoryKind_HISTORY_KIND_REPORT
+	if len(detail.History) == 0 || detail.History[0].Kind != tsunev1.HistoryKind_HISTORY_KIND_REQUEST || !strings.Contains(detail.History[0].Body, "See ENG-142.") || !slices.ContainsFunc(detail.History, func(e *tsunev1.HistoryEntry) bool {
+		return e.Kind == tsunev1.HistoryKind_HISTORY_KIND_MESSAGE || e.Kind == tsunev1.HistoryKind_HISTORY_KIND_REPORT
 	}) {
 		t.Fatalf("history = %v", detail.History)
 	}
@@ -303,17 +303,17 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 		t.Fatalf("runs = %v", detail.Runs)
 	}
 	got := detail.Runs[0]
-	if got.State != jidokav1.RunState_RUN_STATE_FAILED || got.Runner != "runner-1" || got.FailedStep != "publish" || !got.HasCheckpoint || got.GetTokens() != 900 || got.GetCostUsd() != 0.25 ||
+	if got.State != tsunev1.RunState_RUN_STATE_FAILED || got.Runner != "runner-1" || got.FailedStep != "publish" || !got.HasCheckpoint || got.GetTokens() != 900 || got.GetCostUsd() != 0.25 ||
 		got.Report.GetOutcome() != "failed" || got.Report.GetSummary() != "Could not publish" || got.Report.GetFailedStep() != "publish" || got.StartedAt == nil || got.EndedAt == nil {
 		t.Fatalf("run = %v", got)
 	}
-	if len(got.Steps) != 3 || got.Steps[0].Name != "checkout" || got.Steps[0].Kind != jidokav1.StepKind_STEP_KIND_COMMAND || got.Steps[0].State != jidokav1.StepState_STEP_STATE_SUCCEEDED ||
-		got.Steps[0].Duration.AsDuration() != time.Second || got.Steps[2].State != jidokav1.StepState_STEP_STATE_FAILED || got.Steps[2].Error != "rejected" {
+	if len(got.Steps) != 3 || got.Steps[0].Name != "checkout" || got.Steps[0].Kind != tsunev1.StepKind_STEP_KIND_COMMAND || got.Steps[0].State != tsunev1.StepState_STEP_STATE_SUCCEEDED ||
+		got.Steps[0].Duration.AsDuration() != time.Second || got.Steps[2].State != tsunev1.StepState_STEP_STATE_FAILED || got.Steps[2].Error != "rejected" {
 		t.Fatalf("steps = %v", got.Steps)
 	}
-	wantRoute := &jidokav1.RunRoute{
+	wantRoute := &tsunev1.RunRoute{
 		Playbook: "bug-fix", PlaybookTitle: "Bug fix", Reason: "The handler returned 500.",
-		Principles: []*jidokav1.RoutePrinciple{{Name: "fix-root-causes", Title: "Fix root causes"}},
+		Principles: []*tsunev1.RoutePrinciple{{Name: "fix-root-causes", Title: "Fix root causes"}},
 		Checks:     []string{"go test ./..."},
 	}
 	if !proto.Equal(got.Route, wantRoute) {
@@ -322,7 +322,7 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	if work := got.Steps[1]; work.GetTokens() != 900 || work.GetCostUsd() != 0.25 || len(work.Agents) != 1 || work.Agents[0].Name != "coder" || work.Agents[0].Options.GetHarness() != "codex" || work.Agents[0].Options.GetModel() != "gpt-5-codex" {
 		t.Fatalf("work step = %v", work)
 	}
-	if want := []*jidokav1.ToolRepeat{{Tool: "command_execution", Count: 4, Failed: true}}; len(got.Steps[1].Repeats) != 1 || !proto.Equal(got.Steps[1].Repeats[0], want[0]) {
+	if want := []*tsunev1.ToolRepeat{{Tool: "command_execution", Count: 4, Failed: true}}; len(got.Steps[1].Repeats) != 1 || !proto.Equal(got.Steps[1].Repeats[0], want[0]) {
 		t.Fatalf("repeats = %v, want %v", got.Steps[1].Repeats, want)
 	}
 	if detail.Figures.Tokens != 900 || detail.Figures.GetCostUsd() != 0.25 || detail.Figures.Elapsed == nil {
@@ -333,14 +333,14 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 	}
 
 	started, err := rerun(t, p, created.Id)
-	if err != nil || started.State != jidokav1.JobState_JOB_STATE_QUEUED {
+	if err != nil || started.State != tsunev1.JobState_JOB_STATE_QUEUED {
 		t.Fatalf("rerun = %v, err = %v", started, err)
 	}
 	p.Queued(t, created.Id)
-	if again := p.Job(t, created.Id); len(again.Runs) != 2 || again.Runs[1].State != jidokav1.RunState_RUN_STATE_QUEUED {
+	if again := p.Job(t, created.Id); len(again.Runs) != 2 || again.Runs[1].State != tsunev1.RunState_RUN_STATE_QUEUED {
 		t.Fatalf("runs = %v", again.Runs)
 	}
-	if _, err := planetest.Call(t, p.Operator.Jobs.GetJob, &jidokav1.GetJobRequest{JobId: "j_missing"}); planetest.CodeOf(err) != connect.CodeNotFound {
+	if _, err := planetest.Call(t, p.Operator.Jobs.GetJob, &tsunev1.GetJobRequest{JobId: "j_missing"}); planetest.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a missing job: err = %v", err)
 	}
 }
@@ -348,8 +348,8 @@ func TestGetJobReturnsTheWholeJobPage(t *testing.T) {
 func TestListRunEventsPagesWithTheCursorAndDecodesData(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	runner, run := startsARun(t, p)
-	eventsAfter := func(runID string, cursor int64) (*jidokav1.ListRunEventsResponse, error) {
-		return planetest.Call(t, p.Operator.Runs.ListRunEvents, &jidokav1.ListRunEventsRequest{RunId: runID, AfterCursor: cursor})
+	eventsAfter := func(runID string, cursor int64) (*tsunev1.ListRunEventsResponse, error) {
+		return planetest.Call(t, p.Operator.Runs.ListRunEvents, &tsunev1.ListRunEventsRequest{RunId: runID, AfterCursor: cursor})
 	}
 	output := []byte("compiling\x00\xff done\n")
 	events := []runnerv1.RunEvent{

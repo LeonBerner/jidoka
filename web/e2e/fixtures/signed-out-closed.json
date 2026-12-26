@@ -2,7 +2,7 @@
   "description": "Nobody is signed in, and the control plane has GitHub sign-in and token sign-in both turned off.",
   "extends": "signed-out",
   "responses": {
-    "GET /api/jidoka.v1.IdentityService/GetAuthStatus": {
+    "GET /api/tsune.v1.IdentityService/GetAuthStatus": {
       "body": {
         "authenticated": false,
         "methods": []

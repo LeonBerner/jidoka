@@ -20,16 +20,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/dockerrunner"
-	"github.com/LeonBerner/jidoka/internal/kuberunner"
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/splittest"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/dockerrunner"
+	"github.com/LeonBerner/tsune/internal/kuberunner"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/splittest"
 )
 
 func TestMain(m *testing.M) {
-	switch os.Getenv("JIDOKA_TEST_ROLE") {
+	switch os.Getenv("TSUNE_TEST_ROLE") {
 	case "kubectl":
 		os.Exit(fakeKubectl(os.Args[1:]))
 	case "pod":
@@ -56,7 +56,7 @@ func TestMain(m *testing.M) {
 }
 
 func setUpFixtures() (string, error) {
-	directory, err := os.MkdirTemp("", "jidoka-agentrunner-")
+	directory, err := os.MkdirTemp("", "tsune-agentrunner-")
 	if err != nil {
 		return "", err
 	}
@@ -71,18 +71,18 @@ func setUpFixtures() (string, error) {
 	if err != nil {
 		return directory, err
 	}
-	if err := os.WriteFile(filepath.Join(bin, "kubectl"), []byte(fmt.Sprintf("#!/bin/sh\nJIDOKA_TEST_ROLE=kubectl exec %q \"$@\"\n", binary)), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "kubectl"), []byte(fmt.Sprintf("#!/bin/sh\nTSUNE_TEST_ROLE=kubectl exec %q \"$@\"\n", binary)), 0o700); err != nil {
 		return directory, err
 	}
 	if err := writeFakeDocker(bin, docker, "", "claude,codex"); err != nil {
 		return directory, err
 	}
 	for name, value := range map[string]string{
-		"GIT_CONFIG_GLOBAL":    os.DevNull,
-		"PATH":                 bin + string(os.PathListSeparator) + os.Getenv("PATH"),
-		"GH_TOKEN":             "fixture-github",
-		"ANTHROPIC_API_KEY":    "fixture-anthropic",
-		"JIDOKA_PARENT_SECRET": "must-not-leak",
+		"GIT_CONFIG_GLOBAL":   os.DevNull,
+		"PATH":                bin + string(os.PathListSeparator) + os.Getenv("PATH"),
+		"GH_TOKEN":            "fixture-github",
+		"ANTHROPIC_API_KEY":   "fixture-anthropic",
+		"TSUNE_PARENT_SECRET": "must-not-leak",
 	} {
 		if err := os.Setenv(name, value); err != nil {
 			return directory, err
@@ -114,7 +114,7 @@ func buildLocal(t *testing.T, data string) (sdk.Executor, Settings) {
 func buildKubernetes(t *testing.T, data string) (sdk.Executor, Settings) {
 	t.Helper()
 	state := t.TempDir()
-	if err := os.WriteFile(filepath.Join(state, "secret-jidoka-agent"), []byte(secretValues), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(state, "secret-tsune-agent"), []byte(secretValues), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -124,7 +124,7 @@ func buildKubernetes(t *testing.T, data string) (sdk.Executor, Settings) {
 		}
 	})
 	fakeEgress(t, state)
-	runnerConfig := Settings{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, Kubernetes: &kuberunner.Settings{Context: state, Namespace: "runners", Image: "registry.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "jidoka-agent", ProxyURL: "http://" + fakeEgressHost}}
+	runnerConfig := Settings{DataDirectory: data, Slots: 1, Env: []string{"ANTHROPIC_API_KEY"}, Kubernetes: &kuberunner.Settings{Context: state, Namespace: "runners", Image: "registry.test/runner@sha256:" + strings.Repeat("a", 64), Secret: "tsune-agent", ProxyURL: "http://" + fakeEgressHost}}
 	executor, err := NewKubernetes(runnerConfig)
 	if err != nil {
 		t.Fatal(err)
@@ -294,7 +294,7 @@ func runFakeDocker(state string, args []string) int {
 		return fail(err.Error())
 	}
 	env = append(env,
-		"JIDOKA_TEST_ROLE=docker-sandbox",
+		"TSUNE_TEST_ROLE=docker-sandbox",
 		"FAKE_DOCKER_EXCHANGE="+mounts[dockerrunner.ExchangeDirectory],
 		"FAKE_DOCKER_WORK="+filepath.Dir(mounts[dockerrunner.WorkDirectory+"/workspace"]),
 		"FAKE_DOCKER_HOME="+mounts[dockerrunner.HomeDirectory],
@@ -376,7 +376,7 @@ func writeFakeDocker(bin, state, runtimes, harnesses string) error {
 	if err != nil {
 		return err
 	}
-	script := fmt.Sprintf("#!/bin/sh\nJIDOKA_TEST_ROLE=docker FAKE_DOCKER_STATE=%q FAKE_DOCKER_RUNTIMES=%q FAKE_DOCKER_HARNESSES=%q exec %q \"$@\"\n", state, runtimes, harnesses, binary)
+	script := fmt.Sprintf("#!/bin/sh\nTSUNE_TEST_ROLE=docker FAKE_DOCKER_STATE=%q FAKE_DOCKER_RUNTIMES=%q FAKE_DOCKER_HARNESSES=%q exec %q \"$@\"\n", state, runtimes, harnesses, binary)
 	return os.WriteFile(filepath.Join(bin, "docker"), []byte(script), 0o700)
 }
 
@@ -387,7 +387,7 @@ func buildDocker(t *testing.T, data string) (sdk.Executor, Settings) {
 		Slots:          1,
 		WarmWorkspaces: true,
 		Docker: &dockerrunner.Settings{
-			Image: "ghcr.io/leonberner/jidoka-runner:latest",
+			Image: "ghcr.io/leonberner/tsune-runner:latest",
 			Env:   []string{"ANTHROPIC_API_KEY"},
 		},
 	}
@@ -403,14 +403,14 @@ var runnerTypes = []runnerType{{"local", buildLocal}, {"kubernetes", buildKubern
 
 func conformanceRequest(steps ...runnerv1.Step) runnerv1.RunRequest {
 	return runnerv1.RunRequest{
-		RunID: localRun, JobID: "j_1", Pipeline: "default", Repository: "owner/repo", Branch: "jidoka/j_0123456789abcdef",
+		RunID: localRun, JobID: "j_1", Pipeline: "default", Repository: "owner/repo", Branch: "tsune/j_0123456789abcdef",
 		Vars: map[string]string{"repo": "owner/repo"}, Prompt: "Do the work", Steps: steps,
 		TimeoutMillis: time.Minute.Milliseconds(), GitName: "bot", GitEmail: "bot@example.test",
 	}
 }
 
 func cloneStep(remote string) runnerv1.Step {
-	return runnerv1.Step{Name: "checkout", Run: fmt.Sprintf("git clone --quiet %q . && git switch --quiet -c \"$JIDOKA_BRANCH\"", remote)}
+	return runnerv1.Step{Name: "checkout", Run: fmt.Sprintf("git clone --quiet %q . && git switch --quiet -c \"$TSUNE_BRANCH\"", remote)}
 }
 
 type conformanceCase struct {
@@ -435,7 +435,7 @@ func eachRunner(t *testing.T, cases ...conformanceCase) {
 	}
 }
 
-var placeholder = regexp.MustCompile(`^jidoka-placeholder-[0-9a-f]{32}$`)
+var placeholder = regexp.MustCompile(`^tsune-placeholder-[0-9a-f]{32}$`)
 
 func keepsTheToken(executor sdk.Executor) bool {
 	switch executor.(type) {
@@ -471,7 +471,7 @@ func TestConformance(t *testing.T) {
 			request := conformanceRequest(
 				cloneStep(remote),
 				runnerv1.Step{Name: "work", Run: "env > " + output + "/env; cat > " + output + "/prompt; git commit --quiet --allow-empty -m 'conformance run' && git push --quiet origin HEAD"},
-				runnerv1.Step{Name: "report", Run: `echo Finished > "$JIDOKA_DIR/result.md"`},
+				runnerv1.Step{Name: "report", Run: `echo Finished > "$TSUNE_DIR/result.md"`},
 			)
 			result := executor.Execute(t.Context(), request)
 			if result.State != runner.StateSucceeded || result.Report == nil || result.Report.Outcome != runnerv1.OutcomeNoChange || result.Report.Summary != "Finished" {
@@ -489,9 +489,9 @@ func TestConformance(t *testing.T) {
 			environment := readOutput(t, output, "env")
 			token := "GH_TOKEN=fixture-github"
 			if keepsTheToken(executor) {
-				token = "GH_TOKEN=jidoka-placeholder-"
+				token = "GH_TOKEN=tsune-placeholder-"
 			}
-			for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", token, "JIDOKA_REPO=owner/repo"} {
+			for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", token, "TSUNE_REPO=owner/repo"} {
 				if !strings.Contains(environment, want) {
 					t.Fatalf("missing %s in:\n%s", want, environment)
 				}
@@ -552,7 +552,7 @@ func TestConformance(t *testing.T) {
 		conformanceCase{"a gate pauses the run and its result comes back whole", func(t *testing.T, executor sdk.Executor, remote, _, _ string) {
 			request := conformanceRequest(
 				cloneStep(remote),
-				runnerv1.Step{Name: "staging", Run: `test "$JIDOKA_PARENT_JOB_ID" = j_parent && printf 'all smoke tests passed\n' > "$JIDOKA_DIR/smoke.md"`},
+				runnerv1.Step{Name: "staging", Run: `test "$TSUNE_PARENT_JOB_ID" = j_parent && printf 'all smoke tests passed\n' > "$TSUNE_DIR/smoke.md"`},
 				runnerv1.Step{Name: "notify", Trigger: &runnerv1.Trigger{Pipeline: "audit", Vars: map[string]string{"env": "staging"}}},
 				runnerv1.Step{Name: "approve-prod", Gate: &runnerv1.Gate{Message: "Promote to production?", Details: "smoke.md"}},
 				runnerv1.Step{Name: "prod", Run: "exit 99"},

@@ -20,8 +20,8 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runner"
 	"golang.org/x/sys/unix"
 )
 
@@ -45,7 +45,7 @@ func newSandboxedLoginRunner(t *testing.T, extra Sandbox, login Login, home stri
 	}
 	home = canonical(t, home)
 	t.Setenv("HOME", home)
-	state := filepath.Join(canonical(t, t.TempDir()), ".jidoka")
+	state := filepath.Join(canonical(t, t.TempDir()), ".tsune")
 	output := canonical(t, t.TempDir())
 	setup := sandboxedRunner{home: home, state: state, data: filepath.Join(state, "runner"), output: output}
 	for path, body := range map[string]string{
@@ -139,8 +139,8 @@ var attemptMarker = regexp.MustCompile(`(?m)^=== attempt \d+\n`)
 
 func TestSandboxedStepsWriteOnlyTheirOwnRun(t *testing.T) {
 	s := newSandboxedRunner(t, Sandbox{}, "")
-	s.mustSucceed(t, `echo kept > "$PWD/file" && test "$(cat "$PWD/file")" = kept && echo ok > "$HOME/ok" && echo ok > "$TMPDIR/ok" && echo ok > "$JIDOKA_DIR/result.md"`)
-	outside := filepath.Join(canonical(t, "/tmp"), "jidoka-sandbox-"+strconv.Itoa(os.Getpid()))
+	s.mustSucceed(t, `echo kept > "$PWD/file" && test "$(cat "$PWD/file")" = kept && echo ok > "$HOME/ok" && echo ok > "$TMPDIR/ok" && echo ok > "$TSUNE_DIR/result.md"`)
+	outside := filepath.Join(canonical(t, "/tmp"), "tsune-sandbox-"+strconv.Itoa(os.Getpid()))
 	t.Cleanup(func() { _ = os.Remove(outside) })
 	s.mustFail(t, "echo escaped > "+outside, "echo escaped > "+filepath.Join(s.home, "escaped"))
 	for _, path := range []string{outside, filepath.Join(s.home, "escaped")} {
@@ -267,7 +267,7 @@ func TestSandboxDeniesContainerEngineSockets(t *testing.T) {
 func TestSandboxedStepThatTimesOutGetsSIGTERMFirstAndKeepsItsUsage(t *testing.T) {
 	s := newSandboxedRunner(t, Sandbox{}, "")
 	ready := filepath.Join(s.output, "ready")
-	script := `trap 'sleep 1; printf "{\"tokens\":7,\"cost\":0.5}" > "$JIDOKA_DIR/usage.json"; exit 143' TERM; : > ` + quote(ready) + `; echo start; while :; do sleep 0.05; done`
+	script := `trap 'sleep 1; printf "{\"tokens\":7,\"cost\":0.5}" > "$TSUNE_DIR/usage.json"; exit 143' TERM; : > ` + quote(ready) + `; echo start; while :; do sleep 0.05; done`
 	for _, idle := range []int64{300, 1500, 7500, 30000} {
 		_ = os.Remove(ready)
 		request := sandboxedRequest("")
@@ -292,12 +292,12 @@ func TestSandboxedStepThatTimesOutGetsSIGTERMFirstAndKeepsItsUsage(t *testing.T)
 }
 
 func TestSandboxDetachHelper(t *testing.T) {
-	switch os.Getenv("JIDOKA_SANDBOX_DETACH") {
+	switch os.Getenv("TSUNE_SANDBOX_DETACH") {
 	case "":
 		t.Skip("helper process")
 	case "parent":
-		child := exec.Command(os.Args[0], "-test.run=^TestSandboxDetachHelper$", os.Getenv("JIDOKA_SANDBOX_MARK"))
-		child.Env = append(os.Environ(), "JIDOKA_SANDBOX_DETACH=child")
+		child := exec.Command(os.Args[0], "-test.run=^TestSandboxDetachHelper$", os.Getenv("TSUNE_SANDBOX_MARK"))
+		child.Env = append(os.Environ(), "TSUNE_SANDBOX_DETACH=child")
 		child.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 		if err := child.Start(); err != nil {
 			os.Stdout.WriteString(err.Error())
@@ -332,8 +332,8 @@ func TestSandboxedStepsDetachedChildStopsOnCancel(t *testing.T) {
 	// environment, and with it the owner marker, from ps, sandbox or not.
 	binary := canonical(t, os.Args[0])
 	s := newSandboxedRunner(t, Sandbox{Read: []string{filepath.Dir(binary)}}, "")
-	mark := fmt.Sprintf("jidoka-detached-%d-%d", os.Getpid(), time.Now().UnixNano())
-	script := "JIDOKA_SANDBOX_DETACH=parent JIDOKA_SANDBOX_MARK=" + mark + " " + quote(binary) + " -test.run='^TestSandboxDetachHelper$'\nsleep 600"
+	mark := fmt.Sprintf("tsune-detached-%d-%d", os.Getpid(), time.Now().UnixNano())
+	script := "TSUNE_SANDBOX_DETACH=parent TSUNE_SANDBOX_MARK=" + mark + " " + quote(binary) + " -test.run='^TestSandboxDetachHelper$'\nsleep 600"
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan runnerv1.Completion, 1)
@@ -370,11 +370,11 @@ func TestSandboxedStepsDetachedChildStopsOnCancel(t *testing.T) {
 func TestSandboxedStepsCannotChangeTheHomeOnceItIsCloned(t *testing.T) {
 	setup := newSandboxedRunner(t, Sandbox{}, t.TempDir())
 	seen := filepath.Join(setup.output, "seen")
-	request := sandboxedRequest(`mkdir -p "$JIDOKA_HOME_REPO_DIR" && echo "shared rules" > "$JIDOKA_HOME_REPO_DIR/AGENTS.md"`)
+	request := sandboxedRequest(`mkdir -p "$TSUNE_HOME_REPO_DIR" && echo "shared rules" > "$TSUNE_HOME_REPO_DIR/AGENTS.md"`)
 	request.Steps = append(request.Steps,
-		runnerv1.Step{Name: "read", Run: `cat "$JIDOKA_HOME_REPO_DIR/AGENTS.md" > ` + seen},
-		runnerv1.Step{Name: "move", Run: `! mv "$JIDOKA_DIR/repositories" "$JIDOKA_DIR/elsewhere"`},
-		runnerv1.Step{Name: "change", Run: `echo "other rules" > "$JIDOKA_HOME_REPO_DIR/AGENTS.md"`},
+		runnerv1.Step{Name: "read", Run: `cat "$TSUNE_HOME_REPO_DIR/AGENTS.md" > ` + seen},
+		runnerv1.Step{Name: "move", Run: `! mv "$TSUNE_DIR/repositories" "$TSUNE_DIR/elsewhere"`},
+		runnerv1.Step{Name: "change", Run: `echo "other rules" > "$TSUNE_HOME_REPO_DIR/AGENTS.md"`},
 	)
 	request.Repository, request.ForgeToken = "acme/storefront", "token"
 	request.Read = []runnerv1.ReadRepository{{Repository: "acme/home", Commit: strings.Repeat("a", 40), Home: true, Token: "read"}}

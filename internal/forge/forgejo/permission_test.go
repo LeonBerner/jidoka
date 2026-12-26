@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/fakeforgejo"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 func units(code, issues, pulls string) map[string]string {
@@ -32,7 +32,7 @@ func TestPermissionNeverAsksWhatOnlyAnAdminMayAsk(t *testing.T) {
 func TestPermissionToWriteIsToWriteCode(t *testing.T) {
 	server, app := newServer(t)
 	people := map[string]int64{}
-	for _, login := range []string{"jidoka", "owner", "dev", "lead", "triager", "reader", "given", "outsider"} {
+	for _, login := range []string{"tsune", "owner", "dev", "lead", "triager", "reader", "given", "outsider"} {
 		people[login] = server.AddAccount(login)
 	}
 	in := func(logins ...string) (ids []int64) {
@@ -46,9 +46,9 @@ func TestPermissionToWriteIsToWriteCode(t *testing.T) {
 		app.Collaborators = map[int64]string{people["given"]: "write"}
 		app.Teams = []fakeforgejo.Team{
 			{ID: 1, Name: "Owners", Units: units("owner", "owner", "owner"), Members: in("owner")},
-			{ID: 2, Name: "devs", Units: units("write", "read", "read"), Members: in("jidoka", "dev", "lead")},
-			{ID: 3, Name: "triage", Units: units("none", "write", "none"), Members: in("jidoka", "triager")},
-			{ID: 4, Name: "readers", Units: units("read", "read", "read"), Members: in("jidoka", "reader", "lead")},
+			{ID: 2, Name: "devs", Units: units("write", "read", "read"), Members: in("tsune", "dev", "lead")},
+			{ID: 3, Name: "triage", Units: units("none", "write", "none"), Members: in("tsune", "triager")},
+			{ID: 4, Name: "readers", Units: units("read", "read", "read"), Members: in("tsune", "reader", "lead")},
 			{ID: 5, Name: "wiki", Units: units("none", "read", "none"), Members: in("outsider")},
 		}
 	})
@@ -67,7 +67,7 @@ func TestPermissionToWriteIsToWriteCode(t *testing.T) {
 func TestReadsAllNeedsTheCodeAndNotOnlyTheIssues(t *testing.T) {
 	server, app := newServer(t)
 	people := map[string]int64{}
-	for _, login := range []string{"jidoka", "owner", "reader", "triager", "both", "given", "hidden", "outsider"} {
+	for _, login := range []string{"tsune", "owner", "reader", "triager", "both", "given", "hidden", "outsider"} {
 		people[login] = server.AddAccount(login)
 	}
 	in := func(logins ...string) (ids []int64) {
@@ -81,8 +81,8 @@ func TestReadsAllNeedsTheCodeAndNotOnlyTheIssues(t *testing.T) {
 		app.Collaborators = map[int64]string{people["given"]: "read"}
 		app.Teams = []fakeforgejo.Team{
 			{ID: 1, Name: "Owners", Units: units("owner", "owner", "owner"), Members: in("owner")},
-			{ID: 2, Name: "triage", Units: units("none", "write", "read"), Members: in("jidoka", "triager", "both")},
-			{ID: 3, Name: "readers", Units: units("read", "read", "read"), Members: in("jidoka", "reader", "both")},
+			{ID: 2, Name: "triage", Units: units("none", "write", "read"), Members: in("tsune", "triager", "both")},
+			{ID: 3, Name: "readers", Units: units("read", "read", "read"), Members: in("tsune", "reader", "both")},
 			{ID: 4, Name: "nothing", Units: units("none", "none", "none"), Members: in("outsider")},
 		}
 	})
@@ -102,7 +102,7 @@ func TestReadsAllNeedsTheCodeAndNotOnlyTheIssues(t *testing.T) {
 	})
 	for login, want := range map[string]bool{"hidden": false, "given": false, "reader": true} {
 		may, err := asks(login)
-		if may != want || want == forge.IsPermanent(err) || !want && !strings.Contains(err.Error(), "team planners: add jidoka to that team") {
+		if may != want || want == forge.IsPermanent(err) || !want && !strings.Contains(err.Error(), "team planners: add tsune to that team") {
 			t.Errorf("ReadsAll of %s with a hidden team = %v, %v; want %v", login, may, err, want)
 		}
 	}
@@ -121,15 +121,15 @@ func TestPermissionFailsWhileATeamThatMattersIsHidden(t *testing.T) {
 		return newForge(server).Permission(t.Context(), repo, forge.Account{ID: strconv.FormatInt(id, 10)})
 	}
 	got, err := permission(dev)
-	if !forge.IsPermanent(err) || got != "" || !strings.Contains(err.Error(), "team readers: add jidoka to that team on forgejo.test") {
+	if !forge.IsPermanent(err) || got != "" || !strings.Contains(err.Error(), "team readers: add tsune to that team on forgejo.test") {
 		t.Fatalf("Permission = %q, %v; want a permanent failure that says how to fix it", got, err)
 	}
 	if got, err := permission(outsider); err != nil || got != forge.PermissionRead {
 		t.Fatalf("Permission of an outsider on a public repository = %q, %v; want read", got, err)
 	}
-	server.Update(func() { app.Teams[1].Members = []int64{fakeforgejo.UserID("jidoka")} })
+	server.Update(func() { app.Teams[1].Members = []int64{fakeforgejo.UserID("tsune")} })
 	if got, err := permission(dev); err != nil || got != forge.PermissionWrite {
-		t.Fatalf("Permission once jidoka is in the team = %q, %v; want write", got, err)
+		t.Fatalf("Permission once tsune is in the team = %q, %v; want write", got, err)
 	}
 	server.Fail(http.MethodGet, "/teams/2/members", http.StatusBadGateway, "", 1)
 	if got, err := permission(dev); !forge.IsTransient(err) || got != "" {

@@ -175,7 +175,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	run := p.authenticate(r)
 	if run == nil {
 		// git sends the password only once it is asked for it.
-		w.Header().Set("Proxy-Authenticate", `Basic realm="jidoka"`)
+		w.Header().Set("Proxy-Authenticate", `Basic realm="tsune"`)
 		http.Error(w, "this proxy serves only the runs of its runner", http.StatusProxyAuthRequired)
 		return
 	}
@@ -229,7 +229,7 @@ func hostPort(address, defaultPort string) (string, string) {
 }
 
 func (p *Proxy) refused(w http.ResponseWriter, address string, err error) {
-	fmt.Fprintf(p.options.Log, "jidoka: warning: the egress proxy refused a step's request to %q: %v\n", address, err)
+	fmt.Fprintf(p.options.Log, "tsune: warning: the egress proxy refused a step's request to %q: %v\n", address, err)
 	http.Error(w, err.Error(), http.StatusForbidden)
 }
 
@@ -297,7 +297,7 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, run *Run, scheme
 	}
 	secrets, err := resolve(bound)
 	if err != nil {
-		fmt.Fprintf(p.options.Log, "jidoka: warning: the egress proxy could not send a step's request to %s: %v\n", address, err)
+		fmt.Fprintf(p.options.Log, "tsune: warning: the egress proxy could not send a step's request to %s: %v\n", address, err)
 		http.Error(w, "the runner could not read a credential for this host", http.StatusBadGateway)
 		return
 	}

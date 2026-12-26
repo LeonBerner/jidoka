@@ -1,6 +1,6 @@
 package harness
 
-import runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+import runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 
 func priceOf(prices []runnerv1.Price, model string) (runnerv1.Price, bool) {
 	for _, price := range prices {

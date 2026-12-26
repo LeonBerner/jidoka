@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func lingeringFactory(output string) func(t *testing.T, directory string) {
@@ -25,14 +25,14 @@ steps:
     run: |
       [ -e %[1]s/pid ] && exit 0
       echo $$ > %[1]s/pid.new && mv %[1]s/pid.new %[1]s/pid
-      JIDOKA_TEST_ROLE=linger exec %[2]s
+      TSUNE_TEST_ROLE=linger exec %[2]s
 `, output, os.Args[0]), 0o600)
 	}
 }
 
 func (c *crashable) startRunnerProcess(t *testing.T, runnerPath string) (kill func()) {
 	t.Helper()
-	command := exec.Command(filepath.Join(jidokaBin, "jidoka"), "--config", runnerPath, "runner", "start")
+	command := exec.Command(filepath.Join(tsuneBin, "tsune"), "--config", runnerPath, "runner", "start")
 	command.Dir = filepath.Dir(runnerPath)
 	command.Stdout, command.Stderr = c.runnerLog, c.runnerLog
 	if err := command.Start(); err != nil {

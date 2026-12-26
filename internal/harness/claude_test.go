@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const stream = `{"type":"system","subtype":"init","model":"claude-sonnet","cwd":"/work"}

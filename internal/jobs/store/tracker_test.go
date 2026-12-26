@@ -18,14 +18,14 @@ func TestSeeLabelsTellsWhenALabelTookItsName(t *testing.T) {
 		return namedAt
 	}
 
-	if got := see("forgejo:a", map[string]string{"1": "jidoka", "2": "bug"}, first); !got["1"].IsZero() || !got["2"].IsZero() {
+	if got := see("forgejo:a", map[string]string{"1": "tsune", "2": "bug"}, first); !got["1"].IsZero() || !got["2"].IsZero() {
 		t.Fatalf("labels seen first = %v", got)
 	}
-	got := see("forgejo:a", map[string]string{"1": "retired", "2": "jidoka", "3": "new"}, renamed)
+	got := see("forgejo:a", map[string]string{"1": "retired", "2": "tsune", "3": "new"}, renamed)
 	if !got["1"].Equal(renamed) || !got["2"].Equal(renamed) || !got["3"].IsZero() {
 		t.Fatalf("after renames = %v", got)
 	}
-	if got := see("forgejo:a", map[string]string{"2": "jidoka"}, renamed.Add(time.Hour)); !got["2"].Equal(renamed) {
+	if got := see("forgejo:a", map[string]string{"2": "tsune"}, renamed.Add(time.Hour)); !got["2"].Equal(renamed) {
 		t.Fatalf("a name kept = %v", got)
 	}
 	if got := see("forgejo:b", map[string]string{"2": "something else"}, renamed); !got["2"].IsZero() {

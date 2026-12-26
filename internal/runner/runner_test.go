@@ -24,16 +24,16 @@ const (
 )
 
 func TestEscapedDescendantHelper(t *testing.T) {
-	if os.Getenv("JIDOKA_TEST_ESCAPED") != "1" {
+	if os.Getenv("TSUNE_TEST_ESCAPED") != "1" {
 		return
 	}
-	if os.Getenv("JIDOKA_TEST_HOLD_STDIN") != "1" {
+	if os.Getenv("TSUNE_TEST_HOLD_STDIN") != "1" {
 		_, _ = io.Copy(io.Discard, os.Stdin)
 	}
 	if _, err := syscall.Setsid(); err != nil {
 		os.Exit(2)
 	}
-	marker := os.Getenv("JIDOKA_TEST_MARKER")
+	marker := os.Getenv("TSUNE_TEST_MARKER")
 	if err := os.WriteFile(marker, []byte(strconv.Itoa(os.Getpid())), 0o600); err != nil {
 		os.Exit(3)
 	}
@@ -121,7 +121,7 @@ func TestExecuteStreamsPromptAndPersistsOrderedResult(t *testing.T) {
 	}
 }
 
-func TestExecuteInjectsJidokaEnvironment(t *testing.T) {
+func TestExecuteInjectsTsuneEnvironment(t *testing.T) {
 	repository := newGitRepository(t)
 	var stdout bytes.Buffer
 	result, err := Execute(t.Context(), Options{
@@ -210,8 +210,8 @@ func TestExecuteFinishesWhenDescendantKeepsOutputPipesOpen(t *testing.T) {
 
 func TestExecuteFinishesWhenSessionDetachedDescendantKeepsPipesOpen(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "detached.pid")
-	script := `cat >/dev/null; JIDOKA_TEST_ESCAPED=1 JIDOKA_TEST_MARKER="$2" "$1" -test.run=^TestEscapedDescendantHelper$ & while [ ! -f "$2" ]; do sleep 0.01; done; exit 0`
-	agent := Command{Name: "plan", Args: []string{"/bin/sh", "-c", script, "jidoka-helper", os.Args[0], marker}, Timeout: 5 * time.Second}
+	script := `cat >/dev/null; TSUNE_TEST_ESCAPED=1 TSUNE_TEST_MARKER="$2" "$1" -test.run=^TestEscapedDescendantHelper$ & while [ ! -f "$2" ]; do sleep 0.01; done; exit 0`
+	agent := Command{Name: "plan", Args: []string{"/bin/sh", "-c", script, "tsune-helper", os.Args[0], marker}, Timeout: 5 * time.Second}
 	started := time.Now()
 	result, err := Execute(context.Background(), Options{
 		Command:       agent,
@@ -232,8 +232,8 @@ func TestExecuteFinishesWhenSessionDetachedDescendantKeepsPipesOpen(t *testing.T
 
 func TestExecuteFinishesWhenSessionDetachedDescendantKeepsAllPipesOpen(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "detached.pid")
-	script := `JIDOKA_TEST_ESCAPED=1 JIDOKA_TEST_HOLD_STDIN=1 JIDOKA_TEST_MARKER="$2" "$1" -test.run=^TestEscapedDescendantHelper$ & while [ ! -f "$2" ]; do sleep 0.01; done; exit 0`
-	agent := Command{Name: "plan", Args: []string{"/bin/sh", "-c", script, "jidoka-helper", os.Args[0], marker}, Timeout: 5 * time.Second}
+	script := `TSUNE_TEST_ESCAPED=1 TSUNE_TEST_HOLD_STDIN=1 TSUNE_TEST_MARKER="$2" "$1" -test.run=^TestEscapedDescendantHelper$ & while [ ! -f "$2" ]; do sleep 0.01; done; exit 0`
+	agent := Command{Name: "plan", Args: []string{"/bin/sh", "-c", script, "tsune-helper", os.Args[0], marker}, Timeout: 5 * time.Second}
 	started := time.Now()
 	result, err := Execute(context.Background(), Options{
 		Command:       agent,
@@ -547,7 +547,7 @@ func TestExecuteDoesNotStartAgentWhenAlreadyCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	result, err := Execute(ctx, Options{
-		Command:       Command{Name: "plan", Args: []string{"/bin/sh", "-c", `touch "$1"`, "jidoka-test", marker}, Timeout: time.Second},
+		Command:       Command{Name: "plan", Args: []string{"/bin/sh", "-c", `touch "$1"`, "tsune-test", marker}, Timeout: time.Second},
 		Directory:     newGitRepository(t),
 		Prompt:        testPrompt,
 		Environment:   os.Environ(),
@@ -639,11 +639,11 @@ func helperAgent(mode string, timeout time.Duration) Command {
 	case "stream":
 		script = "cat >/dev/null; printf partial; sleep 1; printf done"
 	case "flood":
-		script = "cat >/dev/null; yes jidoka"
+		script = "cat >/dev/null; yes tsune"
 	case "exact-prompt":
 		script = "dd bs=16 count=1 of=/dev/null 2>/dev/null"
 	case "environment":
-		script = `cat >/dev/null; printf '%s\n' "$JIDOKA_RUN_ID"`
+		script = `cat >/dev/null; printf '%s\n' "$TSUNE_RUN_ID"`
 	default:
 		panic("unknown helper mode")
 	}

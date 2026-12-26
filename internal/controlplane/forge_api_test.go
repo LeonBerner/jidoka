@@ -11,10 +11,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
 )
 
 func startOnForge(t *testing.T) (*planetest.Plane, *forgetest.Forge, *planetest.Person) {
@@ -33,9 +33,9 @@ func newForgeToken(t *testing.T, p *planetest.Plane, owner *planetest.Person, re
 	return token
 }
 
-func readToken(t *testing.T, by *planetest.Client, repository string) (*jidokav1.CreateReadTokenResponse, error) {
+func readToken(t *testing.T, by *planetest.Client, repository string) (*tsunev1.CreateReadTokenResponse, error) {
 	t.Helper()
-	return planetest.Call(t, by.Forge.CreateReadToken, &jidokav1.CreateReadTokenRequest{Repository: repository})
+	return planetest.Call(t, by.Forge.CreateReadToken, &tsunev1.CreateReadTokenRequest{Repository: repository})
 }
 
 func TestAForgeTokenGetsATokenThatOnlyReadsItsRepositories(t *testing.T) {
@@ -121,8 +121,8 @@ func TestAForgeTokenReadsOnlyWhatItsOwnerMayReadEvenForAnAdmin(t *testing.T) {
 	if _, err := regenerate(t, p.Operator, "helper"); planetest.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("an admin regenerated the token: err = %v", err)
 	}
-	listed := planetest.Must(t, p.Operator.Tokens.ListTokens, &jidokav1.ListTokensRequest{})
-	if !slices.ContainsFunc(listed.Tokens, func(each *jidokav1.Token) bool { return each.Name == "helper" && each.Owner == "boss" }) {
+	listed := planetest.Must(t, p.Operator.Tokens.ListTokens, &tsunev1.ListTokensRequest{})
+	if !slices.ContainsFunc(listed.Tokens, func(each *tsunev1.Token) bool { return each.Name == "helper" && each.Owner == "boss" }) {
 		t.Errorf("tokens = %v; want the owner of helper", listed)
 	}
 }

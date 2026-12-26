@@ -3,12 +3,12 @@ package engine_test
 import (
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 func planningPipeline() factory.Pipeline {
@@ -51,7 +51,7 @@ func TestAPullRequestOfWorkAcrossRepositoriesNeverClosesItsIssue(t *testing.T) {
 				fake.SetAccess("acme/storefront", forge.Access{DefaultBranch: "main", Private: test.private.project})
 			}
 			setForges(e, fake.Forges())
-			e.PublicURL = "https://jidoka.example.com/"
+			e.PublicURL = "https://tsune.example.com/"
 			factoryOf(e).Pipelines["plan"] = planningPipeline()
 			planner := newJob(t, e, record.NewJob{Repo: "acme/home", IssueNumber: 12, Agent: "plan"})
 			child := newJob(t, e, record.NewJob{Repo: "acme/storefront", ParentJobID: planner.ID, Source: "trigger", SourceKey: "trigger:1"})
@@ -71,10 +71,10 @@ func TestAPullRequestOfWorkAcrossRepositoriesNeverClosesItsIssue(t *testing.T) {
 			if !test.wantLeftOut && request.PartOf != test.wantPartOf {
 				t.Fatalf("part of = %q, want %q", request.PartOf, test.wantPartOf)
 			}
-			if want := "https://jidoka.example.com/#/jobs/" + grandchild.ID; request.JobURL != want {
+			if want := "https://tsune.example.com/#/jobs/" + grandchild.ID; request.JobURL != want {
 				t.Fatalf("job URL = %q, want %q", request.JobURL, want)
 			}
-			if want := "https://jidoka.example.com/#/jobs/" + child.ID; request.ParentJobURL != want {
+			if want := "https://tsune.example.com/#/jobs/" + child.ID; request.ParentJobURL != want {
 				t.Fatalf("parent job URL = %q, want %q", request.ParentJobURL, want)
 			}
 
@@ -88,7 +88,7 @@ func TestAPullRequestOfWorkAcrossRepositoriesNeverClosesItsIssue(t *testing.T) {
 func TestAnEvalJobGetsNoLinkToItself(t *testing.T) {
 	e := newSnapshotEngine(t, loadSources(t, sourcesWith(quickPipeline, "rules")))
 	fakeForge(e)
-	e.PublicURL = "https://jidoka.example.com"
+	e.PublicURL = "https://tsune.example.com"
 	candidate, err := e.Candidate(sourcesWith(candidatePipeline, "rules"))
 	if err != nil {
 		t.Fatal(err)

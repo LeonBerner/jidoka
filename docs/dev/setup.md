@@ -1,6 +1,6 @@
 # Set up and contribute
 
-Jidoka is one Go binary with an embedded React web app. You build it with `just`, and `just check`
+Tsune is one Go binary with an embedded React web app. You build it with `just`, and `just check`
 runs most of what CI runs. [Architecture](../../ARCHITECTURE.md) shows the parts, and
 [Change paths](change-paths.md) lists the files that a common change touches.
 
@@ -28,31 +28,31 @@ runs most of what CI runs. [Architecture](../../ARCHITECTURE.md) shows the parts
 4. Run `just e2e` on the host. A browser in the container would render fonts differently from the
    baselines.
 
-## Build and run Jidoka
+## Build and run Tsune
 
 **Caution:** Never point experiments at live state. Use a repository that you control, and a token for
 a bot account.
 
-1. Run `just build`. It builds the web app, embeds it and writes `bin/jidoka`.
+1. Run `just build`. It builds the web app, embeds it and writes `bin/tsune`.
 2. Make a config directory beside the checkout:
 
    ```sh
-   mkdir -p ../jidoka-dev && ./bin/jidoka init ../jidoka-dev
+   mkdir -p ../tsune-dev && ./bin/tsune init ../tsune-dev
    ```
 
-3. Set `github.handle` and `github.repositories` in `../jidoka-dev/config.yaml`.
+3. Set `github.handle` and `github.repositories` in `../tsune-dev/config.yaml`.
 4. Run `just local`. It starts the control plane and a runner from that directory.
 
-If you do not need the web app, run `go build ./cmd/jidoka`. This needs no Node.js. The binary serves a
+If you do not need the web app, run `go build ./cmd/tsune`. This needs no Node.js. The binary serves a
 page that says how to build the web app, and everything else works.
 
 ## Change the API
 
-`api/jidoka/v1/*.proto` defines the public API ([ADR 0003](../adr/0003-api-contract.md)). The Go
+`api/tsune/v1/*.proto` defines the public API ([ADR 0003](../adr/0003-api-contract.md)). The Go
 messages, the Connect handlers and the TypeScript client come from it.
 
 1. Change the `.proto` file.
-2. Give each new method an `(jidoka.v1.access)` option and a `(jidoka.v1.forge_permission)` option.
+2. Give each new method an `(tsune.v1.access)` option and a `(tsune.v1.forge_permission)` option.
    [Security in the code](security.md#who-can-read-and-write) says what else a method needs.
 3. Run `just generate`, and commit its output.
 4. Fix each place where `npm run build` fails.
@@ -61,7 +61,7 @@ The runner protocol in `api/runner/v1` is Go types, and has a
 [specification](../runner-protocol.md). Change the specification, the types and the conformance suite
 together. Each case of the suite quotes the sentence that it checks. If a feature is optional, its case
 runs only for a runner whose hello offers it. Test a behavior of the protocol in the suite, not in one
-runner's own tests. Keep the names that `api/runner/sdk` exports few, because runners outside Jidoka use
+runner's own tests. Keep the names that `api/runner/sdk` exports few, because runners outside Tsune use
 them.
 
 ## Change a query or the schema
@@ -110,10 +110,10 @@ a package that needs a database, `git` or a server.
 | Variable | Use |
 | --- | --- |
 | `GORACE=atexit_sleep_ms=0` | Set it when you run `go test -race` yourself. Without it, each process sleeps a second before it exits. |
-| `JIDOKA_TEST_PROCESSES` | Limits the test processes that run at once on the machine. `1` runs each package in one process. |
+| `TSUNE_TEST_PROCESSES` | Limits the test processes that run at once on the machine. `1` runs each package in one process. |
 | `GIT_CONFIG_GLOBAL=/dev/null` | Set it on a machine that signs commits. |
 | `TEST_POSTGRES_URL` | Runs the store tests on PostgreSQL instead of SQLite. Its user must be able to create databases. |
-| `JIDOKA_TEST_ONLY_POSTGRES=1` | Skips the tests that open only SQLite |
+| `TSUNE_TEST_ONLY_POSTGRES=1` | Skips the tests that open only SQLite |
 
 ### Which level tests a behavior
 
@@ -135,11 +135,11 @@ owns the behavior must fail. A test of a lock, an access check, a crash or real 
 
 | To check | Run |
 | --- | --- |
-| Step users, as root on Linux | In `internal/agentrunner`: `go test -c .`, then `sudo JIDOKA_TEST_PROCESSES=1 ./agentrunner.test -test.run StepUser` |
-| The protocol on real Docker | `JIDOKA_TEST_DOCKER_IMAGE=<image> go test -run '^TestProtocolConformanceOnRealDocker$' ./internal/agentrunner`. Build the image with `docker build --target runner -f deploy/docker/Dockerfile -t <image> .` On a Mac, set `TMPDIR` to a folder in your home. |
-| Real ACP agents | `JIDOKA_ACP_AGENTS='opencode acp,gemini --experimental-acp' go test -run '^TestACPAgents$' -v ./internal/e2e` |
-| Several API replicas | `JIDOKA_E2E_API_REPLICAS=3 TEST_POSTGRES_URL=<url> go test ./internal/e2e` |
-| The [service level objectives](../slo.md) | `JIDOKA_LOAD=1 TEST_POSTGRES_URL=<url> go test -run '^TestLoad$' -timeout 20m ./internal/e2e` |
+| Step users, as root on Linux | In `internal/agentrunner`: `go test -c .`, then `sudo TSUNE_TEST_PROCESSES=1 ./agentrunner.test -test.run StepUser` |
+| The protocol on real Docker | `TSUNE_TEST_DOCKER_IMAGE=<image> go test -run '^TestProtocolConformanceOnRealDocker$' ./internal/agentrunner`. Build the image with `docker build --target runner -f deploy/docker/Dockerfile -t <image> .` On a Mac, set `TMPDIR` to a folder in your home. |
+| Real ACP agents | `TSUNE_ACP_AGENTS='opencode acp,gemini --experimental-acp' go test -run '^TestACPAgents$' -v ./internal/e2e` |
+| Several API replicas | `TSUNE_E2E_API_REPLICAS=3 TEST_POSTGRES_URL=<url> go test ./internal/e2e` |
+| The [service level objectives](../slo.md) | `TSUNE_LOAD=1 TEST_POSTGRES_URL=<url> go test -run '^TestLoad$' -timeout 20m ./internal/e2e` |
 
 ### Golden files
 
@@ -161,10 +161,10 @@ files that git tracks, so stage a new file first.
 
 ## Formal checks
 
-Each folder in `.jidoka/verify/` has a check of Jidoka's own core. Its `SKILL.md` names the code that it
+Each folder in `.tsune/verify/` has a check of Tsune's own core. Its `SKILL.md` names the code that it
 covers, its command and the commit that it last described (`sync_commit`).
 
-1. Run the checks that your change touches with [`jidoka verify`](../checks.md#formal-checks). It
+1. Run the checks that your change touches with [`tsune verify`](../checks.md#formal-checks). It
    reports a check that passes as drifted until your change updates it.
 2. Stage each new file, because the next command copies only the files that git tracks.
 3. Run `just verify-mutants [name...]`. Each check must fail on each broken version in its `mutants/`

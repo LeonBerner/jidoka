@@ -7,7 +7,7 @@ import (
 
 	"github.com/pressly/goose/v3"
 
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
 )
 
 func TestTheOptionsColumnReplacesTheOldOnesInADatabaseWithRows(t *testing.T) {

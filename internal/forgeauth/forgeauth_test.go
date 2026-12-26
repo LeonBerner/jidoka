@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 func parseEnv(t *testing.T, env []string) map[string]string {
@@ -89,7 +89,7 @@ func extractCredentialHelper(t *testing.T, pairs [][2]string) string {
 func TestStepEnvironmentOnGitHub(t *testing.T) {
 	const (
 		token      = "ghs_secret_token_12345"
-		repository = "LeonBerner/jidoka"
+		repository = "LeonBerner/tsune"
 	)
 
 	env, err := StepEnvironment(token, repo(t, repository), forge.Endpoint{Kind: forge.KindGitHub})
@@ -100,9 +100,9 @@ func TestStepEnvironmentOnGitHub(t *testing.T) {
 	parsed := parseEnv(t, env)
 
 	wantStatic := map[string]string{
-		"JIDOKA_FORGE_HOST":   "github.com",
-		"JIDOKA_FORGE_KIND":   "github",
-		"JIDOKA_FORGE_TOKEN":  token,
+		"TSUNE_FORGE_HOST":    "github.com",
+		"TSUNE_FORGE_KIND":    "github",
+		"TSUNE_FORGE_TOKEN":   token,
 		"GH_TOKEN":            token,
 		"GITHUB_TOKEN":        token,
 		"GH_HOST":             "github.com",
@@ -161,7 +161,7 @@ func TestStepEnvironmentOffGitHub(t *testing.T) {
 		t.Fatal(err)
 	}
 	parsed := parseEnv(t, env)
-	for key, want := range map[string]string{"JIDOKA_FORGE_HOST": "codeberg.org", "JIDOKA_FORGE_KIND": "forgejo", "JIDOKA_FORGE_API_URL": "https://codeberg.org/api/v1", "JIDOKA_FORGE_TOKEN": token} {
+	for key, want := range map[string]string{"TSUNE_FORGE_HOST": "codeberg.org", "TSUNE_FORGE_KIND": "forgejo", "TSUNE_FORGE_API_URL": "https://codeberg.org/api/v1", "TSUNE_FORGE_TOKEN": token} {
 		if parsed[key] != want {
 			t.Errorf("%s = %q, want %q", key, parsed[key], want)
 		}
@@ -271,7 +271,7 @@ func TestCredentialHelperShellSnippetScoping(t *testing.T) {
 	const (
 		// Include shell & printf metacharacters to verify quoting and %s formatting.
 		token      = `ghs_tok%s$HOME'"\=123`
-		repository = "LeonBerner/jidoka"
+		repository = "LeonBerner/tsune"
 	)
 
 	env, err := StepEnvironment(token, repo(t, repository), forge.Endpoint{Kind: forge.KindGitHub})
@@ -290,15 +290,15 @@ func TestCredentialHelperShellSnippetScoping(t *testing.T) {
 	}{
 		{
 			name:  "exact repository path",
-			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/jidoka\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/tsune\n\n",
 		},
 		{
 			name:  "repository path with .git suffix",
-			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/jidoka.git\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/tsune.git\n\n",
 		},
 		{
 			name:  "ignores unrelated credential fields",
-			stdin: "username=ignored\nprotocol=https\nfoo=bar\nhost=github.com\npath=LeonBerner/jidoka\n\n",
+			stdin: "username=ignored\nprotocol=https\nfoo=bar\nhost=github.com\npath=LeonBerner/tsune\n\n",
 		},
 	}
 	for _, tc := range allowedCases {
@@ -319,35 +319,35 @@ func TestCredentialHelperShellSnippetScoping(t *testing.T) {
 	}{
 		{
 			name:  "http protocol",
-			stdin: "protocol=http\nhost=github.com\npath=LeonBerner/jidoka\n\n",
+			stdin: "protocol=http\nhost=github.com\npath=LeonBerner/tsune\n\n",
 		},
 		{
 			name:  "ssh protocol",
-			stdin: "protocol=ssh\nhost=github.com\npath=LeonBerner/jidoka\n\n",
+			stdin: "protocol=ssh\nhost=github.com\npath=LeonBerner/tsune\n\n",
 		},
 		{
 			name:  "missing protocol",
-			stdin: "host=github.com\npath=LeonBerner/jidoka\n\n",
+			stdin: "host=github.com\npath=LeonBerner/tsune\n\n",
 		},
 		{
 			name:  "other host",
-			stdin: "protocol=https\nhost=evil.example\npath=LeonBerner/jidoka\n\n",
+			stdin: "protocol=https\nhost=evil.example\npath=LeonBerner/tsune\n\n",
 		},
 		{
 			name:  "host suffix spoof",
-			stdin: "protocol=https\nhost=github.com.evil.example\npath=LeonBerner/jidoka\n\n",
+			stdin: "protocol=https\nhost=github.com.evil.example\npath=LeonBerner/tsune\n\n",
 		},
 		{
 			name:  "subdomain of github.com",
-			stdin: "protocol=https\nhost=api.github.com\npath=LeonBerner/jidoka\n\n",
+			stdin: "protocol=https\nhost=api.github.com\npath=LeonBerner/tsune\n\n",
 		},
 		{
 			name:  "uppercase host",
-			stdin: "protocol=https\nhost=GITHUB.COM\npath=LeonBerner/jidoka\n\n",
+			stdin: "protocol=https\nhost=GITHUB.COM\npath=LeonBerner/tsune\n\n",
 		},
 		{
 			name:  "missing host",
-			stdin: "protocol=https\npath=LeonBerner/jidoka\n\n",
+			stdin: "protocol=https\npath=LeonBerner/tsune\n\n",
 		},
 		{
 			name:  "different repository same owner",
@@ -355,23 +355,23 @@ func TestCredentialHelperShellSnippetScoping(t *testing.T) {
 		},
 		{
 			name:  "different owner same repository",
-			stdin: "protocol=https\nhost=github.com\npath=attacker/jidoka\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=attacker/tsune\n\n",
 		},
 		{
 			name:  "prefix match repository",
-			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/jidoka-extra\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/tsune-extra\n\n",
 		},
 		{
 			name:  "subpath under repository",
-			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/jidoka/info/refs\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/tsune/info/refs\n\n",
 		},
 		{
 			name:  "double .git suffix",
-			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/jidoka.git.git\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=LeonBerner/tsune.git.git\n\n",
 		},
 		{
 			name:  "different case repository",
-			stdin: "protocol=https\nhost=github.com\npath=LEONBERNER/JIDOKA\n\n",
+			stdin: "protocol=https\nhost=github.com\npath=LEONBERNER/TSUNE\n\n",
 		},
 		{
 			name:  "missing path",
@@ -415,7 +415,7 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 	const (
 		token        = "ghs_scoped_token_98765"
 		globalSecret = "leaked-global-secret"
-		repository   = "LeonBerner/jidoka"
+		repository   = "LeonBerner/tsune"
 	)
 
 	env, err := StepEnvironment(token, repo(t, repository), forge.Endpoint{Kind: forge.KindGitHub})
@@ -507,11 +507,11 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 		},
 		{
 			name:  "other host",
-			stdin: "protocol=https\nhost=example.com\npath=LeonBerner/jidoka\n\n",
+			stdin: "protocol=https\nhost=example.com\npath=LeonBerner/tsune\n\n",
 		},
 		{
 			name:  "insecure http protocol",
-			stdin: "protocol=http\nhost=github.com\npath=LeonBerner/jidoka\n\n",
+			stdin: "protocol=http\nhost=github.com\npath=LeonBerner/tsune\n\n",
 		},
 	}
 	for _, tc := range deniedTargets {
@@ -542,7 +542,7 @@ func TestGitCredentialFillResetsGlobalHelpersAndScopesCredentials(t *testing.T) 
 
 func TestTheHelperGivesEachRepositoryItsOwnToken(t *testing.T) {
 	home, shared := repo(t, "LeonBerner/home"), repo(t, "git.example.test/acme/shared")
-	env, err := StepEnvironment("job-token", repo(t, "LeonBerner/jidoka"), forge.Endpoint{Kind: forge.KindGitHub}, Readable{Repo: home, Token: "home-token"}, Readable{Repo: shared, Token: "shared-token"})
+	env, err := StepEnvironment("job-token", repo(t, "LeonBerner/tsune"), forge.Endpoint{Kind: forge.KindGitHub}, Readable{Repo: home, Token: "home-token"}, Readable{Repo: shared, Token: "shared-token"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -556,15 +556,15 @@ func TestTheHelperGivesEachRepositoryItsOwnToken(t *testing.T) {
 		}
 	}
 	for path, want := range map[string]string{
-		"github.com/LeonBerner/jidoka":       "job-token",
-		"github.com/LeonBerner/home":         "home-token",
-		"github.com/LeonBerner/home.git":     "home-token",
-		"git.example.test/acme/shared.git":   "shared-token",
-		"github.com/LeonBerner/homes":        "",
-		"github.com/LeonBerner/other":        "",
-		"github.com/acme/shared":             "",
-		"git.example.test/LeonBerner/home":   "",
-		"git.example.test/LeonBerner/jidoka": "",
+		"github.com/LeonBerner/tsune":       "job-token",
+		"github.com/LeonBerner/home":        "home-token",
+		"github.com/LeonBerner/home.git":    "home-token",
+		"git.example.test/acme/shared.git":  "shared-token",
+		"github.com/LeonBerner/homes":       "",
+		"github.com/LeonBerner/other":       "",
+		"github.com/acme/shared":            "",
+		"git.example.test/LeonBerner/home":  "",
+		"git.example.test/LeonBerner/tsune": "",
 	} {
 		host, name, _ := strings.Cut(path, "/")
 		fill := exec.Command("git", "credential", "fill")
@@ -579,7 +579,7 @@ func TestTheHelperGivesEachRepositoryItsOwnToken(t *testing.T) {
 }
 
 func TestAnAgentSendsTheTokenThatOnlyReads(t *testing.T) {
-	env, err := StepEnvironment("write-token", repo(t, "LeonBerner/jidoka"), forge.Endpoint{Kind: forge.KindGitHub})
+	env, err := StepEnvironment("write-token", repo(t, "LeonBerner/tsune"), forge.Endpoint{Kind: forge.KindGitHub})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -604,7 +604,7 @@ func TestAnAgentSendsTheTokenThatOnlyReads(t *testing.T) {
 	}
 	fill := exec.Command("git", "credential", "fill")
 	fill.Env = append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir(), "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS="}, ForAgent(append(env, agent...))...)
-	fill.Stdin = strings.NewReader("protocol=https\nhost=github.com\npath=LeonBerner/jidoka.git\n\n")
+	fill.Stdin = strings.NewReader("protocol=https\nhost=github.com\npath=LeonBerner/tsune.git\n\n")
 	output, err := fill.Output()
 	if err != nil || !strings.Contains(string(output), "password=read-token\n") {
 		t.Fatalf("git sent %q (%v), want the token that only reads", output, err)

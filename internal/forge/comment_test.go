@@ -11,6 +11,6 @@ func TestMarkEndsABodyWithTheMarkerOnce(t *testing.T) {
 		t.Fatalf("Mark of a marked body = %q, want it unchanged", again)
 	}
 	if Marked("Merged.") || !Marked(marked) {
-		t.Fatal("Marked does not tell Jidoka's comment from a person's")
+		t.Fatal("Marked does not tell Tsune's comment from a person's")
 	}
 }

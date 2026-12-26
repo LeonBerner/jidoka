@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func anyProjects([]Project) error { return nil }

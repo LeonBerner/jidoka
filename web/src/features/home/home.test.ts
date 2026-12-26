@@ -129,7 +129,7 @@ test("a queued job held back by its project's cap says so", () => {
   expect(onTheLine.rows[0].doing).toStrictEqual({ kind: "waiting", reason: "Waiting for a place: acme/api runs at most 2 jobs at once" });
 });
 
-test("a failure without a failed step says what Jidoka said about it", () => {
+test("a failure without a failed step says what Tsune said about it", () => {
   const failedJob = job({ id: "j_1", state: JobState.FAILED, createdBy: "maya", updatedAt: "2026-06-01T11:00:00Z" });
   const detail = getJob({ job: failedJob, history: [{ kind: HistoryKind.MESSAGE, body: "No runner took the job within 24h" }] });
   const { needsYou } = homeSections(homeJobs({ inbox: inboxItems([failedJob], { me, role: UserRole.ADMIN, now }), now }), { details: new Map([["j_1", detail]]) });

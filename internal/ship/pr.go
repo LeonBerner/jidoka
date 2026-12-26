@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 // When the job already has an open pull request, OpenPR rewrites its title,
@@ -28,7 +28,7 @@ func OpenPR(ctx context.Context, host forge.Step, repo forge.RepoRef, change for
 		url, err := host.CreatePR(ctx, repo, change)
 		if err == nil && starter.Known() {
 			if err := assign(ctx, host, repo, change, starter.Login); err != nil {
-				fmt.Fprintf(log, "jidoka: the pull request is not assigned to %s: %v\n", starter.Login, err)
+				fmt.Fprintf(log, "tsune: the pull request is not assigned to %s: %v\n", starter.Login, err)
 			}
 		}
 		return url, err

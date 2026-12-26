@@ -1,7 +1,7 @@
-# Jidoka skills
+# Tsune skills
 
-These skills make a coding agent work like a careful engineer. Jidoka's agents read them at the
-start of each task. `embed.go` puts the skill folders inside the `jidoka` binary. The binary
+These skills make a coding agent work like a careful engineer. Tsune's agents read them at the
+start of each task. `embed.go` puts the skill folders inside the `tsune` binary. The binary
 installs them in every factory that it sets up, and checks them each time the factory loads.
 
 ## Contents
@@ -50,4 +50,4 @@ These skills take their ideas from [pstack](https://github.com/cursor/plugins/tr
 by Lauren Tan (MIT). The ideas are a router, principles read on demand, checks that must fail
 first, and claims backed by evidence. The text here is our own.
 
-The skills are MIT licensed, like the rest of [Jidoka](https://github.com/LeonBerner/jidoka).
+The skills are MIT licensed, like the rest of [Tsune](https://github.com/LeonBerner/tsune).

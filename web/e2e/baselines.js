@@ -17,7 +17,7 @@ export function baselineRun(artifacts, base) {
 }
 
 async function main() {
-  const repository = process.env.GITHUB_REPOSITORY || "LeonBerner/jidoka";
+  const repository = process.env.GITHUB_REPOSITORY || "LeonBerner/tsune";
   const token = process.env.GITHUB_TOKEN || execFileSync("gh", ["auth", "token"], { encoding: "utf8" }).trim();
   const response = await fetch(`${process.env.GITHUB_API_URL || "https://api.github.com"}/repos/${repository}/actions/artifacts?name=${artifact}&per_page=100`, {
     headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` },

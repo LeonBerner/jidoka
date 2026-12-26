@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/metrics"
+	"github.com/LeonBerner/tsune/internal/metrics"
 )
 
 func scrape(t *testing.T, handler http.Handler, authorization string) *httptest.ResponseRecorder {
@@ -23,10 +23,10 @@ func scrape(t *testing.T, handler http.Handler, authorization string) *httptest.
 
 func TestTheRegistryWritesTheTextFormat(t *testing.T) {
 	registry := New()
-	lost := registry.Counter("jidoka_runs_lost_total", "Runs whose runner was lost.")
-	claim := registry.Histogram("jidoka_run_claim_seconds", "From queued to claimed.", []float64{1, 0.5, 5})
-	online := registry.Gauge("jidoka_runners_online", "Runners online.\nBy isolation.", "isolation")
-	registry.Gauge("jidoka_runs_queued", "Runs queued.")
+	lost := registry.Counter("tsune_runs_lost_total", "Runs whose runner was lost.")
+	claim := registry.Histogram("tsune_run_claim_seconds", "From queued to claimed.", []float64{1, 0.5, 5})
+	online := registry.Gauge("tsune_runners_online", "Runners online.\nBy isolation.", "isolation")
+	registry.Gauge("tsune_runs_queued", "Runs queued.")
 	lost.Inc()
 	lost.Inc()
 	claim.Observe(0.25)
@@ -38,21 +38,21 @@ func TestTheRegistryWritesTheTextFormat(t *testing.T) {
 	if _, err := registry.WriteTo(&out); err != nil {
 		t.Fatal(err)
 	}
-	want := `# HELP jidoka_run_claim_seconds From queued to claimed.
-# TYPE jidoka_run_claim_seconds histogram
-jidoka_run_claim_seconds_bucket{le="0.5"} 1
-jidoka_run_claim_seconds_bucket{le="1"} 1
-jidoka_run_claim_seconds_bucket{le="5"} 2
-jidoka_run_claim_seconds_bucket{le="+Inf"} 3
-jidoka_run_claim_seconds_sum 62.25
-jidoka_run_claim_seconds_count 3
-# HELP jidoka_runners_online Runners online.\nBy isolation.
-# TYPE jidoka_runners_online gauge
-jidoka_runners_online{isolation="none"} 2
-jidoka_runners_online{isolation="a\"b\\"} 1
-# HELP jidoka_runs_lost_total Runs whose runner was lost.
-# TYPE jidoka_runs_lost_total counter
-jidoka_runs_lost_total 2
+	want := `# HELP tsune_run_claim_seconds From queued to claimed.
+# TYPE tsune_run_claim_seconds histogram
+tsune_run_claim_seconds_bucket{le="0.5"} 1
+tsune_run_claim_seconds_bucket{le="1"} 1
+tsune_run_claim_seconds_bucket{le="5"} 2
+tsune_run_claim_seconds_bucket{le="+Inf"} 3
+tsune_run_claim_seconds_sum 62.25
+tsune_run_claim_seconds_count 3
+# HELP tsune_runners_online Runners online.\nBy isolation.
+# TYPE tsune_runners_online gauge
+tsune_runners_online{isolation="none"} 2
+tsune_runners_online{isolation="a\"b\\"} 1
+# HELP tsune_runs_lost_total Runs whose runner was lost.
+# TYPE tsune_runs_lost_total counter
+tsune_runs_lost_total 2
 `
 	if out.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
@@ -61,42 +61,42 @@ jidoka_runs_lost_total 2
 	online.Clear()
 	out.Reset()
 	_, _ = registry.WriteTo(&out)
-	if strings.Contains(out.String(), "jidoka_runners_online") {
+	if strings.Contains(out.String(), "tsune_runners_online") {
 		t.Errorf("a cleared gauge is still written:\n%s", out.String())
 	}
 }
 
-func TestTheRegistryRefusesALabelJidokaDoesNotAllow(t *testing.T) {
+func TestTheRegistryRefusesALabelTsuneDoesNotAllow(t *testing.T) {
 	defer func() {
 		if recover() == nil {
 			t.Error("a gauge labelled by run_id was made")
 		}
 	}()
-	New().Gauge("jidoka_runs_running", "Runs running.", "run_id")
+	New().Gauge("tsune_runs_running", "Runs running.", "run_id")
 }
 
 func TestAMetricIsMadeOnce(t *testing.T) {
 	registry := New()
-	registry.Counter("jidoka_runs_lost_total", "help")
+	registry.Counter("tsune_runs_lost_total", "help")
 	defer func() {
 		if recover() == nil {
 			t.Error("the same metric was made twice")
 		}
 	}()
-	registry.Counter("jidoka_runs_lost_total", "help")
+	registry.Counter("tsune_runs_lost_total", "help")
 }
 
 func TestAScrapeWithoutTheTokenGets401(t *testing.T) {
 	registry := New()
-	registry.Counter("jidoka_runs_lost_total", "help")
+	registry.Counter("tsune_runs_lost_total", "help")
 	handler := Handler(registry, "s3cret")
 	for _, authorization := range []string{"", "Bearer wrong", "s3cret", "Bearer s3cret2", "Basic s3cret"} {
-		if got := scrape(t, handler, authorization); got.Code != http.StatusUnauthorized || strings.Contains(got.Body.String(), "jidoka_") {
+		if got := scrape(t, handler, authorization); got.Code != http.StatusUnauthorized || strings.Contains(got.Body.String(), "tsune_") {
 			t.Errorf("Authorization %q: %d %q, want 401 and no metrics", authorization, got.Code, got.Body.String())
 		}
 	}
 	got := scrape(t, handler, "Bearer s3cret")
-	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "jidoka_runs_lost_total 0") {
+	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "tsune_runs_lost_total 0") {
 		t.Errorf("with the token: %d %q", got.Code, got.Body.String())
 	}
 	if got.Header().Get("Content-Type") != ContentType {
@@ -109,7 +109,7 @@ func TestAScrapeWithoutTheTokenGets401(t *testing.T) {
 
 func TestTheHandlerServesOnlyMetrics(t *testing.T) {
 	handler := Handler(New(), "")
-	for _, path := range []string{"/", "/healthz", "/metrics/", "/api/jidoka.v1.JobService/ListJobs"} {
+	for _, path := range []string{"/", "/healthz", "/metrics/", "/api/tsune.v1.JobService/ListJobs"} {
 		recorder := httptest.NewRecorder()
 		handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
 		if recorder.Code != http.StatusNotFound {
@@ -125,14 +125,14 @@ func TestTheHandlerServesOnlyMetrics(t *testing.T) {
 
 func TestLabelledCountersAndHistogramsWriteASeriesForEachSetOfValues(t *testing.T) {
 	registry := New()
-	attempts := registry.Counter("jidoka_outbox_attempts_total", "Attempts.", "kind", "outcome")
-	calls := registry.Histogram("jidoka_forge_call_seconds", "Calls.", []float64{0.1, 1}, "service", "outcome")
+	attempts := registry.Counter("tsune_outbox_attempts_total", "Attempts.", "kind", "outcome")
+	calls := registry.Histogram("tsune_forge_call_seconds", "Calls.", []float64{0.1, 1}, "service", "outcome")
 	waits := 3.0
-	registry.CounterFunc("jidoka_db_connection_waits_total", "Waits.", func() float64 { return waits })
-	registry.GaugeFunc("jidoka_db_connections_open", "Open.", func() float64 { return 2 })
+	registry.CounterFunc("tsune_db_connection_waits_total", "Waits.", func() float64 { return waits })
+	registry.GaugeFunc("tsune_db_connections_open", "Open.", func() float64 { return 2 })
 	var out strings.Builder
 	_, _ = registry.WriteTo(&out)
-	if strings.Contains(out.String(), "jidoka_outbox_attempts_total") || strings.Contains(out.String(), "jidoka_forge_call_seconds") {
+	if strings.Contains(out.String(), "tsune_outbox_attempts_total") || strings.Contains(out.String(), "tsune_forge_call_seconds") {
 		t.Errorf("a labelled metric with no series is written:\n%s", out.String())
 	}
 	attempts.Inc("trace", "failed")
@@ -143,28 +143,28 @@ func TestLabelledCountersAndHistogramsWriteASeriesForEachSetOfValues(t *testing.
 	waits = 4
 	out.Reset()
 	_, _ = registry.WriteTo(&out)
-	want := `# HELP jidoka_db_connection_waits_total Waits.
-# TYPE jidoka_db_connection_waits_total counter
-jidoka_db_connection_waits_total 4
-# HELP jidoka_db_connections_open Open.
-# TYPE jidoka_db_connections_open gauge
-jidoka_db_connections_open 2
-# HELP jidoka_forge_call_seconds Calls.
-# TYPE jidoka_forge_call_seconds histogram
-jidoka_forge_call_seconds_bucket{service="github",outcome="ok",le="0.1"} 1
-jidoka_forge_call_seconds_bucket{service="github",outcome="ok",le="1"} 1
-jidoka_forge_call_seconds_bucket{service="github",outcome="ok",le="+Inf"} 1
-jidoka_forge_call_seconds_sum{service="github",outcome="ok"} 0.05
-jidoka_forge_call_seconds_count{service="github",outcome="ok"} 1
-jidoka_forge_call_seconds_bucket{service="github",outcome="transient",le="0.1"} 0
-jidoka_forge_call_seconds_bucket{service="github",outcome="transient",le="1"} 0
-jidoka_forge_call_seconds_bucket{service="github",outcome="transient",le="+Inf"} 1
-jidoka_forge_call_seconds_sum{service="github",outcome="transient"} 2
-jidoka_forge_call_seconds_count{service="github",outcome="transient"} 1
-# HELP jidoka_outbox_attempts_total Attempts.
-# TYPE jidoka_outbox_attempts_total counter
-jidoka_outbox_attempts_total{kind="message",outcome="delivered"} 1
-jidoka_outbox_attempts_total{kind="trace",outcome="failed"} 2
+	want := `# HELP tsune_db_connection_waits_total Waits.
+# TYPE tsune_db_connection_waits_total counter
+tsune_db_connection_waits_total 4
+# HELP tsune_db_connections_open Open.
+# TYPE tsune_db_connections_open gauge
+tsune_db_connections_open 2
+# HELP tsune_forge_call_seconds Calls.
+# TYPE tsune_forge_call_seconds histogram
+tsune_forge_call_seconds_bucket{service="github",outcome="ok",le="0.1"} 1
+tsune_forge_call_seconds_bucket{service="github",outcome="ok",le="1"} 1
+tsune_forge_call_seconds_bucket{service="github",outcome="ok",le="+Inf"} 1
+tsune_forge_call_seconds_sum{service="github",outcome="ok"} 0.05
+tsune_forge_call_seconds_count{service="github",outcome="ok"} 1
+tsune_forge_call_seconds_bucket{service="github",outcome="transient",le="0.1"} 0
+tsune_forge_call_seconds_bucket{service="github",outcome="transient",le="1"} 0
+tsune_forge_call_seconds_bucket{service="github",outcome="transient",le="+Inf"} 1
+tsune_forge_call_seconds_sum{service="github",outcome="transient"} 2
+tsune_forge_call_seconds_count{service="github",outcome="transient"} 1
+# HELP tsune_outbox_attempts_total Attempts.
+# TYPE tsune_outbox_attempts_total counter
+tsune_outbox_attempts_total{kind="message",outcome="delivered"} 1
+tsune_outbox_attempts_total{kind="trace",outcome="failed"} 2
 `
 	if out.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
@@ -173,8 +173,8 @@ jidoka_outbox_attempts_total{kind="trace",outcome="failed"} 2
 
 func TestAValueForEachLabelOrAPanic(t *testing.T) {
 	registry := New()
-	counter := registry.Counter("jidoka_outbox_attempts_total", "help", "kind", "outcome")
-	histogram := registry.Histogram("jidoka_forge_call_seconds", "help", []float64{1}, "service")
+	counter := registry.Counter("tsune_outbox_attempts_total", "help", "kind", "outcome")
+	histogram := registry.Histogram("tsune_forge_call_seconds", "help", []float64{1}, "service")
 	for name, record := range map[string]func(){
 		"a counter given one value for two labels": func() { counter.Inc("trace") },
 		"a counter given none":                     func() { counter.Inc() },
@@ -224,13 +224,13 @@ func TestTheRuntimeIsReportedUnderTheGoClientsNames(t *testing.T) {
 
 func TestACounterAddsWhatItIsGiven(t *testing.T) {
 	registry := New()
-	tokens := registry.Counter("jidoka_tokens_total", "Tokens.", "kind")
+	tokens := registry.Counter("tsune_tokens_total", "Tokens.", "kind")
 	tokens.Add(1200, "input")
 	tokens.Add(300, "input")
 	tokens.Inc("output")
 	var out strings.Builder
 	_, _ = registry.WriteTo(&out)
-	for _, want := range []string{"jidoka_tokens_total{kind=\"input\"} 1500\n", "jidoka_tokens_total{kind=\"output\"} 1\n"} {
+	for _, want := range []string{"tsune_tokens_total{kind=\"input\"} 1500\n", "tsune_tokens_total{kind=\"output\"} 1\n"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("no %q in:\n%s", want, out.String())
 		}

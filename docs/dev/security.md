@@ -1,16 +1,16 @@
 # Security in the code
 
-Read this page before you change who can do something, how a step runs, or what Jidoka trusts. [SECURITY.md](../../SECURITY.md) tells a team what Jidoka protects. This page
+Read this page before you change who can do something, how a step runs, or what Tsune trusts. [SECURITY.md](../../SECURITY.md) tells a team what Tsune protects. This page
 gives the rules that keep it true. A change can break most of them without a failed test.
 
 ## Who can read and write
 
-The forge decides. Jidoka never lets a person do more to a repository than the forge does
+The forge decides. Tsune never lets a person do more to a repository than the forge does
 ([ADR 0024](../adr/0024-the-forge-decides-who-may-have-jidoka-write.md),
 [ADR 0027](../adr/0027-the-forge-decides-who-may-read-a-repositorys-jobs.md)).
 
-- **Declare it.** Each method of the API sets `(jidoka.v1.access)` and
-  `(jidoka.v1.forge_permission)`. Add a call to `writeCalls` or `readCalls` in the access tests of
+- **Declare it.** Each method of the API sets `(tsune.v1.access)` and
+  `(tsune.v1.forge_permission)`. Add a call to `writeCalls` or `readCalls` in the access tests of
   `internal/controlplane`.
 - **Check before you look.** Go through `JobAccess.Writable` or `Callers.ReadableJob` before you read
   any state. A caller who cannot read a job gets `NOT_FOUND`, so that they do not learn that it exists.
@@ -22,12 +22,12 @@ The forge decides. Jidoka never lets a person do more to a repository than the f
   that already started. Only a permanent refusal does.
 - **Use IDs.** A login, an email or a name can move to another person. Store the account's ID, and
   compare that.
-- **Two people.** Jidoka asks the forge about `ActsFor`. `CreatedBy` is only a name to show.
-- **Two kinds of read.** `Reads` decides what Jidoka shows, and can be hours old. `ReadsAll` decides
-  what leaves Jidoka, and an admin is no exception. Never use `Reads` to give out a token.
+- **Two people.** Tsune asks the forge about `ActsFor`. `CreatedBy` is only a name to show.
+- **Two kinds of read.** `Reads` decides what Tsune shows, and can be hours old. `ReadsAll` decides
+  what leaves Tsune, and an admin is no exception. Never use `Reads` to give out a token.
 
-A token of a role that Jidoka does not know allows nothing. When a person loses a role or their account,
-Jidoka revokes the tokens that they own in the same transaction.
+A token of a role that Tsune does not know allows nothing. When a person loses a role or their account,
+Tsune revokes the tokens that they own in the same transaction.
 
 ## Credentials
 
@@ -45,12 +45,12 @@ a request to a host that the credential is bound to
 - Give a token as little as it needs. If you widen `githubapp.Permissions`, you widen what every run can
   do. A right that one call needs gets a token of its own, as `RerunPermissions` does.
 - An agent gets the token that only reads. `forgeauth.ForAgent` puts it in place of the one that
-  writes. Without `JIDOKA_FORGE_AGENT_TOKEN`, the agent keeps the token of its step.
+  writes. Without `TSUNE_FORGE_AGENT_TOKEN`, the agent keeps the token of its step.
 - To remove the tokens of a step, ask `forgeauth.HoldsToken`. It is the only complete list of the
   variables.
 - Only the host of a repository can get its token. The credential helper resets each broader helper
   first.
-- `jidoka forge` reads no `config.yaml`, because Git runs it in the folder of any repository.
+- `tsune forge` reads no `config.yaml`, because Git runs it in the folder of any repository.
 
 ## What the control plane does not trust
 
@@ -147,5 +147,5 @@ when you change `internal/sandbox`, `internal/egress` or a connector:
 ## Files that instruct agents
 
 An agent follows `AGENTS.md` and the pages in `docs/dev/`. So the
-[merge policy](../../.jidoka/merge-policy.md) sends a change of them to a person. The default push guard
+[merge policy](../../.tsune/merge-policy.md) sends a change of them to a person. The default push guard
 and the tripwire protect `AGENTS.md` by name in every folder. They do not know a page in `docs/`.

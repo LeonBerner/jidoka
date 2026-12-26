@@ -13,7 +13,7 @@ function schemaNamed(name: string): DescMessage | undefined {
   return typeof found === "object" && "kind" in found && found.kind === "message" ? found : undefined;
 }
 
-const procedureOf = (pathname: string) => pathname.match(/^\/api\/jidoka\.v1\.(?:JobService|RunService|AutomationService|PipelineService|AgentService|IdentityService|TeamService|TokenService|SetupService|InsightsService|RunnerService)\/(\w+)$/)?.[1];
+const procedureOf = (pathname: string) => pathname.match(/^\/api\/tsune\.v1\.(?:JobService|RunService|AutomationService|PipelineService|AgentService|IdentityService|TeamService|TokenService|SetupService|InsightsService|RunnerService)\/(\w+)$/)?.[1];
 
 for (const file of scenarios) {
   const { responses }: { responses: Record<string, FixtureResponse> } = JSON.parse(readFileSync(join(fixtureDir, file), "utf8"));
@@ -39,12 +39,12 @@ for (const file of scenarios) {
   }
 }
 
-test("the default pipeline in every scenario has the steps of the one that Jidoka ships", () => {
+test("the default pipeline in every scenario has the steps of the one that Tsune ships", () => {
   const file = readFileSync(join(import.meta.dirname, "../../../examples/factory/pipelines/default.yaml"), "utf8");
   const shipped = [...file.matchAll(/^ {2}- name: (\S+)$/gm)].map(([, name]) => name);
   expect(shipped).toContain("implement");
   for (const name of ["empty", "factory", "factory-outdated", "pipelines-detail"]) {
-    const { body } = respond(loadScenario(name), "GET", "/api/jidoka.v1.PipelineService/ListPipelines");
+    const { body } = respond(loadScenario(name), "GET", "/api/tsune.v1.PipelineService/ListPipelines");
     const { pipelines } = fromJson(schemas.ListPipelinesResponseSchema, body);
     expect(pipelines.find(pipeline => pipeline.name === "default")?.steps.map(step => step.name), name).toStrictEqual(shipped);
   }
@@ -56,26 +56,26 @@ test("a key with a message answers the requests whose fields equal it, and the k
     name: "test",
     description: "",
     responses: {
-      "GET /api/jidoka.v1.JobService/ListJobs": answer("any"),
-      'GET /api/jidoka.v1.JobService/ListJobs {"view":"JOB_LIST_VIEW_BOARD"}': answer("board"),
-      'GET /api/jidoka.v1.JobService/ListJobs {"view":"JOB_LIST_VIEW_BOARD","states":["JOB_STATE_FAILED"]}': answer("failed board"),
-      'POST /api/jidoka.v1.JobService/CancelJob {"jobId":"j_1"}': answer("cancelled"),
+      "GET /api/tsune.v1.JobService/ListJobs": answer("any"),
+      'GET /api/tsune.v1.JobService/ListJobs {"view":"JOB_LIST_VIEW_BOARD"}': answer("board"),
+      'GET /api/tsune.v1.JobService/ListJobs {"view":"JOB_LIST_VIEW_BOARD","states":["JOB_STATE_FAILED"]}': answer("failed board"),
+      'POST /api/tsune.v1.JobService/CancelJob {"jobId":"j_1"}': answer("cancelled"),
     },
   };
-  const list = (message: Record<string, JsonValue>) => respond(scenario, "GET", `/api/jidoka.v1.JobService/ListJobs?connect=v1&encoding=json&message=${encodeURIComponent(JSON.stringify(message))}`).body;
+  const list = (message: Record<string, JsonValue>) => respond(scenario, "GET", `/api/tsune.v1.JobService/ListJobs?connect=v1&encoding=json&message=${encodeURIComponent(JSON.stringify(message))}`).body;
   expect(list({})).toBe("any");
   expect(list({ view: "JOB_LIST_VIEW_LIST" })).toBe("any");
   expect(list({ view: "JOB_LIST_VIEW_BOARD", doneLimit: 20 })).toBe("board");
   expect(list({ view: "JOB_LIST_VIEW_BOARD", states: ["JOB_STATE_FAILED"] })).toBe("failed board");
   expect(list({ view: "JOB_LIST_VIEW_BOARD", states: ["JOB_STATE_DONE"] })).toBe("board");
-  expect(respond(scenario, "POST", "/api/jidoka.v1.JobService/CancelJob", '{"jobId":"j_1","extra":1}').body).toBe("cancelled");
-  expect(respond(scenario, "POST", "/api/jidoka.v1.JobService/CancelJob", '{"jobId":"j_2"}').status).toBe(404);
+  expect(respond(scenario, "POST", "/api/tsune.v1.JobService/CancelJob", '{"jobId":"j_1","extra":1}').body).toBe("cancelled");
+  expect(respond(scenario, "POST", "/api/tsune.v1.JobService/CancelJob", '{"jobId":"j_2"}').status).toBe(404);
 });
 
 test("a scenario that answers a procedure replaces everything its base answers for it", () => {
   const { responses } = loadScenario("error");
   const listJobs = Object.keys(responses).filter(key => key.includes("JobService/ListJobs"));
-  expect(listJobs).toStrictEqual(["GET /api/jidoka.v1.JobService/ListJobs"]);
+  expect(listJobs).toStrictEqual(["GET /api/tsune.v1.JobService/ListJobs"]);
 });
 
 test("a key answered from another scenario takes every key that scenario answers its path with", () => {

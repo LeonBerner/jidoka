@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/identity/internal/postgresdb"
-	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/identity/internal/postgresdb"
+	"github.com/LeonBerner/tsune/internal/identity/internal/sqlitedb"
 )
 
 type (

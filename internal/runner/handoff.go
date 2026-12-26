@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const handoffFD = 3
@@ -52,7 +52,7 @@ func (h *handoff) ship() *runnerv1.Ship {
 		return nil
 	}
 	// Only one Ship, and only its own fields, so nothing that wrote around
-	// jidoka merge's own object can add fields that win over it.
+	// tsune merge's own object can add fields that win over it.
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	var handed runnerv1.Ship

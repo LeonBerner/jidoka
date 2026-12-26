@@ -3,7 +3,7 @@ package factory
 import (
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func TestAFileTakesEachOptionByItsName(t *testing.T) {

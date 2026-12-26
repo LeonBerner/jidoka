@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@connectrpc/connect-query";
-import { PipelineService } from "@/gen/jidoka/v1/pipelines_pb";
-import { SetupService } from "@/gen/jidoka/v1/setup_pb";
+import { PipelineService } from "@/gen/tsune/v1/pipelines_pb";
+import { SetupService } from "@/gen/tsune/v1/setup_pb";
 import { errorText, useRetry } from "@/api/query";
 import type { EditorOptions } from "./automation-form";
 

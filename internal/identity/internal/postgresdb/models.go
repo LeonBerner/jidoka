@@ -5,7 +5,7 @@
 package postgresdb
 
 import (
-	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/identity/internal/sqlitedb"
 )
 
 type ForgeAccount = sqlitedb.ForgeAccount

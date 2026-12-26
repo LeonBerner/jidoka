@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 const otherRun = "run_0123456789abcdef01234568"
@@ -52,7 +52,7 @@ func linger(t *testing.T, command *exec.Cmd, environment ...string) <-chan struc
 }
 
 func lingerCommand() *exec.Cmd {
-	return exec.Command("/bin/sh", "-c", `JIDOKA_TEST_ROLE=linger exec "$0"`, os.Args[0])
+	return exec.Command("/bin/sh", "-c", `TSUNE_TEST_ROLE=linger exec "$0"`, os.Args[0])
 }
 
 func awaitExit(t *testing.T, exited <-chan struct{}) {
@@ -119,7 +119,7 @@ func (r *reports) report(_ context.Context, completion runnerv1.Completion) erro
 func TestARestartedRunnerStopsReportsAndRemovesALostRun(t *testing.T) {
 	local, data := newLocal(t, Settings{})
 	loseRun(t, data, localRun, marker(1)+"\n"+marker(2)+"\n")
-	exited := linger(t, lingerCommand(), "JIDOKA_PROCESS_OWNER="+marker(2))
+	exited := linger(t, lingerCommand(), "TSUNE_PROCESS_OWNER="+marker(2))
 	reported, log := &reports{}, &strings.Builder{}
 	local.RecoverLost(t.Context(), func(ctx context.Context, completion runnerv1.Completion) error {
 		awaitExit(t, exited)
@@ -141,7 +141,7 @@ func TestRecoveryStopsTheShellAroundALostHarness(t *testing.T) {
 	local, data := newLocal(t, Settings{})
 	loseRun(t, data, localRun, marker(1)+"\n")
 	next := filepath.Join(t.TempDir(), "next")
-	exited := linger(t, exec.Command("/bin/sh", "-c", `JIDOKA_TEST_ROLE=linger "$0" || : > "$1"`, os.Args[0], next), "JIDOKA_PROCESS_OWNER="+marker(1))
+	exited := linger(t, exec.Command("/bin/sh", "-c", `TSUNE_TEST_ROLE=linger "$0" || : > "$1"`, os.Args[0], next), "TSUNE_PROCESS_OWNER="+marker(1))
 	local.RecoverLost(t.Context(), (&reports{}).report, io.Discard)
 	awaitExit(t, exited)
 	if _, err := os.Stat(next); !os.IsNotExist(err) {
@@ -152,8 +152,8 @@ func TestRecoveryStopsTheShellAroundALostHarness(t *testing.T) {
 func TestRecoveryLeavesProcessesTheRunDoesNotOwn(t *testing.T) {
 	local, data := newLocal(t, Settings{})
 	loseRun(t, data, localRun, marker(1)+"\n")
-	other := linger(t, lingerCommand(), "JIDOKA_PROCESS_OWNER="+marker(3), "JIDOKA_RUN_ID="+localRun)
-	unmarked := linger(t, lingerCommand(), "JIDOKA_RUN_ID="+localRun)
+	other := linger(t, lingerCommand(), "TSUNE_PROCESS_OWNER="+marker(3), "TSUNE_RUN_ID="+localRun)
+	unmarked := linger(t, lingerCommand(), "TSUNE_RUN_ID="+localRun)
 	reported := &reports{}
 	local.RecoverLost(t.Context(), reported.report, io.Discard)
 	if len(reported.got) != 1 {
@@ -276,7 +276,7 @@ func TestAStepsOwnerIsOnDiskBeforeTheStepStarts(t *testing.T) {
 	data := t.TempDir()
 	executor, _ := buildLocal(t, data)
 	record := filepath.Join(data, "runs", localRun, "process-owners")
-	recorded := fmt.Sprintf(`grep -qx "$JIDOKA_PROCESS_OWNER" %s`, quote(record))
+	recorded := fmt.Sprintf(`grep -qx "$TSUNE_PROCESS_OWNER" %s`, quote(record))
 	request := localRequest(runnerv1.Step{Name: "first", Run: recorded}, runnerv1.Step{Name: "second", Run: recorded})
 	request.Repository, request.Vars = "", nil
 	request.Warm = &runnerv1.Warm{Key: strings.Repeat("1", 64), Run: recorded}

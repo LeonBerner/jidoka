@@ -10,24 +10,24 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 )
 
 // Client calls the control plane as one caller.
 type Client struct {
-	Agents      jidokav1connect.AgentServiceClient
-	Automations jidokav1connect.AutomationServiceClient
-	Evals       jidokav1connect.EvalServiceClient
-	Forge       jidokav1connect.ForgeServiceClient
-	Identity    jidokav1connect.IdentityServiceClient
-	Insights    jidokav1connect.InsightsServiceClient
-	Jobs        jidokav1connect.JobServiceClient
-	Pipelines   jidokav1connect.PipelineServiceClient
-	Runners     jidokav1connect.RunnerServiceClient
-	Runs        jidokav1connect.RunServiceClient
-	Setup       jidokav1connect.SetupServiceClient
-	Team        jidokav1connect.TeamServiceClient
-	Tokens      jidokav1connect.TokenServiceClient
+	Agents      tsunev1connect.AgentServiceClient
+	Automations tsunev1connect.AutomationServiceClient
+	Evals       tsunev1connect.EvalServiceClient
+	Forge       tsunev1connect.ForgeServiceClient
+	Identity    tsunev1connect.IdentityServiceClient
+	Insights    tsunev1connect.InsightsServiceClient
+	Jobs        tsunev1connect.JobServiceClient
+	Pipelines   tsunev1connect.PipelineServiceClient
+	Runners     tsunev1connect.RunnerServiceClient
+	Runs        tsunev1connect.RunServiceClient
+	Setup       tsunev1connect.SetupServiceClient
+	Team        tsunev1connect.TeamServiceClient
+	Tokens      tsunev1connect.TokenServiceClient
 
 	// HTTP sends the caller's credentials with every request.
 	HTTP *http.Client
@@ -81,19 +81,19 @@ func (p *Plane) client(header, value string) *Client {
 	}
 	api, get := p.URL+"/api", connect.WithHTTPGet()
 	return &Client{
-		Agents:      jidokav1connect.NewAgentServiceClient(caller, api, get),
-		Automations: jidokav1connect.NewAutomationServiceClient(caller, api, get),
-		Evals:       jidokav1connect.NewEvalServiceClient(caller, api, get),
-		Forge:       jidokav1connect.NewForgeServiceClient(caller, api, get),
-		Identity:    jidokav1connect.NewIdentityServiceClient(caller, api, get),
-		Insights:    jidokav1connect.NewInsightsServiceClient(caller, api, get),
-		Jobs:        jidokav1connect.NewJobServiceClient(caller, api, get),
-		Pipelines:   jidokav1connect.NewPipelineServiceClient(caller, api, get),
-		Runners:     jidokav1connect.NewRunnerServiceClient(caller, api, get),
-		Runs:        jidokav1connect.NewRunServiceClient(caller, api, get),
-		Setup:       jidokav1connect.NewSetupServiceClient(caller, api, get),
-		Team:        jidokav1connect.NewTeamServiceClient(caller, api, get),
-		Tokens:      jidokav1connect.NewTokenServiceClient(caller, api, get),
+		Agents:      tsunev1connect.NewAgentServiceClient(caller, api, get),
+		Automations: tsunev1connect.NewAutomationServiceClient(caller, api, get),
+		Evals:       tsunev1connect.NewEvalServiceClient(caller, api, get),
+		Forge:       tsunev1connect.NewForgeServiceClient(caller, api, get),
+		Identity:    tsunev1connect.NewIdentityServiceClient(caller, api, get),
+		Insights:    tsunev1connect.NewInsightsServiceClient(caller, api, get),
+		Jobs:        tsunev1connect.NewJobServiceClient(caller, api, get),
+		Pipelines:   tsunev1connect.NewPipelineServiceClient(caller, api, get),
+		Runners:     tsunev1connect.NewRunnerServiceClient(caller, api, get),
+		Runs:        tsunev1connect.NewRunServiceClient(caller, api, get),
+		Setup:       tsunev1connect.NewSetupServiceClient(caller, api, get),
+		Team:        tsunev1connect.NewTeamServiceClient(caller, api, get),
+		Tokens:      tsunev1connect.NewTokenServiceClient(caller, api, get),
 		HTTP:        caller, url: p.URL,
 	}
 }

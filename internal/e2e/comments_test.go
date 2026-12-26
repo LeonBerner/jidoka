@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func TestAReviewerSendsAJobBackToWorkFromItsPullRequest(t *testing.T) {
@@ -45,12 +45,12 @@ func TestAReviewerSendsAJobBackToWorkFromItsPullRequest(t *testing.T) {
 		}
 	}
 
-	stop := map[string]any{"id": 3, "user": alice, "body": "/jidoka stop", "created_at": ago(2 * time.Minute)}
+	stop := map[string]any{"id": 3, "user": alice, "body": "/tsune stop", "created_at": ago(2 * time.Minute)}
 	s.github.SetIssueComments(number, stop)
 	answered("Stopped ")
 	s.waitForState(t, held.ID, jobs.Cancelled)
 
-	s.github.SetIssueComments(number, stop, map[string]any{"id": 4, "user": alice, "body": "/jidoka retry", "created_at": ago(time.Minute)})
+	s.github.SetIssueComments(number, stop, map[string]any{"id": 4, "user": alice, "body": "/tsune retry", "created_at": ago(time.Minute)})
 	answered("Running ")
 	s.waitForState(t, held.ID, jobs.PRReady)
 }

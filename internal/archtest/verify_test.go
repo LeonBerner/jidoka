@@ -21,24 +21,24 @@ func TestCheckFormalChecks(t *testing.T) {
 		"internal/a/outbox.go": []byte("package a\n\ntype Store struct{}\n\nfunc (s *Store) claim() {}\n\nconst hold, wait = 1, 2\n"),
 		"internal/a/notes.md":  []byte("# Notes\n"),
 		"internal/b/b.go":      []byte("package b\n"),
-		".jidoka/verify/good/SKILL.md": skill("good", "[internal/a/outbox.go, internal/a/outbox.go#Store.claim, internal/a/outbox.go#claim,"+
+		".tsune/verify/good/SKILL.md": skill("good", "[internal/a/outbox.go, internal/a/outbox.go#Store.claim, internal/a/outbox.go#claim,"+
 			" internal/a/outbox.go#Store, internal/a/outbox.go#wait, internal/b/, internal/a/notes.md]"),
-		".jidoka/verify/good/Model.tla":        []byte("---- MODULE Model ----\n====\n"),
-		".jidoka/verify/renamed/SKILL.md":      skill("other", "[internal/a/outbox.go]"),
-		".jidoka/verify/stale/SKILL.md":        skill("stale", "[internal/a/gone.go, internal/a/outbox.go#send, internal/a/outbox.go#Other.claim, internal/a/notes.md#Notes, internal/c]"),
-		".jidoka/verify/noskill/model.tla":     []byte("---- MODULE M ----\n====\n"),
-		".jidoka/verify/README.md":             []byte("Not a check.\n"),
-		".jidoka/merge-policy.md":              []byte("Not a check.\n"),
-		"internal/a/.jidoka/verify/x/SKILL.md": []byte("Not under the root.\n"),
+		".tsune/verify/good/Model.tla":        []byte("---- MODULE Model ----\n====\n"),
+		".tsune/verify/renamed/SKILL.md":      skill("other", "[internal/a/outbox.go]"),
+		".tsune/verify/stale/SKILL.md":        skill("stale", "[internal/a/gone.go, internal/a/outbox.go#send, internal/a/outbox.go#Other.claim, internal/a/notes.md#Notes, internal/c]"),
+		".tsune/verify/noskill/model.tla":     []byte("---- MODULE M ----\n====\n"),
+		".tsune/verify/README.md":             []byte("Not a check.\n"),
+		".tsune/merge-policy.md":              []byte("Not a check.\n"),
+		"internal/a/.tsune/verify/x/SKILL.md": []byte("Not under the root.\n"),
 	}
 	want := []string{
-		".jidoka/verify/noskill has no SKILL.md",
-		`.jidoka/verify/renamed/SKILL.md: front matter names the check "other"`,
-		".jidoka/verify/stale/SKILL.md covers internal/a/gone.go: git does not track it",
-		".jidoka/verify/stale/SKILL.md covers internal/a/outbox.go#send: internal/a/outbox.go declares no send",
-		".jidoka/verify/stale/SKILL.md covers internal/a/outbox.go#Other.claim: internal/a/outbox.go declares no Other.claim",
-		".jidoka/verify/stale/SKILL.md covers internal/a/notes.md#Notes: only a Go file has declarations",
-		".jidoka/verify/stale/SKILL.md covers internal/c: git does not track it",
+		".tsune/verify/noskill has no SKILL.md",
+		`.tsune/verify/renamed/SKILL.md: front matter names the check "other"`,
+		".tsune/verify/stale/SKILL.md covers internal/a/gone.go: git does not track it",
+		".tsune/verify/stale/SKILL.md covers internal/a/outbox.go#send: internal/a/outbox.go declares no send",
+		".tsune/verify/stale/SKILL.md covers internal/a/outbox.go#Other.claim: internal/a/outbox.go declares no Other.claim",
+		".tsune/verify/stale/SKILL.md covers internal/a/notes.md#Notes: only a Go file has declarations",
+		".tsune/verify/stale/SKILL.md covers internal/c: git does not track it",
 	}
 	problems := checkFormalChecks(files)
 	for _, w := range want {

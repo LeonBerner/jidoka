@@ -9,9 +9,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 type tokenAPI struct {
@@ -20,10 +20,10 @@ type tokenAPI struct {
 	auth     authenticator
 }
 
-func tokenMessage(token identity.TokenInfo, current, owner string) *jidokav1.Token {
-	message := &jidokav1.Token{
+func tokenMessage(token identity.TokenInfo, current, owner string) *tsunev1.Token {
+	message := &tsunev1.Token{
 		Name:       token.Name,
-		Role:       tokenRoles.value(token.Role, jidokav1.TokenRole_TOKEN_ROLE_UNSPECIFIED),
+		Role:       tokenRoles.value(token.Role, tsunev1.TokenRole_TOKEN_ROLE_UNSPECIFIED),
 		Prefix:     token.Prefix,
 		CreatedAt:  timestamp(token.CreatedAt),
 		LastUsedAt: timestampPointer(token.LastUsedAt),
@@ -33,12 +33,12 @@ func tokenMessage(token identity.TokenInfo, current, owner string) *jidokav1.Tok
 		Owner:      owner,
 	}
 	if identity.Allows(token.Role, identity.RoleOperator) {
-		message.Scope = tokenScopes.value(token.Scope, jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED)
+		message.Scope = tokenScopes.value(token.Scope, tsunev1.TokenScope_TOKEN_SCOPE_UNSPECIFIED)
 	}
 	return message
 }
 
-func (a tokenAPI) tokenMessages(ctx context.Context, name string) (all []*jidokav1.Token, named *jidokav1.Token, err error) {
+func (a tokenAPI) tokenMessages(ctx context.Context, name string) (all []*tsunev1.Token, named *tsunev1.Token, err error) {
 	tokens, err := a.identity.ListTokens(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -65,15 +65,15 @@ func (a tokenAPI) tokenMessages(ctx context.Context, name string) (all []*jidoka
 	return all, named, nil
 }
 
-func (a tokenAPI) ListTokens(ctx context.Context, _ *connect.Request[jidokav1.ListTokensRequest]) (*connect.Response[jidokav1.ListTokensResponse], error) {
+func (a tokenAPI) ListTokens(ctx context.Context, _ *connect.Request[tsunev1.ListTokensRequest]) (*connect.Response[tsunev1.ListTokensResponse], error) {
 	tokens, _, err := a.tokenMessages(ctx, "")
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	return connect.NewResponse(&jidokav1.ListTokensResponse{Tokens: tokens}), nil
+	return connect.NewResponse(&tsunev1.ListTokensResponse{Tokens: tokens}), nil
 }
 
-func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jidokav1.CreateTokenRequest]) (*connect.Response[jidokav1.CreateTokenResponse], error) {
+func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[tsunev1.CreateTokenRequest]) (*connect.Response[tsunev1.CreateTokenResponse], error) {
 	msg := request.Msg
 	invalid := func(message string) error { return connect.NewError(connect.CodeInvalidArgument, errors.New(message)) }
 	name := strings.TrimSpace(msg.Name)
@@ -85,16 +85,16 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 	}
 	role := ""
 	switch msg.Role {
-	case jidokav1.TokenRole_TOKEN_ROLE_OPERATOR:
+	case tsunev1.TokenRole_TOKEN_ROLE_OPERATOR:
 		role = identity.RoleOperator
-	case jidokav1.TokenRole_TOKEN_ROLE_RUNNER:
+	case tsunev1.TokenRole_TOKEN_ROLE_RUNNER:
 		role = identity.RoleRunner
 	default:
 		return nil, invalid("token role must be operator or runner")
 	}
 	scope, ok := tokenScopes.name(msg.Scope)
 	switch {
-	case role == identity.RoleRunner && msg.Scope != jidokav1.TokenScope_TOKEN_SCOPE_UNSPECIFIED:
+	case role == identity.RoleRunner && msg.Scope != tsunev1.TokenScope_TOKEN_SCOPE_UNSPECIFIED:
 		return nil, invalid("runner tokens cannot have a scope")
 	case role == identity.RoleOperator && !ok:
 		return nil, invalid("token scope must be read, run or full")
@@ -112,11 +112,11 @@ func (a tokenAPI) CreateToken(ctx context.Context, request *connect.Request[jido
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	reply := connect.NewResponse(&jidokav1.CreateTokenResponse{Secret: secret, Token: created, Tokens: tokens})
+	reply := connect.NewResponse(&tsunev1.CreateTokenResponse{Secret: secret, Token: created, Tokens: tokens})
 	return reply, nil
 }
 
-func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[jidokav1.RegenerateTokenRequest]) (*connect.Response[jidokav1.RegenerateTokenResponse], error) {
+func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[tsunev1.RegenerateTokenRequest]) (*connect.Response[tsunev1.RegenerateTokenResponse], error) {
 	name := request.Msg.Name
 	caller, _ := principalFromContext(ctx)
 	secret, newTokenID, err := a.identity.RegenerateTokenWithID(ctx, name, caller.Maker())
@@ -143,14 +143,14 @@ func (a tokenAPI) RegenerateToken(ctx context.Context, request *connect.Request[
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	reply := connect.NewResponse(&jidokav1.RegenerateTokenResponse{Secret: secret, Token: regenerated, Tokens: tokens})
+	reply := connect.NewResponse(&tsunev1.RegenerateTokenResponse{Secret: secret, Token: regenerated, Tokens: tokens})
 	if cookie != "" {
 		reply.Header().Add("Set-Cookie", cookie)
 	}
 	return reply, nil
 }
 
-func (a tokenAPI) RevokeToken(ctx context.Context, request *connect.Request[jidokav1.RevokeTokenRequest]) (*connect.Response[jidokav1.RevokeTokenResponse], error) {
+func (a tokenAPI) RevokeToken(ctx context.Context, request *connect.Request[tsunev1.RevokeTokenRequest]) (*connect.Response[tsunev1.RevokeTokenResponse], error) {
 	name := request.Msg.Name
 	err := a.identity.RevokeToken(ctx, name)
 	if errors.Is(err, identity.ErrNotFound) {
@@ -165,7 +165,7 @@ func (a tokenAPI) RevokeToken(ctx context.Context, request *connect.Request[jido
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	reply := connect.NewResponse(&jidokav1.RevokeTokenResponse{Tokens: tokens})
+	reply := connect.NewResponse(&tsunev1.RevokeTokenResponse{Tokens: tokens})
 	if caller.Kind == "token" && caller.Name == name {
 		reply.Header().Add("Set-Cookie", a.auth.cookie(sessionCookie, apicall.HTTPRequest(ctx, request), "", -time.Second).String())
 	}

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { job } from "@/testing/fixtures";
 import { create } from "@bufbuild/protobuf";
-import { BudgetSchema, OverBudgetSchema } from "@/gen/jidoka/v1/jobs_pb";
+import { BudgetSchema, OverBudgetSchema } from "@/gen/tsune/v1/jobs_pb";
 import { budgetAmount, dailyLine, isDaily, overBudgetLine, raisedBudget, toBudget } from "./budget";
 
 const fields = { scope: "job", unit: "tokens", limit: 2_000_000, spent: 2_100_000, step: "implement" };

@@ -2,7 +2,7 @@
 
 package postgresdb
 
-import "github.com/LeonBerner/jidoka/internal/fleet/internal/sqlitedb"
+import "github.com/LeonBerner/tsune/internal/fleet/internal/sqlitedb"
 
 // Queries here and in sqlitedb are one interface to a caller.
 var _ sqlitedb.Querier = (*Queries)(nil)

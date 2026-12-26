@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/fakegh"
 )
 
 func labelledIssue(number int, updated time.Time) map[string]any {
-	return map[string]any{"number": number, "state": "open", "title": "Issue " + strconv.Itoa(number), "labels": []map[string]any{{"name": "jidoka"}}, "updated_at": updated}
+	return map[string]any{"number": number, "state": "open", "title": "Issue " + strconv.Itoa(number), "labels": []map[string]any{{"name": "tsune"}}, "updated_at": updated}
 }
 
 // listFrom sets the pages that GitHub answers with for the labelled issues
@@ -31,7 +31,7 @@ func listFrom(github *fakegh.GitHub, issues []map[string]any, since time.Time) {
 }
 
 func TestGitHubListsTheOldestEightPagesOfIssuesAndSaysThereAreMore(t *testing.T) {
-	github := fakegh.Install(t, "jidoka-bot")
+	github := fakegh.Install(t, "tsune-bot")
 	limit := maxIssuePages * pageSize
 	for _, count := range []int{limit - 1, limit + 1} {
 		var all []map[string]any
@@ -39,7 +39,7 @@ func TestGitHubListsTheOldestEightPagesOfIssuesAndSaysThereAreMore(t *testing.T)
 			all = append(all, labelledIssue(number, since.Add(time.Duration(number)*time.Second)))
 		}
 		listFrom(github, all, since)
-		listed, more, err := issues{client: New(nil).client}.Labelled(t.Context(), repo, "jidoka", since)
+		listed, more, err := issues{client: New(nil).client}.Labelled(t.Context(), repo, "tsune", since)
 		if err != nil {
 			t.Fatal(err)
 		}

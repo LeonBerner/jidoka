@@ -1,7 +1,7 @@
 # Runner protocol
 
 A runner talks to the control plane through one Connect service,
-`jidoka.runner.v1.RunnerProtocol`. The runner always dials out, so it needs no inbound route. This
+`tsune.runner.v1.RunnerProtocol`. The runner always dials out, so it needs no inbound route. This
 page is the specification. The Go types are in [`api/runner/v1`](../api/runner/v1), and
 `api/runner/v1/testdata/*.json` pins the JSON of every message.
 
@@ -24,9 +24,9 @@ The control plane and its runners ship together. The protocol has no version neg
 
 | Procedure | Kind | Request | Response |
 | --- | --- | --- | --- |
-| `/api/jidoka.runner.v1.RunnerProtocol/Connect` | Bidirectional stream | `RunnerMessage` stream | `ControlMessage` stream |
-| `/api/jidoka.runner.v1.RunnerProtocol/Exchange` | Unary | `ExchangeRequest` | `ExchangeResponse` |
-| `/api/jidoka.runner.v1.RunnerProtocol/RefreshToken` | Unary | `RefreshTokenRequest` | `RefreshedToken` |
+| `/api/tsune.runner.v1.RunnerProtocol/Connect` | Bidirectional stream | `RunnerMessage` stream | `ControlMessage` stream |
+| `/api/tsune.runner.v1.RunnerProtocol/Exchange` | Unary | `ExchangeRequest` | `ExchangeResponse` |
+| `/api/tsune.runner.v1.RunnerProtocol/RefreshToken` | Unary | `RefreshTokenRequest` | `RefreshedToken` |
 
 `Connect` is the normal path. `Exchange` is the fallback for a network that cannot hold a stream.
 `RefreshToken` gives a running step a new forge token.
@@ -37,7 +37,7 @@ The control plane and its runners ship together. The protocol has no version neg
   codec. A unary call uses `Content-Type: application/json`, and the stream uses
   `application/connect+json`. Messages are the JSON objects on this page, not protobuf JSON.
 - `Connect` needs HTTP/2. Over `http://`, the runner uses HTTP/2 with prior knowledge (h2c), which
-  `jidoka start` accepts. Over `https://`, the runner and the server agree on HTTP/2 with TLS ALPN.
+  `tsune start` accepts. Over `https://`, the runner and the server agree on HTTP/2 with TLS ALPN.
   A server or a proxy that speaks only HTTP/1.1 refuses the stream.
 - `Exchange` and `RefreshToken` work over HTTP/1.1 and HTTP/2.
 - Errors are Connect errors. A runner reads the code, not the HTTP status.
@@ -75,7 +75,7 @@ token, the stream ends with `unauthenticated` or `permission_denied`.
 | `labels` | string array | Host labels that pipelines and jobs select with `runs_on` |
 | `isolation` | string | How strongly the runner keeps a run from its host: `none`, `process`, `container`, `gvisor` or `microvm`, weakest first. The runner gets only runs whose pipeline's `isolation` is no stronger. A hello without it, or with a level the control plane does not know, counts as `none` |
 | `probed` | bool | The runner looked for its harnesses. When false, it takes a run for any agent |
-| `kind` | string | `local`, `docker`, `docker (runsc)` or `kubernetes` for Jidoka's own runners, or a name that another runner gives itself. The fleet page shows it |
+| `kind` | string | `local`, `docker`, `docker (runsc)` or `kubernetes` for Tsune's own runners, or a name that another runner gives itself. The fleet page shows it |
 | `slots` | int | How many runs the runner executes at once |
 | `warm_workspaces` | bool | The runner keeps [warm workspaces](#warm-workspaces) |
 
@@ -120,7 +120,7 @@ field.
 
 #### Route
 
-`route` is what the run's agent left in `$JIDOKA_DIR/route.json`. The runner reads it once the
+`route` is what the run's agent left in `$TSUNE_DIR/route.json`. The runner reads it once the
 run's steps end, whatever way the run ended. It holds the playbook and each principle by name
 and title, the reason and the checks. When the file is not valid, `invalid` alone says why. A run
 that left no file sends no `route`.
@@ -141,7 +141,7 @@ for a run that it sent to fix a check.
 
 #### Reviews
 
-`reviews` are the reviews that the run's steps left in `$JIDOKA_DIR/review.json`, oldest first,
+`reviews` are the reviews that the run's steps left in `$TSUNE_DIR/review.json`, oldest first,
 whatever way the run ended. Each has the step, the commit it judged, the verdict, the summary and
 the findings. The runner looks after each step. When `first-review.json` or `review.json` later
 holds the same review with other `addressed` or `reason` marks, the runner reports those marks. It
@@ -154,18 +154,18 @@ No merge depends on them.
 
 #### Held-out tests
 
-`holdout` is what `jidoka holdout` left in `$JIDOKA_DIR/holdout.json`. The runner reads it once the
+`holdout` is what `tsune holdout` left in `$TSUNE_DIR/holdout.json`. The runner reads it once the
 run's steps end, whatever way the run ended. It holds the pull request that the held-out files came
 from, the files, the command, its exit code, and whether it passed. It also holds the end of the
 command's output, at most 16 KiB.
 
 A run that left no valid file sends no `holdout`. The control plane refuses a completion whose
-holdout is not one that `jidoka holdout` could write. It keeps the holdout only from an eval job's
+holdout is not one that `tsune holdout` could write. It keeps the holdout only from an eval job's
 merge gate run.
 
 #### Held push
 
-`push_held` is what `jidoka push` left in `$JIDOKA_DIR/push-held.json` when the push guard held
+`push_held` is what `tsune push` left in `$TSUNE_DIR/push-held.json` when the push guard held
 the failed step's push. It holds 1 to 20 `findings`, each of at most 400 bytes. A step that did
 not fail, or left no valid file, sends no `push_held`. The control plane refuses a completion
 whose `push_held` breaks these limits, and never retries a failed run that has one.
@@ -176,8 +176,8 @@ whose `push_held` breaks these limits, and never retries a failed run that has o
 holds the `harness` that hit the limit, the `kind` of limit and when it `resets_at`. It also holds
 the `source` of that time: `event`, `message`, `probe` or `step`.
 
-The runner reads it from the `usage_limit` in the step's `usage.json`, which `jidoka agent`
-writes. Without that, it reads the RFC 3339 time in `$JIDOKA_DIR/retry-at`. A step that exited
+The runner reads it from the `usage_limit` in the step's `usage.json`, which `tsune agent`
+writes. Without that, it reads the RFC 3339 time in `$TSUNE_DIR/retry-at`. A step that exited
 otherwise, or left no time or a time in the past, sends no `usage_limit`.
 
 The `harness` and `kind`, when set, are words of at most 64 bytes. The control plane refuses a
@@ -189,7 +189,7 @@ failed step.
 `triggers` has one entry for each trigger step that the run carried out, with the step's name in
 `step`. A trigger step with `pipeline` reports that pipeline and its `vars`.
 
-A trigger step with `from` reads that file in `$JIDOKA_DIR` and reports its entries in `jobs`.
+A trigger step with `from` reads that file in `$TSUNE_DIR` and reports its entries in `jobs`.
 Each entry has a `repo` and a `prompt`, and optionally a `title`, a `pipeline` and `vars`. Its
 `on_pr` and `on_merge` hold entries of the same shape, which start when that job's pull request
 opens or merges.
@@ -245,29 +245,29 @@ field has none.
 
 | Field | Variable | Meaning |
 | --- | --- | --- |
-| `start_sha` | `JIDOKA_START_SHA` | Set only on the runs of a [forked job](run-api.md#fork-a-job): the full commit SHA that its new branch starts from. The runner refuses a value that is not a full SHA |
-| `head_sha` | `JIDOKA_HEAD_SHA` | Set only on a [merge gate run](adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md): the full commit SHA of the pull request head that the run judges. The runner refuses a value that is not a full SHA, and saves no checkpoint for the run |
-| `pull_request` | `JIDOKA_PR` | The number of the pull request that the job recorded. Absent while the job has none. `jidoka pr open` and `jidoka merge` read that pull request, and use it only while its head is the branch of the job |
-| `replay_pr` | `JIDOKA_REPLAY_PR` | Set only on an eval job's merge gate run: the number of the pull request that merged the work of the job that the eval job replays |
-| `failed_check` | `JIDOKA_FAILED_CHECK` | Set only on a run that PR Steward sent to fix a failed check. It names the check, as [Fixing a failed check](#fixing-a-failed-check) says |
-| `push_guard` | `JIDOKA_PUSH_GUARD` | The pipeline's push guard, with its defaults filled in, as JSON. It goes to every step, over any value of the runner's own. The runner also gives the names of the secrets that it passes to steps in `JIDOKA_SECRET_NAMES` |
-| `push_allowed_by` | `JIDOKA_PUSH_ALLOWED_BY` | Who allowed the push that was held. It goes only to the step in `resume_from_step` |
-| `issue` | `JIDOKA_ISSUE` | The issue that the job works on, as its pull request links it: `#12`, `owner/repo#12` or a tracker's identifier such as `ENG-123`. Absent when the job works on none |
-| `part_of` | `JIDOKA_PART_OF` | In the same forms, the issue that the job's work is a part of, and that its pull request must not close. See [Part of an issue](#part-of-an-issue) |
-| `job_url` | `JIDOKA_JOB_URL` | A link to the job in the web app. Absent for an eval job, and without a public URL |
-| `parent_job_url` | `JIDOKA_PARENT_JOB_URL` | A link to a linked job's parent in the web app. Absent without a parent or a public URL |
-| `started_by` | `JIDOKA_STARTED_BY`, `JIDOKA_STARTED_BY_EMAIL`, `JIDOKA_STARTED_FROM` | The person who started the job: their `login` on the repository's forge, the forge's no-reply `email` for the account, and `from`, how they started it. Absent when no person did, when they have no linked account there, and for an eval job |
+| `start_sha` | `TSUNE_START_SHA` | Set only on the runs of a [forked job](run-api.md#fork-a-job): the full commit SHA that its new branch starts from. The runner refuses a value that is not a full SHA |
+| `head_sha` | `TSUNE_HEAD_SHA` | Set only on a [merge gate run](adr/0019-the-merge-gate-runs-as-a-run-of-its-own.md): the full commit SHA of the pull request head that the run judges. The runner refuses a value that is not a full SHA, and saves no checkpoint for the run |
+| `pull_request` | `TSUNE_PR` | The number of the pull request that the job recorded. Absent while the job has none. `tsune pr open` and `tsune merge` read that pull request, and use it only while its head is the branch of the job |
+| `replay_pr` | `TSUNE_REPLAY_PR` | Set only on an eval job's merge gate run: the number of the pull request that merged the work of the job that the eval job replays |
+| `failed_check` | `TSUNE_FAILED_CHECK` | Set only on a run that PR Steward sent to fix a failed check. It names the check, as [Fixing a failed check](#fixing-a-failed-check) says |
+| `push_guard` | `TSUNE_PUSH_GUARD` | The pipeline's push guard, with its defaults filled in, as JSON. It goes to every step, over any value of the runner's own. The runner also gives the names of the secrets that it passes to steps in `TSUNE_SECRET_NAMES` |
+| `push_allowed_by` | `TSUNE_PUSH_ALLOWED_BY` | Who allowed the push that was held. It goes only to the step in `resume_from_step` |
+| `issue` | `TSUNE_ISSUE` | The issue that the job works on, as its pull request links it: `#12`, `owner/repo#12` or a tracker's identifier such as `ENG-123`. Absent when the job works on none |
+| `part_of` | `TSUNE_PART_OF` | In the same forms, the issue that the job's work is a part of, and that its pull request must not close. See [Part of an issue](#part-of-an-issue) |
+| `job_url` | `TSUNE_JOB_URL` | A link to the job in the web app. Absent for an eval job, and without a public URL |
+| `parent_job_url` | `TSUNE_PARENT_JOB_URL` | A link to a linked job's parent in the web app. Absent without a parent or a public URL |
+| `started_by` | `TSUNE_STARTED_BY`, `TSUNE_STARTED_BY_EMAIL`, `TSUNE_STARTED_FROM` | The person who started the job: their `login` on the repository's forge, the forge's no-reply `email` for the account, and `from`, how they started it. Absent when no person did, when they have no linked account there, and for an eval job |
 | `warm` | | Asks the runner to start the run from a [warm workspace](#warm-workspaces) |
-| `prices` | `JIDOKA_PRICES` | The factory's [price table](budgets.md#prices), as JSON: each model's `input`, `cached_input` and `output` price, in US dollars per million tokens. `jidoka agent` uses it to price an agent whose harness reports no cost |
-| `budget` | `JIDOKA_BUDGET` | What is left of the job's [budget](budgets.md), in `tokens`, `usd` or both. Absent when nothing caps the job. See [Budgets in a run](#budgets-in-a-run) |
+| `prices` | `TSUNE_PRICES` | The factory's [price table](budgets.md#prices), as JSON: each model's `input`, `cached_input` and `output` price, in US dollars per million tokens. `tsune agent` uses it to price an agent whose harness reports no cost |
+| `budget` | `TSUNE_BUDGET` | What is left of the job's [budget](budgets.md), in `tokens`, `usd` or both. Absent when nothing caps the job. See [Budgets in a run](#budgets-in-a-run) |
 | `steps` | | The steps, as [Steps](#steps) says |
 | `read` | | The other repositories that the run can read, as [Repositories to read](#repositories-to-read) says |
-| `unreadable` | `JIDOKA_UNREADABLE_REPOS` | The projects left out of `read`, because whoever the job acts for cannot read them, or the control plane got no token for them |
-| `siblings` | `JIDOKA_SIBLINGS` | The work's other linked jobs, as [Siblings](#siblings) says |
+| `unreadable` | `TSUNE_UNREADABLE_REPOS` | The projects left out of `read`, because whoever the job acts for cannot read them, or the control plane got no token for them |
+| `siblings` | `TSUNE_SIBLINGS` | The work's other linked jobs, as [Siblings](#siblings) says |
 
 #### Fixing a failed check
 
-After each step of a run with `failed_check`, the runner reads `$JIDOKA_DIR/check-cause.json`. A
+After each step of a run with `failed_check`, the runner reads `$TSUNE_DIR/check-cause.json`. A
 valid cause other than `regression` ends the run there. The later steps are `skipped`, the report
 is `no_change`, and the cause is in `check_cause`. The runner names a file that is not valid once
 in the run's log, and the run goes on.
@@ -281,7 +281,7 @@ job's repository is public and the planning job's repository is not.
 #### Budgets in a run
 
 A step's `budget` caps that step in this run. The runner gives each step the smaller of the two
-caps, less what the run spent before the step, as JSON in `JIDOKA_BUDGET`. It adds up each step's
+caps, less what the run spent before the step, as JSON in `TSUNE_BUDGET`. It adds up each step's
 usage when the step ends. It fails the run at the first step past either cap, with `over_budget`
 in its completion.
 
@@ -311,7 +311,7 @@ The runner runs nothing for a trigger step. It reports what the step asks for in
 | --- | --- | --- |
 | `repository` | string | Its name, as in `repository` |
 | `commit` | string | The full SHA of the commit to read. The home repository always has one. A project has none, and a step clones the tip of its default branch |
-| `home` | bool | It is the project's home repository. Steps get it as `JIDOKA_HOME_REPO`, `JIDOKA_HOME_REPO_DIR` and `JIDOKA_HOME_REPO_SHA`. The runner lists every other entry in `JIDOKA_READ_REPOS`, with a space between the names |
+| `home` | bool | It is the project's home repository. Steps get it as `TSUNE_HOME_REPO`, `TSUNE_HOME_REPO_DIR` and `TSUNE_HOME_REPO_SHA`. The runner lists every other entry in `TSUNE_READ_REPOS`, with a space between the names |
 | `forge_kind`, `forge_api_url` | string | Its forge, which can be another forge than the job's |
 | `token` | string | A token to read it with. Without one, the runner uses its own `GH_TOKEN`. The projects of one owner come with the same token |
 
@@ -330,12 +330,12 @@ repository. It lists only jobs in repositories that the run can read: its own, o
 | `title` | string | Its title |
 | `state` | string | Its state, such as `running`, `waiting` or `done` |
 | `pull_request`, `pull_request_state` | number, string | Its pull request, and whether it is `open`, `merged` or `closed`. Absent before it has one |
-| `branch` | string | `jidoka/` and its ID while its pull request is open, absent otherwise |
+| `branch` | string | `tsune/` and its ID while its pull request is open, absent otherwise |
 
 The runner refuses a run with a sibling whose `job_id` has another form, whose `branch` is not
 its own, or whose `repository` is no repository. It gives `siblings` to every step as JSON in
-`JIDOKA_SIBLINGS`, which is empty for a run with none. It protects each clone of a sibling's
-branch at `$JIDOKA_DIR/branches/<repository>/<branch>`, as it does the clones of `read`.
+`TSUNE_SIBLINGS`, which is empty for a run with none. It protects each clone of a sibling's
+branch at `$TSUNE_DIR/branches/<repository>/<branch>`, as it does the clones of `read`.
 
 ### Ack
 
@@ -381,7 +381,7 @@ once, before its first `ready`: the `events` that it did not send, then a `compl
 
 When nobody cancelled the run, the control plane treats that as a lost
 runner too, so the job does not wait for the lease. Before the report, the runner stops whatever
-the run left running. The job's next run can start as soon as the control plane has the report. Jidoka's local runner does this. The lease is the fallback for a runner that cannot
+the run left running. The job's next run can start as soon as the control plane has the report. Tsune's local runner does this. The lease is the fallback for a runner that cannot
 report, or does not come back.
 
 The control plane sends `cancel` when someone cancels the run, or when the run is not active or
@@ -478,7 +478,7 @@ its next `heartbeat`.
 
 ## Warm workspaces
 
-A project can declare a setup, such as `npm ci && go mod download`, in `.jidoka/setup.yaml`. A
+A project can declare a setup, such as `npm ci && go mod download`, in `.tsune/setup.yaml`. A
 runner whose hello says `warm_workspaces` runs the setup once and keeps what it leaves. That is
 the project's warm workspace. Later runs of the project then start with the clone and what the
 setup installed in place. The control plane sets a run's `warm` only for such a runner.
@@ -542,7 +542,7 @@ the spec's 30 seconds the suite takes minutes, and with 300 ms it takes about te
 | Option | What it does |
 | --- | --- |
 | `conformance.Options.HeartbeatInterval` | How often your runner renews a lease. Zero means the spec's 30 seconds |
-| `conformance.Options.TriggerSteps` | Says that your runner runs trigger steps and gives each step `JIDOKA_DIR`. The cases of trigger steps run only when it is set |
+| `conformance.Options.TriggerSteps` | Says that your runner runs trigger steps and gives each step `TSUNE_DIR`. The cases of trigger steps run only when it is set |
 | `conformance.Options.SecretVariable` | A variable that your runner passes to every step. The suite checks that a setup does not get it |
 
 The runs that the suite sends have shell steps such as `true`, `exit 3` and `sleep 120`. The cases
@@ -571,5 +571,5 @@ The same first run over the fallback, with `curl`:
 ```sh
 curl -X POST -H "Authorization: Bearer $RUNNER_TOKEN" -H "Content-Type: application/json" \
 	-d '{"hello":{"harnesses":["steps"]},"messages":[{"ready":{}}],"wait_millis":25000}' \
-	http://127.0.0.1:7331/api/jidoka.runner.v1.RunnerProtocol/Exchange
+	http://127.0.0.1:7331/api/tsune.runner.v1.RunnerProtocol/Exchange
 ```

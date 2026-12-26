@@ -7,13 +7,13 @@ import (
 	"slices"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // A refusedTrigger starts none of the run's linked jobs: half a change across
@@ -144,7 +144,7 @@ func (e *Engine) resolveOnMerge(ctx context.Context, fac *factory.Factory, paren
 			}
 			targetPipeline, ok := fac.Pipeline(spec.Pipeline)
 			if !ok {
-				fmt.Fprintf(e.Log, "jidoka: ignoring on_merge[%d] for job %s: target pipeline %q not found\n", idx, parent.ID, spec.Pipeline)
+				fmt.Fprintf(e.Log, "tsune: ignoring on_merge[%d] for job %s: target pipeline %q not found\n", idx, parent.ID, spec.Pipeline)
 				continue
 			}
 			childVars := buildChildVars(parent.Vars, targetPipeline, spec.Vars)
@@ -184,23 +184,23 @@ func (e *Engine) laterTriggers(ctx context.Context, fac *factory.Factory, job re
 	for index, entry := range entries {
 		home := entry.Home
 		if home == "" {
-			fmt.Fprintf(e.Log, "jidoka: job %s: %s %d: no plan's repository to check %s against\n", job.ID, event, index+1, entry.Repo)
+			fmt.Fprintf(e.Log, "tsune: job %s: %s %d: no plan's repository to check %s against\n", job.ID, event, index+1, entry.Repo)
 			continue
 		}
 		if _, read := projects[home]; !read {
 			listed, err := e.homeProjectsOf(ctx, home)
 			if err != nil {
-				fmt.Fprintf(e.Log, "jidoka: job %s starts no %s jobs: read the projects of %s: %v\n", job.ID, event, home, err)
+				fmt.Fprintf(e.Log, "tsune: job %s starts no %s jobs: read the projects of %s: %v\n", job.ID, event, home, err)
 				return nil
 			}
 			projects[home] = listed
 		}
 		if _, ok := linkedRepo(home, projects[home], entry.Repo); !ok {
-			fmt.Fprintf(e.Log, "jidoka: job %s: %s %d: %s is no longer %s nor a project whose home repository it is\n", job.ID, event, index+1, entry.Repo, home)
+			fmt.Fprintf(e.Log, "tsune: job %s: %s %d: %s is no longer %s nor a project whose home repository it is\n", job.ID, event, index+1, entry.Repo, home)
 			continue
 		}
 		if _, ok := fac.Pipeline(entry.Pipeline); !ok {
-			fmt.Fprintf(e.Log, "jidoka: job %s: %s %d: pipeline %q no longer exists\n", job.ID, event, index+1, entry.Pipeline)
+			fmt.Fprintf(e.Log, "tsune: job %s: %s %d: pipeline %q no longer exists\n", job.ID, event, index+1, entry.Pipeline)
 			continue
 		}
 		trigger := entry

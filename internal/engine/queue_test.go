@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func waitsForAGPU(timeout time.Duration) factory.Pipeline {
@@ -66,7 +66,7 @@ func TestAJobFailsWhenNoRunnerTakesItsRunInTime(t *testing.T) {
 		{"no runner has its label", waitsForAGPU(30 * time.Minute), &runnerv1.Hello{Harnesses: steps.Harnesses, Labels: []string{"arm64"}, Kind: "local", Slots: 1}, false, "no online runner has label gpu"},
 		{"no runner has its harness", func() factory.Pipeline {
 			pipeline := withQueueTimeout(testPipeline(), 30*time.Minute)
-			pipeline.Steps[1].Run = "jidoka agent implement"
+			pipeline.Steps[1].Run = "tsune agent implement"
 			return pipeline
 		}(), &runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness, "claude"}, Probed: true, Kind: "local", Slots: 1}, false, "no online runner has harness codex"},
 		{"no runner gives its isolation", func() factory.Pipeline {

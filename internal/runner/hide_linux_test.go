@@ -10,7 +10,7 @@ import (
 )
 
 func TestHiddenFromStepsHelper(t *testing.T) {
-	if os.Getenv("JIDOKA_TEST_HIDE") != "1" {
+	if os.Getenv("TSUNE_TEST_HIDE") != "1" {
 		return
 	}
 	if err := HideFromSteps(); err != nil {
@@ -33,7 +33,7 @@ func TestTheRunnerHidesFromSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	command := exec.Command(binary, "-test.run=^TestHiddenFromStepsHelper$", "-test.v")
-	command.Env = append(os.Environ(), "JIDOKA_TEST_HIDE=1")
+	command.Env = append(os.Environ(), "TSUNE_TEST_HIDE=1")
 	output, err := command.CombinedOutput()
 	if err != nil || !strings.Contains(string(output), "--- PASS: TestHiddenFromStepsHelper") {
 		t.Fatalf("err = %v, output:\n%s", err, output)

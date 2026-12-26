@@ -10,7 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 )
 
 type heard struct {
@@ -31,7 +31,7 @@ type watchClient struct {
 	heard  chan heard
 }
 
-func (c *watchClient) Send(message *jidokav1.WatchJobsResponse) error {
+func (c *watchClient) Send(message *tsunev1.WatchJobsResponse) error {
 	c.heard <- heard{at: time.Since(c.opened), jobID: message.JobId, heartbeat: message.Heartbeat}
 	return nil
 }
@@ -43,13 +43,13 @@ func TestAQuietWatchSendsAHeartbeatEvery30SecondsUntilItsClientLeaves(t *testing
 		defer unwatch()
 		ctx, leave := context.WithCancel(t.Context())
 		client := &watchClient{opened: time.Now(), heard: make(chan heard, 64)}
-		out := newWatchStream(ctx, changes, client, func() *jidokav1.WatchJobsResponse {
-			return &jidokav1.WatchJobsResponse{Heartbeat: true}
+		out := newWatchStream(ctx, changes, client, func() *tsunev1.WatchJobsResponse {
+			return &tsunev1.WatchJobsResponse{Heartbeat: true}
 		})
 		ended := make(chan error, 1)
 		go func() {
 			ended <- out.follow(w, func(batch []change) error {
-				return out.send(&jidokav1.WatchJobsResponse{JobId: batch[0].job})
+				return out.send(&tsunev1.WatchJobsResponse{JobId: batch[0].job})
 			})
 		}()
 
@@ -97,8 +97,8 @@ func TestAQuietWatchEndsOnceItsCallerMayNoLongerWatch(t *testing.T) {
 			return nil
 		})
 		client := &watchClient{opened: time.Now(), heard: make(chan heard, 64)}
-		out := newWatchStream(ctx, changes, client, func() *jidokav1.WatchJobsResponse {
-			return &jidokav1.WatchJobsResponse{Heartbeat: true}
+		out := newWatchStream(ctx, changes, client, func() *tsunev1.WatchJobsResponse {
+			return &tsunev1.WatchJobsResponse{Heartbeat: true}
 		})
 		ended := make(chan error, 1)
 		go func() {

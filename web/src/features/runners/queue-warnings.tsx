@@ -1,6 +1,6 @@
 import { Fragment } from "react";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
-import type { RunQueue, Runner } from "@/gen/jidoka/v1/runners_pb";
+import type { Job } from "@/gen/tsune/v1/jobs_pb";
+import type { RunQueue, Runner } from "@/gen/tsune/v1/runners_pb";
 import { Banner } from "@/components/ui/banner";
 import { Code } from "@/components/ui/code";
 import { cn, focusRing } from "@/components/class-names";

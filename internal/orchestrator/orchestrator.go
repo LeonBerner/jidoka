@@ -4,8 +4,8 @@ package orchestrator
 import (
 	"context"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 // Orchestrator is the only way that modules outside the adapter start, signal
@@ -63,9 +63,9 @@ type Reply struct {
 	Comments []jobs.Comment
 }
 
-// Merged tells a job that a person merged its pull request from Jidoka. Signal
+// Merged tells a job that a person merged its pull request from Tsune. Signal
 // checks neither Merged nor MergeSent: the caller does that before it merges.
-// MergeSent goes before a person's merge from Jidoka goes to the forge, so the
+// MergeSent goes before a person's merge from Tsune goes to the forge, so the
 // merge counts as theirs even when the forge loses its answer.
 type MergeSent struct {
 	By     string

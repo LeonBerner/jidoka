@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/sandbox"
+	"github.com/LeonBerner/tsune/internal/sandbox"
 )
 
 var sandboxDenial = regexp.MustCompile(`No such file or directory|Directory nonexistent|Read-only file system`)

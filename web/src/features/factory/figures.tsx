@@ -1,7 +1,7 @@
 import { useQuery } from "@connectrpc/connect-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell } from "@/components/ui/table";
-import { InsightsService } from "@/gen/jidoka/v1/insights_pb";
+import { InsightsService } from "@/gen/tsune/v1/insights_pb";
 import { cn } from "@/components/class-names";
 import { statsView } from "@/shared/stats";
 import { factoryDays } from "./factory";

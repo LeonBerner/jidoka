@@ -2,7 +2,7 @@ import { Code } from "@/components/ui/code";
 import { Description, DescriptionList } from "@/components/ui/description-list";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { TextLink } from "@/components/ui/text-link";
-import type { GitHubIssuesSettings } from "@/gen/jidoka/v1/setup_pb";
+import type { GitHubIssuesSettings } from "@/gen/tsune/v1/setup_pb";
 import { pollLabel } from "../time-labels";
 import { CodeList, OnOff } from "../facts";
 import { fixes } from "../integrations";
@@ -28,7 +28,7 @@ export function Issues({ issues }: { issues: GitHubIssuesSettings | undefined })
       </>
       : <PanelSection>
         <p className="max-w-(--size-prose) text-sm text-pretty text-text-secondary">
-          Add a <Code>github_issues</Code> section to config.yaml, then run <Code>jidoka reload</Code>, to start jobs from labelled GitHub issues
+          Add a <Code>github_issues</Code> section to config.yaml, then run <Code>tsune reload</Code>, to start jobs from labelled GitHub issues
         </p>
         <TextLink href={issues?.docs || fixes.githubIssues} external className="self-start text-sm">Read the setup guide</TextLink>
       </PanelSection>}

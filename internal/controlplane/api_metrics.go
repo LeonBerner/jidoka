@@ -10,7 +10,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	"github.com/LeonBerner/jidoka/internal/metrics"
+	"github.com/LeonBerner/tsune/internal/metrics"
 )
 
 var requestBuckets = []float64{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60}
@@ -41,15 +41,15 @@ type served struct {
 
 func newServed(meter metrics.Meter) *served {
 	s := &served{
-		requests: meter.Histogram("jidoka_api_request_seconds",
-			"Seconds this process took to answer a call of the API or the runner protocol, by the procedure and its Connect code. Streams are counted in jidoka_streams_open instead.",
+		requests: meter.Histogram("tsune_api_request_seconds",
+			"Seconds this process took to answer a call of the API or the runner protocol, by the procedure and its Connect code. Streams are counted in tsune_streams_open instead.",
 			requestBuckets, "method", "code"),
-		ingest: meter.Histogram("jidoka_run_event_batch_seconds",
+		ingest: meter.Histogram("tsune_run_event_batch_seconds",
 			"Seconds from this process taking a batch of a run's events from its runner to having stored it, by whether it was stored or refused.",
 			ingestBuckets, "outcome"),
-		streams: meter.Gauge("jidoka_streams_open",
+		streams: meter.Gauge("tsune_streams_open",
 			"Streams this process holds open, by their kind: watch for WatchJobs and WatchJob, runner for a runner's stream.", "kind"),
-		leader: meter.Gauge("jidoka_leader",
+		leader: meter.Gauge("tsune_leader",
 			"1 while this process holds the control-plane lease and runs the leader's work, 0 otherwise."),
 		open: map[string]int{},
 	}
@@ -155,16 +155,16 @@ func measurePool(meter metrics.Meter, pool *sql.DB) {
 	stats := func(read func(sql.DBStats) float64) func() float64 {
 		return func() float64 { return read(pool.Stats()) }
 	}
-	meter.GaugeFunc("jidoka_db_connections_open", "Connections to the database this process has open, in use and idle.",
+	meter.GaugeFunc("tsune_db_connections_open", "Connections to the database this process has open, in use and idle.",
 		stats(func(s sql.DBStats) float64 { return float64(s.OpenConnections) }))
-	meter.GaugeFunc("jidoka_db_connections_in_use", "Connections to the database in use by this process.",
+	meter.GaugeFunc("tsune_db_connections_in_use", "Connections to the database in use by this process.",
 		stats(func(s sql.DBStats) float64 { return float64(s.InUse) }))
-	meter.GaugeFunc("jidoka_db_connections_idle", "Idle connections to the database this process keeps.",
+	meter.GaugeFunc("tsune_db_connections_idle", "Idle connections to the database this process keeps.",
 		stats(func(s sql.DBStats) float64 { return float64(s.Idle) }))
-	meter.GaugeFunc("jidoka_db_connections_max", "The most connections to the database this process may open, 0 for no limit.",
+	meter.GaugeFunc("tsune_db_connections_max", "The most connections to the database this process may open, 0 for no limit.",
 		stats(func(s sql.DBStats) float64 { return float64(s.MaxOpenConnections) }))
-	meter.CounterFunc("jidoka_db_connection_waits_total", "Times this process waited for a free connection to the database.",
+	meter.CounterFunc("tsune_db_connection_waits_total", "Times this process waited for a free connection to the database.",
 		stats(func(s sql.DBStats) float64 { return float64(s.WaitCount) }))
-	meter.CounterFunc("jidoka_db_connection_wait_seconds_total", "Seconds this process waited, in all, for a free connection to the database.",
+	meter.CounterFunc("tsune_db_connection_wait_seconds_total", "Seconds this process waited, in all, for a free connection to the database.",
 		stats(func(s sql.DBStats) float64 { return s.WaitDuration.Seconds() }))
 }

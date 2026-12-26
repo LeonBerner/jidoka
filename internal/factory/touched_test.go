@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func touchedFactory() map[string]string {
@@ -16,7 +16,7 @@ func touchedFactory() map[string]string {
 		"pipelines/default.yaml": "description: Make the change.\nsteps:\n  - name: implement\n    agent: implement\n",
 		"pipelines/review.yaml":  "description: Review the change.\nsteps:\n  - name: review\n    run: review.sh\n",
 		"pipelines/lint.yaml":    "description: Lint the code.\nsteps:\n  - name: lint\n    run: go vet ./...\n",
-		"scripts/review.sh":      "#!/bin/sh\njidoka agent review\n",
+		"scripts/review.sh":      "#!/bin/sh\ntsune agent review\n",
 		"scripts/unused.sh":      "#!/bin/sh\necho unused\n",
 		"prompts/plan.md":        "Write a plan.\n",
 		"automations/nightly.md": nightly,
@@ -38,13 +38,13 @@ func TestTouchedNamesThePipelinesAChangeCouldRunDifferently(t *testing.T) {
 			files["agents/review.md"] = "---\nharness: claude\n---\nReview the branch.\n"
 		}, []string{"review"}},
 		{"a script a step names", func(files map[string]string) {
-			files["scripts/review.sh"] = "#!/bin/sh\nset -e\njidoka agent review\n"
+			files["scripts/review.sh"] = "#!/bin/sh\nset -e\ntsune agent review\n"
 		}, []string{"review"}},
 		{"a script no step names", func(files map[string]string) {
 			files["scripts/unused.sh"] = "#!/bin/sh\necho still unused\n"
 		}, nil},
 		{"a script that now runs an agent", func(files map[string]string) {
-			files["scripts/review.sh"] = "#!/bin/sh\njidoka agent implement\n"
+			files["scripts/review.sh"] = "#!/bin/sh\ntsune agent implement\n"
 		}, []string{"review"}},
 		{"a pipeline's own file", func(files map[string]string) {
 			files["pipelines/lint.yaml"] = "description: Lint the code.\nsteps:\n  - name: lint\n    run: staticcheck ./...\n"

@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const originRefs = "refs/remotes/origin/"
@@ -80,7 +80,7 @@ func rebaseOntoMoved(ctx context.Context, options PushOptions, log io.Writer) er
 	if err != nil {
 		failed := errors.New(firstLine(stderr, err))
 		if err := abortRebase(ctx, git, ref); err != nil {
-			fmt.Fprintf(log, "jidoka: the rebase was not aborted cleanly: %v\n", err)
+			fmt.Fprintf(log, "tsune: the rebase was not aborted cleanly: %v\n", err)
 		}
 		return failed
 	}

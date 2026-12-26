@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/dockerrunner"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/dockerrunner"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
@@ -29,19 +29,19 @@ func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
 	}
 
 	installFakeDocker(t, `{"runc":{"path":"runc"}}`, "")
-	t.Setenv("JIDOKA_DOCKER_MISSING_KEY", "")
+	t.Setenv("TSUNE_DOCKER_MISSING_KEY", "")
 	if _, err := NewDocker(t.Context(), Settings{
 		Docker: &dockerrunner.Settings{
-			Image: "ghcr.io/leonberner/jidoka-runner:latest",
-			Env:   []string{"JIDOKA_DOCKER_MISSING_KEY"},
+			Image: "ghcr.io/leonberner/tsune-runner:latest",
+			Env:   []string{"TSUNE_DOCKER_MISSING_KEY"},
 		},
-	}, io.Discard); err == nil || !strings.Contains(err.Error(), "JIDOKA_DOCKER_MISSING_KEY") {
+	}, io.Discard); err == nil || !strings.Contains(err.Error(), "TSUNE_DOCKER_MISSING_KEY") {
 		t.Fatalf("error = %v", err)
 	}
 
 	if _, err := NewDocker(t.Context(), Settings{
 		Docker: &dockerrunner.Settings{
-			Image:   "ghcr.io/leonberner/jidoka-runner:latest",
+			Image:   "ghcr.io/leonberner/tsune-runner:latest",
 			Runtime: "runsc",
 		},
 	}, io.Discard); err == nil || !strings.Contains(err.Error(), `"runsc" is not installed`) {
@@ -49,14 +49,14 @@ func TestNewDockerValidatesConfigEnvAndRuntime(t *testing.T) {
 	}
 
 	installFakeDocker(t, `{"runc":{"path":"runc"},"runsc":{"path":"/usr/bin/runsc"}}`, "claude,codex")
-	t.Setenv("JIDOKA_DOCKER_MISSING_KEY", "present")
+	t.Setenv("TSUNE_DOCKER_MISSING_KEY", "present")
 	var log bytes.Buffer
 	d, err := NewDocker(t.Context(), Settings{
 		DataDirectory: t.TempDir(),
 		Docker: &dockerrunner.Settings{
-			Image:   "ghcr.io/leonberner/jidoka-runner:latest",
+			Image:   "ghcr.io/leonberner/tsune-runner:latest",
 			Runtime: "runsc",
-			Env:     []string{"JIDOKA_DOCKER_MISSING_KEY"},
+			Env:     []string{"TSUNE_DOCKER_MISSING_KEY"},
 		},
 	}, &log)
 	if err != nil {
@@ -78,7 +78,7 @@ func TestADockerRunnerOffersTheACPProgramsInItsImage(t *testing.T) {
 	d, err := NewDocker(t.Context(), Settings{
 		DataDirectory: t.TempDir(),
 		ACP:           []string{"opencode", "gemini"},
-		Docker:        &dockerrunner.Settings{Image: "ghcr.io/leonberner/jidoka-runner:latest"},
+		Docker:        &dockerrunner.Settings{Image: "ghcr.io/leonberner/tsune-runner:latest"},
 	}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestDaemonReportsDockerKindAndHarnesses(t *testing.T) {
 		TokenFile:     tokenFile,
 		DataDirectory: t.TempDir(),
 		Slots:         2,
-		Docker:        &dockerrunner.Settings{Image: "ghcr.io/leonberner/jidoka-runner:latest", Runtime: "runsc"},
+		Docker:        &dockerrunner.Settings{Image: "ghcr.io/leonberner/tsune-runner:latest", Runtime: "runsc"},
 	}
 	execProbed, err := NewDocker(t.Context(), cfgProbed, io.Discard)
 	if err != nil {
@@ -123,7 +123,7 @@ func TestDaemonReportsDockerKindAndHarnesses(t *testing.T) {
 		TokenFile:     tokenFile,
 		DataDirectory: t.TempDir(),
 		Slots:         1,
-		Docker:        &dockerrunner.Settings{Image: "ghcr.io/leonberner/jidoka-runner:latest", Harnesses: []string{"pi"}},
+		Docker:        &dockerrunner.Settings{Image: "ghcr.io/leonberner/tsune-runner:latest", Harnesses: []string{"pi"}},
 	}
 	daemonExplicit, err := NewDaemon(cfgExplicit, nil, io.Discard)
 	if err != nil {
@@ -156,19 +156,19 @@ func TestDockerDaemonSweepsOwnOrphansBeforeItAsksForARunAndLeavesSiblingsUntouch
 	idA := dockerrunner.RunnerID(dirA)
 	idB := dockerrunner.RunnerID(dirB)
 
-	ownOrphan := seedFakeDockerContainer(t, state, "jidoka-run_aaaaaaaaaaaaaaaaaaaaaaaa", map[string]string{
-		"jidoka.managed-by": "jidoka",
-		"jidoka.run-id":     "run_aaaaaaaaaaaaaaaaaaaaaaaa",
-		"jidoka.runner-id":  idA,
+	ownOrphan := seedFakeDockerContainer(t, state, "tsune-run_aaaaaaaaaaaaaaaaaaaaaaaa", map[string]string{
+		"tsune.managed-by": "tsune",
+		"tsune.run-id":     "run_aaaaaaaaaaaaaaaaaaaaaaaa",
+		"tsune.runner-id":  idA,
 	})
-	siblingActive := seedFakeDockerContainer(t, state, "jidoka-run_bbbbbbbbbbbbbbbbbbbbbbbb", map[string]string{
-		"jidoka.managed-by": "jidoka",
-		"jidoka.run-id":     "run_bbbbbbbbbbbbbbbbbbbbbbbb",
-		"jidoka.runner-id":  idB,
+	siblingActive := seedFakeDockerContainer(t, state, "tsune-run_bbbbbbbbbbbbbbbbbbbbbbbb", map[string]string{
+		"tsune.managed-by": "tsune",
+		"tsune.run-id":     "run_bbbbbbbbbbbbbbbbbbbbbbbb",
+		"tsune.runner-id":  idB,
 	})
-	unscopedManaged := seedFakeDockerContainer(t, state, "jidoka-run_cccccccccccccccccccccccc", map[string]string{
-		"jidoka.managed-by": "jidoka",
-		"jidoka.run-id":     "run_cccccccccccccccccccccccc",
+	unscopedManaged := seedFakeDockerContainer(t, state, "tsune-run_cccccccccccccccccccccccc", map[string]string{
+		"tsune.managed-by": "tsune",
+		"tsune.run-id":     "run_cccccccccccccccccccccccc",
 	})
 	unrelated := seedFakeDockerContainer(t, state, "postgres-local", map[string]string{
 		"app": "postgres",
@@ -210,7 +210,7 @@ func TestDockerDaemonSweepsOwnOrphansBeforeItAsksForARunAndLeavesSiblingsUntouch
 		TokenFile:     tokenFile,
 		DataDirectory: dirA,
 		Slots:         1,
-		Docker:        &dockerrunner.Settings{Image: "ghcr.io/leonberner/jidoka-runner:latest"},
+		Docker:        &dockerrunner.Settings{Image: "ghcr.io/leonberner/tsune-runner:latest"},
 	}
 
 	executorA, err := NewDocker(t.Context(), cfgA, io.Discard)
@@ -259,7 +259,7 @@ func TestDockerDaemonSweepsOwnOrphansBeforeItAsksForARunAndLeavesSiblingsUntouch
 	if !goneBeforePoll {
 		t.Fatal("expected Runner A's orphan container to be swept before the daemon first asked for a run")
 	}
-	if !strings.Contains(logBuf.String(), "removed orphaned docker container jidoka-run_aaaaaaaaaaaaaaaaaaaaaaaa") {
+	if !strings.Contains(logBuf.String(), "removed orphaned docker container tsune-run_aaaaaaaaaaaaaaaaaaaaaaaa") {
 		t.Fatalf("expected daemon log to record removed orphan, got %q", logBuf.String())
 	}
 

@@ -1,7 +1,7 @@
 import React from "react";
 import { Section } from "@/components/section";
 import { StatusIcon } from "@/components/ui/status-icon";
-import type { Delivery } from "@/gen/jidoka/v1/jobs_pb";
+import type { Delivery } from "@/gen/tsune/v1/jobs_pb";
 import { timestampISO, timestampMillis } from "@/shared/timestamp";
 import { cn } from "@/components/class-names";
 import { formatCountdown, useNow } from "@/shared/relative-time";

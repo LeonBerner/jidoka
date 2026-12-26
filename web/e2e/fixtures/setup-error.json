@@ -2,7 +2,7 @@
   "description": "The working install while the control plane cannot check its setup: every other page answers, the setup checklist and the projects fail with a 500.",
   "extends": "factory",
   "responses": {
-    "GET /api/jidoka.v1.SetupService/GetSetup": {
+    "GET /api/tsune.v1.SetupService/GetSetup": {
       "status": 500,
       "body": {
         "code": "internal",

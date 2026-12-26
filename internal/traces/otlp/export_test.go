@@ -15,7 +15,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/LeonBerner/jidoka/internal/traces"
+	"github.com/LeonBerner/tsune/internal/traces"
 )
 
 type receiver struct {
@@ -52,7 +52,7 @@ func spansToSend() []traces.Span {
 	start := time.Date(2026, 1, 2, 10, 0, 0, 0, time.UTC)
 	return []traces.Span{
 		{Trace: trace, ID: trace.SpanID("job"), Name: "job", Start: start, End: start.Add(time.Hour),
-			Attrs: []traces.Attr{traces.String("jidoka.job.id", "j_1")}, Status: traces.Status{Code: traces.Error, Description: "failed"}},
+			Attrs: []traces.Attr{traces.String("tsune.job.id", "j_1")}, Status: traces.Status{Code: traces.Error, Description: "failed"}},
 		{Trace: trace, ID: trace.SpanID("run", "r_1"), Parent: trace.SpanID("job"), Name: "invoke_agent a", Kind: traces.Client,
 			Start: start, End: start.Add(time.Minute),
 			Attrs: []traces.Attr{traces.Int("gen_ai.usage.input_tokens", 7)}},
@@ -83,7 +83,7 @@ func TestExportSendsOTLPProtobufToTheEndpointsTracesPath(t *testing.T) {
 	for _, kv := range resource.Resource.Attributes {
 		resourceAttrs[kv.Key] = kv.Value.GetStringValue()
 	}
-	if resourceAttrs["service.name"] != "jidoka" || resourceAttrs["service.version"] != "v1.2.3" {
+	if resourceAttrs["service.name"] != "tsune" || resourceAttrs["service.version"] != "v1.2.3" {
 		t.Errorf("resource = %v", resourceAttrs)
 	}
 	got := resource.ScopeSpans[0].Spans

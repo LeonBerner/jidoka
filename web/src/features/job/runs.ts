@@ -1,4 +1,4 @@
-import { HistoryKind, StepState, type HistoryEntry, type PipelineStep, type Run } from "@/gen/jidoka/v1/jobs_pb";
+import { HistoryKind, StepState, type HistoryEntry, type PipelineStep, type Run } from "@/gen/tsune/v1/jobs_pb";
 import type { JobStateName } from "@/shared/jobs";
 import type { RunView, StepStateName } from "@/shared/step-log";
 

@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
 )
 
 func queuedPull(t *testing.T) (*forgetest.Pull, forge.Pull) {
@@ -25,7 +25,7 @@ func queuedPull(t *testing.T) (*forgetest.Pull, forge.Pull) {
 	return pull, forge.PullOn(host, repo, 7)
 }
 
-func TestAQueuedPullRequestWaitsAndTheQueuesMergeIsJidokas(t *testing.T) {
+func TestAQueuedPullRequestWaitsAndTheQueuesMergeIsTsunes(t *testing.T) {
 	pull, on := queuedPull(t)
 	now := time.Now()
 	look, err := LookOnce(t.Context(), on, Watch{Since: now.Add(-time.Hour), Head: "head"}, now)
@@ -65,7 +65,7 @@ func TestAPullRequestThatTheQueueRemovedIsLeftOpen(t *testing.T) {
 	}
 }
 
-func TestAMergeAtAnotherHeadThanTheQueuedOneIsNotJidokas(t *testing.T) {
+func TestAMergeAtAnotherHeadThanTheQueuedOneIsNotTsunes(t *testing.T) {
 	pull, on := queuedPull(t)
 	pull.PR.State, pull.PR.HeadSHA, pull.PR.MergeSHA = forge.PRMerged, "pushed", "queue-merge"
 	now := time.Now()

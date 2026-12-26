@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Automation } from "@/gen/jidoka/v1/automations_pb";
+import type { Automation } from "@/gen/tsune/v1/automations_pb";
 import type { AutomationForm } from "@/shared/automations";
 import { changePipeline, declaredInputs, findPipeline, formFromAutomation, resetToSaved, withOptions } from "./automation-form";
 import { useEditorOptions } from "./use-automation-options";

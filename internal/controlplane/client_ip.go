@@ -14,8 +14,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 // If peer is one of proxies, requestFrom reads X-Forwarded-For from right to
@@ -98,7 +98,7 @@ func (o *origins) of(r *http.Request) (client, peer netip.Addr) {
 	proxies := o.current.state.Load().config.Server.TrustedProxies
 	client, peer = requestFrom(r, proxies)
 	if len(r.Header.Values("X-Forwarded-For")) > 0 && !proxies.Contains(peer) && o.ignored.add(peer) {
-		fmt.Fprintf(o.log, "jidoka: ignored X-Forwarded-For from %s, which is not in server.trusted_proxies, so its requests count as its own. Add it only if it is your proxy's address. (Said once for each of the first %d senders.)\n", cmp.Or(addrText(peer), r.RemoteAddr), maxIgnoredSenders)
+		fmt.Fprintf(o.log, "tsune: ignored X-Forwarded-For from %s, which is not in server.trusted_proxies, so its requests count as its own. Add it only if it is your proxy's address. (Said once for each of the first %d senders.)\n", cmp.Or(addrText(peer), r.RemoteAddr), maxIgnoredSenders)
 	}
 	return client, peer
 }

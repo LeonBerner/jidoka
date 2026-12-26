@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/tsune/internal/database"
 )
 
 func (s *Server) announce(c change) {
@@ -31,7 +31,7 @@ func (s *Server) shareChanges(ctx context.Context) (stopped func(), err error) {
 	listening, err := s.changes.Listen(ctx, func(payload string) {
 		from, changes, ok := decodeChanges(payload)
 		if !ok {
-			fmt.Fprintf(s.log, "jidoka: ignored a change that does not parse: %q\n", payload)
+			fmt.Fprintf(s.log, "tsune: ignored a change that does not parse: %q\n", payload)
 			return
 		}
 		if from == s.process {
@@ -41,7 +41,7 @@ func (s *Server) shareChanges(ctx context.Context) (stopped func(), err error) {
 			s.hear(c)
 		}
 	}, func(err error) {
-		fmt.Fprintf(s.log, "jidoka: lost the changes channel, listening again: %v\n", err)
+		fmt.Fprintf(s.log, "tsune: lost the changes channel, listening again: %v\n", err)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("listen for the changes of other processes: %w", err)
@@ -57,7 +57,7 @@ func (s *Server) shareChanges(ctx context.Context) (stopped func(), err error) {
 			}
 			for _, payload := range encodeChanges(s.process, s.outgoing.take()) {
 				if err := s.changes.Send(ctx, payload); err != nil && ctx.Err() == nil {
-					fmt.Fprintf(s.log, "jidoka: send a change to the other processes: %v\n", err)
+					fmt.Fprintf(s.log, "tsune: send a change to the other processes: %v\n", err)
 				}
 			}
 		}

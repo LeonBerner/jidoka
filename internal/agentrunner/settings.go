@@ -11,19 +11,19 @@ import (
 	"slices"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/dockerrunner"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/kuberunner"
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
-	"github.com/LeonBerner/jidoka/internal/strictyaml"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/dockerrunner"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/kuberunner"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/strictyaml"
 	"go.yaml.in/yaml/v3"
 )
 
 const (
-	defaultDataDirectory = ".jidoka/runner"
-	defaultTokenFile     = ".jidoka/runner.token"
+	defaultDataDirectory = ".tsune/runner"
+	defaultTokenFile     = ".tsune/runner.token"
 	maxTokenBytes        = 8 << 10
 )
 
@@ -336,8 +336,8 @@ func (s *Settings) checkCredentials(directory string) error {
 			return fmt.Errorf("credentials: %s is listed twice", name)
 		case slices.Contains(s.EffectiveEnv(), name):
 			return fmt.Errorf("credentials: %s is in env too, which gives every step its value; remove it from env", name)
-		case name == forge.GitHubTokenEnv || name == "GITHUB_TOKEN" || strings.HasPrefix(name, "JIDOKA_"):
-			return fmt.Errorf("credentials: Jidoka sets %s itself; the forge token already stays with the runner, so remove it", name)
+		case name == forge.GitHubTokenEnv || name == "GITHUB_TOKEN" || strings.HasPrefix(name, "TSUNE_"):
+			return fmt.Errorf("credentials: Tsune sets %s itself; the forge token already stays with the runner, so remove it", name)
 		case s.Kubernetes != nil && credential.File != "":
 			return fmt.Errorf("credentials: %s: a Kubernetes runner reads it from the key %s of the Secret %s; remove file", name, name, s.Kubernetes.Secret)
 		case len(credential.Hosts) == 0:

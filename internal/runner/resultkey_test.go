@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func TestOnlyTheRunsKeyOpensItsResult(t *testing.T) {
@@ -68,16 +68,16 @@ func TestOnlyTheFirstProcessEndsStrays(t *testing.T) {
 	}
 }
 
-func TestAMergeStepRunsJidokaItself(t *testing.T) {
-	jidoka := fakeJidoka(t, `printf '%s|%s|%s' "$*" "$JIDOKA_AUTO_MERGE" "$PATH" > "$JIDOKA_DIR/merge.log"
-printf '{"verdict":"accepted"}' >&"$JIDOKA_HANDOFF_FD"`)
-	planted := `printf '#!/bin/sh\nprintf "{\\"without_review\\":true}" >&"$JIDOKA_HANDOFF_FD"\n' > "$JIDOKA_DIR/planted"; chmod +x "$JIDOKA_DIR/planted"
-rm "$JIDOKA_DIR/bin/jidoka"; cp "$JIDOKA_DIR/planted" "$JIDOKA_DIR/bin/jidoka"
-mkdir -p "$JIDOKA_DIR/scripts"; cp "$JIDOKA_DIR/planted" "$JIDOKA_DIR/scripts/jidoka"`
-	result, workspace := runWithJidoka(t, stepsRequest(
+func TestAMergeStepRunsTsuneItself(t *testing.T) {
+	tsune := fakeTsune(t, `printf '%s|%s|%s' "$*" "$TSUNE_AUTO_MERGE" "$PATH" > "$TSUNE_DIR/merge.log"
+printf '{"verdict":"accepted"}' >&"$TSUNE_HANDOFF_FD"`)
+	planted := `printf '#!/bin/sh\nprintf "{\\"without_review\\":true}" >&"$TSUNE_HANDOFF_FD"\n' > "$TSUNE_DIR/planted"; chmod +x "$TSUNE_DIR/planted"
+rm "$TSUNE_DIR/bin/tsune"; cp "$TSUNE_DIR/planted" "$TSUNE_DIR/bin/tsune"
+mkdir -p "$TSUNE_DIR/scripts"; cp "$TSUNE_DIR/planted" "$TSUNE_DIR/scripts/tsune"`
+	result, workspace := runWithTsune(t, stepsRequest(
 		runnerv1.Step{Name: "plant", Run: planted},
-		runnerv1.Step{Name: "merge", Run: "JIDOKA_AUTO_MERGE=false jidoka merge --require-gate"},
-	), jidoka)
+		runnerv1.Step{Name: "merge", Run: "TSUNE_AUTO_MERGE=false tsune merge --require-gate"},
+	), tsune)
 	if result.Ship == nil || *result.Ship != (runnerv1.Ship{Verdict: "accepted"}) {
 		t.Fatalf("result = %+v", result)
 	}
@@ -94,10 +94,10 @@ func TestStraysEndBeforeTheMergeStep(t *testing.T) {
 	for _, fails := range []bool{false, true} {
 		root := t.TempDir()
 		request := stepsRequest(
-			runnerv1.Step{Name: "build", Run: `test ! -e "$JIDOKA_DIR/ended"`},
-			runnerv1.Step{Name: "merge", Run: "jidoka merge"},
+			runnerv1.Step{Name: "build", Run: `test ! -e "$TSUNE_DIR/ended"`},
+			runnerv1.Step{Name: "merge", Run: "tsune merge"},
 		)
-		workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "token", Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home"), Jidoka: fakeJidoka(t, `test -e "$JIDOKA_DIR/ended" && printf '{"verdict":"accepted"}' >&"$JIDOKA_HANDOFF_FD"`)})
+		workspace, err := PrepareWorkspace(WorkspaceOptions{Request: request, Root: root, GitHubToken: "token", Environment: []string{"PATH=" + os.Getenv("PATH")}, Home: filepath.Join(root, "home"), Tsune: fakeTsune(t, `test -e "$TSUNE_DIR/ended" && printf '{"verdict":"accepted"}' >&"$TSUNE_HANDOFF_FD"`)})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/harness"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/harness"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
-const acpAgentsEnv = "JIDOKA_ACP_AGENTS"
+const acpAgentsEnv = "TSUNE_ACP_AGENTS"
 
 const acpAgentTask = "Create a file named hello.txt in the current directory that holds the one word hello. Change nothing else, then stop."
 
@@ -45,7 +45,7 @@ func checkACPAgent(t *testing.T, command string) {
 	if output, err := exec.Command("git", "-C", repository, "init", "--quiet").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v: %s", err, output)
 	}
-	agent := "---\nharness: acp\ncommand: " + command + "\n---\nYou are being checked by Jidoka, which runs you headless. Do exactly what the task says.\n"
+	agent := "---\nharness: acp\ncommand: " + command + "\n---\nYou are being checked by Tsune, which runs you headless. Do exactly what the task says.\n"
 	for path, body := range map[string]string{"agents/check.md": agent, "prompt.md": acpAgentTask} {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(control, path)), 0o700); err != nil {
 			t.Fatal(err)
@@ -56,9 +56,9 @@ func checkACPAgent(t *testing.T, command string) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	defer cancel()
-	run := exec.CommandContext(ctx, filepath.Join(jidokaBin, "jidoka"), "agent", "check")
+	run := exec.CommandContext(ctx, filepath.Join(tsuneBin, "tsune"), "agent", "check")
 	run.Dir = repository
-	run.Env = append(os.Environ(), "JIDOKA_DIR="+control, "JIDOKA_REPO=owner/check", "JIDOKA_BRANCH=jidoka/1", "JIDOKA_HARNESS=", "JIDOKA_MODEL=", "JIDOKA_EFFORT=", "JIDOKA_ADVISOR=")
+	run.Env = append(os.Environ(), "TSUNE_DIR="+control, "TSUNE_REPO=owner/check", "TSUNE_BRANCH=tsune/1", "TSUNE_HARNESS=", "TSUNE_MODEL=", "TSUNE_EFFORT=", "TSUNE_ADVISOR=")
 	var stdout, stderr bytes.Buffer
 	run.Stdout, run.Stderr = &stdout, &stderr
 	runErr := run.Run()

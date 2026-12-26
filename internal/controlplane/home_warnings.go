@@ -20,7 +20,7 @@ func (p connectedProjects) homeWarnings(ctx context.Context) []string {
 	defer done()
 	projects, err := p.projects(ctx)
 	if err != nil {
-		return []string{"Jidoka could not look up the projects' home repositories: " + err.Error()}
+		return []string{"Tsune could not look up the projects' home repositories: " + err.Error()}
 	}
 	type answer struct {
 		private bool
@@ -44,7 +44,7 @@ func (p connectedProjects) homeWarnings(ctx context.Context) []string {
 		}
 		closed, err := private(project)
 		if err != nil {
-			warnings = append(warnings, fmt.Sprintf("Jidoka could not tell whether %s is public: %v", project, err))
+			warnings = append(warnings, fmt.Sprintf("Tsune could not tell whether %s is public: %v", project, err))
 			continue
 		}
 		if closed {
@@ -52,7 +52,7 @@ func (p connectedProjects) homeWarnings(ctx context.Context) []string {
 		}
 		switch closed, err := private(home); {
 		case err != nil:
-			warnings = append(warnings, fmt.Sprintf("Jidoka could not tell whether %s is public and its home repository %s private: %v", project, home, err))
+			warnings = append(warnings, fmt.Sprintf("Tsune could not tell whether %s is public and its home repository %s private: %v", project, home, err))
 		case closed:
 			warnings = append(warnings, fmt.Sprintf("the project %s is public and its home repository %s is private, so an agent may quote %s in a pull request everyone can read", project, home, home))
 		}
@@ -62,7 +62,7 @@ func (p connectedProjects) homeWarnings(ctx context.Context) []string {
 			}
 			switch closed, err := private(other); {
 			case err != nil:
-				warnings = append(warnings, fmt.Sprintf("Jidoka could not tell whether %s, another project of the home repository of the public project %s, is private: %v", other, project, err))
+				warnings = append(warnings, fmt.Sprintf("Tsune could not tell whether %s, another project of the home repository of the public project %s, is private: %v", other, project, err))
 			case closed:
 				warnings = append(warnings, fmt.Sprintf("the project %s is public and %s, another project of its home repository %s, is private, so a linked job in %s may quote %s in a pull request everyone can read", project, other, home, project, other))
 			}

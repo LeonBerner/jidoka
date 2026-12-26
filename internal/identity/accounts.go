@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/identity/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/identity/internal/sqlitedb"
 )
 
 const GitHubHost = "github.com"

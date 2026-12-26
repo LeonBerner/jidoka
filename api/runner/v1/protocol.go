@@ -9,7 +9,7 @@ import (
 var validControlFileName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
 
 // ValidControlFileName reports whether name is a safe single-segment filename
-// inside $JIDOKA_DIR (no slashes, no leading dot, no path traversal).
+// inside $TSUNE_DIR (no slashes, no leading dot, no path traversal).
 func ValidControlFileName(name string) bool { return validControlFileName.MatchString(name) }
 
 // StepsHarness is the one kind of run: a pipeline's steps. A runner that does not
@@ -59,7 +59,7 @@ type Completion struct {
 	// Reviews are the reviews the run's steps left in review.json, oldest
 	// first, whatever way the run ended, with what was done about each.
 	Reviews []Review `json:"reviews,omitempty"`
-	// Holdout is the holdout.json jidoka holdout left, whatever way the run ended.
+	// Holdout is the holdout.json tsune holdout left, whatever way the run ended.
 	// It is nil when the run left none, or none that is valid. The control
 	// plane keeps it only from an eval job's merge gate run.
 	Holdout *Holdout `json:"holdout,omitempty"`
@@ -162,7 +162,7 @@ type Ship struct {
 const (
 	// MaxPatchBytes caps a saved patch. A larger one is not kept.
 	MaxPatchBytes = 4 << 20
-	// MaxControlFileBytes caps a single control file read from $JIDOKA_DIR
+	// MaxControlFileBytes caps a single control file read from $TSUNE_DIR
 	// (such as result.md or a gate's details file).
 	MaxControlFileBytes = 64 << 10
 )
@@ -229,7 +229,7 @@ type Agent struct {
 	// cache, which InputTokens includes. It is nil when the harness reported
 	// none apart.
 	CachedInputTokens *int64 `json:"cached_input_tokens,omitempty"`
-	// ContextTokens estimates what Jidoka put into the agent's context before
+	// ContextTokens estimates what Tsune put into the agent's context before
 	// its task, at four bytes a token. That is its instructions, the router
 	// skill, and the repository's CLAUDE.md and AGENTS.md. It is zero when
 	// nothing measured it.

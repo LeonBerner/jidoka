@@ -5,11 +5,11 @@ import (
 	"slices"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // agentStep is the command that parse makes of an `agent:` step.
-const agentStep = "jidoka agent "
+const agentStep = "tsune agent "
 
 // resolveSendBack checks each gate's send_back_to. A gate without one goes back
 // to the last agent step before it. When that step cannot take the job back,

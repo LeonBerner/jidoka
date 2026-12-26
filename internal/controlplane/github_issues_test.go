@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 func watching(issues config.GitHubIssues) func(*config.Config) {
@@ -25,9 +25,9 @@ func labelIssue(github *fakegh.GitHub, number, by int) {
 	at := time.Now().UTC()
 	github.SetPage("issues", 1, map[string]any{
 		"number": number, "state": "open", "title": "Fix the toasts", "body": "Details", "user": map[string]any{"id": by, "login": "boss"},
-		"html_url": "https://github.com/owner/beta/issues/5", "labels": []map[string]any{{"name": "jidoka"}}, "updated_at": at,
+		"html_url": "https://github.com/owner/beta/issues/5", "labels": []map[string]any{{"name": "tsune"}}, "updated_at": at,
 	})
-	github.SetPage("timeline-5", 1, map[string]any{"event": "labeled", "actor": map[string]any{"id": by, "login": "boss"}, "label": map[string]any{"name": "jidoka"}, "created_at": at})
+	github.SetPage("timeline-5", 1, map[string]any{"event": "labeled", "actor": map[string]any{"id": by, "login": "boss"}, "label": map[string]any{"name": "tsune"}, "created_at": at})
 }
 
 func polls(p *planetest.Plane) int {
@@ -71,12 +71,12 @@ func TestTheLeaderStartsJobsFromGitHubIssues(t *testing.T) {
 		}
 	}
 	labelIssue(p.GitHub, 5, 1)
-	var jobs []*jidokav1.Job
+	var jobs []*tsunev1.Job
 	for deadline := time.Now().Add(soon); len(jobs) == 0 || polls(p) < 2; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("jobs = %v after %d polls, want one job and more polls", jobs, polls(p))
 		}
-		jobs = listed(t, p, &jidokav1.ListJobsRequest{}).Jobs
+		jobs = listed(t, p, &tsunev1.ListJobsRequest{}).Jobs
 	}
 	if job := jobs[0]; len(jobs) != 1 || job.Repository != "owner/beta" || job.Pipeline != "default" || job.Source != "github" || job.SourceUrl != "https://github.com/owner/beta/issues/5" {
 		t.Fatalf("jobs = %v", jobs)

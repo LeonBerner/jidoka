@@ -19,8 +19,8 @@ class ProductionTest(unittest.TestCase):
             "internal/jobs/store/queries/shared.sql",
             "internal/database/migrations/00001_init.sql",
             "internal/controlplane/web/src/app.tsx",
-            "api/jidoka/v1/jobs.proto",
-            "cmd/jidoka/main.go",
+            "api/tsune/v1/jobs.proto",
+            "cmd/tsune/main.go",
             "web/src/app.tsx",
         ):
             with self.subTest(path=path):
@@ -33,7 +33,7 @@ class ProductionTest(unittest.TestCase):
             "internal/controlplane/web/src/gen/jobs_pb.ts",
             "web/src/testing/dom.ts",
             "internal/jobs/store/internal/sqlitedb/shared.sql.go",
-            "api/jidoka/v1/jobs.pb.go",
+            "api/tsune/v1/jobs.pb.go",
             "internal/fakegh/fakegh.go",
             "internal/e2e/server.go",
             "docs/dev/setup.md",

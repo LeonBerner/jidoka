@@ -10,9 +10,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 type identityAPI struct {
@@ -32,11 +32,11 @@ func refuseSignIn(err error) error {
 	return coded
 }
 
-func (a identityAPI) GetAuthStatus(ctx context.Context, request *connect.Request[jidokav1.GetAuthStatusRequest]) (*connect.Response[jidokav1.GetAuthStatusResponse], error) {
+func (a identityAPI) GetAuthStatus(ctx context.Context, request *connect.Request[tsunev1.GetAuthStatusRequest]) (*connect.Response[tsunev1.GetAuthStatusResponse], error) {
 	cfg := a.current.state.Load().config
 	r := apicall.HTTPRequest(ctx, request)
 	caller, _, err := a.auth.authenticateRequest(r)
-	response := &jidokav1.GetAuthStatusResponse{Authenticated: err == nil}
+	response := &tsunev1.GetAuthStatusResponse{Authenticated: err == nil}
 	var refusal proxyRefusal
 	if errors.As(err, &refusal) {
 		response.ProxyRefusal = refusal.text
@@ -45,19 +45,19 @@ func (a identityAPI) GetAuthStatus(ctx context.Context, request *connect.Request
 		a.auditLog.Record(r, "auth.login.succeeded", caller.UserID, caller.Name, caller.UserID, "succeeded", slog.String("method", authMethodProxy))
 	}
 	if cfg.Auth.GitHub.Enabled {
-		response.Methods = append(response.Methods, jidokav1.AuthMethod_AUTH_METHOD_GITHUB)
+		response.Methods = append(response.Methods, tsunev1.AuthMethod_AUTH_METHOD_GITHUB)
 	}
 	if cfg.Auth.TokenSigninEnabled() {
-		response.Methods = append(response.Methods, jidokav1.AuthMethod_AUTH_METHOD_TOKEN)
+		response.Methods = append(response.Methods, tsunev1.AuthMethod_AUTH_METHOD_TOKEN)
 	}
 	if cfg.Auth.Proxy.Enabled() {
-		response.Methods = append(response.Methods, jidokav1.AuthMethod_AUTH_METHOD_PROXY)
+		response.Methods = append(response.Methods, tsunev1.AuthMethod_AUTH_METHOD_PROXY)
 	}
 	reply := connect.NewResponse(response)
 	return reply, nil
 }
 
-func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidokav1.SignInRequest]) (*connect.Response[jidokav1.SignInResponse], error) {
+func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[tsunev1.SignInRequest]) (*connect.Response[tsunev1.SignInResponse], error) {
 	cfg := a.current.state.Load().config
 	r := apicall.HTTPRequest(ctx, request)
 	if err := a.auth.allowSignIn(ctx, r); err != nil {
@@ -83,38 +83,38 @@ func (a identityAPI) SignIn(ctx context.Context, request *connect.Request[jidoka
 		return nil, apicall.Error(err)
 	}
 	if !identity.Allows(auth.Role, identity.RoleOperator) {
-		return nil, deny(auth.Role+"_token", fmt.Errorf("this is a %s token; sign in with your own, from jidoka token create <your-name>", auth.Role))
+		return nil, deny(auth.Role+"_token", fmt.Errorf("this is a %s token; sign in with your own, from tsune token create <your-name>", auth.Role))
 	}
 	if !identity.AllowsScope(auth.Role, auth.Scope, identity.ScopeAll) {
-		return nil, deny("insufficient_scope", fmt.Errorf("this token has scope %q and cannot sign in to the web app; sign in with your own, from jidoka token create <your-name>", auth.Scope))
+		return nil, deny("insufficient_scope", fmt.Errorf("this token has scope %q and cannot sign in to the web app; sign in with your own, from tsune token create <your-name>", auth.Scope))
 	}
 	secret, _, err := a.identity.CreateTokenSession(ctx, auth.ID, r.UserAgent(), ip)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	reply := connect.NewResponse(&jidokav1.SignInResponse{TokenName: auth.Name})
+	reply := connect.NewResponse(&tsunev1.SignInResponse{TokenName: auth.Name})
 	reply.Header().Add("Set-Cookie", a.auth.cookie(sessionCookie, r, secret, sessionMaxAge).String())
 	a.auditLog.Record(r, "auth.login.succeeded", auth.ID, auth.Name, auth.ID, "succeeded", slog.String("method", "token"))
 	return reply, nil
 }
 
-func (a identityAPI) SignOut(ctx context.Context, request *connect.Request[jidokav1.SignOutRequest]) (*connect.Response[jidokav1.SignOutResponse], error) {
+func (a identityAPI) SignOut(ctx context.Context, request *connect.Request[tsunev1.SignOutRequest]) (*connect.Response[tsunev1.SignOutResponse], error) {
 	if caller, ok := principalFromContext(ctx); ok && caller.SessionID != "" {
 		_ = a.identity.RevokeSession(ctx, caller.SessionID)
 	}
-	reply := connect.NewResponse(&jidokav1.SignOutResponse{})
+	reply := connect.NewResponse(&tsunev1.SignOutResponse{})
 	reply.Header().Add("Set-Cookie", a.auth.cookie(sessionCookie, apicall.HTTPRequest(ctx, request), "", -time.Second).String())
 	return reply, nil
 }
 
-func (a identityAPI) GetMe(ctx context.Context, _ *connect.Request[jidokav1.GetMeRequest]) (*connect.Response[jidokav1.GetMeResponse], error) {
+func (a identityAPI) GetMe(ctx context.Context, _ *connect.Request[tsunev1.GetMeRequest]) (*connect.Response[tsunev1.GetMeResponse], error) {
 	caller, ok := principalFromContext(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("a token is required"))
 	}
-	response := &jidokav1.GetMeResponse{
-		AuthMethod: authMethods.value(caller.AuthMethod, jidokav1.AuthMethod_AUTH_METHOD_UNSPECIFIED),
-		Role:       userRoles.value(caller.Role, jidokav1.UserRole_USER_ROLE_UNSPECIFIED),
+	response := &tsunev1.GetMeResponse{
+		AuthMethod: authMethods.value(caller.AuthMethod, tsunev1.AuthMethod_AUTH_METHOD_UNSPECIFIED),
+		Role:       userRoles.value(caller.Role, tsunev1.UserRole_USER_ROLE_UNSPECIFIED),
 		Version:    a.version,
 	}
 	if caller.Kind == "user" {
@@ -122,7 +122,7 @@ func (a identityAPI) GetMe(ctx context.Context, _ *connect.Request[jidokav1.GetM
 		if err != nil {
 			return nil, apicall.Error(err)
 		}
-		response.Identity = &jidokav1.GetMeResponse_User{User: &jidokav1.Profile{
+		response.Identity = &tsunev1.GetMeResponse_User{User: &tsunev1.Profile{
 			Id:          caller.UserID,
 			GithubLogin: caller.GitHubLogin,
 			Name:        caller.DisplayName,
@@ -131,7 +131,7 @@ func (a identityAPI) GetMe(ctx context.Context, _ *connect.Request[jidokav1.GetM
 			Accounts:    accountMessages(accounts),
 		}}
 	} else {
-		response.Identity = &jidokav1.GetMeResponse_TokenName{TokenName: caller.Name}
+		response.Identity = &tsunev1.GetMeResponse_TokenName{TokenName: caller.Name}
 	}
 	reply := connect.NewResponse(response)
 	return reply, nil
@@ -139,7 +139,7 @@ func (a identityAPI) GetMe(ctx context.Context, _ *connect.Request[jidokav1.GetM
 
 var errNoSession = connect.NewError(connect.CodePermissionDenied, errors.New("sessions are only available to browser sessions"))
 
-func (a identityAPI) ListMySessions(ctx context.Context, _ *connect.Request[jidokav1.ListMySessionsRequest]) (*connect.Response[jidokav1.ListMySessionsResponse], error) {
+func (a identityAPI) ListMySessions(ctx context.Context, _ *connect.Request[tsunev1.ListMySessionsRequest]) (*connect.Response[tsunev1.ListMySessionsResponse], error) {
 	caller, ok := principalFromContext(ctx)
 	if !ok || !caller.browser() {
 		return nil, errNoSession
@@ -156,11 +156,11 @@ func (a identityAPI) ListMySessions(ctx context.Context, _ *connect.Request[jido
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	response := &jidokav1.ListMySessionsResponse{}
+	response := &tsunev1.ListMySessionsResponse{}
 	for _, session := range sessions {
-		response.Sessions = append(response.Sessions, &jidokav1.BrowserSession{
+		response.Sessions = append(response.Sessions, &tsunev1.BrowserSession{
 			Id:         session.ID,
-			AuthMethod: authMethods.value(session.AuthMethod, jidokav1.AuthMethod_AUTH_METHOD_UNSPECIFIED),
+			AuthMethod: authMethods.value(session.AuthMethod, tsunev1.AuthMethod_AUTH_METHOD_UNSPECIFIED),
 			UserAgent:  session.UserAgent,
 			IpAddress:  session.IPAddress,
 			CreatedAt:  timestamp(session.CreatedAt),
@@ -172,7 +172,7 @@ func (a identityAPI) ListMySessions(ctx context.Context, _ *connect.Request[jido
 	return reply, nil
 }
 
-func (a identityAPI) RevokeMySession(ctx context.Context, request *connect.Request[jidokav1.RevokeMySessionRequest]) (*connect.Response[jidokav1.RevokeMySessionResponse], error) {
+func (a identityAPI) RevokeMySession(ctx context.Context, request *connect.Request[tsunev1.RevokeMySessionRequest]) (*connect.Response[tsunev1.RevokeMySessionResponse], error) {
 	caller, ok := principalFromContext(ctx)
 	if !ok || !caller.browser() {
 		return nil, errNoSession
@@ -183,14 +183,14 @@ func (a identityAPI) RevokeMySession(ctx context.Context, request *connect.Reque
 	} else if err != nil {
 		return nil, apicall.Error(err)
 	}
-	reply := connect.NewResponse(&jidokav1.RevokeMySessionResponse{})
+	reply := connect.NewResponse(&tsunev1.RevokeMySessionResponse{})
 	if id == caller.SessionID {
 		reply.Header().Add("Set-Cookie", a.auth.cookie(sessionCookie, apicall.HTTPRequest(ctx, request), "", -time.Second).String())
 	}
 	return reply, nil
 }
 
-func (a identityAPI) PrepareInvite(ctx context.Context, request *connect.Request[jidokav1.PrepareInviteRequest]) (*connect.Response[jidokav1.PrepareInviteResponse], error) {
+func (a identityAPI) PrepareInvite(ctx context.Context, request *connect.Request[tsunev1.PrepareInviteRequest]) (*connect.Response[tsunev1.PrepareInviteResponse], error) {
 	cfg := a.current.state.Load().config
 	r := apicall.HTTPRequest(ctx, request)
 	if err := a.auth.allowSignIn(ctx, r); err != nil {
@@ -215,8 +215,8 @@ func (a identityAPI) PrepareInvite(ctx context.Context, request *connect.Request
 	if invite.GitHubLogin == "" {
 		hint = invite.Email
 	}
-	reply := connect.NewResponse(&jidokav1.PrepareInviteResponse{
-		Role:       userRoles.value(invite.Role, jidokav1.UserRole_USER_ROLE_UNSPECIFIED),
+	reply := connect.NewResponse(&tsunev1.PrepareInviteResponse{
+		Role:       userRoles.value(invite.Role, tsunev1.UserRole_USER_ROLE_UNSPECIFIED),
 		TargetHint: hint,
 		StartUrl:   "/auth/github/start",
 	})

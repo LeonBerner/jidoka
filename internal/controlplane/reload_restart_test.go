@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func (r *reloadable) needsARestart(t *testing.T, settings ...string) {
@@ -27,14 +27,14 @@ func (r *reloadable) needsARestart(t *testing.T, settings ...string) {
 func TestReloadTreatsPublicURLTrustedProxiesAndAuthAsRestartOnly(t *testing.T) {
 	const server = "server:\n  listen: 127.0.0.1:0\n  factory: factory\n  default_pipeline: default\n"
 	r := startReloadable(t, planetest.Options{}, server+"  public_url: http://127.0.0.1:7331\n")
-	r.configure(t, server+"  public_url: https://jidoka.example.com\n  trusted_proxies: [127.0.0.1]\n", "auth:\n  disable_token_signin: true\n  github:\n    enabled: true\n")
+	r.configure(t, server+"  public_url: https://tsune.example.com\n  trusted_proxies: [127.0.0.1]\n", "auth:\n  disable_token_signin: true\n  github:\n    enabled: true\n")
 	r.needsARestart(t, "server.public_url", "server.trusted_proxies", "auth")
 
-	if status := planetest.Must(t, r.Anyone().Identity.GetAuthStatus, &jidokav1.GetAuthStatusRequest{}); !slices.Equal(status.Methods, []jidokav1.AuthMethod{jidokav1.AuthMethod_AUTH_METHOD_TOKEN}) {
+	if status := planetest.Must(t, r.Anyone().Identity.GetAuthStatus, &tsunev1.GetAuthStatusRequest{}); !slices.Equal(status.Methods, []tsunev1.AuthMethod{tsunev1.AuthMethod_AUTH_METHOD_TOKEN}) {
 		t.Fatalf("sign-in after the reload = %v, want tokens and no GitHub", status)
 	}
 	r.SignIn(t, r.Operator.Token)
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, r.URL+"/api/jidoka.v1.IdentityService/SignIn", strings.NewReader(`{"token":"wrong"}`))
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, r.URL+"/api/tsune.v1.IdentityService/SignIn", strings.NewReader(`{"token":"wrong"}`))
 	if err != nil {
 		t.Fatal(err)
 	}

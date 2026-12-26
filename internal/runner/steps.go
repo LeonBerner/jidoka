@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Workspace, dataDirectory string) runnerv1.Completion {

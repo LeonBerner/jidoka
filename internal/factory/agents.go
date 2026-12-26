@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // Needs leaves out an agent of a native harness that names its own program,
@@ -30,7 +30,7 @@ func (f *Factory) Needs(pipeline Pipeline) []string {
 	return needs
 }
 
-var agentCall = regexp.MustCompile(`jidoka\s+agent\s+([A-Za-z0-9][A-Za-z0-9_-]*)`)
+var agentCall = regexp.MustCompile(`tsune\s+agent\s+([A-Za-z0-9][A-Za-z0-9_-]*)`)
 
 type StepScript struct {
 	Path    string `json:"path"`

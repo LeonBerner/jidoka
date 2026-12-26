@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package tsune.v1;
+
+import "google/protobuf/timestamp.proto";
+import "tsune/v1/access.proto";
+
+option go_package = "github.com/LeonBerner/tsune/api/tsune/v1;tsunev1";
+
+// ForgeService gives forge tokens to coding agents that run outside Tsune. A
+// run gets its forge tokens from the runner protocol, never from here.
+service ForgeService {
+  // CreateReadToken makes a forge token that only reads one repository. It fails
+  // with INVALID_ARGUMENT for text that is not a repository. It fails with
+  // PERMISSION_DENIED for a repository that the caller's token does not name. The
+  // same goes for one that the owner of the token may not read on the forge. It
+  // fails with
+  // FAILED_PRECONDITION for a repository that is not a project, and for a forge
+  // that cannot make such a token. It fails with UNAVAILABLE when the forge gives
+  // no answer.
+  rpc CreateReadToken(CreateReadTokenRequest) returns (CreateReadTokenResponse) {
+    option (tsune.v1.access) = ACCESS_FORGE;
+    option (tsune.v1.forge_permission) = FORGE_PERMISSION_NOT_NEEDED;
+  }
+}
+
+// CreateReadTokenRequest names the repository to read.
+message CreateReadTokenRequest {
+  // repository is the repository, such as owner/name.
+  string repository = 1;
+}
+
+// CreateReadTokenResponse is the forge token, once.
+message CreateReadTokenResponse {
+  // secret is the forge token.
+  string secret = 1;
+  // expires_at is when the forge stops accepting the token.
+  google.protobuf.Timestamp expires_at = 2;
+}

@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 var limitPolicy = RetryPolicies{UsageLimit: {Retries: 2, MaxWait: 24 * time.Hour}, RunFailed: {Retries: 3}}

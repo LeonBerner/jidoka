@@ -9,14 +9,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func TestAWorkflowChangeIsHeldUntilAPersonAllowsThePush(t *testing.T) {
 	s := startWith(t, options{claude: func(output string) string {
 		return "#!/bin/sh\n" + fakeLaterSteps(output) + `cat > /dev/null
-echo '- None.' > "$JIDOKA_DIR/assumptions.md"
+echo '- None.' > "$TSUNE_DIR/assumptions.md"
 mkdir -p .github/workflows
 echo 'on: push' > .github/workflows/ci.yml
 git add --all
@@ -38,11 +38,11 @@ git commit --quiet -m 'change the workflow'
 		t.Fatalf("the remote has branches %q, want only main", got)
 	}
 
-	if _, err := s.jobClient().RerunJob(t.Context(), withToken(connect.NewRequest(&jidokav1.RerunJobRequest{JobId: created.Id, FromStep: "publish", AllowHeldPush: true}), s.token)); err != nil {
+	if _, err := s.jobClient().RerunJob(t.Context(), withToken(connect.NewRequest(&tsunev1.RerunJobRequest{JobId: created.Id, FromStep: "publish", AllowHeldPush: true}), s.token)); err != nil {
 		t.Fatal(err)
 	}
 	s.waitForState(t, created.Id, jobs.PRReady)
-	if got := branches(); !strings.Contains(got, "jidoka/"+created.Id) {
+	if got := branches(); !strings.Contains(got, "tsune/"+created.Id) {
 		t.Fatalf("the remote has branches %q, want the job's", got)
 	}
 	if merged := s.github.Merged(); len(merged) != 0 {
@@ -64,7 +64,7 @@ func TestAPipelinesScannerHoldsAPush(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := string(body); strings.Contains(text, "GH_TOKEN=") || strings.Contains(text, "GITHUB_TOKEN=") || !strings.Contains(text, "JIDOKA_BASE_REF=") {
+	if text := string(body); strings.Contains(text, "GH_TOKEN=") || strings.Contains(text, "GITHUB_TOKEN=") || !strings.Contains(text, "TSUNE_BASE_REF=") {
 		t.Fatalf("the scanner's environment:\n%s", text)
 	}
 }

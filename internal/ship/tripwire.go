@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 type skippedTestMarker struct {
@@ -70,12 +70,12 @@ var skipOptionPattern = regexp.MustCompile("(?:^|[^\\w$.])(skip|todo)\\s*:\\s*(?
 //   - changes to agent instructions (AGENTS.md, CLAUDE.md), which every later
 //     agent step in the repository reads
 //   - changes to CODEOWNERS, which decides who must approve a change
-//   - changes to the merge policy (.jidoka/merge-policy.md, MERGE_POLICY.md)
-//   - changes to the warm workspace setup (.jidoka/setup.yaml), which runs on
+//   - changes to the merge policy (.tsune/merge-policy.md, MERGE_POLICY.md)
+//   - changes to the warm workspace setup (.tsune/setup.yaml), which runs on
 //     every warm runner and reaches every later run of the project
-//   - changes to the repository's checks (.jidoka/checks.yaml), so no change
+//   - changes to the repository's checks (.tsune/checks.yaml), so no change
 //     weakens what later changes must pass without a person seeing it
-//   - changes to formal checks (.jidoka/verify/), so no change weakens a
+//   - changes to formal checks (.tsune/verify/), so no change weakens a
 //     property without a person seeing it
 //   - changes to database/SQL migration files
 //   - added skipped/disabled tests in test files
@@ -165,9 +165,9 @@ func protectedPathReason(name string) string {
 		return "modifies agent instructions " + clean
 	case slices.Contains(codeOwnersPaths, lower):
 		return "modifies code owners " + clean
-	case lower == ".jidoka/merge-policy.md" || lower == "merge_policy.md":
+	case lower == ".tsune/merge-policy.md" || lower == "merge_policy.md":
 		return "modifies merge policy " + clean
-	case lower == ".jidoka/setup.yaml":
+	case lower == ".tsune/setup.yaml":
 		return "modifies warm workspace setup " + clean
 	case lower == RepositoryChecksPath:
 		return "modifies repository checks " + clean

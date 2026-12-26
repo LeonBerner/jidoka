@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
-	"github.com/LeonBerner/jidoka/internal/traces"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/metrics/prometheus"
+	"github.com/LeonBerner/tsune/internal/traces"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 func scrapeRegistry(t *testing.T, registry *prometheus.Registry) string {
@@ -65,8 +65,8 @@ func TestATrackerCallIsTimedByTheTrackerTheOperationAndTheOutcome(t *testing.T) 
 	}
 	body := scrapeRegistry(t, registry)
 	hasAll(t, body,
-		`jidoka_tracker_call_seconds_count{service="linear",operation="states",outcome="ok"} 1`,
-		`jidoka_tracker_call_seconds_count{service="linear",operation="comment",outcome="error"} 1`,
+		`tsune_tracker_call_seconds_count{service="linear",operation="states",outcome="ok"} 1`,
+		`tsune_tracker_call_seconds_count{service="linear",operation="comment",outcome="error"} 1`,
 	)
 	if strings.Contains(body, "ENG-1") {
 		t.Errorf("a tracker call's labels name the issue:\n%s", body)
@@ -88,8 +88,8 @@ func TestACollectorCallIsTimedByItsOutcome(t *testing.T) {
 		t.Fatalf("Export: %v", err)
 	}
 	hasAll(t, scrapeRegistry(t, registry),
-		`jidoka_collector_call_seconds_count{service="otlp",operation="export",outcome="ok"} 1`,
-		`jidoka_collector_call_seconds_count{service="otlp",operation="export",outcome="permanent"} 1`,
+		`tsune_collector_call_seconds_count{service="otlp",operation="export",outcome="ok"} 1`,
+		`tsune_collector_call_seconds_count{service="otlp",operation="export",outcome="permanent"} 1`,
 	)
 	if calls.measureExporter(nil) != nil {
 		t.Error("no exporter was measured into one")

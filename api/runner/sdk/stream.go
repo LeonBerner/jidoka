@@ -12,7 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 const welcomeTimeout = 10 * time.Second
@@ -74,7 +74,7 @@ func (s *stream) session(ctx context.Context) (*session, error) {
 	}
 	s.live = live
 	s.worked.Store(true)
-	fmt.Fprintf(s.log, "jidoka: connected to the control plane at %s over a stream\n", s.client.base)
+	fmt.Fprintf(s.log, "tsune: connected to the control plane at %s over a stream\n", s.client.base)
 	return live, nil
 }
 
@@ -113,7 +113,7 @@ func (s *stream) open(ctx context.Context) (*session, error) {
 	}
 	go live.read(s.stop, func(err error) {
 		if s.lifetime.Err() == nil {
-			fmt.Fprintf(s.log, "jidoka: the stream to the control plane at %s ended: %v\n", s.client.base, err)
+			fmt.Fprintf(s.log, "tsune: the stream to the control plane at %s ended: %v\n", s.client.base, err)
 		}
 	})
 	return live, nil

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func TestAFailedCompletionIsLoggedAndRetried(t *testing.T) {
@@ -26,7 +26,7 @@ func TestAFailedCompletionIsLoggedAndRetried(t *testing.T) {
 	if !strings.Contains(s.log.String(), "Bad credentials") {
 		t.Fatalf("the log does not say why:\n%s", s.log.String())
 	}
-	if view := s.job(t, created.Id); view.State != jidokav1.JobState_JOB_STATE_RUNNING {
+	if view := s.job(t, created.Id); view.State != tsunev1.JobState_JOB_STATE_RUNNING {
 		t.Fatalf("job = %v", view)
 	}
 	s.github.Recover()

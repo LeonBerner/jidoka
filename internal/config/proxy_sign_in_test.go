@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func TestProxySignInIsSetFromTheFileOrTheEnvironment(t *testing.T) {
@@ -44,9 +44,9 @@ func TestProxySignInIsSetFromTheFileOrTheEnvironment(t *testing.T) {
 		{"auth:\n  proxy:\n    header: X-Forwarded-Preferred-Username\n    match: github-id\n", "X-Forwarded-Preferred-Username holds a login"},
 		{"auth:\n  proxy:\n    match: email\n", "auth.proxy.match needs auth.proxy.header"},
 		{"auth:\n  proxy:\n    header: \"X Email\"\n", `auth.proxy.header: "X Email" is not a header name`},
-		{"auth:\n  proxy:\n    header: authorization\n", "Jidoka reads Authorization for something else"},
-		{"auth:\n  proxy:\n    header: X-Forwarded-For\n", "Jidoka reads X-Forwarded-For for something else"},
-		{"auth:\n  proxy:\n    header: Jidoka-Proxy-Secret\n", "Jidoka reads Jidoka-Proxy-Secret for something else"},
+		{"auth:\n  proxy:\n    header: authorization\n", "Tsune reads Authorization for something else"},
+		{"auth:\n  proxy:\n    header: X-Forwarded-For\n", "Tsune reads X-Forwarded-For for something else"},
+		{"auth:\n  proxy:\n    header: Tsune-Proxy-Secret\n", "Tsune reads Tsune-Proxy-Secret for something else"},
 		{"auth:\n  proxy:\n    header: X-Forwarded-Email\n    secret: " + secret + "\n", "secret"},
 	} {
 		if _, err := LoadConfig(writeTempConfig(t, bad.yaml)); err == nil || !strings.Contains(err.Error(), bad.want) {

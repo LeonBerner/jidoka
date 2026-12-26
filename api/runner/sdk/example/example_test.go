@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/api/runner/conformance"
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
+	"github.com/LeonBerner/tsune/api/runner/conformance"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
 )
 
 func TestTheExampleRunnerPassesTheConformanceSuite(t *testing.T) {

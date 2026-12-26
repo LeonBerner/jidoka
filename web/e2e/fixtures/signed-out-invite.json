@@ -2,7 +2,7 @@
   "description": "Nobody is signed in, and the visitor opened an invite link for the member role. GitHub sign-in only.",
   "extends": "signed-out",
   "responses": {
-    "GET /api/jidoka.v1.IdentityService/GetAuthStatus": {
+    "GET /api/tsune.v1.IdentityService/GetAuthStatus": {
       "body": {
         "authenticated": false,
         "methods": [
@@ -10,7 +10,7 @@
         ]
       }
     },
-    "POST /api/jidoka.v1.IdentityService/PrepareInvite": {
+    "POST /api/tsune.v1.IdentityService/PrepareInvite": {
       "body": {
         "role": "USER_ROLE_MEMBER",
         "targetHint": "github:alice",

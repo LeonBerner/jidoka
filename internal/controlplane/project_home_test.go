@@ -8,17 +8,17 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
-func setHome(t *testing.T, p *planetest.Plane, repository, home string) (*jidokav1.Setup, error) {
+func setHome(t *testing.T, p *planetest.Plane, repository, home string) (*tsunev1.Setup, error) {
 	t.Helper()
-	return updateProject(t, p.Operator, &jidokav1.Project{Repository: repository, Home: home}, "home")
+	return updateProject(t, p.Operator, &tsunev1.Project{Repository: repository, Home: home}, "home")
 }
 
 func TestSettingsSetsTheHomeRepositoryOfAProjectAddedInTheApp(t *testing.T) {
@@ -89,7 +89,7 @@ func TestSettingsSetsTheHomeRepositoryOfAProjectAddedInTheApp(t *testing.T) {
 func TestAHomeRepositoryCannotGetOneOrBeRemovedWhileAProjectNamesIt(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	remove := func(repository string) error {
-		_, err := planetest.Call(t, p.Operator.Setup.RemoveProject, &jidokav1.RemoveProjectRequest{Repository: repository})
+		_, err := planetest.Call(t, p.Operator.Setup.RemoveProject, &tsunev1.RemoveProjectRequest{Repository: repository})
 		return err
 	}
 	addProject(t, p, "owner/home")
@@ -103,7 +103,7 @@ func TestAHomeRepositoryCannotGetOneOrBeRemovedWhileAProjectNamesIt(t *testing.T
 	if err := remove("Owner/Home"); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "the home repository of owner/app") {
 		t.Fatalf("removing the home repository: err = %v", err)
 	}
-	if setup := planetest.Must(t, p.Operator.Setup.GetSetup, &jidokav1.GetSetupRequest{}).Setup; projectIn(setup, "owner/home") == nil {
+	if setup := planetest.Must(t, p.Operator.Setup.GetSetup, &tsunev1.GetSetupRequest{}).Setup; projectIn(setup, "owner/home") == nil {
 		t.Fatalf("projects = %v, want owner/home kept", setup.Projects)
 	}
 	if _, err := setHome(t, p, "owner/app", ""); err != nil {
@@ -120,7 +120,7 @@ func TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings(t *testing
 	files.configure(t, onDisk(repositories, ""))
 	p := files.start(t, planetest.Options{})
 	files.configure(t, onDisk(repositories, "projects:\n  owner/alpha:\n    home: owner/home\n"))
-	if changed := planetest.Must(t, p.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{}).Changed; !slices.Contains(changed, "projects.owner/alpha.home: none -> owner/home") {
+	if changed := planetest.Must(t, p.Operator.Pipelines.Reload, &tsunev1.ReloadRequest{}).Changed; !slices.Contains(changed, "projects.owner/alpha.home: none -> owner/home") {
 		t.Fatalf("changed = %q", changed)
 	}
 	addProject(t, p, "owner/app")
@@ -137,10 +137,10 @@ func TestAReloadAppliesAHomeRepositoryAndRefusesOneThatBreaksSettings(t *testing
 	} {
 		t.Run(name, func(t *testing.T) {
 			files.configure(t, broken.config)
-			if _, err := planetest.Call(t, p.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{}); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), broken.want) {
+			if _, err := planetest.Call(t, p.Operator.Pipelines.Reload, &tsunev1.ReloadRequest{}); planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), broken.want) {
 				t.Fatalf("err = %v, want %q", err, broken.want)
 			}
-			sameHomes(t, planetest.Must(t, p.Operator.Setup.GetSetup, &jidokav1.GetSetupRequest{}).Setup, want)
+			sameHomes(t, planetest.Must(t, p.Operator.Setup.GetSetup, &tsunev1.GetSetupRequest{}).Setup, want)
 
 			next, err := config.LoadConfig(filepath.Join(string(files), "config.yaml"))
 			if err != nil {
@@ -178,7 +178,7 @@ func TestAPublicProjectWithAPrivateHomeIsWarnedAbout(t *testing.T) {
 			files := newFactoryFiles(t)
 			files.configure(t, onDisk(repositories, homes))
 			p := files.start(t, planetest.Options{Forges: github.Forges()})
-			warnings := planetest.Must(t, p.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{}).Warnings
+			warnings := planetest.Must(t, p.Operator.Pipelines.Reload, &tsunev1.ReloadRequest{}).Warnings
 			if len(warnings) != len(test.want) {
 				t.Fatalf("warnings = %q, want %d", warnings, len(test.want))
 			}

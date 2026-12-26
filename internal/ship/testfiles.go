@@ -61,7 +61,7 @@ func isTestFile(file string) bool {
 	return testFileOf(file, func(pattern testFilePattern) bool { return pattern.tripwire })
 }
 
-// A path with a line break is never held out, since JIDOKA_HOLDOUT_FILES puts
+// A path with a line break is never held out, since TSUNE_HOLDOUT_FILES puts
 // one path on each line.
 func isHeldOutFile(file string) bool {
 	return !strings.ContainsAny(file, "\n\r\x00") &&

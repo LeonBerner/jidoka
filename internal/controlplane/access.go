@@ -7,10 +7,10 @@ import (
 	"io"
 	"slices"
 
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
 )
 
 func newAccess(people *identity.Store, now *current, audit *apicall.AuditLog, log io.Writer) *access.Checker {
@@ -26,7 +26,7 @@ func newAccess(people *identity.Store, now *current, audit *apicall.AuditLog, lo
 		},
 		Refused: audit.WriteRefused,
 		Unread: func(repo string, err error) {
-			fmt.Fprintf(log, "jidoka: %s is hidden from people who are not admins, because its forge did not say who may read it: %v\n", repo, err)
+			fmt.Fprintf(log, "tsune: %s is hidden from people who are not admins, because its forge did not say who may read it: %v\n", repo, err)
 		},
 	}
 }

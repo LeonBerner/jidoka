@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 type stepUserRunner struct {
@@ -53,7 +53,7 @@ func newStepUserRunner(t *testing.T, sandbox Sandbox, names ...string) stepUserR
 	}
 	// The parent of t.TempDir is private to root, so the runner lives where
 	// the step users can pass through to their own runs.
-	base, err := os.MkdirTemp("", "jidoka-step-user-")
+	base, err := os.MkdirTemp("", "tsune-step-user-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestARunCannotReachTheRunOfAnotherStepUser(t *testing.T) {
 	workspaceFile, pidFile, done := filepath.Join(s.output, "workspace"), filepath.Join(s.output, "pid"), filepath.Join(s.output, "done")
 	first := sandboxedRequest(fmt.Sprintf(`echo "the first run's work" > work.txt
 pwd > %[1]s
-exec env JIDOKA_TEST_SECRET=the-first-runs-secret sh -c 'echo $$ > %[2]s; while [ ! -e %[3]s ]; do sleep 0.05; done'`, workspaceFile, pidFile, done))
+exec env TSUNE_TEST_SECRET=the-first-runs-secret sh -c 'echo $$ > %[2]s; while [ ! -e %[3]s ]; do sleep 0.05; done'`, workspaceFile, pidFile, done))
 	results := make(chan runnerv1.Completion, 1)
 	go func() { results <- s.local.Execute(t.Context(), first) }()
 	defer func() {
@@ -219,7 +219,7 @@ func TestAStepUsersDetachedProcessStopsWhenTheStepEnds(t *testing.T) {
 func TestAStepUsersProcessThatHidesFromItsStepEndsWithTheRun(t *testing.T) {
 	s := newStepUserRunner(t, Sandbox{}, "nobody")
 	pidFile := filepath.Join(s.output, "pid")
-	s.mustSucceed(t, fmt.Sprintf("env -u JIDOKA_PROCESS_OWNER setsid sh -c 'echo $$ > %[1]s; exec sleep 600' </dev/null >/dev/null 2>&1 &\nwhile [ ! -s %[1]s ]; do sleep 0.05; done", pidFile))
+	s.mustSucceed(t, fmt.Sprintf("env -u TSUNE_PROCESS_OWNER setsid sh -c 'echo $$ > %[1]s; exec sleep 600' </dev/null >/dev/null 2>&1 &\nwhile [ ! -s %[1]s ]; do sleep 0.05; done", pidFile))
 	pid := waitForPID(t, pidFile)
 	defer syscall.Kill(pid, syscall.SIGKILL)
 	if running(pid) {
@@ -252,7 +252,7 @@ func TestARestartedRunnerStopsALostRunOfAStepUser(t *testing.T) {
 	s := newStepUserRunner(t, Sandbox{}, "nobody")
 	loseRun(t, s.data, localRun, marker(1)+"\n")
 	leftover := exec.Command("setsid", "sh", "-c", "sleep 600 </dev/null >/dev/null 2>&1 & echo $!")
-	leftover.Env = append(os.Environ(), "JIDOKA_PROCESS_OWNER="+marker(1))
+	leftover.Env = append(os.Environ(), "TSUNE_PROCESS_OWNER="+marker(1))
 	leftover.SysProcAttr = &syscall.SysProcAttr{Credential: s.users[0]}
 	out, err := leftover.Output()
 	if err != nil {
@@ -315,7 +315,7 @@ func checkpointAsTheStepUser(t *testing.T, s stepUserRunner) {
 		cloneStep(remote),
 		runnerv1.Step{Name: "implement", Run: `echo feature > feature.txt && git add feature.txt && git commit --quiet -m "Add feature"
 echo note > notes.txt
-echo "Chose a patch." > "$JIDOKA_DIR/assumptions.md"`},
+echo "Chose a patch." > "$TSUNE_DIR/assumptions.md"`},
 		runnerv1.Step{Name: "review", Run: "exit 1"},
 	)
 	saved := s.local.Execute(t.Context(), first)
@@ -327,7 +327,7 @@ echo "Chose a patch." > "$JIDOKA_DIR/assumptions.md"`},
 	resumed := localRequest(
 		cloneStep(remote),
 		runnerv1.Step{Name: "implement", Run: "exit 99"},
-		runnerv1.Step{Name: "review", Run: `grep -qx feature feature.txt && grep -qx note notes.txt && test -O "$JIDOKA_DIR/assumptions.md" && grep -qx "Chose a patch." "$JIDOKA_DIR/assumptions.md"`},
+		runnerv1.Step{Name: "review", Run: `grep -qx feature feature.txt && grep -qx note notes.txt && test -O "$TSUNE_DIR/assumptions.md" && grep -qx "Chose a patch." "$TSUNE_DIR/assumptions.md"`},
 	)
 	resumed.RunID = "run_0123456789abcdef01234568"
 	resumed.ResumeFromStep = "review"
@@ -341,7 +341,7 @@ func TestAStepUsersTemporaryFilesStayInItsRun(t *testing.T) {
 	s := newStepUserRunner(t, Sandbox{}, "nobody", "daemon")
 	pathFile, done := filepath.Join(s.output, "temporary"), filepath.Join(s.output, "done")
 	request := sandboxedRequest(fmt.Sprintf(`umask 022
-temporary="${TMPDIR:-/tmp}/jidoka-test-$$"
+temporary="${TMPDIR:-/tmp}/tsune-test-$$"
 echo "the run's temporary secret" > "$temporary"
 echo "$temporary" > %[1]s
 while [ ! -e %[2]s ]; do sleep 0.05; done`, pathFile, done))

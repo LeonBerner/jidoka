@@ -14,7 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 const fixtureRun = "run_0123456789abcdef01234567"
@@ -234,7 +234,7 @@ func TestDaemonExplainsARejectedTokenOnce(t *testing.T) {
 		if got := strings.Count(log.String(), want); got != 1 {
 			t.Fatalf("logged the rejection %d times, want once; log:\n%s", got, log.String())
 		}
-		if !strings.Contains(log.String(), "a different Jidoka") || !strings.Contains(log.String(), "revoked") {
+		if !strings.Contains(log.String(), "a different Tsune") || !strings.Contains(log.String(), "revoked") {
 			t.Fatalf("log does not explain the likely causes:\n%s", log.String())
 		}
 		if strings.Contains(log.String(), "asking the control plane for a run:") {
@@ -428,7 +428,7 @@ func TestDaemonGivesUpOnACompletionRefusedUntilItsBudgetEndsAndFreesTheSlot(t *t
 		if count < 2 || count > 10 {
 			t.Fatalf("attempts = %d, want between 2 and 10 with exponential backoff", count)
 		}
-		if !strings.Contains(log.String(), "jidoka: report run "+fixtureRun) {
+		if !strings.Contains(log.String(), "tsune: report run "+fixtureRun) {
 			t.Fatalf("expected failure log for %s, got:\n%s", fixtureRun, log.String())
 		}
 		if _, err := os.Stat(runDirectory(daemon.dataDirectory, fixtureRun)); !os.IsNotExist(err) {

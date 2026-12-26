@@ -1,5 +1,5 @@
 {
-  "name": "jidoka-runner-agents",
+  "name": "tsune-runner-agents",
   "private": true,
   "dependencies": {
     "@anthropic-ai/claude-code": "2.1.354",

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fakegh"
 )
 
 func TestInitWritesFactoryManifestAndFactoryIsCurrent(t *testing.T) {
@@ -48,12 +48,12 @@ func TestInitWritesFactoryManifestAndFactoryIsCurrent(t *testing.T) {
 }
 
 func TestStartWarnsAboutOutdatedFactoryFilesAndNamesUpgradeCommand(t *testing.T) {
-	fakegh.Install(t, "jidoka-bot")
+	fakegh.Install(t, "tsune-bot")
 	directory := inTempDirectory(t)
 	if exitCode := Execute(t.Context(), []string{"init"}, strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{}, "test"); exitCode != 0 {
 		t.Fatalf("init exit code = %d", exitCode)
 	}
-	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: .jidoka/jobs.db\n  factory: factory\n\ngithub:\n  handle: jidoka-bot\n")
+	writeConfigFile(t, directory, "config.yaml", "server:\n  listen: 127.0.0.1:0\n  database: .tsune/jobs.db\n  factory: factory\n\ngithub:\n  handle: tsune-bot\n")
 
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
@@ -96,11 +96,11 @@ func TestStartWarnsAboutOutdatedFactoryFilesAndNamesUpgradeCommand(t *testing.T)
 	}
 	output := staleStderr.body.String()
 	for _, want := range []string{
-		"jidoka: warning:",
+		"tsune: warning:",
 		"agents/publish.md (edited)",
 		"scripts/publish.sh",
 		"scripts/revise.sh (missing)",
-		"jidoka factory upgrade",
+		"tsune factory upgrade",
 	} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("start stderr missing %q:\n%s", want, output)
@@ -256,7 +256,7 @@ func TestFactoryCheckNamesEveryBadAgentFileAndTheKey(t *testing.T) {
 
 func TestFactoryCheckValidatesTheFactoryAgainstTheConfig(t *testing.T) {
 	directory := initFactory(t)
-	writeConfigFile(t, directory, "config.yaml", "server:\n  factory: factory\n  default_pipeline: ghost\n\ngithub:\n  handle: jidoka-bot\n")
+	writeConfigFile(t, directory, "config.yaml", "server:\n  factory: factory\n  default_pipeline: ghost\n\ngithub:\n  handle: tsune-bot\n")
 	exitCode, _, stderr := factoryCheck(t)
 	if exitCode != 1 || !strings.Contains(stderr, `default_pipeline "ghost" is not in the factory`) {
 		t.Fatalf("exit = %d, stderr = %q", exitCode, stderr)
@@ -284,7 +284,7 @@ func TestStartNamesEveryFactoryProblemAndTheCheckCommand(t *testing.T) {
 	writeConfigFile(t, directory, "factory/agents/publish.md", "no front matter\n")
 	var stderr bytes.Buffer
 	exitCode := Execute(t.Context(), []string{"start"}, strings.NewReader(""), &bytes.Buffer{}, &stderr, "test")
-	for _, want := range []string{"\nagents/publish.md: ", "\nagents/review.md: ", "\nRun jidoka factory check to check a fix without starting"} {
+	for _, want := range []string{"\nagents/publish.md: ", "\nagents/review.md: ", "\nRun tsune factory check to check a fix without starting"} {
 		if exitCode == 0 || !strings.Contains(stderr.String(), want) {
 			t.Errorf("exit = %d, stderr = %q, want %q", exitCode, stderr.String(), want)
 		}

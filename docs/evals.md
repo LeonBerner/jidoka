@@ -10,8 +10,8 @@ The changed factory is the **candidate factory**. Each replay is an **eval job**
 2. Start an eval:
 
    ```sh
-   jidoka eval start
-   jidoka eval report --wait <eval>
+   tsune eval start
+   tsune eval report --wait <eval>
    ```
 
    `eval start` prints the eval's name. `eval report --wait` waits until no eval job is queued or
@@ -20,7 +20,7 @@ The changed factory is the **candidate factory**. Each replay is an **eval job**
    [reload](configuration.md#apply-a-change-without-a-restart) the change.
 
 To replay jobs that you choose, name them:
-`jidoka eval start j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d`. To replay each job more than once, add
+`tsune eval start j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d`. To replay each job more than once, add
 `--trials 3`. To read the candidate from another directory, add `--factory <dir>`.
 
 ### Start an eval from the web app
@@ -37,7 +37,7 @@ To replay jobs that you choose, name them:
 2. Compare them:
 
    ```sh
-   jidoka eval compare --wait router=<eval> baseline=<eval>
+   tsune eval compare --wait router=<eval> baseline=<eval>
    ```
 
    It prints one column for each eval, over the jobs that every eval replayed, and a verdict for
@@ -50,7 +50,7 @@ To replay jobs that you choose, name them:
 
    ```yaml
      - name: holdout
-       run: jidoka holdout -- go test ./...
+       run: tsune holdout -- go test ./...
    ```
 
 2. Start the eval.
@@ -58,20 +58,20 @@ To replay jobs that you choose, name them:
 
 ## Measure the router
 
-The `core` router skill must earn its place. One command in the Jidoka repository builds the
+The `core` router skill must earn its place. One command in the Tsune repository builds the
 variants of a factory, starts an eval of each over the same jobs, and compares them.
 
 1. Choose the jobs to replay.
    With no job named, each variant would choose the jobs that its own changes touch. Then the
    evals would not replay the same work.
-2. Run the command where `jidoka eval start` reaches your control plane:
+2. Run the command where `tsune eval start` reaches your control plane:
 
    ```sh
-   python3 scripts/measure_router.py --factory /srv/jidoka/factory --trials 3 \
+   python3 scripts/measure_router.py --factory /srv/tsune/factory --trials 3 \
      j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d j_51d2a8e09c3b7f41
    ```
 
-   It reaches the control plane with `$JIDOKA_URL` and `$JIDOKA_TOKEN`, or from the directory that
+   It reaches the control plane with `$TSUNE_URL` and `$TSUNE_TOKEN`, or from the directory that
    holds `config.yaml`. The factory directory must be on disk.
 3. Read the comparison of the variants.
    If the command stops part of the way, run it again. It starts only the trials that are
@@ -87,23 +87,23 @@ variants of a factory, starts an eval of each over the same jobs, and compares t
    implement   agents/implement.md without the router
    baseline    agents/implement.md without the router, and no skills/
 
-   $ jidoka eval start --dry-run --factory $VARIANTS/router
+   $ tsune eval start --dry-run --factory $VARIANTS/router
    The candidate factory in $VARIANTS/router loads: 2 pipelines, 6 agents and 18 files in skills/. Started nothing.
    ...
    Dry run: 3 variants load. Without --dry-run, each replays 1 job in 1 trial.
    ```
 
-   It builds every variant, and checks that each loads with `jidoka eval start --dry-run`. That
+   It builds every variant, and checks that each loads with `tsune eval start --dry-run`. That
    makes the check that `eval start` makes, and reaches no control plane.
 
 ### Measure a pull request that changes skills
 
-1. Check out the pull request in the Jidoka repository.
+1. Check out the pull request in the Tsune repository.
 2. Run the command with `--skills skills`, and the same jobs and `--trials` as the last run:
 
    ```sh
    gh pr checkout <number>
-   python3 scripts/measure_router.py --factory /srv/jidoka/factory --skills skills --trials 3 \
+   python3 scripts/measure_router.py --factory /srv/tsune/factory --skills skills --trials 3 \
      j_3f9a2c1d7b6e4a00 j_8c1d0e2f4a5b6c7d j_51d2a8e09c3b7f41
    ```
 
@@ -116,10 +116,10 @@ variants of a factory, starts an eval of each over the same jobs, and compares t
 
 | Command | What it does |
 | --- | --- |
-| `jidoka eval start [JOB_ID...]` | Read and check the candidate, start an eval job for each trial of each job, and print the eval's name |
-| `jidoka eval report <eval>` | Print the report of one eval |
-| `jidoka eval compare [LABEL=]<eval> [LABEL=]<eval>...` | Compare two or more evals over the jobs that every one of them replayed. `LABEL=` names a column and is optional |
-| `jidoka holdout -- <command>` | Run the held-out tests in an eval job's merge gate run. Outside an eval job, it does nothing |
+| `tsune eval start [JOB_ID...]` | Read and check the candidate, start an eval job for each trial of each job, and print the eval's name |
+| `tsune eval report <eval>` | Print the report of one eval |
+| `tsune eval compare [LABEL=]<eval> [LABEL=]<eval>...` | Compare two or more evals over the jobs that every one of them replayed. `LABEL=` names a column and is optional |
+| `tsune holdout -- <command>` | Run the held-out tests in an eval job's merge gate run. Outside an eval job, it does nothing |
 
 | Flag | Command | Default | What it does |
 | --- | --- | --- | --- |
@@ -128,10 +128,10 @@ variants of a factory, starts an eval of each over the same jobs, and compares t
 | `--trials` | `eval start` | `1` | How many times to replay each job, from 1 to 5. The jobs times the trials is at most 100 |
 | `--dry-run` | `eval start` | off | Check that the candidate loads, say what it holds, and start nothing |
 | `--wait` | `eval report`, `eval compare` | off | Wait until no eval job of the evals is queued or running |
-| `--url`, `--token` | every `eval` command | `$JIDOKA_URL` and `$JIDOKA_TOKEN`, or the local configuration | Reach a control plane on another machine, as with `jidoka reload` |
+| `--url`, `--token` | every `eval` command | `$TSUNE_URL` and `$TSUNE_TOKEN`, or the local configuration | Reach a control plane on another machine, as with `tsune reload` |
 | `--timeout` | `holdout` | 10 minutes | Stop the command after this long. It then counts as failed |
 
-Starting an eval needs a full operator token (`jidoka.v1.EvalService/StartEval`), because the
+Starting an eval needs a full operator token (`tsune.v1.EvalService/StartEval`), because the
 candidate's scripts run on your runners as a reload would let them. Reading a report needs a read
 token.
 
@@ -145,7 +145,7 @@ token.
 | `--prune` | off | Add one variant for each principle, without it |
 | `--holdout-command 'go test ./...'` | none | Run the held-out tests with this command in every variant |
 | `--dry-run` | off | Build the variants, check that each loads, and start nothing |
-| `--jidoka` | `jidoka` | The `jidoka` binary, when it is not on `PATH` |
+| `--tsune` | `tsune` | The `tsune` binary, when it is not on `PATH` |
 
 ### Router variants
 
@@ -157,7 +157,7 @@ The command builds three variants of the factory in a temporary directory:
 | `implement` | `agents/implement.md` with the prompt from before the router ([`scripts/implement-without-router.txt`](../scripts/implement-without-router.txt)) under the factory's own front matter. The skills stay. |
 | `baseline` | That prompt, and no `skills/` folder at all. |
 
-It starts an eval of each with `jidoka eval start --trials`, then runs `jidoka eval compare --wait`
+It starts an eval of each with `tsune eval start --trials`, then runs `tsune eval compare --wait`
 on the three.
 
 `--prune` adds one variant for each file in `skills/core/references/principles`. The variant has
@@ -166,7 +166,7 @@ variants with the router. A principle whose variant ties with the router is one 
 do not need.
 
 `--holdout-command` ends the steps of each pipeline with a merge gate run of its own, with
-`jidoka holdout -- go test ./...`. The command is then part of every variant alike, and a pipeline
+`tsune holdout -- go test ./...`. The command is then part of every variant alike, and a pipeline
 that extends one inherits the step. The comparison judges the variants by the held-out tests
 wherever they ran them for the same jobs.
 
@@ -181,7 +181,7 @@ after an interruption, or with more `--trials`, is safe.
 | Python | `test_*.py` and `*_test.py` |
 | JavaScript, TypeScript and others | `*.test.*` and `*.spec.*`, and a JavaScript or TypeScript file under `__tests__/` |
 
-A Rust file holds its tests beside the code that they test, so Jidoka never holds it out.
+A Rust file holds its tests beside the code that they test, so Tsune never holds it out.
 
 ### The report
 
@@ -252,9 +252,9 @@ the next. With `--trials 3`, the control plane replays each job three times. Eac
 ### What an eval job is
 
 The control plane starts one eval job for each trial of each job. An eval job has the same prompt,
-repository, pipeline, inputs, overrides and `JIDOKA_MERGE_SHA` as its job. It has no
-`JIDOKA_PARENT_JOB_ID`, because an eval job is not a linked job. It uses the candidate factory for
-every run, and starts from the commit that the job started from (`JIDOKA_BASE_SHA`).
+repository, pipeline, inputs, overrides and `TSUNE_MERGE_SHA` as its job. It has no
+`TSUNE_PARENT_JOB_ID`, because an eval job is not a linked job. It uses the candidate factory for
+every run, and starts from the commit that the job started from (`TSUNE_BASE_SHA`).
 
 The control plane checks every job first, and starts none when one cannot be replayed:
 
@@ -272,17 +272,17 @@ snapshot.
 
 ### What an eval job reaches
 
-An eval job is a normal job with source `eval` that reaches nothing outside Jidoka:
+An eval job is a normal job with source `eval` that reaches nothing outside Tsune:
 
-- Jidoka never merges its pull request, whatever its project's `auto_merge` says. Every step sees
-  `JIDOKA_AUTO_MERGE=false`.
+- Tsune never merges its pull request, whatever its project's `auto_merge` says. Every step sees
+  `TSUNE_AUTO_MERGE=false`.
 - PR Steward never runs it again.
 - It starts no linked job, sends no `notify.webhook` post and tells no tracker.
 
-It does push its branch, and its pipeline can open a pull request. `jidoka pr open` leaves the
+It does push its branch, and its pipeline can open a pull request. `tsune pr open` leaves the
 route and the screenshots out of that pull request. A review or merge gate that reads it cannot
-tell which factory made the change. When the eval job ends, Jidoka comments on that pull request to
-say why, closes it and deletes its branch. If a person closed the pull request first, Jidoka still
+tell which factory made the change. When the eval job ends, Tsune comments on that pull request to
+say why, closes it and deletes its branch. If a person closed the pull request first, Tsune still
 deletes its branch. An eval leaves nothing open, and the change stays on the eval job's page.
 
 ### What an eval job's agent can see
@@ -290,8 +290,8 @@ deletes its branch. An eval leaves nothing open, and the change stays on the eva
 An eval job's agent must not find the change that the replayed job made. Its workspace holds no
 history after the base commit:
 
-- `jidoka checkout` ends the clone at the base commit. The default branch, `origin/HEAD` and
-  `$JIDOKA_BASE_BRANCH` point at it.
+- `tsune checkout` ends the clone at the base commit. The default branch, `origin/HEAD` and
+  `$TSUNE_BASE_BRANCH` point at it.
 - The eval job's own branch stays. No other branch, tag, reflog entry or object is left.
 - An `agent:` step, such as `implement`, runs without the forge token. Its agent cannot fetch
   later commits with git, or read the original's pull request with `gh`.
@@ -311,7 +311,7 @@ fraction of its own side's jobs.
 - Tokens, cost, run time and the merge gate count only a job's first turn, until the job was first
   no longer working or waiting. An eval job never gets PR Steward or a reply, so the report leaves
   out a later run of the job that it replays.
-- A job that ran before Jidoka measured changes shows `-` for its diff.
+- A job that ran before Tsune measured changes shows `-` for its diff.
 
 After the control plane answers once, `--wait` keeps asking. A look that the control plane does not
 answer within 30s, or that cannot reach it, says so on stderr and asks again 10s later. A wait of
@@ -332,19 +332,19 @@ some.
 ### Held-out tests
 
 **Held-out tests** are the tests that a replayed job's merged pull request added. In an eval job's
-merge gate run, `jidoka holdout` takes these steps:
+merge gate run, `tsune holdout` takes these steps:
 
 - It fetches `refs/pull/<n>/head` of the replayed job's merged pull request with the step's own
   token. GitHub and Forgejo keep that ref after the branch is deleted. Only that run learns the
-  number (`JIDOKA_REPLAY_PR`), so the agent that an eval tries cannot look the change up.
+  number (`TSUNE_REPLAY_PR`), so the agent that an eval tries cannot look the change up.
 - It takes the test files that the pull request's own commits changed since the commit that the
   job started from. These are the commits on its first-parent line, without merges, so tests that
   its base branch brought in stay out.
 - It copies each held-out file of the pull request over the eval job's work, and removes each one
   that the pull request deleted.
 - It runs the command from the repository's root, without the step's forge token. The files, one
-  to a line, are in `$JIDOKA_HOLDOUT_FILES`.
-- It writes `holdout.json` in `$JIDOKA_DIR`. The file holds the pull request, the files, the
+  to a line, are in `$TSUNE_HOLDOUT_FILES`.
+- It writes `holdout.json` in `$TSUNE_DIR`. The file holds the pull request, the files, the
   command and its exit code. It also holds whether the command passed, and the last 16 KiB of its
   output, with secrets masked.
 
@@ -364,7 +364,7 @@ not reloaded. `ListEvals` lists the newest 20 evals with their totals.
 
 ## Limits
 
-- A job that ran before Jidoka measured changes cannot be replayed, because Jidoka does not know
+- A job that ran before Tsune measured changes cannot be replayed, because Tsune does not know
   the commit that it started from.
 - With `candidate_on_disk`, the control plane refuses when the directory did not change after it
   loaded it. It also refuses on a control plane that runs as
@@ -373,7 +373,7 @@ not reloaded. `ListEvals` lists the newest 20 evals with their totals.
 - A step that calls `gh pr merge` itself is not stopped by an eval. Branch protection stays what
   limits a step.
 - Held-out tests can leak. The eval job's clone holds the default branch as it is now, which can
-  already contain the replayed job's fix. An agent that reads the history can find it. Jidoka does
+  already contain the replayed job's fix. An agent that reads the history can find it. Tsune does
   not close that yet.
 
 ### Ways to later history

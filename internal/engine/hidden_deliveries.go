@@ -4,11 +4,11 @@ import (
 	"context"
 	"slices"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
-const hiddenTriggerError = "Jidoka could not start a linked job in a repository that it cannot show you"
+const hiddenTriggerError = "Tsune could not start a linked job in a repository that it cannot show you"
 
 // HideTriggerErrors replaces the error of each trigger whose repository
 // readable does not let through, because the error names the repository and

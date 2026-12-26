@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/store/storetest"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 type call struct {
@@ -81,7 +81,7 @@ func summary(calls []call) []string {
 
 func withTrackers(e *engine.Engine, trackers ...tracker.Tracker) {
 	settingsOf(e).Change(func(s *live.Settings) { s.Trackers = trackers })
-	e.PublicURL = "https://jidoka.example.com"
+	e.PublicURL = "https://tsune.example.com"
 }
 
 func trackerJob(t *testing.T, e *engine.Engine, source, issue string) record.Job {
@@ -130,10 +130,10 @@ func TestEveryMilestoneIsOneCallOnTheTracker(t *testing.T) {
 	if got, want := summary(calls), []string{"start issue-1", "comment issue-1", "review issue-1"}; fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("calls = %v, want %v", got, want)
 	}
-	if gate := calls[1].text; !strings.Contains(gate, "Ship it?") || !strings.Contains(gate, "https://jidoka.example.com/#/jobs/"+job.ID) || strings.Contains(gate, "SECRET") {
+	if gate := calls[1].text; !strings.Contains(gate, "Ship it?") || !strings.Contains(gate, "https://tsune.example.com/#/jobs/"+job.ID) || strings.Contains(gate, "SECRET") {
 		t.Fatalf("gate comment = %q", gate)
 	}
-	if want := "Jidoka opened a pull request: https://github.com/owner/repo/pull/42"; calls[2].text != want {
+	if want := "Tsune opened a pull request: https://github.com/owner/repo/pull/42"; calls[2].text != want {
 		t.Fatalf("pull request comment = %q, want %q", calls[2].text, want)
 	}
 	rows := trackerRows(t, e, job.ID)
@@ -191,7 +191,7 @@ func TestAClosedPullRequestIsToldWithItsLink(t *testing.T) {
 	seePR(t, e, job, 9, jobs.PRClosed)
 	deliver(t, e)
 	calls := linear.made()
-	if len(calls) != 3 || calls[2].text != "Jidoka's pull request was closed without merging: https://github.com/owner/repo/pull/9" {
+	if len(calls) != 3 || calls[2].text != "Tsune's pull request was closed without merging: https://github.com/owner/repo/pull/9" {
 		t.Fatalf("calls = %+v", calls)
 	}
 }

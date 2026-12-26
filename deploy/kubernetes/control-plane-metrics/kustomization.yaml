@@ -1,7 +1,7 @@
 # Opt in to metrics: add this component to an overlay of control-plane, set
 # telemetry.metrics_listen: 0.0.0.0:9464 in config.yaml, and create the
-# jidoka-metrics Secret with a JIDOKA_METRICS_TOKEN key. Only pods labelled
-# jidoka.dev/metrics-scraper: "true", in a namespace labelled the same, may
+# tsune-metrics Secret with a TSUNE_METRICS_TOKEN key. Only pods labelled
+# tsune.dev/metrics-scraper: "true", in a namespace labelled the same, may
 # scrape. See docs/monitoring.md#metrics.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
@@ -10,7 +10,7 @@ resources:
 patches:
   - target:
       kind: Deployment
-      name: jidoka-control-plane
+      name: tsune-control-plane
     patch: |-
       - op: add
         path: /spec/template/spec/containers/0/ports
@@ -21,8 +21,8 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value:
-          name: JIDOKA_METRICS_TOKEN
+          name: TSUNE_METRICS_TOKEN
           valueFrom:
             secretKeyRef:
-              name: jidoka-metrics
-              key: JIDOKA_METRICS_TOKEN
+              name: tsune-metrics
+              key: TSUNE_METRICS_TOKEN

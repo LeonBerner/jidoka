@@ -2,7 +2,7 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import React, { act } from "react";
 import { useRunsEvents } from "./use-runs-events";
 import { useLiveJob } from "./live";
-import type { Run } from "@/gen/jidoka/v1/jobs_pb";
+import type { Run } from "@/gen/tsune/v1/jobs_pb";
 import { mockApi } from "@/testing/api";
 import { eventually, query, render } from "@/testing/dom";
 import { JobService, RunService, RunState, processOutput, run, runEvents, type RunEvent } from "@/testing/fixtures";

@@ -8,21 +8,21 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/sources"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/factory/live/livetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/sources"
 )
 
 type onMergeTestEnv struct {
@@ -57,7 +57,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
 					{Name: "work", Run: "true"},
-					{Name: "merge", Run: "jidoka merge"},
+					{Name: "merge", Run: "tsune merge"},
 				},
 			},
 			"multi": {
@@ -75,7 +75,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 				Steps: []runnerv1.Step{
 					{Name: "checkout", Run: "true"},
 					{Name: "work", Run: "true"},
-					{Name: "merge", Run: "jidoka merge"},
+					{Name: "merge", Run: "tsune merge"},
 				},
 			},
 			"deploy": {
@@ -87,7 +87,7 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 					"tag":         {Description: "Optional tag", Default: strPtr("latest")},
 				},
 				Steps: []runnerv1.Step{
-					{Name: "check-env", Run: `printf "%s|%s|%s" "$JIDOKA_PARENT_JOB_ID" "$JIDOKA_MERGE_SHA" "$JIDOKA_INPUT_ENVIRONMENT" > "$JIDOKA_DIR/result.md"`},
+					{Name: "check-env", Run: `printf "%s|%s|%s" "$TSUNE_PARENT_JOB_ID" "$TSUNE_MERGE_SHA" "$TSUNE_INPUT_ENVIRONMENT" > "$TSUNE_DIR/result.md"`},
 				},
 			},
 			"notify": {
@@ -136,11 +136,11 @@ func newOnMergeTestEnv(t *testing.T) *onMergeTestEnv {
 	env.forge.SetPull("owner/repo", env.pull)
 	env.eng = enginetest.New(t, engine.Options{
 		Store:     store,
-		PublicURL: "https://jidoka.example.com",
+		PublicURL: "https://tsune.example.com",
 		Trigger: func(ctx context.Context, req record.Trigger) (record.Job, bool, error) {
 			return intake.Trigger(ctx, req)
 		},
-		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot", Projects: mergingProjects(), Forges: env.forge.Forges()}),
+		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "tsune-bot", Projects: mergingProjects(), Forges: env.forge.Forges()}),
 	})
 	return env
 }
@@ -220,7 +220,7 @@ func TestOnMergeAutoMergeFiresOnceAndInjectsMergeSHA(t *testing.T) {
 	if child.ParentJobID != parent.ID {
 		t.Fatalf("child.ParentJobID = %q, want %q", child.ParentJobID, parent.ID)
 	}
-	if child.SourceURL != "https://jidoka.example.com/#/jobs/"+parent.ID {
+	if child.SourceURL != "https://tsune.example.com/#/jobs/"+parent.ID {
 		t.Fatalf("child.SourceURL = %q", child.SourceURL)
 	}
 	if child.Repo != "owner/repo" || child.Agent != "deploy" || child.Title != "Ship billing v2" {
@@ -516,7 +516,7 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 		}
 	})
 
-	t.Run("non-on_merge child run does not set JIDOKA_MERGE_SHA", func(t *testing.T) {
+	t.Run("non-on_merge child run does not set TSUNE_MERGE_SHA", func(t *testing.T) {
 		env := newOnMergeTestEnv(t)
 		_, req := env.startParent(t, "no-sha-env", "deploy", map[string]string{"environment": "staging"}, "Manual deploy")
 		if req.MergeSHA != "" {
@@ -532,8 +532,8 @@ func TestOnMergeDoesNotFireWhenNotMergedOrCancelled(t *testing.T) {
 			t.Fatalf("PrepareWorkspace: %v", err)
 		}
 		for _, entry := range ws.Environment {
-			if strings.HasPrefix(entry, "JIDOKA_MERGE_SHA=") {
-				t.Fatalf("unexpected JIDOKA_MERGE_SHA in env: %s", entry)
+			if strings.HasPrefix(entry, "TSUNE_MERGE_SHA=") {
+				t.Fatalf("unexpected TSUNE_MERGE_SHA in env: %s", entry)
 			}
 		}
 	})
@@ -607,9 +607,9 @@ func TestOnMergeTransientFailureAndRestartRecovery(t *testing.T) {
 
 		restarted := enginetest.New(t, engine.Options{
 			Store:     env.store,
-			PublicURL: "https://jidoka.example.com",
+			PublicURL: "https://tsune.example.com",
 			Trigger:   baseTrigger,
-			Live:      livetest.New(live.Settings{Factory: factoryOf(env.eng), RunTimeout: 30 * time.Minute, Handle: "jidoka-bot"}),
+			Live:      livetest.New(live.Settings{Factory: factoryOf(env.eng), RunTimeout: 30 * time.Minute, Handle: "tsune-bot"}),
 		})
 		storeOf(restarted).SetClock(func() time.Time { return time.Now().Add(time.Minute) })
 		deliverOutbox(t, restarted)
@@ -727,7 +727,7 @@ func TestOnMergeInheritedNonEmptyDefaultRejectsEmptyAndDeliversDefault(t *testin
 			}
 			return tk, created, err
 		},
-		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "jidoka-bot", Forges: mergedForge(&forge.PR{Number: 12, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()})}),
+		Live: livetest.New(live.Settings{Factory: fac, RunTimeout: 30 * time.Minute, Handle: "tsune-bot", Forges: mergedForge(&forge.PR{Number: 12, Merged: true, MergeSHA: sha, ChangedAt: time.Now().UTC()})}),
 	})
 	req, err := eng.Assign(ctx, "runner-1", runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}})
 	if err != nil || req == nil {

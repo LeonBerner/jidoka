@@ -11,15 +11,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 func TestFindPRAsksForTheBaseAndReadsTheDefaultBranchForNone(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	client := New()
-	const list = "pr list --repo owner/repo --head jidoka/j_1 --base %s --state all --limit 100 --json " + prRefFields
-	if _, err := client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", "release/1.2"); err != nil {
+	const list = "pr list --repo owner/repo --head tsune/j_1 --base %s --state all --limit 100 --json " + prRefFields
+	if _, err := client.FindPR(t.Context(), "owner/repo", "tsune/j_1", "release/1.2"); err != nil {
 		t.Fatal(err)
 	}
 	if calls, want := github.Calls(), []string{fmt.Sprintf(list, "release/1.2")}; !slices.Equal(calls, want) {
@@ -27,9 +27,9 @@ func TestFindPRAsksForTheBaseAndReadsTheDefaultBranchForNone(t *testing.T) {
 	}
 	// gh opens a pull request with no base into the default branch.
 	github.SetRepository(map[string]any{"default_branch": "trunk"})
-	github.AddBranchPR("jidoka/j_1", "main", 3, "OPEN")
-	github.AddBranchPR("jidoka/j_1", "trunk", 4, "OPEN")
-	found, err := client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", "")
+	github.AddBranchPR("tsune/j_1", "main", 3, "OPEN")
+	github.AddBranchPR("tsune/j_1", "trunk", 4, "OPEN")
+	found, err := client.FindPR(t.Context(), "owner/repo", "tsune/j_1", "")
 	if err != nil || found == nil || found.Number != 4 {
 		t.Fatalf("found = %+v, err = %v; want #4, into trunk", found, err)
 	}
@@ -41,38 +41,38 @@ func TestFindPRAsksForTheBaseAndReadsTheDefaultBranchForNone(t *testing.T) {
 func TestFindPRPrefersOpenAndIgnoresForks(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	client := New()
-	if found, err := client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", ""); err != nil || found != nil {
+	if found, err := client.FindPR(t.Context(), "owner/repo", "tsune/j_1", ""); err != nil || found != nil {
 		t.Fatalf("found = %+v, err = %v", found, err)
 	}
-	github.SetBranchPRs("jidoka/j_1", []map[string]any{
+	github.SetBranchPRs("tsune/j_1", []map[string]any{
 		{"number": 9, "state": "OPEN", "isCrossRepository": true},
 		{"number": 4, "state": "CLOSED", "isCrossRepository": false},
 		{"number": 6, "state": "CLOSED", "isCrossRepository": false},
 	})
-	found, err := client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", "")
+	found, err := client.FindPR(t.Context(), "owner/repo", "tsune/j_1", "")
 	if err != nil || found == nil || found.Number != 6 || found.State != StateClosed {
 		t.Fatalf("found = %+v, err = %v", found, err)
 	}
-	github.SetBranchPRs("jidoka/j_1", []map[string]any{
+	github.SetBranchPRs("tsune/j_1", []map[string]any{
 		{"number": 4, "state": "OPEN", "isCrossRepository": false},
 		{"number": 6, "state": "CLOSED", "isCrossRepository": false},
 	})
-	if found, err = client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", ""); err != nil || found.Number != 4 {
+	if found, err = client.FindPR(t.Context(), "owner/repo", "tsune/j_1", ""); err != nil || found.Number != 4 {
 		t.Fatalf("found = %+v, err = %v", found, err)
 	}
-	github.SetBranchPRs("jidoka/j_1", []map[string]any{
+	github.SetBranchPRs("tsune/j_1", []map[string]any{
 		{"number": 4, "state": "MERGED", "isCrossRepository": false, "mergedAt": "2026-11-20T10:30:00Z", "closedAt": "2026-11-20T10:30:00Z", "createdAt": "2026-11-20T09:00:00Z", "mergeCommit": map[string]any{"oid": "deadbeef1234567890"}},
 	})
-	if found, err = client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", ""); err != nil || found.State != StateMerged || found.MergedAt.Format(time.RFC3339) != "2026-11-20T10:30:00Z" || found.CreatedAt.Format(time.RFC3339) != "2026-11-20T09:00:00Z" || found.MergeSHA != "deadbeef1234567890" {
+	if found, err = client.FindPR(t.Context(), "owner/repo", "tsune/j_1", ""); err != nil || found.State != StateMerged || found.MergedAt.Format(time.RFC3339) != "2026-11-20T10:30:00Z" || found.CreatedAt.Format(time.RFC3339) != "2026-11-20T09:00:00Z" || found.MergeSHA != "deadbeef1234567890" {
 		t.Fatalf("found = %+v, err = %v", found, err)
 	}
 	if calls := github.Calls(); !strings.Contains(calls[len(calls)-1], "mergeCommit") {
 		t.Fatalf("FindPR call did not request mergeCommit: %s", calls[len(calls)-1])
 	}
-	github.SetBranchPRs("jidoka/j_1", []map[string]any{
+	github.SetBranchPRs("tsune/j_1", []map[string]any{
 		{"number": 5, "state": "CLOSED", "isCrossRepository": false, "mergeCommit": map[string]any{"oid": "ignoredsha"}},
 	})
-	if found, err = client.FindPR(t.Context(), "owner/repo", "jidoka/j_1", ""); err != nil || found.State != StateClosed || found.MergeSHA != "" {
+	if found, err = client.FindPR(t.Context(), "owner/repo", "tsune/j_1", ""); err != nil || found.State != StateClosed || found.MergeSHA != "" {
 		t.Fatalf("closed PR found = %+v, err = %v", found, err)
 	}
 }
@@ -260,7 +260,7 @@ func TestRepositoryAccessReadsProtectionAndAdmin(t *testing.T) {
 
 func TestWatchingAPullRequest(t *testing.T) {
 	github := fakegh.Install(t, "bot")
-	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
+	github.SetBranchPR("tsune/j_1", 7, "OPEN", false)
 	client := New()
 	ctx := t.Context()
 	pr, err := client.PullRequest(ctx, "owner/repo", 7)
@@ -314,7 +314,7 @@ func TestWatchingAPullRequest(t *testing.T) {
 
 func TestMergePRUsesAMethodTheRepositoryAllows(t *testing.T) {
 	github := fakegh.Install(t, "bot")
-	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
+	github.SetBranchPR("tsune/j_1", 7, "OPEN", false)
 	github.SetMergeSHA(7, "squashsha999")
 	github.SetRepository(map[string]any{"allow_merge_commit": false, "allow_squash_merge": true, "allow_rebase_merge": true})
 	result, err := New().MergePR(t.Context(), "owner/repo", 7, "sha1")
@@ -336,7 +336,7 @@ func TestMergePRUsesAMethodTheRepositoryAllows(t *testing.T) {
 
 func TestMergePRStillSucceedsWhenMergeCommitLookupFails(t *testing.T) {
 	github := fakegh.Install(t, "bot")
-	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
+	github.SetBranchPR("tsune/j_1", 7, "OPEN", false)
 	github.FailOn("pr view", "gh: Bad Gateway (HTTP 502)")
 	result, err := New().MergePR(t.Context(), "owner/repo", 7, "sha1")
 	mergeSHA := result.MergeSHA

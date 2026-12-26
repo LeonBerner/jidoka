@@ -19,7 +19,7 @@ const serve = (detail = view()) => mockApi()
   .on(RunService.method.listRunEvents, () => runEvents({ events: [] }))
   .on(JobService.method.getJob, () => detail);
 
-test("Fork is on a job whose start commit Jidoka knows, for whoever may run jobs", () => {
+test("Fork is on a job whose start commit Tsune knows, for whoever may run jobs", () => {
   expect(page(view(), UserRole.MEMBER)).toContain("data-fork");
   expect(page(view(), UserRole.VIEWER)).not.toContain("data-fork");
   expect(page(view({ startCommit: "" }))).not.toContain("data-fork");

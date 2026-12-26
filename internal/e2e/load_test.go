@@ -16,14 +16,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	eventsv1 "github.com/LeonBerner/jidoka/api/events/v1"
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 // The service level objectives docs/slo.md publishes. TestLoad fails when a
@@ -40,17 +40,17 @@ const (
 )
 
 const (
-	loadEnv        = "JIDOKA_LOAD"
-	loadRunsEnv    = "JIDOKA_LOAD_RUNS"
-	loadRunnersEnv = "JIDOKA_LOAD_RUNNERS"
-	loadHoldEnv    = "JIDOKA_LOAD_HOLD"
-	loadReportEnv  = "JIDOKA_LOAD_REPORT"
+	loadEnv        = "TSUNE_LOAD"
+	loadRunsEnv    = "TSUNE_LOAD_RUNS"
+	loadRunnersEnv = "TSUNE_LOAD_RUNNERS"
+	loadHoldEnv    = "TSUNE_LOAD_HOLD"
+	loadReportEnv  = "TSUNE_LOAD_REPORT"
 	loadMarker     = "load.marker"
 	// markerDelay is how long a run waits before it writes its marker, so the
 	// client that watches its job listens by then.
 	markerDelay = 3 * time.Second
 	watchEvery  = 10
-	// sessionsPerProcess counts Jidoka's pool of 8, the channel's connection,
+	// sessionsPerProcess counts Tsune's pool of 8, the channel's connection,
 	// the orchestrator's pool of 20 and a few connections that set it up.
 	sessionsPerProcess = 32
 )
@@ -189,11 +189,11 @@ func TestLoad(t *testing.T) {
 		writeFile(t, filepath.Join(directory, "pipelines", "load.yaml"), "description: One step the fake runners never run.\ntimeout: 30m\nsteps:\n  - name: hold\n    run: 'true'\n", 0o600)
 	}})
 	roles := planeRoles(t)
-	jidokaConfig, err := config.LoadConfig(found.writeConfig(t, options{}, "127.0.0.1:0"))
+	tsuneConfig, err := config.LoadConfig(found.writeConfig(t, options{}, "127.0.0.1:0"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := factory.Load(jidokaConfig.Server.Factory)
+	loaded, err := factory.Load(tsuneConfig.Server.Factory)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestLoad(t *testing.T) {
 	planeLog, runnerLog := &lockedBuffer{}, &lockedBuffer{}
 	// The plane checks as often as production does. At the scenarios' 20 ms, the
 	// supervisor's scan of every live job takes CPU from the plane under test.
-	processes, address := servePlane(t, ctx, roles, 0, jidokaConfig, loaded, planeLog)
+	processes, address := servePlane(t, ctx, roles, 0, tsuneConfig, loaded, planeLog)
 	leader := processes[0]
 
 	claims := make(chan claimed, scenario.Runs)
@@ -239,8 +239,8 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	jobs := jidokav1connect.NewJobServiceClient(http.DefaultClient, "http://"+address+"/api")
-	runs := jidokav1connect.NewRunServiceClient(http.DefaultClient, "http://"+address+"/api")
+	jobs := tsunev1connect.NewJobServiceClient(http.DefaultClient, "http://"+address+"/api")
+	runs := tsunev1connect.NewRunServiceClient(http.DefaultClient, "http://"+address+"/api")
 	watching, stopWatching := context.WithDeadline(ctx, waitDeadline(t))
 	defer stopWatching()
 
@@ -253,9 +253,9 @@ func TestLoad(t *testing.T) {
 	for range 32 {
 		creators.Go(func() {
 			for i := range next {
-				response, err := jobs.CreateJob(t.Context(), withToken(connect.NewRequest(&jidokav1.CreateJobRequest{
+				response, err := jobs.CreateJob(t.Context(), withToken(connect.NewRequest(&tsunev1.CreateJobRequest{
 					Key: fmt.Sprintf("load:%d", i), Repository: "owner/repo", Pipeline: "load",
-					Work: &jidokav1.CreateJobRequest_Prompt{Prompt: "Hold a slot"},
+					Work: &tsunev1.CreateJobRequest_Prompt{Prompt: "Hold a slot"},
 				}), token))
 				if err != nil || !response.Msg.Created {
 					t.Errorf("CreateJob %d = %v, err = %v", i, response, err)
@@ -391,8 +391,8 @@ func TestLoad(t *testing.T) {
 	}
 }
 
-func watchRun(ctx context.Context, jobs jidokav1connect.JobServiceClient, runs jidokav1connect.RunServiceClient, token, job string) (lag time.Duration, seen bool, err error) {
-	stream, err := jobs.WatchJob(ctx, withToken(connect.NewRequest(&jidokav1.WatchJobRequest{JobId: job}), token))
+func watchRun(ctx context.Context, jobs tsunev1connect.JobServiceClient, runs tsunev1connect.RunServiceClient, token, job string) (lag time.Duration, seen bool, err error) {
+	stream, err := jobs.WatchJob(ctx, withToken(connect.NewRequest(&tsunev1.WatchJobRequest{JobId: job}), token))
 	if err != nil {
 		return 0, false, err
 	}
@@ -407,7 +407,7 @@ func watchRun(ctx context.Context, jobs jidokav1connect.JobServiceClient, runs j
 			continue
 		}
 		for {
-			page, err := runs.ListRunEvents(ctx, withToken(connect.NewRequest(&jidokav1.ListRunEventsRequest{RunId: run, AfterCursor: cursors[run]}), token))
+			page, err := runs.ListRunEvents(ctx, withToken(connect.NewRequest(&tsunev1.ListRunEventsRequest{RunId: run, AfterCursor: cursors[run]}), token))
 			if err != nil {
 				return 0, false, err
 			}

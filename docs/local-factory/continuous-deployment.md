@@ -20,7 +20,7 @@ again.
    apiVersion: snapshot.storage.k8s.io/v1
    kind: VolumeSnapshotClass
    metadata:
-     name: jidoka-state-retain
+     name: tsune-state-retain
    driver: pd.csi.storage.gke.io
    deletionPolicy: Retain
    ```
@@ -92,7 +92,7 @@ next to the SQLite backup. The record holds:
   strategy. It waits for their Pods to go, and it never forces a deletion.
 - **Back up the database.** It mounts the existing PVC in a temporary Pod that runs as a user
   other than root, with no service account token. It makes an SQLite backup under
-  `/var/lib/jidoka/deployments/<release>/`, and checks the integrity of the backup.
+  `/var/lib/tsune/deployments/<release>/`, and checks the integrity of the backup.
 - **Snapshot the disk.** It creates a retained snapshot of the whole runtime disk. It waits for
   `readyToUse=true` before it changes anything.
 - **Update the images.** It removes the temporary Pod and updates the agent image in the runner's

@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusIcon } from "@/components/ui/status-icon";
 import { TextLink } from "@/components/ui/text-link";
-import type { UserRole } from "@/gen/jidoka/v1/identity_pb";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
-import type { SetupCheck } from "@/gen/jidoka/v1/setup_pb";
+import type { UserRole } from "@/gen/tsune/v1/identity_pb";
+import type { Job } from "@/gen/tsune/v1/jobs_pb";
+import type { SetupCheck } from "@/gen/tsune/v1/setup_pb";
 import { timestampISO } from "@/shared/timestamp";
 import { canDecideGates } from "@/shared/inbox";
 import { formatCountdown } from "@/shared/relative-time";
@@ -19,7 +19,7 @@ import { MergeButton } from "@/components/job/merge-button";
 import { RaiseBudgetButton } from "@/components/job/raise-budget";
 import { overBudgetLine } from "@/shared/budget";
 import { useGateDecision } from "@/api/use-gate-decision";
-import { mergeGateRisk, mergesFromJidoka } from "@/shared/jobs";
+import { mergeGateRisk, mergesFromTsune } from "@/shared/jobs";
 import { checkLink } from "./check-link";
 import type { NeedsYouRow } from "./home";
 import { HomeSection, JobTitle, Meta, Rows, RowsSkeleton, StateWord } from "./section";
@@ -74,7 +74,7 @@ function HoldRisk({ job }: { job: Job }) {
 function HoldRow({ job, now }: { job: Job; now: number }) {
   const pullRequest = job.pullRequest;
   const reason = job.mergeGate?.reason.trim();
-  const merges = mergesFromJidoka(job);
+  const merges = mergesFromTsune(job);
   return <div role="listitem" data-inbox-hold={job.id} className="flex gap-3 px-4 py-3">
     <StatusIcon state="attention" className="mt-0.5" />
     <div className="flex min-w-0 flex-1 flex-col gap-2">

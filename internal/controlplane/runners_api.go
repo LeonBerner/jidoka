@@ -10,14 +10,14 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 type runnerAPI struct {
@@ -30,17 +30,17 @@ type runnerAPI struct {
 	log     io.Writer
 }
 
-func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.ListRunnersRequest]) (*connect.Response[jidokav1.ListRunnersResponse], error) {
+func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[tsunev1.ListRunnersRequest]) (*connect.Response[tsunev1.ListRunnersResponse], error) {
 	view, err := a.fleetView(ctx)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	response := &jidokav1.ListRunnersResponse{Queue: queueMessage(view.Queue)}
+	response := &tsunev1.ListRunnersResponse{Queue: queueMessage(view.Queue)}
 	for _, runner := range view.Runners {
 		response.Runners = append(response.Runners, a.runnerMessage(runner, view.Jobs[runner.Name], view.Hidden[runner.Name]))
 	}
 	for _, known := range contract.KnownHarnesses() {
-		response.Harnesses = append(response.Harnesses, &jidokav1.Harness{
+		response.Harnesses = append(response.Harnesses, &tsunev1.Harness{
 			Name:          known.Name,
 			Title:         known.Title,
 			Efforts:       known.Efforts,
@@ -51,7 +51,7 @@ func (a runnerAPI) ListRunners(ctx context.Context, _ *connect.Request[jidokav1.
 	return connect.NewResponse(response), nil
 }
 
-func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[jidokav1.RemoveRunnerRequest]) (*connect.Response[jidokav1.RemoveRunnerResponse], error) {
+func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[tsunev1.RemoveRunnerRequest]) (*connect.Response[tsunev1.RemoveRunnerResponse], error) {
 	name := request.Msg.GetName()
 	err := a.fleet.RemoveRunner(ctx, name, a.now().Add(-fleet.OnlineWindow))
 	switch {
@@ -65,17 +65,17 @@ func (a runnerAPI) RemoveRunner(ctx context.Context, request *connect.Request[ji
 		return nil, apicall.Error(err)
 	}
 	caller, _ := principalFromContext(ctx)
-	fmt.Fprintf(a.log, "jidoka: %s removed runner %q\n", caller.Name, name)
-	return connect.NewResponse(&jidokav1.RemoveRunnerResponse{}), nil
+	fmt.Fprintf(a.log, "tsune: %s removed runner %q\n", caller.Name, name)
+	return connect.NewResponse(&tsunev1.RemoveRunnerResponse{}), nil
 }
 
-func (a runnerAPI) runnerMessage(runner fleet.Runner, jobs []record.RunnerJob, hidden int) *jidokav1.Runner {
-	message := &jidokav1.Runner{
+func (a runnerAPI) runnerMessage(runner fleet.Runner, jobs []record.RunnerJob, hidden int) *tsunev1.Runner {
+	message := &tsunev1.Runner{
 		Name:        runner.Name,
 		Kind:        runner.Kind,
 		Harnesses:   runner.Harnesses,
 		Labels:      runner.Labels,
-		Isolation:   isolations.value(runner.Isolation.String(), jidokav1.Isolation_ISOLATION_UNSPECIFIED),
+		Isolation:   isolations.value(runner.Isolation.String(), tsunev1.Isolation_ISOLATION_UNSPECIFIED),
 		Probed:      runner.Probed,
 		Slots:       int32(runner.Slots),
 		LastContact: timestamp(runner.LastContact),
@@ -83,7 +83,7 @@ func (a runnerAPI) runnerMessage(runner fleet.Runner, jobs []record.RunnerJob, h
 		Online:      runner.Online(a.now()),
 	}
 	for _, job := range jobs {
-		message.Jobs = append(message.Jobs, &jidokav1.RunnerJob{
+		message.Jobs = append(message.Jobs, &tsunev1.RunnerJob{
 			RunId:         job.RunID,
 			JobId:         job.JobID,
 			Title:         job.Title,
@@ -99,18 +99,18 @@ func (a runnerAPI) runnerMessage(runner fleet.Runner, jobs []record.RunnerJob, h
 	return message
 }
 
-func agentRefs(agents []runnerv1.Agent) []*jidokav1.AgentRef {
-	refs := make([]*jidokav1.AgentRef, 0, len(agents))
+func agentRefs(agents []runnerv1.Agent) []*tsunev1.AgentRef {
+	refs := make([]*tsunev1.AgentRef, 0, len(agents))
 	for _, agent := range agents {
-		refs = append(refs, &jidokav1.AgentRef{Name: agent.Name, Options: optionsToAPI(contract.AgentOptions(agent.ReportedOptions))})
+		refs = append(refs, &tsunev1.AgentRef{Name: agent.Name, Options: optionsToAPI(contract.AgentOptions(agent.ReportedOptions))})
 	}
 	return refs
 }
 
-func queueMessage(queue record.Queue) *jidokav1.RunQueue {
-	message := &jidokav1.RunQueue{Waiting: int32(queue.Waiting), OldestQueuedAt: timestampPointer(queue.Oldest)}
+func queueMessage(queue record.Queue) *tsunev1.RunQueue {
+	message := &tsunev1.RunQueue{Waiting: int32(queue.Waiting), OldestQueuedAt: timestampPointer(queue.Oldest)}
 	for _, wait := range queue.Blocked {
-		message.Blocked = append(message.Blocked, &jidokav1.BlockedRuns{
+		message.Blocked = append(message.Blocked, &tsunev1.BlockedRuns{
 			Harnesses: wait.Harnesses,
 			Labels:    wait.Labels,
 			Isolation: neededIsolation(wait.Isolation),

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 // agy has no system prompt flag, so the instructions come first in the prompt,

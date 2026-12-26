@@ -10,9 +10,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 func TestEveryMethodInTheContractStatesItsAccess(t *testing.T) {
@@ -21,16 +21,16 @@ func TestEveryMethodInTheContractStatesItsAccess(t *testing.T) {
 		t.Fatal("the contract has no methods")
 	}
 	for _, method := range methods {
-		if planetest.AccessOf(method) == jidokav1.Access_ACCESS_UNSPECIFIED {
-			t.Errorf("%s has no (jidoka.v1.access) option", method.FullName())
+		if planetest.AccessOf(method) == tsunev1.Access_ACCESS_UNSPECIFIED {
+			t.Errorf("%s has no (tsune.v1.access) option", method.FullName())
 		}
 	}
 }
 
 var publicAnswers = map[string]connect.Code{
-	"jidoka.v1.IdentityService.GetAuthStatus": 0,
-	"jidoka.v1.IdentityService.SignIn":        connect.CodeUnauthenticated,
-	"jidoka.v1.IdentityService.PrepareInvite": connect.CodeNotFound,
+	"tsune.v1.IdentityService.GetAuthStatus": 0,
+	"tsune.v1.IdentityService.SignIn":        connect.CodeUnauthenticated,
+	"tsune.v1.IdentityService.PrepareInvite": connect.CodeNotFound,
 }
 
 func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
@@ -49,7 +49,7 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 	type caller struct {
 		name string
 		*planetest.Client
-		holds   jidokav1.Access
+		holds   tsunev1.Access
 		refused connect.Code
 	}
 	callers := []caller{
@@ -57,16 +57,16 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 		{name: "a wrong token", Client: p.WithToken("wrong"), refused: connect.CodeUnauthenticated},
 		{name: "a runner token", Client: secret(p.Stores.Identity.CreateToken(t.Context(), "vm", identity.RoleRunner)), refused: connect.CodePermissionDenied},
 		{name: "a forge token", Client: secret(p.Stores.Identity.CreateForgeToken(t.Context(), "helper", []string{planetest.Repository}, team.Admin.User.ID)), refused: connect.CodePermissionDenied},
-		{name: "a read token", Client: p.HostToken(t, "ci-read", identity.ScopeRead), holds: jidokav1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
-		{name: "a run token", Client: p.HostToken(t, "ci-run", identity.ScopeRun), holds: jidokav1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
-		{name: "a full operator token", Client: p.HostToken(t, "ci-full", identity.ScopeAll), holds: jidokav1.Access_ACCESS_ADMIN},
-		{name: "a token from before roles", Client: secret(p.Stores.Identity.CreateToken(t.Context(), "old", identity.RoleAll)), holds: jidokav1.Access_ACCESS_ADMIN},
-		{name: "a viewer's session", Client: team.Viewer.Client, holds: jidokav1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
-		{name: "a member's session", Client: team.Member.Client, holds: jidokav1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
-		{name: "an admin's session", Client: team.Admin.Client, holds: jidokav1.Access_ACCESS_ADMIN},
+		{name: "a read token", Client: p.HostToken(t, "ci-read", identity.ScopeRead), holds: tsunev1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
+		{name: "a run token", Client: p.HostToken(t, "ci-run", identity.ScopeRun), holds: tsunev1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
+		{name: "a full operator token", Client: p.HostToken(t, "ci-full", identity.ScopeAll), holds: tsunev1.Access_ACCESS_ADMIN},
+		{name: "a token from before roles", Client: secret(p.Stores.Identity.CreateToken(t.Context(), "old", identity.RoleAll)), holds: tsunev1.Access_ACCESS_ADMIN},
+		{name: "a viewer's session", Client: team.Viewer.Client, holds: tsunev1.Access_ACCESS_READ, refused: connect.CodePermissionDenied},
+		{name: "a member's session", Client: team.Member.Client, holds: tsunev1.Access_ACCESS_RUN, refused: connect.CodePermissionDenied},
+		{name: "an admin's session", Client: team.Admin.Client, holds: tsunev1.Access_ACCESS_ADMIN},
 	}
 
-	levels := map[jidokav1.Access]int{}
+	levels := map[tsunev1.Access]int{}
 	methods := planetest.Methods()
 	for _, method := range methods {
 		access := planetest.AccessOf(method)
@@ -87,17 +87,17 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 				got = 0
 			}
 			switch access {
-			case jidokav1.Access_ACCESS_PUBLIC:
+			case tsunev1.Access_ACCESS_PUBLIC:
 				if want := publicAnswers[string(method.FullName())]; got != want {
 					t.Errorf("%s as %s = %v, want %v, which every caller gets", method.FullName(), c.name, got, want)
 				}
-			case jidokav1.Access_ACCESS_READ, jidokav1.Access_ACCESS_RUN, jidokav1.Access_ACCESS_ADMIN:
+			case tsunev1.Access_ACCESS_READ, tsunev1.Access_ACCESS_RUN, tsunev1.Access_ACCESS_ADMIN:
 				allowed := c.holds >= access
 				letIn := got != connect.CodeUnauthenticated && (got != connect.CodePermissionDenied || strings.Contains(reply.Message, "browser sessions"))
 				if allowed != letIn || (!allowed && got != c.refused) {
 					t.Errorf("%s (%v) as %s = %v %q, want let in = %v, refusal %v", method.FullName(), access, c.name, got, reply.Message, allowed, c.refused)
 				}
-			case jidokav1.Access_ACCESS_FORGE:
+			case tsunev1.Access_ACCESS_FORGE:
 				refused := c.refused
 				if refused == 0 {
 					refused = connect.CodePermissionDenied
@@ -113,7 +113,7 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 			}
 		}
 	}
-	for _, access := range []jidokav1.Access{jidokav1.Access_ACCESS_PUBLIC, jidokav1.Access_ACCESS_READ, jidokav1.Access_ACCESS_RUN, jidokav1.Access_ACCESS_ADMIN, jidokav1.Access_ACCESS_FORGE} {
+	for _, access := range []tsunev1.Access{tsunev1.Access_ACCESS_PUBLIC, tsunev1.Access_ACCESS_READ, tsunev1.Access_ACCESS_RUN, tsunev1.Access_ACCESS_ADMIN, tsunev1.Access_ACCESS_FORGE} {
 		if levels[access] == 0 {
 			t.Errorf("no method has %v, so the table did not test it", access)
 		}
@@ -123,7 +123,7 @@ func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {
 			t.Errorf("%s is in publicAnswers and not in the contract", name)
 		}
 	}
-	if _, err := planetest.Call(t, team.Viewer.Identity.GetMe, &jidokav1.GetMeRequest{}); planetest.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err := planetest.Call(t, team.Viewer.Identity.GetMe, &tsunev1.GetMeRequest{}); planetest.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Errorf("GetMe after a viewer signed out: %v", err)
 	}
 }
@@ -141,7 +141,7 @@ func codeOfStatus(status int) connect.Code {
 func TestProceduresAnswerPlainJSON(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	p.NewRunner(t, "runner-1").Look(t)
-	const service = "/api/jidoka.v1.RunnerService/"
+	const service = "/api/tsune.v1.RunnerService/"
 	remove := map[string]string{"name": "runner-1"}
 	for _, test := range []struct {
 		name   string
@@ -169,12 +169,12 @@ func TestAPIRefusesWhatItDoesNotServe(t *testing.T) {
 		answer planetest.Answer
 		want   int
 	}{
-		{"an unknown procedure", p.Operator.Post(t, "/api/jidoka.v1.RunnerService/Nope", nil), http.StatusNotFound},
-		{"an unknown service", p.Operator.Post(t, "/api/jidoka.v1.NoService/ListRunners", nil), http.StatusNotFound},
-		{"a descriptor that is no method", p.Operator.Post(t, "/api/jidoka.v1.Runner/ListRunners", nil), http.StatusNotFound},
+		{"an unknown procedure", p.Operator.Post(t, "/api/tsune.v1.RunnerService/Nope", nil), http.StatusNotFound},
+		{"an unknown service", p.Operator.Post(t, "/api/tsune.v1.NoService/ListRunners", nil), http.StatusNotFound},
+		{"a descriptor that is no method", p.Operator.Post(t, "/api/tsune.v1.Runner/ListRunners", nil), http.StatusNotFound},
 		{"the route of the MCP server", p.Operator.Post(t, "/mcp", nil), http.StatusNotFound},
-		{"the route a job took an answer on", p.Operator.Post(t, "/jidoka/jobs/j_1/input", nil), http.StatusNotFound},
-		{"a GET of a method with side effects", p.Operator.Get(t, "/api/jidoka.v1.RunnerService/RemoveRunner?encoding=json&message=%7B%22name%22%3A%22x%22%7D"), http.StatusMethodNotAllowed},
+		{"the route a job took an answer on", p.Operator.Post(t, "/tsune/jobs/j_1/input", nil), http.StatusNotFound},
+		{"a GET of a method with side effects", p.Operator.Get(t, "/api/tsune.v1.RunnerService/RemoveRunner?encoding=json&message=%7B%22name%22%3A%22x%22%7D"), http.StatusMethodNotAllowed},
 	} {
 		if test.answer.Status != test.want {
 			t.Errorf("%s = %d: %s", test.name, test.answer.Status, test.answer.Body)
@@ -200,22 +200,22 @@ func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 		return browser.Do(t, request).Status
 	}
 	for _, test := range []struct{ path, body string }{
-		{"/api/jidoka.v1.RunnerService/RemoveRunner", `{"name":"nobody"}`},
-		{"/api/jidoka.v1.TokenService/CreateToken", `{"name":"evil","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_FULL"}`},
-		{"/api/jidoka.v1.TokenService/RevokeToken", `{"name":"runner-1"}`},
-		{"/api/jidoka.v1.TokenService/RegenerateToken", `{"name":"runner-1"}`},
-		{"/api/jidoka.v1.SetupService/AddProject", `{"repository":"owner/evil"}`},
-		{"/api/jidoka.v1.TeamService/CreateInvite", `{"role":"USER_ROLE_ADMIN","githubLogin":"evil"}`},
-		{"/api/jidoka.v1.TeamService/UpdateMember", `{"id":"nobody","disabled":true}`},
-		{"/api/jidoka.v1.IdentityService/RevokeMySession", `{"id":"any"}`},
-		{"/api/jidoka.v1.IdentityService/SignOut", `{}`},
+		{"/api/tsune.v1.RunnerService/RemoveRunner", `{"name":"nobody"}`},
+		{"/api/tsune.v1.TokenService/CreateToken", `{"name":"evil","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_FULL"}`},
+		{"/api/tsune.v1.TokenService/RevokeToken", `{"name":"runner-1"}`},
+		{"/api/tsune.v1.TokenService/RegenerateToken", `{"name":"runner-1"}`},
+		{"/api/tsune.v1.SetupService/AddProject", `{"repository":"owner/evil"}`},
+		{"/api/tsune.v1.TeamService/CreateInvite", `{"role":"USER_ROLE_ADMIN","githubLogin":"evil"}`},
+		{"/api/tsune.v1.TeamService/UpdateMember", `{"id":"nobody","disabled":true}`},
+		{"/api/tsune.v1.IdentityService/RevokeMySession", `{"id":"any"}`},
+		{"/api/tsune.v1.IdentityService/SignOut", `{}`},
 	} {
 		if got := post(test.path, test.body, "https://evil.example"); got != http.StatusForbidden {
 			t.Errorf("%s: a cross-origin POST = %d, want 403", test.path, got)
 		}
 	}
 	names := []string{}
-	for _, token := range planetest.Must(t, p.Operator.Tokens.ListTokens, &jidokav1.ListTokensRequest{}).Tokens {
+	for _, token := range planetest.Must(t, p.Operator.Tokens.ListTokens, &tsunev1.ListTokensRequest{}).Tokens {
 		if names = append(names, token.Name); token.RevokedAt != nil {
 			t.Errorf("a refused cross-origin call revoked %s", token.Name)
 		}
@@ -223,20 +223,20 @@ func TestAPICallsWithACookieMustBeSameOrigin(t *testing.T) {
 	if slices.Sort(names); !slices.Equal(names, []string{planetest.OperatorName, "runner-1"}) {
 		t.Fatalf("tokens = %v after the refused cross-origin calls", names)
 	}
-	if projects := planetest.Must(t, p.Operator.Setup.GetSetup, &jidokav1.GetSetupRequest{}).Setup.Projects; len(projects) != 1 || projects[0].Repository != planetest.Repository {
+	if projects := planetest.Must(t, p.Operator.Setup.GetSetup, &tsunev1.GetSetupRequest{}).Setup.Projects; len(projects) != 1 || projects[0].Repository != planetest.Repository {
 		t.Fatalf("projects = %v, want only the one in the config", projects)
 	}
-	if got := browser.Post(t, "/api/jidoka.v1.JobService/ListJobs", struct{}{}); got.Status != http.StatusOK {
+	if got := browser.Post(t, "/api/tsune.v1.JobService/ListJobs", struct{}{}); got.Status != http.StatusOK {
 		t.Fatalf("the cookie no longer works: %d", got.Status)
 	}
-	if got := post("/api/jidoka.v1.RunnerService/RemoveRunner", `{"name":"nobody"}`, ""); got != http.StatusNotFound {
+	if got := post("/api/tsune.v1.RunnerService/RemoveRunner", `{"name":"nobody"}`, ""); got != http.StatusNotFound {
 		t.Errorf("a same-origin POST with the cookie = %d, want 404 (no such runner)", got)
 	}
 }
 
 func TestAPIRefusesABodyOverTheLimit(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	answer := p.Operator.Post(t, "/api/jidoka.v1.RunnerService/RemoveRunner", map[string]string{"name": strings.Repeat("x", 1<<20)})
+	answer := p.Operator.Post(t, "/api/tsune.v1.RunnerService/RemoveRunner", map[string]string{"name": strings.Repeat("x", 1<<20)})
 	if answer.Status != http.StatusTooManyRequests || answer.Field("code") != "resource_exhausted" {
 		t.Fatalf("an oversized body = %d: %s", answer.Status, answer.Body)
 	}

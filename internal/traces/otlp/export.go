@@ -21,7 +21,7 @@ import (
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 	"google.golang.org/protobuf/proto"
 
-	"github.com/LeonBerner/jidoka/internal/traces"
+	"github.com/LeonBerner/tsune/internal/traces"
 )
 
 const tracesPath = "v1/traces"
@@ -65,7 +65,7 @@ func New(endpoint, version string) (*Exporter, error) {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 		resource: &resourcepb.Resource{Attributes: []*commonpb.KeyValue{
-			attribute(traces.String("service.name", "jidoka")),
+			attribute(traces.String("service.name", "tsune")),
 			attribute(traces.String("service.version", version)),
 		}},
 	}, nil
@@ -103,7 +103,7 @@ func (e *Exporter) Export(ctx context.Context, spans []traces.Span) error {
 	}
 	body, err := proto.Marshal(&tracepb.TracesData{ResourceSpans: []*tracepb.ResourceSpans{{
 		Resource:   e.resource,
-		ScopeSpans: []*tracepb.ScopeSpans{{Scope: &commonpb.InstrumentationScope{Name: "jidoka"}, Spans: protoSpans}},
+		ScopeSpans: []*tracepb.ScopeSpans{{Scope: &commonpb.InstrumentationScope{Name: "tsune"}, Spans: protoSpans}},
 	}}})
 	if err != nil {
 		return fmt.Errorf("%w: encode spans: %w", traces.ErrPermanent, err)

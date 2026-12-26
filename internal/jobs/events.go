@@ -3,8 +3,8 @@ package jobs
 import (
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 // Each Event carries all that Decide needs to know, so Decide reads nothing else.
@@ -45,7 +45,7 @@ type Ending struct {
 	Diagnosis     *Diagnosis
 }
 
-// With Watch, Jidoka watches the pull request again, which runs the check
+// With Watch, Tsune watches the pull request again, which runs the check
 // again. With no Watch, it leaves the pull request for a person.
 type Diagnosis struct {
 	Cause   string
@@ -201,7 +201,7 @@ func PRCommentKey(host, id string) string { return prCommentPrefix + host + ":" 
 const prCommentPrefix = "pr-comment:"
 
 // The forge already merged the pull request in Merged, so the job takes it in
-// any state. The job moves only when Jidoka sees the merge (PRSeen).
+// any state. The job moves only when Tsune sees the merge (PRSeen).
 type Merged struct {
 	By     string
 	User   string
@@ -210,7 +210,7 @@ type Merged struct {
 	Head   string
 }
 
-// MergeSent goes before a person's merge from Jidoka goes to the forge. The
+// MergeSent goes before a person's merge from Tsune goes to the forge. The
 // job then keeps the merge (Job.SentMerge) until a Merged event.
 type MergeSent struct {
 	By     string

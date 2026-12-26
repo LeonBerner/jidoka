@@ -10,17 +10,17 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
-type setupAnswer interface{ GetSetup() *jidokav1.Setup }
+type setupAnswer interface{ GetSetup() *tsunev1.Setup }
 
-func setupOf[A setupAnswer](answer A, err error) (*jidokav1.Setup, error) {
+func setupOf[A setupAnswer](answer A, err error) (*tsunev1.Setup, error) {
 	return answer.GetSetup(), err
 }
 
@@ -30,32 +30,32 @@ func lists(repositories []string, projects map[string]factory.ProjectSettings) f
 	}
 }
 
-func addProject(t *testing.T, p *planetest.Plane, repository string) *jidokav1.Setup {
+func addProject(t *testing.T, p *planetest.Plane, repository string) *tsunev1.Setup {
 	t.Helper()
-	return planetest.Must(t, p.Operator.Setup.AddProject, &jidokav1.AddProjectRequest{Repository: repository}).Setup
+	return planetest.Must(t, p.Operator.Setup.AddProject, &tsunev1.AddProjectRequest{Repository: repository}).Setup
 }
 
-func updateProject(t *testing.T, by *planetest.Client, project *jidokav1.Project, settings ...string) (*jidokav1.Setup, error) {
+func updateProject(t *testing.T, by *planetest.Client, project *tsunev1.Project, settings ...string) (*tsunev1.Setup, error) {
 	t.Helper()
-	return setupOf(planetest.Call(t, by.Setup.UpdateProject, &jidokav1.UpdateProjectRequest{Project: project, UpdateMask: &fieldmaskpb.FieldMask{Paths: settings}}))
+	return setupOf(planetest.Call(t, by.Setup.UpdateProject, &tsunev1.UpdateProjectRequest{Project: project, UpdateMask: &fieldmaskpb.FieldMask{Paths: settings}}))
 }
 
-func setCap(t *testing.T, p *planetest.Plane, repository string, limit *int32) (*jidokav1.Setup, error) {
+func setCap(t *testing.T, p *planetest.Plane, repository string, limit *int32) (*tsunev1.Setup, error) {
 	t.Helper()
-	return updateProject(t, p.Operator, &jidokav1.Project{Repository: repository, MaxRunningJobs: limit}, "max_running_jobs")
+	return updateProject(t, p.Operator, &tsunev1.Project{Repository: repository, MaxRunningJobs: limit}, "max_running_jobs")
 }
 
-func setAutoMerge(t *testing.T, by *planetest.Client, repository string, on bool) (*jidokav1.Setup, error) {
+func setAutoMerge(t *testing.T, by *planetest.Client, repository string, on bool) (*tsunev1.Setup, error) {
 	t.Helper()
-	return updateProject(t, by, &jidokav1.Project{Repository: repository, AutoMerge: on}, "auto_merge")
+	return updateProject(t, by, &tsunev1.Project{Repository: repository, AutoMerge: on}, "auto_merge")
 }
 
-func setDailyBudget(t *testing.T, by *planetest.Client, repository string, budget *jidokav1.Budget) (*jidokav1.Setup, error) {
+func setDailyBudget(t *testing.T, by *planetest.Client, repository string, budget *tsunev1.Budget) (*tsunev1.Setup, error) {
 	t.Helper()
-	return updateProject(t, by, &jidokav1.Project{Repository: repository, DailyBudget: budget}, "daily_budget")
+	return updateProject(t, by, &tsunev1.Project{Repository: repository, DailyBudget: budget}, "daily_budget")
 }
 
-func projectIn(setup *jidokav1.Setup, repository string) *jidokav1.Project {
+func projectIn(setup *tsunev1.Setup, repository string) *tsunev1.Project {
 	for _, project := range setup.Projects {
 		if project.Repository == repository {
 			return project
@@ -64,14 +64,14 @@ func projectIn(setup *jidokav1.Setup, repository string) *jidokav1.Project {
 	return nil
 }
 
-func startIn(t *testing.T, p *planetest.Plane, repository, key string) *jidokav1.Job {
+func startIn(t *testing.T, p *planetest.Plane, repository, key string) *tsunev1.Job {
 	t.Helper()
 	request := planetest.NewJob(key)
 	request.Repository = repository
 	return p.StartJob(t, request)
 }
 
-func projectCapOn(page *jidokav1.GetJobResponse) *jidokav1.ProjectCap {
+func projectCapOn(page *tsunev1.GetJobResponse) *tsunev1.ProjectCap {
 	for _, reason := range page.GetWait().GetReasons() {
 		if held := reason.GetProjectCap(); held != nil {
 			return held
@@ -93,7 +93,7 @@ func TestAProjectsCapComesFromTheFileThatListsItOrFromSettings(t *testing.T) {
 		}
 	}
 	files.configure(t, onDisk([]string{"owner/repo", "owner/listed"}, "projects:\n  owner/repo:\n    max_running_jobs: 1\n"))
-	planetest.Must(t, p.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{})
+	planetest.Must(t, p.Operator.Pipelines.Reload, &tsunev1.ReloadRequest{})
 
 	runner := p.NewRunner(t, "runner-1")
 	for repository, capped := range map[string]bool{"owner/repo": true, "owner/listed": false, "owner/app": true, "owner/free": false} {
@@ -188,7 +188,7 @@ func TestAProjectsAutoMergeComesFromTheFileThatListsItOrFromSettings(t *testing.
 		}
 	}
 	files.configure(t, onDisk([]string{"owner/repo", "owner/listed"}, "projects:\n  owner/repo:\n    auto_merge: true\n"))
-	planetest.Must(t, p.Operator.Pipelines.Reload, &jidokav1.ReloadRequest{})
+	planetest.Must(t, p.Operator.Pipelines.Reload, &tsunev1.ReloadRequest{})
 
 	runner := p.NewRunner(t, "runner-1")
 	for repository, want := range map[string]string{"Owner/Repo": "true", "owner/listed": "false", "Owner/App": "true", "owner/new": "false"} {
@@ -199,7 +199,7 @@ func TestAProjectsAutoMergeComesFromTheFileThatListsItOrFromSettings(t *testing.
 	}
 
 	startIn(t, p, "owner/app", "a job of a project that goes")
-	planetest.Must(t, p.Operator.Setup.RemoveProject, &jidokav1.RemoveProjectRequest{Repository: "owner/app"})
+	planetest.Must(t, p.Operator.Setup.RemoveProject, &tsunev1.RemoveProjectRequest{Repository: "owner/app"})
 	if got := runner.Next(t).Vars["auto_merge"]; got != "false" {
 		t.Errorf("a run of a project that is gone has auto_merge = %q, want false", got)
 	}
@@ -207,7 +207,7 @@ func TestAProjectsAutoMergeComesFromTheFileThatListsItOrFromSettings(t *testing.
 
 func TestSettingsTurnsAutoMergeOnForAProjectAddedInTheApp(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	merging := func(setup *jidokav1.Setup) (on []string) {
+	merging := func(setup *tsunev1.Setup) (on []string) {
 		for _, project := range setup.GetProjects() {
 			if project.AutoMerge {
 				on = append(on, project.Repository)
@@ -248,11 +248,11 @@ func TestSettingsTurnsAutoMergeOnForAProjectAddedInTheApp(t *testing.T) {
 func TestAChangeOfAProjectKeepsTheSettingsItDoesNotName(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	addProject(t, p, "owner/app")
-	given := &jidokav1.Project{Repository: "owner/app", MaxRunningJobs: new(int32(2)), Home: "owner/repo", AutoMerge: true, DailyBudget: &jidokav1.Budget{Usd: new(5.0)}}
+	given := &tsunev1.Project{Repository: "owner/app", MaxRunningJobs: new(int32(2)), Home: "owner/repo", AutoMerge: true, DailyBudget: &tsunev1.Budget{Usd: new(5.0)}}
 	if _, err := updateProject(t, p.Operator, given, "max_running_jobs", "home", "auto_merge", "daily_budget"); err != nil {
 		t.Fatal(err)
 	}
-	setup, err := updateProject(t, p.Operator, &jidokav1.Project{Repository: "owner/app"}, "home", "daily_budget")
+	setup, err := updateProject(t, p.Operator, &tsunev1.Project{Repository: "owner/app"}, "home", "daily_budget")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,11 +260,11 @@ func TestAChangeOfAProjectKeepsTheSettingsItDoesNotName(t *testing.T) {
 		t.Fatalf("project = %v, want only the cap and auto-merge left", got)
 	}
 	for _, refused := range [][]string{nil, {"repository"}, {"auto_merge", "colour"}} {
-		if _, err := updateProject(t, p.Operator, &jidokav1.Project{Repository: "owner/app"}, refused...); planetest.CodeOf(err) != connect.CodeInvalidArgument {
+		if _, err := updateProject(t, p.Operator, &tsunev1.Project{Repository: "owner/app"}, refused...); planetest.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("a mask of %q: err = %v, want %s", refused, err, connect.CodeInvalidArgument)
 		}
 	}
-	if got := projectIn(planetest.Must(t, p.Operator.Setup.GetSetup, &jidokav1.GetSetupRequest{}).Setup, "owner/app"); !got.AutoMerge {
+	if got := projectIn(planetest.Must(t, p.Operator.Setup.GetSetup, &tsunev1.GetSetupRequest{}).Setup, "owner/app"); !got.AutoMerge {
 		t.Fatal("a refused change turned auto-merge off")
 	}
 }
@@ -278,15 +278,15 @@ func TestADailyBudgetComesFromTheFileOrSettingsAndTheAutomation(t *testing.T) {
 	if got := projectIn(addProject(t, p, "owner/app"), "owner/repo").DailyBudget; got.GetUsd() != 50 {
 		t.Fatalf("owner/repo's daily budget = %v, want $50", got)
 	}
-	setup, err := setDailyBudget(t, p.Operator, "Owner/App", &jidokav1.Budget{Tokens: new(int64(1_000_000))})
+	setup, err := setDailyBudget(t, p.Operator, "Owner/App", &tsunev1.Budget{Tokens: new(int64(1_000_000))})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := projectIn(setup, "owner/app").DailyBudget; got.GetTokens() != 1_000_000 {
 		t.Fatalf("owner/app's daily budget = %v, want 1M tokens", got)
 	}
-	planetest.Must(t, p.Operator.Automations.CreateAutomation, &jidokav1.CreateAutomationRequest{Name: "nightly", Spec: &jidokav1.AutomationSpec{
-		Repository: "owner/app", Pipeline: "default", Prompt: "Tidy.", DailyBudget: &jidokav1.Budget{Usd: new(5.0)},
+	planetest.Must(t, p.Operator.Automations.CreateAutomation, &tsunev1.CreateAutomationRequest{Name: "nightly", Spec: &tsunev1.AutomationSpec{
+		Repository: "owner/app", Pipeline: "default", Prompt: "Tidy.", DailyBudget: &tsunev1.Budget{Usd: new(5.0)},
 	}})
 
 	runner := p.NewRunner(t, "runner-1")
@@ -299,7 +299,7 @@ func TestADailyBudgetComesFromTheFileOrSettingsAndTheAutomation(t *testing.T) {
 		done := planetest.Succeeded("Done.")
 		done.Tokens, done.Cost = &tokens, &cost
 		runner.Complete(t, run.RunID, done)
-		p.WaitForState(t, id, jidokav1.JobState_JOB_STATE_DONE)
+		p.WaitForState(t, id, tsunev1.JobState_JOB_STATE_DONE)
 	}
 	refused := func(id, scope, unit string, limit float64) {
 		t.Helper()
@@ -307,13 +307,13 @@ func TestADailyBudgetComesFromTheFileOrSettingsAndTheAutomation(t *testing.T) {
 		if run := runner.Look(t); run != nil {
 			t.Fatalf("run = %+v, want none past the daily budget", run)
 		}
-		if over := p.WaitForState(t, id, jidokav1.JobState_JOB_STATE_FAILED).Job.OverBudget; over.GetScope() != scope || over.GetUnit() != unit || over.GetLimit() != limit {
+		if over := p.WaitForState(t, id, tsunev1.JobState_JOB_STATE_FAILED).Job.OverBudget; over.GetScope() != scope || over.GetUnit() != unit || over.GetLimit() != limit {
 			t.Fatalf("over budget = %v, want the %s's %v %s", over, scope, limit, unit)
 		}
 	}
 	nightly := func() string {
 		clock.Advance(time.Second)
-		return planetest.Must(t, p.Operator.Automations.RunAutomation, &jidokav1.RunAutomationRequest{Name: "nightly"}).Job.Id
+		return planetest.Must(t, p.Operator.Automations.RunAutomation, &tsunev1.RunAutomationRequest{Name: "nightly"}).Job.Id
 	}
 	spends(nightly(), 10, 6)
 	refused(nightly(), runnerv1.ScopeAutomation, runnerv1.UnitUSD, 5)
@@ -324,26 +324,26 @@ func TestADailyBudgetComesFromTheFileOrSettingsAndTheAutomation(t *testing.T) {
 	if setup, err = setDailyBudget(t, p.Operator, "owner/app", nil); err != nil || projectIn(setup, "owner/app").DailyBudget != nil {
 		t.Fatalf("setup = %v, err = %v, want no daily budget", setup, err)
 	}
-	if _, err := setDailyBudget(t, p.Operator, "owner/app", &jidokav1.Budget{Tokens: new(int64(1))}); err != nil {
+	if _, err := setDailyBudget(t, p.Operator, "owner/app", &tsunev1.Budget{Tokens: new(int64(1))}); err != nil {
 		t.Fatal(err)
 	}
 	left := startIn(t, p, "owner/app", "before the project goes").Id
-	planetest.Must(t, p.Operator.Setup.RemoveProject, &jidokav1.RemoveProjectRequest{Repository: "owner/app"})
+	planetest.Must(t, p.Operator.Setup.RemoveProject, &tsunev1.RemoveProjectRequest{Repository: "owner/app"})
 	spends(left, 10, 1)
 	addProject(t, p, "owner/app")
 	for _, refused := range []struct {
 		name       string
 		by         *planetest.Client
 		repository string
-		budget     *jidokav1.Budget
+		budget     *tsunev1.Budget
 		code       connect.Code
 		want       string
 	}{
-		{"a project config.yaml lists", p.Operator, "owner/repo", &jidokav1.Budget{Usd: new(1.0)}, connect.CodeFailedPrecondition, "set daily_budget under projects there"},
-		{"no such project", p.Operator, "owner/unknown", &jidokav1.Budget{Usd: new(1.0)}, connect.CodeNotFound, "not a project"},
-		{"no unit", p.Operator, "owner/app", &jidokav1.Budget{}, connect.CodeInvalidArgument, "give tokens, usd or both"},
-		{"below zero", p.Operator, "owner/app", &jidokav1.Budget{Usd: new(-1.0)}, connect.CodeInvalidArgument, "usd must be"},
-		{"someone who is no admin", p.HostToken(t, "runs-only", identity.ScopeRun), "owner/app", &jidokav1.Budget{Usd: new(1.0)}, connect.CodePermissionDenied, ""},
+		{"a project config.yaml lists", p.Operator, "owner/repo", &tsunev1.Budget{Usd: new(1.0)}, connect.CodeFailedPrecondition, "set daily_budget under projects there"},
+		{"no such project", p.Operator, "owner/unknown", &tsunev1.Budget{Usd: new(1.0)}, connect.CodeNotFound, "not a project"},
+		{"no unit", p.Operator, "owner/app", &tsunev1.Budget{}, connect.CodeInvalidArgument, "give tokens, usd or both"},
+		{"below zero", p.Operator, "owner/app", &tsunev1.Budget{Usd: new(-1.0)}, connect.CodeInvalidArgument, "usd must be"},
+		{"someone who is no admin", p.HostToken(t, "runs-only", identity.ScopeRun), "owner/app", &tsunev1.Budget{Usd: new(1.0)}, connect.CodePermissionDenied, ""},
 	} {
 		if _, err := setDailyBudget(t, refused.by, refused.repository, refused.budget); planetest.CodeOf(err) != refused.code || !strings.Contains(err.Error(), refused.want) {
 			t.Errorf("%s: err = %v, want %s with %q", refused.name, err, refused.code, refused.want)
@@ -351,7 +351,7 @@ func TestADailyBudgetComesFromTheFileOrSettingsAndTheAutomation(t *testing.T) {
 	}
 }
 
-func homesIn(setup *jidokav1.Setup) map[string]string {
+func homesIn(setup *tsunev1.Setup) map[string]string {
 	homes := map[string]string{}
 	for _, project := range setup.GetProjects() {
 		if project.Home != "" {
@@ -361,7 +361,7 @@ func homesIn(setup *jidokav1.Setup) map[string]string {
 	return homes
 }
 
-func sameHomes(t *testing.T, setup *jidokav1.Setup, want map[string]string) {
+func sameHomes(t *testing.T, setup *tsunev1.Setup, want map[string]string) {
 	t.Helper()
 	if got := homesIn(setup); !maps.Equal(got, want) {
 		t.Fatalf("homes = %v, want %v", got, want)

@@ -1,5 +1,5 @@
 import type { AndonState } from "@/components/ui/status";
-import { PullRequestState, type ChecksSummary, type ChildJob, type LaterJob } from "@/gen/jidoka/v1/jobs_pb";
+import { PullRequestState, type ChecksSummary, type ChildJob, type LaterJob } from "@/gen/tsune/v1/jobs_pb";
 import { stateName, type JobStateName, type WithPullRequest } from "@/shared/jobs";
 
 export function workCount(children: ChildJob[]): { merged: number; total: number } | null {
@@ -37,5 +37,5 @@ export function childState(child: Pick<ChildJob, "state" | "waitsForChecks">): J
 
 export function mergedBy(job: WithPullRequest | undefined): string {
   const by = job?.pullRequest?.mergedBy ?? "";
-  return by === "jidoka" ? "Jidoka" : by;
+  return by === "tsune" ? "Tsune" : by;
 }

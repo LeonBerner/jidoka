@@ -7,10 +7,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/fakeforgejo"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/fakeforgejo"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func (s *system) startFromTheWebApp(t *testing.T, member identity.User, repo string) string {
@@ -19,11 +19,11 @@ func (s *system) startFromTheWebApp(t *testing.T, member identity.User, repo str
 	if err != nil {
 		t.Fatal(err)
 	}
-	request := connect.NewRequest(&jidokav1.CreateJobRequest{
+	request := connect.NewRequest(&tsunev1.CreateJobRequest{
 		Key: "ui-1", Repository: repo, Pipeline: "default",
-		Work: &jidokav1.CreateJobRequest_Prompt{Prompt: "Add a thing\n\nTHE REQUEST"},
+		Work: &tsunev1.CreateJobRequest_Prompt{Prompt: "Add a thing\n\nTHE REQUEST"},
 	})
-	request.Header().Set("Cookie", "jidoka_session="+secret)
+	request.Header().Set("Cookie", "tsune_session="+secret)
 	request.Header().Set("Sec-Fetch-Site", "same-origin")
 	response, err := s.jobClient().CreateJob(t.Context(), request)
 	if err != nil {

@@ -1,5 +1,5 @@
-import { HistoryKind, JobState, MergeDecision, MergeRisk, PullRequestState, type HistoryEntry, type Job } from "@/gen/jidoka/v1/jobs_pb";
-import type { Runner, RunnerJob } from "@/gen/jidoka/v1/runners_pb";
+import { HistoryKind, JobState, MergeDecision, MergeRisk, PullRequestState, type HistoryEntry, type Job } from "@/gen/tsune/v1/jobs_pb";
+import type { Runner, RunnerJob } from "@/gen/tsune/v1/runners_pb";
 
 export type JobStateName = "queued" | "running" | "waiting" | "waiting_for_ci" | "needs_you" | "done" | "failed" | "cancelled";
 
@@ -30,7 +30,7 @@ export function jobState(job: Pick<Job, "state" | "pullRequest"> | undefined): J
   return stateName(job?.state ?? JobState.UNSPECIFIED, job?.pullRequest?.waitsForChecks);
 }
 
-export function mergesFromJidoka(job: Pick<Job, "state" | "pullRequest" | "mergeGate" | "source"> | undefined): boolean {
+export function mergesFromTsune(job: Pick<Job, "state" | "pullRequest" | "mergeGate" | "source"> | undefined): boolean {
   return jobState(job) === "needs_you" && Boolean(job?.pullRequest?.number) && Boolean(job?.mergeGate?.decision) && job?.source !== "eval";
 }
 

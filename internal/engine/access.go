@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
 )
 
 const heartbeatCheck = 10 * time.Second
@@ -30,14 +30,14 @@ func (e *Engine) startedBy(ctx context.Context, job record.Job) *runnerv1.Starte
 	}
 	starter, err := e.Store.StartedBy(ctx, job.ID)
 	if err != nil {
-		fmt.Fprintf(e.Log, "jidoka: job %s: read who started it: %v\n", job.ID, err)
+		fmt.Fprintf(e.Log, "tsune: job %s: read who started it: %v\n", job.ID, err)
 		return nil
 	}
 	asking, done := context.WithTimeout(ctx, creditCheck)
 	defer done()
 	credit, err := e.Access.Credit(asking, starter, job.Repo)
 	if err != nil {
-		fmt.Fprintf(e.Log, "jidoka: job %s: its pull request will not name who started it: %v\n", job.ID, err)
+		fmt.Fprintf(e.Log, "tsune: job %s: its pull request will not name who started it: %v\n", job.ID, err)
 		return nil
 	}
 	if credit == (forge.Identity{}) {
@@ -124,7 +124,7 @@ func (e *Engine) startRefusal(ctx context.Context, job record.Job) string {
 	}
 	head, err := e.headOnForge(ctx, job.ID)
 	if err != nil {
-		return jobs.Sentence("Jidoka could not check the approval of the gate: " + err.Error())
+		return jobs.Sentence("Tsune could not check the approval of the gate: " + err.Error())
 	}
 	if head != approved {
 		return fmt.Sprintf("Commits were pushed to %s after its gate was approved, so the approval no longer counts. Run the job again to have the new commits approved.", job.Branch())

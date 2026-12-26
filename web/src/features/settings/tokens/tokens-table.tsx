@@ -9,7 +9,7 @@ import { dayLabel } from "../time-labels";
 import type { ReactNode } from "react";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { timestampISO } from "@/shared/timestamp";
-import { TokenRole, type Token } from "@/gen/jidoka/v1/tokens_pb";
+import { TokenRole, type Token } from "@/gen/tsune/v1/tokens_pb";
 import { ConfirmRow } from "../confirm-row";
 import { Stamp } from "../stamp";
 import type { Confirm } from "../use-confirm";

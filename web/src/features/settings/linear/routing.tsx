@@ -3,7 +3,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Panel, PanelSection } from "@/components/ui/panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowHead } from "@/components/ui/table";
 import { TextLink } from "@/components/ui/text-link";
-import type { GetLinearSettingsResponse } from "@/gen/jidoka/v1/setup_pb";
+import type { GetLinearSettingsResponse } from "@/gen/tsune/v1/setup_pb";
 import { fixes, routingNote } from "../integrations";
 
 export function Routing({ linear }: { linear: GetLinearSettingsResponse }) {

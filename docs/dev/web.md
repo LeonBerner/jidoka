@@ -1,6 +1,6 @@
 # Web app
 
-Read this page before you change `web/`. The web app is React and TypeScript, and Jidoka's binary
+Read this page before you change `web/`. The web app is React and TypeScript, and Tsune's binary
 serves it. [The design system](../design-system.md) has the rules for how a screen looks and what it
 says. This page has the rules for its code and its checks.
 
@@ -12,7 +12,7 @@ tests.
 | Folder | What it holds |
 | --- | --- |
 | `features/<name>/` | One screen, or a few that belong together, with its state and its tests |
-| `components/` | The parts that more than one feature shows. `components/ui/` has the primitives, which know nothing of Jidoka. |
+| `components/` | The parts that more than one feature shows. `components/ui/` has the primitives, which know nothing of Tsune. |
 | `shared/` | What at least two features need and that draws nothing, such as the states of a job, a budget or the words for a wait. It has one file for each subject, and makes no request. |
 | `api/` | The client, the query cache, the live updates and the reads and writes that more than one feature makes |
 | `shell/` | The frame around each screen, with the command palette, and the tests of the whole app |
@@ -25,7 +25,7 @@ feature uses belongs in that feature.
 
 `shared/` imports only `shared/` and `gen/`, `api/` can also import `shared/`, and `components/` can
 import both. A primitive in `components/ui/` imports only other primitives and the helpers that know
-nothing of Jidoka. Only `main.tsx` puts the features together. `imports.test.ts` in `testing/` checks all
+nothing of Tsune. Only `main.tsx` puts the features together. `imports.test.ts` in `testing/` checks all
 of this.
 
 ## Rules
@@ -205,7 +205,7 @@ fails, CI uploads the report and the images as the `web-e2e-results` artifact.
 - A request with no fixture gets a 404 that names the missing key.
 
 Write a body in the shape that the Go handler returns. For a procedure such as
-`GET /api/jidoka.v1.RunnerService/ListRunners`, that is its response as protobuf JSON. It has camelCase
+`GET /api/tsune.v1.RunnerService/ListRunners`, that is its response as protobuf JSON. It has camelCase
 names and RFC 3339 timestamps. A failure is `{"code": "...", "message": "..."}`.
 
 Write timestamps before `2026-06-01T12:00:00Z`. The gate holds the browser clock there (`now` in

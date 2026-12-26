@@ -12,10 +12,10 @@ import (
 	"path/filepath"
 
 	"connectrpc.com/connect"
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database/dsn"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/database/dsn"
 	"github.com/spf13/cobra"
 )
 
@@ -48,15 +48,15 @@ func controlPlaneURL(listen string, tls bool) string {
 	return scheme + "://" + net.JoinHostPort(host, port)
 }
 
-// Local commands such as jidoka reload read this state, so they still reach the control plane after
+// Local commands such as tsune reload read this state, so they still reach the control plane after
 // an edit to server.listen or server.database.
-func writeControlPlaneState(jidokaConfig config.Config, addr net.Addr) func() {
-	dbPath := jidokaConfig.Server.Database
+func writeControlPlaneState(tsuneConfig config.Config, addr net.Addr) func() {
+	dbPath := tsuneConfig.Server.Database
 	if dsn.IsPostgres(dbPath) {
 		dbPath = ""
 	}
 	state := controlPlaneState{
-		URL:      controlPlaneURL(addr.String(), jidokaConfig.Server.TLSCert != ""),
+		URL:      controlPlaneURL(addr.String(), tsuneConfig.Server.TLSCert != ""),
 		Database: dbPath,
 	}
 	encoded, err := json.Marshal(state)
@@ -66,8 +66,8 @@ func writeControlPlaneState(jidokaConfig config.Config, addr net.Addr) func() {
 	encoded = append(encoded, '\n')
 
 	var candidates []string
-	if jidokaConfig.Path() != "" {
-		candidates = append(candidates, filepath.Join(filepath.Dir(jidokaConfig.Path()), config.StateDir, controlPlaneStateFile))
+	if tsuneConfig.Path() != "" {
+		candidates = append(candidates, filepath.Join(filepath.Dir(tsuneConfig.Path()), config.StateDir, controlPlaneStateFile))
 	}
 	if dbPath != "" {
 		dbState := filepath.Join(filepath.Dir(dbPath), controlPlaneStateFile)
@@ -131,17 +131,17 @@ func newReloadCommand(options *commandOptions) *cobra.Command {
 	command := &cobra.Command{
 		Use:   "reload",
 		Short: "Reload config.yaml and the factory on a running control plane",
-		Long: "Ask a running Jidoka control plane to read config.yaml and the factory directory again, without a restart. " +
+		Long: "Ask a running Tsune control plane to read config.yaml and the factory directory again, without a restart. " +
 			"By default the command finds the control plane from the current configuration directory (or --config). It " +
 			"authenticates with the local database. To reload a remote control plane, pass --url and --token (or set " +
-			"JIDOKA_URL and JIDOKA_TOKEN).",
+			"TSUNE_URL and TSUNE_TOKEN).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runReload(cmd.Context(), options, serverURL, token)
 		},
 	}
-	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $JIDOKA_URL or from config.yaml)")
-	command.Flags().StringVar(&token, "token", "", "operator API token (default $JIDOKA_TOKEN or local database)")
+	command.Flags().StringVar(&serverURL, "url", "", "control plane URL (default $TSUNE_URL or from config.yaml)")
+	command.Flags().StringVar(&token, "token", "", "operator API token (default $TSUNE_TOKEN or local database)")
 	return command
 }
 
@@ -159,9 +159,9 @@ func runReload(ctx context.Context, options *commandOptions, flagURL, flagToken 
 	return nil
 }
 
-func postReload(ctx context.Context, plane controlPlane) (*jidokav1.ReloadResponse, error) {
-	client := jidokav1connect.NewPipelineServiceClient(&http.Client{Timeout: operatorCallTimeout}, plane.url+"/api")
-	request := connect.NewRequest(&jidokav1.ReloadRequest{})
+func postReload(ctx context.Context, plane controlPlane) (*tsunev1.ReloadResponse, error) {
+	client := tsunev1connect.NewPipelineServiceClient(&http.Client{Timeout: operatorCallTimeout}, plane.url+"/api")
+	request := connect.NewRequest(&tsunev1.ReloadRequest{})
 	plane.authorize(request)
 	response, err := client.Reload(ctx, request)
 	if err != nil {
@@ -170,7 +170,7 @@ func postReload(ctx context.Context, plane controlPlane) (*jidokav1.ReloadRespon
 	return response.Msg, nil
 }
 
-func printReloadResult(out io.Writer, result *jidokav1.ReloadResponse) {
+func printReloadResult(out io.Writer, result *tsunev1.ReloadResponse) {
 	switch {
 	case len(result.Changed) > 0:
 		fmt.Fprintln(out, "Reloaded:")

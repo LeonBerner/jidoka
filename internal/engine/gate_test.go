@@ -12,19 +12,19 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/factory/live/livetest"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runner"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/factory/live/livetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/runner"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func TestCompleteRunWaitingAndAssignUsesRemainingTimeoutBudget(t *testing.T) {
@@ -546,7 +546,7 @@ func TestGateSurvivesStoreReopenAndResumesOnDifferentRunner(t *testing.T) {
 	runGit(seed, "remote", "add", "origin", bare)
 	runGit(seed, "push", "-u", "origin", "main")
 
-	checkout := `git clone --quiet '` + bare + `' . && (git switch "$JIDOKA_BRANCH" 2>/dev/null || git switch -c "$JIDOKA_BRANCH")`
+	checkout := `git clone --quiet '` + bare + `' . && (git switch "$TSUNE_BRANCH" 2>/dev/null || git switch -c "$TSUNE_BRANCH")`
 	fac := &factory.Factory{Pipelines: map[string]factory.Pipeline{
 		"feature": {
 			Name:    "feature",
@@ -557,7 +557,7 @@ func TestGateSurvivesStoreReopenAndResumesOnDifferentRunner(t *testing.T) {
 echo "from runner-a" > work.txt
 git add work.txt
 git commit -m "Draft spec work"
-printf '# Approved Spec\nShip feature.\n' > "$JIDOKA_DIR/spec.md"
+printf '# Approved Spec\nShip feature.\n' > "$TSUNE_DIR/spec.md"
 `},
 				{
 					Name: "approve-spec",
@@ -569,14 +569,14 @@ printf '# Approved Spec\nShip feature.\n' > "$JIDOKA_DIR/spec.md"
 				},
 				{Name: "implement", Run: `
 grep -q "from runner-a" work.txt
-grep -q "Ship feature." "$JIDOKA_DIR/spec.md"
-printf 'Finished on runner-b.\n' > "$JIDOKA_DIR/result.md"
+grep -q "Ship feature." "$TSUNE_DIR/spec.md"
+printf 'Finished on runner-b.\n' > "$TSUNE_DIR/result.md"
 `},
 			},
 		},
 	}}
 
-	dbPath := filepath.Join(t.TempDir(), "jidoka.db")
+	dbPath := filepath.Join(t.TempDir(), "tsune.db")
 	store1DB, err := database.Open(dbPath)
 	if err != nil {
 		t.Fatal(err)

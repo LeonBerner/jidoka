@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 var readAt = time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
@@ -29,32 +29,32 @@ func onDiff(by string, ago time.Duration, body string) Comment {
 
 func TestACommandIsTheFirstLineOfAPersonsComment(t *testing.T) {
 	for body, want := range map[string]Act{
-		"/jidoka fix":                          ActFix,
-		"/jidoka fix the typo\nin both files":  ActFix,
-		"\r\n/jidoka retry\r\nthe runner died": ActRetry,
-		"/jidoka  stop ":                       ActStop,
-		"/jidoka stop using tabs":              "",
-		"/jidoka retry later":                  "",
-		"/jidoka":                              "",
-		"/jidoka merge":                        "",
-		"/jidokas fix":                         "",
-		"Please\n/jidoka fix":                  "",
-		"> /jidoka fix":                        "",
-		"```\n/jidoka fix\n```":                "",
-		"    /jidoka fix":                      "",
-		"/jidoka stop\n\n" + forge.Marker:      "",
+		"/tsune fix":                          ActFix,
+		"/tsune fix the typo\nin both files":  ActFix,
+		"\r\n/tsune retry\r\nthe runner died": ActRetry,
+		"/tsune  stop ":                       ActStop,
+		"/tsune stop using tabs":              "",
+		"/tsune retry later":                  "",
+		"/tsune":                              "",
+		"/tsune merge":                        "",
+		"/tsunes fix":                         "",
+		"Please\n/tsune fix":                  "",
+		"> /tsune fix":                        "",
+		"```\n/tsune fix\n```":                "",
+		"    /tsune fix":                      "",
+		"/tsune stop\n\n" + forge.Marker:      "",
 	} {
 		if got := ReadComments([]Comment{talk("ana", time.Hour, body)}, true, readAt).Act; got != want {
 			t.Errorf("%q asks for %q, want %q", body, got, want)
 		}
 	}
-	if got := ReadComments([]Comment{onDiff("lint[bot]", time.Hour, "/jidoka stop")}, true, readAt); got.Act != ActFix || !got.Bot {
+	if got := ReadComments([]Comment{onDiff("lint[bot]", time.Hour, "/tsune stop")}, true, readAt); got.Act != ActFix || !got.Bot {
 		t.Errorf("a bot's command = %+v, want it read as a finding", got)
 	}
 }
 
 func TestReadComments(t *testing.T) {
-	stranger := talk("eve", time.Hour, "/jidoka fix")
+	stranger := talk("eve", time.Hour, "/tsune fix")
 	stranger.Writer = Writer{}
 	approval := said("ana", forge.CommentReview, forge.ReviewApproved, time.Hour, "lgtm")
 	inApproval := said("ana", forge.CommentDiff, forge.ReviewApproved, time.Hour, "nit")
@@ -74,17 +74,17 @@ func TestReadComments(t *testing.T) {
 		{name: "talk goes along", comments: []Comment{talk("bo", 2*time.Hour, "hm"), changes, talk("bo", time.Second, "wait")}, want: "fix by ana: hm, redo"},
 		{name: "a fresh comment on the diff", comments: []Comment{changes, onDiff("ana", time.Minute, "and this")}, want: "wait"},
 		{name: "a comment on the diff after two minutes", comments: []Comment{onDiff("ana", 2*time.Minute, "this")}, want: "fix by ana: this"},
-		{name: "a command acts without the wait", comments: []Comment{onDiff("ana", time.Minute, "this"), talk("bo", 5*time.Second, "/jidoka fix")}, want: "fix by bo: this, /jidoka fix"},
-		{name: "a command of this second", comments: []Comment{talk("bo", 0, "/jidoka stop")}, want: "wait"},
-		{name: "the first command ends it", comments: []Comment{changes, talk("bo", 30*time.Minute, "/jidoka stop"), talk("ana", 20*time.Minute, "/jidoka retry")}, want: "stop by bo: redo, /jidoka stop"},
-		{name: "a comment posted with the command", comments: []Comment{talk("bo", time.Hour, "/jidoka fix"), onDiff("bo", time.Hour, "here")}, want: "fix by bo: /jidoka fix, here"},
+		{name: "a command acts without the wait", comments: []Comment{onDiff("ana", time.Minute, "this"), talk("bo", 5*time.Second, "/tsune fix")}, want: "fix by bo: this, /tsune fix"},
+		{name: "a command of this second", comments: []Comment{talk("bo", 0, "/tsune stop")}, want: "wait"},
+		{name: "the first command ends it", comments: []Comment{changes, talk("bo", 30*time.Minute, "/tsune stop"), talk("ana", 20*time.Minute, "/tsune retry")}, want: "stop by bo: redo, /tsune stop"},
+		{name: "a comment posted with the command", comments: []Comment{talk("bo", time.Hour, "/tsune fix"), onDiff("bo", time.Hour, "here")}, want: "fix by bo: /tsune fix, here"},
 		{name: "a draft is as old as its review", comments: []Comment{written, changes}, want: "fix by ana: redo, late draft"},
 		{name: "a bot's finding", comments: []Comment{onDiff("lint[bot]", time.Hour, "unused")}, want: "bot fix by lint[bot]: unused"},
 		{name: "a bot's talk is left out", comments: []Comment{talk("lint[bot]", time.Hour, "summary"), changes}, want: "fix by ana: redo"},
 		{name: "a person's request makes it a person's", comments: []Comment{changes, onDiff("lint[bot]", time.Hour, "unused")}, want: "fix by ana: redo, unused"},
 		{name: "a person's talk does not", comments: []Comment{talk("ana", time.Hour, "hm"), onDiff("lint[bot]", time.Hour, "unused")}, want: "bot fix by lint[bot]: hm, unused"},
 		{name: "an ended job takes no request", comments: []Comment{changes}, ended: true, want: "nothing"},
-		{name: "an ended job takes a command with what came before", comments: []Comment{changes, talk("ana", time.Minute, "/jidoka retry")}, ended: true, want: "retry by ana: redo, /jidoka retry"},
+		{name: "an ended job takes a command with what came before", comments: []Comment{changes, talk("ana", time.Minute, "/tsune retry")}, ended: true, want: "retry by ana: redo, /tsune retry"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			batch := ReadComments(test.comments, !test.ended, readAt)

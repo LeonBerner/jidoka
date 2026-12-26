@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"hash"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // Both limits are guesses to measure.

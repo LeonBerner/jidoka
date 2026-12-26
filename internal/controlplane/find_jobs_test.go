@@ -7,29 +7,29 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 const foundRequestSize = 4096
 
-func jobsBehind(t *testing.T, p *planetest.Plane, repository string, commits ...string) (*jidokav1.FindJobsByCommitResponse, error) {
+func jobsBehind(t *testing.T, p *planetest.Plane, repository string, commits ...string) (*tsunev1.FindJobsByCommitResponse, error) {
 	t.Helper()
-	return planetest.Call(t, p.Operator.Jobs.FindJobsByCommit, &jidokav1.FindJobsByCommitRequest{Repository: repository, Commits: commits})
+	return planetest.Call(t, p.Operator.Jobs.FindJobsByCommit, &tsunev1.FindJobsByCommitRequest{Repository: repository, Commits: commits})
 }
 
 func TestFindJobsByCommitNamesTheJobAndWhyItRan(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Config: func(settings *config.Config) {
-		settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = "https://jidoka.example.com", true
+		settings.Server.PublicURL, settings.Auth.AllowTokenOnlyPublic = "https://tsune.example.com", true
 	}})
 	request := planetest.NewJob("find")
-	request.Work = &jidokav1.CreateJobRequest_Prompt{Prompt: strings.Repeat("Retry the upload. ", 400)}
+	request.Work = &tsunev1.CreateJobRequest_Prompt{Prompt: strings.Repeat("Retry the upload. ", 400)}
 	id, cost := p.StartJob(t, request).Id, 1.25
-	p.GitHub.SetBranchPR("jidoka/"+id, 7, "MERGED", false)
+	p.GitHub.SetBranchPR("tsune/"+id, 7, "MERGED", false)
 	runner := p.NewRunner(t, "runner-1")
 	builder := runnerv1.Agent{Name: "builder", ReportedOptions: runnerv1.ReportedOptions{Harness: "claude", Model: "opus"}}
 	runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{
@@ -42,7 +42,7 @@ func TestFindJobsByCommitNamesTheJobAndWhyItRan(t *testing.T) {
 			{Name: "fix", State: string(runs.Succeeded), Agents: []runnerv1.Agent{builder}},
 		},
 	})
-	p.WaitForState(t, id, jidokav1.JobState_JOB_STATE_DONE)
+	p.WaitForState(t, id, tsunev1.JobState_JOB_STATE_DONE)
 	mine, byHand, pushed, unknown := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40), strings.Repeat("d", 40)
 	p.GitHub.SetCommitPRs(mine, fakegh.CommitPR{Repo: "owner/repo", Number: 7, Merged: true}, fakegh.CommitPR{Repo: "upstream/repo", Number: 8, Merged: true})
 	p.GitHub.SetCommitPRs(byHand, fakegh.CommitPR{Repo: "owner/repo", Number: 6, Merged: true})
@@ -69,7 +69,7 @@ func TestFindJobsByCommitNamesTheJobAndWhyItRan(t *testing.T) {
 		t.Fatalf("jobs = %v, want %s once", found.Jobs, id)
 	}
 	job := found.Jobs[0]
-	if job.Job.Id != id || job.Job.CreatedBy != planetest.OperatorName || job.Url != "https://jidoka.example.com/#/jobs/"+id || job.GetCostUsd() != cost || job.Route.GetPlaybook() != "bugfix" {
+	if job.Job.Id != id || job.Job.CreatedBy != planetest.OperatorName || job.Url != "https://tsune.example.com/#/jobs/"+id || job.GetCostUsd() != cost || job.Route.GetPlaybook() != "bugfix" {
 		t.Errorf("job = %v", job)
 	}
 	if len(job.Request) != foundRequestSize || !strings.HasPrefix(job.Request, "Retry the upload. ") {

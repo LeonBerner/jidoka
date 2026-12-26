@@ -22,7 +22,7 @@ test("each reason a job waits says what holds it back, what fixes it, and whethe
     ["runnersBusy", "Every runner that could take it is busy: mac-1 and mac-2", "It starts when one of them finishes a run", false],
   ]);
   expect(rows({ case: "retryBackoff", value: { retryAt: at(14, 5) } })).toStrictEqual([["retryBackoff", "It retries at 14:05, once its backoff has passed", "", false]]);
-  expect(rows({ case: "candidateUnread", value: {} })).toStrictEqual([["candidateUnread", "Jidoka could not read this eval’s candidate factory yet", "It reads it again when a runner asks for work", false]]);
+  expect(rows({ case: "candidateUnread", value: {} })).toStrictEqual([["candidateUnread", "Tsune could not read this eval’s candidate factory yet", "It reads it again when a runner asks for work", false]]);
   expect(rows({ case: "usageLimit", value: { harness: "Claude Code", retryAt: at(15, 46) } })).toStrictEqual([["usageLimit", "Waits for Claude Code’s usage limit to reset at 15:46", "It resumes at the step that hit it, holding no runner meanwhile", false]]);
   expect(rows(), "nothing holds the job back").toStrictEqual([]);
   expect(waitRows(undefined, knownHarnesses)).toStrictEqual([]);

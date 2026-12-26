@@ -18,12 +18,12 @@ import (
 	"syscall"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/egress"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forgeauth"
-	"github.com/LeonBerner/jidoka/internal/platform/mask"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/egress"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forgeauth"
+	"github.com/LeonBerner/tsune/internal/platform/mask"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const (
@@ -54,9 +54,9 @@ type WorkspaceOptions struct {
 	// login stays as it is.
 	SharedHome bool
 	Seed       *HomeSeed
-	// Jidoka is the program steps run as jidoka. Empty is this process's own
+	// Tsune is the program steps run as tsune. Empty is this process's own
 	// executable.
-	Jidoka string
+	Tsune string
 }
 
 // The control directory is outside the workspace, so a clone into the workspace
@@ -66,7 +66,7 @@ type Workspace struct {
 	Control     string
 	Environment []string
 	SecretNames []string
-	// A step that could change these paths could stand in for jidoka merge or the
+	// A step that could change these paths could stand in for tsune merge or the
 	// merge gate.
 	ReadOnly []string
 	Sandbox  Sandbox
@@ -83,7 +83,7 @@ type Workspace struct {
 	// running. Without a sandbox, such a process could otherwise write into the
 	// hand-off pipe of the merge step.
 	EndStrays func() error
-	jidoka    string
+	tsune     string
 }
 
 func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
@@ -118,11 +118,11 @@ func PrepareWorkspace(options WorkspaceOptions) (Workspace, error) {
 	if err := writeFiles(workspace.Control, request.Files); err != nil {
 		return Workspace{}, err
 	}
-	jidoka, err := linkJidoka(workspace.Control, options.Jidoka)
+	tsune, err := linkTsune(workspace.Control, options.Tsune)
 	if err != nil {
 		return Workspace{}, err
 	}
-	workspace.jidoka = jidoka
+	workspace.tsune = tsune
 	if options.Access != nil {
 		environment, err := options.Access.Environment(options.Environment, filepath.Join(workspace.Control, certificates))
 		if err != nil {
@@ -206,22 +206,22 @@ func writeFiles(control string, files map[string]string) error {
 	return nil
 }
 
-func linkJidoka(control, jidoka string) (string, error) {
-	if jidoka == "" {
+func linkTsune(control, tsune string) (string, error) {
+	if tsune == "" {
 		executable, err := os.Executable()
 		if err != nil {
-			return "", fmt.Errorf("find jidoka: %w", err)
+			return "", fmt.Errorf("find tsune: %w", err)
 		}
-		jidoka = executable
+		tsune = executable
 	}
 	bin := filepath.Join(control, "bin")
 	if err := os.MkdirAll(bin, 0o700); err != nil {
 		return "", err
 	}
-	return jidoka, os.Symlink(jidoka, filepath.Join(bin, "jidoka"))
+	return tsune, os.Symlink(tsune, filepath.Join(bin, "tsune"))
 }
 
-// bin/ holds only jidoka, so no script and no PATH entry a step can write stands
+// bin/ holds only tsune, so no script and no PATH entry a step can write stands
 // in for it.
 func withScriptsOnPath(environment []string, control string) []string {
 	path := defaultPath
@@ -408,7 +408,7 @@ func readEnvironment(request runnerv1.RunRequest, tokens []string, control strin
 }
 
 // The value is set even when it is empty, over any value of the runner's own,
-// since jidoka checkout --read --branch trusts it.
+// since tsune checkout --read --branch trusts it.
 func siblingsEnvironment(siblings []runnerv1.Sibling) (string, error) {
 	if len(siblings) == 0 {
 		return "", nil
@@ -425,7 +425,7 @@ func siblingsEnvironment(siblings []runnerv1.Sibling) (string, error) {
 	return string(encoded), err
 }
 
-// jidoka checkout renames a clone into place whole, so a clone that is there is
+// tsune checkout renames a clone into place whole, so a clone that is there is
 // finished.
 func (w *Workspace) protectClones(read []runnerv1.ReadRepository, siblings []runnerv1.Sibling) {
 	if w.Protect == nil {
@@ -525,11 +525,11 @@ func stepOverrideEnvironment(base []string, step runnerv1.Step) []string {
 	return env
 }
 
-// Other steps may call jidoka agent too, but also push or open a pull request,
+// Other steps may call tsune agent too, but also push or open a pull request,
 // which needs the forge token.
 func agentStep(run string) bool {
 	words := strings.Fields(run)
-	return len(words) == 3 && words[0] == "jidoka" && words[1] == "agent"
+	return len(words) == 3 && words[0] == "tsune" && words[1] == "agent"
 }
 
 func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Step, budget *runnerv1.Budget, merges bool, workspace Workspace, dataDirectory string, log *eventLog, remaining time.Duration, stderr io.Writer) (Result, *runnerv1.Ship, error) {
@@ -581,7 +581,7 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 				return Result{}, nil, fmt.Errorf("end what the earlier steps left running: %w", err)
 			}
 		}
-		args, environment = mergeCommand(workspace.jidoka, step.Run, environment, workspace.Control)
+		args, environment = mergeCommand(workspace.tsune, step.Run, environment, workspace.Control)
 		var err error
 		if handover, err = openHandoff(); err != nil {
 			return Result{}, nil, err
@@ -612,10 +612,10 @@ func runStep(ctx context.Context, request runnerv1.RunRequest, step runnerv1.Ste
 	return result, shipped, err
 }
 
-// A merge step runs jidoka itself, with no shell. Its PATH leaves out bin/ and
+// A merge step runs tsune itself, with no shell. Its PATH leaves out bin/ and
 // scripts/, so no program that an earlier step put there runs with the pipe.
 // ParseMergeStep already checked the command.
-func mergeCommand(jidoka, run string, environment []string, control string) ([]string, []string) {
+func mergeCommand(tsune, run string, environment []string, control string) ([]string, []string) {
 	words := strings.Fields(run)
 	environment = slices.Clone(environment)
 	for index, entry := range environment {
@@ -626,14 +626,14 @@ func mergeCommand(jidoka, run string, environment []string, control string) ([]s
 			environment[index] = "PATH=" + strings.Join(kept, string(os.PathListSeparator))
 		}
 	}
-	for len(words) > 0 && words[0] != "jidoka" {
+	for len(words) > 0 && words[0] != "tsune" {
 		name, _, _ := strings.Cut(words[0], "=")
 		environment = append(slices.DeleteFunc(environment, func(entry string) bool {
 			return strings.HasPrefix(entry, name+"=")
 		}), words[0])
 		words = words[1:]
 	}
-	return append([]string{jidoka}, words[1:]...), environment
+	return append([]string{tsune}, words[1:]...), environment
 }
 
 const (

@@ -36,22 +36,22 @@ host_target="$(go env GOOS)/$(go env GOARCH)"
 for target in "${targets[@]}"; do
   goos=${target%/*}
   goarch=${target#*/}
-  archive="$release_dir/jidoka_${release_name}_${goos}_${goarch}.tar.gz"
+  archive="$release_dir/tsune_${release_name}_${goos}_${goarch}.tar.gz"
   target_dir="$verify_dir/${goos}_${goarch}"
 
   test -f "$archive"
   mkdir -p "$target_dir"
   contents=$(tar -tzf "$archive" | LC_ALL=C sort)
-  expected=$(printf '%s\n' LICENSE README.md jidoka | LC_ALL=C sort)
+  expected=$(printf '%s\n' LICENSE README.md tsune | LC_ALL=C sort)
   test "$contents" = "$expected"
   tar -C "$target_dir" -xzf "$archive"
-  test -x "$target_dir/jidoka"
-  go version -m "$target_dir/jidoka" | grep -F "GOOS=$goos"
-  go version -m "$target_dir/jidoka" | grep -F "GOARCH=$goarch"
-  go version -m "$target_dir/jidoka" | grep -F -- "-tags=webapp"
+  test -x "$target_dir/tsune"
+  go version -m "$target_dir/tsune" | grep -F "GOOS=$goos"
+  go version -m "$target_dir/tsune" | grep -F "GOARCH=$goarch"
+  go version -m "$target_dir/tsune" | grep -F -- "-tags=webapp"
 
   if [[ "$target" == "$host_target" ]]; then
-    test "$("$target_dir/jidoka" version)" = "$version"
-    python3 "$(dirname "$0")/check_web_app.py" "$target_dir/jidoka"
+    test "$("$target_dir/tsune" version)" = "$version"
+    python3 "$(dirname "$0")/check_web_app.py" "$target_dir/tsune"
   fi
 done

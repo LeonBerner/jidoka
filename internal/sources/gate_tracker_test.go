@@ -5,12 +5,12 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/store/storetest"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 func pauseJobAtGate(t *testing.T, p *polling, job record.Job, message, details string) {
@@ -104,7 +104,7 @@ func TestAJobWaitingAtAGateIsCancelledWhenItsIssueMovesAway(t *testing.T) {
 
 func TestAGateIsToldOnceWithItsMessageAndLinkNeverItsDetails(t *testing.T) {
 	p := newFakePolling(t)
-	p.engine.PublicURL = "https://jidoka.example.com"
+	p.engine.PublicURL = "https://tsune.example.com"
 	job := p.startedBy(t, p.tracker.assign)
 	secretDetails := "CONFIDENTIAL_AGENT_OUTPUT_DO_NOT_LEAK"
 	pauseJobAtGate(t, p, job, "Build this spec?", secretDetails)
@@ -116,7 +116,7 @@ func TestAGateIsToldOnceWithItsMessageAndLinkNeverItsDetails(t *testing.T) {
 	if len(comments) != 1 {
 		t.Fatalf("comments after first waiting poll = %q, want 1", comments)
 	}
-	wantLink := "https://jidoka.example.com/#/jobs/" + job.ID
+	wantLink := "https://tsune.example.com/#/jobs/" + job.ID
 	if !strings.Contains(comments[0], "Build this spec?") || !strings.Contains(comments[0], wantLink) {
 		t.Fatalf("gate comment = %q, want message and link %q", comments[0], wantLink)
 	}

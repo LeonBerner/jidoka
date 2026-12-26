@@ -29,20 +29,20 @@ const slots = (screen: ParentNode, name: string) => queryAll(`[aria-label="Slots
 
 test("Runners shows each runner and when it last made contact", () => {
   const now = Date.parse("2026-10-15T20:00:00Z");
-  expect(runnerConfigSnippet("https://jidoka.example")).toMatch(/^control_plane: https:\/\/jidoka\.example\ntoken_file: \.jidoka\/runner\.token/);
+  expect(runnerConfigSnippet("https://tsune.example")).toMatch(/^control_plane: https:\/\/tsune\.example\ntoken_file: \.tsune\/runner\.token/);
   expect(runnerConfigSnippet("")).toMatch(/^control_plane: http:\/\/localhost:7331\n/);
-  expect(runnerStartCommand).toBe("jidoka runner start");
+  expect(runnerStartCommand).toBe("tsune runner start");
   const screen = markup(React.createElement(RunnersPage, { loaded: true, now, runners: [runner({ name: "mac-mini", lastContact: "2026-10-15T19:59:50Z", online: true }), runner({ name: "lost", lastContact: "2026-10-15T19:46:00Z" })] }));
   expect(query("[data-runners-sub]", screen).textContent).toBe("1 of 2 online, 0 of 1 slot busy");
   expect(card(screen, "lost").textContent, "a runner that stopped answering says when it last did").toMatch(/Last contact 14m ago/);
   expect(card(screen, "mac-mini").textContent, "a runner that answers does not").not.toMatch(/Last contact/);
   const emptyAdmin = staticHtml(React.createElement(RunnersPage, { loaded: true, runners: [], role: UserRole.ADMIN }));
   expect(emptyAdmin).toMatch(/href="#\/settings\/tokens"/);
-  expect(emptyAdmin).toMatch(/jidoka runner start/);
+  expect(emptyAdmin).toMatch(/tsune runner start/);
   const emptyMember = staticHtml(React.createElement(RunnersPage, { loaded: true, runners: [], role: UserRole.MEMBER }));
   expect(emptyMember).not.toMatch(/#\/settings\/tokens/);
   expect(emptyMember).toMatch(/Ask an admin/);
-  expect(emptyMember).toMatch(/jidoka runner start/);
+  expect(emptyMember).toMatch(/tsune runner start/);
 });
 
 test("each slot is a box with the job it holds, linked, or idle; a large runner's idle slots share one box", () => {
@@ -178,7 +178,7 @@ test("Add a runner shows how to connect one and the command that starts it", asy
   const steps = query(`#${CSS.escape(add.getAttribute("aria-controls") ?? "")}`);
   expect(steps.getAttribute("aria-label")).toBe("Add a runner");
   expect(steps.textContent).toMatch(/Ask an admin to create a runner token/);
-  expect(steps.textContent).toMatch(/jidoka runner start/);
+  expect(steps.textContent).toMatch(/tsune runner start/);
   expect(query('button[aria-label="Copy start command"]', steps)).toBeTruthy();
 
   await click(add);

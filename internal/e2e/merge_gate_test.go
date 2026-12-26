@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func leavingClaude(output string) string {
@@ -14,18 +14,18 @@ func leavingClaude(output string) string {
 case "$*" in
 *"Your step is to judge whether this change is safe to auto-merge"*)
   cat > /dev/null
-  { echo "dir=$JIDOKA_DIR"; echo "head=$(git rev-parse HEAD)"; echo "head_sha=$JIDOKA_HEAD_SHA"; } > ` + output + `/judged
-  ls -A "$JIDOKA_DIR" > ` + output + `/judged-control
+  { echo "dir=$TSUNE_DIR"; echo "head=$(git rev-parse HEAD)"; echo "head_sha=$TSUNE_HEAD_SHA"; } > ` + output + `/judged
+  ls -A "$TSUNE_DIR" > ` + output + `/judged-control
   git status --porcelain --untracked-files=all > ` + output + `/judged-status
-  echo '{"decision":"approve","risk":"low","reason":"Low-risk change covered by tests."}' > "$JIDOKA_DIR/merge-gate.json"
+  echo '{"decision":"approve","risk":"low","reason":"Low-risk change covered by tests."}' > "$TSUNE_DIR/merge-gate.json"
   exit 0;;
 esac
 ` + fakeLaterSteps(output) + `cat > /dev/null
-echo '- Used Postgres, because the request named no database.' > "$JIDOKA_DIR/assumptions.md"
-echo 'Left by the implement step.' > "$JIDOKA_DIR/left-behind.md"
+echo '- Used Postgres, because the request named no database.' > "$TSUNE_DIR/assumptions.md"
+echo 'Left by the implement step.' > "$TSUNE_DIR/left-behind.md"
 echo scratch > scratch.txt
 git commit --quiet --allow-empty -m 'use postgres'
-{ echo "dir=$JIDOKA_DIR"; echo "head=$(git rev-parse HEAD)"; } > ` + output + `/implemented
+{ echo "dir=$TSUNE_DIR"; echo "head=$(git rev-parse HEAD)"; } > ` + output + `/implemented
 `
 }
 
@@ -33,7 +33,7 @@ func TestTheMergeGateRunsInAFreshRunAtThePullRequestsHead(t *testing.T) {
 	s := startWith(t, options{claude: leavingClaude})
 	created := s.createPromptJob(t, "api:merge-gate-run", "default", "Add a thing")
 	s.waitForState(t, created.Id, jobs.Done)
-	if view := s.job(t, created.Id); view.MergeGate.GetDecision() != jidokav1.MergeDecision_MERGE_DECISION_APPROVE || view.PullRequest.GetNumber() == 0 {
+	if view := s.job(t, created.Id); view.MergeGate.GetDecision() != tsunev1.MergeDecision_MERGE_DECISION_APPROVE || view.PullRequest.GetNumber() == 0 {
 		t.Fatalf("job = %v, want its pull request merged on the merge gate's approval", view)
 	}
 
@@ -55,7 +55,7 @@ func TestTheMergeGateRunsInAFreshRunAtThePullRequestsHead(t *testing.T) {
 		t.Fatalf("the merge gate run judged %q, want the head the implement step pushed, %q", judged.Head, implemented["head"])
 	}
 	if saw["head"] != judged.Head || saw["head_sha"] != judged.Head {
-		t.Fatalf("the merge gate saw HEAD %q and JIDOKA_HEAD_SHA %q, want %q", saw["head"], saw["head_sha"], judged.Head)
+		t.Fatalf("the merge gate saw HEAD %q and TSUNE_HEAD_SHA %q, want %q", saw["head"], saw["head_sha"], judged.Head)
 	}
 	if saw["dir"] == implemented["dir"] {
 		t.Fatalf("the merge gate ran in the implement step's control directory %s", saw["dir"])

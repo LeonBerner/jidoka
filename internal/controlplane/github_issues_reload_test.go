@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge"
 	"google.golang.org/protobuf/proto"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fakegh"
 )
 
 func pollsOf(p *planetest.Plane, repository string) int {
@@ -50,7 +50,7 @@ func (r *reloadable) keepsItsPoller(t *testing.T, reload func()) {
 func TestReloadGitHubIssuesEnableUpdateDisableAndRejectInvalid(t *testing.T) {
 	t.Setenv(forge.GitHubTokenEnv, "ghp_reload_token")
 	r := startReloadable(t, planetest.Options{})
-	const both = "github:\n  handle: jidoka-bot\n  repositories:\n    - owner/alpha\n    - owner/beta\n"
+	const both = "github:\n  handle: tsune-bot\n  repositories:\n    - owner/alpha\n    - owner/beta\n"
 	r.configure(t, both, "github_issues:\n  poll_seconds: 30\n  max_jobs_per_hour: 8\n")
 	r.changes(t, "github_issues: enabled")
 	if issues := githubSettings(t, r.Plane, false).Issues; !issues.Enabled || issues.PollInterval.AsDuration() != 30*time.Second || issues.MaxJobsPerHour != 8 || !slices.Equal(issues.Repositories, []string{"owner/alpha", "owner/beta"}) {
@@ -220,11 +220,11 @@ func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 			t.Fatalf("comments on issue %d = %+v, want one that says %q", number, posted, why)
 		}
 	}
-	jobs := func(count int) []*jidokav1.Job {
+	jobs := func(count int) []*tsunev1.Job {
 		t.Helper()
-		found := listed(t, r.Plane, &jidokav1.ListJobsRequest{}).Jobs
+		found := listed(t, r.Plane, &tsunev1.ListJobsRequest{}).Jobs
 		for deadline := time.Now().Add(soon); len(found) < count && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-			found = listed(t, r.Plane, &jidokav1.ListJobsRequest{}).Jobs
+			found = listed(t, r.Plane, &tsunev1.ListJobsRequest{}).Jobs
 		}
 		if len(found) != count {
 			t.Fatalf("jobs = %v, want %d", found, count)
@@ -233,20 +233,20 @@ func TestReloadFactoryPipelinesUpdatesTrackerLabelRoutingLive(t *testing.T) {
 	}
 
 	pollsAgain(t, r.Plane, "owner/alpha", 0)
-	labelFor(r.GitHub, 1, "jidoka", "pipeline:spec-and-build")
+	labelFor(r.GitHub, 1, "tsune", "pipeline:spec-and-build")
 	refused(1, `pipeline "spec-and-build" does not exist`)
 	jobs(0)
 
 	r.files.write(t, "pipelines/spec-and-build.yaml", "description: Spec and build pipeline.\nsteps:\n  - name: work\n    run: echo spec-and-build\n")
 	r.changes(t, "pipeline added: spec-and-build")
-	labelFor(r.GitHub, 2, "jidoka", "pipeline:spec-and-build")
+	labelFor(r.GitHub, 2, "tsune", "pipeline:spec-and-build")
 	if started := jobs(1)[0]; started.Pipeline != "spec-and-build" || started.SourceUrl != "https://github.com/owner/alpha/issues/2" {
 		t.Fatalf("job = %v, want one of spec-and-build", started)
 	}
 
 	r.files.write(t, "pipelines/spec-and-build.yaml", "description: Spec and build requiring input.\ninputs:\n  environment:\n    description: Target environment\nsteps:\n  - name: work\n    run: echo spec-and-build\n")
 	r.changes(t, "pipeline updated: spec-and-build")
-	labelFor(r.GitHub, 3, "jidoka", "pipeline:spec-and-build")
+	labelFor(r.GitHub, 3, "tsune", "pipeline:spec-and-build")
 	refused(3, "required inputs (environment)")
 	jobs(1)
 }

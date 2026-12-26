@@ -9,13 +9,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 func TestInviteCLICreateListRevoke(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "config.yaml")
-	cfgYAML := "server:\n  public_url: https://jidoka.example.com\ngithub:\n  handle: jidoka-bot\n"
+	cfgYAML := "server:\n  public_url: https://tsune.example.com\ngithub:\n  handle: tsune-bot\n"
 	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestInviteCLICreateListRevoke(t *testing.T) {
 	}
 
 	out, errOut, code := runCLI("invite", "create", "--role", "member", "--github", "Alice")
-	if code != 0 || !strings.HasPrefix(strings.TrimSpace(out), "https://jidoka.example.com/#/invite#minv_") {
+	if code != 0 || !strings.HasPrefix(strings.TrimSpace(out), "https://tsune.example.com/#/invite#minv_") {
 		t.Fatalf("invite create code=%d out=%q err=%q", code, out, errOut)
 	}
 	if _, errOut, code := runCLI("invite", "create", "--github", "nobody"); code == 0 || !strings.Contains(errOut, "GitHub has no account") {

@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/database/databasetest"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/database/databasetest"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/identity"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
 )
 
 var installed = databasetest.NewTemplate(func(path string) error {
@@ -65,7 +65,7 @@ func openStores(t testing.TB, sqlite bool) controlplane.Stores {
 	return StoresOn(db, path)
 }
 
-// StoresOn wires the stores of a control plane as jidoka start does.
+// StoresOn wires the stores of a control plane as tsune start does.
 func StoresOn(db *database.DB, workflows string) controlplane.Stores {
 	jobs := jobstore.New(db)
 	runners := fleet.New(db, jobs)

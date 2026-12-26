@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/fakegh"
 )
 
 const reviewLessonsStatement = "Wrap every returned error with the operation that failed."
@@ -80,7 +80,7 @@ func commentURL(number int) string {
 func (r *reviewLessons) pull(number int, branch string, merged time.Time) map[string]any {
 	return map[string]any{
 		"number": number, "title": "Add a thing", "updated_at": merged.Format(time.RFC3339), "merged_at": merged.Format(time.RFC3339),
-		"head": map[string]any{"ref": branch}, "user": map[string]any{"id": 1, "login": "jidoka-bot", "type": "Bot"},
+		"head": map[string]any{"ref": branch}, "user": map[string]any{"id": 1, "login": "tsune-bot", "type": "Bot"},
 	}
 }
 
@@ -99,28 +99,28 @@ func (r *reviewLessons) lessons(statement string, numbers ...int) {
 
 func newReviewLessons(t *testing.T) *reviewLessons {
 	t.Helper()
-	r := &reviewLessons{t: t, github: fakegh.Install(t, "jidoka-bot"), control: t.TempDir(), factory: t.TempDir(), commented: time.Now().UTC().Add(-48 * time.Hour)}
+	r := &reviewLessons{t: t, github: fakegh.Install(t, "tsune-bot"), control: t.TempDir(), factory: t.TempDir(), commented: time.Now().UTC().Add(-48 * time.Hour)}
 	bin := t.TempDir()
-	r.write(filepath.Join(bin, "jidoka"), "#!/bin/sh\necho \"$*\" >> \"$JIDOKA_DIR/jidoka-calls\"\n[ \"$1\" = push ] || echo https://github.com/acme/factory/pull/9\n")
+	r.write(filepath.Join(bin, "tsune"), "#!/bin/sh\necho \"$*\" >> \"$TSUNE_DIR/tsune-calls\"\n[ \"$1\" = push ] || echo https://github.com/acme/factory/pull/9\n")
 	r.env = append(os.Environ(),
 		"PATH="+bin+":"+os.Getenv("PATH"), "GIT_CONFIG_GLOBAL=/dev/null",
 		"GIT_AUTHOR_NAME=F", "GIT_AUTHOR_EMAIL=f@example.test", "GIT_COMMITTER_NAME=F", "GIT_COMMITTER_EMAIL=f@example.test",
-		"JIDOKA_DIR="+r.control, "JIDOKA_REPO=acme/factory", "JIDOKA_FORGE_KIND=github", "JIDOKA_BASE_REF=main",
-		"GH_TOKEN=writes", "JIDOKA_FORGE_AGENT_TOKEN=reads", "REVIEW_COMMENTS_TOKEN=",
-		"JIDOKA_INPUT_REPOSITORIES=acme/web", "JIDOKA_INPUT_DAYS=31", "JIDOKA_INPUT_THRESHOLD=2", "JIDOKA_INPUT_BRANCH_PREFIX=jidoka/",
+		"TSUNE_DIR="+r.control, "TSUNE_REPO=acme/factory", "TSUNE_FORGE_KIND=github", "TSUNE_BASE_REF=main",
+		"GH_TOKEN=writes", "TSUNE_FORGE_AGENT_TOKEN=reads", "REVIEW_COMMENTS_TOKEN=",
+		"TSUNE_INPUT_REPOSITORIES=acme/web", "TSUNE_INPUT_DAYS=31", "TSUNE_INPUT_THRESHOLD=2", "TSUNE_INPUT_BRANCH_PREFIX=tsune/",
 	)
 	r.git("init", "--quiet", "--initial-branch=main")
 	r.write(filepath.Join(r.factory, "factory/prompts/rules.md"), "- Be kind.\n")
 	r.git("add", "-A")
 	r.git("commit", "--quiet", "-m", "init")
-	r.git("switch", "--quiet", "-c", "jidoka/j_1")
+	r.git("switch", "--quiet", "-c", "tsune/j_1")
 
 	r.github.SetAccount(11, "alice")
 	r.github.SetPermission(11, "write")
 	r.github.SetAccount(12, "mallory")
 	r.github.SetPermission(12, "read")
 	merged := r.commented.Add(time.Hour)
-	r.github.SetPage("pulls", 1, r.pull(1, "jidoka/j_a", merged), r.pull(2, "jidoka/j_b", merged), r.pull(3, "someone/else", merged), r.pull(4, "jidoka/j_c", r.commented.AddDate(0, -3, 0)))
+	r.github.SetPage("pulls", 1, r.pull(1, "tsune/j_a", merged), r.pull(2, "tsune/j_b", merged), r.pull(3, "someone/else", merged), r.pull(4, "tsune/j_c", r.commented.AddDate(0, -3, 0)))
 	for number := range 5 {
 		r.github.SetReviewComments(number, r.comment(11, "alice", "User", r.commented, commentURL(number)))
 		r.github.SetCommits(number, map[string]any{"commit": map[string]any{"committer": map[string]any{"date": r.commented.Add(time.Minute).Format(time.RFC3339)}}})
@@ -132,16 +132,16 @@ func TestReviewLessonsCollectsOnlyWhatAPersonWhoCanWriteGotChanged(t *testing.T)
 	r := newReviewLessons(t)
 	late := r.commented.Add(30 * time.Minute)
 	r.github.SetIssueComments(1,
-		r.comment(1, "jidoka-bot", "Bot", r.commented, "bot"),
+		r.comment(1, "tsune-bot", "Bot", r.commented, "bot"),
 		r.comment(12, "mallory", "User", r.commented, "cannot-write"),
 		r.comment(11, "alice", "User", late, "nothing-changed-after"),
 	)
 	review := r.comment(11, "alice", "User", r.commented, "review")
 	review["submitted_at"] = review["created_at"]
 	r.github.SetReviews(1, review)
-	own := r.pull(5, "jidoka/j_d", late)
+	own := r.pull(5, "tsune/j_d", late)
 	own["user"] = map[string]any{"id": 11, "login": "alice", "type": "User"}
-	r.github.SetPage("pulls", 1, r.pull(1, "jidoka/j_a", late), r.pull(2, "jidoka/j_b", late), r.pull(3, "someone/else", late), own, r.pull(4, "jidoka/j_c", r.commented.AddDate(0, -3, 0)))
+	r.github.SetPage("pulls", 1, r.pull(1, "tsune/j_a", late), r.pull(2, "tsune/j_b", late), r.pull(3, "someone/else", late), own, r.pull(4, "tsune/j_c", r.commented.AddDate(0, -3, 0)))
 	r.github.SetReviewComments(5, r.comment(11, "alice", "User", r.commented, "own-pull-request"))
 
 	output, err := r.run("collect")
@@ -200,9 +200,9 @@ func TestReviewLessonsProposesOneLessonWithLinksAndNoQuote(t *testing.T) {
 	if strings.Contains(body, "Wrap this error") {
 		t.Errorf("the body quotes a comment:\n%s", body)
 	}
-	calls := strings.Split(strings.TrimSpace(r.read("jidoka-calls")), "\n")
+	calls := strings.Split(strings.TrimSpace(r.read("tsune-calls")), "\n")
 	if len(calls) != 2 || calls[0] != "push" || !strings.HasPrefix(calls[1], "pr open --title Propose 1 lesson from review comments --body-file ") {
-		t.Errorf("the step ran jidoka %q", calls)
+		t.Errorf("the step ran tsune %q", calls)
 	}
 	if result := r.read("result.md"); result != "Opened: https://github.com/acme/factory/pull/9\n" {
 		t.Errorf("result.md = %q", result)
@@ -215,8 +215,8 @@ func TestReviewLessonsOpensNothingWithoutALesson(t *testing.T) {
 	if output, err := r.run("propose"); err != nil {
 		t.Fatalf("propose: %v\n%s", err, output)
 	}
-	if r.read("jidoka-calls") != "" || r.read("result.md") == "" {
-		t.Fatalf("the step ran jidoka %q, and result.md is %q", r.read("jidoka-calls"), r.read("result.md"))
+	if r.read("tsune-calls") != "" || r.read("result.md") == "" {
+		t.Fatalf("the step ran tsune %q, and result.md is %q", r.read("tsune-calls"), r.read("result.md"))
 	}
 }
 
@@ -256,7 +256,7 @@ func TestReviewLessonsRefusesWhatTheCommentsDoNotBearOut(t *testing.T) {
 			r.write(filepath.Join(r.control, "lessons.json"), `{"lessons":1}`)
 		}, "no valid lessons.json"},
 		"a threshold of one": {func(r *reviewLessons) {
-			r.env = append(r.env, "JIDOKA_INPUT_THRESHOLD=1")
+			r.env = append(r.env, "TSUNE_INPUT_THRESHOLD=1")
 			r.lessons(reviewLessonsStatement, 1, 2)
 		}, "2 or more"},
 	} {
@@ -267,8 +267,8 @@ func TestReviewLessonsRefusesWhatTheCommentsDoNotBearOut(t *testing.T) {
 			if err == nil || !strings.Contains(output, tc.want) {
 				t.Errorf("propose = %v\n%s\nwant a failure that says %q", err, output, tc.want)
 			}
-			if calls := r.read("jidoka-calls"); calls != "" {
-				t.Errorf("the refused lesson reached jidoka: %s", calls)
+			if calls := r.read("tsune-calls"); calls != "" {
+				t.Errorf("the refused lesson reached tsune: %s", calls)
 			}
 		})
 	}

@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 )
 
 func withToken[T any](request *connect.Request[T], token string) *connect.Request[T] {
@@ -15,15 +15,15 @@ func withToken[T any](request *connect.Request[T], token string) *connect.Reques
 	return request
 }
 
-func (s *system) jobClient() jidokav1connect.JobServiceClient {
-	return jidokav1connect.NewJobServiceClient(http.DefaultClient, "http://"+s.address+"/api")
+func (s *system) jobClient() tsunev1connect.JobServiceClient {
+	return tsunev1connect.NewJobServiceClient(http.DefaultClient, "http://"+s.address+"/api")
 }
 
-func (s *system) runClient() jidokav1connect.RunServiceClient {
-	return jidokav1connect.NewRunServiceClient(http.DefaultClient, "http://"+s.address+"/api")
+func (s *system) runClient() tsunev1connect.RunServiceClient {
+	return tsunev1connect.NewRunServiceClient(http.DefaultClient, "http://"+s.address+"/api")
 }
 
-func (s *system) createJob(t *testing.T, request *jidokav1.CreateJobRequest) *jidokav1.Job {
+func (s *system) createJob(t *testing.T, request *tsunev1.CreateJobRequest) *tsunev1.Job {
 	t.Helper()
 	response, err := s.jobClient().CreateJob(t.Context(), withToken(connect.NewRequest(request), s.token))
 	if err != nil || !response.Msg.Created {
@@ -32,27 +32,27 @@ func (s *system) createJob(t *testing.T, request *jidokav1.CreateJobRequest) *ji
 	return response.Msg.Job
 }
 
-func (s *system) createPromptJob(t *testing.T, key, pipeline, prompt string) *jidokav1.Job {
+func (s *system) createPromptJob(t *testing.T, key, pipeline, prompt string) *tsunev1.Job {
 	t.Helper()
 	return s.createJobOn(t, "owner/repo", key, pipeline, prompt)
 }
 
-func (s *system) createJobOn(t *testing.T, repository, key, pipeline, prompt string) *jidokav1.Job {
+func (s *system) createJobOn(t *testing.T, repository, key, pipeline, prompt string) *tsunev1.Job {
 	t.Helper()
-	return s.createJob(t, &jidokav1.CreateJobRequest{
+	return s.createJob(t, &tsunev1.CreateJobRequest{
 		Key: key, Repository: repository, Pipeline: pipeline,
-		Work: &jidokav1.CreateJobRequest_Prompt{Prompt: prompt},
+		Work: &tsunev1.CreateJobRequest_Prompt{Prompt: prompt},
 	})
 }
 
-func (s *system) job(t *testing.T, id string) *jidokav1.Job {
+func (s *system) job(t *testing.T, id string) *tsunev1.Job {
 	t.Helper()
 	return s.jobDetail(t, id).Job
 }
 
-func (s *system) jobDetail(t *testing.T, id string) *jidokav1.GetJobResponse {
+func (s *system) jobDetail(t *testing.T, id string) *tsunev1.GetJobResponse {
 	t.Helper()
-	response, err := s.jobClient().GetJob(t.Context(), withToken(connect.NewRequest(&jidokav1.GetJobRequest{JobId: id}), s.token))
+	response, err := s.jobClient().GetJob(t.Context(), withToken(connect.NewRequest(&tsunev1.GetJobRequest{JobId: id}), s.token))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +61,6 @@ func (s *system) jobDetail(t *testing.T, id string) *jidokav1.GetJobResponse {
 
 func (s *system) rerunJob(t *testing.T, id string) error {
 	t.Helper()
-	_, err := s.jobClient().RerunJob(t.Context(), withToken(connect.NewRequest(&jidokav1.RerunJobRequest{JobId: id}), s.token))
+	_, err := s.jobClient().RerunJob(t.Context(), withToken(connect.NewRequest(&tsunev1.RerunJobRequest{JobId: id}), s.token))
 	return err
 }

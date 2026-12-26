@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 var proxySecret = strings.Repeat("p", config.MinProxySecretLength)
@@ -40,7 +40,7 @@ func newBehindProxy(t *testing.T, header string, match config.ProxyMatch) behind
 
 func (b behindProxy) call(t *testing.T, remote, method string, header http.Header) (int, map[string]any) {
 	t.Helper()
-	r := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.IdentityService/"+method, strings.NewReader("{}"))
+	r := httptest.NewRequest(http.MethodPost, "/api/tsune.v1.IdentityService/"+method, strings.NewReader("{}"))
 	r.Host = "127.0.0.1"
 	r.RemoteAddr = remote
 	r.Header.Set("Content-Type", "application/json")
@@ -170,8 +170,8 @@ func TestAPersonTheProxyNamesIsThatMemberOrNobody(t *testing.T) {
 		actor  string
 		says   string
 	}{
-		{"someone who is not a member", named("X-Forwarded-Email", "mallory@example.com", proxySecret), "not_a_member", "", "no member of this Jidoka has that email"},
-		{"someone who is not a member, beside alice's session", withAlicesSession(named("X-Forwarded-Email", "mallory@example.com", proxySecret)), "not_a_member", "", "no member of this Jidoka has that email"},
+		{"someone who is not a member", named("X-Forwarded-Email", "mallory@example.com", proxySecret), "not_a_member", "", "no member of this Tsune has that email"},
+		{"someone who is not a member, beside alice's session", withAlicesSession(named("X-Forwarded-Email", "mallory@example.com", proxySecret)), "not_a_member", "", "no member of this Tsune has that email"},
 		{"a member who is turned off", named("X-Forwarded-Email", "bob@example.com", proxySecret), "disabled", bob.User.ID, "turned off"},
 		{"a value that is not an email", named("X-Forwarded-Email", "alice", proxySecret), "malformed", "", "does not name a member"},
 		{"an address with a dotted capital I that folds into alice", named("X-Forwarded-Email", "al\u0130ce@example.com", proxySecret), "malformed", "", "does not name a member"},
@@ -253,7 +253,7 @@ func TestAWriteFromAnotherSiteIsRefusedThroughTheProxy(t *testing.T) {
 		site string
 		want int
 	}{{"cross-site", http.StatusForbidden}, {"same-origin", http.StatusOK}} {
-		r := httptest.NewRequest(http.MethodPost, "/api/jidoka.v1.TokenService/CreateToken", strings.NewReader(`{"name":"from-`+tc.site+`","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_READ"}`))
+		r := httptest.NewRequest(http.MethodPost, "/api/tsune.v1.TokenService/CreateToken", strings.NewReader(`{"name":"from-`+tc.site+`","role":"TOKEN_ROLE_OPERATOR","scope":"TOKEN_SCOPE_READ"}`))
 		r.Host = "127.0.0.1"
 		r.RemoteAddr = "10.0.0.2:4000"
 		r.Header = named("X-Forwarded-Email", "alice@example.com", proxySecret)
@@ -281,7 +281,7 @@ func TestStartRefusesASignInThatNoFileCouldGive(t *testing.T) {
 		"auth.proxy.match: X-Forwarded-User holds a login": func(settings *config.Config) {
 			settings.Auth.Proxy = config.ProxySignIn{Header: "x-forwarded-user", Match: config.MatchGitHubID, Secret: proxySecret}
 		},
-		"auth.proxy.header: Jidoka reads Authorization for something else": func(settings *config.Config) {
+		"auth.proxy.header: Tsune reads Authorization for something else": func(settings *config.Config) {
 			settings.Auth.Proxy = config.ProxySignIn{Header: "authorization", Match: config.MatchEmail, Secret: proxySecret}
 		},
 		"auth.proxy.header needs auth.proxy.match": func(settings *config.Config) {

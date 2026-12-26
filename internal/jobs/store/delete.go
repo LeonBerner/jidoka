@@ -3,7 +3,7 @@ package jobstore
 import (
 	"context"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func (s *Store) DeleteJob(ctx context.Context, jobID string) error {

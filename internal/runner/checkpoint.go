@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/platform/mask"
-	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/platform/mask"
+	"github.com/LeonBerner/tsune/internal/ship"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const checkpointCommandTimeout = 30 * time.Second
@@ -269,16 +269,16 @@ func checkpointGitEnv(base []string) []string {
 		}
 	}
 	if !hasAuthorName {
-		env = append(env, "GIT_AUTHOR_NAME=jidoka")
+		env = append(env, "GIT_AUTHOR_NAME=tsune")
 	}
 	if !hasAuthorEmail {
-		env = append(env, "GIT_AUTHOR_EMAIL=jidoka@localhost")
+		env = append(env, "GIT_AUTHOR_EMAIL=tsune@localhost")
 	}
 	if !hasCommitterName {
-		env = append(env, "GIT_COMMITTER_NAME=jidoka")
+		env = append(env, "GIT_COMMITTER_NAME=tsune")
 	}
 	if !hasCommitterEmail {
-		env = append(env, "GIT_COMMITTER_EMAIL=jidoka@localhost")
+		env = append(env, "GIT_COMMITTER_EMAIL=tsune@localhost")
 	}
 	return env
 }
@@ -461,7 +461,7 @@ func captureWorktreePatch(ctx context.Context, git workspaceGit) ([]byte, error)
 	if err != nil || status == "" {
 		return nil, err
 	}
-	tmpDir, err := os.MkdirTemp(git.tempDir(), "jidoka-checkpoint-idx-*")
+	tmpDir, err := os.MkdirTemp(git.tempDir(), "tsune-checkpoint-idx-*")
 	if err != nil {
 		return nil, err
 	}

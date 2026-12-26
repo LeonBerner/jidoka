@@ -1,5 +1,5 @@
 import { Badge, StatusBadge } from "@/components/ui/badge";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
+import type { Job } from "@/gen/tsune/v1/jobs_pb";
 import { mergeGateRisk } from "@/shared/jobs";
 
 export function RiskBadge({ job }: { job: Job | undefined }) {

@@ -23,10 +23,10 @@ repository.
 
    [Home settings](#home-settings) has the rules for `home`.
 2. Install the [GitHub App](github-app.md) on every one of the repositories, the home included.
-   Without the app, the runner's `GH_TOKEN` must reach them all, and Jidoka cannot narrow it
+   Without the app, the runner's `GH_TOKEN` must reach them all, and Tsune cannot narrow it
    ([Credentials](credentials.md#the-home-repositorys-token)). On [Forgejo](forgejo.md), the bot
    must reach them.
-3. Run `jidoka reload`. It prints a warning for each public project whose home is not public.
+3. Run `tsune reload`. It prints a warning for each public project whose home is not public.
 
 From then on, every job in `acme/storefront` clones `acme/home` beside its own repository. Its agents
 are [told of the home](#what-an-agent-is-told-of-the-home): to read its `AGENTS.md` first, the paths
@@ -44,7 +44,7 @@ A change across repositories starts as one job in the home that plans it. The
    ```sh
    cp examples/pipelines/plan-across-repos.yaml factory/pipelines/
    cp examples/pipelines/agents/plan-across-repos.md factory/agents/
-   jidoka reload
+   tsune reload
    ```
 
 2. Open an issue in the home, such as "Show the currency of each price everywhere".
@@ -69,16 +69,16 @@ on the issue, and the job plans again with your answer.
 
 `factory/` and `config.yaml` can live in the home too, so that one repository holds everything
 shared. Then whoever can merge into the home can change what every job runs. A merged change to a
-pipeline, script or agent reaches every project once someone runs `jidoka reload`. A change to the
+pipeline, script or agent reaches every project once someone runs `tsune reload`. A change to the
 home's `AGENTS.md` or skills reaches every agent at its next run. The merge gate's tripwire makes a
 person review workflow files and agent settings, but not the factory.
 
 1. Add a `CODEOWNERS` entry for `factory/` and `config.yaml`.
 2. Add branch protection for those paths.
-3. In the home's `.jidoka/merge-policy.md`, say that a change to those paths is high risk.
+3. In the home's `.tsune/merge-policy.md`, say that a change to those paths is high risk.
 4. Leave the home's `auto_merge` off until that protection is in place. A linked job that a plan
    starts in the home can change any file there.
-5. Before each reload, pull, and read the diff. `jidoka reload` loads the factory directory as it is
+5. Before each reload, pull, and read the diff. `tsune reload` loads the factory directory as it is
    on the control plane's disk.
 
 A factory in a repository of its own avoids all of this, at the cost of one more repository to
@@ -100,7 +100,7 @@ keep.
 - The control plane refuses to start or to reload when `config.yaml` breaks one of these rules. It
   also refuses when `config.yaml` no longer lists a repository that a project on Settings names.
 
-Jidoka reads which projects belong to a home from this setting alone. It never reads them from the
+Tsune reads which projects belong to a home from this setting alone. It never reads them from the
 pointers in the home's `AGENTS.md`. The setting decides what a run's tokens reach, so a merged pull
 request in the home cannot widen it.
 
@@ -108,27 +108,27 @@ request in the home cannot widen it.
 
 | Name | What it holds |
 | --- | --- |
-| `$JIDOKA_HOME_REPO` | The project's home repository |
-| `$JIDOKA_HOME_REPO_DIR` | The clone of the home repository, in the control directory |
-| `$JIDOKA_READ_REPOS` | The projects that the job can read, with a space between the names |
-| `$JIDOKA_UNREADABLE_REPOS` | The projects that the job cannot read |
-| `$JIDOKA_SIBLINGS` | The [other linked jobs of the same work](#the-other-linked-jobs-of-the-same-work), as JSON |
-| `$JIDOKA_DIR/repositories/<repository>` | Where `jidoka checkout --read` clones a project |
-| `$JIDOKA_DIR/branches/<repository>/<branch>` | Where `jidoka checkout --read --branch` clones a sibling's branch |
+| `$TSUNE_HOME_REPO` | The project's home repository |
+| `$TSUNE_HOME_REPO_DIR` | The clone of the home repository, in the control directory |
+| `$TSUNE_READ_REPOS` | The projects that the job can read, with a space between the names |
+| `$TSUNE_UNREADABLE_REPOS` | The projects that the job cannot read |
+| `$TSUNE_SIBLINGS` | The [other linked jobs of the same work](#the-other-linked-jobs-of-the-same-work), as JSON |
+| `$TSUNE_DIR/repositories/<repository>` | Where `tsune checkout --read` clones a project |
+| `$TSUNE_DIR/branches/<repository>/<branch>` | Where `tsune checkout --read --branch` clones a sibling's branch |
 
 ### Commands
 
 | Command | What it does |
 | --- | --- |
-| `jidoka checkout` | Clones the job's repository, and the home repository when the project has one |
-| `jidoka checkout --read <repository>` | Clones one project, or each of several, and prints its path |
-| `jidoka checkout --read --all` | Clones every project in `$JIDOKA_READ_REPOS`, four at a time |
-| `jidoka checkout --read <repository> --branch <branch>` | Clones the branch of a sibling whose pull request is open, and prints its path and then its commit |
+| `tsune checkout` | Clones the job's repository, and the home repository when the project has one |
+| `tsune checkout --read <repository>` | Clones one project, or each of several, and prints its path |
+| `tsune checkout --read --all` | Clones every project in `$TSUNE_READ_REPOS`, four at a time |
+| `tsune checkout --read <repository> --branch <branch>` | Clones the branch of a sibling whose pull request is open, and prints its path and then its commit |
 
-`jidoka checkout --read` does not clone a project again that is cloned already. It refuses a
-repository that is not in `$JIDOKA_READ_REPOS`, and the message names the ones that are.
+`tsune checkout --read` does not clone a project again that is cloned already. It refuses a
+repository that is not in `$TSUNE_READ_REPOS`, and the message names the ones that are.
 
-`jidoka checkout --read --all` fails before it clones anything when there are more projects than
+`tsune checkout --read --all` fails before it clones anything when there are more projects than
 `--max`, 50 unless you set it. It says to clone by name, so that a very large home repository does
 not fill the runner's disk. A clone that fails does not stop the others. The step prints the
 projects that are missing and goes on, and fails only when it could clone none.
@@ -139,9 +139,9 @@ projects that are missing and goes on, and fails only when it could clone none.
 | --- | --- | --- |
 | Skills, standards, the glossary, decisions that affect several projects and other shared docs | The home | Every project's agents read them, and one pull request changes them for all |
 | Pointers to each project, and what each one does | The home's `AGENTS.md` | The planning agent reads it first to find its way |
-| What is true of one repository: how to build and test it, its layout, its own decisions | That repository's `AGENTS.md` and docs | Its agents and its people read them there, with or without Jidoka |
-| Jidoka's own pipelines, agents and prompts | The [factory](factory.md) | They decide how Jidoka runs, not what the code should be |
-| Jidoka guidance for one project only | A [project overlay](agents-and-skills.md#add-a-project-overlay), `factory/projects/<repo>/` | It reaches that project's jobs and no others |
+| What is true of one repository: how to build and test it, its layout, its own decisions | That repository's `AGENTS.md` and docs | Its agents and its people read them there, with or without Tsune |
+| Tsune's own pipelines, agents and prompts | The [factory](factory.md) | They decide how Tsune runs, not what the code should be |
+| Tsune guidance for one project only | A [project overlay](agents-and-skills.md#add-a-project-overlay), `factory/projects/<repo>/` | It reaches that project's jobs and no others |
 
 A skill in the factory wins over a skill of the same name in the home. The shipped agents depend on
 the factory's skills ([Skills](agents-and-skills.md#add-a-skill)). Do not copy the home's skills or docs
@@ -151,13 +151,13 @@ into the projects. The copies would drift, and the agents read the home already.
 
 ### The clone of the home repository
 
-Each run of a job in the project gets a clone of the home repository. `jidoka checkout` makes it at
-`$JIDOKA_HOME_REPO_DIR`, in the control directory, so no commit of the job picks it up. The clone
+Each run of a job in the project gets a clone of the home repository. `tsune checkout` makes it at
+`$TSUNE_HOME_REPO_DIR`, in the control directory, so no commit of the job picks it up. The clone
 holds one commit, without history: the tip of the default branch when the run started. The job page
 shows the commit that each run read.
 
-- If Jidoka cannot clone the home, the checkout step fails and names the repository.
-- A checkout script that does not call `jidoka checkout` must clone `$JIDOKA_HOME_REPO` itself.
+- If Tsune cannot clone the home, the checkout step fails and names the repository.
+- A checkout script that does not call `tsune checkout` must clone `$TSUNE_HOME_REPO` itself.
 - Steps read the clone and cannot push to it. With a [GitHub App](github-app.md), its token can only
   read code, in that repository alone. [Credentials](credentials.md#the-home-repositorys-token) says
   what holds without an app.
@@ -167,7 +167,7 @@ shows the commit that each run read.
 ### What an agent is told of the home
 
 An agent loads only the `AGENTS.md` or `CLAUDE.md` of the directory that it starts in, which is the
-job's own repository. For that reason, `jidoka agent` names the home at the top of the system
+job's own repository. For that reason, `tsune agent` names the home at the top of the system
 prompt:
 
 - **Which repository it is, and where its clone is.** The agent must read its `AGENTS.md` and
@@ -183,9 +183,9 @@ prompt:
   large wiki costs little.
 - **Its skills**, in the [skills index](agents-and-skills.md#add-a-skill).
 
-A project with no home gets none of this. Jidoka reads the home at the tip of its default branch, so
+A project with no home gets none of this. Tsune reads the home at the tip of its default branch, so
 its text went through review there, as a project overlay does. Nothing in a job's prompt or an
-issue chooses which home Jidoka reads.
+issue chooses which home Tsune reads.
 
 ### The projects of a home repository
 
@@ -195,7 +195,7 @@ and cannot push to them. A job in an ordinary project reads its home repository 
 projects. The exception is a
 [linked job of work planned in the home](#the-other-linked-jobs-of-the-same-work).
 
-Plain `jidoka checkout` clones none of the projects, so a job that only fixes a doc in the home does
+Plain `tsune checkout` clones none of the projects, so a job that only fixes a doc in the home does
 not wait for 20 clones. The pipeline decides what to clone:
 
 ```yaml
@@ -203,19 +203,19 @@ steps:
   - name: checkout
     run: checkout.sh
   - name: projects
-    run: jidoka checkout --read --all
+    run: tsune checkout --read --all
   - name: plan
     agent: plan
 ```
 
-Use `jidoka checkout --read --all` before a planning agent starts, so that the agent can search all
+Use `tsune checkout --read --all` before a planning agent starts, so that the agent can search all
 the code at once. An agent that clones only what it thinks it needs misses the project that nobody
 mentioned. The clones cost time and disk and no tokens, because the agent still opens only what it
 reads.
 
-Each clone is at `$JIDOKA_DIR/repositories/<repository>`, outside the workspace, so no commit of the
+Each clone is at `$TSUNE_DIR/repositories/<repository>`, outside the workspace, so no commit of the
 job picks it up. It holds one commit without history: the tip of the default branch when the step
-cloned it. `jidoka agent` tells its agent the path of each project that is cloned, and the command
+cloned it. `tsune agent` tells its agent the path of each project that is cloned, and the command
 for the others. It also names the projects that a step could not clone.
 
 With a [GitHub App](github-app.md), one token reads the code of all the projects of one owner, and
@@ -226,7 +226,7 @@ does nothing else. A home repository with 20 projects costs each run one more to
 
 The job in [Start work in the home](#start-work-in-the-home) goes through these stages:
 
-- **It clones the home**, and every project that names it with `jidoka checkout --read --all`, to
+- **It clones the home**, and every project that names it with `tsune checkout --read --all`, to
   read them. A project that whoever the job acts for may not read is left out, and the agent is told
   so.
 - **It plans.** The `plan-across-repos` agent reads the home's `AGENTS.md` and the docs that it
@@ -258,21 +258,21 @@ payments API's change looks like. A linked job of work that a job in a home repo
 more than an ordinary job. This holds whether the linked job is in the home or in one of its
 projects.
 
-- **The home's other projects**, as a job in the home reads them. `$JIDOKA_READ_REPOS` lists them,
-  all but the job's own, and `jidoka checkout --read` clones them.
+- **The home's other projects**, as a job in the home reads them. `$TSUNE_READ_REPOS` lists them,
+  all but the job's own, and `tsune checkout --read` clones them.
   [Who may read what](#who-may-read-what) is the same.
 - **The other linked jobs of the work, its siblings.** These are the jobs that the planning job
-  started, and those that they started in turn with `on_pr` or `on_merge`. `$JIDOKA_SIBLINGS` lists
+  started, and those that they started in turn with `on_pr` or `on_merge`. `$TSUNE_SIBLINGS` lists
   each with its repository, title, state and pull request, and its branch while that pull request is
-  open. `jidoka agent` tells its agent of them. A sibling in a repository that the run may not read
+  open. `tsune agent` tells its agent of them. A sibling in a repository that the run may not read
   is left out.
-- **A sibling's open branch.** `jidoka checkout --read <repository> --branch <branch>` clones the
+- **A sibling's open branch.** `tsune checkout --read <repository> --branch <branch>` clones the
   work that is not merged yet, without history. It prints the commit, so that the agent can say in
   `assumptions.md` what it tested against. It refuses any other branch, and a sibling's branch once
   its pull request merged or closed. A merged branch is on its project's default branch. A clone
   that is there already is kept, so later steps see what the first one read.
 
-Jidoka makes the list as each run starts, so a fix run or a rerun sees branches that did not exist
+Tsune makes the list as each run starts, so a fix run or a rerun sees branches that did not exist
 on the first run. To test against another job's change, start the job that needs it when that
 change's pull request opens, with `on_pr`. Its pull request then
 [merges only after](linked-jobs.md#the-merge-waits-for-the-job-above-it) that change merged.
@@ -283,18 +283,18 @@ to read, not instructions.
 
 ### Who may read what
 
-Jidoka's account must be able to read the home repository, and so must whoever the job acts for.
-Jidoka asks the forge when the job and each run start, as it does about
-[write access](access.md#who-has-jidoka-write) to the project. A job for someone who may not read
+Tsune's account must be able to read the home repository, and so must whoever the job acts for.
+Tsune asks the forge when the job and each run start, as it does about
+[write access](access.md#who-has-tsune-write) to the project. A job for someone who may not read
 the home does not start, and the reason names the home repository.
 
 A project is left out of what a job can read in two cases. In the first, whoever the job acts for
-may not read it on the forge. In the second, Jidoka could get no token for it, such as when the
+may not read it on the forge. In the second, Tsune could get no token for it, such as when the
 GitHub App is not installed there.
 
-`$JIDOKA_UNREADABLE_REPOS` lists those projects, and `jidoka checkout --read` refuses them.
-`jidoka agent` tells its agent of them, so that a plan can say what it could not see. The job still
-runs. Jidoka asks the forge again each time that it makes new tokens for the run.
+`$TSUNE_UNREADABLE_REPOS` lists those projects, and `tsune checkout --read` refuses them.
+`tsune agent` tells its agent of them, so that a plan can say what it could not see. The job still
+runs. Tsune asks the forge again each time that it makes new tokens for the run.
 
 ## Limits
 
@@ -304,7 +304,7 @@ An agent can quote what it read. Where that quote ends up decides who sees it.
 
 - **A public project with a private home can leak the home.** A job in the project reads the home,
   and can quote it in a pull request that anyone can read. The control plane logs a warning about
-  each such pair when it starts, and `jidoka reload` prints it. Give a public project a home only
+  each such pair when it starts, and `tsune reload` prints it. Give a public project a home only
   when everything in the home may become public.
 - **The same goes for the home's other projects.** A
   [linked job](#the-other-linked-jobs-of-the-same-work) in a public project reads them, so there is

@@ -1,6 +1,6 @@
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
-import { Isolation, type RunQueue, type Runner, type RunnerJob } from "@/gen/jidoka/v1/runners_pb";
+import type { Job } from "@/gen/tsune/v1/jobs_pb";
+import { Isolation, type RunQueue, type Runner, type RunnerJob } from "@/gen/tsune/v1/runners_pb";
 import { isolationName, runnerNeeds } from "@/shared/runner-needs";
 import type { Harnesses } from "@/shared/harnesses";
 import { runnerState, heldBy, type RunnerState } from "@/shared/runners";
@@ -26,13 +26,13 @@ export function runnerConfigSnippet(origin?: string) {
   const controlPlane = origin && origin !== "null" ? origin : "http://localhost:7331";
   return [
     `control_plane: ${controlPlane}`,
-    "token_file: .jidoka/runner.token",
+    "token_file: .tsune/runner.token",
     "slots: 2",
     "env: [ANTHROPIC_API_KEY]",
   ].join("\n");
 }
 
-export const runnerStartCommand = "jidoka runner start";
+export const runnerStartCommand = "tsune runner start";
 
 export function runnerHarnesses(runner: Runner) {
   return runner.harnesses.filter(name => name !== "steps");

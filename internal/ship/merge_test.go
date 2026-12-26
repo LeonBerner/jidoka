@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 var testRepo = forge.RepoRef{Host: forge.GitHubHost, Owner: "o", Name: "r"}
@@ -79,7 +79,7 @@ func TestMergeHoldsAPullRequestWhoseHeadIsNotTheJudgedCommit(t *testing.T) {
 	directory := control(t, accepted)
 	writeGate(t, directory, `{"decision":"approve","risk":"low","reason":"Fine."}`)
 	gh := stepForge(forge.PROpen, "pushedlater")
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, RequireGate: true, Head: "judged", Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", AutoMerge: true, RequireGate: true, Head: "judged", Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	request := handedOver(t, directory)
@@ -94,7 +94,7 @@ func TestMergeHoldsAPullRequestWhoseHeadIsNotTheJudgedCommit(t *testing.T) {
 func TestMergeHandsAnAcceptedChangeToTheControlPlaneAndEnds(t *testing.T) {
 	directory := control(t, accepted)
 	gh := stepForge(forge.PROpen, "")
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", AutoMerge: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	if request := handedOver(t, directory); request == nil || *request != (runnerv1.Ship{Verdict: runnerv1.ReviewAccepted, Head: "sha1"}) {
@@ -103,7 +103,7 @@ func TestMergeHandsAnAcceptedChangeToTheControlPlaneAndEnds(t *testing.T) {
 	if result := readFile(t, directory, "result.md"); result != "Merges once its checks pass: https://github.com/o/r/pull/7" {
 		t.Fatalf("result.md = %q", result)
 	}
-	if len(gh.Calls) != 1 || gh.Calls[0] != "find jidoka/j_1" {
+	if len(gh.Calls) != 1 || gh.Calls[0] != "find tsune/j_1" {
 		t.Fatalf("calls = %q", gh.Calls)
 	}
 }
@@ -124,7 +124,7 @@ func TestMergeSaysWhyAPullRequestStaysOpenAndStillHandsItOver(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			directory := control(t, test.review)
 			gh := stepForge(forge.PROpen, "")
-			if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: test.autoMerge, Forge: gh, Repo: testRepo}); err != nil {
+			if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", AutoMerge: test.autoMerge, Forge: gh, Repo: testRepo}); err != nil {
 				t.Fatal(err)
 			}
 			// The control plane still watches its checks, so a failed one fails the job.
@@ -141,7 +141,7 @@ func TestMergeSaysWhyAPullRequestStaysOpenAndStillHandsItOver(t *testing.T) {
 
 func TestMergeLeavesAForkedJobsPullRequestForAPerson(t *testing.T) {
 	directory := control(t, accepted)
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", Fork: true, Forge: stepForge(forge.PROpen, ""), Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", Fork: true, Forge: stepForge(forge.PROpen, ""), Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	if result := readFile(t, directory, "result.md"); result != "Left open: a person merges the pull request of a forked job. https://github.com/o/r/pull/7" {
@@ -169,7 +169,7 @@ func TestMergeReadsNoEarlierReview(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, Forge: stepForge(forge.PROpen, ""), Repo: testRepo}); err != nil {
+		if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", AutoMerge: true, Forge: stepForge(forge.PROpen, ""), Repo: testRepo}); err != nil {
 			t.Fatal(err)
 		}
 		if request := handedOver(t, directory); request == nil || request.Hold != want {
@@ -181,7 +181,7 @@ func TestMergeReadsNoEarlierReview(t *testing.T) {
 func TestMergeWithoutReviewNeedsTheFlag(t *testing.T) {
 	directory := control(t, "")
 	gh := stepForge(forge.PROpen, "")
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, WithoutReview: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", AutoMerge: true, WithoutReview: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	request := handedOver(t, directory)
@@ -193,7 +193,7 @@ func TestMergeWithoutReviewNeedsTheFlag(t *testing.T) {
 func TestMergeDoesNothingWithoutAPullRequest(t *testing.T) {
 	directory := control(t, accepted)
 	gh := stepForge("", "")
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, Forge: gh, Repo: testRepo}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", AutoMerge: true, Forge: gh, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	if request := handedOver(t, directory); request != nil {
@@ -209,7 +209,7 @@ func TestMergeRecordsAPullRequestAPersonAlreadySettled(t *testing.T) {
 		t.Run(string(state), func(t *testing.T) {
 			directory := control(t, accepted)
 			gh := stepForge(state, "")
-			if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, Forge: gh, Repo: testRepo}); err != nil {
+			if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", AutoMerge: true, Forge: gh, Repo: testRepo}); err != nil {
 				t.Fatal(err)
 			}
 			if request := handedOver(t, directory); request != nil {
@@ -225,7 +225,7 @@ func TestMergeRecordsAPullRequestAPersonAlreadySettled(t *testing.T) {
 func TestMergeFailsWhenGitHubCannotBeRead(t *testing.T) {
 	directory := control(t, accepted)
 	gh := &forgetest.Step{Err: errors.New("HTTP 502: Bad Gateway")}
-	err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, Forge: gh, Repo: testRepo})
+	err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", AutoMerge: true, Forge: gh, Repo: testRepo})
 	if err == nil || !strings.Contains(err.Error(), "Bad Gateway") {
 		t.Fatalf("err = %v", err)
 	}
@@ -254,7 +254,7 @@ func TestBlockerNeedsAutoMergeAndAnAcceptedReview(t *testing.T) {
 
 func TestMergeWithoutAHandoffFails(t *testing.T) {
 	directory := control(t, accepted)
-	err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "jidoka/j_1", AutoMerge: true, Forge: stepForge(forge.PROpen, ""), Repo: testRepo})
+	err := Merge(t.Context(), MergeOptions{Control: directory, Branch: "tsune/j_1", AutoMerge: true, Forge: stepForge(forge.PROpen, ""), Repo: testRepo})
 	if !errors.Is(err, ErrNoHandoff) {
 		t.Fatalf("err = %v", err)
 	}
@@ -278,7 +278,7 @@ func TestMergeHoldsAPullRequestWhoseFormalChecksDidNotPass(t *testing.T) {
 			writeGate(t, directory, `{"decision":"approve","risk":"low","reason":"Fine."}`)
 			write(t, filepath.Join(directory, contract.VerifyFile), test.verification)
 			host := stepForge(forge.PROpen, "sha1")
-			if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", AutoMerge: true, WithoutReview: true, RequireGate: true, Head: "sha1", Forge: host, Repo: testRepo}); err != nil {
+			if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", AutoMerge: true, WithoutReview: true, RequireGate: true, Head: "sha1", Forge: host, Repo: testRepo}); err != nil {
 				t.Fatal(err)
 			}
 			request := handedOver(t, directory)
@@ -298,7 +298,7 @@ func TestMergeHandsOverOnlyThePullRequestIntoTheJobsBase(t *testing.T) {
 	theirs.Base = "release-2"
 	directory := control(t, accepted)
 	var log bytes.Buffer
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", Base: "main", AutoMerge: true, Forge: theirs, Repo: testRepo, Log: &log}); err != nil {
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", Base: "main", AutoMerge: true, Forge: theirs, Repo: testRepo, Log: &log}); err != nil {
 		t.Fatal(err)
 	}
 	if request := handedOver(t, directory); request != nil || !strings.Contains(log.String(), "No pull request to merge") {
@@ -307,8 +307,8 @@ func TestMergeHandsOverOnlyThePullRequestIntoTheJobsBase(t *testing.T) {
 
 	// The pull request that the job recorded is the job's after a person
 	// changed its base.
-	theirs.PR.Head = "jidoka/j_1"
-	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "jidoka/j_1", Base: "main", PR: 7, AutoMerge: true, Forge: theirs, Repo: testRepo}); err != nil {
+	theirs.PR.Head = "tsune/j_1"
+	if err := Merge(t.Context(), MergeOptions{Control: directory, Handoff: handoffIn(t, directory), Branch: "tsune/j_1", Base: "main", PR: 7, AutoMerge: true, Forge: theirs, Repo: testRepo}); err != nil {
 		t.Fatal(err)
 	}
 	if request := handedOver(t, directory); request == nil || request.Head != "sha1" {

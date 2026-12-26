@@ -13,7 +13,7 @@ import (
 // no log may hold it.
 const GitHubToken = "gho_super_secret_ephemeral_token"
 
-// GitHubAPI is the part of GitHub that Jidoka calls without gh: the sign-in, the
+// GitHubAPI is the part of GitHub that Tsune calls without gh: the sign-in, the
 // lookup of accounts and the GitHub App.
 type GitHubAPI struct {
 	URL string

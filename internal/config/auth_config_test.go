@@ -25,7 +25,7 @@ func TestAuthAndProxyConfigDefaultsAndValidation(t *testing.T) {
 server:
   listen: 127.0.0.1:7331
 github:
-  handle: jidoka-bot
+  handle: tsune-bot
 `)
 	cfg, err := LoadConfig(path)
 	if err != nil {
@@ -38,14 +38,14 @@ github:
 	path = writeTempConfig(t, `
 server:
   listen: 0.0.0.0:8080
-  public_url: https://jidoka.example.com
+  public_url: https://tsune.example.com
   trusted_proxies: [10.0.0.2]
 auth:
   bootstrap_admin: GitHub-ID:583231
   github:
     enabled: true
 github:
-  handle: jidoka-bot
+  handle: tsune-bot
 `)
 	cfg, err = LoadConfig(path)
 	if err != nil {

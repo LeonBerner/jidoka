@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "astro";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const scratch = mkdtempSync(join(tmpdir(), "jidoka-site-"));
+const scratch = mkdtempSync(join(tmpdir(), "tsune-site-"));
 // Without this, the failures that these tests expect would show as errors on the pull request.
 delete process.env.GITHUB_ACTIONS;
 after(() => rmSync(scratch, { recursive: true, force: true }));

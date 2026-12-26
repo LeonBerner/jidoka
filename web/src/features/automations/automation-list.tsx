@@ -1,6 +1,6 @@
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Panel } from "@/components/ui/panel";
-import type { Automation } from "@/gen/jidoka/v1/automations_pb";
+import type { Automation } from "@/gen/tsune/v1/automations_pb";
 import { columns, columnClass } from "./automation-columns";
 import { AutomationItem, AutomationRow, type AutomationRowProps } from "./automation-row";
 

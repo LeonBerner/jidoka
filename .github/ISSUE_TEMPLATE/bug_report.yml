@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a reproducible problem in Jidoka
+description: Report a reproducible problem in Tsune
 title: "bug: "
 labels:
   - bug
@@ -29,8 +29,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Jidoka version
-      description: Run `jidoka version`, or provide the commit SHA.
+      label: Tsune version
+      description: Run `tsune version`, or provide the commit SHA.
       placeholder: v0.1.0 or abc1234
     validations:
       required: true

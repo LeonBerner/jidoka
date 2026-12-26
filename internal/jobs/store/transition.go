@@ -7,10 +7,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
 )
 
 type linked struct {
@@ -40,7 +40,7 @@ func (s *Store) record(ctx context.Context, tx transaction, job record.Job, next
 		case jobs.Append:
 			logged = &effect
 		case jobs.Post:
-			err = insertEntry(ctx, tx, job.ID, record.EntryMessage, authorJidoka, effect.Body, "", now)
+			err = insertEntry(ctx, tx, job.ID, record.EntryMessage, authorTsune, effect.Body, "", now)
 			if job.IssueNumber != 0 {
 				owed = append(owed, outbound{effect: i, kind: record.DeliverMessage, payload: record.IssueMessage{Repo: job.Repo, Number: job.IssueNumber, Body: effect.Body}})
 			}
@@ -53,7 +53,7 @@ func (s *Store) record(ctx context.Context, tx transaction, job record.Job, next
 		case jobs.Note:
 			err = insertEntry(ctx, tx, job.ID, record.EntryComment, effect.By, effect.Comment.Body, effect.Comment.Key, now)
 		case jobs.Prompt:
-			err = insertEntry(ctx, tx, job.ID, record.EntryCI, authorJidoka, effect.Body, "", now)
+			err = insertEntry(ctx, tx, job.ID, record.EntryCI, authorTsune, effect.Body, "", now)
 		case jobs.StopRuns:
 			err = stopRuns(ctx, tx, job.ID, now)
 		case jobs.DropCheckpoints:

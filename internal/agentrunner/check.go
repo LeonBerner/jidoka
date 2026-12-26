@@ -11,11 +11,11 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/LeonBerner/jidoka/api/runner/sdk"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	"github.com/LeonBerner/tsune/api/runner/sdk"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/runner"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/runner"
 )
 
 // ParseRepo allows no quote in a host or path, so the clone URL is safe inside
@@ -53,13 +53,13 @@ func Check(ctx context.Context, executor sdk.Executor, runnerConfig Settings, re
 		JobID:         checkJob,
 		Pipeline:      "check",
 		Repository:    repo.String(),
-		Branch:        "jidoka/check-" + hex.EncodeToString(random[:4]),
+		Branch:        "tsune/check-" + hex.EncodeToString(random[:4]),
 		Vars:          map[string]string{"repo": repo.String()},
 		Prompt:        "This is a setup check.",
 		Steps:         []runnerv1.Step{{Name: "reach-repository", Run: checkStep(repo)}},
 		TimeoutMillis: time.Minute.Milliseconds(),
-		GitName:       "jidoka-check",
-		GitEmail:      "jidoka-check@users.noreply.github.com",
+		GitName:       "tsune-check",
+		GitEmail:      "tsune-check@users.noreply.github.com",
 	})
 	_ = os.RemoveAll(filepath.Join(runnerConfig.DataDirectory, "runs", runID))
 	if result.State != runner.StateSucceeded {

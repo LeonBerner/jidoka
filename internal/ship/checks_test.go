@@ -14,8 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 func checksRepo(t *testing.T, declared string) string {
@@ -24,14 +24,14 @@ func checksRepo(t *testing.T, declared string) string {
 	run(t, repo, "init", "--quiet")
 	write(t, filepath.Join(repo, "state.txt"), "safe\n")
 	if declared != "" {
-		if err := os.Mkdir(filepath.Join(repo, ".jidoka"), 0o700); err != nil {
+		if err := os.Mkdir(filepath.Join(repo, ".tsune"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		write(t, filepath.Join(repo, RepositoryChecksPath), declared)
 	}
 	run(t, repo, "add", ".")
 	run(t, repo, "commit", "--quiet", "-m", "Start")
-	run(t, repo, "checkout", "--quiet", "-b", "jidoka/j_1")
+	run(t, repo, "checkout", "--quiet", "-b", "tsune/j_1")
 	return repo
 }
 

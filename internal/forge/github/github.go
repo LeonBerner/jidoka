@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/github/internal/ghclient"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/github/internal/ghclient"
+	"github.com/LeonBerner/tsune/internal/githubapp"
 )
 
 type Forge struct {
@@ -489,7 +489,7 @@ func prState(state string) forge.PRState {
 	}
 }
 
-// A value Jidoka does not know reads as MergeBlocked, so Jidoka asks GitHub to
+// A value Tsune does not know reads as MergeBlocked, so Tsune asks GitHub to
 // merge and reports its answer.
 func mergeState(status string) forge.MergeState {
 	switch status {
@@ -506,7 +506,7 @@ func mergeState(status string) forge.MergeState {
 	}
 }
 
-// A bucket Jidoka does not know reads as skipped: it neither holds a merge nor
+// A bucket Tsune does not know reads as skipped: it neither holds a merge nor
 // fails the job.
 func checkState(bucket string) forge.CheckState {
 	switch bucket {

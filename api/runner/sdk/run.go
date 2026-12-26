@@ -1,7 +1,7 @@
 // Package sdk is a runner's side of the runner protocol, docs/runner-protocol.md.
 // Run says hello to the control plane, takes a run for each free slot, renews
 // its lease, sends its events and reports how it ended. An Executor does the
-// run itself. Jidoka's own runners are built on it, and so can another runner
+// run itself. Tsune's own runners are built on it, and so can another runner
 // written in Go.
 package sdk
 
@@ -17,7 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // Config is what Run needs to reach a control plane and say what the runner is.
@@ -165,16 +165,16 @@ func (d *daemon) serveSlot(ctx context.Context) {
 		request, err := d.link.next(ctx)
 		if rejectedToken(err) {
 			if ctx.Err() == nil && !d.rejected.Swap(true) {
-				fmt.Fprintf(d.log, "jidoka: the control plane at %s rejected this runner's token. It may be a different Jidoka on that address, or the token was revoked. Asking less often until it is accepted.\n", d.client.base)
+				fmt.Fprintf(d.log, "tsune: the control plane at %s rejected this runner's token. It may be a different Tsune on that address, or the token was revoked. Asking less often until it is accepted.\n", d.client.base)
 			}
 			continue
 		}
 		if err == nil && d.rejected.Swap(false) {
-			fmt.Fprintf(d.log, "jidoka: the control plane at %s accepted this runner's token again.\n", d.client.base)
+			fmt.Fprintf(d.log, "tsune: the control plane at %s accepted this runner's token again.\n", d.client.base)
 		}
 		if err != nil {
 			if ctx.Err() == nil {
-				fmt.Fprintf(d.log, "jidoka: asking the control plane for a run: %v\n", err)
+				fmt.Fprintf(d.log, "tsune: asking the control plane for a run: %v\n", err)
 			}
 			continue
 		}
@@ -187,7 +187,7 @@ func (d *daemon) serveSlot(ctx context.Context) {
 		// The ID names this run's directories on the runner, so a run
 		// without a valid one is never taken.
 		if !runnerv1.ValidRunID(request.RunID) {
-			fmt.Fprintf(d.log, "jidoka: the control plane sent a run with an invalid ID %q; ignoring it\n", request.RunID)
+			fmt.Fprintf(d.log, "tsune: the control plane sent a run with an invalid ID %q; ignoring it\n", request.RunID)
 			sleep(ctx, d.pollInterval)
 			continue
 		}
@@ -248,12 +248,12 @@ func (d *daemon) handle(ctx context.Context, request runnerv1.RunRequest) {
 
 	stopEvents()
 	if err := d.report(ctx, events, completion); err != nil {
-		fmt.Fprintf(d.log, "jidoka: report run %s: %v\n", completion.RunID, err)
+		fmt.Fprintf(d.log, "tsune: report run %s: %v\n", completion.RunID, err)
 	}
 	stopLease()
 	<-heartbeats
 	if err := os.RemoveAll(runDirectory(d.dataDirectory, request.RunID)); err != nil {
-		fmt.Fprintf(d.log, "jidoka: remove run %s: %v\n", request.RunID, err)
+		fmt.Fprintf(d.log, "tsune: remove run %s: %v\n", request.RunID, err)
 	}
 }
 
@@ -269,7 +269,7 @@ func (d *daemon) keepLease(ctx context.Context, runID string) {
 			err := d.link.heartbeat(call, runID)
 			cancel()
 			if err != nil && ctx.Err() == nil {
-				fmt.Fprintf(d.log, "jidoka: heartbeat run %s: %v\n", runID, err)
+				fmt.Fprintf(d.log, "tsune: heartbeat run %s: %v\n", runID, err)
 			}
 		}
 	}
@@ -283,7 +283,7 @@ func (d *daemon) report(ctx context.Context, events *spool, completion runnerv1.
 	})
 	// A run the control plane no longer knows refuses both for one reason.
 	if eventsErr != nil && !(refusedForGood(eventsErr) && refusedForGood(err)) {
-		fmt.Fprintf(d.log, "jidoka: send events for run %s: %v\n", completion.RunID, eventsErr)
+		fmt.Fprintf(d.log, "tsune: send events for run %s: %v\n", completion.RunID, eventsErr)
 	}
 	return err
 }

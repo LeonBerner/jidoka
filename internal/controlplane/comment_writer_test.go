@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func TestWhoseCommentsCount(t *testing.T) {
@@ -34,11 +34,11 @@ func TestWhoseCommentsCount(t *testing.T) {
 		}
 		return forge.PermissionWrite, down
 	}
-	host.IdentityFunc = func(context.Context) (forge.Identity, error) { return forge.Identity{Name: "jidoka-app[bot]"}, nil }
+	host.IdentityFunc = func(context.Context) (forge.Identity, error) { return forge.Identity{Name: "tsune-app[bot]"}, nil }
 	p := planetest.Start(t, planetest.Options{
 		Forges:    host.Forges(),
 		Intervals: controlplane.Intervals{PullRequests: 10 * time.Millisecond},
-		Config:    func(settings *config.Config) { settings.GitHub.ReviewBots = []string{"Lint[bot]", "jidoka-app[bot]"} },
+		Config:    func(settings *config.Config) { settings.GitHub.ReviewBots = []string{"Lint[bot]", "tsune-app[bot]"} },
 	})
 	boss := p.NewTeam(t).Admin
 	invite, _, err := p.Stores.Identity.CreateInvite(t.Context(), identity.UserRoleMember, identity.GitHubAccount{ID: "4", Login: "reader"}, "", boss.User.ID)
@@ -56,7 +56,7 @@ func TestWhoseCommentsCount(t *testing.T) {
 	}
 	show := func() {
 		host.SetReviewComments(planetest.Repository, 7, comments...)
-		host.SetPR(planetest.Repository, "jidoka/"+job.Id, &forge.PR{Number: 7, UpdatedAt: time.Now()})
+		host.SetPR(planetest.Repository, "tsune/"+job.Id, &forge.PR{Number: 7, UpdatedAt: time.Now()})
 	}
 	first := time.Now().Add(-time.Hour)
 	for _, each := range []struct {
@@ -72,8 +72,8 @@ func TestWhoseCommentsCount(t *testing.T) {
 		{"ignored: an account that is gone", forge.Account{}},
 		{"counts: an allowed bot", forge.Account{ID: "7", Login: "lint[bot]", Bot: true}},
 		{"ignored: any other bot", forge.Account{ID: "2", Login: "other[bot]", Bot: true}},
-		{"ignored: Jidoka's own handle", forge.Account{ID: "2", Login: planetest.Handle}},
-		{"ignored: Jidoka's own app, though listed", forge.Account{ID: "8", Login: "jidoka-app[bot]", Bot: true}},
+		{"ignored: Tsune's own handle", forge.Account{ID: "2", Login: planetest.Handle}},
+		{"ignored: Tsune's own app, though listed", forge.Account{ID: "8", Login: "tsune-app[bot]", Bot: true}},
 	} {
 		says(each.account, each.body, first)
 	}
@@ -83,13 +83,13 @@ func TestWhoseCommentsCount(t *testing.T) {
 	runner := p.NewRunner(t, "runner-1")
 	opened := runnerv1.Completion{State: string(runs.Succeeded), Report: &runnerv1.Report{Outcome: runnerv1.OutcomePRReady, Summary: "Opened PR #7"}}
 	runner.Complete(t, runner.Next(t).RunID, opened)
-	p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_PR_READY)
+	p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_PR_READY)
 	for deadline := time.Now().Add(soon); !strings.Contains(p.Log.String(), "bad gateway"); time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("log = %s, want the failure of the forge", p.Log)
 		}
 	}
-	if page := p.Job(t, job.Id); page.Job.State != jidokav1.JobState_JOB_STATE_PR_READY || len(page.Runs) != 1 {
+	if page := p.Job(t, job.Id); page.Job.State != tsunev1.JobState_JOB_STATE_PR_READY || len(page.Runs) != 1 {
 		t.Fatalf("while the forge is down: job = %v", page)
 	}
 
@@ -105,7 +105,7 @@ func TestWhoseCommentsCount(t *testing.T) {
 	}
 	mu.Lock()
 	if ids := slices.Sorted(maps.Keys(asked)); !slices.Equal(ids, []string{"2", "4"}) {
-		t.Errorf("Jidoka asked the forge about %v, want only the members 2 and 4", ids)
+		t.Errorf("Tsune asked the forge about %v, want only the members 2 and 4", ids)
 	}
 	mu.Unlock()
 	for _, record := range p.Log.AuditRecords() {
@@ -115,13 +115,13 @@ func TestWhoseCommentsCount(t *testing.T) {
 	}
 
 	runner.Complete(t, fix.RunID, opened)
-	p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_PR_READY)
+	p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_PR_READY)
 	p.Log.Forget()
 	for _, account := range []forge.Account{{ID: "4", Login: "reader"}, {ID: "99", Login: "dev"}, {ID: "2", Login: "dev"}} {
-		says(account, "/jidoka stop", first.Add(time.Duration(len(comments))*time.Minute))
+		says(account, "/tsune stop", first.Add(time.Duration(len(comments))*time.Minute))
 	}
 	show()
-	p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_CANCELLED)
+	p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_CANCELLED)
 	var refused []string
 	for _, record := range p.Log.AuditRecords() {
 		if record.Outcome == "denied" {

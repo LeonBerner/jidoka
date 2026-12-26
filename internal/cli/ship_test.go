@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 	"golang.org/x/sys/unix"
 )
 
-func TestNothingJidokaMergeStartsGetsTheHandoff(t *testing.T) {
+func TestNothingTsuneMergeStartsGetsTheHandoff(t *testing.T) {
 	reader, writer, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestNothingJidokaMergeStartsGetsTheHandoff(t *testing.T) {
 	defer opened.Close()
 	child := exec.Command("/bin/sh", "-c", `printf forged >&"$1"`, "sh", strconv.Itoa(fd))
 	if err := child.Run(); err == nil {
-		t.Fatal("a child of jidoka merge wrote to the hand-off")
+		t.Fatal("a child of tsune merge wrote to the hand-off")
 	}
 }
 
@@ -59,18 +59,18 @@ func TestVerifyRunsEachCheckFromTheRootWithoutTheForgeToken(t *testing.T) {
 	}
 	write("sub/state.txt", "safe\n")
 	commit("Start")
-	write(".jidoka/verify/state/SKILL.md", "---\nname: state\ndescription: Use when changing the state.\ntool: sh\n"+
-		`command: printf '%s|%s|%s' "$(pwd -P)" "${JIDOKA_FORGE_TOKEN:-none}" "${GH_TOKEN:-none}" > "$JIDOKA_DIR/seen"`+
+	write(".tsune/verify/state/SKILL.md", "---\nname: state\ndescription: Use when changing the state.\ntool: sh\n"+
+		`command: printf '%s|%s|%s' "$(pwd -P)" "${TSUNE_FORGE_TOKEN:-none}" "${GH_TOKEN:-none}" > "$TSUNE_DIR/seen"`+
 		"\ncovers:\n  - sub/state.txt\nsync_commit: "+runGitCLI(t, repo, "rev-parse", "HEAD")+"\n---\nProperty: the state is safe.\n")
 	commit("Check")
-	runGitCLI(t, repo, "switch", "--quiet", "-c", "jidoka/j_1")
+	runGitCLI(t, repo, "switch", "--quiet", "-c", "tsune/j_1")
 	write("sub/state.txt", "unsafe\n")
 	commit("Change")
 
 	control := t.TempDir()
-	t.Setenv("JIDOKA_DIR", control)
-	t.Setenv("JIDOKA_BASE_REF", "main")
-	t.Setenv("JIDOKA_FORGE_TOKEN", "secret")
+	t.Setenv("TSUNE_DIR", control)
+	t.Setenv("TSUNE_BASE_REF", "main")
+	t.Setenv("TSUNE_FORGE_TOKEN", "secret")
 	t.Setenv("GH_TOKEN", "secret")
 	t.Chdir(filepath.Join(repo, "sub"))
 	var stdout, stderr bytes.Buffer
@@ -93,7 +93,7 @@ func TestVerifyRunsEachCheckFromTheRootWithoutTheForgeToken(t *testing.T) {
 func TestCheckNamesTheFailedChecksAndHidesTheForgeToken(t *testing.T) {
 	repo := t.TempDir()
 	runGitCLI(t, repo, "init", "--quiet", "--initial-branch=main")
-	if err := os.MkdirAll(filepath.Join(repo, ".jidoka"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(repo, ".tsune"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(repo, "sub"), 0o700); err != nil {
@@ -101,22 +101,22 @@ func TestCheckNamesTheFailedChecksAndHidesTheForgeToken(t *testing.T) {
 	}
 	declared := `checks:
   - name: env
-    command: printf '%s|%s|%s|%s' "$(pwd -P)" "${JIDOKA_FORGE_TOKEN:-none}" "${GH_TOKEN:-none}" "${GITHUB_TOKEN:-none}" > "$JIDOKA_DIR/seen"
+    command: printf '%s|%s|%s|%s' "$(pwd -P)" "${TSUNE_FORGE_TOKEN:-none}" "${GH_TOKEN:-none}" "${GITHUB_TOKEN:-none}" > "$TSUNE_DIR/seen"
   - name: lint
     command: echo "lint says $DEPLOY_KEY" >&2; exit 4
   - name: unit
     command: kill -9 $$
 `
-	if err := os.WriteFile(filepath.Join(repo, ".jidoka", "checks.yaml"), []byte(declared), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(repo, ".tsune", "checks.yaml"), []byte(declared), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	runGitCLI(t, repo, "add", "--all")
 	runGitCLI(t, repo, "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "Start")
 
 	control := t.TempDir()
-	t.Setenv("JIDOKA_DIR", control)
-	t.Setenv("JIDOKA_BASE_REF", "main")
-	for _, name := range []string{"JIDOKA_FORGE_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"} {
+	t.Setenv("TSUNE_DIR", control)
+	t.Setenv("TSUNE_BASE_REF", "main")
+	for _, name := range []string{"TSUNE_FORGE_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"} {
 		t.Setenv(name, "secret-token")
 	}
 	t.Setenv(contract.SecretNamesEnv, "DEPLOY_KEY")
@@ -126,7 +126,7 @@ func TestCheckNamesTheFailedChecksAndHidesTheForgeToken(t *testing.T) {
 	if code := Execute(t.Context(), []string{"check"}, strings.NewReader(""), &stdout, &stderr, "test"); code == 0 {
 		t.Fatalf("check passed: %s", stdout.String())
 	}
-	if got := stderr.String(); got != "jidoka: 2 of 3 repository checks failed: lint, unit\n" {
+	if got := stderr.String(); got != "tsune: 2 of 3 repository checks failed: lint, unit\n" {
 		t.Fatalf("stderr = %q", got)
 	}
 	root, err := filepath.EvalSymlinks(repo)

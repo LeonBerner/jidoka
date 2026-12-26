@@ -2,7 +2,7 @@
 
 An agent is a file in `factory/agents/` that tells a harness how to run a model. It names the
 harness, the model, how hard the model thinks and what to tell it. A step runs an agent with
-`agent:` or with `jidoka agent <name>`. Skills in `factory/skills/` tell every agent how to work,
+`agent:` or with `tsune agent <name>`. Skills in `factory/skills/` tell every agent how to work,
 in any harness. A project overlay in `factory/projects/` changes the prompts and skills for the
 jobs of one project.
 
@@ -22,7 +22,7 @@ jobs of one project.
    ```
 
 3. Name the agent in a step of a pipeline, with `agent: <name>`.
-4. Run `jidoka reload`.
+4. Run `tsune reload`.
 
 To use a different agent for a step, change `harness` in its file. To change what a step asks
 for, edit its prompt.
@@ -49,7 +49,7 @@ decides something can run at `high` with an advisor.
    ---
    ```
 
-2. Run `jidoka reload`.
+2. Run `tsune reload`.
 
 A pipeline, a step or a job can
 [override](pipelines.md#extends) both
@@ -57,7 +57,7 @@ settings, as it can the model. [Effort levels](#effort-levels) lists the levels 
 
 ## Run any agent that speaks ACP
 
-`harness: acp` runs a coding agent that Jidoka has no code for, if it speaks the
+`harness: acp` runs a coding agent that Tsune has no code for, if it speaks the
 [Agent Client Protocol](https://agentclientprotocol.com) (ACP). The example uses OpenCode.
 
 1. Install the program on the runner, and list it under
@@ -76,11 +76,11 @@ settings, as it can the model. [Effort levels](#effort-levels) lists the levels 
    Review the change on this branch...
    ```
 
-4. Run `jidoka reload`.
+4. Run `tsune reload`.
 
 ### Sign-in for an ACP agent
 
-Jidoka never signs an agent in. An agent that needs a sign-in fails the step with `sign in to
+Tsune never signs an agent in. An agent that needs a sign-in fails the step with `sign in to
 <program> on the runner, or set its key in the runner's env`. Give it one of these:
 
 - **A key.** Set the API key of the agent in the environment of the runner. Name the key in
@@ -103,7 +103,7 @@ Jidoka never signs an agent in. An agent that needs a sign-in fails the step wit
    Read this file first...
    ```
 
-2. Run `jidoka reload`. If a skill is broken, the factory does not load, and the error names the
+2. Run `tsune reload`. If a skill is broken, the factory does not load, and the error names the
    skill:
 
    ```text
@@ -115,7 +115,7 @@ Jidoka never signs an agent in. An agent that needs a sign-in fails the step wit
 ## Add a project overlay
 
 A project overlay holds the prompts and skills for the jobs of one project, in
-`factory/projects/<repo>/`. `<repo>` is the repository as Jidoka stores it: `owner/name` on
+`factory/projects/<repo>/`. `<repo>` is the repository as Tsune stores it: `owner/name` on
 GitHub, and `host/owner/name` on any other forge.
 
 1. Make the folder of the project, with `prompts/<name>.md` files, `skills/<skill>/` folders or
@@ -128,7 +128,7 @@ GitHub, and `host/owner/name` on any other forge.
      codeberg.org/acme/api/prompts/release.md    a prompt only acme/api has
    ```
 
-2. Run `jidoka reload`. A run keeps the overlay that it had when it joined the queue. So the
+2. Run `tsune reload`. A run keeps the overlay that it had when it joined the queue. So the
    change applies to the runs that join the queue after the reload.
 
 [How an overlay applies](#how-an-overlay-applies) says what each file does.
@@ -153,7 +153,7 @@ Each harness must be installed and signed in on the runner.
 | `codex` | `codex exec --json`, with the system prompt first in the message, because Codex takes no separate one. Codex reports tokens but no cost |
 | `pi` | `pi --print --mode json --no-session`, with the system prompt added to the one of Pi |
 | `agy` | The Antigravity CLI of Google: `agy --print <prompt> --output-format stream-json --dangerously-skip-permissions`. The system prompt comes first in the prompt, because agy takes no separate one. It runs Gemini models such as `gemini-4-neon-high`. agy reports tokens but no cost |
-| `acp` | Any agent that speaks the Agent Client Protocol, through the same client as the adapter of Claude Code. It runs the program and arguments that `command:` names, with the system prompt first in the prompt. [An agent through ACP](#an-agent-through-acp) says how Jidoka runs it |
+| `acp` | Any agent that speaks the Agent Client Protocol, through the same client as the adapter of Claude Code. It runs the program and arguments that `command:` names, with the system prompt first in the prompt. [An agent through ACP](#an-agent-through-acp) says how Tsune runs it |
 
 ## Effort levels
 
@@ -167,7 +167,7 @@ Each harness must be installed and signed in on the runner.
 
 ## Shipped agents
 
-`jidoka init` ships these agents in `factory/agents/`.
+`tsune init` ships these agents in `factory/agents/`.
 
 | Agent | What it does |
 | --- | --- |
@@ -176,13 +176,13 @@ Each harness must be installed and signed in on the runner.
 | `review` | For review pipelines that you add, such as `cross-model-review.yaml`. It reviews the branch in the review mode of the router, without changes, and runs the checks. It writes `review.json`: a verdict of `accepted`, `revision_needed` or `human_decision_needed`, and findings marked unambiguous or not. A repeat review checks what [earlier reviews](pr-steward.md#repeat-reviews) found |
 | `revise` | For review pipelines that you add. It fixes the unambiguous findings and marks them addressed, or gives a reason for each one it leaves. `scripts/revise.sh` runs it only when the verdict is `revision_needed`, and then runs `review` again |
 | `publish` | Writes the title of the pull request to `pr-title.txt`, in the form the repository asks for. It writes the body to `pr-body.md`: a summary, testing, assumptions and, only when `review.json` exists, the review. Its token only reads. [The publish step](#the-publish-step) says what the script around it does |
-| `merge-gate` | Judges the final diff against `.jidoka/merge-policy.md` from `origin/HEAD`, or `prompts/merge-policy.md`. It changes no file and has no forge credentials. It writes `merge-gate.json`: `approve` with `low` risk, or `human_review`. `scripts/merge-gate.sh` skips branches with no commits or with reviews that are not accepted |
+| `merge-gate` | Judges the final diff against `.tsune/merge-policy.md` from `origin/HEAD`, or `prompts/merge-policy.md`. It changes no file and has no forge credentials. It writes `merge-gate.json`: `approve` with `low` risk, or `human_review`. `scripts/merge-gate.sh` skips branches with no commits or with reviews that are not accepted |
 
 ## How it works
 
 ### The system prompt
 
-`jidoka agent <name>` gives the agent a system prompt in four parts, in this order:
+`tsune agent <name>` gives the agent a system prompt in four parts, in this order:
 
 - Where the agent works: the repository, the branch, the control directory and, when it has one,
   its [home repository](home-repository.md#what-an-agent-is-told-of-the-home).
@@ -190,14 +190,14 @@ Each harness must be installed and signed in on the runner.
 - The [skills](#how-agents-use-skills) that the agent can read.
 - The prompt of the agent file.
 
-The prompt of the job is the work. `jidoka agent` runs the harness headless with every
+The prompt of the job is the work. `tsune agent` runs the harness headless with every
 permission, and prints the progress of the agent as it goes. It records the tokens and the cost
 that the harness reports. The step fails when the agent exits with a status other than zero.
 
 ### Context tokens
 
-`jidoka agent` also records the context tokens of the agent. That is an estimate, at four bytes
-a token, of what Jidoka gives the agent before its task:
+`tsune agent` also records the context tokens of the agent. That is an estimate, at four bytes
+a token, of what Tsune gives the agent before its task:
 
 - the system prompt
 - `skills/core/SKILL.md`
@@ -213,16 +213,16 @@ adds its own instructions.
 ### What the web app shows
 
 The web app shows which agent runs each step, with its harness, model, effort and advisor. It
-shows them on the New job form, on the job page and on Home for the jobs on the line. Jidoka
-reads them from the `agent:` of the step, or from `jidoka agent <name>` in its command or in a
+shows them on the New job form, on the job page and on Home for the jobs on the line. Tsune
+reads them from the `agent:` of the step, or from `tsune agent <name>` in its command or in a
 script from `scripts/` that it runs. After a step runs, the web app shows what actually ran,
-which `jidoka agent` records.
+which `tsune agent` records.
 
 ### Claude Code through ACP
 
 Claude Code can run through the adapter `claude-agent-acp`, over the Agent Client Protocol (ACP).
 It does so when the adapter is on the `PATH` of the runner and the agent file sets no
-`command:`. Jidoka then sets the model, the effort and the advisor. It approves each permission
+`command:`. Tsune then sets the model, the effort and the advisor. It approves each permission
 request once, and reads messages, tool calls, tokens and cost as typed updates. The log and the
 recorded usage look the same either way.
 
@@ -231,7 +231,7 @@ recorded usage look the same either way.
 - **The model has the last word.** The levels that work depend on the model. Through ACP,
   including the adapter of Claude Code, the step fails when the agent offers no effort for its
   model, or not that level.
-- **The environment of a runner can win.** Claude Code ignores the effort that Jidoka asks for
+- **The environment of a runner can win.** Claude Code ignores the effort that Tsune asks for
   when `CLAUDE_CODE_EFFORT_LEVEL` is set. The log of the step then starts
   `effort high is overridden by CLAUDE_CODE_EFFORT_LEVEL=low in the runner's environment`.
 - **Claude Code checks the advisor.** It exits with an error when the model cannot have an
@@ -246,7 +246,7 @@ recorded usage look the same either way.
 
 ### An agent through ACP
 
-- **Its harness is its program.** After Jidoka reads the file, the harness of the agent is
+- **Its harness is its program.** After Tsune reads the file, the harness of the agent is
   `acp:` and the name of the program, here `acp:opencode`. The job page, `usage.json` and
   Insights show it as `opencode (ACP)`. Its log starts `opencode (ACP) started with <model>`.
 - **Runner.** A run goes only to a runner that lists `opencode` under `acp:` and finds the
@@ -257,39 +257,39 @@ recorded usage look the same either way.
 - **Effort.** `effort:` sets the option of the agent for how hard the model thinks, its
   `thought_level`. It can be any level that the agent offers. If the agent offers none, the step
   fails when the file names one.
-- **Permissions.** The agent runs headless. Jidoka allows each call that it asks about once, and
-  allows it always only when the agent offers nothing else. Jidoka never rejects a call. It picks
+- **Permissions.** The agent runs headless. Tsune allows each call that it asks about once, and
+  allows it always only when the agent offers nothing else. Tsune never rejects a call. It picks
   no mode, because each agent names its own. An agent that needs a flag to skip its prompts takes
   it in `command:`.
-- **Tools.** The agent uses its own tools. Jidoka offers it no files and no terminal of its own.
+- **Tools.** The agent uses its own tools. Tsune offers it no files and no terminal of its own.
   When a turn fails after the agent asked for them, the error of the step names what it asked
   for.
 - **Cost.** The step records the tokens that the agent reports, and the cost when it reports
   one. When it reports no cost, the last line of the log ends `cost unknown`. The step then gets
   a price from [`prices.yaml`](budgets.md#prices) when the file has the model. With no price, the
   job page and Insights show the cost as not reported, never as $0.
-- **Stopping.** A step that is cancelled or times out asks the agent to cancel its turn. Jidoka
+- **Stopping.** A step that is cancelled or times out asks the agent to cancel its turn. Tsune
   stops the process five seconds later if it still runs.
 - **Overrides.** A pipeline, a step or a job can switch an `acp` agent to another harness, which
   drops its command.
 
 ### How agents use skills
 
-`init` installs the skills that Jidoka ships, such as `core`. `core` is the router: it sends the
+`init` installs the skills that Tsune ships, such as `core`. `core` is the router: it sends the
 agent to a playbook for the kind of work, and to the principles that apply.
-`jidoka factory upgrade` keeps the shipped skills current and keeps your edits, as it does for
+`tsune factory upgrade` keeps the shipped skills current and keeps your edits, as it does for
 every shipped file.
 
 The playbooks of the router cover work inside a step: bug fix, feature, refactoring,
 performance, investigation, frontend, formal verification and writing a skill. Work that
 pipeline steps do, such as a push or a merge, has no playbook. The shipped `implement` agent
-reads the router first, follows a playbook and writes `route.json`. `jidoka pr open` shows
+reads the router first, follows a playbook and writes `route.json`. `tsune pr open` shows
 `route.json` in the pull request. The `review` agent reads the router in review mode.
 
 The `merge-gate` and `publish` agents never read the router. The merge gate reads untrusted
 input, and its narrow prompt is part of its safety.
 
-`jidoka agent` lists every skill in the system prompt of the agent, after `prompts/rules.md`.
+`tsune agent` lists every skill in the system prompt of the agent, after `prompts/rules.md`.
 Each entry has the name of the skill, its description and the full path of its `SKILL.md`. The
 agent opens a `SKILL.md` when its description fits the task. The list is the same in every
 harness, because Codex, Pi and agy load no skills of their own.
@@ -306,7 +306,7 @@ A skill of the factory wins over a skill of the home with the same name. The shi
 depend on `core` and on the form of its `route.json`. If two skills in the home have one
 name, the first one in the order above wins.
 
-A skill holds no rule of Jidoka's own. Those rules go in `prompts/rules.md` and in the agent
+A skill holds no rule of Tsune's own. Those rules go in `prompts/rules.md` and in the agent
 files. For example, where a skill says to record a choice, the rules say that this means
 `assumptions.md`. Where a skill says to report, `implement.md` says that this means
 `route.json`.
@@ -317,19 +317,19 @@ A run of a job on the project carries the shared files with the overlay applied:
 
 | File in the overlay | What it does |
 | --- | --- |
-| A prompt with the name of a shared prompt | Jidoka adds it after the shared prompt, after a blank line. The overlay holds only the lines of the project, never a copy of `rules.md` |
+| A prompt with the name of a shared prompt | Tsune adds it after the shared prompt, after a blank line. The overlay holds only the lines of the project, never a copy of `rules.md` |
 | A skill folder with the name of a shared skill | It replaces the whole shared folder. Its skill must work on its own. A shared skill that links into the folder it replaces must still find the file |
-| Any other prompt or skill | Jidoka adds it |
+| Any other prompt or skill | Tsune adds it |
 
 Jobs on any other project carry the shared files alone. A run keeps the overlay it was queued
-with, as it keeps the rest of its factory. `jidoka reload` therefore changes only the runs that
+with, as it keeps the rest of its factory. `tsune reload` therefore changes only the runs that
 are queued after it. An [eval](evals.md) runs the overlays of its candidate factory. The case of
 a project does not matter, as on a forge.
 
 ### The publish step
 
-`scripts/publish.sh` first pushes the branch with `jidoka push`. It runs the `publish` agent only
-when the branch has commits. It then opens the pull request as ready with `jidoka pr open`,
+`scripts/publish.sh` first pushes the branch with `tsune push`. It runs the `publish` agent only
+when the branch has commits. It then opens the pull request as ready with `tsune pr open`,
 which adds the screenshots and the route from `route.json`.
 
 The `publish` agent reads the form of the title from the contributing guides of the repository,
@@ -338,7 +338,7 @@ token only reads, so it never pushes, opens or merges.
 
 ### The merge gate run and the merge step
 
-The `merge-gate` agent and the `jidoka merge` step run in the merge gate run of the job.
+The `merge-gate` agent and the `tsune merge` step run in the merge gate run of the job.
 [Merging](merging.md#merge-gate-run) says how that run works and when the step merges.
 
 ## Limits
@@ -362,9 +362,9 @@ jobs of every project.
 
 - An overlay holds only `prompts/<name>.md` and `skills/<skill>/` files. The factory does not
   load when any other file is in the folder of a project.
-- The factory does not load when the folder does not name a repository the way Jidoka stores it.
+- The factory does not load when the folder does not name a repository the way Tsune stores it.
   `projects/github.com/acme/web/` must be `projects/acme/web/`.
-- An overlay for a project that Jidoka does not work on yet loads. A project that you add in the
+- An overlay for a project that Tsune does not work on yet loads. A project that you add in the
   web app later picks it up.
 
 ### ACP agents

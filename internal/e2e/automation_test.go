@@ -8,9 +8,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/jobs"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/jobs"
 )
 
 func installAutomation(t *testing.T, directory string) {
@@ -20,8 +20,8 @@ func installAutomation(t *testing.T, directory string) {
 
 func TestAutomationRunsTheDefaultPipeline(t *testing.T) {
 	s := startWith(t, options{claude: claudeScript, factory: installAutomation})
-	client := jidokav1connect.NewAutomationServiceClient(http.DefaultClient, "http://"+s.address+"/api")
-	response, err := client.RunAutomation(t.Context(), withToken(connect.NewRequest(&jidokav1.RunAutomationRequest{Name: "tidy-readme"}), s.token))
+	client := tsunev1connect.NewAutomationServiceClient(http.DefaultClient, "http://"+s.address+"/api")
+	response, err := client.RunAutomation(t.Context(), withToken(connect.NewRequest(&tsunev1.RunAutomationRequest{Name: "tidy-readme"}), s.token))
 	if err != nil || !response.Msg.Created {
 		t.Fatalf("RunAutomation = %v, err = %v", response, err)
 	}

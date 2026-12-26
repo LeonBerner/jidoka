@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/factory/live"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/storetest"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/factory/live"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/jobs/store/storetest"
+	"github.com/LeonBerner/tsune/internal/orchestrator"
+	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
 type fakeTracker struct {
@@ -404,7 +404,7 @@ func TestSameTimestampUnroutedAssignmentDoesNotDuplicateCommentOnRetry(t *testin
 
 func TestAnIssueThatMapsToNoRepositoryIsToldOnce(t *testing.T) {
 	p := newFakePolling(t)
-	p.poller.Rules.Projects = map[string]string{"Jidoka": "LeonBerner/jidoka"}
+	p.poller.Rules.Projects = map[string]string{"Tsune": "LeonBerner/tsune"}
 	p.poll(t)
 	p.now = p.now.Add(time.Minute)
 	p.tracker.assign("lost", "OPS", "octo", p.now)

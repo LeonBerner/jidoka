@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AndonState } from "@/components/ui/status";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
+import type { Job } from "@/gen/tsune/v1/jobs_pb";
 import { timestampISO } from "@/shared/timestamp";
 import { cn, focusRing } from "@/components/class-names";
 import { relativeTime } from "@/shared/relative-time";

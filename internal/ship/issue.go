@@ -17,7 +17,7 @@ const closingKeywords = `close|closes|closed|fix|fixes|fixed|resolve|resolves|re
 //
 // GitHub ignores a closing keyword in a pull request whose base is not the
 // default branch. So there an issue on the forge gets Part of #12, which only
-// links it, and Jidoka's tracker closes it on merge.
+// links it, and Tsune's tracker closes it on merge.
 func AddIssue(body, issue string, defaultBase bool) string {
 	if issue == "" {
 		return body
@@ -55,7 +55,7 @@ func AddPartOf(body, issue string) string {
 	return appendSection(body, "Part of "+issue+"\n")
 }
 
-// AddParentJob leaves the body as it is when the job has no parent or Jidoka
+// AddParentJob leaves the body as it is when the job has no parent or Tsune
 // has no public URL.
 func AddParentJob(body, parentID, link string) string {
 	if !linkable(parentID, link) {

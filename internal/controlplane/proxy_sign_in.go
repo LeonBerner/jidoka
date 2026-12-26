@@ -10,9 +10,9 @@ import (
 	"net/http"
 	"net/netip"
 
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
 const authMethodProxy = "proxy"
@@ -52,8 +52,8 @@ func (s *Server) proxyHeaders(next http.Handler) http.Handler {
 	})
 }
 
-// The secret alone proves the proxy. So a proxy on Jidoka's own machine can leave
-// server.trusted_proxies empty, and Jidoka never believes X-Forwarded-For from
+// The secret alone proves the proxy. So a proxy on Tsune's own machine can leave
+// server.trusted_proxies empty, and Tsune never believes X-Forwarded-For from
 // loopback, which every local process can send.
 func senderRefusal(cfg config.Config, remoteAddr string, secrets []string) string {
 	if trusted := cfg.Server.TrustedProxies; len(trusted) > 0 {
@@ -78,7 +78,7 @@ func proxySignInWarning(cfg config.Config) string {
 	if !cfg.Auth.Proxy.Enabled() || len(cfg.Server.TrustedProxies) > 0 || isLoopbackListen(cfg.Server.Listen) {
 		return ""
 	}
-	return fmt.Sprintf("auth.proxy.header takes the proxy's secret from any address, since server.trusted_proxies is empty and Jidoka listens on %s; if the proxy runs on another machine, add its address to server.trusted_proxies", cfg.Server.Listen)
+	return fmt.Sprintf("auth.proxy.header takes the proxy's secret from any address, since server.trusted_proxies is empty and Tsune listens on %s; if the proxy runs on another machine, add its address to server.trusted_proxies", cfg.Server.Listen)
 }
 
 func proxyClaimIn(r *http.Request) (proxyClaim, bool) {
@@ -125,11 +125,11 @@ func (a authenticator) proxyMember(r *http.Request, claim proxyClaim) (Principal
 func (a authenticator) findProxyMember(ctx context.Context, auth config.Auth, claim proxyClaim) (identity.User, proxyRefusal, error) {
 	proxy := auth.Proxy
 	if len(claim) != 1 {
-		return identity.User{}, proxyRefusal{"several_values", fmt.Sprintf("The proxy in front of Jidoka named %d people in %s, so Jidoka signs in nobody. The proxy must set that header, not add to it.", len(claim), proxy.Header)}, nil
+		return identity.User{}, proxyRefusal{"several_values", fmt.Sprintf("The proxy in front of Tsune named %d people in %s, so Tsune signs in nobody. The proxy must set that header, not add to it.", len(claim), proxy.Header)}, nil
 	}
 	value, ok := proxy.Match.Parse(claim[0])
 	if !ok {
-		return identity.User{}, proxyRefusal{"malformed", fmt.Sprintf("The proxy in front of Jidoka sent %q in %s, which does not name a member by their %s.", claimText(claim), proxy.Header, matchNoun[proxy.Match])}, nil
+		return identity.User{}, proxyRefusal{"malformed", fmt.Sprintf("The proxy in front of Tsune sent %q in %s, which does not name a member by their %s.", claimText(claim), proxy.Header, matchNoun[proxy.Match])}, nil
 	}
 	var user identity.User
 	var err error
@@ -143,17 +143,17 @@ func (a authenticator) findProxyMember(ctx context.Context, auth config.Auth, cl
 	case errors.Is(err, identity.ErrNotFound):
 		return identity.User{}, proxyRefusal{"not_a_member", notAMember(auth, value)}, nil
 	case errors.Is(err, identity.ErrSeveralUsers):
-		return identity.User{}, proxyRefusal{"several_members", fmt.Sprintf("More than one member of this Jidoka has the email %s, so Jidoka cannot tell which one you are. Ask an admin to turn off the member who no longer holds it.", value)}, nil
+		return identity.User{}, proxyRefusal{"several_members", fmt.Sprintf("More than one member of this Tsune has the email %s, so Tsune cannot tell which one you are. Ask an admin to turn off the member who no longer holds it.", value)}, nil
 	case err != nil:
 		return identity.User{}, proxyRefusal{}, err
 	case user.DisabledAt != nil:
-		return user, proxyRefusal{"disabled", "Your Jidoka account is turned off. Ask an admin to turn it back on."}, nil
+		return user, proxyRefusal{"disabled", "Your Tsune account is turned off. Ask an admin to turn it back on."}, nil
 	}
 	return user, proxyRefusal{}, nil
 }
 
 func notAMember(auth config.Auth, value string) string {
-	text := fmt.Sprintf("The proxy in front of Jidoka signed you in as %s, and no member of this Jidoka has that %s.", value, matchNoun[auth.Proxy.Match])
+	text := fmt.Sprintf("The proxy in front of Tsune signed you in as %s, and no member of this Tsune has that %s.", value, matchNoun[auth.Proxy.Match])
 	if auth.Proxy.Match == config.MatchEmail {
 		text += " A member's email is the primary email of their GitHub account when they last signed in with GitHub."
 	}

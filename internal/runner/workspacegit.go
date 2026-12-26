@@ -13,8 +13,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forgeauth"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forgeauth"
 )
 
 // Steps can write anything into the workspace's .git, so a setting there must
@@ -108,7 +108,7 @@ func namedGitOverrides(names []string) [][2]string {
 	return overrides
 }
 
-// The step's PATH starts with $JIDOKA_DIR/scripts, which a step can write, so
+// The step's PATH starts with $TSUNE_DIR/scripts, which a step can write, so
 // git gets the runner's own PATH.
 func workspaceGitEnv(base []string) []string {
 	env := slices.DeleteFunc(slices.Clone(base), func(entry string) bool {
@@ -134,7 +134,7 @@ func workspaceGitEnv(base []string) []string {
 }
 
 // HardenedGitEnvironment is for a git in a step that must run no program the
-// repository names. jidoka push is such a step, as it holds the token that
+// repository names. tsune push is such a step, as it holds the token that
 // writes. The step's own command-line config comes after the overrides, so it
 // still applies.
 func HardenedGitEnvironment(environment []string, names []string) []string {

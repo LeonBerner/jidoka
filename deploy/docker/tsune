@@ -1,0 +1,12 @@
+#!/bin/sh
+# docker exec runs a command as root, so `docker exec tsune tsune ...` lands
+# here first on PATH and runs tsune as the control plane's user in /data. The
+# database and its WAL then keep their owner. /usr/local/bin/tsune is the
+# binary itself.
+set -e
+if [ "$(id -u)" != 0 ]; then
+	exec /usr/local/bin/tsune "$@"
+fi
+cd /data
+exec setpriv --reuid=tsune --regid=tsune --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs \
+	env HOME=/data /usr/local/bin/tsune "$@"

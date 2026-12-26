@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/ship"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/ship"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 var errShippingStopped = errors.New("job is no longer shipping")
@@ -50,7 +50,7 @@ func (g *guardedPull) CheckOutput(ctx context.Context, check forge.Check) (forge
 	return g.inner.CheckOutput(ctx, check)
 }
 
-// RerunCheck changes no code, but it starts CI with Jidoka's token, so it asks
+// RerunCheck changes no code, but it starts CI with Tsune's token, so it asks
 // as a merge does.
 func (g *guardedPull) RerunCheck(ctx context.Context, check forge.Check) error {
 	if err := g.checkMayWrite(ctx); err != nil {
@@ -109,7 +109,7 @@ func (g *guardedPull) Merge(ctx context.Context, head string) (forge.MergeResult
 	return g.inner.Merge(ctx, head)
 }
 
-// DeleteBranch only tidies up after a merge that Jidoka sent, so it does not
+// DeleteBranch only tidies up after a merge that Tsune sent, so it does not
 // ask again whether the job may write.
 func (g *guardedPull) DeleteBranch(ctx context.Context) error {
 	if g.stopped {
@@ -162,7 +162,7 @@ func (e *Engine) wait(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-// checkPR finds the pull request by the branch Jidoka named, never by asking
+// checkPR finds the pull request by the branch Tsune named, never by asking
 // the agent.
 func (e *Engine) checkPR(ctx context.Context, listed record.Job) error {
 	pr, err := e.lookUpPR(ctx, listed)
@@ -180,7 +180,7 @@ func (e *Engine) checkPR(ctx context.Context, listed record.Job) error {
 	}
 	if pr.Merged && mergeOfTheWatch(listed) {
 		// The watch records a merge by the queue, or one with no answer, as
-		// Jidoka's own.
+		// Tsune's own.
 		if err := e.lookAt(ctx, listed, pr.Number); err != nil {
 			return fmt.Errorf("job %s (%s): pull request #%d: %w", listed.ID, listed.Repo, pr.Number, err)
 		}
@@ -214,7 +214,7 @@ func (e *Engine) checkPR(ctx context.Context, listed record.Job) error {
 		if listed.MergeGateAt != nil {
 			count, err := e.peopleCommits(ctx, listed.Repo, pr.Number, *listed.MergeGateAt)
 			if err != nil {
-				fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: cannot tell whether a person changed it after the merge gate: %v\n", listed.ID, pr.Number, err)
+				fmt.Fprintf(e.Log, "tsune: job %s: pull request #%d: cannot tell whether a person changed it after the merge gate: %v\n", listed.ID, pr.Number, err)
 			} else {
 				update.PeopleCommits = &count
 			}
@@ -239,7 +239,7 @@ func (e *Engine) checkPR(ctx context.Context, listed record.Job) error {
 	}
 	if state != jobs.PROpen {
 		e.comments.forget(job.ID)
-		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d %s\n", job.ID, pr.Number, state)
+		fmt.Fprintf(e.Log, "tsune: job %s: pull request #%d %s\n", job.ID, pr.Number, state)
 		e.wakeAwaiting(ctx, job.ID)
 		return nil
 	}
@@ -290,9 +290,9 @@ func (e *Engine) lookAt(ctx context.Context, job record.Job, number int) error {
 	}
 	var watch ship.Watch
 	if err := json.Unmarshal([]byte(job.Shipping), &watch); err != nil {
-		// What an older Jidoka kept cannot be read, so leave the pull
+		// What an older Tsune kept cannot be read, so leave the pull
 		// request for a person rather than guess.
-		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: stopped waiting for checks: %v\n", job.ID, number, err)
+		fmt.Fprintf(e.Log, "tsune: job %s: pull request #%d: stopped waiting for checks: %v\n", job.ID, number, err)
 		return e.setShipping(ctx, job, record.Shipped{})
 	}
 	watchForLook := watch
@@ -341,7 +341,7 @@ func (e *Engine) lookAt(ctx context.Context, job record.Job, number int) error {
 	}
 	if err != nil {
 		// Keep a branch update's new head before the retry, so a later push
-		// cannot be mistaken for Jidoka's own branch update.
+		// cannot be mistaken for Tsune's own branch update.
 		if look.Outcome == ship.Waiting {
 			if heldHere {
 				look.Watch.Hold = watch.Hold
@@ -378,7 +378,7 @@ func (e *Engine) lookAt(ctx context.Context, job record.Job, number int) error {
 				return err
 			}
 			if requeued {
-				fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: steward attempt %d/%d: %s; requeueing\n",
+				fmt.Fprintf(e.Log, "tsune: job %s: pull request #%d: steward attempt %d/%d: %s; requeueing\n",
 					job.ID, number, attempt, maxRetries, stewardLogReason(look.Steward))
 				return nil
 			}
@@ -393,14 +393,14 @@ func (e *Engine) lookAt(ctx context.Context, job record.Job, number int) error {
 			job = current
 		}
 		if maxRetries > 0 && job.Retried[jobs.ChecksFailed] >= maxRetries {
-			fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: steward retries exhausted (%d/%d): %s\n",
+			fmt.Fprintf(e.Log, "tsune: job %s: pull request #%d: steward retries exhausted (%d/%d): %s\n",
 				job.ID, number, job.Retried[jobs.ChecksFailed], maxRetries, look.Log)
 			look.Message = stewardExhaustedMessage(look.Message, job.Retried[jobs.ChecksFailed], maxRetries)
 			look.Log = ""
 		}
 	}
 	if look.Log != "" {
-		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: %s\n", job.ID, number, look.Log)
+		fmt.Fprintf(e.Log, "tsune: job %s: pull request #%d: %s\n", job.ID, number, look.Log)
 	}
 	shipped := record.Shipped{Message: look.Message, At: e.now()}
 	mergeSHA := ""
@@ -416,7 +416,7 @@ func (e *Engine) lookAt(ctx context.Context, job record.Job, number int) error {
 		shipped.Shipping = string(body)
 	case ship.LeftOpen:
 		if guarded.refused != nil {
-			// Jidoka refused this one, not the forge.
+			// Tsune refused this one, not the forge.
 			shipped.Message = "Left open: " + jobs.Sentence(guarded.refused.Error()) + " " + host.PRURL(repo, number)
 		}
 		if autoMergeTurnedOff && shipped.Message == "" {
@@ -431,7 +431,7 @@ func (e *Engine) lookAt(ctx context.Context, job record.Job, number int) error {
 			}
 		}
 		if reviews, err := e.humanReviews(ctx, job.Repo, number, shipped.At); err != nil {
-			fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: reviews: %v\n", job.ID, number, err)
+			fmt.Fprintf(e.Log, "tsune: job %s: pull request #%d: reviews: %v\n", job.ID, number, err)
 		} else {
 			shipped.Reviews = &reviews
 		}
@@ -472,7 +472,7 @@ func (e *Engine) checkOutput(ctx context.Context, host forge.Forge, repo forge.R
 	defer cancel()
 	output, err := host.CheckOutput(ctx, repo, number, forge.Check{Name: s.Check, Link: s.Link})
 	if err != nil && !errors.Is(err, forge.ErrNoCheckOutput) {
-		fmt.Fprintf(e.Log, "jidoka: job %s: pull request #%d: read the output of check %q: %v\n", jobID, number, s.Check, err)
+		fmt.Fprintf(e.Log, "tsune: job %s: pull request #%d: read the output of check %q: %v\n", jobID, number, s.Check, err)
 	}
 	return ship.QuoteCheckOutput(output)
 }
@@ -487,7 +487,7 @@ func (e *Engine) closeEvalPR(ctx context.Context, job record.Job, pr forge.PR) e
 		if link := e.JobURL(job.ID); link != "" {
 			where = "[the job page](" + link + ")"
 		}
-		note := fmt.Sprintf("Eval job `%s` replayed `%s` for eval `%s`. Jidoka closes eval pull requests; the change is on %s.", job.ID, job.ReplayOf, job.FactorySnapshot, where)
+		note := fmt.Sprintf("Eval job `%s` replayed `%s` for eval `%s`. Tsune closes eval pull requests; the change is on %s.", job.ID, job.ReplayOf, job.FactorySnapshot, where)
 		if err := host.Comment(ctx, repo, pr.Number, note); err != nil {
 			return err
 		}
@@ -496,7 +496,7 @@ func (e *Engine) closeEvalPR(ctx context.Context, job record.Job, pr forge.PR) e
 }
 
 // The forge can merge a pull request and lose its answer. A merge at the head
-// that a person sent from Jidoka is then still theirs.
+// that a person sent from Tsune is then still theirs.
 func (e *Engine) creditSentMerge(ctx context.Context, job record.Job, number int) error {
 	host, repo, err := e.forges().Resolve(job.Repo)
 	if err != nil {
@@ -571,7 +571,7 @@ func (e *Engine) humanReviews(ctx context.Context, repository string, number int
 	return reviews, nil
 }
 
-// In peopleCommits, a commit by anyone but a bot or Jidoka may be a person's.
+// In peopleCommits, a commit by anyone but a bot or Tsune may be a person's.
 // So when no other commit counts, such a commit is an error and not a guess.
 func (e *Engine) peopleCommits(ctx context.Context, repository string, number int, since time.Time) (int, error) {
 	host, repo, err := e.forges().Resolve(repository)
@@ -582,12 +582,12 @@ func (e *Engine) peopleCommits(ctx context.Context, repository string, number in
 	if err != nil {
 		return 0, err
 	}
-	may, jidoka := e.mayStartMemo(ctx), e.currentConfig().handle
+	may, tsune := e.mayStartMemo(ctx), e.currentConfig().handle
 	count := 0
 	var unknown []string
 	for _, commit := range commits {
 		switch {
-		case !commit.At.After(since) || commit.Bot || commit.Login == jidoka:
+		case !commit.At.After(since) || commit.Bot || commit.Login == tsune:
 		case may(commit.Login):
 			count++
 		default:
@@ -691,7 +691,7 @@ func stewardPrompt(fallbackURL string, number, attempt, maxRetries int, baseBran
 
 func causeSteps(check, baseRef string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Before you change any code, find out why check %q failed, and write `$JIDOKA_DIR/%s` with one JSON object: "+
+	fmt.Fprintf(&b, "Before you change any code, find out why check %q failed, and write `$TSUNE_DIR/%s` with one JSON object: "+
 		"`{\"cause\": \"…\", \"evidence\": \"…\", \"paths\": [\"…\"]}`. `evidence` is one sentence that shows the cause, "+
 		"and `paths` lists the files the failure is in, relative to the repository's root, when you can tell. The cause is one of:\n", check, contract.CheckCauseFile)
 	b.WriteString("- `regression`: this pull request's change caused the failure. Go on with the steps below.\n")
@@ -699,7 +699,7 @@ func causeSteps(check, baseRef string) string {
 	b.WriteString("- `flaky`: the check fails now and then whatever the change, such as a timeout or a race in a test this change does not touch. " +
 		"A failure in a test file this pull request adds or edits is never flaky.\n")
 	b.WriteString("- `unknown`: you cannot tell which of these it is.\n")
-	b.WriteString("For any cause but `regression`, write the file and stop: change and commit nothing. Jidoka runs a flaky check again itself, at the same commit, " +
+	b.WriteString("For any cause but `regression`, write the file and stop: change and commit nothing. Tsune runs a flaky check again itself, at the same commit, " +
 		"and leaves the pull request for a person otherwise. A check run again must still pass before the pull request merges.\n\n")
 	return b.String()
 }
@@ -715,7 +715,7 @@ func (e *Engine) mayStartMemo(ctx context.Context) func(string) bool {
 		if !ok {
 			var err error
 			if may, err = e.MayStartJobs(ctx, login); err != nil {
-				fmt.Fprintf(e.Log, "jidoka: may %s start jobs: %v\n", login, err)
+				fmt.Fprintf(e.Log, "tsune: may %s start jobs: %v\n", login, err)
 			}
 			known[login] = may
 		}

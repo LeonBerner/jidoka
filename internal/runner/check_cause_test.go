@@ -4,14 +4,14 @@ import (
 	"reflect"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func writeCause(body string) runnerv1.Step {
-	return runnerv1.Step{Name: "implement", Run: `test "$JIDOKA_FAILED_CHECK" = "ci / test" || exit 3; cat > "$JIDOKA_DIR/check-cause.json" <<'EOF'` + "\n" + body + "\nEOF"}
+	return runnerv1.Step{Name: "implement", Run: `test "$TSUNE_FAILED_CHECK" = "ci / test" || exit 3; cat > "$TSUNE_DIR/check-cause.json" <<'EOF'` + "\n" + body + "\nEOF"}
 }
 
-var publish = runnerv1.Step{Name: "publish", Run: `touch "$JIDOKA_DIR/published"`}
+var publish = runnerv1.Step{Name: "publish", Run: `touch "$TSUNE_DIR/published"`}
 
 func fixRun(steps ...runnerv1.Step) runnerv1.RunRequest {
 	request := stepsRequest(steps...)
@@ -48,7 +48,7 @@ func TestARegressionOrAFileThatIsNotValidGoesOnToFixTheCheck(t *testing.T) {
 }
 
 func TestOnlyAFixRunEndsOnACause(t *testing.T) {
-	request := stepsRequest(runnerv1.Step{Name: "implement", Run: `echo '{"cause":"flaky","evidence":"x"}' > "$JIDOKA_DIR/check-cause.json"`}, publish)
+	request := stepsRequest(runnerv1.Step{Name: "implement", Run: `echo '{"cause":"flaky","evidence":"x"}' > "$TSUNE_DIR/check-cause.json"`}, publish)
 	got, _ := run(t, request)
 	if got.State != StateSucceeded || got.CheckCause != nil || got.Stages[1].State != StateSucceeded {
 		t.Fatalf("state %s, cause %+v, stages %+v", got.State, got.CheckCause, got.Stages)

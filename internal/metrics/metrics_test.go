@@ -5,36 +5,36 @@ import (
 	"testing"
 )
 
-func TestAMetricTakesOnlyTheLabelsJidokaAllows(t *testing.T) {
+func TestAMetricTakesOnlyTheLabelsTsuneAllows(t *testing.T) {
 	for _, label := range []string{"job_id", "run_id", "branch", "user", "error", "repo"} {
-		if err := Check("jidoka_runs_queued", false, []string{label}); err == nil || !strings.Contains(err.Error(), label) {
+		if err := Check("tsune_runs_queued", false, []string{label}); err == nil || !strings.Contains(err.Error(), label) {
 			t.Errorf("label %q: err = %v, want it refused", label, err)
 		}
 	}
-	if err := Check("jidoka_runners_online", false, []string{"isolation"}); err != nil {
+	if err := Check("tsune_runners_online", false, []string{"isolation"}); err != nil {
 		t.Errorf("isolation: %v", err)
 	}
-	if err := Check("jidoka_runners_online", false, []string{"isolation", "isolation"}); err == nil {
+	if err := Check("tsune_runners_online", false, []string{"isolation", "isolation"}); err == nil {
 		t.Error("a label twice was allowed")
 	}
 }
 
-func TestAMetricsNameSaysItIsJidokasAndWhetherItCounts(t *testing.T) {
+func TestAMetricsNameSaysItIsTsunesAndWhetherItCounts(t *testing.T) {
 	for _, bad := range []struct {
 		name    string
 		counter bool
 	}{
 		{"runs_queued", false},
-		{"jidoka_Runs", false},
-		{"jidoka_runs_", false},
-		{"jidoka_runs_lost", true},
-		{"jidoka_runs_queued_total", false},
+		{"tsune_Runs", false},
+		{"tsune_runs_", false},
+		{"tsune_runs_lost", true},
+		{"tsune_runs_queued_total", false},
 	} {
 		if err := Check(bad.name, bad.counter, nil); err == nil {
 			t.Errorf("%q (counter %v) was allowed", bad.name, bad.counter)
 		}
 	}
-	if err := Check("jidoka_runs_lost_total", true, nil); err != nil {
+	if err := Check("tsune_runs_lost_total", true, nil); err != nil {
 		t.Error(err)
 	}
 }
@@ -45,14 +45,14 @@ func TestDiscardChecksWhatItIsGiven(t *testing.T) {
 			t.Error("Discard made a gauge labelled by job_id")
 		}
 	}()
-	Discard.Gauge("jidoka_runs_queued", "help", "job_id")
+	Discard.Gauge("tsune_runs_queued", "help", "job_id")
 }
 
 func TestOnlyACounterCarriesTheRepository(t *testing.T) {
-	if err := Check("jidoka_runs_ended_total", true, []string{"repository"}); err != nil {
+	if err := Check("tsune_runs_ended_total", true, []string{"repository"}); err != nil {
 		t.Error(err)
 	}
-	if err := Check("jidoka_run_duration_seconds", false, []string{"repository"}); err == nil {
+	if err := Check("tsune_run_duration_seconds", false, []string{"repository"}); err == nil {
 		t.Error("a histogram carried the repository")
 	}
 }

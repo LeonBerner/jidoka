@@ -11,10 +11,10 @@ import (
 	"strings"
 	"syscall"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/egress"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forgeauth"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/egress"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forgeauth"
 )
 
 // MaxRequestBytes bounds the request.json a connector hands into a sandbox. It holds 4 MiB of
@@ -91,11 +91,11 @@ func WriteResult(path string, key ResultKey, result runnerv1.Completion) error {
 	return nil
 }
 
-const AccessEnv = "JIDOKA_EGRESS"
+const AccessEnv = "TSUNE_EGRESS"
 
-const WarmEnv = "JIDOKA_WARM"
+const WarmEnv = "TSUNE_WARM"
 
-const ReadTokensEnv = "JIDOKA_READ_TOKENS"
+const ReadTokensEnv = "TSUNE_READ_TOKENS"
 
 // ContainerEnvironment is what every container of a run starts with, whatever
 // starts it. It holds no secret.
@@ -118,7 +118,7 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 	var tokens Tokens
 	if request.Repository != "" {
 		// The runner outside resolved the agents' token, its own
-		// JIDOKA_READ_TOKEN included, and passed what stands in for it.
+		// TSUNE_READ_TOKEN included, and passed what stands in for it.
 		if passed := os.Getenv(forgeauth.AgentTokenEnv); passed != "" {
 			request.AgentToken = passed
 		}
@@ -165,7 +165,7 @@ func RunInside(ctx context.Context, request runnerv1.RunRequest, root, home, run
 // as RunInside needs it to be to end what the steps leave running.
 func FirstProcess() error {
 	if os.Getpid() != 1 {
-		return errors.New("jidoka inside must be the first process of its container; do not start the container with an init process")
+		return errors.New("tsune inside must be the first process of its container; do not start the container with an init process")
 	}
 	return nil
 }
@@ -182,7 +182,7 @@ func endStrays() error {
 	return nil
 }
 
-// The container's own JIDOKA_READ_TOKEN is no agents' token: the runner outside
+// The container's own TSUNE_READ_TOKEN is no agents' token: the runner outside
 // passes that as forgeauth.AgentTokenEnv.
 func insideToken(name string) string {
 	if name == forge.GitHubTokenEnv {

@@ -59,7 +59,7 @@ type Record struct {
 	Seq     int64
 	Type    Type
 	Version int
-	// Actor is the person who caused the event, or "jidoka".
+	// Actor is the person who caused the event, or "tsune".
 	Actor string
 	At    time.Time
 	Body  json.RawMessage
@@ -261,17 +261,17 @@ type PullRequest struct {
 	State  string `json:"state"`
 }
 
-// Merged is a person merging the job's pull request from Jidoka, with Jidoka's
+// Merged is a person merging the job's pull request from Tsune, with Tsune's
 // token, at the head the merge gate judged. The actor is the person. The job
-// moves when Jidoka sees the merge, in the pr.seen event that follows.
+// moves when Tsune sees the merge, in the pr.seen event that follows.
 type Merged struct {
 	Move
 	Number int    `json:"number"`
 	Head   string `json:"head"`
 }
 
-// MergeSent is a person's merge from Jidoka just before it goes to the forge.
-// The actor is the person. A pr.merged event follows once Jidoka knows that the
+// MergeSent is a person's merge from Tsune just before it goes to the forge.
+// The actor is the person. A pr.merged event follows once Tsune knows that the
 // merge landed, even when the forge lost its answer.
 type MergeSent struct {
 	Move
@@ -299,7 +299,7 @@ type Requeued struct {
 }
 
 // Commented is comments on the job's pull request that asked for something. The
-// actor is the person who asked, or Jidoka when a review bot did. Their text is
+// actor is the person who asked, or Tsune when a review bot did. Their text is
 // in the job's log.
 type Commented struct {
 	Move

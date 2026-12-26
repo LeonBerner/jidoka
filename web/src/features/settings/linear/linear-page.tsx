@@ -1,6 +1,6 @@
 import { useQuery } from "@connectrpc/connect-query";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { SetupService } from "@/gen/jidoka/v1/setup_pb";
+import { SetupService } from "@/gen/tsune/v1/setup_pb";
 import { errorText, useRetry, useRevalidating } from "@/api/query";
 import { sentence } from "@/shared/sentence";
 import { OnOff } from "../facts";

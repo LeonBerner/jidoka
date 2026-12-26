@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// Marker ends every comment Jidoka posts, so its own comments never read as a
+// Marker ends every comment Tsune posts, so its own comments never read as a
 // person's, whichever account posted them.
-const Marker = "<!-- jidoka -->"
+const Marker = "<!-- tsune -->"
 
 func Mark(body string) string {
 	if Marked(body) {

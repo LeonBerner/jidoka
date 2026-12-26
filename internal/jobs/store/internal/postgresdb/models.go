@@ -5,7 +5,7 @@
 package postgresdb
 
 import (
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
 )
 
 type Job = sqlitedb.Job

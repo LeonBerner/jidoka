@@ -1,5 +1,5 @@
 // Package fakeforgejo is a Forgejo server for tests: the part of Forgejo's REST
-// API Jidoka uses, answering as Forgejo does, over state held in memory.
+// API Tsune uses, answering as Forgejo does, over state held in memory.
 package fakeforgejo
 
 import (
@@ -102,7 +102,7 @@ type Pull struct {
 	LoseMergeAnswer bool
 	Updates         int
 	Diff            string
-	// Comments are what Jidoka posted on the pull request, and Discussion
+	// Comments are what Tsune posted on the pull request, and Discussion
 	// what people wrote on it.
 	Comments   []string
 	Discussion []Comment

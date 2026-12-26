@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/database/internal/sqlitedb"
 )
 
 type Leases struct {

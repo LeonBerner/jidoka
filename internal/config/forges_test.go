@@ -19,17 +19,17 @@ func TestForgesReadEveryKeyAndApplyDefaults(t *testing.T) {
 	t.Setenv("FORGEJO_TOKEN", " secret-token \n")
 	t.Setenv("CODEBERG_TOKEN", "other")
 	loaded, err := loadForges(t, `github:
-  handle: jidoka-bot
+  handle: tsune-bot
   repositories: [octo/app]
 forges:
   - host: Git.Example.com
     kind: forgejo
-    handle: jidoka
+    handle: tsune
     repositories: [team/app, team/site]
     token_env: FORGEJO_TOKEN
   - host: codeberg.org
     kind: forgejo
-    handle: jidoka-codeberg
+    handle: tsune-codeberg
     api_url: https://codeberg.org/api/v1/
     token_env: CODEBERG_TOKEN
 `)
@@ -40,7 +40,7 @@ forges:
 		t.Fatalf("forges = %+v", loaded.Forges)
 	}
 	first := loaded.Forges[0]
-	if first.Host != "git.example.com" || first.Kind != ForgeKindForgejo || first.Handle != "jidoka" {
+	if first.Host != "git.example.com" || first.Kind != ForgeKindForgejo || first.Handle != "tsune" {
 		t.Fatalf("first forge = %+v", first)
 	}
 	if first.APIURL != "https://git.example.com/api/v1" {
@@ -66,7 +66,7 @@ func TestForgesAcceptHostQualifiedRepositoriesOnTheirOwnHost(t *testing.T) {
 	loaded, err := loadForges(t, `forges:
   - host: git.example.com
     kind: forgejo
-    handle: jidoka
+    handle: tsune
     repositories: [git.example.com/team/app, https://git.example.com/team/site.git]
     token_env: FORGEJO_TOKEN
 `)
@@ -94,7 +94,7 @@ func TestForgesRejectInvalidEntries(t *testing.T) {
 	entry := func(lines ...string) string {
 		return "forges:\n  - " + strings.Join(lines, "\n    ") + "\n"
 	}
-	valid := []string{"host: git.example.com", "kind: forgejo", "handle: jidoka", "repositories: [team/app]", "token_env: FORGEJO_TOKEN"}
+	valid := []string{"host: git.example.com", "kind: forgejo", "handle: tsune", "repositories: [team/app]", "token_env: FORGEJO_TOKEN"}
 	without := func(key string) []string {
 		var kept []string
 		for _, line := range valid {
@@ -115,14 +115,14 @@ func TestForgesRejectInvalidEntries(t *testing.T) {
 		{"unknown kind", entry(with("kind", "gitlab")...), `forges[0].kind must be "forgejo", not "gitlab"`},
 		{"no handle", entry(without("handle")...), "forges[0].handle is required: the bot account's login"},
 		{"a wildcard for review bots", entry(with("review_bots", `["*"]`)...), `forges[0].review_bots: "*" is not a login`},
-		{"its own bot as a review bot", entry(with("review_bots", "[Jidoka]")...), "forges[0].review_bots: Jidoka is Jidoka's own account"},
+		{"its own bot as a review bot", entry(with("review_bots", "[Tsune]")...), "forges[0].review_bots: Tsune is Tsune's own account"},
 		{"bad repository", entry(with("repositories", "[app]")...), `forges[0].repositories: "app" is not a repository like owner/name`},
 		{"repository on another host", entry(with("repositories", "[other.example.com/team/app]")...), `forges[0].repositories: "other.example.com/team/app" is not on git.example.com`},
 		{"duplicate repository", entry(with("repositories", "[team/app, Team/App]")...), "forges[0].repositories lists git.example.com/Team/App twice"},
 		{"bad api url", entry(with("api_url", "ftp://git.example.com/api")...), "forges[0].api_url must be an http or https URL"},
 		{"no token env", entry(without("token_env")...), "forges[0].token_env is required: the environment variable that holds the bot's access token"},
 		{"empty token", entry(with("token_env", "EMPTY_TOKEN")...), "forges[0]: set EMPTY_TOKEN to the bot's access token for git.example.com"},
-		{"unset token", entry(with("token_env", "UNSET_JIDOKA_TOKEN")...), "forges[0]: set UNSET_JIDOKA_TOKEN to the bot's access token for git.example.com"},
+		{"unset token", entry(with("token_env", "UNSET_TSUNE_TOKEN")...), "forges[0]: set UNSET_TSUNE_TOKEN to the bot's access token for git.example.com"},
 		{"duplicate host", entry(valid...) + "  - " + strings.Join(with("host", "Git.Example.com"), "\n    ") + "\n", "forges[1].host git.example.com is already forges[0]"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -135,7 +135,7 @@ func TestForgesRejectInvalidEntries(t *testing.T) {
 }
 
 func TestForgesNeverReadATokenFromTheFile(t *testing.T) {
-	_, err := loadForges(t, "forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: jidoka\n    token: secret\n")
+	_, err := loadForges(t, "forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: tsune\n    token: secret\n")
 	if err == nil || !strings.Contains(err.Error(), "unknown key token") {
 		t.Fatalf("err = %v, want the token key refused", err)
 	}
@@ -146,13 +146,13 @@ func TestForgeIssuesReadEveryKeyAndApplyDefaults(t *testing.T) {
 	loaded, err := loadForges(t, `forges:
   - host: git.example.com
     kind: forgejo
-    handle: jidoka
+    handle: tsune
     repositories: [team/app, team/site]
     token_env: FORGEJO_TOKEN
     issues: {}
   - host: codeberg.org
     kind: forgejo
-    handle: jidoka
+    handle: tsune
     repositories: [team/app, team/site]
     token_env: FORGEJO_TOKEN
     issues:
@@ -164,14 +164,14 @@ func TestForgeIssuesReadEveryKeyAndApplyDefaults(t *testing.T) {
       max_jobs_per_hour: 3
   - host: git.other.test
     kind: forgejo
-    handle: jidoka
+    handle: tsune
     token_env: FORGEJO_TOKEN
 `)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defaults := loaded.Forges[0].Issues
-	if defaults == nil || defaults.Label != "jidoka" || defaults.InProgressLabel != "" ||
+	if defaults == nil || defaults.Label != "tsune" || defaults.InProgressLabel != "" ||
 		!slices.Equal(defaults.Repositories, []string{"git.example.com/team/app", "git.example.com/team/site"}) ||
 		defaults.Pipeline != "" || defaults.PollInterval() != time.Minute || defaults.MaxJobsPerHour != 10 {
 		t.Fatalf("defaults = %+v", defaults)
@@ -189,18 +189,18 @@ func TestForgeIssuesReadEveryKeyAndApplyDefaults(t *testing.T) {
 func TestForgeIssuesRejectInvalidSettings(t *testing.T) {
 	t.Setenv("FORGEJO_TOKEN", "token")
 	forge := func(repositories string, issues ...string) string {
-		return "forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: jidoka\n    token_env: FORGEJO_TOKEN\n    repositories: " + repositories +
+		return "forges:\n  - host: git.example.com\n    kind: forgejo\n    handle: tsune\n    token_env: FORGEJO_TOKEN\n    repositories: " + repositories +
 			"\n    issues:\n      " + strings.Join(issues, "\n      ") + "\n"
 	}
 	for _, test := range []struct {
 		name, body, want string
 	}{
 		{"a list of people", forge("[team/app]", "allowed_users: [42]"), "unknown key allowed_users"},
-		{"same labels", forge("[team/app]", "in_progress_label: Jidoka"), "forges[0].issues.in_progress_label must differ from label"},
+		{"same labels", forge("[team/app]", "in_progress_label: Tsune"), "forges[0].issues.in_progress_label must differ from label"},
 		{"fast poll", forge("[team/app]", "poll_seconds: 5"), "forges[0].issues.poll_seconds must be at least 10"},
 		{"negative cap", forge("[team/app]", "max_jobs_per_hour: -1"), "forges[0].issues.max_jobs_per_hour must be positive"},
 		{"unlisted repository", forge("[team/app]", "repositories: [team/other]"), "forges[0].issues.repositories: team/other must also be listed in the forge's repositories"},
-		{"no repositories", forge("[]", "label: jidoka"), "forges[0].issues: list the forge's repositories, whose issues Jidoka watches"},
+		{"no repositories", forge("[]", "label: tsune"), "forges[0].issues: list the forge's repositories, whose issues Tsune watches"},
 		{"unknown key", forge("[team/app]", "colour: red"), "unknown key colour"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

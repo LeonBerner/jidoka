@@ -36,10 +36,10 @@ test("Merge is on a pull request the merge gate held, for whoever may run jobs",
   expect(mergeShown(held(), UserRole.VIEWER), "a viewer reads only").toBe(false);
   expect(mergeShown(held({ mergeGate: undefined }), UserRole.ADMIN), "no merge gate judged it, so it merges on the forge").toBe(false);
   expect(mergeShown(held({ source: "eval" }), UserRole.ADMIN), "an eval job's pull request is never merged").toBe(false);
-  expect(mergeShown(held({ pullRequest: { number: 42, waitsForChecks: true } }), UserRole.ADMIN), "Jidoka merges one that waits for its checks").toBe(false);
+  expect(mergeShown(held({ pullRequest: { number: 42, waitsForChecks: true } }), UserRole.ADMIN), "Tsune merges one that waits for its checks").toBe(false);
 });
 
-test("Merge shows why the pull request waits and the merge gate's verdict, then merges it from Jidoka", async () => {
+test("Merge shows why the pull request waits and the merge gate's verdict, then merges it from Tsune", async () => {
   const api = serve().on(JobService.method.mergePullRequest, () => ({ job: held().job }));
   await render(React.createElement(JobPage, { jobID: "j_1", role: UserRole.MEMBER }));
   await eventually(() => query("[data-merge-held]"));

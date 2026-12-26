@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/LeonBerner/jidoka/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/tracker"
 	"io"
 	"net/http"
 	"slices"
@@ -45,8 +45,8 @@ func (l *Linear) Name() string { return "linear" }
 func (l *Linear) Scope() string { return "" }
 
 func (l *Linear) Unrouted(reason string) string {
-	return "Jidoka cannot start a job for this issue: its " + reason + " to a repository.\n\n" +
-		"Map the project in `linear.projects` or the team in `linear.teams` in Jidoka's config, then hand the issue to Jidoka again."
+	return "Tsune cannot start a job for this issue: its " + reason + " to a repository.\n\n" +
+		"Map the project in `linear.projects` or the team in `linear.teams` in Tsune's config, then hand the issue to Tsune again."
 }
 
 type linearIssue struct {
@@ -175,7 +175,7 @@ func (l *Linear) Assignments(ctx context.Context, since time.Time) ([]tracker.As
 	// The issues left out are newer than every issue read only when each page was
 	// newer than the page before it.
 	if !inOrder {
-		return nil, errors.New("linear: the list of issues is longer than Jidoka reads, and Linear did not list it from the oldest issue")
+		return nil, errors.New("linear: the list of issues is longer than Tsune reads, and Linear did not list it from the oldest issue")
 	}
 	assignments, _, err := tracker.Oldest(assignments, func(assignment tracker.Assignment) time.Time { return assignment.UpdatedAt })
 	if err != nil {
@@ -259,7 +259,7 @@ func (l *Linear) Comment(ctx context.Context, issue, body, key string) error {
 // commentID is the ID Linear is given for a comment's key: the same UUID every
 // time, in the v4 format Linear's CommentCreateInput.id documents.
 func commentID(key string) string {
-	sum := sha256.Sum256([]byte("jidoka-linear-comment:" + key))
+	sum := sha256.Sum256([]byte("tsune-linear-comment:" + key))
 	id := sum[:16]
 	id[6] = id[6]&0x0f | 0x40
 	id[8] = id[8]&0x3f | 0x80
@@ -297,7 +297,7 @@ func (l *Linear) Start(ctx context.Context, issue, key string) error {
 	return l.Comment(ctx, issue, acknowledgement, key)
 }
 
-const acknowledgement = "Jidoka is working on this. It will comment here with the pull request, or with what it found if no change is needed."
+const acknowledgement = "Tsune is working on this. It will comment here with the pull request, or with what it found if no change is needed."
 
 func (l *Linear) Review(ctx context.Context, issue, comment, key string) error {
 	_, states, err := l.teamStates(ctx, issue)
@@ -327,7 +327,7 @@ func (l *Linear) Fail(ctx context.Context, issue, reason, key string) error {
 	if err := l.move(ctx, issue, state); err != nil {
 		return err
 	}
-	return l.Comment(ctx, issue, "Jidoka's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.", key)
+	return l.Comment(ctx, issue, "Tsune's job failed: "+reason+"\n\nReply here to tell it what to change, and it will run again.", key)
 }
 
 func (l *Linear) Return(ctx context.Context, issue, comment, key string) error {

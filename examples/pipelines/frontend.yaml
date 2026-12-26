@@ -3,7 +3,7 @@
 # so the agent can take screenshots of the screens it changes. See
 # docs/runners.md#runners-with-a-browser for how to run such a runner.
 #
-# Copy to factory/pipelines/frontend.yaml and run `jidoka reload`.
+# Copy to factory/pipelines/frontend.yaml and run `tsune reload`.
 description: Run the default workflow on a runner with a browser, so the agent can take screenshots of the screens it changes.
 extends: default
 runs_on: [browser]

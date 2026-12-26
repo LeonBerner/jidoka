@@ -36,7 +36,7 @@ test("a gate approved from the inbox sends the decision with its reason and leav
   await click(buttonNamed("Approve", gate));
 
   await eventually(() => expect(document.querySelector(gateRow())).toBe(null));
-  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/ApproveGate", body: { jobId: "j_gate", reason: "Checked the plan with the DBA" } }]);
+  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/tsune.v1.JobService/ApproveGate", body: { jobId: "j_gate", reason: "Checked the plan with the DBA" } }]);
   await eventually(() => expect(homeLink().getAttribute("aria-label")).toBe("Home, 1 waiting on you"));
 });
 
@@ -46,7 +46,7 @@ test("a gate denied from the inbox sends a denial", async () => {
   await eventually(() => query(gateRow()));
   await click(buttonNamed("Deny", query(gateRow())));
   await eventually(() => expect(document.querySelector(gateRow())).toBe(null));
-  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/jidoka.v1.JobService/DenyGate", body: { jobId: "j_gate" } }]);
+  expect(decisions(api)).toStrictEqual([{ method: "POST", url: "/api/tsune.v1.JobService/DenyGate", body: { jobId: "j_gate" } }]);
 });
 
 test("a decision the API refuses stays in the inbox with the reason it failed", async () => {
@@ -80,7 +80,7 @@ test("a new install's Home lists each setup problem with the page that fixes it,
   expect(window.location.hash, "Home stays the start page").toBe("#/");
   const rows = queryAll("[data-inbox-setup]");
   expect(rows.map(row => row.dataset.inboxSetup)).toStrictEqual(["GitHub", "Runner", "Projects"]);
-  expect(rows[1].textContent).toMatch(/Needs setting up.*No runner has connected yet\. Start one with jidoka runner start/);
+  expect(rows[1].textContent).toMatch(/Needs setting up.*No runner has connected yet\. Start one with tsune runner start/);
   expect(rows.map(row => [...row.querySelectorAll("a")].map(link => [link.textContent?.replace(" (opens in a new tab)", ""), link.getAttribute("href")]))).toStrictEqual([
     [["Open GitHub settings", "#/settings/integrations/github"], ["Read how", "https://github.com/LeonBerner/tsune/blob/main/docs/github-app.md"]],
     [["Open Runners", "#/runners"]],

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/github/internal/ghclient"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/github/internal/ghclient"
 )
 
 var repo = forge.RepoRef{Host: forge.GitHubHost, Owner: "owner", Name: "repo"}
@@ -122,20 +122,20 @@ func TestRefusalKeepsTransientErrorsAndReadsAsGitHubsAnswer(t *testing.T) {
 func TestFindPRReadsMergedAndClosedPullRequests(t *testing.T) {
 	github := fakegh.Install(t, "bot")
 	f := New(nil)
-	if found, err := f.FindPR(t.Context(), repo, "jidoka/j_1", ""); err != nil || found != nil {
+	if found, err := f.FindPR(t.Context(), repo, "tsune/j_1", ""); err != nil || found != nil {
 		t.Fatalf("no PR: %+v, %v", found, err)
 	}
-	github.SetBranchPRs("jidoka/j_1", []map[string]any{
+	github.SetBranchPRs("tsune/j_1", []map[string]any{
 		{"number": 4, "state": "MERGED", "isCrossRepository": false, "mergedAt": "2026-11-20T10:30:00Z", "createdAt": "2026-11-20T09:00:00Z", "updatedAt": "2026-11-20T10:31:00Z", "mergeCommit": map[string]any{"oid": "deadbeef"}},
 	})
-	found, err := f.FindPR(t.Context(), repo, "jidoka/j_1", "")
+	found, err := f.FindPR(t.Context(), repo, "tsune/j_1", "")
 	if err != nil || found == nil || !found.Merged || found.Closed || found.MergeSHA != "deadbeef" || found.ChangedAt.IsZero() || found.OpenedAt.IsZero() || !found.UpdatedAt.Equal(time.Date(2026, 11, 20, 10, 31, 0, 0, time.UTC)) {
 		t.Fatalf("merged: %+v, %v", found, err)
 	}
-	github.SetBranchPRs("jidoka/j_1", []map[string]any{
+	github.SetBranchPRs("tsune/j_1", []map[string]any{
 		{"number": 5, "state": "CLOSED", "isCrossRepository": false, "closedAt": "2026-11-20T10:30:00Z"},
 	})
-	found, err = f.FindPR(t.Context(), repo, "jidoka/j_1", "")
+	found, err = f.FindPR(t.Context(), repo, "tsune/j_1", "")
 	if err != nil || found == nil || !found.Closed || found.Merged || found.ChangedAt.IsZero() {
 		t.Fatalf("closed: %+v, %v", found, err)
 	}
@@ -143,7 +143,7 @@ func TestFindPRReadsMergedAndClosedPullRequests(t *testing.T) {
 
 func TestPullRequestAndChecksAreNeutral(t *testing.T) {
 	github := fakegh.Install(t, "bot")
-	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
+	github.SetBranchPR("tsune/j_1", 7, "OPEN", false)
 	github.SetChecks([]map[string]string{{"name": "lint", "bucket": "fail", "link": "https://ci.example.test/2"}})
 	f := New(nil)
 	pr, err := f.PullRequest(t.Context(), repo, 7)
@@ -303,8 +303,8 @@ func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {
 		}, []string{forge.NotRunRule("e2e"), forge.NotRunRule("build")}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			github := fakegh.Install(t, "jidoka-bot")
-			github.SetBranchPR("jidoka/one", 7, "OPEN", false)
+			github := fakegh.Install(t, "tsune-bot")
+			github.SetBranchPR("tsune/one", 7, "OPEN", false)
 			test.set(github)
 			if got, err := New(nil).UnmetRules(t.Context(), repo, 7, forge.Account{ID: "5", Login: "ana"}); err != nil || !slices.Equal(got, test.want) {
 				t.Fatalf("unmet = %q, %v; want %q", got, err, test.want)
@@ -312,8 +312,8 @@ func TestUnmetRulesAreARequiredReviewAndRequiredChecks(t *testing.T) {
 		})
 	}
 	for _, call := range []string{"pr view", "pr checks", "repo/branches/main", "rules/branches"} {
-		github := fakegh.Install(t, "jidoka-bot")
-		github.SetBranchPR("jidoka/one", 7, "OPEN", false)
+		github := fakegh.Install(t, "tsune-bot")
+		github.SetBranchPR("tsune/one", 7, "OPEN", false)
 		github.FailOn(call, "gh: Server Error (HTTP 502)")
 		if unmet, err := New(nil).UnmetRules(t.Context(), repo, 7, forge.Account{}); !forge.IsTransient(err) {
 			t.Errorf("with %s failing, unmet = %q, err = %v; want a transient error", call, unmet, err)

@@ -8,7 +8,7 @@ package postgresdb
 import (
 	"context"
 
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
 )
 
 const countFinishedJobs = `-- name: CountFinishedJobs :one
@@ -1497,7 +1497,7 @@ func (q *Queries) LockJobsForPrune(ctx context.Context, arg LockJobsForPrunePara
 }
 
 const lockPlaces = `-- name: LockPlaces :exec
-SELECT pg_advisory_xact_lock(hashtextextended('jidoka.places:' || LOWER($1), 0))
+SELECT pg_advisory_xact_lock(hashtextextended('tsune.places:' || LOWER($1), 0))
 `
 
 // Takes the lock on a project's places, named in any case, until the transaction ends. It waits

@@ -17,27 +17,27 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/database/dsn"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fleet"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgejo"
-	githubforge "github.com/LeonBerner/jidoka/internal/forge/github"
-	"github.com/LeonBerner/jidoka/internal/forge/labeltracker"
-	"github.com/LeonBerner/jidoka/internal/githubapp"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/insights"
-	"github.com/LeonBerner/jidoka/internal/jobs/access"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/metrics/prometheus"
-	"github.com/LeonBerner/jidoka/internal/orchestrator"
-	"github.com/LeonBerner/jidoka/internal/sources"
-	"github.com/LeonBerner/jidoka/web"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/database/dsn"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fleet"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgejo"
+	githubforge "github.com/LeonBerner/tsune/internal/forge/github"
+	"github.com/LeonBerner/tsune/internal/forge/labeltracker"
+	"github.com/LeonBerner/tsune/internal/githubapp"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/insights"
+	"github.com/LeonBerner/tsune/internal/jobs/access"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/metrics/prometheus"
+	"github.com/LeonBerner/tsune/internal/orchestrator"
+	"github.com/LeonBerner/tsune/internal/sources"
+	"github.com/LeonBerner/tsune/web"
 )
 
 const (
@@ -183,19 +183,19 @@ func mayStartJobs(people *identity.Store) func(context.Context, string) (bool, e
 	}
 }
 
-func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, version string, log io.Writer, options ...Option) (*Server, error) {
+func New(tsuneConfig config.Config, stores Stores, loaded *factory.Factory, version string, log io.Writer, options ...Option) (*Server, error) {
 	outside := newOutside(options)
 	store := stores.Jobs
-	if jidokaConfig.GitHub.Handle == "" {
+	if tsuneConfig.GitHub.Handle == "" {
 		return nil, errors.New("github.handle is required")
 	}
-	if err := validateAuthStartup(jidokaConfig); err != nil {
+	if err := validateAuthStartup(tsuneConfig); err != nil {
 		return nil, err
 	}
-	if err := loaded.Validate(jidokaConfig.Server.EffectiveDefaultPipeline(), jidokaConfig.Repositories()); err != nil {
+	if err := loaded.Validate(tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories()); err != nil {
 		return nil, err
 	}
-	registry, meter := newMeter(jidokaConfig.Telemetry)
+	registry, meter := newMeter(tsuneConfig.Telemetry)
 	measured := newCalls(meter)
 	now := &current{}
 	from := &origins{current: now, log: log}
@@ -204,12 +204,12 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 	checker.Now = outside.now
 	intake := &sources.Intake{Live: now, Store: store, FactoryStore: stores.Factory, Access: engine.JobAccess{Jobs: store, Access: checker}}
 	states := stateMaker{outside: outside, calls: measured, access: checker, intake: intake, store: store, saved: stores.Factory, log: log}
-	first, err := states.make(context.Background(), jidokaConfig, loaded)
+	first, err := states.make(context.Background(), tsuneConfig, loaded)
 	if err != nil {
 		return nil, err
 	}
 	now.set(first)
-	spans, err := startTraces(jidokaConfig.Telemetry, store, version)
+	spans, err := startTraces(tsuneConfig.Telemetry, store, version)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		Fleet:         stores.Fleet,
 		Live:          now,
 		Saved:         stores.Factory,
-		NotifyWebhook: jidokaConfig.Notify.Webhook,
+		NotifyWebhook: tsuneConfig.Notify.Webhook,
 		Traces:        spans,
 		Trigger: func(ctx context.Context, trigger record.Trigger) (record.Job, bool, error) {
 			tk, created, err := intake.Trigger(ctx, trigger)
@@ -235,7 +235,7 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		},
 		MayStartJobs: mayStartJobs(stores.Identity),
 		Writer:       commentWriters{current: now, people: stores.Identity, access: checker}.writer,
-		PublicURL:    jidokaConfig.Server.PublicURL,
+		PublicURL:    tsuneConfig.Server.PublicURL,
 		PRInterval:   outside.intervals.PullRequests,
 		Metrics:      meter,
 		Log:          log,
@@ -301,21 +301,21 @@ func New(jidokaConfig config.Config, stores Stores, loaded *factory.Factory, ver
 		store.OnOutput(func(job, run string) { server.announce(change{job: job, run: run, output: true}) })
 	}
 	if log != nil {
-		if dsn.IsPostgres(jidokaConfig.Server.Database) {
-			fmt.Fprintf(log, "jidoka: storage backend: postgres (%s)\n", dsn.Redact(jidokaConfig.Server.Database))
-		} else if jidokaConfig.Server.Database != "" {
-			fmt.Fprintf(log, "jidoka: storage backend: sqlite (%s)\n", jidokaConfig.Server.Database)
+		if dsn.IsPostgres(tsuneConfig.Server.Database) {
+			fmt.Fprintf(log, "tsune: storage backend: postgres (%s)\n", dsn.Redact(tsuneConfig.Server.Database))
+		} else if tsuneConfig.Server.Database != "" {
+			fmt.Fprintf(log, "tsune: storage backend: sqlite (%s)\n", tsuneConfig.Server.Database)
 		}
 	}
 	if warning := factory.WarningLine(loaded.Updates); warning != "" {
-		fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
+		fmt.Fprintf(log, "tsune: warning: %s\n", warning)
 	}
-	if warning := proxySignInWarning(jidokaConfig); warning != "" {
-		fmt.Fprintf(log, "jidoka: warning: %s\n", warning)
+	if warning := proxySignInWarning(tsuneConfig); warning != "" {
+		fmt.Fprintf(log, "tsune: warning: %s\n", warning)
 	}
-	if stores.Identity != nil && publicAuthActive(jidokaConfig) {
+	if stores.Identity != nil && publicAuthActive(tsuneConfig) {
 		if hasLegacy, err := stores.Identity.HasActiveRoleAllToken(context.Background()); err == nil && hasLegacy {
-			fmt.Fprintf(log, "jidoka: warning: active legacy role-less token(s) exist and will be rejected on this public deployment; replace them with typed operator or --runner tokens\n")
+			fmt.Fprintf(log, "tsune: warning: active legacy role-less token(s) exist and will be rejected on this public deployment; replace them with typed operator or --runner tokens\n")
 		}
 	}
 	return server, nil
@@ -345,8 +345,8 @@ func validateAuthStartup(cfg config.Config) error {
 	return cfg.Auth.Proxy.Check()
 }
 
-func linearPoller(jidokaConfig config.Config, loaded *factory.Factory, projects factory.Projects, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
-	linear := jidokaConfig.Linear
+func linearPoller(tsuneConfig config.Config, loaded *factory.Factory, projects factory.Projects, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
+	linear := tsuneConfig.Linear
 	if !linear.Enabled() {
 		return nil, nil
 	}
@@ -355,7 +355,7 @@ func linearPoller(jidokaConfig config.Config, loaded *factory.Factory, projects 
 	}
 	pipeline := linear.EffectivePipeline()
 	if pipeline == "" {
-		pipeline = jidokaConfig.Server.EffectiveDefaultPipeline()
+		pipeline = tsuneConfig.Server.EffectiveDefaultPipeline()
 	}
 	loadedPipeline, ok := loaded.Pipeline(pipeline)
 	if !ok {
@@ -392,8 +392,8 @@ func linearPoller(jidokaConfig config.Config, loaded *factory.Factory, projects 
 	}, nil
 }
 
-func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app *githubapp.App, access *access.Checker, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
-	ghIssues := jidokaConfig.GitHubIssues
+func githubIssuesPoller(tsuneConfig config.Config, loaded *factory.Factory, app *githubapp.App, access *access.Checker, intake *sources.Intake, store *jobstore.Store, log io.Writer) (*sources.Poller, error) {
+	ghIssues := tsuneConfig.GitHubIssues
 	if !ghIssues.Enabled() {
 		return nil, nil
 	}
@@ -409,7 +409,7 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 	}
 	pipeline := ghIssues.EffectivePipeline()
 	if pipeline == "" {
-		pipeline = jidokaConfig.Server.EffectiveDefaultPipeline()
+		pipeline = tsuneConfig.Server.EffectiveDefaultPipeline()
 	}
 	loadedPipeline, ok := loaded.Pipeline(pipeline)
 	if !ok {
@@ -420,26 +420,26 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 	}
 	repos := ghIssues.Repositories
 	if len(repos) == 0 {
-		repos = jidokaConfig.GitHub.Repositories
+		repos = tsuneConfig.GitHub.Repositories
 	}
 	if len(repos) == 0 {
 		return nil, errors.New("github_issues: set at least one repository in github.repositories")
 	}
 	watched := make([]string, 0, len(repos))
 	for _, repo := range repos {
-		idx := slices.IndexFunc(jidokaConfig.GitHub.Repositories, func(listed string) bool {
+		idx := slices.IndexFunc(tsuneConfig.GitHub.Repositories, func(listed string) bool {
 			return strings.EqualFold(listed, repo)
 		})
 		if idx < 0 {
 			return nil, fmt.Errorf("github_issues.repositories: %s must also be listed in github.repositories", repo)
 		}
-		canonical := jidokaConfig.GitHub.Repositories[idx]
+		canonical := tsuneConfig.GitHub.Repositories[idx]
 		if !slices.ContainsFunc(watched, func(seen string) bool { return strings.EqualFold(seen, canonical) }) {
 			watched = append(watched, canonical)
 		}
 	}
 	// The token's account claims issues. GitHub assigns no GitHub App.
-	assignee := jidokaConfig.GitHub.Handle
+	assignee := tsuneConfig.GitHub.Handle
 	if app != nil {
 		assignee = ""
 	}
@@ -468,14 +468,14 @@ func githubIssuesPoller(jidokaConfig config.Config, loaded *factory.Factory, app
 	}, nil
 }
 
-func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, access *access.Checker, intake *sources.Intake, store *jobstore.Store, log io.Writer) ([]*sources.Poller, error) {
+func forgejoIssuesPollers(tsuneConfig config.Config, loaded *factory.Factory, access *access.Checker, intake *sources.Intake, store *jobstore.Store, log io.Writer) ([]*sources.Poller, error) {
 	var pollers []*sources.Poller
-	for index, entry := range jidokaConfig.Forges {
+	for index, entry := range tsuneConfig.Forges {
 		issues := entry.Issues
 		if issues == nil {
 			continue
 		}
-		pipeline := forgeIssuesPipeline(jidokaConfig, *issues)
+		pipeline := forgeIssuesPipeline(tsuneConfig, *issues)
 		loadedPipeline, ok := loaded.Pipeline(pipeline)
 		if !ok {
 			return nil, fmt.Errorf("forges[%d].issues.pipeline %q is not in the factory", index, pipeline)
@@ -508,24 +508,24 @@ func forgejoIssuesPollers(jidokaConfig config.Config, loaded *factory.Factory, a
 	return pollers, nil
 }
 
-func forgeIssuesPipeline(jidokaConfig config.Config, issues config.ForgeIssues) string {
+func forgeIssuesPipeline(tsuneConfig config.Config, issues config.ForgeIssues) string {
 	if issues.Pipeline != "" {
 		return issues.Pipeline
 	}
-	return jidokaConfig.Server.EffectiveDefaultPipeline()
+	return tsuneConfig.Server.EffectiveDefaultPipeline()
 }
 
 // The GitHub App's tokens last an hour. A local runner gets a new token before
 // each step, so a step must not be longer than an hour, but a run can be. A
 // Kubernetes run keeps its first token, and its connector refuses a longer run.
-func loadApp(ctx context.Context, jidokaConfig config.Config, loaded *factory.Factory) (*githubapp.App, [32]byte, error) {
-	settings := jidokaConfig.GitHub.App
+func loadApp(ctx context.Context, tsuneConfig config.Config, loaded *factory.Factory) (*githubapp.App, [32]byte, error) {
+	settings := tsuneConfig.GitHub.App
 	if settings == nil {
 		return nil, [32]byte{}, nil
 	}
-	if len(jidokaConfig.Forges) == 0 {
+	if len(tsuneConfig.Forges) == 0 {
 		for _, name := range slices.Sorted(maps.Keys(loaded.Pipelines)) {
-			if err := stepsFitInAToken(name, loaded.Pipelines[name], jidokaConfig.Server.RunDeadline()); err != nil {
+			if err := stepsFitInAToken(name, loaded.Pipelines[name], tsuneConfig.Server.RunDeadline()); err != nil {
 				return nil, [32]byte{}, err
 			}
 		}
@@ -533,7 +533,7 @@ func loadApp(ctx context.Context, jidokaConfig config.Config, loaded *factory.Fa
 	return githubapp.Load(ctx, settings.ID, githubapp.KeySource{
 		File:      settings.PrivateKeyFile,
 		Command:   settings.PrivateKeyCommand,
-		Directory: filepath.Dir(jidokaConfig.Path()),
+		Directory: filepath.Dir(tsuneConfig.Path()),
 	})
 }
 
@@ -659,7 +659,7 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 			go func() {
 				defer close(checked)
 				for _, warning := range s.projects.homeWarnings(bgCtx) {
-					fmt.Fprintf(s.log, "jidoka: warning: %s\n", warning)
+					fmt.Fprintf(s.log, "tsune: warning: %s\n", warning)
 				}
 			}()
 			defer func() { <-checked }()
@@ -726,12 +726,12 @@ func (s *Server) applyRetentionOnce(ctx context.Context) {
 	})
 	if err != nil {
 		if ctx.Err() == nil && s.log != nil {
-			fmt.Fprintf(s.log, "jidoka: retention failed: %v\n", err)
+			fmt.Fprintf(s.log, "tsune: retention failed: %v\n", err)
 		}
 		return
 	}
 	if expired.Total() > 0 && s.log != nil {
-		fmt.Fprintf(s.log, "jidoka: applied retention (compacted runs=%d events=%d patches=%d progress=%d checkpoints=%d)\n",
+		fmt.Fprintf(s.log, "tsune: applied retention (compacted runs=%d events=%d patches=%d progress=%d checkpoints=%d)\n",
 			expired.CompactedRuns, expired.ActivityEvents, expired.Patches, expired.Progress, expired.Checkpoints)
 	}
 }
@@ -743,12 +743,12 @@ func (s *Server) pruneFactorySnapshots(ctx context.Context) {
 	deleted, err := s.engine.PruneSnapshots(ctx)
 	if err != nil {
 		if ctx.Err() == nil && s.log != nil {
-			fmt.Fprintf(s.log, "jidoka: factory snapshot prune failed: %v\n", err)
+			fmt.Fprintf(s.log, "tsune: factory snapshot prune failed: %v\n", err)
 		}
 		return
 	}
 	if deleted > 0 && s.log != nil {
-		fmt.Fprintf(s.log, "jidoka: pruned %d unused factory snapshots\n", deleted)
+		fmt.Fprintf(s.log, "tsune: pruned %d unused factory snapshots\n", deleted)
 	}
 }
 

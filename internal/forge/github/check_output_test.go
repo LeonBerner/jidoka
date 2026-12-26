@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/forge"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/forge"
 )
 
 var actionsCheck = forge.Check{Name: "test", State: forge.CheckFail, Link: "https://github.com/owner/repo/actions/runs/5/job/99"}
@@ -78,7 +78,7 @@ func TestCheckOutputOfALongLogIsItsEnd(t *testing.T) {
 
 func TestCheckOutputOfAnotherAppsCheckIsItsSummaryAndAnnotations(t *testing.T) {
 	github := fakegh.Install(t, "bot")
-	github.SetBranchPR("jidoka/j_1", 7, "OPEN", false)
+	github.SetBranchPR("tsune/j_1", 7, "OPEN", false)
 	github.SetCheckRun(12, map[string]any{"name": "scan", "details_url": "https://ci.example.test/other"})
 	github.SetCheckRun(13, map[string]any{"name": "scan", "details_url": "https://ci.example.test/2", "output": map[string]any{"title": "1 problem", "summary": "Unsafe call", "text": nil}},
 		map[string]any{"path": "main.go", "start_line": 3, "annotation_level": "warning", "message": "unsafe"})

@@ -1,7 +1,7 @@
 """Measures whether the core router skill earns its place, from one command.
 
 It builds variants of a factory in a temporary directory, starts one eval of each over the same
-past jobs, and compares them with `jidoka eval compare --wait`:
+past jobs, and compares them with `tsune eval compare --wait`:
 
   router      the factory as it is
   implement   agents/implement.md with the prompt from before the router, kept beside this script
@@ -12,15 +12,15 @@ the router without that file, and without every table row or sentence that links
 factory still loads. Each one is compared with the router.
 
 With --holdout-command every variant runs the held-out tests: each pipeline with a merge gate
-run of its own gets a last step, `jidoka holdout -- COMMAND`, which runs the tests that each
+run of its own gets a last step, `tsune holdout -- COMMAND`, which runs the tests that each
 replayed job's merged pull request added on its eval job's work. The command is part of every
-variant alike, and `jidoka eval compare` then judges them by those tests.
+variant alike, and `tsune eval compare` then judges them by those tests.
 
 The variants are built the same way every time, so the same factory makes the same evals and a
 rerun starts only what is missing, then waits again. --dry-run builds the variants and checks
-each loads with `jidoka eval start --dry-run`, which reaches no control plane.
+each loads with `tsune eval start --dry-run`, which reaches no control plane.
 
-jidoka finds the control plane as it always does: $JIDOKA_URL and $JIDOKA_TOKEN, or config.yaml
+tsune finds the control plane as it always does: $TSUNE_URL and $TSUNE_TOKEN, or config.yaml
 in the current directory.
 """
 
@@ -128,7 +128,7 @@ def prune(factory, principle):
 
 def with_holdout(factory, command):
     """Ends the steps: list of each pipeline with a merge gate run of its own with a step that runs
-    `jidoka holdout -- command`, so it runs in the merge gate run, after the merge step. A pipeline
+    `tsune holdout -- command`, so it runs in the merge gate run, after the merge step. A pipeline
     that extends one gets the step from it. Returns the pipelines it changed, and fails when there
     is none, or one has no steps: list or a step of that name already."""
     changed = []
@@ -148,7 +148,7 @@ def with_holdout(factory, command):
         if item is None:
             raise SystemExit(f"{name} lists no step to add the held-out tests after")
         indent = item.group(1)
-        step = f"{indent}- name: {HOLDOUT_STEP}\n{indent}  run: {json.dumps('jidoka holdout -- ' + command)}\n"
+        step = f"{indent}- name: {HOLDOUT_STEP}\n{indent}  run: {json.dumps('tsune holdout -- ' + command)}\n"
         head = text[:stop]
         if not head.endswith("\n"):
             head += "\n"
@@ -203,7 +203,7 @@ def build(factory, skills, out, with_prune, holdout=None):
 
 
 def run(command, temporary):
-    """Runs a jidoka command, echoing it, and returns what it printed. A failure ends the script.
+    """Runs a tsune command, echoing it, and returns what it printed. A failure ends the script.
     What it echoes calls the variants' folder $VARIANTS."""
     def short(text):
         return text.replace(str(temporary), "$VARIANTS")
@@ -224,11 +224,11 @@ def main(argv=None):
     parser.add_argument("--prune", action="store_true", help="add one variant for each principle, without it")
     parser.add_argument("--holdout-command", metavar="COMMAND", help="run the tests each replayed job added with this command in every variant's merge gate run, such as 'go test ./...'")
     parser.add_argument("--dry-run", action="store_true", help="build the variants and check each loads, and start nothing")
-    parser.add_argument("--jidoka", default="jidoka", help="the jidoka binary to run")
+    parser.add_argument("--tsune", default="tsune", help="the tsune binary to run")
     parser.add_argument("job_ids", nargs="+", metavar="JOB_ID", help="the past jobs every variant replays")
     args = parser.parse_args(argv)
 
-    with tempfile.TemporaryDirectory(prefix="jidoka-router-") as folder:
+    with tempfile.TemporaryDirectory(prefix="tsune-router-") as folder:
         temporary = pathlib.Path(folder)
         variants = build(args.factory.resolve(), args.skills.resolve() if args.skills else None, temporary, args.prune, args.holdout_command)
         width = max(len(variant.name) for variant in variants)
@@ -237,26 +237,26 @@ def main(argv=None):
         print(flush=True)
         if args.dry_run:
             for variant in variants:
-                run([args.jidoka, "eval", "start", "--dry-run", "--factory", str(temporary / variant.name)], temporary)
+                run([args.tsune, "eval", "start", "--dry-run", "--factory", str(temporary / variant.name)], temporary)
             jobs = "1 job" if len(args.job_ids) == 1 else f"{len(args.job_ids)} jobs"
             trials = "1 trial" if args.trials == 1 else f"{args.trials} trials"
             print(f"\nDry run: {len(variants)} variants load. Without --dry-run, each replays {jobs} in {trials}.")
             return 0
         names = {}
         for variant in variants:
-            started = run([args.jidoka, "eval", "start", "--factory", str(temporary / variant.name), "--trials", str(args.trials), *args.job_ids], temporary)
+            started = run([args.tsune, "eval", "start", "--factory", str(temporary / variant.name), "--trials", str(args.trials), *args.job_ids], temporary)
             match = STARTED.search(started)
             if match is None:
-                raise SystemExit(f"jidoka eval start printed no eval name for {variant.name}")
+                raise SystemExit(f"tsune eval start printed no eval name for {variant.name}")
             names[variant.name] = match.group(1)
 
     def column(name):
         return f"{name}={names[name]}"
 
-    run([args.jidoka, "eval", "compare", "--wait", column("router"), column("implement"), column("baseline")], temporary)
+    run([args.tsune, "eval", "compare", "--wait", column("router"), column("implement"), column("baseline")], temporary)
     for name in names:
         if name.startswith("prune-"):
-            run([args.jidoka, "eval", "compare", "--wait", column("router"), column(name)], temporary)
+            run([args.tsune, "eval", "compare", "--wait", column("router"), column(name)], temporary)
     return 0
 
 

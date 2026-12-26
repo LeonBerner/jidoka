@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 const stepTraceParent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
 
 func TestAStepReportsWhatItsAgentsDid(t *testing.T) {
 	usage := `{"tokens":150,"cost":0.1,"agents":[{"name":"implement","harness":"claude","started_at":"2026-12-07T09:00:00Z","ended_at":"2026-12-07T09:05:00Z","input_tokens":120,"output_tokens":30,"tools":[{"name":"Bash","started_at":"2026-12-07T09:01:00Z","ended_at":"2026-12-07T09:02:00Z","failed":true}],"tools_dropped":2}]}`
-	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "implement", Run: `printf '%s' '` + usage + `' > "$JIDOKA_DIR/usage.json"`}))
+	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "implement", Run: `printf '%s' '` + usage + `' > "$TSUNE_DIR/usage.json"`}))
 	if result.State != StateSucceeded || len(result.Stages) != 1 || len(result.Stages[0].Agents) != 1 {
 		t.Fatalf("result = %+v", result)
 	}
@@ -53,7 +53,7 @@ func TestAStepWithManyToolCallsKeepsItsUsage(t *testing.T) {
 	if err := os.WriteFile(usage, body, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "agents", Run: `cp '` + usage + `' "$JIDOKA_DIR/usage.json"`}))
+	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "agents", Run: `cp '` + usage + `' "$TSUNE_DIR/usage.json"`}))
 	stage := result.Stages[0]
 	if stage.Tokens == nil || *stage.Tokens != 900 || stage.Cost == nil || *stage.Cost != 1.5 {
 		t.Fatalf("usage = %+v", stage)
@@ -64,7 +64,7 @@ func TestAStepWithManyToolCallsKeepsItsUsage(t *testing.T) {
 }
 
 func TestAStepKeepsItsTotalsWhenItsAgentsCannotBeRead(t *testing.T) {
-	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "agents", Run: `printf '{"tokens":40,"cost":0.05,"agents":[{"name":7}]}' > "$JIDOKA_DIR/usage.json"`}))
+	result, _ := run(t, stepsRequest(runnerv1.Step{Name: "agents", Run: `printf '{"tokens":40,"cost":0.05,"agents":[{"name":7}]}' > "$TSUNE_DIR/usage.json"`}))
 	stage := result.Stages[0]
 	if stage.Tokens == nil || *stage.Tokens != 40 || stage.Cost == nil || *stage.Cost != 0.05 || stage.Agents != nil {
 		t.Fatalf("stage = %+v", stage)

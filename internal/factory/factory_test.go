@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 func writeFiles(t *testing.T, files map[string]string) string {
@@ -32,7 +32,7 @@ timeout: 30m
 
 steps:
   - name: checkout
-    run: gh repo clone "$JIDOKA_REPO" .
+    run: gh repo clone "$TSUNE_REPO" .
     timeout: 5m
 
   - name: test
@@ -61,7 +61,7 @@ func TestLoadReadsPipelinesAndAutomations(t *testing.T) {
 	if !ok || pipeline.Name != "default" || pipeline.Description != "Clone the repository and run the tests." || pipeline.Timeout != 30*time.Minute || len(pipeline.Steps) != 2 {
 		t.Fatalf("pipeline = %+v", pipeline)
 	}
-	if pipeline.Steps[0] != (runnerv1.Step{Name: "checkout", Run: `gh repo clone "$JIDOKA_REPO" .`, TimeoutMillis: (5 * time.Minute).Milliseconds()}) || pipeline.Steps[1] != (runnerv1.Step{Name: "test", Run: "go test ./...\n", IdleTimeoutMillis: (20 * time.Minute).Milliseconds()}) {
+	if pipeline.Steps[0] != (runnerv1.Step{Name: "checkout", Run: `gh repo clone "$TSUNE_REPO" .`, TimeoutMillis: (5 * time.Minute).Milliseconds()}) || pipeline.Steps[1] != (runnerv1.Step{Name: "test", Run: "go test ./...\n", IdleTimeoutMillis: (20 * time.Minute).Milliseconds()}) {
 		t.Fatalf("steps = %+v", pipeline.Steps)
 	}
 	if _, ok := factory.Pipeline("missing"); ok {
@@ -87,7 +87,7 @@ func TestAgentStepRunsTheAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if step := factory.Pipelines["default"].Steps[0]; step.Run != "jidoka agent review" {
+	if step := factory.Pipelines["default"].Steps[0]; step.Run != "tsune agent review" {
 		t.Fatalf("step = %+v", step)
 	}
 	if agent := factory.Agents["review"]; agent.Harness != "codex" || agent.Model != "gpt-5" || agent.Prompt != "Review the branch." {

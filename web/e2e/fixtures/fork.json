@@ -2,13 +2,13 @@
   "description": "One job and its fork, which tries the same work on another harness: both pull requests open, and then the pull request of the fork merged.",
   "extends": "factory",
   "responses": {
-    "GET /api/jidoka.v1.JobService/GetJob": {
+    "GET /api/tsune.v1.JobService/GetJob": {
       "from": "factory"
     },
-    "GET /api/jidoka.v1.RunService/ListRunEvents": {
+    "GET /api/tsune.v1.RunService/ListRunEvents": {
       "from": "factory"
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_fork\"}": {
+    "GET /api/tsune.v1.JobService/GetJob {\"jobId\":\"j_fork\"}": {
       "body": {
         "job": {
           "id": "j_fork",
@@ -199,7 +199,7 @@
         "startCommit": "4f2c9e1b7a6d5c4e3f2a1b0c9d8e7f6a5b4c3d2e"
       }
     },
-    "GET /api/jidoka.v1.JobService/GetJob {\"jobId\":\"j_first\"}": {
+    "GET /api/tsune.v1.JobService/GetJob {\"jobId\":\"j_first\"}": {
       "body": {
         "job": {
           "id": "j_first",
@@ -387,7 +387,7 @@
         "startCommit": "4f2c9e1b7a6d5c4e3f2a1b0c9d8e7f6a5b4c3d2e"
       }
     },
-    "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_j_fork\"}": {
+    "GET /api/tsune.v1.RunService/ListRunEvents {\"runId\":\"run_j_fork\"}": {
       "body": {
         "events": [
           {
@@ -455,7 +455,7 @@
         ]
       }
     },
-    "GET /api/jidoka.v1.RunService/ListRunEvents {\"runId\":\"run_j_first\"}": {
+    "GET /api/tsune.v1.RunService/ListRunEvents {\"runId\":\"run_j_first\"}": {
       "body": {
         "events": [
           {

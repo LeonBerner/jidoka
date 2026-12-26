@@ -14,13 +14,13 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/internal/apicall"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/insights"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/sources"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/apicall"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/insights"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/sources"
 )
 
 // A run carries up to 4 MiB of agents/, prompts/ and scripts/, and a StartEval
@@ -38,7 +38,7 @@ type evalAPI struct {
 	auditLog *apicall.AuditLog
 }
 
-func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav1.StartEvalRequest]) (*connect.Response[jidokav1.StartEvalResponse], error) {
+func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[tsunev1.StartEvalRequest]) (*connect.Response[tsunev1.StartEvalResponse], error) {
 	caller, _ := apicall.CallerFrom(ctx)
 	ids := make([]string, 0, len(request.Msg.JobIds))
 	for _, id := range request.Msg.JobIds {
@@ -77,14 +77,14 @@ func (a evalAPI) StartEval(ctx context.Context, request *connect.Request[jidokav
 		return nil, apicall.Error(err)
 	}
 	a.auditLog.Succeeded(ctx, request, "eval.started", candidate.Hash, slog.Int("jobs", len(pairs)))
-	response := &jidokav1.StartEvalResponse{Eval: candidate.Hash}
+	response := &tsunev1.StartEvalResponse{Eval: candidate.Hash}
 	for _, pair := range pairs {
-		response.Jobs = append(response.Jobs, &jidokav1.EvalPair{OriginalJobId: pair.Original, EvalJobId: pair.Eval, Trial: int32(pair.Trial)})
+		response.Jobs = append(response.Jobs, &tsunev1.EvalPair{OriginalJobId: pair.Original, EvalJobId: pair.Eval, Trial: int32(pair.Trial)})
 	}
 	return connect.NewResponse(response), nil
 }
 
-func (a evalAPI) candidateOnDisk(request *jidokav1.StartEvalRequest) (map[string]string, error) {
+func (a evalAPI) candidateOnDisk(request *tsunev1.StartEvalRequest) (map[string]string, error) {
 	if len(request.FactoryFiles) > 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("send factory_files or set candidate_on_disk, not both"))
 	}
@@ -105,7 +105,7 @@ func (a evalAPI) candidateOnDisk(request *jidokav1.StartEvalRequest) (map[string
 	return files, nil
 }
 
-func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.GetEvalRequest]) (*connect.Response[jidokav1.GetEvalResponse], error) {
+func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[tsunev1.GetEvalRequest]) (*connect.Response[tsunev1.GetEvalResponse], error) {
 	name := strings.TrimSpace(request.Msg.Eval)
 	readable, err := a.callers.ReadableJobRepos(ctx, "")
 	if err != nil {
@@ -122,8 +122,8 @@ func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	outcome := func(job insights.EvalJob) *jidokav1.EvalOutcome {
-		message := &jidokav1.EvalOutcome{
+	outcome := func(job insights.EvalJob) *tsunev1.EvalOutcome {
+		message := &tsunev1.EvalOutcome{
 			JobId: job.JobID, Tokens: job.Tokens, Cost: job.Cost, MergeGateAllows: job.MergeGateAllows, RunTime: durationOrNil(job.RunTime),
 			Holdout: evalHoldouts[job.Holdout],
 		}
@@ -131,18 +131,18 @@ func (a evalAPI) GetEval(ctx context.Context, request *connect.Request[jidokav1.
 			message.State = jobStateOf(job.State, running[job.JobID])
 		}
 		if change := job.Change; change != nil {
-			message.Change = &jidokav1.EvalChange{BaseSha: change.BaseSHA, Files: int64(change.Files), Additions: int64(change.Additions), Deletions: int64(change.Deletions)}
+			message.Change = &tsunev1.EvalChange{BaseSha: change.BaseSHA, Files: int64(change.Files), Additions: int64(change.Additions), Deletions: int64(change.Deletions)}
 		}
 		return message
 	}
-	response := &jidokav1.GetEvalResponse{Eval: evalMessage(report)}
+	response := &tsunev1.GetEvalResponse{Eval: evalMessage(report)}
 	for _, row := range report.Rows {
-		response.Rows = append(response.Rows, &jidokav1.EvalComparison{Original: outcome(row.Original), Eval: outcome(row.Eval), Trial: int32(row.Trial)})
+		response.Rows = append(response.Rows, &tsunev1.EvalComparison{Original: outcome(row.Original), Eval: outcome(row.Eval), Trial: int32(row.Trial)})
 	}
 	return connect.NewResponse(response), nil
 }
 
-func (a evalAPI) ListEvals(ctx context.Context, _ *connect.Request[jidokav1.ListEvalsRequest]) (*connect.Response[jidokav1.ListEvalsResponse], error) {
+func (a evalAPI) ListEvals(ctx context.Context, _ *connect.Request[tsunev1.ListEvalsRequest]) (*connect.Response[tsunev1.ListEvalsResponse], error) {
 	readable, err := a.callers.ReadableJobRepos(ctx, "")
 	if err != nil {
 		return nil, apicall.Error(err)
@@ -151,7 +151,7 @@ func (a evalAPI) ListEvals(ctx context.Context, _ *connect.Request[jidokav1.List
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	response := &jidokav1.ListEvalsResponse{Evals: make([]*jidokav1.Eval, 0, len(reports))}
+	response := &tsunev1.ListEvalsResponse{Evals: make([]*tsunev1.Eval, 0, len(reports))}
 	for _, report := range reports {
 		response.Evals = append(response.Evals, evalMessage(report))
 	}
@@ -160,7 +160,7 @@ func (a evalAPI) ListEvals(ctx context.Context, _ *connect.Request[jidokav1.List
 
 const maxComparedEvals = 20
 
-func (a evalAPI) CompareEvals(ctx context.Context, request *connect.Request[jidokav1.CompareEvalsRequest]) (*connect.Response[jidokav1.CompareEvalsResponse], error) {
+func (a evalAPI) CompareEvals(ctx context.Context, request *connect.Request[tsunev1.CompareEvalsRequest]) (*connect.Response[tsunev1.CompareEvalsResponse], error) {
 	names := make([]string, 0, len(request.Msg.Evals))
 	for _, name := range request.Msg.Evals {
 		name = strings.TrimSpace(name)
@@ -183,14 +183,14 @@ func (a evalAPI) CompareEvals(ctx context.Context, request *connect.Request[jido
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	response := &jidokav1.CompareEvalsResponse{JobIds: compared.JobIDs}
+	response := &tsunev1.CompareEvalsResponse{JobIds: compared.JobIDs}
 	for _, summary := range compared.Evals {
-		message := &jidokav1.EvalSummary{
+		message := &tsunev1.EvalSummary{
 			Name: summary.Hash, SpendPerJob: summary.SpendPerJob, CostPerAllowedJob: summary.CostPerAllowedJob,
 			MedianRunTime: durationOrNil(summary.MedianRunTime), HoldoutJobIds: summary.HoldoutJobs,
 		}
 		for _, trial := range summary.Trials {
-			message.Trials = append(message.Trials, &jidokav1.EvalTrial{
+			message.Trials = append(message.Trials, &tsunev1.EvalTrial{
 				Trial: int32(trial.Trial), Jobs: int32(trial.Jobs), Ended: int32(trial.Ended),
 				Succeeded: int32(trial.Succeeded), MergeGateAllows: int32(trial.MergeGateAllows),
 				HoldoutPassed: int32(trial.HoldoutPassed), HoldoutCounted: int32(trial.HoldoutCounted),
@@ -199,32 +199,32 @@ func (a evalAPI) CompareEvals(ctx context.Context, request *connect.Request[jido
 		response.Evals = append(response.Evals, message)
 	}
 	for _, verdict := range compared.Verdicts {
-		response.Verdicts = append(response.Verdicts, &jidokav1.EvalVerdict{A: verdict.A, B: verdict.B, Better: verdict.Better, JudgedBy: evalJudges[verdict.By]})
+		response.Verdicts = append(response.Verdicts, &tsunev1.EvalVerdict{A: verdict.A, B: verdict.B, Better: verdict.Better, JudgedBy: evalJudges[verdict.By]})
 	}
 	return connect.NewResponse(response), nil
 }
 
 var (
-	evalHoldouts = map[insights.Holdout]jidokav1.EvalHoldout{
-		insights.HoldoutNone:   jidokav1.EvalHoldout_EVAL_HOLDOUT_UNSPECIFIED,
-		insights.HoldoutPassed: jidokav1.EvalHoldout_EVAL_HOLDOUT_PASSED,
-		insights.HoldoutFailed: jidokav1.EvalHoldout_EVAL_HOLDOUT_FAILED,
+	evalHoldouts = map[insights.Holdout]tsunev1.EvalHoldout{
+		insights.HoldoutNone:   tsunev1.EvalHoldout_EVAL_HOLDOUT_UNSPECIFIED,
+		insights.HoldoutPassed: tsunev1.EvalHoldout_EVAL_HOLDOUT_PASSED,
+		insights.HoldoutFailed: tsunev1.EvalHoldout_EVAL_HOLDOUT_FAILED,
 	}
-	evalJudges = map[insights.Judged]jidokav1.EvalJudgedBy{
-		insights.JudgedByMergeGate: jidokav1.EvalJudgedBy_EVAL_JUDGED_BY_MERGE_GATE,
-		insights.JudgedByHoldout:   jidokav1.EvalJudgedBy_EVAL_JUDGED_BY_HOLDOUT,
+	evalJudges = map[insights.Judged]tsunev1.EvalJudgedBy{
+		insights.JudgedByMergeGate: tsunev1.EvalJudgedBy_EVAL_JUDGED_BY_MERGE_GATE,
+		insights.JudgedByHoldout:   tsunev1.EvalJudgedBy_EVAL_JUDGED_BY_HOLDOUT,
 	}
 )
 
-func evalMessage(report insights.EvalReport) *jidokav1.Eval {
-	totals := func(side insights.EvalTotals) *jidokav1.EvalTotals {
-		return &jidokav1.EvalTotals{
+func evalMessage(report insights.EvalReport) *tsunev1.Eval {
+	totals := func(side insights.EvalTotals) *tsunev1.EvalTotals {
+		return &tsunev1.EvalTotals{
 			Jobs: int32(side.Jobs), Succeeded: int32(side.Succeeded), MergeGateAllows: int32(side.MergeGateAllows),
 			MedianRunTime: durationOrNil(side.MedianRunTime), SpendPerJob: side.SpendPerJob,
 			HoldoutPassed: int32(side.HoldoutPassed), HoldoutCounted: int32(side.HoldoutCounted),
 		}
 	}
-	return &jidokav1.Eval{
+	return &tsunev1.Eval{
 		Name: report.Hash, StartedAt: timestamppb.New(report.StartedAt), StartedBy: report.StartedBy,
 		Jobs: int32(len(report.Rows)), Ended: int32(report.Ended),
 		Live: totals(report.Live), Candidate: totals(report.Candidate),

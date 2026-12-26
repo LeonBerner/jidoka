@@ -31,7 +31,7 @@ func (d *DB) Channel(ctx context.Context, name string) (*Channel, error) {
 	if err := d.sql.QueryRowContext(ctx, "SELECT current_schema()").Scan(&schema); err != nil {
 		return nil, fmt.Errorf("find the schema of channel %s: %w", name, err)
 	}
-	return &Channel{db: d, name: "jidoka_" + name + "_" + schema}, nil
+	return &Channel{db: d, name: "tsune_" + name + "_" + schema}, nil
 }
 
 // payload is at most MaxPayload bytes.

@@ -19,7 +19,7 @@ BUILDS = {
     "docs/vm-deployment.md": 2,
     "scripts/release.sh": 1,
 }
-BUILD = re.compile(r"go build (?:[^\n]*\\\n)?[^\n]*\./cmd/jidoka")
+BUILD = re.compile(r"go build (?:[^\n]*\\\n)?[^\n]*\./cmd/tsune")
 
 
 class BuildTest(unittest.TestCase):
@@ -33,21 +33,21 @@ class BuildTest(unittest.TestCase):
 
     def test_no_other_file_builds_a_binary_for_people(self):
         listed = subprocess.run(
-            ["git", "grep", "-lE", r"go build .*(\./cmd/jidoka|\\$)", "--", ":!*_test.go", ":!scripts/test_*.py", ":!CHANGELOG.md"],
+            ["git", "grep", "-lE", r"go build .*(\./cmd/tsune|\\$)", "--", ":!*_test.go", ":!scripts/test_*.py", ":!CHANGELOG.md"],
             cwd=REPO_ROOT, check=True, capture_output=True, text=True,
         ).stdout.split()
         not_for_people = {".github/workflows/ci.yml", "docs/dev/setup.md"}
         self.assertEqual(set(listed) - not_for_people, set(BUILDS))
 
 
-@unittest.skipUnless(shutil.which("go"), "needs go to build jidoka")
+@unittest.skipUnless(shutil.which("go"), "needs go to build tsune")
 class PlaceholderTest(unittest.TestCase):
     def test_a_build_without_the_tag_does_not_pass(self):
         directory = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, directory)
-        jidoka = directory / "jidoka"
-        subprocess.run(["go", "build", "-o", str(jidoka), "./cmd/jidoka"], cwd=REPO_ROOT, check=True)
-        self.assertIn("serves the placeholder page", check_web_app.check(str(jidoka)))
+        tsune = directory / "tsune"
+        subprocess.run(["go", "build", "-o", str(tsune), "./cmd/tsune"], cwd=REPO_ROOT, check=True)
+        self.assertIn("serves the placeholder page", check_web_app.check(str(tsune)))
 
 
 if __name__ == "__main__":

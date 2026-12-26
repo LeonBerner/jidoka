@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func TestStepStatesApprovedThenCancelledKeepsPostGateStepsSkipped(t *testing.T) {
@@ -76,13 +76,13 @@ func TestStepStatesRunsTheStepsBeforeAGateAgainWhenItIsSentBack(t *testing.T) {
 	}
 }
 
-func TestTheMergeStepIsHeldUnlessJidokaWaitsForChecks(t *testing.T) {
+func TestTheMergeStepIsHeldUnlessTsuneWaitsForChecks(t *testing.T) {
 	merged := []record.Run{{ID: "run_1", Status: runs.Succeeded, Stages: []runnerv1.StageResult{{Name: "work", State: "succeeded"}, {Name: "merge", State: "succeeded"}}}}
 	for name, test := range map[string]struct{ watch, want string }{
-		"Jidoka waits for the checks": {watch: `{"head":"abc"}`, want: "succeeded"},
-		"a hold":                      {watch: `{"head":"abc","hold":"A person decides"}`, want: "held"},
-		"no watch":                    {want: "held"},
-		"a watch that is not valid":   {watch: `{"head":1}`, want: "held"},
+		"Tsune waits for the checks": {watch: `{"head":"abc"}`, want: "succeeded"},
+		"a hold":                     {watch: `{"head":"abc","hold":"A person decides"}`, want: "held"},
+		"no watch":                   {want: "held"},
+		"a watch that is not valid":  {watch: `{"head":1}`, want: "held"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			job := record.Job{Job: jobs.Job{State: jobs.PRReady, Shipping: test.watch}}

@@ -116,11 +116,11 @@ test("ProjectsPage renders immediately from the cached setup and shows a layout-
   const initialSetup = setupPage({
     ready: true,
     checks: [
-      { name: "GitHub", ok: true, required: true, detail: "Connected as jidoka-bot" },
+      { name: "GitHub", ok: true, required: true, detail: "Connected as tsune-bot" },
       { name: "Runner", ok: true, required: true, detail: "1 runner online" },
     ],
     projects: [{ repository: "owner/web", source: ProjectSource.APP, addedBy: "alice" }],
-    installUrl: "https://github.com/apps/jidokaagent/installations/new",
+    installUrl: "https://github.com/apps/tsuneagent/installations/new",
   });
 
   const coldProjects = staticHtml(React.createElement(ProjectsPage));
@@ -132,7 +132,7 @@ test("ProjectsPage renders immediately from the cached setup and shows a layout-
   expect(warmProjects).toMatch(/1 repository connected</);
   expect(warmProjects).toMatch(/data-project="owner\/web"/);
   expect(warmProjects).toMatch(/aria-label="Remove owner\/web"/);
-  expect(warmProjects).toMatch(/href="https:\/\/github.com\/apps\/jidokaagent\/installations\/new" target="_blank"/);
+  expect(warmProjects).toMatch(/href="https:\/\/github.com\/apps\/tsuneagent\/installations\/new" target="_blank"/);
   expect(warmProjects).not.toMatch(/data-settings-skeleton/);
   expect(warmProjects).not.toMatch(/Loading projects/);
 });

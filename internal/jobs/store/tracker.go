@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/jobs/store/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/jobs/store/internal/sqlitedb"
 )
 
 func (s *Store) Cursor(ctx context.Context, source, repo string) (time.Time, bool, error) {

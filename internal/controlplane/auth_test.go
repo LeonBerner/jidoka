@@ -9,15 +9,15 @@ import (
 
 	"connectrpc.com/connect"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	"github.com/LeonBerner/jidoka/api/jidoka/v1/jidokav1connect"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/identity"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/identity"
 )
 
-const secureSession = "__Host-jidoka_session"
+const secureSession = "__Host-tsune_session"
 
 func sessionIn(header http.Header) *http.Cookie {
 	for _, cookie := range (&http.Response{Header: header}).Cookies() {
@@ -30,7 +30,7 @@ func sessionIn(header http.Header) *http.Cookie {
 
 func signIn(t *testing.T, p *planetest.Plane, token string) *http.Cookie {
 	t.Helper()
-	response, err := p.Anyone().Identity.SignIn(t.Context(), connect.NewRequest(&jidokav1.SignInRequest{Token: token}))
+	response, err := p.Anyone().Identity.SignIn(t.Context(), connect.NewRequest(&tsunev1.SignInRequest{Token: token}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func signIn(t *testing.T, p *planetest.Plane, token string) *http.Cookie {
 
 func TestSignInSetsAnOpaqueSessionCookie(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	response, err := p.Anyone().Identity.SignIn(t.Context(), connect.NewRequest(&jidokav1.SignInRequest{Token: p.Operator.Token}))
+	response, err := p.Anyone().Identity.SignIn(t.Context(), connect.NewRequest(&tsunev1.SignInRequest{Token: p.Operator.Token}))
 	if err != nil || response.Msg.TokenName != planetest.OperatorName {
 		t.Fatalf("response = %v, err = %v", response, err)
 	}
@@ -76,7 +76,7 @@ func TestSignInCookieNameFollowsThePublicURL(t *testing.T) {
 		name      string
 		secure    bool
 	}{
-		{"https://jidoka.example.com", secureSession, true},
+		{"https://tsune.example.com", secureSession, true},
 		{"http://127.0.0.1:7331", planetest.SessionCookie, false},
 		{"", planetest.SessionCookie, false},
 	} {
@@ -93,9 +93,9 @@ func TestSessionCookieIsSecureWhenRequestUsesTLSWithoutConfigTLSCert(t *testing.
 	p := planetest.Start(t, planetest.Options{})
 	web := httptest.NewTLSServer(p.Server.Handler(controlplane.RoleAll))
 	t.Cleanup(web.Close)
-	client := jidokav1connect.NewIdentityServiceClient(web.Client(), web.URL+"/api")
+	client := tsunev1connect.NewIdentityServiceClient(web.Client(), web.URL+"/api")
 
-	response, err := client.SignIn(t.Context(), connect.NewRequest(&jidokav1.SignInRequest{Token: p.Operator.Token}))
+	response, err := client.SignIn(t.Context(), connect.NewRequest(&tsunev1.SignInRequest{Token: p.Operator.Token}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestSessionCookieIsSecureWhenRequestUsesTLSWithoutConfigTLSCert(t *testing.
 		t.Fatalf("sign-in cookie over TLS = %+v, want Secure __Host- cookie", cookie)
 	}
 
-	signOut := connect.NewRequest(&jidokav1.SignOutRequest{})
+	signOut := connect.NewRequest(&tsunev1.SignOutRequest{})
 	signOut.Header().Set("Cookie", (&http.Cookie{Name: cookie.Name, Value: cookie.Value}).String())
 	signedOut, err := client.SignOut(t.Context(), signOut)
 	if err != nil {
@@ -117,7 +117,7 @@ func TestSessionCookieIsSecureWhenRequestUsesTLSWithoutConfigTLSCert(t *testing.
 
 func TestSignInRejectsABadToken(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	answer := p.Anyone().Post(t, "/api/jidoka.v1.IdentityService/SignIn", map[string]string{"token": "wrong"})
+	answer := p.Anyone().Post(t, "/api/tsune.v1.IdentityService/SignIn", map[string]string{"token": "wrong"})
 	if answer.Status != http.StatusUnauthorized || answer.Field("code") != "unauthenticated" || sessionIn(answer.Header) != nil {
 		t.Fatalf("answer = %d: %s, cookie = %+v", answer.Status, answer.Body, sessionIn(answer.Header))
 	}
@@ -126,7 +126,7 @@ func TestSignInRejectsABadToken(t *testing.T) {
 func TestSignOutClearsAndRevokesTheSession(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
 	browser := p.SignIn(t, p.Operator.Token)
-	response, err := browser.Identity.SignOut(t.Context(), connect.NewRequest(&jidokav1.SignOutRequest{}))
+	response, err := browser.Identity.SignOut(t.Context(), connect.NewRequest(&tsunev1.SignOutRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,28 +166,28 @@ func TestTurningTokenSignInOffEndsTheSessionsTokensSignedIn(t *testing.T) {
 
 func TestGetMeNamesTheTokenAndHowItSignedIn(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	me := planetest.Must(t, p.Operator.Identity.GetMe, &jidokav1.GetMeRequest{})
-	if me.GetTokenName() != planetest.OperatorName || me.GetUser() != nil || me.Version != planetest.Version || me.Role != jidokav1.UserRole_USER_ROLE_ADMIN {
+	me := planetest.Must(t, p.Operator.Identity.GetMe, &tsunev1.GetMeRequest{})
+	if me.GetTokenName() != planetest.OperatorName || me.GetUser() != nil || me.Version != planetest.Version || me.Role != tsunev1.UserRole_USER_ROLE_ADMIN {
 		t.Fatalf("me = %v", me)
 	}
-	me = planetest.Must(t, p.SignIn(t, p.Operator.Token).Identity.GetMe, &jidokav1.GetMeRequest{})
-	if me.GetTokenName() != planetest.OperatorName || me.AuthMethod != jidokav1.AuthMethod_AUTH_METHOD_TOKEN {
+	me = planetest.Must(t, p.SignIn(t, p.Operator.Token).Identity.GetMe, &tsunev1.GetMeRequest{})
+	if me.GetTokenName() != planetest.OperatorName || me.AuthMethod != tsunev1.AuthMethod_AUTH_METHOD_TOKEN {
 		t.Fatalf("me with a cookie = %v", me)
 	}
 }
 
 func TestGetAuthStatusSaysHowToSignInAndWhetherYouHave(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{})
-	status := func(by *planetest.Client) *connect.Response[jidokav1.GetAuthStatusResponse] {
+	status := func(by *planetest.Client) *connect.Response[tsunev1.GetAuthStatusResponse] {
 		t.Helper()
-		response, err := by.Identity.GetAuthStatus(t.Context(), connect.NewRequest(&jidokav1.GetAuthStatusRequest{}))
+		response, err := by.Identity.GetAuthStatus(t.Context(), connect.NewRequest(&tsunev1.GetAuthStatusRequest{}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return response
 	}
 	signedOut := status(p.Anyone())
-	if signedOut.Msg.Authenticated || !slices.Equal(signedOut.Msg.Methods, []jidokav1.AuthMethod{jidokav1.AuthMethod_AUTH_METHOD_TOKEN}) || signedOut.Header().Get("Cache-Control") != "no-store" {
+	if signedOut.Msg.Authenticated || !slices.Equal(signedOut.Msg.Methods, []tsunev1.AuthMethod{tsunev1.AuthMethod_AUTH_METHOD_TOKEN}) || signedOut.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("signed out = %v, Cache-Control = %q", signedOut.Msg, signedOut.Header().Get("Cache-Control"))
 	}
 	if !status(p.Operator).Msg.Authenticated {

@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 var ErrCannotFork = errors.New("the job cannot be forked")
@@ -56,7 +56,7 @@ func (i *Intake) Fork(ctx context.Context, request ForkRequest, by string) (reco
 		return record.Job{}, false, err
 	}
 	if base == "" {
-		return record.Job{}, false, fmt.Errorf("%w: no run of it ended with a checkout yet, so Jidoka does not know the commit that it started from", ErrCannotFork)
+		return record.Job{}, false, fmt.Errorf("%w: no run of it ended with a checkout yet, so Tsune does not know the commit that it started from", ErrCannotFork)
 	}
 	options := contract.MergeAgentOptions(original.AgentOptions, contract.TrimAgentOptions(request.AgentOptions))
 	if err := contract.ValidateAgentOptions(options); err != nil {

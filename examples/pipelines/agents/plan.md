@@ -6,7 +6,7 @@ model: fable
 ---
 Your step is to plan how to build the change, not to make it. Read the job
 prompt and the repository, change no repository file, and write the plan to
-`$JIDOKA_DIR/plan.md`. The next step builds the plan with one commit for each
+`$TSUNE_DIR/plan.md`. The next step builds the plan with one commit for each
 piece. A person reviews the pull request commit by commit.
 
 The prompt already says what to build, so do not decide that again. Decide

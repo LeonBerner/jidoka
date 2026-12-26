@@ -19,22 +19,22 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/LeonBerner/jidoka/internal/runnerconfig"
+	"github.com/LeonBerner/tsune/internal/runnerconfig"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/agentrunner"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/database"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/fakegh"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/insights"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	jobstore "github.com/LeonBerner/jidoka/internal/jobs/store"
-	"github.com/LeonBerner/jidoka/internal/runs"
-	"github.com/LeonBerner/jidoka/internal/step/contract"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/agentrunner"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/database"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/fakegh"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/insights"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	jobstore "github.com/LeonBerner/tsune/internal/jobs/store"
+	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 type system struct {
@@ -124,27 +124,27 @@ func fakeLaterSteps(output string) string {
   verdict=accepted; [ -f ` + output + `/verdict ] && verdict=$(cat ` + output + `/verdict)
   if [ -s ` + output + `/verdicts ]; then verdict=$(head -n 1 ` + output + `/verdicts); sed -i.bak 1d ` + output + `/verdicts; fi
   echo "$verdict" >> ` + output + `/reviews
-  echo "{\"verdict\":\"$verdict\",\"summary\":\"Looks right.\",\"findings\":[]}" > "$JIDOKA_DIR/review.json"
+  echo "{\"verdict\":\"$verdict\",\"summary\":\"Looks right.\",\"findings\":[]}" > "$TSUNE_DIR/review.json"
   exit 0;;
 *"Your step is to address the review"*)
   cat > /dev/null
   echo revised >> ` + output + `/reviews
-  sed 's/"findings":\[\]/"findings":[{"unambiguous":true,"addressed":true,"text":"x"}]/' "$JIDOKA_DIR/review.json" > "$JIDOKA_DIR/review.tmp"
-  mv "$JIDOKA_DIR/review.tmp" "$JIDOKA_DIR/review.json"
+  sed 's/"findings":\[\]/"findings":[{"unambiguous":true,"addressed":true,"text":"x"}]/' "$TSUNE_DIR/review.json" > "$TSUNE_DIR/review.tmp"
+  mv "$TSUNE_DIR/review.tmp" "$TSUNE_DIR/review.json"
   exit 0;;
 *"Your step is to write the pull request"*)
   cat > /dev/null
-  { echo "## Summary"; echo; echo "Uses Postgres."; echo; echo "## Assumptions"; echo; cat "$JIDOKA_DIR/assumptions.md"; } > "$JIDOKA_DIR/pr-body.md"
-  echo "Use Postgres" > "$JIDOKA_DIR/pr-title.txt"
+  { echo "## Summary"; echo; echo "Uses Postgres."; echo; echo "## Assumptions"; echo; cat "$TSUNE_DIR/assumptions.md"; } > "$TSUNE_DIR/pr-body.md"
+  echo "Use Postgres" > "$TSUNE_DIR/pr-title.txt"
   # The agent may read the branch's pull request, if it has one, with gh.
-  if [ "$JIDOKA_FORGE_KIND" = github ]; then gh pr view "$JIDOKA_BRANCH" > ` + output + `/gh-pr-view 2>&1 || true; echo "$GH_TOKEN" > ` + output + `/publish-agent-token; fi
+  if [ "$TSUNE_FORGE_KIND" = github ]; then gh pr view "$TSUNE_BRANCH" > ` + output + `/gh-pr-view 2>&1 || true; echo "$GH_TOKEN" > ` + output + `/publish-agent-token; fi
   exit 0;;
 *"Your step is to judge whether this change is safe to auto-merge"*)
   cat > /dev/null
   if [ -f ` + output + `/gate ]; then
-    cp ` + output + `/gate "$JIDOKA_DIR/merge-gate.json"
+    cp ` + output + `/gate "$TSUNE_DIR/merge-gate.json"
   else
-    echo '{"decision":"approve","risk":"low","reason":"Low-risk change covered by tests."}' > "$JIDOKA_DIR/merge-gate.json"
+    echo '{"decision":"approve","risk":"low","reason":"Low-risk change covered by tests."}' > "$TSUNE_DIR/merge-gate.json"
   fi
   exit 0;;
 esac
@@ -157,10 +157,10 @@ func claudeScript(output string) string {
 printf '%s' "$*" > ` + output + `/args
 cat > ` + output + `/prompt
 git status --porcelain > ` + output + `/status
-echo '- Used Postgres, because the request named no database.' > "$JIDOKA_DIR/assumptions.md"
-playbook=$(sed -n 's|.*(playbooks/\(feature\)\.md).*|\1|p' "$JIDOKA_DIR/skills/core/SKILL.md")
-printf '{"playbook":"%s","reason":"The request adds a thing.","principles":["smallest-change"],"checks":["go test ./..."]}\n' "$playbook" > "$JIDOKA_DIR/route.json"
-cp "$JIDOKA_DIR/route.json" ` + output + `/route.json
+echo '- Used Postgres, because the request named no database.' > "$TSUNE_DIR/assumptions.md"
+playbook=$(sed -n 's|.*(playbooks/\(feature\)\.md).*|\1|p' "$TSUNE_DIR/skills/core/SKILL.md")
+printf '{"playbook":"%s","reason":"The request adds a thing.","principles":["smallest-change"],"checks":["go test ./..."]}\n' "$playbook" > "$TSUNE_DIR/route.json"
+cp "$TSUNE_DIR/route.json" ` + output + `/route.json
 git commit --quiet --allow-empty -m 'use postgres'
 echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"git commit"}}]}}'
 echo '{"type":"result","subtype":"success","num_turns":2,"duration_ms":1000,"total_cost_usd":0.25,"usage":{"input_tokens":100,"output_tokens":20}}'
@@ -211,18 +211,18 @@ type outside struct {
 
 func prepare(t *testing.T, chosen options) outside {
 	t.Helper()
-	found := outside{root: t.TempDir(), output: t.TempDir(), remote: newRemote(t), github: fakegh.Install(t, "jidoka-bot"), slots: max(chosen.slots, 1), warm: chosen.warm, runner: cmp.Or(chosen.runner, "env: [ANTHROPIC_API_KEY]\n")}
+	found := outside{root: t.TempDir(), output: t.TempDir(), remote: newRemote(t), github: fakegh.Install(t, "tsune-bot"), slots: max(chosen.slots, 1), warm: chosen.warm, runner: cmp.Or(chosen.runner, "env: [ANTHROPIC_API_KEY]\n")}
 	found.github.SetRemote(found.remote)
 	bin := filepath.Join(found.root, "bin")
 	if chosen.claude != nil {
 		writeFile(t, filepath.Join(bin, "claude"), chosen.claude(found.output), 0o700)
 	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+jidokaBin+string(os.PathListSeparator)+pathWithoutACP())
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+tsuneBin+string(os.PathListSeparator)+pathWithoutACP())
 	t.Setenv("GH_TOKEN", "fixture-github")
-	t.Setenv("JIDOKA_READ_TOKEN", "fixture-github-read")
+	t.Setenv("TSUNE_READ_TOKEN", "fixture-github-read")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-anthropic")
 	t.Setenv("OPENAI_API_KEY", "fixture-openai")
-	t.Setenv("JIDOKA_PARENT_SECRET", "must-not-leak")
+	t.Setenv("TSUNE_PARENT_SECRET", "must-not-leak")
 
 	factoryDirectory := filepath.Join(found.root, "factory")
 	shippedFactory(t, factoryDirectory)
@@ -238,7 +238,7 @@ func (o outside) writeConfig(t *testing.T, chosen options, listen string) string
 	serverSection := "server:\n  listen: " + listen + "\n  database: jobs.db\n  factory: factory\n"
 	projects := cmp.Or(chosen.projects, "projects:\n  owner/repo:\n    auto_merge: true\n")
 	repositories := cmp.Or(chosen.repositories, "[owner/repo]")
-	writeFile(t, configPath, serverSection+"\ngithub:\n  handle: jidoka-bot\n  repositories: "+repositories+"\n"+chosen.github+projects+chosen.config, 0o600)
+	writeFile(t, configPath, serverSection+"\ngithub:\n  handle: tsune-bot\n  repositories: "+repositories+"\n"+chosen.github+projects+chosen.config, 0o600)
 	return configPath
 }
 
@@ -260,7 +260,7 @@ func (o outside) runRunner(t *testing.T, ctx context.Context, address, token str
 	if err != nil {
 		t.Fatal(err)
 	}
-	local.Jidoka = filepath.Join(jidokaBin, "jidoka")
+	local.Tsune = filepath.Join(tsuneBin, "tsune")
 	if warm := local.WarmStore(); warm != nil {
 		warm.CloneFrom("https://github.com/owner/repo.git", o.remote)
 	}
@@ -281,17 +281,17 @@ func startWith(t *testing.T, chosen options) *system {
 	t.Helper()
 	found := prepare(t, chosen)
 	roles := planeRoles(t)
-	jidokaConfig, err := config.LoadConfig(found.writeConfig(t, chosen, "127.0.0.1:0"))
+	tsuneConfig, err := config.LoadConfig(found.writeConfig(t, chosen, "127.0.0.1:0"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	loaded, err := factory.Load(jidokaConfig.Server.Factory)
+	loaded, err := factory.Load(tsuneConfig.Server.Factory)
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := &lockedBuffer{}
 	ctx, cancel := context.WithCancel(t.Context())
-	processes, address := servePlane(t, ctx, roles, testInterval, jidokaConfig, loaded, log)
+	processes, address := servePlane(t, ctx, roles, testInterval, tsuneConfig, loaded, log)
 	replicas := apiAddresses(processes)
 	// The test reads and writes through the stores of the process that runs
 	// the leader's work. So what it writes wakes that process as a commit does.
@@ -303,7 +303,7 @@ func startWith(t *testing.T, chosen options) *system {
 	data, runnerLog, runnerDone := found.runRunner(t, ctx, address, token)
 	s := &system{remote: found.remote, output: found.output, data: data, github: found.github, log: log, runnerLog: runnerLog, address: address, replicas: replicas, token: token}
 	s.db, s.store, s.people = leader.db, leader.jobs, leader.people
-	s.database = jidokaConfig.Server.Database
+	s.database = tsuneConfig.Server.Database
 	t.Cleanup(func() {
 		cancel()
 		if err := <-runnerDone; err != nil {
@@ -323,7 +323,7 @@ func startWith(t *testing.T, chosen options) *system {
 			}
 		}
 		for _, p := range processes {
-			p.start(t, ctx, jidokaConfig, loaded, log)
+			p.start(t, ctx, tsuneConfig, loaded, log)
 		}
 		s.db, s.store = leader.db, leader.jobs
 	}
@@ -385,7 +385,7 @@ steps:
     timeout: 15m
     run: review.sh
   - name: merge
-    run: jidoka merge --require-gate
+    run: tsune merge --require-gate
 `, 0o600)
 }
 
@@ -424,7 +424,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	created := s.createPromptJob(t, "linear:ENG-1", "default", "Add a thing\n\nTHE REQUEST")
 
 	finished := s.waitForState(t, created.Id, jobs.Done)
-	if view := s.job(t, created.Id); view.State != jidokav1.JobState_JOB_STATE_DONE || view.PullRequest.GetNumber() != 7 || view.MergeGate.GetDecision() != jidokav1.MergeDecision_MERGE_DECISION_APPROVE || view.MergeGate.GetRisk() != jidokav1.MergeRisk_MERGE_RISK_LOW || view.MergeGate.GetReason() != "Low-risk change covered by tests." {
+	if view := s.job(t, created.Id); view.State != tsunev1.JobState_JOB_STATE_DONE || view.PullRequest.GetNumber() != 7 || view.MergeGate.GetDecision() != tsunev1.MergeDecision_MERGE_DECISION_APPROVE || view.MergeGate.GetRisk() != tsunev1.MergeRisk_MERGE_RISK_LOW || view.MergeGate.GetReason() != "Low-risk change covered by tests." {
 		t.Fatalf("job = %v", view)
 	}
 	history, err := s.store.RunsOf(t.Context(), created.Id)
@@ -470,7 +470,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 		t.Fatalf("the workspace was not a clean clone: %q", status)
 	}
 	environment := s.read(t, "env")
-	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=jidoka-placeholder-", "JIDOKA_REPO=owner/repo", "JIDOKA_BRANCH=" + finished.Branch()} {
+	for _, want := range []string{"ANTHROPIC_API_KEY=fixture-anthropic", "GH_TOKEN=tsune-placeholder-", "TSUNE_REPO=owner/repo", "TSUNE_BRANCH=" + finished.Branch()} {
 		if !strings.Contains(environment, want) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}
@@ -484,7 +484,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if err != nil || len(page.Events) == 0 {
 		t.Fatalf("no activity arrived: %+v, %v", page, err)
 	}
-	if author := git(t, s.remote, "log", "-1", "--format=%s %ae", finished.Branch()); author != "use postgres jidoka-bot@users.noreply.github.com" {
+	if author := git(t, s.remote, "log", "-1", "--format=%s %ae", finished.Branch()); author != "use postgres tsune-bot@users.noreply.github.com" {
 		t.Fatalf("pushed commit = %s", author)
 	}
 	if body := s.github.PRBody(7); !strings.Contains(body, "## Summary") || !strings.Contains(body, "## Assumptions") || !strings.Contains(body, "Used Postgres") || !strings.Contains(body, "## Route\n\nFollowed the **Feature** playbook: The request adds a thing.") {
@@ -511,7 +511,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if len(creates) != 1 || creates[0] != "pr create --repo owner/repo --head "+finished.Branch()+" --title Use Postgres --body-file -" {
 		t.Fatalf("pr create calls = %q", creates)
 	}
-	if !strings.HasPrefix(agentRead, "jidoka-placeholder-") || !strings.HasPrefix(createdWith, "jidoka-placeholder-") || agentRead == createdWith {
+	if !strings.HasPrefix(agentRead, "tsune-placeholder-") || !strings.HasPrefix(createdWith, "tsune-placeholder-") || agentRead == createdWith {
 		t.Fatalf("the agent had %q and the pull request was created with %q, want two placeholders", agentRead, createdWith)
 	}
 	if title := s.github.PRTitle(7); title != "Use Postgres" {
@@ -520,7 +520,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if index := slices.IndexFunc(calls, func(call string) bool { return strings.HasPrefix(call, "pr view "+finished.Branch()) }); index < 0 || tokens[index] != agentRead {
 		t.Fatalf("the agent's gh pr view went out as call %d of %q with %q", index, calls, tokens)
 	}
-	for _, want := range []string{"JIDOKA_FORGE_HOST=github.com", "JIDOKA_FORGE_KIND=github", "JIDOKA_FORGE_TOKEN=jidoka-placeholder-", "GH_HOST=github.com"} {
+	for _, want := range []string{"TSUNE_FORGE_HOST=github.com", "TSUNE_FORGE_KIND=github", "TSUNE_FORGE_TOKEN=tsune-placeholder-", "GH_HOST=github.com"} {
 		if !strings.Contains(environment, want) {
 			t.Fatalf("missing %s in:\n%s", want, environment)
 		}
@@ -529,7 +529,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 	if err != nil || entries[len(entries)-1].Body != "Merged: https://github.com/owner/repo/pull/7" {
 		t.Fatalf("entries = %+v, err = %v", entries, err)
 	}
-	if status, _ := s.call(t, http.MethodPost, "/jidoka/jobs/"+created.Id+"/input", map[string]string{"text": "Use Postgres"}); status != http.StatusNotFound {
+	if status, _ := s.call(t, http.MethodPost, "/tsune/jobs/"+created.Id+"/input", map[string]string{"text": "Use Postgres"}); status != http.StatusNotFound {
 		t.Fatalf("a job took input: status = %d", status)
 	}
 }
@@ -563,7 +563,7 @@ func TestPullRequestStaysOpenWithoutAutoMergeOrACleanReview(t *testing.T) {
 			if merged := s.github.Merged(); len(merged) != 0 {
 				t.Fatalf("merged = %v", merged)
 			}
-			want := "JIDOKA_AUTO_MERGE=" + map[bool]string{true: "false", false: "true"}[test.projects != ""]
+			want := "TSUNE_AUTO_MERGE=" + map[bool]string{true: "false", false: "true"}[test.projects != ""]
 			if environment := s.read(t, "env"); !strings.Contains(environment, want) {
 				t.Fatalf("missing %s in:\n%s", want, environment)
 			}
@@ -718,7 +718,7 @@ func TestARejectedPushFailsTheJob(t *testing.T) {
 		t.Fatalf("the result does not say the change is saved: %s (run %+v)", last, runs[0])
 	}
 	s.waitForCleanup(t, runs[0].ID)
-	patchResponse, err := s.runClient().GetRunPatch(t.Context(), withToken(connect.NewRequest(&jidokav1.GetRunPatchRequest{RunId: runs[0].ID}), s.token))
+	patchResponse, err := s.runClient().GetRunPatch(t.Context(), withToken(connect.NewRequest(&tsunev1.GetRunPatchRequest{RunId: runs[0].ID}), s.token))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -751,7 +751,7 @@ func TestAJobThatNeedsNoChangeIsDoneWithoutAPullRequest(t *testing.T) {
 	if view := s.job(t, job.ID); view.PullRequest != nil {
 		t.Fatalf("job = %v", view)
 	}
-	if branches := git(t, s.remote, "branch", "--list", "jidoka/*"); branches != "" {
+	if branches := git(t, s.remote, "branch", "--list", "tsune/*"); branches != "" {
 		t.Fatalf("pushed %q", branches)
 	}
 }
@@ -766,7 +766,7 @@ func TestMergeGateCommentsAndHoldsHighRiskPullRequest(t *testing.T) {
 	if held.MergeGateDecision != "human_review" || held.MergeGateRisk != "high" || held.MergeGateReason != "Adds a destructive SQL database migration." {
 		t.Fatalf("persisted merge gate = %+v", held)
 	}
-	if view := s.job(t, job.ID); view.MergeGate.GetDecision() != jidokav1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW || view.MergeGate.GetRisk() != jidokav1.MergeRisk_MERGE_RISK_HIGH || view.MergeGate.GetReason() != "Adds a destructive SQL database migration." {
+	if view := s.job(t, job.ID); view.MergeGate.GetDecision() != tsunev1.MergeDecision_MERGE_DECISION_HUMAN_REVIEW || view.MergeGate.GetRisk() != tsunev1.MergeRisk_MERGE_RISK_HIGH || view.MergeGate.GetReason() != "Adds a destructive SQL database migration." {
 		t.Fatalf("job view = %v", view)
 	}
 	if merged := s.github.Merged(); len(merged) != 0 {

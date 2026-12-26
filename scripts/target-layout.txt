@@ -104,7 +104,7 @@ server internal/identity/*
 server internal/fleet/*
 
 cli internal/cli/*
-cli cmd/jidoka/*
+cli cmd/tsune/*
 
 forge internal/forge/*
 forge internal/githubapp/*

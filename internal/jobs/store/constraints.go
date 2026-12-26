@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/LeonBerner/jidoka/internal/database"
+	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 

@@ -8,7 +8,7 @@ package postgresdb
 import (
 	"context"
 
-	"github.com/LeonBerner/jidoka/internal/fleet/internal/sqlitedb"
+	"github.com/LeonBerner/tsune/internal/fleet/internal/sqlitedb"
 )
 
 const addRunner = `-- name: AddRunner :exec

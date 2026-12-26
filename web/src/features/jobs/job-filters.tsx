@@ -1,6 +1,6 @@
 import { ChevronDown, CornerDownLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Job } from "@/gen/jidoka/v1/jobs_pb";
+import type { Job } from "@/gen/tsune/v1/jobs_pb";
 import { cn, pressable } from "@/components/class-names";
 import { Kbd } from "@/components/kbd";
 import { facetOptions, facets, hasFilters, type Choices, type FacetId, type Filters, type Option } from "./list";

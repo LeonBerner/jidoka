@@ -3,8 +3,8 @@ package engine
 import (
 	"time"
 
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/metrics"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/metrics"
 )
 
 // claimBuckets reach from the claim objective in docs/slo.md, 2 s, to the
@@ -28,11 +28,11 @@ func measure(meter metrics.Meter) measured {
 		meter = metrics.Discard
 	}
 	return measured{
-		claim: meter.Histogram("jidoka_run_claim_seconds",
+		claim: meter.Histogram("tsune_run_claim_seconds",
 			"Seconds from a run's queued_at to the commit of a runner's claim of it, waiting for a free slot included.", claimBuckets),
-		lost: meter.Counter("jidoka_runs_lost_total",
+		lost: meter.Counter("tsune_runs_lost_total",
 			"Runs this process ended as lost, because their runner stopped renewing the lease."),
-		attempts: meter.Counter("jidoka_outbox_attempts_total",
+		attempts: meter.Counter("tsune_outbox_attempts_total",
 			"Attempts this process made to deliver an outbox row, by its kind and whether it was delivered, failed and will be tried again, or dropped as undeliverable.",
 			"kind", "outcome"),
 	}

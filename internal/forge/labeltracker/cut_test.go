@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	trackerport "github.com/LeonBerner/jidoka/internal/tracker"
-	"github.com/LeonBerner/jidoka/internal/tracker/trackertest"
+	trackerport "github.com/LeonBerner/tsune/internal/tracker"
+	"github.com/LeonBerner/tsune/internal/tracker/trackertest"
 )
 
 const lib = "code.test/owner/lib"
@@ -108,7 +108,7 @@ func TestRepliesComeFromAnIssueTheHostsListLeftOut(t *testing.T) {
 	closed.Open = false
 	host.comment(closed, "alice", "On a closed issue.", at(14))
 	host.comment(closed, "alice", "On a closed issue again.", at(15))
-	host.comment(host.add(repo, 5, "Unlabelled", at(5)), "alice", "On an issue that is not Jidoka's.", at(15))
+	host.comment(host.add(repo, 5, "Unlabelled", at(5)), "alice", "On an issue that is not Tsune's.", at(15))
 	gone := host.given(repo, 6, at(6))
 	host.comment(gone, "alice", "On an issue that is gone.", at(16))
 	gone.comments[0].IssueURL = "https://code.test/owner/app/issues/99"

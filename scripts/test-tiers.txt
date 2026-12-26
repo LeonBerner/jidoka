@@ -55,5 +55,5 @@ contract internal/step/contract
 contract internal/traces/otlp
 contract internal/updater
 
-e2e cmd/jidoka
+e2e cmd/tsune
 e2e internal/e2e

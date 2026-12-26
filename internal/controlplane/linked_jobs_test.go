@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
-	jidokav1 "github.com/LeonBerner/jidoka/api/jidoka/v1"
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/controlplane/planetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/forge/forgetest"
-	"github.com/LeonBerner/jidoka/internal/identity"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/forge/forgetest"
+	"github.com/LeonBerner/tsune/internal/identity"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 func planning() *factory.Factory {
@@ -49,7 +49,7 @@ func homeOnForge(repository string) *forgetest.Forge {
 	return github
 }
 
-func planOf(pipeline, key string) *jidokav1.CreateJobRequest {
+func planOf(pipeline, key string) *tsunev1.CreateJobRequest {
 	request := planetest.NewJob(key)
 	request.Pipeline = pipeline
 	return request
@@ -61,9 +61,9 @@ func startsLinked(jobs ...runnerv1.LinkedJob) runnerv1.Completion {
 	return completion
 }
 
-func startedBy(t *testing.T, p *planetest.Plane, id string, count int) map[string]*jidokav1.ChildJob {
+func startedBy(t *testing.T, p *planetest.Plane, id string, count int) map[string]*tsunev1.ChildJob {
 	t.Helper()
-	byTitle := map[string]*jidokav1.ChildJob{}
+	byTitle := map[string]*tsunev1.ChildJob{}
 	for _, child := range p.WaitForChildren(t, id, count) {
 		byTitle[child.Title] = child
 	}
@@ -87,10 +87,10 @@ func TestAJobListsItsLinkedJobsAsOnePieceOfWork(t *testing.T) {
 	))
 	started := startedBy(t, p, planner.Id, 3)
 	api, cancelled, prices := started["Return the currency"].Id, started["Document the currency"].Id, started["Show prices"].Id
-	planetest.Must(t, p.Operator.Jobs.CancelJob, &jidokav1.CancelJobRequest{JobId: cancelled})
+	planetest.Must(t, p.Operator.Jobs.CancelJob, &tsunev1.CancelJobRequest{JobId: cancelled})
 
-	github.SetPR(paymentsAPI, "jidoka/"+api, &forge.PR{Number: 12, Merged: true, MergeSHA: strings.Repeat("a", 40), ChangedAt: time.Now()})
-	github.SetPR(storefront, "jidoka/"+prices, &forge.PR{Number: 31})
+	github.SetPR(paymentsAPI, "tsune/"+api, &forge.PR{Number: 12, Merged: true, MergeSHA: strings.Repeat("a", 40), ChangedAt: time.Now()})
+	github.SetPR(storefront, "tsune/"+prices, &forge.PR{Number: 31})
 	github.SetPull(storefront, &forgetest.Pull{PR: forge.PullRequest{Number: 31, State: forge.PROpen}, Checks: []forge.Check{{Name: "test", State: forge.CheckPass}, {Name: "lint", State: forge.CheckFail}, {Name: "e2e", State: forge.CheckPending}}})
 	for _, run := range []*runnerv1.RunRequest{runner.Next(t), runner.Next(t)} {
 		if run.JobID != api && run.JobID != prices {
@@ -98,12 +98,12 @@ func TestAJobListsItsLinkedJobsAsOnePieceOfWork(t *testing.T) {
 		}
 		runner.Complete(t, run.RunID, planetest.Succeeded("Opened a pull request."))
 	}
-	p.WaitForState(t, api, jidokav1.JobState_JOB_STATE_DONE)
-	p.WaitForState(t, prices, jidokav1.JobState_JOB_STATE_PR_READY)
+	p.WaitForState(t, api, tsunev1.JobState_JOB_STATE_DONE)
+	p.WaitForState(t, prices, tsunev1.JobState_JOB_STATE_PR_READY)
 	nested := p.WaitForChildren(t, planner.Id, 4)[1].Id
 
 	var order []string
-	byID := map[string]*jidokav1.ChildJob{}
+	byID := map[string]*tsunev1.ChildJob{}
 	for _, child := range p.Job(t, planner.Id).Children {
 		order = append(order, child.Id)
 		byID[child.Id] = child
@@ -111,7 +111,7 @@ func TestAJobListsItsLinkedJobsAsOnePieceOfWork(t *testing.T) {
 	if want := []string{api, nested, cancelled, prices}; !slices.Equal(order, want) {
 		t.Fatalf("children = %v, want %v", order, want)
 	}
-	if got := byID[api]; got.Repo != paymentsAPI || got.ParentId != planner.Id || got.PullRequest.GetNumber() != 12 || got.PullRequest.GetState() != jidokav1.PullRequestState_PULL_REQUEST_STATE_MERGED || got.Checks != nil {
+	if got := byID[api]; got.Repo != paymentsAPI || got.ParentId != planner.Id || got.PullRequest.GetNumber() != 12 || got.PullRequest.GetState() != tsunev1.PullRequestState_PULL_REQUEST_STATE_MERGED || got.Checks != nil {
 		t.Fatalf("merged child = %v", got)
 	}
 	if got := byID[nested]; got.Title != "Show the currency" || got.ParentId != api || len(byID[api].Later) != 0 {
@@ -142,14 +142,14 @@ func TestALinkedJobThePersonMayNotReadIsLeftOut(t *testing.T) {
 		runnerv1.LinkedJob{Repo: planetest.Repository, Title: "Open part", Prompt: "Do it"},
 	))
 	started := startedBy(t, p, parent.Id, 2)
-	github.SetPR(secretRepo, "jidoka/"+started["Secret part"].Id, &forge.PR{Number: 5, Merged: true, MergeSHA: strings.Repeat("a", 40), ChangedAt: time.Now()})
+	github.SetPR(secretRepo, "tsune/"+started["Secret part"].Id, &forge.PR{Number: 5, Merged: true, MergeSHA: strings.Repeat("a", 40), ChangedAt: time.Now()})
 	for range started {
 		runner.Complete(t, runner.Next(t).RunID, planetest.Succeeded("Done."))
 	}
 	if all := p.WaitForChildren(t, parent.Id, 3); all[1].Title != "Under the secret part" {
 		t.Fatalf("the admin sees %v, want the job under the secret part too", all)
 	}
-	page := planetest.Must(t, dev.Jobs.GetJob, &jidokav1.GetJobRequest{JobId: parent.Id})
+	page := planetest.Must(t, dev.Jobs.GetJob, &tsunev1.GetJobRequest{JobId: parent.Id})
 	if len(page.Children) != 1 || page.Children[0].Id != started["Open part"].Id {
 		t.Fatalf("children = %v, want only %s", page.Children, started["Open part"].Id)
 	}
@@ -182,7 +182,7 @@ func TestALaterJobThePersonMayNotReadIsLeftOut(t *testing.T) {
 	sees := func(when string, person *planetest.Client, want ...string) {
 		t.Helper()
 		var got []string
-		page := planetest.Must(t, person.Jobs.GetJob, &jidokav1.GetJobRequest{JobId: parent.Id})
+		page := planetest.Must(t, person.Jobs.GetJob, &tsunev1.GetJobRequest{JobId: parent.Id})
 		for _, child := range page.Children {
 			got = append(got, child.Title)
 			for _, later := range child.Later {
@@ -198,8 +198,8 @@ func TestALaterJobThePersonMayNotReadIsLeftOut(t *testing.T) {
 	sees("while both work", dev, "Merges", "later: Open follow-up", "Is cancelled")
 	sees("while both work", reader, "Merges", "later: Secret follow-up", "later: Open follow-up", "Is cancelled", "later: Secret and cancelled")
 
-	planetest.Must(t, p.Operator.Jobs.CancelJob, &jidokav1.CancelJobRequest{JobId: cancelled})
-	github.SetPR(planetest.Repository, "jidoka/"+merges, &forge.PR{Number: 5, Merged: true, MergeSHA: strings.Repeat("a", 40), ChangedAt: time.Now()})
+	planetest.Must(t, p.Operator.Jobs.CancelJob, &tsunev1.CancelJobRequest{JobId: cancelled})
+	github.SetPR(planetest.Repository, "tsune/"+merges, &forge.PR{Number: 5, Merged: true, MergeSHA: strings.Repeat("a", 40), ChangedAt: time.Now()})
 	run := runner.Next(t)
 	if run.JobID != merges {
 		t.Fatalf("run = %+v, want one of %s", run, merges)
@@ -229,7 +229,7 @@ func TestAFailedTriggerNamesNoRepositoryThePersonMayNotRead(t *testing.T) {
 	errorFor := func(person *planetest.Client) string {
 		t.Helper()
 		for deadline := time.Now().Add(soon); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-			for _, delivery := range planetest.Must(t, person.Jobs.GetJob, &jidokav1.GetJobRequest{JobId: parent.Id}).Deliveries {
+			for _, delivery := range planetest.Must(t, person.Jobs.GetJob, &tsunev1.GetJobRequest{JobId: parent.Id}).Deliveries {
 				if delivery.Kind == "trigger" && delivery.LastError != "" {
 					return delivery.LastError
 				}
@@ -238,7 +238,7 @@ func TestAFailedTriggerNamesNoRepositoryThePersonMayNotRead(t *testing.T) {
 		t.Fatal("no trigger failed")
 		return ""
 	}
-	if got := errorFor(dev); strings.Contains(got, secretRepo) || got != "Jidoka could not start a linked job in a repository that it cannot show you" {
+	if got := errorFor(dev); strings.Contains(got, secretRepo) || got != "Tsune could not start a linked job in a repository that it cannot show you" {
 		t.Errorf("a person who may not read it sees %q", got)
 	}
 	if got := errorFor(reader); !strings.Contains(got, secretRepo) {
@@ -249,14 +249,14 @@ func TestAFailedTriggerNamesNoRepositoryThePersonMayNotRead(t *testing.T) {
 func TestAGateShowsTheJobsItWouldStart(t *testing.T) {
 	p := planetest.Start(t, planetest.Options{Factory: planning()})
 	runner := p.NewRunner(t, "runner-1")
-	waitsWith := func(key string, files map[string]string) []*jidokav1.GateTrigger {
+	waitsWith := func(key string, files map[string]string) []*tsunev1.GateTrigger {
 		t.Helper()
 		job := p.StartJob(t, planOf("approved", key))
 		runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{
 			State: string(runs.Waiting), GateStep: "approve",
 			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve", HeadSHA: "111", Patch: []byte("p"), ControlFiles: files},
 		})
-		return p.WaitForState(t, job.Id, jidokav1.JobState_JOB_STATE_WAITING).Job.GetGate().GetTriggers()
+		return p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_WAITING).Job.GetGate().GetTriggers()
 	}
 	gate := waitsWith("gate-shown", map[string]string{
 		"jobs.json": `[{"repo":"acme/storefront","title":"Show it","prompt":"Show the currency.","on_merge":[{"repo":"acme/home","prompt":"Document it."}]}]`,

@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/engine"
-	"github.com/LeonBerner/jidoka/internal/engine/enginetest"
-	"github.com/LeonBerner/jidoka/internal/factory"
-	"github.com/LeonBerner/jidoka/internal/forge"
-	"github.com/LeonBerner/jidoka/internal/jobs"
-	"github.com/LeonBerner/jidoka/internal/jobs/record"
-	"github.com/LeonBerner/jidoka/internal/metrics"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/engine"
+	"github.com/LeonBerner/tsune/internal/engine/enginetest"
+	"github.com/LeonBerner/tsune/internal/factory"
+	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/metrics"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 type recorded struct {
@@ -124,25 +124,25 @@ func TestARunThatFailsAStepAndIsRetriedIsCountedOnceForEachReport(t *testing.T) 
 	}})
 
 	meter.wantCounts(t, map[string]int{
-		"jidoka_runs_ended_total{default,owner/repo,failed}":    1,
-		"jidoka_runs_ended_total{default,owner/repo,succeeded}": 1,
-		"jidoka_run_retries_total{default,run_failed}":          1,
-		"jidoka_tokens_total{claude,opus,input}":                1200,
-		"jidoka_tokens_total{claude,opus,output}":               300,
+		"tsune_runs_ended_total{default,owner/repo,failed}":    1,
+		"tsune_runs_ended_total{default,owner/repo,succeeded}": 1,
+		"tsune_run_retries_total{default,run_failed}":          1,
+		"tsune_tokens_total{claude,opus,input}":                1200,
+		"tsune_tokens_total{claude,opus,output}":               300,
 	})
 	if got := len(meter.counts); got != 5 {
 		t.Errorf("counted %d series, want 5: %v", got, meter.counts)
 	}
 	for key, want := range map[string][]float64{
-		"jidoka_step_duration_seconds{default,checkout,succeeded}": {2, 1},
-		"jidoka_step_duration_seconds{default,work,failed}":        {5},
-		"jidoka_step_duration_seconds{default,work,succeeded}":     {3},
+		"tsune_step_duration_seconds{default,checkout,succeeded}": {2, 1},
+		"tsune_step_duration_seconds{default,work,failed}":        {5},
+		"tsune_step_duration_seconds{default,work,succeeded}":     {3},
 	} {
 		if got := meter.observed[key]; !slices.Equal(got, want) {
 			t.Errorf("%s = %v, want %v", key, got, want)
 		}
 	}
-	for _, key := range []string{"jidoka_run_duration_seconds{default,failed}", "jidoka_run_duration_seconds{default,succeeded}"} {
+	for _, key := range []string{"tsune_run_duration_seconds{default,failed}", "tsune_run_duration_seconds{default,succeeded}"} {
 		if got := meter.observed[key]; len(got) != 1 {
 			t.Errorf("%s = %v, want one run", key, got)
 		}
@@ -159,8 +159,8 @@ func TestALostRunIsCountedAsARetryOfItsJob(t *testing.T) {
 	expireLeases(t, e)
 	expireLeases(t, e)
 	meter.wantCounts(t, map[string]int{
-		"jidoka_runs_ended_total{default,owner/repo,interrupted}": 1,
-		"jidoka_run_retries_total{default,runner_lost}":           1,
+		"tsune_runs_ended_total{default,owner/repo,interrupted}": 1,
+		"tsune_run_retries_total{default,runner_lost}":           1,
 	})
 }
 
@@ -170,12 +170,12 @@ func TestAWaitAtAGateIsObservedWhenItEnds(t *testing.T) {
 	storeOf(e).SetClock(func() time.Time { return now })
 	job := newJob(t, e, record.NewJob{})
 	waitAtGates(t, e, map[string]jobs.Pause{job.ID: {Step: "approve", Message: "Go?", Timeout: time.Hour}})
-	if got := meter.observed["jidoka_gate_wait_seconds{default,timed_out}"]; len(got) != 0 {
+	if got := meter.observed["tsune_gate_wait_seconds{default,timed_out}"]; len(got) != 0 {
 		t.Fatalf("a wait that goes on was observed: %v", got)
 	}
 	now = now.Add(2 * time.Hour)
 	advance(t, e, job.ID)
-	if got := meter.observed["jidoka_gate_wait_seconds{default,timed_out}"]; !slices.Equal(got, []float64{7200}) {
+	if got := meter.observed["tsune_gate_wait_seconds{default,timed_out}"]; !slices.Equal(got, []float64{7200}) {
 		t.Fatalf("gate waits = %v, want one of 2h", meter.observed)
 	}
 }
@@ -187,7 +187,7 @@ func TestAFixRunOfPRStewardIsCountedByWhyItWasSent(t *testing.T) {
 	pull.Checks = []forge.Check{{Name: "Linux checks", State: forge.CheckFail, Link: "https://ci.example.test/99"}}
 	checkPRs(t, e)
 	checkPRs(t, e)
-	meter.wantCounts(t, map[string]int{"jidoka_steward_runs_total{default,failed_check}": 1})
+	meter.wantCounts(t, map[string]int{"tsune_steward_runs_total{default,failed_check}": 1})
 }
 
 func TestPipelinesBeyondTheBoundAreCountedAsOther(t *testing.T) {
@@ -203,9 +203,9 @@ func TestPipelinesBeyondTheBoundAreCountedAsOther(t *testing.T) {
 		complete(t, e, assignRun(t, e).RunID, runnerv1.Completion{State: string(runs.Failed), Error: "exit status 1"})
 	}
 	meter.wantCounts(t, map[string]int{
-		"jidoka_runs_ended_total{pipeline-000,owner/repo,failed}": 1,
-		"jidoka_runs_ended_total{pipeline-099,owner/repo,failed}": 1,
-		"jidoka_runs_ended_total{other,owner/repo,failed}":        1,
+		"tsune_runs_ended_total{pipeline-000,owner/repo,failed}": 1,
+		"tsune_runs_ended_total{pipeline-099,owner/repo,failed}": 1,
+		"tsune_runs_ended_total{other,owner/repo,failed}":        1,
 	})
 	if got := len(meter.counts); got != 101 {
 		t.Errorf("counted %d series, want 101", got)
@@ -220,7 +220,7 @@ func TestAClaimRecordsHowLongItsRunWaited(t *testing.T) {
 	queueRuns(t, e)
 	storeOf(e).SetClock(func() time.Time { return queuedAt.Add(90 * time.Second) })
 	assignRun(t, e)
-	waited := meter.observed["jidoka_run_claim_seconds"]
+	waited := meter.observed["tsune_run_claim_seconds"]
 	if len(waited) != 1 || waited[0] < 89 || waited[0] > 91 {
 		t.Fatalf("claim seconds = %v, want one of about 90", waited)
 	}
@@ -234,11 +234,11 @@ func TestALostRunIsCountedByTheProcessThatEndsIt(t *testing.T) {
 	assignRun(t, e)
 	storeOf(e).SetClock(time.Now)
 	expireLeases(t, e)
-	if got := meter.counts["jidoka_runs_lost_total"]; got != 1 {
+	if got := meter.counts["tsune_runs_lost_total"]; got != 1 {
 		t.Fatalf("runs lost = %d, want 1", got)
 	}
 	expireLeases(t, e)
-	if got := meter.counts["jidoka_runs_lost_total"]; got != 1 {
+	if got := meter.counts["tsune_runs_lost_total"]; got != 1 {
 		t.Fatalf("runs lost after a second sweep = %d, want still 1", got)
 	}
 }
@@ -258,8 +258,8 @@ func TestEachOutboxAttemptIsCountedByItsKindAndHowItEnded(t *testing.T) {
 	now = now.Add(time.Second)
 	deliver(t, e)
 	for key, want := range map[string]int{
-		"jidoka_outbox_attempts_total{message,failed}":    1,
-		"jidoka_outbox_attempts_total{message,delivered}": 1,
+		"tsune_outbox_attempts_total{message,failed}":    1,
+		"tsune_outbox_attempts_total{message,delivered}": 1,
 	} {
 		if got := meter.counts[key]; got != want {
 			t.Errorf("%s = %d, want %d (all: %v)", key, got, want, meter.counts)
@@ -272,7 +272,7 @@ func TestEachOutboxAttemptIsCountedByItsKindAndHowItEnded(t *testing.T) {
 		return forge.Classify(forge.Permanent, errors.New("locked"))
 	}
 	deliver(t, e)
-	if got := meter.counts["jidoka_outbox_attempts_total{message,dropped}"]; got != 1 {
+	if got := meter.counts["tsune_outbox_attempts_total{message,dropped}"]; got != 1 {
 		t.Errorf("dropped = %d, want 1 (all: %v)", got, meter.counts)
 	}
 }

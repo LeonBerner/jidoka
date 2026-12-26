@@ -7,9 +7,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/LeonBerner/jidoka/internal/agentrunner"
-	"github.com/LeonBerner/jidoka/internal/config"
-	"github.com/LeonBerner/jidoka/internal/runnerconfig"
+	"github.com/LeonBerner/tsune/internal/agentrunner"
+	"github.com/LeonBerner/tsune/internal/config"
+	"github.com/LeonBerner/tsune/internal/runnerconfig"
 )
 
 func loadConfig(options *commandOptions) (config.Config, error) {
@@ -37,7 +37,7 @@ func settingsPath(options *commandOptions, name string) (string, error) {
 		return "", fmt.Errorf("resolve %s: %w", name, err)
 	}
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("no %s in %s. Run Jidoka from the directory that holds its configuration, create one there with jidoka init, or pass --config", name, filepath.Dir(path))
+		return "", fmt.Errorf("no %s in %s. Run Tsune from the directory that holds its configuration, create one there with tsune init, or pass --config", name, filepath.Dir(path))
 	}
 	return path, nil
 }

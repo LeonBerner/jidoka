@@ -22,7 +22,7 @@ test("a delivery that failed shows what it was, the server's error, its attempts
   expect(html).toMatch(/Retrying in (3m|4m)/);
 });
 
-test("a delivery Jidoka gave up on says so, and does not promise a retry", () => {
+test("a delivery Tsune gave up on says so, and does not promise a retry", () => {
   const html = view({ kind: "webhook", attempts: 1, lastError: "404 Not Found", givenUp: true, createdAt: now });
   expect(html).toMatch(/Webhook/);
   expect(html).toMatch(/1 attempt</);

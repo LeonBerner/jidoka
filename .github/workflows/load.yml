@@ -26,9 +26,9 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: jidoka
-          POSTGRES_PASSWORD: jidoka
-          POSTGRES_DB: jidoka_test
+          POSTGRES_USER: tsune
+          POSTGRES_PASSWORD: tsune
+          POSTGRES_DB: tsune_test
         ports:
           - 5432:5432
         options: >-
@@ -46,12 +46,12 @@ jobs:
           cache: true
       - name: Run the load harness
         env:
-          TEST_POSTGRES_URL: postgres://jidoka:jidoka@127.0.0.1:5432/jidoka_test?sslmode=disable
-          JIDOKA_LOAD: "1"
-          JIDOKA_E2E_API_REPLICAS: "3"
-          JIDOKA_LOAD_RUNS: ${{ inputs.runs || '1000' }}
-          JIDOKA_LOAD_RUNNERS: ${{ inputs.runners || '50' }}
-          JIDOKA_LOAD_REPORT: ${{ runner.temp }}/load/report.json
+          TEST_POSTGRES_URL: postgres://tsune:tsune@127.0.0.1:5432/tsune_test?sslmode=disable
+          TSUNE_LOAD: "1"
+          TSUNE_E2E_API_REPLICAS: "3"
+          TSUNE_LOAD_RUNS: ${{ inputs.runs || '1000' }}
+          TSUNE_LOAD_RUNNERS: ${{ inputs.runners || '50' }}
+          TSUNE_LOAD_REPORT: ${{ runner.temp }}/load/report.json
         run: |
           mkdir -p "$RUNNER_TEMP/load"
           go test -run '^TestLoad$' -count=1 -v -timeout 25m ./internal/e2e

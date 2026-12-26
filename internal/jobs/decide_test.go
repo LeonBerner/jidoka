@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	runnerv1 "github.com/LeonBerner/jidoka/api/runner/v1"
-	"github.com/LeonBerner/jidoka/internal/runs"
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
+	"github.com/LeonBerner/tsune/internal/runs"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/decide.golden from Decide")
@@ -176,7 +176,7 @@ var events = []struct {
 		return RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Refused: "Over budget.", Retry: policies, OverBudget: &runnerv1.OverBudget{Scope: runnerv1.ScopeJob, Unit: runnerv1.UnitTokens, Limit: 2_000_000, Spent: 2_100_000}}}
 	}},
 	{"run ended: refused", func(Job) Event {
-		return RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Refused: "Jidoka could not load the saved checkpoint for this run.", Retry: policies}}
+		return RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Refused: "Tsune could not load the saved checkpoint for this run.", Retry: policies}}
 	}},
 	{"cannot run", func(Job) Event { return CannotRun{Reason: `Pipeline "fix" is not in the factory.`} }},
 	{"queue timed out", func(Job) Event {
@@ -274,7 +274,7 @@ var events = []struct {
 		return PRComments{Listed: j.Generation(), CommentBatch: CommentBatch{Through: now, Act: PRFix, By: "ana", Notes: []Note{{By: "ana", Comment: Comment{Body: "Rename it.", Key: "pr-comment:c1"}}}, Findings: "A bot found this.", Answer: "Working on it."}}
 	}},
 	{"pull request comments, a person's stop", func(j Job) Event {
-		return PRComments{Listed: j.Generation(), CommentBatch: CommentBatch{Through: now, Act: PRStop, By: "ana", Notes: []Note{{By: "ana", Comment: Comment{Body: "/jidoka stop"}}}, Answer: "Stopped."}}
+		return PRComments{Listed: j.Generation(), CommentBatch: CommentBatch{Through: now, Act: PRStop, By: "ana", Notes: []Note{{By: "ana", Comment: Comment{Body: "/tsune stop"}}}, Answer: "Stopped."}}
 	}},
 	{"pull request comments, a person's retry", func(j Job) Event {
 		return PRComments{Listed: j.Generation(), CommentBatch: CommentBatch{Through: now, Act: PRRetry, By: "ana", Answer: "Running again."}}
