@@ -82,6 +82,34 @@ func kindOf(ctx context.Context, command *cobra.Command, started bool, err error
 	return usage
 }
 
+// leftBehind is an error after which something exists or may exist. Ctrl+C keeps the note too.
+type leftBehind struct {
+	err  error
+	note string
+}
+
+func (l *leftBehind) Error() string { return l.err.Error() + ". " + l.note }
+func (l *leftBehind) Unwrap() error { return l.err }
+
+func interruptedText(err error) string {
+	if left, ok := errors.AsType[*leftBehind](err); ok {
+		return "interrupted. " + left.note
+	}
+	return "interrupted"
+}
+
+// lostAnswer adds a note to an error that leaves open if the control plane did the work.
+func lostAnswer(ctx context.Context, err error, note string) error {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return &leftBehind{ctx.Err(), note}
+	}
+	known, ok := errors.AsType[*failure](err)
+	if !ok || known.kind != failed && known.kind.exitCode != unavailable.exitCode {
+		return err
+	}
+	return &failure{kind: known.kind, err: &leftBehind{err, note}, fromServer: known.fromServer}
+}
+
 func canWorkLater(err error) (kind failureKind, can bool) {
 	if known, ok := errors.AsType[*failure](err); ok && known.kind.exitCode == unavailable.exitCode {
 		return known.kind, true

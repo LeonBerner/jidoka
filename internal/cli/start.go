@@ -202,7 +202,8 @@ func (s *startedServer) hints(ctx context.Context) (hints []string) {
 		hints = append(hints, "hint: you have no operator token to sign in with yet; create one: tsune token create <name>"+flag)
 	}
 	if connectsNoRepository(ctx, s.config, s.saved) {
-		hints = append(hints, fmt.Sprintf("hint: no repository is connected, so no job can start; add one to github.repositories in %s, then run tsune reload%s", s.config.Path(), flag))
+		hints = append(hints, "hint: no repository is connected, so no job can start; connect one: tsune project add <owner/name>"+flag,
+			fmt.Sprintf("hint: or add it to github.repositories in %s, then run tsune reload%s", s.config.Path(), flag))
 	}
 	switch token, source := s.config.GitHub.Token(os.Getenv); {
 	case s.config.GitHub.App != nil:

@@ -21,6 +21,9 @@ const environmentFD = "TSUNE_ENVIRONMENT_FD"
 // holds a secret.
 var shownEnvironment = []string{"GODEBUG", "GOGC", "GOMAXPROCS", "GOMEMLIMIT", "GOTRACEBACK", "GORACE", "GOCOVERDIR", contract.ProcessOwnerEnv}
 
+// Each command below these names hides its environment too.
+var hiddenEnvironment = []string{"start", "runner", "eval start"}
+
 // The kernel shows other processes of the user the environment a process started with, and on macOS
 // the sandbox cannot prevent it. So this process starts over as itself, with the same PID, and
 // takes its environment through a pipe.
@@ -64,7 +67,9 @@ func HideEnvironment(args []string) error {
 }
 
 func hidesEnvironment(args []string) bool {
-	return slices.Contains(args, "start") || slices.Contains(args, "runner")
+	command, _, _ := newRootCommand(&commandOptions{}).Find(args)
+	path := command.CommandPath() + " "
+	return slices.ContainsFunc(hiddenEnvironment, func(hidden string) bool { return strings.HasPrefix(path, "tsune "+hidden+" ") })
 }
 
 // takeEnvironment reads the environment HideEnvironment wrote. os.Setenv

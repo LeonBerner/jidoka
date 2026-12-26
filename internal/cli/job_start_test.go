@@ -589,6 +589,13 @@ func TestARepositoryThatIsNotConnectedNamesTheCommandThatConnectsIt(t *testing.T
 	}
 }
 
+func TestALineOfTheServerAboutTheRepositoryIsNotOneOfTheCommand(t *testing.T) {
+	plane := &startsPlane{refusal: connect.NewError(connect.CodeInvalidArgument, errors.New("no such repository\ntsune: a line of the server"))}
+	got := runStart(t, plane.serve(t).URL, unreadInput{t}, "--repo", "acme/shop", "Fix it")
+	requireTextError(t, got, 2)
+	requireSays(t, got.stderr, "not connected", "\n  tsune: a line of the server")
+}
+
 func TestAnInputNeedsANameAndNamesItOnce(t *testing.T) {
 	plane := &startsPlane{}
 	url := plane.serve(t).URL

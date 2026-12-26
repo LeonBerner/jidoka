@@ -187,9 +187,11 @@ Judge a pull request at one head, and merge that head only. An answer about an o
    control plane through `oneLine`.
 4. Give each error its kind from `internal/cli/failure.go`. For wrong use that the command finds after it
    starts, such as a bad value, return `wrongUse`. With `--json`, any other error with no kind exits with 1.
-5. Add the command to `commandCases` in `internal/cli/command_cases_test.go`. If it has no `--json`, give the
+5. Read a long text, such as a prompt, with `textSource` in `command_text.go`. If the command deletes something,
+   ask with `confirmation` in `confirm.go`, which adds `--yes`.
+6. Add the command to `commandCases` in `internal/cli/command_cases_test.go`. If it has no `--json`, give the
    reason in `withoutJSON` in `command_rules_test.go`.
-6. Add its row to [Commands](../commands.md).
+7. Add its row to [Commands](../commands.md).
 
 Do not give a command a `PersistentPreRun`. It replaces the one in `root.go`, which checks `--config` and
 marks the start of the command. If a hint names a command, add `configFlag`, so that the command works on the
@@ -200,8 +202,8 @@ The kinds in `failure.go` and the table of [exit codes](../commands.md#exit-code
 
 ## Change the API
 
-A server and its clients can come from different versions of Tsune. `tsune job`, `tsune reload`,
-`tsune blame` and `tsune eval` ask the server for its [API revision](../../GLOSSARY.md) before they do their
+A server and its clients can come from different versions of Tsune. `tsune project`, `tsune job`,
+`tsune reload`, `tsune blame` and `tsune eval` ask the server for its [API revision](../../GLOSSARY.md) before they do their
 work. If one side is too old, the command stops and names the side to update.
 
 1. Change the `.proto` file and generate the code, as [Set up and contribute](setup.md#change-the-api) says.

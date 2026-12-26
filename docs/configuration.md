@@ -506,9 +506,10 @@ get the name of the account.
 
 ### Projects
 
-You can also add a repository on Settings → Projects, with no restart. A file-backed automation
+You can also add a repository with [`tsune project add`](commands.md#connect-a-repository) or on
+Settings → Projects, with no restart. A file-backed automation
 names repositories that `github.repositories` lists. A UI-managed automation, `linear.projects`
-and `linear.teams` can also use repositories that an admin added on Settings → Projects.
+and `linear.teams` can also use repositories that an admin added in one of these two ways.
 
 ### PR Steward retries
 
