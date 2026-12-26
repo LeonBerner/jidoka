@@ -96,24 +96,8 @@ func TestExampleConfigsAndFactoryLoad(t *testing.T) {
 		if mergeStep.Run != "tsune merge --without-review --require-gate" {
 			t.Fatalf("default merge step run = %q, want tsune merge --without-review --require-gate", mergeStep.Run)
 		}
-		// tsune init stays small. Its pipelines are the default pipeline,
-		// formal-verify. formal-verify does nothing in a repository without
-		// formal checks. Recipes stay in examples/pipelines.
-		if got := slices.Sorted(maps.Keys(loaded.Pipelines)); !slices.Equal(got, []string{"default", "formal-verify"}) {
-			t.Fatalf("shipped pipelines = %v, want default and formal-verify", got)
-		}
-		formal, _ := loaded.Pipeline("formal-verify")
-		judged, ok := formal.MergeGate()
-		if !ok {
-			t.Fatal("formal-verify has no merge gate run")
-		}
-		wantJudged := []string{"checkout", "merge-gate", "verify", "merge"}
-		gotJudged := make([]string, 0, len(judged.Steps))
-		for _, step := range judged.Steps {
-			gotJudged = append(gotJudged, step.Name)
-		}
-		if !slices.Equal(gotJudged, wantJudged) || judged.Steps[2].Run != "tsune verify" || judged.Steps[3].Run != mergeStep.Run {
-			t.Fatalf("formal-verify's merge gate run = %v, want %v, with tsune verify last before the default merge", judged.Steps, wantJudged)
+		if got := slices.Sorted(maps.Keys(loaded.Pipelines)); !slices.Equal(got, []string{"default"}) {
+			t.Errorf("built-in pipelines = %v, want default alone: the others are recipes in examples/pipelines", got)
 		}
 		for _, agent := range []string{"implement", "fix-checks", "review", "revise", "publish", "merge-gate"} {
 			if _, ok := loaded.Agents[agent]; !ok {
@@ -365,6 +349,27 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		t.Fatalf("pr-only-observe merge step = %+v, want TSUNE_AUTO_MERGE=false with --without-review --require-gate", mergeStep)
 	}
 
+	formal, ok := loaded.Pipeline("formal-verify")
+	if !ok {
+		t.Fatal("formal-verify pipeline missing")
+	}
+	if formal.Extends != "default" || !slices.Equal(formal.PushGuard.Allow, []string{".tsune/verify/**"}) {
+		t.Fatalf("formal-verify extends %q and allows %v, want default and the formal checks of the repository", formal.Extends, formal.PushGuard.Allow)
+	}
+	judged, ok := formal.MergeGate()
+	if !ok {
+		t.Fatal("formal-verify has no merge gate run")
+	}
+	wantJudged := []string{"checkout", "merge-gate", "verify", "merge"}
+	gotJudged := make([]string, 0, len(judged.Steps))
+	for _, step := range judged.Steps {
+		gotJudged = append(gotJudged, step.Name)
+	}
+	builtIn, _ := loaded.Pipeline("default")
+	if !slices.Equal(gotJudged, wantJudged) || judged.Steps[2].Run != "tsune verify" || judged.Steps[3].Run != builtIn.Steps[len(builtIn.Steps)-1].Run {
+		t.Fatalf("formal-verify's merge gate run = %v, want %v, with tsune verify last before the default merge", judged.Steps, wantJudged)
+	}
+
 	frontend, ok := loaded.Pipeline("frontend")
 	if !ok {
 		t.Fatal("frontend pipeline missing")
@@ -412,6 +417,7 @@ func TestPipelineGalleryLoads(t *testing.T) {
 		{pipeline: "plan-and-build.yaml", agents: []string{"plan.md"}},
 		{pipeline: "staged-deploy.yaml"},
 		{pipeline: "pr-only-observe.yaml"},
+		{pipeline: "formal-verify.yaml"},
 		{pipeline: "frontend.yaml"},
 		{pipeline: "plan-across-repos.yaml", agents: []string{"plan-across-repos.md"}},
 		{pipeline: "review-lessons.yaml", agents: []string{"review-lessons.md"}},

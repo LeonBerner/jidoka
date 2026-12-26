@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -34,6 +35,15 @@ git commit --quiet -m 'change the state'
 	}
 }
 
+func installFormalVerify(t *testing.T, directory string) {
+	t.Helper()
+	body, err := os.ReadFile(filepath.Join("..", "..", "examples", "pipelines", "formal-verify.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(directory, "pipelines", "formal-verify.yaml"), string(body), 0o600)
+}
+
 func TestFormalChecksHoldAPullRequestThatBreaksAProperty(t *testing.T) {
 	for _, test := range []struct {
 		name, change, hold string
@@ -43,7 +53,7 @@ func TestFormalChecksHoldAPullRequestThatBreaksAProperty(t *testing.T) {
 		{"a change the check does not cover", "echo hello > other.txt", ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			s := startWith(t, options{claude: stateClaude(test.change)})
+			s := startWith(t, options{claude: stateClaude(test.change), factory: installFormalVerify})
 			seedFormalCheck(t, s.remote)
 			created := s.createPromptJob(t, "api:formal-verify", "formal-verify", "Change the state")
 			want := jobs.Done
