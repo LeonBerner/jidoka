@@ -283,8 +283,13 @@ func TestAStepAsksTheProxyForAForgeOnThisMachine(t *testing.T) {
 		"git.localhost": {"127.0.0.1", "0.0.0.0", "::1"},
 	} {
 		t.Run(host, func(t *testing.T) {
-			if host == "git.localhost" && runtime.GOOS != "darwin" {
-				t.Skip("only macOS always answers a name below localhost itself")
+			if host == "git.localhost" {
+				if runtime.GOOS != "darwin" {
+					t.Skip("the resolver may ask the network for a name below localhost")
+				}
+				if _, err := net.DefaultResolver.LookupHost(t.Context(), host); err != nil {
+					t.Skipf("this version of macOS does not know a name below localhost: %v", err)
+				}
 			}
 			address := host + ":" + port
 			path := filepath.Join(s.output, "step")
