@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -130,10 +129,7 @@ func TestAnEvalSendsTheFilesInEffectAndNotOnlyTheFolder(t *testing.T) {
 	writeConfigFile(t, directory, "candidate/prompts/rules.md", "Our rules.\n")
 	starts := &evalStarts{files: make(chan map[string]string, 1)}
 	path, handler := tsunev1connect.NewEvalServiceHandler(starts)
-	mux := http.NewServeMux()
-	mux.Handle("/api"+path, http.StripPrefix("/api", handler))
-	plane := httptest.NewServer(mux)
-	t.Cleanup(plane.Close)
+	plane := serveAPI(t, atRevision(revision.Server()), path, handler)
 
 	var stdout, stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"eval", "start", "--factory", "candidate", "--url", plane.URL, "--token", "operator", "j_1"}, strings.NewReader(""), &stdout, &stderr, "test"); code != 0 {

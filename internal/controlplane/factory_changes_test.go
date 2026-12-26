@@ -149,7 +149,8 @@ func TestAFactoryFileWithAByteThatIsNotTextIsShown(t *testing.T) {
 	})
 	t.Run("in the agents", func(t *testing.T) {
 		listed := planetest.Must(t, r.Operator.Agents.ListAgents, &tsunev1.ListAgentsRequest{})
-		if len(listed.Agents) != 1 || !strings.Contains(listed.Agents[0].Prompt, "Implement caf\uFFFD.") {
+		at := slices.IndexFunc(listed.Agents, func(agent *tsunev1.Agent) bool { return agent.Name == "implement" })
+		if at < 0 || !strings.Contains(listed.Agents[at].Prompt, "Implement caf\uFFFD.") {
 			t.Fatalf("agents = %v", listed.Agents)
 		}
 	})
