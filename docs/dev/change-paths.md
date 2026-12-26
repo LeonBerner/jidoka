@@ -183,12 +183,14 @@ side is too old, the command stops and names the side to update.
 
 1. Change the `.proto` file and generate the code, as [Set up and contribute](setup.md#change-the-api) says.
    Then change the code that answers, in `internal/controlplane`.
-2. Add one entry to `changes` in `api/tsune/revision/revision.go`, with the next number as its key. The
-   last key is the API revision. A pull request that only adds to the API adds an entry too, so that a
-   command can later name the revision that it needs. A pull request that does not change the API adds none.
+2. Add one entry to `changes` in `api/tsune/revision/revision.go`, with the next number as its key.
 3. If the change breaks one side, raise a number as the table says. Use each row that fits.
 4. Change the clients in `internal/cli` and `web/src`.
 5. Document it in `docs/run-api.md`.
+
+The last key of `changes` is the API revision. A pull request that only adds to the API adds an entry
+too. A command can then name the revision that it needs. A pull request that does not change the API adds
+no entry.
 
 In the table, a command is one that asks for the revision. An older command is one from a version of Tsune
 before the change. Nobody else has a promise from these numbers.
