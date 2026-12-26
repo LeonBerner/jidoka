@@ -45,6 +45,7 @@ contract internal/forgeauth
 contract internal/githubapp
 contract internal/identity
 contract internal/insights
+contract internal/jobclient
 contract internal/jobs/store
 contract internal/kuberunner
 contract internal/porttest

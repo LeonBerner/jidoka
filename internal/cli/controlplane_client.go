@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -47,28 +49,73 @@ func (f *serverFlags) add(command *cobra.Command, tokenKind string) {
 }
 
 func newClient[T any](plane controlPlane, timeout time.Duration, create func(connect.HTTPClient, string, ...connect.ClientOption) T) T {
-	calls := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
-		return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
-			request.Header().Set("Authorization", "Bearer "+plane.token)
-			response, err := next(ctx, request)
-			if err != nil {
-				return nil, plane.failed(err)
-			}
-			return response, nil
-		}
-	})
-	return create(httpClient(timeout), plane.url+"/api", connect.WithInterceptors(calls))
+	return create(httpClient(timeout), plane.url+"/api", connect.WithInterceptors(planeCalls{plane}))
 }
+
+// commandTransport pings a quiet HTTP/2 connection, because a dead one stays in the pool and each new call uses it again.
+var commandTransport = sync.OnceValue(func() http.RoundTripper {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.HTTP2 = &http.HTTP2Config{SendPingTimeout: 30 * time.Second, PingTimeout: 15 * time.Second}
+	return transport
+})
 
 // httpClient follows no redirect, because the token is only for the address that the person gave.
 func httpClient(timeout time.Duration) *http.Client {
-	return &http.Client{Timeout: timeout, CheckRedirect: func(next *http.Request, before []*http.Request) error {
+	return &http.Client{Transport: commandTransport(), Timeout: timeout, CheckRedirect: func(next *http.Request, before []*http.Request) error {
 		to, from := next.URL, before[0].URL
 		if to.Scheme == from.Scheme && to.Host == from.Host {
 			return errors.New("it redirects to another page on the same host, and a command follows no redirect. A proxy in front of it possibly needs a sign-in")
 		}
 		return fmt.Errorf("it redirects to %s://%s, and a command follows no redirect. If your control plane is at that address, give its full URL with --url or TSUNE_URL. If not, a proxy in front of it possibly needs a sign-in", to.Scheme, to.Host)
 	}}
+}
+
+// planeCalls gives each call the token, and each error its kind.
+type planeCalls struct{ plane controlPlane }
+
+func (c planeCalls) sign(header http.Header) { header.Set("Authorization", "Bearer "+c.plane.token) }
+
+func (c planeCalls) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
+	return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
+		c.sign(request.Header())
+		response, err := next(ctx, request)
+		if err != nil {
+			return nil, c.plane.failed(err)
+		}
+		return response, nil
+	}
+}
+
+func (c planeCalls) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
+	return func(ctx context.Context, spec connect.Spec) connect.StreamingClientConn {
+		stream := next(ctx, spec)
+		c.sign(stream.RequestHeader())
+		return planeStream{stream, c.plane}
+	}
+}
+
+func (planeCalls) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
+	return next
+}
+
+type planeStream struct {
+	connect.StreamingClientConn
+	plane controlPlane
+}
+
+func (s planeStream) Send(message any) error { return s.failed(s.StreamingClientConn.Send(message)) }
+
+func (s planeStream) Receive(message any) error {
+	return s.failed(s.StreamingClientConn.Receive(message))
+}
+
+func (s planeStream) CloseRequest() error { return s.failed(s.StreamingClientConn.CloseRequest()) }
+
+func (s planeStream) failed(err error) error {
+	if err == nil || errors.Is(err, io.EOF) {
+		return err
+	}
+	return s.plane.failed(err)
 }
 
 func (p controlPlane) shown() string { return withoutPassword(p.url) }
@@ -100,7 +147,7 @@ func parseControlPlaneURL(target string) (*url.URL, error) {
 	return parsed, nil
 }
 
-func (p controlPlane) failed(err error) error {
+func (p controlPlane) failed(err error) *failure {
 	code := connect.CodeOf(err)
 	answer, _ := errors.AsType[*connect.Error](err)
 	switch {
@@ -123,10 +170,12 @@ func (p controlPlane) checkRevision(ctx context.Context, needs int32) error {
 	asking := tsunev1connect.NewServerServiceClient(httpClient(operatorCallTimeout), p.url+"/api")
 	response, err := asking.GetServer(ctx, connect.NewRequest(&tsunev1.GetServerRequest{}))
 	if connect.CodeOf(err) == connect.CodeUnimplemented {
-		return &failure{kind: oldRevision, err: fmt.Errorf("the server at %s reports no API revision, but this client has revision %d, so update the server, or the URL is not that of a control plane", p.shown(), clientRevision.Revision)}
+		return &failure{kind: oldRevision, noPlane: true, err: fmt.Errorf("the server at %s reports no API revision, but this client has revision %d, so update the server, or the URL is not that of a control plane", p.shown(), clientRevision.Revision)}
 	}
 	if err != nil {
-		return p.failed(err)
+		failed := p.failed(err)
+		failed.noPlane = true
+		return failed
 	}
 	server := revision.Side{Revision: response.Msg.ApiRevision, OldestAccepted: response.Msg.OldestClientRevision}
 	client := clientRevision

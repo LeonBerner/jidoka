@@ -55,6 +55,8 @@ type failure struct {
 	kind       failureKind
 	err        error
 	fromServer bool
+	// noPlane is for a check of the revision that got an error, because a control plane answers that check for everybody.
+	noPlane bool
 }
 
 func (f *failure) Error() string { return f.err.Error() }

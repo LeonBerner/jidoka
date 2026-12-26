@@ -238,6 +238,11 @@ var rules = []rule{
 		why:     "the domain does not depend on its transport",
 	},
 	{
+		from:    []string{"internal/jobclient"},
+		mayOnly: []string{"api/tsune/v1/..."},
+		why:     "what the clients share knows only the contract of the API, so each of them can use it",
+	},
+	{
 		from:    []string{"internal/..."},
 		except:  []string{"internal/cli/..."},
 		mustNot: []string{"internal/cli/..."},

@@ -67,9 +67,9 @@ func waitOnFakeClock(t *testing.T, limit time.Duration, args []string, answer ht
 }
 
 func runOnFakeClock(ctx context.Context, args []string, answer http.HandlerFunc) commandRun {
-	before := http.DefaultTransport
-	http.DefaultTransport = inMemory{answer}
-	defer func() { http.DefaultTransport = before }()
+	before := commandTransport
+	commandTransport = func() http.RoundTripper { return inMemory{answer} }
+	defer func() { commandTransport = before }()
 	var stdout, stderr bytes.Buffer
 	code := Execute(ctx, slices.Concat(args, []string{"--url", "http://tsune.example.test", "--token", secretToken}), strings.NewReader(""), &stdout, &stderr, "test")
 	return commandRun{code, stdout.String(), stderr.String()}
