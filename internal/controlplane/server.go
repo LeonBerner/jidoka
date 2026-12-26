@@ -3,6 +3,7 @@ package controlplane
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -621,17 +622,25 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 	}
 	defer func() { stopSharing(); shared() }()
 	cfg := s.state().config
-	listener, err := net.Listen("tcp", cfg.Server.Listen)
-	if err != nil {
-		return fmt.Errorf("listen on %s: %w", cfg.Server.Listen, err)
+	var certificates []tls.Certificate
+	if cfg.Server.TLSCert != "" {
+		certificate, err := tls.LoadX509KeyPair(cfg.Server.TLSCert, cfg.Server.TLSKey)
+		if err != nil {
+			return fmt.Errorf("load server.tls_cert and server.tls_key: %w", err)
+		}
+		certificates = append(certificates, certificate)
 	}
-	defer listener.Close()
+	listeners, err := listen(cfg.Server.Listen, s.outside.holdsLoopback)
+	if err != nil {
+		return err
+	}
+	defer closeAll(listeners)
 	stopMetrics, err := s.serveMetrics(ctx, cfg.Telemetry, s.outside.metricsListening)
 	if err != nil {
 		return err
 	}
 	if onListening != nil {
-		onListening(listener.Addr())
+		onListening(listeners[0].Addr())
 	}
 	httpServer := &http.Server{
 		Handler:           s.Handler(role),
@@ -640,17 +649,20 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 		WriteTimeout:      httpWriteTimeout,
 		IdleTimeout:       httpIdleTimeout,
 		Protocols:         serverProtocols(),
+		TLSConfig:         &tls.Config{Certificates: certificates},
 	}
 	// Shutdown waits for every handler, and a stream never ends on its own.
 	httpServer.RegisterOnShutdown(s.feed.close)
-	served := make(chan error, 1)
-	go func() {
-		if cfg.Server.TLSCert != "" {
-			served <- httpServer.ServeTLS(listener, cfg.Server.TLSCert, cfg.Server.TLSKey)
-			return
-		}
-		served <- httpServer.Serve(listener)
-	}()
+	served := make(chan error, len(listeners))
+	for _, listener := range listeners {
+		go func() {
+			if len(certificates) > 0 {
+				served <- httpServer.ServeTLS(listener, "", "")
+				return
+			}
+			served <- httpServer.Serve(listener)
+		}()
+	}
 	bgCtx, stopBG := context.WithCancel(ctx)
 	defer stopBG()
 	drainCtx, cancelDrain := context.WithCancel(context.Background())
@@ -674,11 +686,15 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 
 	select {
 	case err = <-served:
+		closeAll(listeners)
 	case <-ctx.Done():
 		stopBG()
 		shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), httpShutdownTimeout)
 		defer cancel()
-		err = errors.Join(httpServer.Shutdown(shutdown), <-served)
+		err = httpServer.Shutdown(shutdown)
+		for range listeners {
+			err = errors.Join(err, <-served)
+		}
 	}
 	stopBG()
 	drainTimer := time.AfterFunc(backgroundShutdownTimeout, cancelDrain)
@@ -688,6 +704,30 @@ func (s *Server) Serve(ctx context.Context, role Role, onListening func(net.Addr
 		err = nil
 	}
 	return errors.Join(err, stopMetrics())
+}
+
+func listen(address string, holdLoopback bool) ([]net.Listener, error) {
+	first, err := net.Listen("tcp", address)
+	if err != nil {
+		return nil, fmt.Errorf("listen on %s: %w", address, err)
+	}
+	bound, ok := first.Addr().(*net.TCPAddr)
+	if !holdLoopback || !ok || !bound.IP.IsUnspecified() {
+		return []net.Listener{first}, nil
+	}
+	loopback := net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: bound.Port}
+	second, err := net.Listen("tcp", loopback.String())
+	if err != nil {
+		first.Close()
+		return nil, fmt.Errorf("listen on %s, which commands on this machine use: %w", loopback.String(), err)
+	}
+	return []net.Listener{first, second}, nil
+}
+
+func closeAll(listeners []net.Listener) {
+	for _, listener := range listeners {
+		_ = listener.Close()
+	}
 }
 
 // A runner's stream needs HTTP/2, and a control plane behind a proxy that ends

@@ -26,6 +26,7 @@ type outside struct {
 	githubAPI        string
 	linear           string
 	metricsListening func(net.Addr)
+	holdsLoopback    bool
 }
 
 // Intervals are how often the leader does its work, and how often an open
@@ -66,6 +67,12 @@ func WithLinearAddress(address string) Option {
 // before Serve reports its own.
 func WithMetricsListening(listening func(net.Addr)) Option {
 	return func(o *outside) { o.metricsListening = listening }
+}
+
+// WithLoopbackHeld also listens on 127.0.0.1 when server.listen is a wildcard. A system needs it if
+// another program can take that address beside the wildcard, as on macOS.
+func WithLoopbackHeld() Option {
+	return func(o *outside) { o.holdsLoopback = true }
 }
 
 func WithIntervals(intervals Intervals) Option {

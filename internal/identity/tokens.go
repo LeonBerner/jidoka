@@ -271,6 +271,7 @@ type TokenInfo struct {
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
 	RevokedAt  *time.Time
+	ExpiresAt  *time.Time
 }
 
 func (s *Store) ListTokens(ctx context.Context) ([]TokenInfo, error) {
@@ -290,6 +291,7 @@ func (s *Store) ListTokens(ctx context.Context) ([]TokenInfo, error) {
 			CreatedAt:  parseStamp(row.CreatedAt),
 			LastUsedAt: database.ParseTime(row.LastUsedAt),
 			RevokedAt:  database.ParseTime(row.RevokedAt),
+			ExpiresAt:  database.ParseTime(row.ExpiresAt),
 		})
 	}
 	return tokens, nil

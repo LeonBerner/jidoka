@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -20,7 +20,6 @@ import (
 	"github.com/LeonBerner/tsune/api/tsune/revision"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
-	"github.com/LeonBerner/tsune/internal/database"
 )
 
 const getServerPath = "/api/tsune.v1.ServerService/GetServer"
@@ -73,13 +72,23 @@ func (s *recordingServer) seen() []apiCall {
 
 func recordCalls(t *testing.T, next http.Handler) *recordingServer {
 	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return recordCallsOn(t, listener, next)
+}
+
+func recordCallsOn(t *testing.T, listener net.Listener, next http.Handler) *recordingServer {
+	t.Helper()
 	server := &recordingServer{}
-	server.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server.Server = &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		server.mu.Lock()
 		server.calls = append(server.calls, apiCall{r.URL.Path, r.Header.Get("Authorization")})
 		server.mu.Unlock()
 		next.ServeHTTP(w, r)
-	}))
+	})}}
+	server.Start()
 	t.Cleanup(server.Close)
 	return server
 }
@@ -198,38 +207,6 @@ func TestEveryCommandAsksForTheRevisionBeforeItDoesAnything(t *testing.T) {
 				t.Errorf("the server got %+v, want one %s with no token", calls, getServerPath)
 			}
 		})
-	}
-}
-
-func TestARefusedServerLeavesNoToken(t *testing.T) {
-	t.Setenv("TSUNE_URL", "")
-	t.Setenv("TSUNE_TOKEN", "")
-	useClientRevision(t, revision.Side{Revision: 40, OldestAccepted: 30})
-	directory := t.TempDir()
-	databasePath := filepath.Join(directory, "jobs.db")
-	options := &commandOptions{configPath: filepath.Join(directory, "config.yaml")}
-	if err := os.WriteFile(options.configPath, []byte("server:\n  database: "+databasePath+"\ngithub:\n  handle: bot\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	server := serveServer(t, atRevision(revision.Side{Revision: 60, OldestAccepted: 50}))
-
-	plane, err := dialControlPlane(t.Context(), options, server.URL, "", "reload")
-	if err == nil {
-		plane.close()
-		t.Fatal("the client called a server that needs a newer client")
-	}
-	if !strings.Contains(err.Error(), "update the client") {
-		t.Errorf("err = %v, want it to say \"update the client\"", err)
-	}
-
-	db, err := database.Open(databasePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	var tokens int
-	if err := db.Pool().QueryRowContext(t.Context(), `SELECT count(*) FROM tokens WHERE revoked_at IS NULL`).Scan(&tokens); err != nil || tokens != 0 {
-		t.Fatalf("tokens that work = %d, err = %v; want none", tokens, err)
 	}
 }
 

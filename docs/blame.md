@@ -7,8 +7,8 @@ code that merged through a job's pull request, with a merge commit, a squash or 
 
 1. Go to a clone of the repository that has its full history. In a shallow clone, run
    `git fetch --unshallow` first.
-2. Set `TSUNE_URL` and `TSUNE_TOKEN`. A token with the `read` scope is enough. On the machine of
-   the control plane, the command needs neither.
+2. Set `TSUNE_URL` and `TSUNE_TOKEN`. A token with the `read` scope is enough. In the
+   configuration directory of a control plane with SQLite, the command needs neither.
 3. Run the command:
 
    ```console
@@ -49,8 +49,8 @@ says when Tsune deletes the output and the activity of its runs.
 | `-L`, `--lines` | every line | Only these lines, in a form that `git blame -L` takes, such as `40,60`. You can repeat it |
 | `--json` | off | Print the answer as JSON |
 | `--repo` | the repository that `origin` names | The repository, as `owner/name`, or `host/owner/name` on a forge other than GitHub. In the clone of a fork, name the repository that has the jobs |
-| `--url` | `$TSUNE_URL`, or `config.yaml` | The URL of the control plane |
-| `--token` | `$TSUNE_TOKEN`, or the local database | The token for the control plane |
+| `--url` | `$TSUNE_URL`, or the control plane that runs from the configuration directory | The URL of the control plane |
+| `--token` | `$TSUNE_TOKEN`, or [the token for the commands on this machine](people.md#the-token-for-the-commands-on-this-machine) | The token for the control plane |
 
 The JSON has these fields:
 

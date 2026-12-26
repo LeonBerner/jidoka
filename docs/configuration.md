@@ -39,8 +39,8 @@ token file.
 If anything in `config.yaml` or the factory is not valid, the control plane refuses the reload. It
 keeps what it had, and returns the error.
 
-To reload a control plane on another machine, pass `--url` and `--token` to `tsune reload`, or set
-`TSUNE_URL` and `TSUNE_TOKEN`. A program can call `tsune.v1.PipelineService/Reload` with a full
+To reload a control plane on another machine, pass both `--url` and `--token` to `tsune reload`, or
+set both `TSUNE_URL` and `TSUNE_TOKEN`. A program can call `tsune.v1.PipelineService/Reload` with a full
 operator token.
 
 ### Reload from the web app
@@ -72,8 +72,8 @@ my-tsune/          a git repository
 ```
 
 Tsune reads a relative path in either file from the file's own directory. By default, Tsune
-writes everything under `.tsune/` beside the configuration: the database, the runner token and
-the run workspaces.
+writes everything under `.tsune/` beside the configuration: the database, the runner token, the
+[token for the commands](people.md#the-token-for-the-commands-on-this-machine) and the run workspaces.
 
 A pipeline can inherit from another pipeline with `extends: <pipeline>`. It can set its own
 `harness` and `model`, for the whole pipeline or for one step, and copy no agent or script.
@@ -345,6 +345,10 @@ On loopback, the control plane answers 421 to a request whose Host is not `local
 `127.0.0.1` or `[::1]`. This blocks DNS rebinding. On any other address, the control plane needs
 `public_url` or `auth.allow_token_only_public`, or it refuses to start.
 
+For a wildcard, such as `0.0.0.0` or `[::]`, the control plane also needs `127.0.0.1` on the same port.
+The commands on the machine use that address. If another program has it, the start fails. Stop
+that program, or choose another port.
+
 ### Public URL
 
 Tsune uses `public_url` for the GitHub OAuth callbacks, the invite links and the job links in
@@ -490,10 +494,37 @@ use the new configuration and factory. A job that is `working` but has no run ye
 lands counts as queued after it, so it takes the new factory. Forges are the exception: they are
 credentials, so every run uses the live ones.
 
-With no token, `tsune reload` makes an operator token in the local database for its one call. It
-sends the token only to a control plane on this machine (`localhost` or a loopback address), and
-deletes it after. The token stops working after five minutes in any case. The control plane
-deletes expired tokens when it starts and every hour.
+### How a command finds the control plane
+
+`tsune reload`, `tsune blame` and `tsune eval` read no setting and no database to reach the control
+plane. Each one takes the first value that it finds:
+
+| Value | Order |
+| --- | --- |
+| Address | `--url`, `TSUNE_URL`, then `.tsune/control-plane.json` beside `config.yaml` |
+| Token | `--token`, `TSUNE_TOKEN`, then `.tsune/commands.token` beside `config.yaml` |
+
+The control plane writes its address to `.tsune/control-plane.json` when it starts, and holds a lock on
+the file while it runs. A command uses the address only while a control plane holds the lock. The file
+stays after a stop or a crash, and then the command says that no control plane runs there.
+
+With SQLite, `tsune start` makes [the token in that folder](people.md#the-token-for-the-commands-on-this-machine).
+A command sends it only to the address in `control-plane.json`, and only when that is a loopback address.
+The scheme, the IP address and the port must be the same, so `localhost` does not count. For any other
+address, give both the address and a token: `--url` and `--token`, or `TSUNE_URL` and `TSUNE_TOKEN`. An
+example is a tunnel to another machine.
+
+With PostgreSQL there is no token file, so make a token with `tsune token create` and set `TSUNE_TOKEN`.
+
+Three cases need care:
+
+- If two control planes start from one folder, a command finds only the last one that started. Give each
+  one a folder of its own.
+- If two machines or containers share the folder, the address in it can belong to the other one. Give
+  the address and a token there.
+- If the file system does not support locks, such as some network file systems, a command finds no
+  control plane, and `tsune start` makes no token. `tsune start` prints a warning. Move the configuration
+  directory to a local disk, or give the address and a token.
 
 ## Limits
 
