@@ -261,3 +261,81 @@ func TestListBoardJobsCapsDoneTo20AndKeepsActiveUncapped(t *testing.T) {
 		}
 	}
 }
+
+func TestTheCountOfJobsThatNeedAPersonLeavesOutThoseThatWaitForChecks(t *testing.T) {
+	store := openStore(t)
+	start := func(repo, origin, name string) record.Job {
+		t.Helper()
+		work := request(repo + ":" + name)
+		work.Repo, work.Origin = repo, origin
+		job, _, err := store.CreateJob(t.Context(), work)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return job
+	}
+	number := 0
+	end := func(repo, origin, name string, event jobs.Event) {
+		t.Helper()
+		if _, ok, err := store.apply(t.Context(), start(repo, origin, name).ID, event); err != nil || !ok {
+			t.Fatalf("%s: apply = %v, %v", name, ok, err)
+		}
+	}
+	shipped := func(repo, origin, name, watch string) {
+		t.Helper()
+		number++
+		end(repo, origin, name, jobstest.RunEnd{State: jobs.PRReady, PRNumber: number, Shipping: watch}.Ended())
+	}
+	const open, secret = "owner/repo", "owner/secret"
+	start(open, "web", "queued")
+	end(open, "web", "waiting", moveTo(jobs.Waiting))
+	end(open, "web", "done", moveTo(jobs.Done))
+	end(open, "web", "failed", moveTo(jobs.Failed))
+	end(open, "web", "cancelled", moveTo(jobs.Cancelled))
+	shipped(open, "web", "waits for its checks", `{"head":"abc"}`)
+	shipped(open, "web", "waits, with no field set", `{}`)
+	shipped(open, "web", "held for a person", `{"head":"abc","hold":"A person decides"}`)
+	shipped(open, "web", "not watched", "")
+	shipped(open, "web", "has a watch that is not valid", `{"head":1}`)
+	shipped(open, "web", "has a watch that is not JSON", "watch")
+	end(secret, "linear", "waiting", moveTo(jobs.Waiting))
+	shipped(secret, "linear", "waits for its checks", `{"head":"abc"}`)
+	shipped(secret, "linear", "held for a person", `{"hold":"A person decides"}`)
+
+	inOpen := record.FilterCounts{Queued: 1, Waiting: 1, Done: 7, Failed: 1, Cancelled: 1, NeedsPerson: 5}
+	inSecret := record.FilterCounts{Waiting: 1, Done: 2, NeedsPerson: 2}
+	inBoth := record.FilterCounts{Queued: 1, Waiting: 2, Done: 9, Failed: 1, Cancelled: 1, NeedsPerson: 7}
+	for _, test := range []struct {
+		name     string
+		filter   record.JobFilter
+		readable jobs.Repos
+		want     record.FilterCounts
+	}{
+		{"every repository", record.JobFilter{}, jobs.EveryRepo(), inBoth},
+		{"a small page", record.JobFilter{Limit: 1, Offset: 2}, jobs.EveryRepo(), inBoth},
+		{"a page after the last job", record.JobFilter{Limit: 5, Offset: 100}, jobs.EveryRepo(), inBoth},
+		{"a filter by state, which the counts ignore", record.JobFilter{States: []string{string(jobs.Done)}}, jobs.EveryRepo(), inBoth},
+		{"a filter by repository", record.JobFilter{Repo: open}, jobs.EveryRepo(), inOpen},
+		{"a filter by source", record.JobFilter{Source: "linear"}, jobs.EveryRepo(), inSecret},
+		{"a source with no job", record.JobFilter{Source: "jira"}, jobs.EveryRepo(), record.FilterCounts{}},
+		{"only one repository readable", record.JobFilter{}, jobs.OnlyRepos(open), inOpen},
+		{"a filter by a repository that is not readable", record.JobFilter{Repo: secret}, jobs.OnlyRepos(open), record.FilterCounts{}},
+		{"a source that is only in a repository that is not readable", record.JobFilter{Source: "linear"}, jobs.OnlyRepos(open), record.FilterCounts{}},
+		{"no repository readable", record.JobFilter{}, jobs.Repos{}, record.FilterCounts{}},
+	} {
+		list, err := store.ListJobsPage(t.Context(), test.filter, test.readable)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if list.Counts != test.want {
+			t.Errorf("%s: the list counts %+v, want %+v", test.name, list.Counts, test.want)
+		}
+		board, err := store.ListBoardJobs(t.Context(), test.filter, test.readable, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if board.Counts != test.want {
+			t.Errorf("%s: the board counts %+v, want %+v", test.name, board.Counts, test.want)
+		}
+	}
+}

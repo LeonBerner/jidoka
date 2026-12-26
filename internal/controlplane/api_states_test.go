@@ -61,6 +61,7 @@ func checkTable[E protoEnum, N ~string](t *testing.T, table names[N, E]) {
 
 func TestEveryEnumValueTheAPISendsHasANameInItsTable(t *testing.T) {
 	checkTable[tsunev1.JobState](t, jobStates)
+	checkTable[tsunev1.JobGroup](t, jobGroups)
 	checkTable[tsunev1.RunState](t, runStates)
 	checkTable[tsunev1.StepState](t, stepStates)
 	checkTable[tsunev1.GateDecision](t, gateDecisions)

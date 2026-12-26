@@ -98,7 +98,8 @@ func jobsIn(t *testing.T, method protoreflect.MethodDescriptor, answer planetest
 	return found
 }
 
-func TestEachJobInAnAnswerNamesItsServer(t *testing.T) {
+func eachAnswerWithAJob(t *testing.T, check func(*testing.T, *place, []*tsunev1.Job)) {
+	t.Helper()
 	ranOnce := func(t *testing.T, at *place) {
 		at.saveAutomation(t)
 		planetest.Must(t, at.Operator.Automations.RunAutomation, &tsunev1.RunAutomationRequest{Name: "nightly"})
@@ -140,16 +141,22 @@ func TestEachJobInAnAnswerNamesItsServer(t *testing.T) {
 			default:
 				t.Fatalf("%s answers with a job, and no test calls it", name)
 			}
-			want := serverIDOf(t, at.Plane)
 			jobs := jobsIn(t, method, at.Operator.Post(t, planetest.PathOf(method), body))
 			if len(jobs) == 0 {
 				t.Fatal("the answer has no job, so this test checks nothing")
 			}
-			for _, job := range jobs {
-				if job.ServerId != want {
-					t.Errorf("job %s names the server %q, want %q", job.Id, job.ServerId, want)
-				}
-			}
+			check(t, at, jobs)
 		})
 	}
+}
+
+func TestEachJobInAnAnswerNamesItsServer(t *testing.T) {
+	eachAnswerWithAJob(t, func(t *testing.T, at *place, jobs []*tsunev1.Job) {
+		want := serverIDOf(t, at.Plane)
+		for _, job := range jobs {
+			if job.ServerId != want {
+				t.Errorf("job %s names the server %q, want %q", job.Id, job.ServerId, want)
+			}
+		}
+	})
 }

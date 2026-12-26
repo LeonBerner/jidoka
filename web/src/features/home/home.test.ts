@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { automation, figures, GateDecision, getJob, HistoryKind, job, JobListView, JobState, knownHarnesses, me as meMessage, pipelineStep, PullRequestState, queueWait, run, runner, runnerJob, RunState, setupPage, stats, StepKind, StepState, UserRole } from "@/testing/fixtures";
+import { automation, figures, GateDecision, getJob, HistoryKind, job, JobGroup, JobListView, JobState, knownHarnesses, me as meMessage, pipelineStep, PullRequestState, queueWait, run, runner, runnerJob, RunState, setupPage, stats, StepKind, StepState, UserRole } from "@/testing/fixtures";
 import { detailIds, fleetFigures, headline, homeJobs, homeSections, lampsOf, lineRequest, shownRows, upNext, weekFigures, handsFreeMerges } from "./home";
 import { inboxItems } from "@/shared/inbox";
 import { setupProblems } from "@/shared/setup";
@@ -27,6 +27,13 @@ test("Home reads every job on the line, uncapped, and the jobs that ended well l
 test("the line runs from the jobs a runner holds, to those waiting for CI, to those waiting for a runner, the oldest first", () => {
   const { onTheLine } = homeJobs({ line, now });
   expect(onTheLine.rows.map(item => item.job.id), "a pull request held for a person is in Needs you, not on the line").toStrictEqual(["j_running_old", "j_running_new", "j_ci", "j_queued_old", "j_queued_new"]);
+  expect(onTheLine.total).toBe(5);
+});
+
+test("a job that the server says needs a person is not on the line, because Needs you has it", () => {
+  const asks = job({ id: "j_asks", state: JobState.PR_READY, group: JobGroup.NEEDS_PERSON, pullRequest: { number: 7, waitsForChecks: true } });
+  const { onTheLine } = homeJobs({ line: [...line, asks], now });
+  expect(onTheLine.rows.map(item => item.job.id)).toStrictEqual(["j_running_old", "j_running_new", "j_ci", "j_queued_old", "j_queued_new"]);
   expect(onTheLine.total).toBe(5);
 });
 

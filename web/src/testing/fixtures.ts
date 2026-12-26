@@ -68,7 +68,21 @@ type JobInit = Omit<Friendly<typeof m.JobSchema>, "gate" | "pullRequest" | "merg
   mergeGate?: Part<typeof m.MergeGateSchema>;
 };
 
-export const job = ({ gate, pullRequest, mergeGate, ...init }: JobInit = {}) => build(m.JobSchema, { state: m.JobState.QUEUED, ...init, gate: gate && build(m.GateSchema, gate), pullRequest: pullRequest && build(m.PullRequestSchema, pullRequest), mergeGate: mergeGate && build(m.MergeGateSchema, mergeGate) });
+const groupOfState: Partial<Record<jobsPb.JobState, jobsPb.JobGroup>> = {
+  [m.JobState.QUEUED]: m.JobGroup.WORKING,
+  [m.JobState.RUNNING]: m.JobGroup.WORKING,
+  [m.JobState.WAITING]: m.JobGroup.NEEDS_PERSON,
+  [m.JobState.PR_READY]: m.JobGroup.NEEDS_PERSON,
+  [m.JobState.DONE]: m.JobGroup.ENDED,
+  [m.JobState.CANCELLED]: m.JobGroup.ENDED,
+};
+
+export function serverGroup(state: jobsPb.JobState, waitsForChecks = false): jobsPb.JobGroup {
+  if (state === m.JobState.PR_READY && waitsForChecks) return m.JobGroup.WORKING;
+  return groupOfState[state] ?? m.JobGroup.FAILED;
+}
+
+export const job = ({ gate, pullRequest, mergeGate, state = m.JobState.QUEUED, group = serverGroup(state, pullRequest?.waitsForChecks), ...init }: JobInit = {}) => build(m.JobSchema, { state, group, ...init, gate: gate && build(m.GateSchema, gate), pullRequest: pullRequest && build(m.PullRequestSchema, pullRequest), mergeGate: mergeGate && build(m.MergeGateSchema, mergeGate) });
 
 type StepInit = Friendly<typeof m.StepResultSchema>;
 type RunInit = Omit<Friendly<typeof m.RunSchema>, "steps" | "report"> & { steps?: Part<typeof m.StepResultSchema>[]; report?: Part<typeof m.RunReportSchema> };

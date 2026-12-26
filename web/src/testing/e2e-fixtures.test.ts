@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { fromJson, type DescMessage, type JsonValue } from "@bufbuild/protobuf";
+import { fromJson, isMessage, type DescMessage, type JsonValue } from "@bufbuild/protobuf";
 import { loadScenario, parseKey, respond, type FixtureResponse, type Scenario } from "../../e2e/fixtures.js";
 import * as schemas from "./fixtures";
 
@@ -14,6 +14,12 @@ function schemaNamed(name: string): DescMessage | undefined {
 }
 
 const procedureOf = (pathname: string) => pathname.match(/^\/api\/tsune\.v1\.(?:JobService|RunService|AutomationService|PipelineService|AgentService|IdentityService|TeamService|TokenService|SetupService|InsightsService|RunnerService)\/(\w+)$/)?.[1];
+
+function jobsIn(value: unknown): schemas.Job[] {
+  if (typeof value !== "object" || value === null) return [];
+  const inside = Object.values(value).flatMap(jobsIn);
+  return isMessage(value, schemas.JobSchema) ? [value, ...inside] : inside;
+}
 
 for (const file of scenarios) {
   const { responses }: { responses: Record<string, FixtureResponse> } = JSON.parse(readFileSync(join(fixtureDir, file), "utf8"));
@@ -34,7 +40,10 @@ for (const file of scenarios) {
         expect(Object.keys(response.body ?? {}).sort()).toStrictEqual(["code", "message"]);
         return;
       }
-      fromJson(reply, response.body ?? null);
+      const answer = fromJson(reply, response.body ?? null);
+      for (const job of jobsIn(answer)) {
+        expect(schemas.JobGroup[job.group], `${job.id} has the group that the server gives it`).toBe(schemas.JobGroup[schemas.serverGroup(job.state, job.pullRequest?.waitsForChecks)]);
+      }
     });
   }
 }

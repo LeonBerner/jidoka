@@ -15,6 +15,7 @@ import (
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
+	"github.com/LeonBerner/tsune/internal/factory"
 	"github.com/LeonBerner/tsune/internal/fakegh"
 	"github.com/LeonBerner/tsune/internal/forge"
 	"github.com/LeonBerner/tsune/internal/forge/forgetest"
@@ -174,7 +175,9 @@ type twoRepos struct {
 	open, secret *tsunev1.Job
 }
 
-func newTwoRepos(t *testing.T) twoRepos {
+func newTwoRepos(t *testing.T) twoRepos { return newTwoReposWith(t, nil) }
+
+func newTwoReposWith(t *testing.T, loaded *factory.Factory) twoRepos {
 	t.Helper()
 	github := forgetest.New()
 	github.SetPermission(planetest.Repository, "2", forge.PermissionRead)
@@ -182,7 +185,8 @@ func newTwoRepos(t *testing.T) twoRepos {
 		Config: func(settings *config.Config) {
 			settings.GitHub.Repositories = []string{planetest.Repository, secretRepo}
 		},
-		Forges: github.Forges(),
+		Factory: loaded,
+		Forges:  github.Forges(),
 	})
 	start := func(repository string) *tsunev1.Job {
 		request := planetest.NewJob("in " + repository)

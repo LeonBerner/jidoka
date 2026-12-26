@@ -36,7 +36,7 @@ test("sign in, find a job, then read what its steps printed", async () => {
   whenSignedIn(SetupService.method.getSetup, () => c.getSetup());
   whenSignedIn(SetupService.method.listRepositories, () => c.listRepositories(["owner/repo"]));
   whenSignedIn(JobService.method.listJobs, listJobsFrom([older, done]));
-  whenSignedIn(JobService.method.rerunJob, () => ({ job: c.create(c.JobSchema, { ...done, state: JobState.QUEUED }) }));
+  whenSignedIn(JobService.method.rerunJob, () => ({ job: c.create(c.JobSchema, { ...done, state: JobState.QUEUED, group: c.JobGroup.WORKING }) }));
   whenSignedIn(InsightsService.method.getStats, ({ days }) => {
     const daily = Array.from({ length: days }, (_, index) => ({ day: `2026-11-${String(index + 1).padStart(2, "0")}`, jobs: 1, succeeded: index % 2, failed: 1, cancelled: 0, opened: 2, merged: index % 2, steps: { implement: 2, review: 1, lint: index % 2 } }));
     const jobs = { total: 3, active: 1, done: 1, failed: 1, cancelled: 0 };
