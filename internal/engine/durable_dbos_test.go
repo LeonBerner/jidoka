@@ -66,7 +66,12 @@ var durableTemplate = databasetest.NewTemplate(func(path string) error {
 
 func (d durableDatabase) durable(t *testing.T, e *engine.Engine) *engine.Durable {
 	t.Helper()
-	durable, err := engine.NewDurableIn(e, d.path, d.schema)
+	address := d.path
+	if d.schema != "" {
+		// An engine that leads keeps two of these connections, so a pool of 2 hangs.
+		address += "&pool_max_conns=4"
+	}
+	durable, err := engine.NewDurableIn(e, address, d.schema)
 	if err != nil {
 		t.Fatal(err)
 	}
