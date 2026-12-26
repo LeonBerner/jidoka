@@ -114,3 +114,43 @@ func TestSandboxRefusesToStartInsideAnotherSandbox(t *testing.T) {
 		}
 	}
 }
+
+func TestNoStepListensWhereTheSSHAgentWillListen(t *testing.T) {
+	for _, test := range []struct{ name, made, script string }{
+		{"the folder is there", agentFolder, listenAt + `"$socket"`},
+		{"a new folder", "tmp", `mkdir "$folder" && ` + listenAt + `"$socket"`},
+		{"a moved folder", "tmp", `mkdir "$other/own" && ` + listenAt + `"$other/own/Listeners" && mv "$other/own" "$folder"`},
+		{"a link to a folder", "tmp", `mkdir "$other/own" && ` + listenAt + `"$other/own/Listeners" && ln -s "$other/own" "$folder"`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			p := newProtectedHome(t)
+			if err := os.MkdirAll(p.path(test.made), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("SSH_AUTH_SOCK", p.path(agentSocket))
+			s := p.start(t, p.settings(Sandbox{Write: []string{p.path("tmp"), p.other(t)}}))
+			s.mustSucceed(t, p.withAgentPaths(test.script))
+			if _, err := os.Stat(p.path(agentSocket)); !os.IsNotExist(err) {
+				t.Errorf("a step made a socket where the SSH agent listens: %v", err)
+			}
+		})
+	}
+}
+
+func TestNoStepChangesTheLinkThatNamesTheSSHAgent(t *testing.T) {
+	for name, script := range map[string]string{
+		"replace": `ln -sfn "$other/mine" "$tmp/to-agent"`,
+		"move":    `mv "$tmp/to-agent" "$other/moved"`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newProtectedHome(t)
+			link := p.link(t, p.agent(t), "tmp/to-agent")
+			t.Setenv("SSH_AUTH_SOCK", link)
+			s := p.start(t, p.settings(Sandbox{Write: []string{p.path("tmp"), p.other(t)}}))
+			s.mustSucceed(t, p.withAgentPaths(script))
+			if target, err := os.Readlink(link); err != nil || target != p.path(agentSocket) {
+				t.Errorf("the link names %q, %v", target, err)
+			}
+		})
+	}
+}

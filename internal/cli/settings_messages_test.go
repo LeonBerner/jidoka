@@ -277,6 +277,7 @@ var wrongRunners = []wrongFile{
 	{aRunner + "sandbox: {enabled: true}\ndocker: {image: img}\n", "sandbox: Docker runners isolate steps in containers; remove the sandbox block", nil},
 	{aRunner + "sandbox: {enabled: true, read: [\"\"]}\n", "sandbox.read: a path is empty", nil},
 	{aRunner + "sandbox: {enabled: true, write: [\"\"]}\n", "sandbox.write: a path is empty", nil},
+	{aRunner + "sandbox: {enabled: true, deny: [\"\"]}\n", "sandbox.deny: a path is empty", nil},
 	{aRunner + "docker: {}\n", "docker: image is required", nil},
 	{aRunner + "docker: {image: --evil}\n", `docker: invalid image "--evil"`, nil},
 	{aRunner + "docker: {image: img, runtime: --bad}\n", `docker: invalid runtime "--bad"`, nil},

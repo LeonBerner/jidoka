@@ -32,13 +32,18 @@ type Policy struct {
 	ReadOnly []string
 	// Pinned directories cannot be removed or renamed, so no read-only path below one can be moved
 	// away and replaced.
-	Pinned []string
+	Pinned   []string
+	Protect  []string
+	Held     []string
+	Kept     []string
+	Uncloned []string
 	// Deny lists paths that cannot be touched, even under Read or Write.
 	Deny []string
 	Tag  string
 
 	backend  *backend
 	launcher string
+	user     *syscall.Credential
 }
 
 func (p Policy) Wrap(command []string) []string {
@@ -77,10 +82,15 @@ type Options struct {
 	Write []string
 	// The container engines in Home are denied even when Read or Write would allow them.
 	Home string
-	// Protect lists the runner's own secrets, such as its token file and
-	// data directory. No PATH entry that holds one becomes readable.
+	// Protect lists files and directories that no step can read or write, whatever Read and Write say.
+	// Below one, a step has only its own run.
 	Protect []string
-	User    *syscall.Credential
+	// Unwritable lists files and directories that Write cannot open. A step can still read them.
+	Unwritable []string
+	// Agent is the socket of the SSH agent, or empty. No step can use it or put something else in its
+	// place, also when Write has a folder around it.
+	Agent string
+	User  *syscall.Credential
 }
 
 type Sandbox struct {
@@ -103,6 +113,10 @@ func New(options Options) (*Sandbox, error) {
 	if err != nil {
 		return nil, err
 	}
+	return newOn(host, launcher, options)
+}
+
+func newOn(host backend, launcher string, options Options) (*Sandbox, error) {
 	home, err := filepath.EvalSymlinks(options.Home)
 	if err != nil {
 		return nil, fmt.Errorf("sandbox: resolve home directory: %w", err)
