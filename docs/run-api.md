@@ -520,6 +520,9 @@ as after a merge on the forge. The call fails with `failed_precondition` in thes
 request for review. The pull request stays open. The call fails with `failed_precondition` for a
 job that ended.
 
+**Caution:** If the pull request is in the merge queue of the forge, remove it from the queue on the
+forge too. The cancel leaves it there, so the forge can still merge it.
+
 <!-- tsune.v1.JobService/CancelJob request -->
 ```json
 {"jobId": "j_cc205867de0efc0e"}
@@ -618,8 +621,21 @@ The call fails with `invalid_argument` for an empty message or one over 4096 byt
 
 ## Delete a job
 
-`tsune.v1.JobService/DeleteJob` removes a job with its runs, logs and history for good. It
-needs a full-scope token.
+`tsune.v1.JobService/DeleteJob` removes a job with its runs, saved patches, logs and
+history for good. It needs a full-scope token. It does not change the pull request of the job.
+
+The call fails with `failed_precondition` in these cases:
+
+- **The job works or waits at a gate.** Its state is `JOB_STATE_QUEUED`, `JOB_STATE_RUNNING` or
+  `JOB_STATE_WAITING`. [Cancel the job](#cancel-a-job) first.
+- **Tsune will still merge the pull request.** The state is `JOB_STATE_PR_READY`, and
+  `pullRequest.waitsForChecks` is true. [Cancel the job](#cancel-a-job) first. If the pull request is in
+  the merge queue of the forge, remove it there before you delete the job.
+- **A run of the job is still active.** After a cancel, the runner needs a moment to stop the work.
+  Try again soon.
+
+If the pull request waits for a person, you can delete the job with no cancel. Tsune then no longer
+follows the pull request.
 
 <!-- tsune.v1.JobService/DeleteJob request -->
 ```json
