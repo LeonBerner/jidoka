@@ -4,6 +4,7 @@
 # here, or is here twice.
 
 unit api/runner/v1
+unit api/tsune/revision
 unit internal/config
 unit internal/database/dsn
 unit internal/forge

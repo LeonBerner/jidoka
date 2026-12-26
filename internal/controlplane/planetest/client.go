@@ -25,6 +25,7 @@ type Client struct {
 	Pipelines   tsunev1connect.PipelineServiceClient
 	Runners     tsunev1connect.RunnerServiceClient
 	Runs        tsunev1connect.RunServiceClient
+	Server      tsunev1connect.ServerServiceClient
 	Setup       tsunev1connect.SetupServiceClient
 	Team        tsunev1connect.TeamServiceClient
 	Tokens      tsunev1connect.TokenServiceClient
@@ -91,6 +92,7 @@ func (p *Plane) client(header, value string) *Client {
 		Pipelines:   tsunev1connect.NewPipelineServiceClient(caller, api, get),
 		Runners:     tsunev1connect.NewRunnerServiceClient(caller, api, get),
 		Runs:        tsunev1connect.NewRunServiceClient(caller, api, get),
+		Server:      tsunev1connect.NewServerServiceClient(caller, api, get),
 		Setup:       tsunev1connect.NewSetupServiceClient(caller, api, get),
 		Team:        tsunev1connect.NewTeamServiceClient(caller, api, get),
 		Tokens:      tsunev1connect.NewTokenServiceClient(caller, api, get),

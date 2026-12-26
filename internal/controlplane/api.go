@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/descriptorpb"
 
+	"github.com/LeonBerner/tsune/api/tsune/revision"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 	"github.com/LeonBerner/tsune/internal/apicall"
@@ -28,6 +29,7 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	}
 	hide := connect.WithHandlerOptions(s.hideInternalErrors(), callCodes())
 	limit := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), hide)
+	mount(tsunev1connect.NewServerServiceHandler(serverAPI{side: revision.Server()}, limit))
 	mount(tsunev1connect.NewRunnerServiceHandler(runnerAPI{current: s.current, callers: s.callers, fleet: s.fleet, store: s.store, engine: s.engine, now: s.now, log: s.log}, limit))
 	mount(tsunev1connect.NewJobServiceHandler(s.jobAPI(), limit))
 	mount(tsunev1connect.NewRunServiceHandler(runAPI{callers: s.callers, store: s.store}, limit))

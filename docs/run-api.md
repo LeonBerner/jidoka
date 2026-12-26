@@ -651,6 +651,8 @@ Every call needs a token from `tsune token create`, sent as
 Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except these:
 
 - `GET /healthz`
+- `ServerService/GetServer`, which gives the [API revision](../GLOSSARY.md) of the server and the
+  oldest one that it accepts from a client
 - `IdentityService/GetAuthStatus`
 - `GET /auth/github/start` and `GET /auth/github/callback`
 - `IdentityService/PrepareInvite` and `IdentityService/SignIn`

@@ -31,6 +31,7 @@ var publicAnswers = map[string]connect.Code{
 	"tsune.v1.IdentityService.GetAuthStatus": 0,
 	"tsune.v1.IdentityService.SignIn":        connect.CodeUnauthenticated,
 	"tsune.v1.IdentityService.PrepareInvite": connect.CodeNotFound,
+	"tsune.v1.ServerService.GetServer":       0,
 }
 
 func TestEveryMethodFollowsTheAccessInTheContract(t *testing.T) {

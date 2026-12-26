@@ -1,7 +1,7 @@
 # Change paths
 
-Five changes touch many files: a job field, an option of an agent, a setting, a harness and a merge
-rule. This page lists the files of each, in the order that works best. Skip a line that your change
+Six changes touch many files: a job field, an option of an agent, a setting, a harness, a merge rule
+and the API. This page lists the files of each, in the order that works best. Skip a line that your change
 does not need. After each path, run `just check` and [the formal checks](setup.md#formal-checks) that
 cover the files.
 
@@ -174,3 +174,54 @@ gate and the review is in `internal/step/contract`.
 8. Document the rule in `docs/merging.md`.
 
 Judge a pull request at one head, and merge that head only. An answer about an older head merges nothing.
+
+## Change the API
+
+A server and its clients can come from different versions of Tsune. `tsune reload`, `tsune blame` and
+`tsune eval` ask the server for its [API revision](../../GLOSSARY.md) before they do their work. If one
+side is too old, the command stops and names the side to update.
+
+1. Change the `.proto` file and generate the code, as [Set up and contribute](setup.md#change-the-api) says.
+   Then change the code that answers, in `internal/controlplane`.
+2. Add one entry to `changes` in `api/tsune/revision/revision.go`, with the next number as its key.
+3. If the change breaks one side, raise a number as the table says. Use each row that fits.
+4. Change the clients in `internal/cli` and `web/src`.
+5. Document it in `docs/run-api.md`.
+
+The last key of `changes` is the API revision. A pull request that only adds to the API adds an entry
+too. A command can then name the revision that it needs. A pull request that does not change the API adds
+no entry.
+
+In the table, a command is one that asks for the revision. An older command is one from a version of Tsune
+before the change. Nobody else has a promise from these numbers.
+
+| The change | What to raise |
+| --- | --- |
+| Adds a method, a field or a value | Nothing |
+| Breaks no older command, such as another name for a method that only the web app calls | Nothing |
+| Breaks an older command, such as a field that is now required, or another name for a method that the command calls | `oldestClient`, to the new revision |
+| Makes one command need something newer, such as a new method or a new name | Nothing in `revision.go`. The command gives `Check` its own `OldestAccepted`: the revision that added what it needs |
+| Makes each command need something newer | `oldestServer`, to the revision that added it |
+
+So a command that needs a newer server refuses an older one, and the other commands still work with it.
+No command has a number of its own yet. The first one that needs it adds a parameter to `checkRevision` in
+`internal/cli/controlplane_client.go`.
+
+These rules keep the numbers true:
+
+- **Never lower a number or remove an entry.** A revert of a change is a change too. Keep the old entry,
+  and add a new one.
+- **One number has one change.** If another pull request took your number, take the next one. Then
+  correct each oldest revision that you raised.
+- **The answer of `GetServer` stays readable.** Never change its package, its service, its name or its
+  access. Never change the name, the number, the type or the meaning of a field in the answer. You can
+  add a field.
+
+The check does not cover these:
+
+- **`tsune forge token` and `tsune forge credential`.** Git runs them often, so they do not ask. After a
+  change that breaks `CreateReadToken`, an older command fails and does not say which side to update.
+  Name this in the pull request, because a person must update both sides together.
+- **The web app.** It comes with its server.
+- **The runner protocol.** It has no revision, because
+  [the control plane and its runners ship together](../runner-protocol.md).

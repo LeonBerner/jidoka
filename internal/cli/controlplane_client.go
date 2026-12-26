@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -14,6 +15,9 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/LeonBerner/tsune/api/tsune/revision"
+	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/LeonBerner/tsune/internal/identity"
 )
@@ -26,6 +30,8 @@ const (
 )
 
 var operatorCallTimeout = 30 * time.Second
+
+var clientRevision = revision.Client()
 
 // ownTokenLifetime is how long a token an operator command makes for itself
 // works. It covers one call with room to spare, so a command that cannot
@@ -51,6 +57,27 @@ func (p controlPlane) failed(err error) error {
 		return errors.New(failure.Message())
 	}
 	return err
+}
+
+func (p controlPlane) checkRevision(ctx context.Context) error {
+	client := tsunev1connect.NewServerServiceClient(&http.Client{Timeout: operatorCallTimeout}, p.url+"/api")
+	response, err := client.GetServer(ctx, connect.NewRequest(&tsunev1.GetServerRequest{}))
+	if connect.CodeOf(err) == connect.CodeUnimplemented {
+		return fmt.Errorf("the server at %s reports no API revision, but this client has revision %d, so update the server", p.url, clientRevision.Revision)
+	}
+	if err != nil {
+		return p.failed(err)
+	}
+	server := revision.Side{Revision: response.Msg.ApiRevision, OldestAccepted: response.Msg.OldestClientRevision}
+	switch revision.Check(clientRevision, server) {
+	case revision.UpdateServer:
+		return fmt.Errorf("the server at %s has API revision %d, but this client has revision %d and needs a server of revision %d or later, so update the server",
+			p.url, server.Revision, clientRevision.Revision, clientRevision.OldestAccepted)
+	case revision.UpdateClient:
+		return fmt.Errorf("the server at %s has API revision %d and needs a client of revision %d or later, but this client has revision %d, so update the client",
+			p.url, server.Revision, server.OldestAccepted, clientRevision.Revision)
+	}
+	return nil
 }
 
 // dialControlPlane sends a token that it makes only to a control plane on this machine.
@@ -91,11 +118,14 @@ func dialControlPlane(ctx context.Context, options *commandOptions, flagURL, fla
 		return controlPlane{}, fmt.Errorf("invalid control plane URL %q", targetURL)
 	}
 	plane := controlPlane{url: strings.TrimRight(targetURL, "/"), token: authToken, close: func() {}}
+	if authToken == "" && !isLoopbackHost(parsed.Hostname()) {
+		return controlPlane{}, fmt.Errorf("the control plane at %s is not on this machine; pass --url and --token (or set TSUNE_URL and TSUNE_TOKEN) to reach it", plane.url)
+	}
+	if err := plane.checkRevision(ctx); err != nil {
+		return controlPlane{}, err
+	}
 	if authToken != "" {
 		return plane, nil
-	}
-	if !isLoopbackHost(parsed.Hostname()) {
-		return controlPlane{}, fmt.Errorf("the control plane at %s is not on this machine; pass --url and --token (or set TSUNE_URL and TSUNE_TOKEN) to reach it", plane.url)
 	}
 	db, err := database.Open(dbPath)
 	if err != nil {

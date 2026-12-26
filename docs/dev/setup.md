@@ -56,6 +56,7 @@ messages, the Connect handlers and the TypeScript client come from it.
    [Security in the code](security.md#who-can-read-and-write) says what else a method needs.
 3. Run `just generate`, and commit its output.
 4. Fix each place where `npm run build` fails.
+5. Give the change its API revision, as [Change paths](change-paths.md#change-the-api) says.
 
 The runner protocol in `api/runner/v1` is Go types, and has a
 [specification](../runner-protocol.md). Change the specification, the types and the conformance suite

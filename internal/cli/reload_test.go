@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -212,12 +213,18 @@ func TestATokenACommandMakesGoesOnlyToThisMachineAndExpires(t *testing.T) {
 			t.Fatalf("dial %s with a token of its own: err = %v, want a refusal", remote, err)
 		}
 	}
-	plane, err := dialControlPlane(t.Context(), options, "http://otherhost:8080", "an-operator-token", "reload")
+	server := serveServer(t, atRevision(clientRevision))
+	port := server.Listener.Addr().(*net.TCPAddr).Port
+	// Go dials the unspecified address as this machine, but it is no loopback address.
+	plane, err := dialControlPlane(t.Context(), options, fmt.Sprintf("http://0.0.0.0:%d", port), "an-operator-token", "reload")
 	if err != nil || plane.token != "an-operator-token" {
 		t.Fatalf("a token the operator gave goes where they say: plane = %+v, err = %v", plane, err)
 	}
 
-	for _, local := range []string{"http://127.0.0.1:8080", "http://localhost:8080", "http://[::1]:8080"} {
+	if !isLoopbackHost("::1") {
+		t.Error("::1 is not this machine")
+	}
+	for _, local := range []string{fmt.Sprintf("http://127.0.0.1:%d", port), fmt.Sprintf("http://localhost:%d", port)} {
 		plane, err := dialControlPlane(t.Context(), options, local, "", "reload")
 		if err != nil {
 			t.Fatalf("dial %s: %v", local, err)
