@@ -9,7 +9,7 @@ test("regenerating and revoking a token each say what stops working", () => {
   expect(regenerateConsequence(apiToken({ name: "grafana", role: OPERATOR, scope: TokenScope.READ }))).toBe("Its old token stops working. Whatever uses it needs the new one.");
   expect(revokeConsequence(apiToken({ name: "alice", role: OPERATOR, current: true }))).toBe("This signs you out, and the token can’t be brought back");
   expect(revokeConsequence(apiToken({ name: "mac-mini", role: RUNNER }))).toBe("Its runner stops taking jobs, and the token can’t be brought back");
-  expect(revokeConsequence(apiToken({ name: "deploy-bot", role: OPERATOR, scope: TokenScope.RUN }))).toBe("Its API and MCP access ends, and the token can’t be brought back");
+  expect(revokeConsequence(apiToken({ name: "deploy-bot", role: OPERATOR, scope: TokenScope.RUN }))).toBe("Its API access ends, and the token can’t be brought back");
   expect(revokeConsequence(apiToken({ name: "helper", role: TokenRole.FORGE }))).toBe("Its agent can’t read repositories any more, and the token can’t be brought back");
   expect(revokeConsequence(apiToken({ name: "octo", role: OPERATOR }))).toBe("Its sign-ins end, and the token can’t be brought back");
 });
@@ -27,8 +27,8 @@ test("roles, scopes and token counts read as words", () => {
   expect(scopeLabel(TokenScope.READ)?.[0]).toBe("Read only");
   expect(tokenKinds.map(k => k.label)).toStrictEqual([
     "Person (full access)",
-    "Bot that runs jobs (MCP and API)",
-    "Bot that reads (MCP and API)",
+    "Bot that runs jobs (API)",
+    "Bot that reads (API)",
     "Runner",
   ]);
   for (const kind of tokenKinds) expect(`${kind.label} ${kind.hint}`, "no em or en dashes in copy").not.toMatch(/[—–]/);

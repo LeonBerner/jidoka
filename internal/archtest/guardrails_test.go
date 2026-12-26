@@ -44,7 +44,7 @@ func TestCheckDocsTests(t *testing.T) {
 		"internal/b/b_test.go": []byte(`os.ReadFile("../../ARCHITECTURE.md")`),
 		"internal/c/c_test.go": []byte(`filepath.Join(root, "docs", "factory.md")`),
 		"internal/d/d_test.go": []byte(`os.WriteFile(filepath.Join(dir, "notes.md"), body, 0o600)`),
-		"internal/e/e_test.go": []byte(`os.ReadFile("../../docs/mcp.md")`),
+		"internal/e/e_test.go": []byte(`os.ReadFile("../../docs/gates.md")`),
 		"internal/f/f_test.go": []byte(`Trigger{Pipeline: "docs"}`),
 	}
 	problems := checkDocsTests(files, []byte("# comment\ninternal/a\ninternal/d\ninternal/e\ninternal/gone\n"))

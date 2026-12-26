@@ -1,5 +1,4 @@
 import type { GetGitHubSettingsResponse, GetLinearSettingsResponse, LinearProjectRoute, LinearTeamRoute, RepositoryAccess, SetupCheck } from "@/gen/jidoka/v1/setup_pb";
-import { TokenScope, type Token } from "@/gen/jidoka/v1/tokens_pb";
 import { sentence } from "@/shared/sentence";
 import { isForgeCheck, isProblem } from "@/shared/setup";
 
@@ -35,15 +34,12 @@ function found(checks: SetupCheck[], connected: string): string {
   return state === "connected" ? connected : "";
 }
 
-const isBot = (token: Token) => !token.revokedAt && (token.scope === TokenScope.RUN || token.scope === TokenScope.READ);
-
-export function integrations({ checks = [], tokens = [] }: { checks?: SetupCheck[]; tokens?: Token[] }): Integration[] {
+export function integrations({ checks = [] }: { checks?: SetupCheck[] }): Integration[] {
   const named = (name: string) => checks.filter(check => check.name === name);
   const github = named("GitHub");
   const forges = checks.filter(isForgeCheck);
   const linear = named("Linear");
   const traces = named("OpenTelemetry");
-  const bots = tokens.filter(isBot).length;
   return [
     {
       name: "GitHub",
@@ -68,14 +64,6 @@ export function integrations({ checks = [], tokens = [] }: { checks?: SetupCheck
       state: standing(linear),
       detail: "",
       href: "#/settings/integrations/linear",
-    },
-    {
-      name: "MCP",
-      kind: "Bots and assistants",
-      does: "Lets a bot or an assistant list, start and read jobs with a token of its own",
-      state: bots ? "connected" : "off",
-      detail: bots ? `${bots} bot ${bots === 1 ? "token" : "tokens"}` : "",
-      href: "#/settings/tokens",
     },
     {
       name: "OpenTelemetry",

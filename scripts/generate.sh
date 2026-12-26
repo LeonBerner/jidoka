@@ -14,7 +14,7 @@ for sqlite in internal/*/internal/sqlitedb internal/*/*/internal/sqlitedb; do
 done
 
 # Start from nothing, so a deleted proto leaves no stale output behind.
-rm -rf api/jidoka/v1/jidokav1connect api/jidoka/v1/jidokav1mcp web/src/gen
+rm -rf api/jidoka/v1/jidokav1connect web/src/gen
 rm -f api/jidoka/v1/*.pb.go
 buf lint
 buf generate

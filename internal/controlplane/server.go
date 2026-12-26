@@ -560,7 +560,6 @@ func (s *Server) Handler(role Role) http.Handler {
 		mux.HandleFunc("GET /auth/github/start", s.githubOAuthStart)
 		mux.HandleFunc("GET /auth/github/callback", s.githubOAuthCallback)
 		s.mountRunnerProtocol(mux)
-		mux.Handle("/mcp", s.mcpHandler(mux))
 		mux.HandleFunc(forgeReadRoute, s.readForge)
 		mux.Handle("/", http.FileServerFS(web.Files()))
 	}
@@ -594,7 +593,7 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 
 // No browser or proxy may cache such an answer.
 func answersACaller(path string) bool {
-	return strings.HasPrefix(path, "/api/") || path == "/mcp" || strings.HasPrefix(path, "/auth/") || strings.HasPrefix(path, forgeReadRoute)
+	return strings.HasPrefix(path, "/api/") || strings.HasPrefix(path, "/auth/") || strings.HasPrefix(path, forgeReadRoute)
 }
 
 func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {

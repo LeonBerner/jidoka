@@ -16,10 +16,10 @@ import (
 
 func TestEachRoleServesItsOwnRoutes(t *testing.T) {
 	all := planetest.Start(t, planetest.Options{})
-	type answers struct{ health, list, watch, mcp bool }
+	type answers struct{ health, list, watch bool }
 	for role, want := range map[controlplane.Role]answers{
-		controlplane.RoleAll:       {health: true, list: true, watch: true, mcp: true},
-		controlplane.RoleAPI:       {health: true, list: true, watch: true, mcp: true},
+		controlplane.RoleAll:       {health: true, list: true, watch: true},
+		controlplane.RoleAPI:       {health: true, list: true, watch: true},
 		controlplane.RoleFanout:    {health: true, watch: true},
 		controlplane.RoleScheduler: {health: true},
 	} {
@@ -38,7 +38,6 @@ func TestEachRoleServesItsOwnRoutes(t *testing.T) {
 			health: p.Anyone().Get(t, "/healthz").Status == http.StatusOK,
 			list:   planetest.CodeOf(listErr) != connect.CodeUnimplemented,
 			watch:  watched,
-			mcp:    p.Operator.Post(t, "/mcp", map[string]any{}).Status != http.StatusNotFound,
 		}
 		if got != want {
 			t.Errorf("%s answers %+v, want %+v", role, got, want)

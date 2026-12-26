@@ -22,8 +22,8 @@ comes to look. The mark is the andon cord that any worker on the line can pull, 
   pipeline's `retry:` block says.
 - **Runs anywhere.** A runner is a small daemon that dials out to the control plane, so it needs no
   inbound route. Start one on a Mac or a Linux VM (in a sandbox if you like), Docker or Kubernetes.
-- **Any trigger.** A job starts from the web app, a schedule, an issue tracker, an MCP bot, or
-  `curl` against the run API.
+- **Any trigger.** A job starts from the web app, a schedule, an issue tracker, or `curl`
+  against the run API.
 - **Code that you can trace.** `jidoka blame` says which job each line of a file came from, and why
   that job ran.
 - **Changes you can measure.** **Insights** compares harnesses and models by success rate, time to
@@ -113,7 +113,7 @@ how to use API keys, and what to set up for a team.
 Jobs start from these places:
 
 - the web app: **New job** or **Automations**
-- the [run API](docs/run-api.md) or [MCP](docs/mcp.md)
+- the [run API](docs/run-api.md)
 - a schedule
 - [GitHub Issues](docs/github-issues.md),
   [Forgejo issues](docs/forgejo.md#5-take-work-from-issues-optional) or [Linear](docs/linear.md)
@@ -150,7 +150,7 @@ open a job or a page, or to approve a gate.
 | Automations | Saved and scheduled jobs from the database or `factory/automations/`. Create, edit, and run them, as they are or with a one-off prompt, harness, model, `runs_on`, or pipeline inputs |
 | New job | Pick a repository and a pipeline, fill in the pipeline's inputs, write a prompt, and start a job |
 | Runners | Each runner (`local`, `docker`, `docker (runsc)` or `kubernetes`), its labels and harnesses, busy slots, and queue wait times |
-| Settings | Projects, each with its auto-merge switch, cap and home repository. Integrations (GitHub with its App, Forgejo, Linear, MCP and OpenTelemetry). Team and invites. Tokens. Your account |
+| Settings | Projects, each with its auto-merge switch, cap and home repository. Integrations (GitHub with its App, Forgejo, Linear and OpenTelemetry). Team and invites. Tokens. Your account |
 
 ## How a job ships
 

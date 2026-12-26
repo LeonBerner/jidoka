@@ -1,13 +1,9 @@
-import { useQuery } from "@connectrpc/connect-query";
 import { ExternalLink } from "lucide-react";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cardGrid, cn } from "@/components/class-names";
-import { TokenService } from "@/gen/jidoka/v1/tokens_pb";
-import { errorText, useRetry, useRevalidating } from "@/api/query";
-import { sentence } from "@/shared/sentence";
 import { SettingsHead } from "./head";
 import { integrations, integrationsLine, type Integration, type IntegrationState } from "./integrations";
 import { useSetup } from "./use-setup";
@@ -51,7 +47,7 @@ function IntegrationsSkeleton() {
   return <div data-settings-skeleton role="status" aria-busy="true">
     <span className="sr-only">Loading integrations</span>
     <div aria-hidden="true" className={cardGrid}>
-      {["w-16", "w-20", "w-14", "w-12", "w-28"].map((name, index) => <div key={index} data-skeleton-card className={card}>
+      {["w-16", "w-20", "w-14", "w-28"].map((name, index) => <div key={index} data-skeleton-card className={card}>
         <div className="flex items-center gap-3">
           <Skeleton className="size-(--size-element-sm)" />
           <div className="flex flex-col gap-1"><Skeleton className={name} /><Skeleton className="h-3 w-24" /></div>
@@ -67,15 +63,11 @@ function IntegrationsSkeleton() {
 
 export function IntegrationsPage() {
   const { setup, loadError, refreshing, retrying, retry } = useSetup();
-  const tokens = useQuery(TokenService.method.listTokens, {}, { select: reply => reply.tokens });
-  const tokensRetry = useRetry(tokens.refetch);
-  const tokensRefreshing = useRevalidating(tokens.isFetching);
-  const error = loadError || sentence(errorText(tokens.error));
-  const cards = setup && tokens.data ? integrations({ checks: setup.checks, tokens: tokens.data }) : null;
-  const loading = !cards && !error;
+  const cards = setup ? integrations({ checks: setup.checks }) : null;
+  const loading = !cards && !loadError;
   return <>
-    <SettingsHead title="Integrations" sub={cards && integrationsLine(cards)} loading={loading} refreshing={Boolean(cards && (refreshing || tokensRefreshing))} />
-    {error && <ErrorBanner message={error} onRetry={() => { retry(); tokensRetry.retry(); }} retrying={retrying || tokensRetry.retrying} />}
+    <SettingsHead title="Integrations" sub={cards && integrationsLine(cards)} loading={loading} refreshing={Boolean(cards && refreshing)} />
+    {loadError && <ErrorBanner message={loadError} onRetry={retry} retrying={retrying} />}
     {loading && <IntegrationsSkeleton />}
     {cards && <ul aria-label="Integrations" className={cardGrid}>
       {cards.map(integration => <IntegrationCard key={integration.name} integration={integration} />)}

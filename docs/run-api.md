@@ -701,7 +701,6 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | --- | --- |
 | `web` | The web app |
 | `api` | A call with a token, such as `curl` |
-| `mcp` | A bot that calls the [MCP endpoint](mcp.md) |
 | `schedule` | An automation |
 | `trigger` | A [`trigger:` step or `on_merge`](linked-jobs.md#triggers-and-on_merge) that started a child job |
 | `github`, `linear` | An issue tracker, such as [GitHub Issues](github-issues.md) or [Linear](linear.md) |

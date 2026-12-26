@@ -1,6 +1,6 @@
 # 0027: The forge decides who may read a repository's jobs
 
-*   **Status:** Accepted
+*   **Status:** Accepted, amended by [0037](0037-no-mcp-server.md)
 *   **Date:** 2026-12-17
 
 ## Context

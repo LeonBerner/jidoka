@@ -165,7 +165,7 @@ steps:
 A job goes through the two pipelines like this:
 
 - **Plan and build.** A `feature` job can start from [GitHub Issues](github-issues.md),
-  [Linear](linear.md), the web app, the Run API or MCP. It checks out the repository, and `plan`
+  [Linear](linear.md), the web app or the Run API. It checks out the repository, and `plan`
   writes `$JIDOKA_DIR/plan.md`. `implement` then builds one commit for each piece of the plan.
 - **Pull request.** `publish`, `merge-gate` and `merge` open the pull request, or merge it
   automatically. The pull request lists the pieces, so a person can review it one commit at a

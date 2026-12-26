@@ -28,7 +28,7 @@ a person sends back runs again from an earlier step, and then reaches the gate a
 _Avoid_: approval step, checkpoint
 
 **Job source**:
-Where a job came from: the web app, the run API, MCP, an automation, a trigger, an issue tracker,
+Where a job came from: the web app, the run API, an automation, a trigger, an issue tracker,
 or an eval.
 _Avoid_: channel
 

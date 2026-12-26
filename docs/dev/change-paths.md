@@ -67,7 +67,7 @@ Do this only if a caller must see the field:
    fields for **Start one like this**, and drops a field that it does not name.
 5. If a change of the field makes another read stale, add that read to `web/src/api/live.ts`.
 6. If `jidoka blame` shows it, change `internal/cli/blame.go`.
-7. Document it in `docs/run-api.md`, and in `docs/mcp.md` if an agent uses it.
+7. Document it in `docs/run-api.md`.
 
 ### Give it to a step
 

@@ -49,3 +49,4 @@ of Jidoka.
 | [0034](0034-the-jobs-row-is-the-truth.md) | The `jobs` row and `human_touches` are the truth, and the event log is their history: no event holds a copy of its job |
 | [0035](0035-domain-driven-and-hexagonal.md) | Domain-driven design and hexagonal architecture are the core principles: each module of 0032 is a bounded context that owns its words, its rules and its tables, a job and its runs are one aggregate, `job/decide` is to have types of its own, and the packages of `platform` import nothing else from Jidoka |
 | [0036](0036-the-public-site-is-a-placeholder.md) | The public site is one page that holds the place of the new landing page, and the guides are on GitHub until they come back in the new look |
+| [0037](0037-no-mcp-server.md) | Jidoka has no MCP server, because it cost more to maintain and, for a developer tool, more to use: the run API replaces it now, and a CLI with `--json` and an agent skill are the plan and do not exist yet |

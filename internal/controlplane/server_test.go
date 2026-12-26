@@ -56,7 +56,6 @@ func TestAPIAnswersAreNeverStored(t *testing.T) {
 		{"an answer", list, p.Operator},
 		{"a refusal", list, p.Anyone()},
 		{"the runner protocol", planetest.ExchangePath, p.Anyone()},
-		{"MCP", "/mcp", p.Anyone()},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			answer := test.by.Post(t, test.path, map[string]any{})

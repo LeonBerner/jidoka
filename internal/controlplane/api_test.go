@@ -172,6 +172,7 @@ func TestAPIRefusesWhatItDoesNotServe(t *testing.T) {
 		{"an unknown procedure", p.Operator.Post(t, "/api/jidoka.v1.RunnerService/Nope", nil), http.StatusNotFound},
 		{"an unknown service", p.Operator.Post(t, "/api/jidoka.v1.NoService/ListRunners", nil), http.StatusNotFound},
 		{"a descriptor that is no method", p.Operator.Post(t, "/api/jidoka.v1.Runner/ListRunners", nil), http.StatusNotFound},
+		{"the route of the MCP server", p.Operator.Post(t, "/mcp", nil), http.StatusNotFound},
 		{"the route a job took an answer on", p.Operator.Post(t, "/jidoka/jobs/j_1/input", nil), http.StatusNotFound},
 		{"a GET of a method with side effects", p.Operator.Get(t, "/api/jidoka.v1.RunnerService/RemoveRunner?encoding=json&message=%7B%22name%22%3A%22x%22%7D"), http.StatusMethodNotAllowed},
 	} {

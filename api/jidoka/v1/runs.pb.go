@@ -552,7 +552,7 @@ var File_jidoka_v1_runs_proto protoreflect.FileDescriptor
 
 const file_jidoka_v1_runs_proto_rawDesc = "" +
 	"\n" +
-	"\x14jidoka/v1/runs.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x14jidoka/v1/jobs.proto\x1a\x13jidoka/v1/mcp.proto\"P\n" +
+	"\x14jidoka/v1/runs.proto\x12\tjidoka.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16jidoka/v1/access.proto\x1a\x14jidoka/v1/jobs.proto\"P\n" +
 	"\x14ListRunEventsRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12!\n" +
 	"\fafter_cursor\x18\x02 \x01(\x03R\vafterCursor\"e\n" +
@@ -588,11 +588,11 @@ const file_jidoka_v1_runs_proto_rawDesc = "" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"H\n" +
 	"\x13GetRunPatchResponse\x12\x14\n" +
 	"\x05patch\x18\x01 \x01(\fR\x05patch\x12\x1b\n" +
-	"\tfile_name\x18\x02 \x01(\tR\bfileName2\xaa\x02\n" +
+	"\tfile_name\x18\x02 \x01(\tR\bfileName2\xa6\x02\n" +
 	"\n" +
 	"RunService\x12_\n" +
-	"\rListRunEvents\x12\x1f.jidoka.v1.ListRunEventsRequest\x1a .jidoka.v1.ListRunEventsResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x03\x90\x02\x01\x12`\n" +
-	"\fGetRunOutput\x12\x1e.jidoka.v1.GetRunOutputRequest\x1a\x1f.jidoka.v1.GetRunOutputResponse\"\x0f\x88\xb5\x18\x02\x90\xb5\x18\x01\x98\xb5\x18\x03\x90\x02\x01\x12Y\n" +
+	"\rListRunEvents\x12\x1f.jidoka.v1.ListRunEventsRequest\x1a .jidoka.v1.ListRunEventsResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x03\x90\x02\x01\x12\\\n" +
+	"\fGetRunOutput\x12\x1e.jidoka.v1.GetRunOutputRequest\x1a\x1f.jidoka.v1.GetRunOutputResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x03\x90\x02\x01\x12Y\n" +
 	"\vGetRunPatch\x12\x1d.jidoka.v1.GetRunPatchRequest\x1a\x1e.jidoka.v1.GetRunPatchResponse\"\v\x88\xb5\x18\x02\x98\xb5\x18\x03\x90\x02\x01B5Z3github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1b\x06proto3"
 
 var (
@@ -645,7 +645,6 @@ func file_jidoka_v1_runs_proto_init() {
 	}
 	file_jidoka_v1_access_proto_init()
 	file_jidoka_v1_jobs_proto_init()
-	file_jidoka_v1_mcp_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

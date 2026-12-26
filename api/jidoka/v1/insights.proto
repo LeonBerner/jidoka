@@ -5,7 +5,6 @@ package jidoka.v1;
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "jidoka/v1/access.proto";
-import "jidoka/v1/mcp.proto";
 
 option go_package = "github.com/LeonBerner/jidoka/api/jidoka/v1;jidokav1";
 
@@ -18,7 +17,6 @@ service InsightsService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (jidoka.v1.access) = ACCESS_READ;
     option (jidoka.v1.forge_permission) = FORGE_PERMISSION_READ;
-    option (jidoka.v1.mcp_tool) = true;
   }
 
   // GetLedger averages what the pull requests merged since a time cost and how

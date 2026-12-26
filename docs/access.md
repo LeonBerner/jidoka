@@ -10,8 +10,8 @@ A person sees only what is of the repositories that their own linked account may
 ([ADR 0027](adr/0027-the-forge-decides-who-may-read-a-repositorys-jobs.md)).
 
 - **The rest.** Jidoka leaves the rest out of lists, counts and insights. A request for one of its
-  jobs or runs gets the answer that there is none. The web app, the API, MCP and live updates all
-  go by this.
+  jobs or runs gets the answer that there is none. The web app, the API and live updates all go
+  by this.
 - **API tokens.** A team member's API token reads what that member may.
 - **No account.** Someone with no linked account, or whose account is gone, sees no repository.
 - **Delay.** Jidoka keeps the forge's answer for an hour. When someone loses or gets access on the

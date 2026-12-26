@@ -127,13 +127,10 @@ func TestAForgeTokenReadsOnlyWhatItsOwnerMayReadEvenForAnAdmin(t *testing.T) {
 	}
 }
 
-func TestAForgeTokenCannotSignInOrUseMCP(t *testing.T) {
+func TestAForgeTokenCannotSignIn(t *testing.T) {
 	p, _, boss := startOnForge(t)
 	token := newForgeToken(t, p, boss, "owner/repo")
 	if answer := p.Anyone().Post(t, signInPath, map[string]any{"token": token}); answer.Status != http.StatusForbidden || !strings.Contains(string(answer.Body), "forge token") {
 		t.Errorf("sign in = %d %s", answer.Status, answer.Body)
-	}
-	if answer := p.WithToken(token).Post(t, "/mcp", rpc("tools/list", nil)); answer.Status != http.StatusForbidden {
-		t.Errorf("MCP = %d %s", answer.Status, answer.Body)
 	}
 }

@@ -14,7 +14,7 @@ Approve normal engineering work that someone can reverse, with `decision: "appro
 
 - features, UI updates, bug fixes, internal refactors and performance improvements with the tests
   they need. The line count does not matter when the diff is coherent and does the requested task.
-- new HTTP API, MCP, CLI, webhook, runner backend or observability endpoints and handlers
+- new HTTP API, CLI, webhook, runner backend or observability endpoints and handlers
 - unit, integration and end-to-end tests, documentation, copy changes and development
   configuration
 - patch or minor dependency updates

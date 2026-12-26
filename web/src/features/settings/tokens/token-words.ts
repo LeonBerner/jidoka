@@ -8,21 +8,21 @@ export const tokenKinds: TokenKind[] = [
     label: "Person (full access)",
     role: TokenRole.OPERATOR,
     scope: TokenScope.FULL,
-    hint: "Signs in to the web app and uses the API, MCP and CLI.",
+    hint: "Signs in to the web app and uses the API and the CLI.",
   },
   {
     value: "operator:run",
-    label: "Bot that runs jobs (MCP and API)",
+    label: "Bot that runs jobs (API)",
     role: TokenRole.OPERATOR,
     scope: TokenScope.RUN,
-    hint: "Lists and inspects jobs, reads output, and starts, reruns or cancels jobs via MCP and the API. Cannot sign in to the web app or manage settings.",
+    hint: "Lists and inspects jobs, reads output, and starts, reruns or cancels jobs via the API. Cannot sign in to the web app or manage settings.",
   },
   {
     value: "operator:read",
-    label: "Bot that reads (MCP and API)",
+    label: "Bot that reads (API)",
     role: TokenRole.OPERATOR,
     scope: TokenScope.READ,
-    hint: "Lists and inspects jobs, automations, stats and output via MCP and the API. Cannot start, rerun or cancel jobs.",
+    hint: "Lists and inspects jobs, automations, stats and output via the API. Cannot start, rerun or cancel jobs.",
   },
   {
     value: "runner",
@@ -38,20 +38,20 @@ export function tokenKind(value: string): TokenKind {
 }
 
 const roles: Partial<Record<TokenRole, [string, string]>> = {
-  [TokenRole.OPERATOR]: ["Person", "Signs in to the web app and uses the API, MCP and CLI."],
+  [TokenRole.OPERATOR]: ["Person", "Signs in to the web app and uses the API and the CLI."],
   [TokenRole.RUNNER]: ["Runner", "Polls for runs and reports on them."],
   [TokenRole.FORGE]: ["Forge access", "Reads repositories on their forge as its owner, for a coding agent outside Jidoka."],
   [TokenRole.ANY]: ["Person and runner", "Made before roles, so it can do both. Replace it with one of each."],
 };
 
 const limitedScopes: Partial<Record<TokenScope, [string, string]>> = {
-  [TokenScope.RUN]: ["Runs jobs", "Can list, inspect, start, rerun, and cancel jobs via MCP and the API."],
-  [TokenScope.READ]: ["Read only", "Read-only access to jobs, automations, stats, and output via MCP and the API."],
+  [TokenScope.RUN]: ["Runs jobs", "Can list, inspect, start, rerun, and cancel jobs via the API."],
+  [TokenScope.READ]: ["Read only", "Read-only access to jobs, automations, stats, and output via the API."],
 };
 
 export function roleLabel(role: TokenRole, scope: TokenScope = TokenScope.UNSPECIFIED): [string, string] {
   if (role === TokenRole.OPERATOR && limitedScopes[scope]) {
-    return ["Bot", "Scoped bot token for MCP and the API."];
+    return ["Bot", "Scoped bot token for the API."];
   }
   return roles[role] ?? ["Token", ""];
 }
@@ -77,7 +77,7 @@ export function revokeConsequence(token: Pick<Token, "current" | "role" | "scope
   if (token.current) return "This signs you out, and the token can’t be brought back";
   if (token.role === TokenRole.RUNNER) return "Its runner stops taking jobs, and the token can’t be brought back";
   if (token.role === TokenRole.FORGE) return "Its agent can’t read repositories any more, and the token can’t be brought back";
-  if (token.scope !== TokenScope.UNSPECIFIED) return "Its API and MCP access ends, and the token can’t be brought back";
+  if (token.scope !== TokenScope.UNSPECIFIED) return "Its API access ends, and the token can’t be brought back";
   return "Its sign-ins end, and the token can’t be brought back";
 }
 

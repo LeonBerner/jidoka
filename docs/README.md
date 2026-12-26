@@ -58,7 +58,6 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 | Page | Use it to |
 | --- | --- |
 | [Run API](run-api.md) | Start, follow and decide jobs from any system |
-| [MCP](mcp.md) | Let a bot run and watch jobs over the Model Context Protocol |
 | [Runner protocol](runner-protocol.md) | Write a runner, or check one with the conformance suite |
 
 ## Understand Jidoka
