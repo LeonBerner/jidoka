@@ -339,3 +339,38 @@ func TestTheCountOfJobsThatNeedAPersonLeavesOutThoseThatWaitForChecks(t *testing
 		}
 	}
 }
+
+func TestTheListAndTheBoardFindJobsByTheStartOfTheID(t *testing.T) {
+	store := openStore(t)
+	active, finished := createJob(t, store, "api:active"), createJob(t, store, "api:finished")
+	if _, err := store.Cancel(t.Context(), finished.ID, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	for _, job := range []record.Job{active, finished} {
+		for _, name := range []string{job.ID, job.Branch()} {
+			if named, err := jobs.IDPrefixOf(name); err != nil || string(named) != job.ID || !named.IsWhole() {
+				t.Errorf("%s names %q (%v), want the whole ID of the job", name, named, err)
+			}
+		}
+		prefix, err := jobs.ParseIDPrefix(job.ID[:12])
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, sort := range []string{"created", "updated"} {
+			page, err := store.ListJobsPage(t.Context(), record.JobFilter{IDPrefix: prefix, Sort: sort}, jobs.EveryRepo())
+			if err != nil || page.Total != 1 || len(page.Jobs) != 1 || page.Jobs[0].ID != job.ID {
+				t.Errorf("sorted by %s, %s finds %+v (%v), want only %s", sort, prefix, page.Jobs, err, job.ID)
+			}
+			if page.Counts.Queued != 1 || page.Counts.Cancelled != 1 {
+				t.Errorf("the counts are %+v, want both jobs", page.Counts)
+			}
+		}
+		board, err := store.ListBoardJobs(t.Context(), record.JobFilter{IDPrefix: prefix}, jobs.EveryRepo(), 0)
+		if err != nil || board.Total != 1 || len(board.Jobs) != 1 || board.Jobs[0].ID != job.ID {
+			t.Errorf("the board finds %+v (%v) for %s, want only %s", board.Jobs, err, prefix, job.ID)
+		}
+		if hidden, err := store.ListJobsPage(t.Context(), record.JobFilter{IDPrefix: prefix}, jobs.OnlyRepos("owner/other")); err != nil || hidden.Total != 0 || len(hidden.Jobs) != 0 {
+			t.Errorf("%s finds %+v (%v) in another repository, want nothing", prefix, hidden.Jobs, err)
+		}
+	}
+}

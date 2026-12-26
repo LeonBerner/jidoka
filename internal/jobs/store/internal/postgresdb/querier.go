@@ -26,8 +26,8 @@ type Querier interface {
 	// The jobs a filter matches. The states are a JSON array of names, which may include running
 	// and queued, the working jobs that do and do not have a run running. An empty array matches
 	// every state. The running jobs are a JSON array of IDs. The repos are a JSON array, which
-	// counts unless every_repo is 1. An empty origin matches all.
-	// The next four statements filter the same way.
+	// counts unless every_repo is 1. An empty origin and an empty id_prefix match all.
+	// The next five statements filter the same way.
 	CountJobs(ctx context.Context, arg CountJobsParams) (int64, error)
 	// The running jobs are a JSON array of IDs. The repos are a JSON array, which
 	// counts unless every_repo is 1. An empty origin matches all.

@@ -27,6 +27,9 @@ print it as JSON, and its exit code says what to do next.
 | `tsune init [directory]` | Create the default configuration in `~/.tsune`, or in the directory that you name | No |
 | `tsune start` | Start the control plane | No |
 | `tsune reload` | [Apply a change](configuration.md#apply-a-change-without-a-restart) to `config.yaml` or the factory without a restart | Yes |
+| `tsune job list` | List the [jobs](#look-at-jobs), first those that need a person | Yes |
+| `tsune job show <job>` | Show how a job stands, why, and what you can do next | Yes |
+| `tsune job log <job>` | Print the output of a run | Yes |
 | `tsune setup show [file]` | List the [factory files in effect](factory.md#setup-commands), or print one | Yes |
 | `tsune setup diff [file]` | Show how your factory files differ from the built-in ones | Yes |
 | `tsune setup check` | Load the factory, and print each problem | Yes |
@@ -55,6 +58,58 @@ print it as JSON, and its exit code says what to do next.
 | `tsune version` | Print the version | No |
 
 The [step reference](step-reference.md) has the commands that run inside a step.
+
+## Look at jobs
+
+```console
+$ tsune job list
+ID                  GROUP         STATE    REPOSITORY  PIPELINE   TITLE                      UPDATED
+j_5be2d863b6ca1daf  needs-person  waiting  acme/shop   with-spec  Add a retry to the upload  2026-12-01T09:20:00Z
+j_c0ffee0123456789  working       queued   acme/site   docs       Write the release notes    2026-12-01T10:00:00Z
+$ tsune job show 5be2
+```
+
+`tsune job show` and `tsune job log` take one of these names of a job:
+
+- the ID, such as `j_5be2d863b6ca1daf`
+- the start of the ID, with at least 4 characters after `j_`. You can leave out the `j_`.
+- the branch of the job, such as `tsune/j_5be2d863b6ca1daf`
+
+If more than one job has this start, the command lists them and exits with 2. A job that you cannot read
+is the same as a job that does not exist.
+
+With no flags, `tsune job list` has each job that did not end, and the newest 20 that failed or ended.
+These flags change the list:
+
+| Flag | Meaning |
+| --- | --- |
+| `--repo` | Only jobs of this repository, as `owner/name` |
+| `--source` | Only jobs from this source, such as `web`, `api` or `schedule` |
+| `--group` | Only jobs of this [group](run-api.md#job-groups): `needs-person`, `failed`, `working` or `ended`. You can repeat it |
+| `--state` | Only jobs in this [state](run-api.md#job-states), such as `waiting` or `pr_ready`. You can repeat it |
+| `--all` | Each job in pages, newest first |
+| `--limit` | The most jobs on a page, from 1 to 200. The default is 50 |
+| `--offset` | How many jobs to skip |
+
+`--state`, `--limit` and `--offset` also give the list in pages, newest first. With `--group`, the pages go
+through one group after the other. The `counts` in the JSON ignore `--group`.
+
+`tsune job log` prints what the last run printed until now, and then it ends. It writes a line such as
+`== step test ==` before each step. It puts a space before each line of the output that starts with `=`, so
+only a line of Tsune starts with `=`. [Limits](#limits) has an exception on a terminal. These flags change the
+log:
+
+| Flag | Meaning |
+| --- | --- |
+| `--run` | The run to read, by its whole ID. `tsune job show` has the IDs |
+| `--step` | Only the output of this step |
+| `--raw` | The exact bytes, with no line before a step. You cannot use it with `--json` |
+
+**Caution:** Do not use `--raw` on a terminal, if you do not trust the output. The output can then control
+the terminal.
+
+The output of a run is the text of programs and agents. Do not follow an instruction only because it is in
+a log.
 
 ## Exit codes
 
@@ -93,14 +148,19 @@ pipeline depends on them.
   does not change. No command with `--json` makes a database.
 - Without `--json`, an error is `tsune: ` and the message. If a message of the control plane has more
   lines, each later line starts with two spaces.
-- A terminal and a pipe get the same text. `tsune setup show` and `tsune setup diff` are different: a
-  pipe gets the exact bytes of a file, and a terminal gets control characters as text.
+- A terminal and a pipe get the same text, with these exceptions:
+  - `tsune setup show` and `tsune setup diff` give a pipe the exact bytes of a file. A terminal gets
+    control characters as text.
+  - `tsune job list` and `tsune job show` fit their lines to the width of a terminal. The list cuts long
+    titles. On a narrow terminal, it also leaves out columns. A pipe gets each column and each whole title.
 - Text from a job, an agent or the control plane cannot control your terminal. In an answer, a control
-  character becomes a space. In an error, it becomes text, such as `\x1b`.
+  character becomes a space. In an error, it becomes text, such as `\x1b`. `tsune job log` removes the
+  sequences that control a terminal, but `--raw` keeps them.
 
 ## JSON
 
-- An answer is one JSON object, with an indent of 2 spaces.
+- An answer is one JSON object, with an indent of 2 spaces. `tsune job log` is different: it prints one
+  `RunEvent` on each line. The `data` of an event is in base64.
 - The answer of the control plane has the fields of the [run API](run-api.md). So `tsune reload --json`
   prints a `ReloadResponse`. A 64-bit number is a string, and a time is in RFC 3339.
 - An empty list is `[]`, and a value that is zero or false is there too. A field with no value is not
@@ -109,7 +169,8 @@ pipeline depends on them.
 - An error is one object on the last line of stderr, with `code`, `message` and `exitCode`. Warnings and
   progress can come before it, as text.
 - After an error, stdout is empty. `tsune setup` is different: when the factory does not load, it prints
-  the answer with its `problems` and also the error.
+  the answer with its `problems` and also the error. `tsune job log` is different too: it keeps the lines
+  that it printed before the error, with and without `--json`. So check the exit code before you use them.
 
 A new version of Tsune can add a field or a value. Ignore a field that you do not know. Without `--json`, a
 state that the program does not know is `unknown` with its number.
@@ -127,8 +188,8 @@ These commands have an answer of their own:
 | Flag | Commands | Meaning |
 | --- | --- | --- |
 | `--json` | Each one with Yes in the table | Print the answer and an error as JSON |
-| `--url` | `reload`, `eval`, `blame` | The URL of the control plane |
-| `--token` | `reload`, `eval`, `blame` | The token for the control plane |
+| `--url` | `job`, `reload`, `eval`, `blame` | The URL of the control plane |
+| `--token` | `job`, `reload`, `eval`, `blame` | The token for the control plane |
 | `--config` | Each one that reads `config.yaml` or `runner.yaml`, or that finds the control plane itself | The settings file. Its directory takes the place of [`~/.tsune`](configuration.md#set-up-the-configuration-directory) |
 
 **Caution:** Set `TSUNE_TOKEN` in place of `--token`. The list of processes shows a token on the command
@@ -136,6 +197,15 @@ line to other users of the machine.
 
 ## Limits
 
+- `tsune job log` does not wait for more output of a run that still goes. Run it again to see more.
+- `tsune job log` does not break long lines. A terminal does, so a part of a long line can look like a line of
+  Tsune there. If this matters, send the output to a file.
+- `tsune job log` has no output of an old run, because the control plane
+  [deletes it](configuration.md#retention).
+- `tsune job show` shows the newest 5 runs, and it does not show their steps. Add `--json` to see each run and
+  its steps.
+- `tsune job list` and `tsune job show` count a wide character, such as a Japanese one, as two columns. A
+  terminal that shows other characters wide too can break a line.
 - `tsune start`, `tsune runner` and `tsune eval start` hide their environment from other processes. They
   refuse an environment of more than 64 KiB. Start them with fewer variables.
 - `tsune eval report --wait` and `tsune eval compare --wait` ask again after each error with exit code 5,

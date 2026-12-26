@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -59,9 +60,12 @@ func TestARepositoryTheForgeDoesNotAnswerAboutIsHidden(t *testing.T) {
 	}
 	for range 2 {
 		readable, err := f.Readable(t.Context(), jobs.ActsForUser("reader"), []string{"owner/other", "owner/repo"})
-		if err != nil || !slices.Equal(readable.Names(), []string{"owner/repo"}) {
-			t.Fatalf("Readable = %+v, %v; want owner/repo", readable, err)
+		if err != nil || !slices.Equal(readable.Names(), []string{"owner/repo"}) || !readable.Incomplete() {
+			t.Fatalf("Readable = %+v, %v; want owner/repo, and that it is incomplete", readable, err)
 		}
+	}
+	if readable, err := f.Readable(t.Context(), jobs.ActsForUser("reader"), []string{"owner/repo"}); err != nil || readable.Incomplete() {
+		t.Fatalf("Readable = %+v, %v; want a complete answer", readable, err)
 	}
 	if may, err := f.MayRead(t.Context(), jobs.ActsForUser("reader"), "owner/other"); may || err == nil {
 		t.Fatalf("MayRead = %v, %v; want an error", may, err)
@@ -71,6 +75,34 @@ func TestARepositoryTheForgeDoesNotAnswerAboutIsHidden(t *testing.T) {
 	}
 	if _, err := f.Readable(t.Context(), jobs.ActsForUser("broken"), []string{"owner/repo"}); err == nil {
 		t.Fatal("a team that cannot be read gave an answer")
+	}
+}
+
+func TestOnlyAnErrorThatCanPassMakesTheAnswerIncomplete(t *testing.T) {
+	for name, test := range map[string]struct {
+		err        error
+		incomplete bool
+	}{
+		"a gone repository":        {forge.Classify(forge.NotFound, errors.New("not found")), false},
+		"a refusal of the forge":   {forge.Classify(forge.Permanent, errors.New("forbidden")), false},
+		"a host with no forge":     {fmt.Errorf("owner/other: %w", forge.ErrNoForge), false},
+		"a fault of the forge":     {forge.Classify(forge.Transient, errors.New("bad gateway")), true},
+		"a rate limit":             {forge.Classify(forge.RateLimited, errors.New("slow down")), true},
+		"an error of another kind": {errors.New("connection reset"), true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture()
+			f.forge.PermissionFunc = func(_ context.Context, repo forge.RepoRef, _ forge.Account) (forge.Permission, error) {
+				if repo.Name == "other" {
+					return "", test.err
+				}
+				return forge.PermissionRead, nil
+			}
+			readable, err := f.Readable(t.Context(), jobs.ActsForUser("reader"), []string{"owner/other", "owner/repo", "not a repository"})
+			if err != nil || !slices.Equal(readable.Names(), []string{"owner/repo"}) || readable.Incomplete() != test.incomplete {
+				t.Errorf("Readable = %+v, %v; want owner/repo, and incomplete = %v", readable, err, test.incomplete)
+			}
+		})
 	}
 }
 

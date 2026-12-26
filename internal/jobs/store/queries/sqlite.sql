@@ -39,15 +39,16 @@ FROM jobs WHERE id IN (SELECT value FROM json_each(CAST(sqlc.arg(ids) AS TEXT)))
 -- The jobs a filter matches. The states are a JSON array of names, which may include running
 -- and queued, the working jobs that do and do not have a run running. An empty array matches
 -- every state. The running jobs are a JSON array of IDs. The repos are a JSON array, which
--- counts unless every_repo is 1. An empty origin matches all.
--- The next four statements filter the same way.
+-- counts unless every_repo is 1. An empty origin and an empty id_prefix match all.
+-- The next five statements filter the same way.
 SELECT CAST(COUNT(*) AS BIGINT) FROM jobs
 WHERE (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
     OR state IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT)))
     OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT))))
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT)))))
   AND (CAST(sqlc.arg(every_repo) AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(sqlc.arg(repos) AS TEXT))))
-  AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin));
+  AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
+  AND (CAST(sqlc.arg(id_prefix) AS TEXT) = '' OR substr(id, 1, length(CAST(sqlc.arg(id_prefix) AS TEXT))) = CAST(sqlc.arg(id_prefix) AS TEXT));
 
 -- name: ListJobsNewestCreated :many
 SELECT * FROM jobs
@@ -57,6 +58,7 @@ WHERE (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT)))))
   AND (CAST(sqlc.arg(every_repo) AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(sqlc.arg(repos) AS TEXT))))
   AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
+  AND (CAST(sqlc.arg(id_prefix) AS TEXT) = '' OR substr(id, 1, length(CAST(sqlc.arg(id_prefix) AS TEXT))) = CAST(sqlc.arg(id_prefix) AS TEXT))
 ORDER BY created_at DESC, id DESC LIMIT CAST(sqlc.arg(page_limit) AS BIGINT) OFFSET CAST(sqlc.arg(page_offset) AS BIGINT);
 
 -- name: ListJobsLastUpdated :many
@@ -67,6 +69,7 @@ WHERE (json_array_length(CAST(sqlc.arg(states) AS TEXT)) = 0
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT)))))
   AND (CAST(sqlc.arg(every_repo) AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(sqlc.arg(repos) AS TEXT))))
   AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
+  AND (CAST(sqlc.arg(id_prefix) AS TEXT) = '' OR substr(id, 1, length(CAST(sqlc.arg(id_prefix) AS TEXT))) = CAST(sqlc.arg(id_prefix) AS TEXT))
 ORDER BY updated_at DESC, id DESC LIMIT CAST(sqlc.arg(page_limit) AS BIGINT) OFFSET CAST(sqlc.arg(page_offset) AS BIGINT);
 
 -- name: ListActiveJobs :many
@@ -78,6 +81,7 @@ WHERE state IN ('working', 'waiting', 'pr_ready')
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT)))))
   AND (CAST(sqlc.arg(every_repo) AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(sqlc.arg(repos) AS TEXT))))
   AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
+  AND (CAST(sqlc.arg(id_prefix) AS TEXT) = '' OR substr(id, 1, length(CAST(sqlc.arg(id_prefix) AS TEXT))) = CAST(sqlc.arg(id_prefix) AS TEXT))
 ORDER BY created_at ASC, id ASC;
 
 -- name: CountFinishedJobs :one
@@ -88,7 +92,8 @@ WHERE state NOT IN ('working', 'waiting', 'pr_ready')
     OR (state = 'working' AND 'running' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT))))
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT)))))
   AND (CAST(sqlc.arg(every_repo) AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(sqlc.arg(repos) AS TEXT))))
-  AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin));
+  AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
+  AND (CAST(sqlc.arg(id_prefix) AS TEXT) = '' OR substr(id, 1, length(CAST(sqlc.arg(id_prefix) AS TEXT))) = CAST(sqlc.arg(id_prefix) AS TEXT));
 
 -- name: ListFinishedJobs :many
 SELECT * FROM jobs
@@ -99,6 +104,7 @@ WHERE state NOT IN ('working', 'waiting', 'pr_ready')
     OR (state = 'working' AND 'queued' IN (SELECT value FROM json_each(CAST(sqlc.arg(states) AS TEXT))) AND id NOT IN (SELECT value FROM json_each(CAST(sqlc.arg(running) AS TEXT)))))
   AND (CAST(sqlc.arg(every_repo) AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(sqlc.arg(repos) AS TEXT))))
   AND (CAST(sqlc.arg(origin) AS TEXT) = '' OR origin = sqlc.arg(origin))
+  AND (CAST(sqlc.arg(id_prefix) AS TEXT) = '' OR substr(id, 1, length(CAST(sqlc.arg(id_prefix) AS TEXT))) = CAST(sqlc.arg(id_prefix) AS TEXT))
 ORDER BY updated_at DESC, id DESC LIMIT CAST(sqlc.arg(page_limit) AS BIGINT);
 
 -- name: CountJobsByState :many

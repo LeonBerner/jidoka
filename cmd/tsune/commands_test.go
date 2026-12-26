@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -236,6 +237,50 @@ func TestAPipeThatNobodyReadsIsAFailure(t *testing.T) {
 	command.Stdout = writer
 	err = command.Run()
 	requireJSONExit(t, err, "", stderr.String(), 1, "failed")
+}
+
+func TestALogEndsWhenTheProgramThatReadsItEnds(t *testing.T) {
+	const pages, eventsOfAPage = 40, 128
+	var read atomic.Int64
+	url := serveCommands(t, revision.Client(), func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api" + tsunev1connect.JobServiceGetJobProcedure:
+			answerWith(t, w, &tsunev1.GetJobResponse{
+				Job:  &tsunev1.Job{Id: "j_5be2d863b6ca1daf", State: tsunev1.JobState_JOB_STATE_DONE, Group: tsunev1.JobGroup_JOB_GROUP_ENDED},
+				Runs: []*tsunev1.Run{{Id: "run_4a7d", State: tsunev1.RunState_RUN_STATE_SUCCEEDED}},
+			})
+		case "/api" + tsunev1connect.RunServiceListRunEventsProcedure:
+			page := &tsunev1.ListRunEventsResponse{}
+			first := (read.Add(1) - 1) * eventsOfAPage
+			for i := first; i < first+eventsOfAPage && i < pages*eventsOfAPage; i++ {
+				page.Events = append(page.Events, &tsunev1.RunEvent{Sequence: i + 1, Type: "process.output", Data: []byte(strings.Repeat("x", 1023) + "\n")})
+			}
+			page.NextCursor = first + int64(len(page.Events))
+			answerWith(t, w, page)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	command, _, stderr := personCommand(t, buildBinary(t), url, "job", "log", "j_5be2d863b6ca1daf")
+	command.Stdout = nil
+	output, err := command.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadFull(output, make([]byte, 1024)); err != nil {
+		t.Errorf("the first line: %v", err)
+	}
+	if err := output.Close(); err != nil {
+		t.Error(err)
+	}
+	err = command.Wait()
+	requireExitCode(t, err, stderr.String(), 1)
+	if got := read.Load(); got > pages/2 {
+		t.Errorf("the command read %d of %d pages after its reader ended", got, pages)
+	}
 }
 
 func TestAnEnvironmentThatIsTooLargeIsAnErrorAsJSONToo(t *testing.T) {

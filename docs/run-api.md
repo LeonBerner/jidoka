@@ -717,6 +717,7 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | `repository` | Only jobs of this repository |
 | `source` | Only jobs from this source, such as `"linear"`, `"api"` or `"schedule"` |
 | `states` | Only jobs in these states |
+| `idPrefix` | Only jobs with an ID that starts with this text: `j_` and at least 4 characters from `0-9` and `a-f`. `counts` and `sources` ignore it. If no job matches and a forge does not answer about a repository for now, the error is `unavailable`. A repository that is gone from the forge does not cause this error |
 | `sort` | `JOB_SORT_UPDATED` puts the job that changed last first |
 | `limit`, `offset` | A page of the list. `limit` is at most 200 |
 | `view` | `JOB_LIST_VIEW_BOARD` answers with every active job, and the most recent ended ones, as the web app's Jobs list does |

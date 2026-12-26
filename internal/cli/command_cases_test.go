@@ -119,9 +119,16 @@ type apiAnswers map[string]proto.Message
 func serveAnswers(t *testing.T, answers apiAnswers, fallback http.HandlerFunc) *recordingServer {
 	t.Helper()
 	return recordCalls(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.Copy(io.Discard, r.Body)
+		asked, _ := io.ReadAll(r.Body)
 		procedure := strings.TrimPrefix(r.URL.Path, "/api")
 		answer, known := answers[procedure]
+		if events, paged := answer.(*tsunev1.ListRunEventsResponse); paged {
+			page := &tsunev1.ListRunEventsRequest{}
+			if err := proto.Unmarshal(asked, page); err != nil {
+				t.Error(err)
+			}
+			answer = eventsAfter(events.Events, page.AfterCursor, eventsAt)
+		}
 		if procedure == tsunev1connect.ServerServiceGetServerProcedure && !known {
 			answer, known = &tsunev1.GetServerResponse{ApiRevision: clientRevision.Revision, OldestClientRevision: clientRevision.OldestAccepted}, true
 		}
@@ -158,6 +165,8 @@ func refuseWith(code connect.Code, message string) http.HandlerFunc {
 		_ = json.NewEncoder(w).Encode(map[string]string{"code": code.String(), "message": message})
 	}
 }
+
+var addsNotes = map[string]bool{"job list": true, "job log": true}
 
 type commandCase struct {
 	args    []string
@@ -196,7 +205,18 @@ func commandCases(t *testing.T) map[string]commandCase {
 		Commits: []*tsunev1.CommitJobs{{Commit: commit, PullRequests: []*tsunev1.JobPullRequest{{JobId: "j_1", Url: hostile}}}},
 		Jobs:    []*tsunev1.FoundJob{{Job: &tsunev1.Job{Id: "j_1", Title: hostile}, Request: hostile}},
 	}
+	page := jobIn(jobID, tsunev1.JobState_JOB_STATE_WAITING, tsunev1.JobGroup_JOB_GROUP_NEEDS_PERSON)
+	page.Job.Title = hostile
+	page.Job.Gate = &tsunev1.Gate{Step: "approve", Message: hostile}
+	page.Runs = []*tsunev1.Run{runIn(lastRun, tsunev1.RunState_RUN_STATE_WAITING)}
+	one := int32(1)
+	listed := &tsunev1.ListJobsResponse{Jobs: []*tsunev1.Job{page.Job}, Counts: &tsunev1.JobCounts{NeedsPerson: 1}, Total: 1, Limit: 20, DoneLimit: &one, DoneTotal: new(int32)}
+	events := numbered(stepStarts(hostile), outputs("ok\n"))
+	getJob := tsunev1connect.JobServiceGetJobProcedure
 	return map[string]commandCase{
+		"job list":     {[]string{"job", "list"}, apiAnswers{tsunev1connect.JobServiceListJobsProcedure: listed}, listed},
+		"job show":     {[]string{"job", "show", jobID}, apiAnswers{getJob: page}, page},
+		"job log":      {[]string{"job", "log", jobID}, apiAnswers{getJob: page, tsunev1connect.RunServiceListRunEventsProcedure: &tsunev1.ListRunEventsResponse{Events: events}}, nil},
 		"reload":       {[]string{"reload"}, apiAnswers{tsunev1connect.PipelineServiceReloadProcedure: reloaded}, reloaded},
 		"eval start":   {[]string{"eval", "start", "--factory", candidate, "j_1"}, apiAnswers{tsunev1connect.EvalServiceStartEvalProcedure: started}, started},
 		"eval report":  {[]string{"eval", "report", "9c1e"}, apiAnswers{tsunev1connect.EvalServiceGetEvalProcedure: report}, report},

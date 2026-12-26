@@ -200,9 +200,9 @@ The kinds in `failure.go` and the table of [exit codes](../commands.md#exit-code
 
 ## Change the API
 
-A server and its clients can come from different versions of Tsune. `tsune reload`, `tsune blame` and
-`tsune eval` ask the server for its [API revision](../../GLOSSARY.md) before they do their work. If one
-side is too old, the command stops and names the side to update.
+A server and its clients can come from different versions of Tsune. `tsune job`, `tsune reload`,
+`tsune blame` and `tsune eval` ask the server for its [API revision](../../GLOSSARY.md) before they do their
+work. If one side is too old, the command stops and names the side to update.
 
 1. Change the `.proto` file and generate the code, as [Set up and contribute](setup.md#change-the-api) says.
    Then change the code that answers, in `internal/controlplane`.
@@ -227,8 +227,8 @@ before the change. Nobody else has a promise from these numbers.
 | Makes each command need something newer | `oldestServer`, to the revision that added it |
 
 So a command that needs a newer server refuses an older one, and the other commands still work with it.
-No command has a number of its own yet. The first one that needs it adds a parameter to `checkRevision` in
-`internal/cli/controlplane_client.go`.
+The command gives its number to `dialControlPlane` in `internal/cli/controlplane_client.go`, as `tsune job`
+does. A command that needs nothing newer gives `anyRevision`.
 
 These rules keep the numbers true:
 

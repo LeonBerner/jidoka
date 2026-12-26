@@ -1,6 +1,10 @@
 package record
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/LeonBerner/tsune/internal/jobs"
+)
 
 const (
 	DefaultJobLimit       = 200
@@ -13,9 +17,10 @@ type JobFilter struct {
 	State string
 	// States, when non-empty, matches jobs in any of these states, including
 	// "running" and "queued" which distinguish working jobs held by a runner.
-	States []string
-	Repo   string
-	Source string
+	States   []string
+	Repo     string
+	Source   string
+	IDPrefix jobs.IDPrefix
 	// Sort orders results. "" or "created" puts newest created first.
 	// "updated" puts most recently updated first.
 	Sort   string

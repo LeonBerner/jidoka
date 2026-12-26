@@ -99,6 +99,10 @@ func (f *answerFiller) answers(call commandCase) apiAnswers {
 	if found, ok := filled[tsunev1connect.JobServiceFindJobsByCommitProcedure].(*tsunev1.FindJobsByCommitResponse); ok && len(found.Commits) > 0 {
 		found.Commits[0].Commit = call.answers[tsunev1connect.JobServiceFindJobsByCommitProcedure].(*tsunev1.FindJobsByCommitResponse).Commits[0].Commit
 	}
+	if log, ok := filled[tsunev1connect.RunServiceListRunEventsProcedure].(*tsunev1.ListRunEventsResponse); ok && len(log.Events) > 0 {
+		// The lines of the output are those of the agent, so only the line of the step is a line of the command.
+		log.Events[0].Type, log.Events[0].Data = "step.started", nil
+	}
 	return filled
 }
 
@@ -133,10 +137,11 @@ func TestNoTextOfAnAnswerControlsTheTerminal(t *testing.T) {
 			answers := filler.answers(call)
 			t.Run(fmt.Sprint(path, "/", filler.round), func(t *testing.T) {
 				got := runWithAnswers(t, call, answers)
-				if got.code != 0 || got.stderr != "" || !strings.Contains(got.stdout, forgedStart) {
+				if got.code != 0 || got.stderr != "" && !addsNotes[path] || !strings.Contains(got.stdout, forgedStart) {
 					t.Errorf("got %+v, want an answer with %q", got, forgedStart)
 				}
 				requireNoForgedLine(t, got.stdout)
+				requireNoForgedLine(t, got.stderr)
 				if call.message != nil {
 					for _, answer := range answers {
 						if proto.MessageName(answer) == proto.MessageName(call.message) {

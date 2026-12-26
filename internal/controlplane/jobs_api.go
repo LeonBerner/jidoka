@@ -128,6 +128,13 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[tsunev1.L
 	if msg.Offset < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("offset must not be negative"))
 	}
+	if msg.IdPrefix != "" {
+		prefix, err := jobs.ParseIDPrefix(msg.IdPrefix)
+		if err != nil {
+			return nil, apicall.Invalid("id_prefix: %w", err)
+		}
+		filter.IDPrefix = prefix
+	}
 	readable, err := a.callers.ReadableJobRepos(ctx, msg.Repository)
 	if err != nil {
 		return nil, apicall.Error(err)
@@ -145,6 +152,9 @@ func (a jobAPI) ListJobs(ctx context.Context, request *connect.Request[tsunev1.L
 	}
 	if err != nil {
 		return nil, apicall.Error(err)
+	}
+	if filter.IDPrefix != "" && page.Total == 0 && readable.Incomplete() {
+		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("found no job that starts with %s, but a forge did not answer about some repositories. Try again in a minute", filter.IDPrefix))
 	}
 	running, err := a.store.RunningJobIDs(ctx)
 	if err != nil {

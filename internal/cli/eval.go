@@ -196,7 +196,7 @@ func readEvals(ctx context.Context, options *commandOptions, server serverFlags,
 }
 
 func dialEvals(ctx context.Context, options *commandOptions, server serverFlags) (tsunev1connect.EvalServiceClient, error) {
-	plane, err := dialControlPlane(ctx, options, server)
+	plane, err := dialControlPlane(ctx, options, server, anyRevision)
 	if err != nil {
 		return nil, err
 	}
