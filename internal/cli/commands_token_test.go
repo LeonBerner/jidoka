@@ -713,7 +713,8 @@ func TestStartClearsWhatACrashLeftBesideTheTokenFile(t *testing.T) {
 			configPath := writeStartConfig(t)
 			target := writeConfigFile(t, t.TempDir(), "target", "keep\n")
 			state := filepath.Dir(tokenFileOf(configPath))
-			if err := errors.Join(os.Mkdir(state, 0o700), leave(t, filepath.Join(state, ".commands.token.tmp"), target)); err != nil {
+			writeConfigFile(t, state, ".gitignore", "*\n")
+			if err := leave(t, filepath.Join(state, ".commands.token.tmp"), target); err != nil {
 				t.Fatal(err)
 			}
 

@@ -537,7 +537,7 @@ func TestAllDocLinksResolve(t *testing.T) {
 		}
 		if entry.IsDir() {
 			switch entry.Name() {
-			case ".git", "node_modules", "dist", ".tsune":
+			case ".git", "node_modules", "dist", ".tsune", "state":
 				return filepath.SkipDir
 			}
 			return nil
