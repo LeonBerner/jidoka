@@ -49,8 +49,9 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	tsuneBin = directory
-	home := filepath.Join(directory, "home")
-	if err := os.Mkdir(home, 0o700); err != nil {
+	// The sandbox opens no folder of PATH that holds the home, so the home is not beside the binary.
+	home, err := os.MkdirTemp("", "tsune-e2e-home-")
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -62,6 +63,7 @@ func TestMain(m *testing.M) {
 	}
 	code := splittest.Main(m)
 	_ = os.RemoveAll(directory)
+	_ = os.RemoveAll(home)
 	os.Exit(code)
 }
 
