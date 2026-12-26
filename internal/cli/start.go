@@ -211,7 +211,7 @@ func (s *startedServer) hints(ctx context.Context) (hints []string) {
 		if s.options.configPath != "" {
 			runner = configFlag(filepath.Join(filepath.Dir(s.config.Path()), runnerFile))
 		}
-		hints = append(hints, "hint: a runner does not get your login of the GitHub CLI; start it with GH_TOKEN=$(gh auth token) tsune runner start"+runner)
+		hints = append(hints, "hint: a runner does not get your login of the GitHub CLI. To let a runner and its steps use it too, start the runner with GH_TOKEN=$(gh auth token) tsune runner start"+runner)
 	case token == "":
 		warning := "warning: neither github.app nor GH_TOKEN is configured, so nothing works on GitHub; configure github.app in config.yaml, or export GH_TOKEN and start again"
 		if advice := loginAdvice(s.options); advice != "" {

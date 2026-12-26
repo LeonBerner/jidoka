@@ -13,6 +13,7 @@ import (
 	"syscall"
 
 	"github.com/mattn/go-isatty"
+	"golang.org/x/sys/unix"
 
 	"github.com/LeonBerner/tsune/internal/config"
 	githubforge "github.com/LeonBerner/tsune/internal/forge/github"
@@ -58,7 +59,7 @@ func (l loginOfGitHubCLI) withGitHubLogin(ctx context.Context, tsuneConfig confi
 		}
 	}
 	terminal, _ := l.options.stdin.(*os.File)
-	if answer == "" && hasGitHubCLI() && isTerminal(terminal) && isTerminal(l.options.stderr) {
+	if answer == "" && hasGitHubCLI() && isTerminal(terminal) && isTerminal(l.options.stderr) && !inBackground(terminal) {
 		var err error
 		if answer, err = askForLogin(ctx, terminal, l.options.stderr); err != nil {
 			return config.Config{}, err
@@ -98,6 +99,12 @@ func hasGitHubCLI() bool {
 func isTerminal(stream any) bool {
 	file, ok := stream.(*os.File)
 	return ok && file != nil && isatty.IsTerminal(file.Fd())
+}
+
+// inBackground is true for a start with "&", which the shell stops when it uses the input of the terminal.
+func inBackground(terminal *os.File) bool {
+	group, err := unix.IoctlGetInt(int(terminal.Fd()), unix.TIOCGPGRP)
+	return err == nil && group != unix.Getpgrp()
 }
 
 // askForLogin gives no answer when the person ends the input before the end of a line.
@@ -177,7 +184,7 @@ func (l loginOfGitHubCLI) kept() (string, error) {
 		return "", l.noFile(path)
 	}
 	if err != nil {
-		return "", fmt.Errorf("read the answer about the login of the GitHub CLI: %w", err)
+		return "", fmt.Errorf("read the answer about the login of the GitHub CLI: %w; to answer again, run tsune start --gh-login=yes%s, or give no as the answer", err, configFlag(l.options.configPath))
 	}
 	defer file.Close()
 	info, err := file.Stat()

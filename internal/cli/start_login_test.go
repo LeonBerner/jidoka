@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -281,7 +282,7 @@ func TestTheQuestionSaysWhatAYesAllows(t *testing.T) {
 }
 
 func TestAServerWithTheLoginSaysThatARunnerNeedsATokenOfItsOwn(t *testing.T) {
-	const command = "GH_TOKEN=$(gh auth token) tsune runner start"
+	const command = "To let a runner and its steps use it too, start the runner with GH_TOKEN=$(gh auth token) tsune runner start"
 	t.Run("in the folder of the person", func(t *testing.T) {
 		signedInMachine(t)
 		for _, flags := range [][]string{{"--gh-login=yes"}, nil} {
@@ -582,4 +583,29 @@ func TestAYesNeedsALoginOfTheGitHubCLI(t *testing.T) {
 		wantAll(t, output, "--gh-login", "yes", "no", "always")
 		wantLoginUnused(t, github)
 	})
+}
+
+func TestAStartInTheBackgroundOfAShellAsksNothing(t *testing.T) {
+	_, github := signedInMachine(t)
+	person := terminaltest.Sit(t)
+	program, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	shell := exec.CommandContext(ctx, "/bin/sh", "-c", `set -m; "$0" start & wait $!; echo "ended with $?"`, program)
+	shell.Env = append(os.Environ(), asTsuneEnv+"=1")
+	shell.Stdin, shell.Stdout, shell.Stderr = person.Terminal, person.Terminal, person.Terminal
+	shell.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
+	if err := shell.Run(); err != nil {
+		t.Errorf("the shell: %v", err)
+	}
+	seen := person.SeenAll(t)
+	if loginQuestion.MatchString(seen) || !strings.Contains(seen, sayYes) || !strings.Contains(seen, "ended with 2") {
+		t.Errorf("a start in the background shows this, want the advice and no question:\n%s", seen)
+	}
+	if calls := usesOfTheLogin(github); len(calls) > 0 {
+		t.Errorf("the start used the login: %q", calls)
+	}
 }
