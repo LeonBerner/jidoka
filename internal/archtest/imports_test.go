@@ -87,6 +87,10 @@ var rules = []rule{
 		why:     "the example runner shows what a runner outside Tsune needs: the protocol and the SDK",
 	},
 	{
+		from: []string{"api/tsune/revision"},
+		why:  "any client in Go can compare revisions, with or without the rest of the API",
+	},
+	{
 		from: []string{"web"},
 		why:  "it holds the files of the web app and nothing else",
 	},

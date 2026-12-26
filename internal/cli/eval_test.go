@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -16,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/LeonBerner/tsune/api/tsune/revision"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 )
@@ -153,6 +153,38 @@ func TestAWaitEndsOnAFailureItCannotWaitOut(t *testing.T) {
 	}
 }
 
+func TestAWaitAsksForTheRevisionAgainBeforeEachLook(t *testing.T) {
+	needsANewerClient := atRevision(revision.Side{Revision: clientRevision.Revision + 2, OldestAccepted: clientRevision.Revision + 1})
+	restarting := getServer(func() (*tsunev1.GetServerResponse, error) {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("restarting"))
+	})
+	for name, test := range map[string]struct {
+		second  getServer
+		fails   bool
+		says    string
+		retries int
+	}{
+		"the server restarts":                      {restarting, false, "the control plane did not answer, so asking again", 1},
+		"the server restarts as one that is newer": {needsANewerClient, true, "update the client", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var asked atomic.Int32
+			plane := serveEvalLooksFrom(t, func() (*tsunev1.GetServerResponse, error) {
+				if asked.Add(1) == 2 {
+					return test.second()
+				}
+				return atRevision(clientRevision)()
+			}, evalGoingLook, evalDoneLook)
+
+			code, _, stderr := waitForEval(t, plane.URL)
+
+			if (code != 0) != test.fails || !strings.Contains(stderr, test.says) || strings.Count(stderr, "asking again") != test.retries {
+				t.Fatalf("code = %d, stderr = %q; want a failure = %v, %q and %d retries", code, stderr, test.fails, test.says, test.retries)
+			}
+		})
+	}
+}
+
 type evalLook func(context.Context) (*tsunev1.GetEvalResponse, error)
 
 func evalWith(state tsunev1.JobState) *tsunev1.GetEvalResponse {
@@ -200,16 +232,17 @@ func (s *evalLooks) GetEval(ctx context.Context, _ *connect.Request[tsunev1.GetE
 }
 
 func serveEvalLooks(t *testing.T, looks ...evalLook) *evalLooks {
+	return serveEvalLooksFrom(t, atRevision(clientRevision), looks...)
+}
+
+func serveEvalLooksFrom(t *testing.T, server getServer, looks ...evalLook) *evalLooks {
 	interval, timeout := evalPollInterval, operatorCallTimeout
 	evalPollInterval, operatorCallTimeout = time.Millisecond, 250*time.Millisecond
 	t.Cleanup(func() { evalPollInterval, operatorCallTimeout = interval, timeout })
 
 	plane := &evalLooks{looks: looks}
 	path, handler := tsunev1connect.NewEvalServiceHandler(plane)
-	mux := http.NewServeMux()
-	mux.Handle("/api"+path, http.StripPrefix("/api", handler))
-	plane.Server = httptest.NewServer(mux)
-	t.Cleanup(plane.Close)
+	plane.Server = serveAPI(t, server, path, handler)
 	return plane
 }
 

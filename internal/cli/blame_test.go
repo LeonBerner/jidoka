@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -62,10 +61,7 @@ func serveBlame(t *testing.T) *blamePlane {
 	t.Helper()
 	plane := &blamePlane{}
 	path, handler := tsunev1connect.NewJobServiceHandler(plane)
-	mux := http.NewServeMux()
-	mux.Handle("/api"+path, http.StripPrefix("/api", handler))
-	plane.Server = httptest.NewServer(mux)
-	t.Cleanup(plane.Close)
+	plane.Server = serveAPI(t, atRevision(clientRevision), path, handler)
 	return plane
 }
 

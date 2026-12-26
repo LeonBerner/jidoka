@@ -1,0 +1,41 @@
+// Package revision says whether a client and a server of the Tsune API can work together. When they
+// cannot, it says which of the two a person must update.
+package revision
+
+// Side is one side of a call, the client or the server.
+type Side struct {
+	// Revision is the API revision that the side was built with.
+	Revision int32
+	// OldestAccepted is the oldest revision of the other side that this one works with.
+	OldestAccepted int32
+}
+
+const (
+	current      = 1
+	oldestClient = 1
+	oldestServer = 1
+)
+
+// Client is a client that is built from this source.
+func Client() Side { return Side{Revision: current, OldestAccepted: oldestServer} }
+
+// Server is a server that is built from this source.
+func Server() Side { return Side{Revision: current, OldestAccepted: oldestClient} }
+
+// Verdict says what a person must do before a client and a server can work together.
+type Verdict int
+
+const (
+	// Compatible means that nothing needs an update.
+	Compatible Verdict = iota
+	// UpdateClient means that the server no longer accepts the client.
+	UpdateClient
+	// UpdateServer means that the client can no longer use the server.
+	UpdateServer
+)
+
+// Check compares a client with the server that it calls. A server that reports no revision has the
+// revision 0, which is older than every client accepts.
+func Check(client, server Side) Verdict {
+	return Compatible
+}

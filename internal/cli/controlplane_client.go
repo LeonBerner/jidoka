@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/LeonBerner/tsune/api/tsune/revision"
 	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/LeonBerner/tsune/internal/identity"
 )
@@ -26,6 +27,8 @@ const (
 )
 
 var operatorCallTimeout = 30 * time.Second
+
+var clientRevision = revision.Client()
 
 // ownTokenLifetime is how long a token an operator command makes for itself
 // works. It covers one call with room to spare, so a command that cannot
