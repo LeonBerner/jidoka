@@ -3,10 +3,12 @@ package controlplane_test
 import (
 	"encoding/base64"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
@@ -128,6 +130,202 @@ func TestGetRunOutputRefusesWhatCannotBeRead(t *testing.T) {
 	} {
 		if _, err := outputOf(t, p, test.request); planetest.CodeOf(err) != test.want {
 			t.Errorf("%s: err = %v, want %v", name, err, test.want)
+		}
+	}
+}
+
+func lifecycleEvent(seq int64, kind string) json.RawMessage {
+	raw, _ := json.Marshal(runnerv1.RunEvent{Sequence: seq, Time: "2026-11-25T10:00:00Z", Type: kind, Message: "state=succeeded"})
+	return raw
+}
+
+func joinedSteps(page *tsunev1.GetRunOutputResponse) string {
+	var joined strings.Builder
+	for _, step := range page.Steps {
+		joined.WriteString(step.Output)
+	}
+	return joined.String()
+}
+
+func TestGetRunOutputReplacesAByteThatIsNotText(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	runner, run := startsARun(t, p)
+	sendEvents(t, runner, run,
+		outputEvent(1, "stdout", "early \xff\n"),
+		stepEvent(2, "build\xff"),
+		outputEvent(3, "stdout", "before \xff after\n"),
+		stepEvent(4, "test"),
+		outputEvent(5, "stderr", "ok \xfe\n"),
+	)
+
+	for name, test := range map[string]struct {
+		request *tsunev1.GetRunOutputRequest
+		want    *tsunev1.GetRunOutputResponse
+	}{
+		"every step": {
+			&tsunev1.GetRunOutputRequest{RunId: run},
+			&tsunev1.GetRunOutputResponse{Output: "early \uFFFD\nbefore \uFFFD after\nok \uFFFD\n", Steps: []*tsunev1.StepOutput{
+				{Name: "build\uFFFD", Output: "before \uFFFD after\n"},
+				{Name: "test", Output: "ok \uFFFD\n"},
+			}},
+		},
+		"one step": {
+			&tsunev1.GetRunOutputRequest{RunId: run, Step: "build\uFFFD"},
+			&tsunev1.GetRunOutputResponse{Output: "before \uFFFD after\n", Steps: []*tsunev1.StepOutput{{Name: "build\uFFFD", Output: "before \uFFFD after\n"}}},
+		},
+	} {
+		test.want.RunState, test.want.NextCursor = tsunev1.RunState_RUN_STATE_RUNNING, 5
+		if page, err := outputOf(t, p, test.request); err != nil || !proto.Equal(page, test.want) {
+			t.Errorf("%s: page = %v, err = %v, want %v", name, page, err, test.want)
+		}
+	}
+}
+
+func TestListRunEventsKeepsTheBytesOfOutput(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	runner, run := startsARun(t, p)
+	sendEvents(t, runner, run, stepEvent(1, "build\xff"), outputEvent(2, "stdout", "raw \xff \xc3"))
+
+	page := planetest.Must(t, p.Operator.Runs.ListRunEvents, &tsunev1.ListRunEventsRequest{RunId: run})
+	if len(page.Events) != 2 || page.Events[0].Message != "name=build\uFFFD" || string(page.Events[1].Data) != "raw \xff \xc3" {
+		t.Fatalf("events = %v", page.Events)
+	}
+}
+
+func TestGetRunOutputKeepsACharacterWholeThatEventsSplit(t *testing.T) {
+	for name, test := range map[string]struct {
+		events []json.RawMessage
+		output string
+		steps  []string
+	}{
+		"over two events": {
+			[]json.RawMessage{stepEvent(1, "build"), outputEvent(2, "stdout", "caf\xc3"), outputEvent(3, "stdout", "\xa9 open\n")},
+			"café open\n", []string{"café open\n"},
+		},
+		"over four events": {
+			[]json.RawMessage{stepEvent(1, "build"), outputEvent(2, "stdout", "\xf0"), outputEvent(3, "stdout", "\x9f"), outputEvent(4, "stdout", "\x98"), outputEvent(5, "stdout", "\x80\n")},
+			"😀\n", []string{"😀\n"},
+		},
+		"with no other half": {
+			[]json.RawMessage{stepEvent(1, "build"), outputEvent(2, "stdout", "caf\xc3"), outputEvent(3, "stdout", " closed\n")},
+			"caf\uFFFD closed\n", []string{"caf\uFFFD closed\n"},
+		},
+		"with its halves in two steps": {
+			[]json.RawMessage{stepEvent(1, "build"), outputEvent(2, "stdout", "caf\xc3"), stepEvent(3, "test"), outputEvent(4, "stdout", "\xa9 open\n")},
+			"caf\uFFFD\uFFFD open\n", []string{"caf\uFFFD", "\uFFFD open\n"},
+		},
+		"at the end of the run": {
+			[]json.RawMessage{stepEvent(1, "build"), outputEvent(2, "stdout", "caf\xc3"), lifecycleEvent(3, "run.completed")},
+			"caf\uFFFD", []string{"caf\uFFFD"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := planetest.Start(t, planetest.Options{})
+			runner, run := startsARun(t, p)
+			sendEvents(t, runner, run, test.events...)
+			page, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var steps []string
+			for _, step := range page.Steps {
+				steps = append(steps, step.Output)
+			}
+			if page.Output != test.output || !slices.Equal(steps, test.steps) || page.NextCursor != int64(len(test.events)) || page.HasMore || page.Truncated {
+				t.Fatalf("page = %v, want output %q in steps %q", page, test.output, test.steps)
+			}
+		})
+	}
+}
+
+func TestGetRunOutputKeepsACharacterWholeForAReaderThatFollows(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	runner, run := startsARun(t, p)
+	var read string
+	var cursor int64
+	for index, event := range []struct {
+		raw  json.RawMessage
+		want string
+	}{
+		{stepEvent(1, "build"), ""},
+		{outputEvent(2, "stdout", "caf\xc3"), "caf"},
+		{outputEvent(3, "stdout", "\xa9 \xf0\x9f"), "café "},
+		{outputEvent(4, "stdout", "\x98"), "café "},
+		{outputEvent(5, "stdout", "\x80 \xe2\x82"), "café 😀 "},
+		{lifecycleEvent(6, "run.completed"), "café 😀 \uFFFD"},
+	} {
+		sendEvents(t, runner, run, event.raw)
+		for range 2 {
+			page, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run, AfterCursor: cursor})
+			if err != nil {
+				t.Fatal(err)
+			}
+			read, cursor = read+page.Output, page.NextCursor
+			if read != event.want || cursor != int64(index+1) || joinedSteps(page) != page.Output || page.HasMore || page.Truncated {
+				t.Fatalf("after event %d the reader has %q, want %q; page = %v", index+1, read, event.want, page)
+			}
+		}
+	}
+}
+
+func TestGetRunOutputPagesOfEachSizeGiveTheWholeText(t *testing.T) {
+	const (
+		whole = "one \uFFFD\ncafé 😀\nend \uFFFDnext\uFFFD\ndone\n"
+		// roomy is more than two events of this run print.
+		roomy = 24
+	)
+	p := planetest.Start(t, planetest.Options{})
+	runner, run := startsARun(t, p)
+	sendEvents(t, runner, run,
+		stepEvent(1, "build"),
+		outputEvent(2, "stdout", "one \xff\n"),
+		outputEvent(3, "stdout", "caf\xc3"),
+		outputEvent(4, "stdout", "\xa9 \xf0\x9f"),
+		outputEvent(5, "stdout", "\x98"),
+		outputEvent(6, "stdout", "\x80\n"),
+		outputEvent(7, "stdout", "end \xe2\x82"),
+		stepEvent(8, "test"),
+		outputEvent(9, "stdout", "next\xff\n"),
+		outputEvent(10, "stdout", "done\n"),
+		lifecycleEvent(11, "run.completed"),
+	)
+
+	for size := int32(1); size <= int32(len(whole)); size++ {
+		var read string
+		var cursor int64
+		pages, truncated := 0, false
+		for more := true; more; pages++ {
+			page, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run, AfterCursor: cursor, MaxBytes: size})
+			if err != nil {
+				t.Fatalf("max_bytes %d after cursor %d: %v", size, cursor, err)
+			}
+			if len(page.Output) > int(size) || joinedSteps(page) != page.Output {
+				t.Fatalf("max_bytes %d after cursor %d: page = %v", size, cursor, page)
+			}
+			if page.HasMore && page.NextCursor <= cursor {
+				t.Fatalf("max_bytes %d stays at cursor %d: page = %v", size, cursor, page)
+			}
+			read, cursor, more = read+page.Output, page.NextCursor, page.HasMore
+			truncated = truncated || page.Truncated
+		}
+		if cursor != 11 || read != whole && !truncated || truncated && size >= roomy {
+			t.Errorf("max_bytes %d gave %q over %d pages to cursor %d, truncated = %v, want %q", size, read, pages, cursor, truncated, whole)
+		}
+		if size == roomy && pages < 2 {
+			t.Errorf("max_bytes %d gave %d page, so no page ends inside the text", size, pages)
+		}
+	}
+}
+
+func TestGetRunOutputCutsAPieceAfterItReplacesItsBytes(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	runner, run := startsARun(t, p)
+	sendEvents(t, runner, run, outputEvent(1, "stdout", "a\xffb\xffc"), outputEvent(2, "stdout", "next\n"))
+
+	for size, want := range map[int32]string{1: "a", 3: "a", 4: "a\uFFFD", 5: "a\uFFFDb", 8: "a\uFFFDb\uFFFD"} {
+		page, err := outputOf(t, p, &tsunev1.GetRunOutputRequest{RunId: run, MaxBytes: size})
+		if err != nil || page.Output != want || !page.Truncated || !page.HasMore || page.NextCursor != 1 {
+			t.Errorf("max_bytes %d: page = %v, err = %v, want %q", size, page, err, want)
 		}
 	}
 }

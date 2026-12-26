@@ -122,3 +122,34 @@ func TestASplitControlPlaneSaysToRestartInsteadOfReloading(t *testing.T) {
 		t.Fatal("a process of every role says to restart")
 	}
 }
+
+func TestAFactoryFileWithAByteThatIsNotTextIsShown(t *testing.T) {
+	r := startReloadable(t, planetest.Options{})
+	r.files.write(t, "scripts/check.sh", "echo caf\xe9\n")
+	r.files.write(t, "agents/implement.md", "---\nharness: claude\n---\nImplement caf\xe9.\n")
+	r.files.write(t, "pipelines/default.yaml", "description: Default.\nsteps:\n  - name: work\n    run: check.sh\n")
+
+	t.Run("in the changes on disk", func(t *testing.T) {
+		diffs := map[string]string{}
+		for _, change := range r.onDisk(t).Files {
+			diffs[change.Path] = change.Diff
+		}
+		if !strings.Contains(diffs["scripts/check.sh"], "+echo caf\uFFFD\n") || !strings.Contains(diffs["agents/implement.md"], "+Implement caf\uFFFD.\n") {
+			t.Fatalf("diffs = %q", diffs)
+		}
+	})
+	r.reload(t)
+	t.Run("in the pipelines", func(t *testing.T) {
+		listed := planetest.Must(t, r.Operator.Pipelines.ListPipelines, &tsunev1.ListPipelinesRequest{})
+		scripts := listed.Pipelines[0].Steps[0].Scripts
+		if len(scripts) != 1 || scripts[0].Content != "echo caf\uFFFD\n" {
+			t.Fatalf("scripts = %v", scripts)
+		}
+	})
+	t.Run("in the agents", func(t *testing.T) {
+		listed := planetest.Must(t, r.Operator.Agents.ListAgents, &tsunev1.ListAgentsRequest{})
+		if len(listed.Agents) != 1 || !strings.Contains(listed.Agents[0].Prompt, "Implement caf\uFFFD.") {
+			t.Fatalf("agents = %v", listed.Agents)
+		}
+	})
+}
