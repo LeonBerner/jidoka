@@ -136,7 +136,7 @@ the control plane ends between the two, another program on the machine could get
 address. If you think that this happened,
 [replace the token](docs/people.md#replace-the-token-for-the-commands-on-this-machine).
 
-A start fails when it cannot hold that address. So while the control plane runs, no other program can
+A start fails when it cannot hold that address. So while the control plane listens, no other program can
 take the address, also when `server.listen` is a wildcard such as `0.0.0.0`.
 
 Tsune does not protect the file from a program that runs as that OS user:
@@ -148,7 +148,7 @@ Tsune does not protect the file from a program that runs as that OS user:
   and the paths in `sandbox.read`. Keep the configuration directory out of them.
 
 To protect the file, run the runner as another OS user or turn on the sandbox. Neither one covers the
-case above in which the control plane ends, because a step on a local runner is also a program on the
+case above in which the control plane ends. A step on a local runner is also a program on the
 machine. To cover that case too, run the steps in containers with a network of their own, or on another
 machine.
 
