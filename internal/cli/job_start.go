@@ -24,7 +24,7 @@ const (
 	shownTitleWidth = 100
 )
 
-type startFlags struct {
+type jobStartFlags struct {
 	file, repository, pipeline, base, title, key string
 	issue                                        int32
 	inputs, runsOn                               []string
@@ -32,7 +32,7 @@ type startFlags struct {
 
 func newJobStartCommand(options *commandOptions) *cobra.Command {
 	var server serverFlags
-	var flags startFlags
+	var flags jobStartFlags
 	var asJSON bool
 	command := &cobra.Command{
 		Use:   "start [prompt | -]",
@@ -87,7 +87,7 @@ func newJobStartCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-func (f startFlags) request(given func(flag string) bool) (*tsunev1.CreateJobRequest, error) {
+func (f jobStartFlags) request(given func(flag string) bool) (*tsunev1.CreateJobRequest, error) {
 	request := &tsunev1.CreateJobRequest{Key: f.key, Pipeline: f.pipeline, BaseBranch: f.base, Title: f.title, RunsOn: f.runsOn}
 	if given("key") && strings.TrimSpace(f.key) == "" {
 		return nil, wrongUse(errors.New("--key is empty, so it cannot protect from a second job"))

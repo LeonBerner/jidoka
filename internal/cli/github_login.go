@@ -12,7 +12,6 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/mattn/go-isatty"
 	"golang.org/x/sys/unix"
 
 	"github.com/LeonBerner/tsune/internal/config"
@@ -94,11 +93,6 @@ func loginAdvice(options *commandOptions) string {
 func hasGitHubCLI() bool {
 	_, err := exec.LookPath("gh")
 	return err == nil
-}
-
-func isTerminal(stream any) bool {
-	file, ok := stream.(*os.File)
-	return ok && file != nil && isatty.IsTerminal(file.Fd())
 }
 
 // inBackground is true for a start with "&", which the shell stops when it uses the input of the terminal.

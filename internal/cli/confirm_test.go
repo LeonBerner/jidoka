@@ -14,6 +14,7 @@ import (
 
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/terminaltest"
 )
 
 type answers struct {
@@ -23,7 +24,7 @@ type answers struct {
 
 func runWithTerminal(t *testing.T, terminalFor answers, args ...string) (got commandRun, seen string) {
 	t.Helper()
-	screen, terminal := openTerminal(t)
+	screen, terminal := terminaltest.Open(t)
 	terminal.Fd()
 	if _, err := io.WriteString(screen, terminalFor.typed); err != nil {
 		t.Fatal(err)
@@ -127,7 +128,7 @@ func TestRemoveWithNobodyToAskNeedsYes(t *testing.T) {
 
 func TestCtrlCAtTheQuestionRemovesNothing(t *testing.T) {
 	server := removePlane(t)
-	screen, terminal := openTerminal(t)
+	screen, terminal := terminaltest.Open(t)
 	terminal.Fd()
 	ctx, interrupt := context.WithCancel(t.Context())
 	defer interrupt()
