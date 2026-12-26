@@ -121,6 +121,7 @@ func TestInitWithListenAndPublicURLConfiguresTheServerOnce(t *testing.T) {
 	for _, listen := range []string{"0.0.0.0:7331", "[::]:7331"} {
 		t.Run(listen, func(t *testing.T) {
 			directory := inTempDirectory(t)
+			t.Setenv(config.ListenEnv, "")
 			args := []string{"init", "--listen", listen, "--public-url", "http://localhost:7331"}
 			var stdout, stderr bytes.Buffer
 			if exitCode := Execute(t.Context(), args, strings.NewReader(""), &stdout, &stderr, "test"); exitCode != 0 {

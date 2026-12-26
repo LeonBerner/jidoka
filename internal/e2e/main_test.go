@@ -49,9 +49,16 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	tsuneBin = directory
-	if err := os.Setenv(tsuneBinEnv, directory); err != nil {
+	home := filepath.Join(directory, "home")
+	if err := os.Mkdir(home, 0o700); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+	for name, value := range map[string]string{tsuneBinEnv: directory, "HOME": home} {
+		if err := os.Setenv(name, value); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	}
 	code := splittest.Main(m)
 	_ = os.RemoveAll(directory)

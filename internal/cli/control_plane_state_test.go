@@ -25,6 +25,7 @@ import (
 	"time"
 
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/fakegh"
 )
 
@@ -117,6 +118,7 @@ func TestACommandTrustsNoStateFileWithoutALiveServer(t *testing.T) {
 			t.Run(name+" with the token of "+source, func(t *testing.T) {
 				clearServerVariables(t)
 				t.Setenv("TSUNE_TOKEN", variable)
+				t.Setenv(config.ListenEnv, "")
 				other := serveReload(t, nil)
 				directory := t.TempDir()
 				configPath := writeConfigFile(t, directory, "config.yaml", "server:\n  listen: "+other.Listener.Addr().String()+"\n  database: jobs.db\ngithub:\n  handle: bot\n")
@@ -266,6 +268,7 @@ func TestTheRecordedAddressIsAlwaysOneAddress(t *testing.T) {
 
 func writeStartConfigOn(t *testing.T, listen string, settings ...string) string {
 	t.Helper()
+	t.Setenv(config.ListenEnv, "")
 	configPath := writeStartConfig(t)
 	body, err := os.ReadFile(configPath)
 	if err != nil {
@@ -409,21 +412,16 @@ func TestAStartOrAStopLeavesTheAddressOfAnotherLiveServer(t *testing.T) {
 	configPath := writeStartConfig(t)
 	first := startInBackground(t, configPath)
 
-	settings, err := os.ReadFile(configPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	samePort := strings.Replace(string(settings), "listen: 127.0.0.1:0", "listen: "+strings.TrimPrefix(first.url, "http://"), 1)
-	writeConfigFile(t, filepath.Dir(configPath), "config.yaml", samePort)
+	t.Setenv(config.ListenEnv, strings.TrimPrefix(first.url, "http://"))
 	var stderr bytes.Buffer
 	if code := Execute(t.Context(), []string{"start", "--config=" + configPath}, strings.NewReader(""), io.Discard, &stderr, "test"); code == 0 || !strings.Contains(stderr.String(), "address already in use") {
 		t.Fatalf("code = %d, stderr = %q; want the port in use", code, stderr.String())
 	}
+	t.Setenv(config.ListenEnv, "127.0.0.1:0")
 	if code, output := runLocalReload(t, configPath, "--url="+first.url); code != 0 {
 		t.Errorf("code = %d, output = %q; want the first server after a start that failed", code, output)
 	}
 
-	writeConfigFile(t, filepath.Dir(configPath), "config.yaml", string(settings))
 	second := startInBackground(t, configPath)
 	first.wait(t)
 	if code, output := runLocalReload(t, configPath, "--url="+second.url); code != 0 {

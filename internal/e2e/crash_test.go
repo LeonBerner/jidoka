@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,7 @@ import (
 
 	eventsv1 "github.com/LeonBerner/tsune/api/events/v1"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/LeonBerner/tsune/internal/fleet"
 	"github.com/LeonBerner/tsune/internal/identity"
@@ -88,6 +90,7 @@ func (c *crashable) start(t *testing.T) {
 	}
 	c.process = exec.Command(filepath.Join(tsuneBin, "tsune"), args...)
 	c.process.Dir = filepath.Dir(c.configPath)
+	c.process.Env = append(os.Environ(), config.ListenEnv+"="+c.address)
 	c.process.Stdout, c.process.Stderr = c.log, c.log
 	if err := c.process.Start(); err != nil {
 		t.Fatal(err)

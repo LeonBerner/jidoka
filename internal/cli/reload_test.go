@@ -139,6 +139,7 @@ github:
 	}
 	writeConfigFile(t, directory, "factory/pipelines/quick.yaml", "description: Quick.\nsteps:\n  - name: work\n    run: \"true\"\n")
 
+	t.Setenv(config.ListenEnv, "")
 	writeConfigFile(t, directory, "config.yaml", `server:
   listen: 127.0.0.1:9999
   database: state/other.db
@@ -216,6 +217,7 @@ func TestTheStateFileHoldsOnlyTheAddressAsAnIP(t *testing.T) {
 	for name, databasePath := range map[string]string{"SQLite": "jobs.db", "PostgreSQL": "postgres://user:supersecret@db.example.com:5432/tsune"} {
 		t.Run(name, func(t *testing.T) {
 			directory := t.TempDir()
+			t.Setenv(config.ListenEnv, "")
 			loaded, err := config.LoadConfig(writeConfigFile(t, directory, "config.yaml", "server:\n  listen: localhost:4321\n  database: "+databasePath+"\ngithub:\n  handle: bot\n"))
 			if err != nil {
 				t.Fatal(err)
