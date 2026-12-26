@@ -29,7 +29,7 @@ Check the factory before each restart or reload, and in CI on each change to `fa
 
    ```sh
    $ tsune factory check
-   factory loads: 2 pipelines, 6 agents, 0 automations
+   factory loads: 1 pipeline, 6 agents, 0 automations
    ```
 
    The command runs the checks that `tsune start` and `tsune reload` run on the factory

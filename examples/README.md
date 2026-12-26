@@ -15,7 +15,6 @@ hand.
 | `factory/prompts/` | Shared prompts: `rules.md` for every agent, and `merge-policy.md` for `merge-gate`. |
 | `factory/scripts/` | Shell scripts that steps find on `PATH`. |
 | `factory/pipelines/default.yaml` | The default pipeline: `checkout`, `implement`, `check`, `publish`, `merge-gate`, and `merge`. |
-| `factory/pipelines/formal-verify.yaml` | The default pipeline with a `verify` step before `merge`. |
 
 `review`, `revise`, and their scripts also ship in `factory/`. Review pipelines that you opt in
 to use them, such as `pipelines/cross-model-review.yaml`.
@@ -26,7 +25,7 @@ to use them, such as `pipelines/cross-model-review.yaml`.
 | --- | --- |
 | `automations/review-lessons.md` | An automation that runs the `review-lessons` recipe monthly, once you set its `repo` and `repositories`. |
 | `merge-policies/` | Starter `.tsune/merge-policy.md` templates: `conservative`, `balanced`, `fast-startup`, and `strict-fintech`. See [Merge policies](../docs/merging.md#choose-a-merge-policy). |
-| `pipelines/` | Pipeline recipes to copy: cross-model review, spec with approval gate, `on_merge` staged deploy, parameterized `inputs` with `trigger`, PR-only observe mode, and lessons from review comments. See [Pipeline recipes](../docs/recipes.md). |
+| `pipelines/` | Pipeline recipes to copy: cross-model review, formal checks before the merge, spec with approval gate, `on_merge` staged deploy, parameterized `inputs` with `trigger`, PR-only observe mode, and lessons from review comments. See [Pipeline recipes](../docs/recipes.md). |
 
 `tsune init` does not install the recipes in `pipelines/`. Copy the ones that you want into
 `factory/pipelines/`, and run `tsune reload`.
@@ -43,12 +42,8 @@ harness: agy
 model: gemini-4-neon-high
 ```
 
-## How the shipped pipelines work
+## How the shipped pipeline works
 
 - **`default`**: The `check` step runs the [repository checks](../docs/checks.md#repository-checks)
   in `.tsune/checks.yaml` before the pipeline pushes anything. When the project's `auto_merge` is
   on, approved pull requests of low risk merge once their checks pass.
-- **`formal-verify`**: The `verify` step runs the repository's
-  [formal checks](../docs/checks.md#formal-checks) in `.tsune/verify/` that the change touches.
-  When one fails or drifted, the pipeline leaves the pull request open for a person. In a
-  repository with no formal checks, the pipeline merges as `default` does.

@@ -58,7 +58,8 @@ func checkFactory(directory string, tsuneConfig config.Config, output io.Writer)
 	if err != nil {
 		return &runner.RuntimeError{Cause: fmt.Errorf("the factory does not load:\n%s", factory.WithoutDirectory(err, directory))}
 	}
-	fmt.Fprintf(output, "factory loads: %d pipelines, %d agents, %d automations\n", len(loaded.Pipelines), len(loaded.Agents), len(loaded.Automations))
+	fmt.Fprintf(output, "factory loads: %s, %s, %s\n", evalCount(len(loaded.Pipelines), "pipeline", "pipelines"),
+		evalCount(len(loaded.Agents), "agent", "agents"), evalCount(len(loaded.Automations), "automation", "automations"))
 	return nil
 }
 

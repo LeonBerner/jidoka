@@ -7,6 +7,8 @@
 #
 # In a repository with no formal checks it runs nothing, and the pipeline
 # merges as default does.
+#
+# Copy to factory/pipelines/formal-verify.yaml and run `tsune reload`.
 description: Run the default pipeline, and before the merge, the formal checks in .tsune/verify/ that the change touches. A check that fails or drifted leaves the pull request open for a person.
 extends: default
 
