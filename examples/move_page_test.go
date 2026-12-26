@@ -7,13 +7,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
 
 var shellBlock = regexp.MustCompile("(?ms)^ *```sh\n(.*?)^ *```$")
 
-func commandsOfTheMovePage(t *testing.T) string {
+var asideOnTheMovePage = regexp.MustCompile("sqlite3|state-before-move|tsune init")
+
+func moveOfTheConfigurationFolder(t *testing.T) (section string, blocks []string) {
 	t.Helper()
 	page, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "move-from-jidoka.md"))
 	if err != nil {
@@ -24,16 +27,72 @@ func commandsOfTheMovePage(t *testing.T) string {
 		t.Fatal("the page has no section about the configuration folder")
 	}
 	section, _, _ = strings.Cut(section, "\n## ")
-	var commands []string
 	for _, block := range shellBlock.FindAllStringSubmatch(section, -1) {
-		if !strings.Contains(block[1], "sqlite3") {
-			commands = append(commands, block[1])
-		}
+		blocks = append(blocks, block[1])
 	}
+	return section, blocks
+}
+
+func commandsOfTheMovePage(t *testing.T) string {
+	t.Helper()
+	_, blocks := moveOfTheConfigurationFolder(t)
+	commands := slices.DeleteFunc(blocks, asideOnTheMovePage.MatchString)
 	if len(commands) == 0 {
 		t.Fatal("the section has no commands")
 	}
 	return strings.Join(commands, "\n")
+}
+
+func renameOfTheMovePage(t *testing.T) string {
+	t.Helper()
+	_, blocks := moveOfTheConfigurationFolder(t)
+	at := slices.IndexFunc(blocks, func(block string) bool { return strings.Contains(block, "mv .jidoka ") })
+	if at < 0 {
+		t.Fatal("the page has no command that renames the state folder")
+	}
+	return blocks[at]
+}
+
+func writeFiles(t *testing.T, folder string, files map[string]string) {
+	t.Helper()
+	for name, body := range files {
+		path := filepath.Join(folder, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func readFiles(t *testing.T, folder string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	if err := filepath.WalkDir(folder, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		name, err := filepath.Rel(folder, path)
+		if err != nil {
+			return err
+		}
+		body, err := os.ReadFile(path)
+		files[filepath.ToSlash(name)] = string(body)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+func inShell(t *testing.T, folder, commands string) (output string) {
+	t.Helper()
+	command := exec.Command("sh", "-c", commands)
+	command.Dir = folder
+	command.Env = append(os.Environ(), "HOME="+t.TempDir(), "GIT_CONFIG_GLOBAL="+os.DevNull)
+	out, _ := command.CombinedOutput()
+	return string(out)
 }
 
 func TestTheMovePageKeepsTheStateOutOfGit(t *testing.T) {
@@ -42,22 +101,14 @@ func TestTheMovePageKeepsTheStateOutOfGit(t *testing.T) {
 		t.Run(line, func(t *testing.T) {
 			home := t.TempDir()
 			folder := filepath.Join(home, "configuration")
-			for name, body := range map[string]string{
+			writeFiles(t, folder, map[string]string{
 				".gitignore":           "node_modules\n" + line + "\n",
 				"config.yaml":          "server:\n  database: .jidoka/jobs.db\n",
 				"runner.yaml":          "token_file: .jidoka/runner.token\ndata_directory: .jidoka/runner\n",
 				"factory/rules.md":     "Jidoka runs this.\n",
 				".jidoka/jobs.db":      "",
 				".jidoka/runner.token": "token\n",
-			} {
-				path := filepath.Join(folder, filepath.FromSlash(name))
-				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
+			})
 			run := func(directory, name string, args ...string) string {
 				t.Helper()
 				command := exec.Command(name, args...)
@@ -98,63 +149,115 @@ func TestTheMovePageKeepsTheStateOutOfGit(t *testing.T) {
 }
 
 func TestTheMovePageLeavesAStateFolderThatExistsAlone(t *testing.T) {
-	page, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "move-from-jidoka.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var rename string
-	for _, block := range shellBlock.FindAllStringSubmatch(string(page), -1) {
-		if strings.Contains(block[1], "mv .jidoka ") {
-			rename = block[1]
-		}
-	}
-	if rename == "" {
-		t.Fatal("the page has no command that renames the state folder")
-	}
+	rename := renameOfTheMovePage(t)
 	for name, files := range map[string]map[string]string{
 		"a state of a first start": {"state/.gitignore": "*\n", "state/jobs.db": "new", "state/commands.token": "new"},
 		"a state with other rules": {"state/.gitignore": "*.log\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			folder := t.TempDir()
-			before := map[string]string{".jidoka/jobs.db": "old", ".jidoka/runner.token": "old"}
-			for file, body := range files {
-				before[file] = body
-			}
-			for file, body := range before {
-				path := filepath.Join(folder, filepath.FromSlash(file))
-				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
+			writeFiles(t, folder, map[string]string{".jidoka/jobs.db": "old", ".jidoka/runner.token": "old"})
+			writeFiles(t, folder, files)
+			before := readFiles(t, folder)
 
-			command := exec.Command("sh", "-c", rename)
-			command.Dir = folder
-			out, _ := command.CombinedOutput()
+			output := inShell(t, folder, rename)
 
-			after := map[string]string{}
-			if err := filepath.WalkDir(folder, func(path string, entry fs.DirEntry, err error) error {
-				if err != nil || entry.IsDir() {
-					return err
-				}
-				name, err := filepath.Rel(folder, path)
-				if err != nil {
-					return err
-				}
-				body, err := os.ReadFile(path)
-				after[filepath.ToSlash(name)] = string(body)
-				return err
-			}); err != nil {
-				t.Fatal(err)
-			}
-			if !maps.Equal(before, after) {
+			if after := readFiles(t, folder); !maps.Equal(before, after) {
 				t.Errorf("the folder holds %v, want what it had: %v", after, before)
 			}
-			if len(out) == 0 {
+			if output == "" {
 				t.Error("the command says nothing, so a person goes on with an empty state and thinks that the old jobs are lost")
+			}
+		})
+	}
+}
+
+func TestTheRenameOfTheMovePageSaysThatItIsDone(t *testing.T) {
+	rename := renameOfTheMovePage(t)
+	folder, both := t.TempDir(), t.TempDir()
+	writeFiles(t, folder, map[string]string{".jidoka/jobs.db": "live", ".jidoka/runner.token": "live"})
+	writeFiles(t, both, map[string]string{".jidoka/jobs.db": "old", "state/jobs.db": "new"})
+	inShell(t, folder, rename)
+	before := readFiles(t, folder)
+	if before["state/jobs.db"] != "live" {
+		t.Fatalf("the folder holds %v, want the database in state", before)
+	}
+
+	again, conflict := inShell(t, folder, rename), inShell(t, both, rename)
+
+	if after := readFiles(t, folder); !maps.Equal(before, after) {
+		t.Errorf("the folder holds %v, want what it had: %v", after, before)
+	}
+	if again == "" || again == conflict {
+		t.Errorf("the second run says %q, and a state of a start before the move gives %q; want two different answers, because only one of them needs a step", again, conflict)
+	}
+}
+
+func TestTheMovePageKeepsAStateFromBeforeTheMove(t *testing.T) {
+	section, _ := moveOfTheConfigurationFolder(t)
+	const aside = "mv state state-before-move"
+	if !strings.Contains(section, aside) {
+		t.Fatalf("the page does not say %q", aside)
+	}
+	folder := t.TempDir()
+	writeFiles(t, folder, map[string]string{
+		".gitignore":  "/.jidoka/\n/state/\n",
+		"config.yaml": "server:\n  database: .jidoka/jobs.db\n", "runner.yaml": "token_file: .jidoka/runner.token\n",
+		".jidoka/jobs.db": "old", ".jidoka/runner.token": "old", ".jidoka/commands.token": "old",
+		"state/.gitignore": "*\n", "state/jobs.db": "new", "state/runner.token": "new", "state/commands.token": "new",
+	})
+
+	commands := commandsOfTheMovePage(t)
+	inShell(t, folder, renameOfTheMovePage(t))
+	inShell(t, folder, aside)
+	inShell(t, folder, commands)
+
+	after := readFiles(t, folder)
+	for _, name := range []string{"jobs.db", "runner.token", "commands.token"} {
+		if after["state/"+name] != "old" || after["state-before-move/"+name] != "new" {
+			t.Errorf("%s is %q in state and %q in state-before-move, want old and new", name, after["state/"+name], after["state-before-move/"+name])
+		}
+	}
+	seen := inShell(t, folder, "git init --quiet && git status --porcelain --untracked-files=all")
+	if !strings.Contains(seen, "config.yaml") || strings.Contains(seen, "state") {
+		t.Errorf("git offers this, want the configuration and no state:\n%s", seen)
+	}
+}
+
+func TestTheMovePageDeletesNoState(t *testing.T) {
+	section, blocks := moveOfTheConfigurationFolder(t)
+	deletes := regexp.MustCompile(`\b(rm|rmdir|unlink|shred|truncate)\b|-delete\b|git clean`)
+	for _, block := range blocks {
+		for line := range strings.Lines(block) {
+			if deletes.MatchString(line) && !strings.Contains(line, "state/runner.token") {
+				t.Errorf("a command deletes files: %s", line)
+			}
+		}
+	}
+	advice := regexp.MustCompile("(?i)\\b(delete|remove)\\b.*(that folder|the folder|`state/?`|`\\.jidoka/?`)")
+	for _, sentence := range strings.Split(strings.Join(strings.Fields(section), " "), ". ") {
+		if advice.MatchString(sentence) && !regexp.MustCompile(`(?i)\b(not|never)\b`).MatchString(sentence) {
+			t.Errorf("the page tells a person to delete a state: %s", sentence)
+		}
+	}
+
+	commands := commandsOfTheMovePage(t)
+	for name, files := range map[string]map[string]string{
+		"before the move":          {".jidoka/jobs.db": "old"},
+		"after the move":           {"state/jobs.db": "live", "state/.gitignore": "*\n"},
+		"a start before the move":  {".jidoka/jobs.db": "old", "state/jobs.db": "new", "state/.gitignore": "*\n"},
+		"a state kept from before": {"state/jobs.db": "live", "state-before-move/jobs.db": "new"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			folder := t.TempDir()
+			writeFiles(t, folder, files)
+			inShell(t, folder, commands)
+			inShell(t, folder, commands)
+			kept := slices.Collect(maps.Values(readFiles(t, folder)))
+			for file, body := range files {
+				if !slices.Contains(kept, body) {
+					t.Errorf("the content of %s is gone", file)
+				}
 			}
 		})
 	}
