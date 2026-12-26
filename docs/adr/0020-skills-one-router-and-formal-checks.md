@@ -1,6 +1,6 @@
 # 0020: Skills, one router and formal checks
 
-*   **Status:** Accepted
+*   **Status:** Accepted, amended by [0038](0038-first-a-tool-for-one-person.md)
 *   **Date:** 2026-12-10
 *   **Epic:** [#208](https://github.com/LeonBerner/jidoka/issues/208), issues
     [#202](https://github.com/LeonBerner/jidoka/issues/202) to
