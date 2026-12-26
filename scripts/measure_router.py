@@ -20,6 +20,9 @@ The variants are built the same way every time, so the same factory makes the sa
 rerun starts only what is missing, then waits again. --dry-run builds the variants and checks
 each loads with `tsune eval start --dry-run`, which reaches no control plane.
 
+A variant is the whole factory, so each eval starts with --folder-only. Without it, tsune would lay
+the variant over its built-in files, and the skills that a variant leaves out would come back.
+
 tsune finds the control plane as it always does: $TSUNE_URL and $TSUNE_TOKEN, or config.yaml
 in the current directory.
 """
@@ -237,14 +240,14 @@ def main(argv=None):
         print(flush=True)
         if args.dry_run:
             for variant in variants:
-                run([args.tsune, "eval", "start", "--dry-run", "--factory", str(temporary / variant.name)], temporary)
+                run([args.tsune, "eval", "start", "--dry-run", "--factory", str(temporary / variant.name), "--folder-only"], temporary)
             jobs = "1 job" if len(args.job_ids) == 1 else f"{len(args.job_ids)} jobs"
             trials = "1 trial" if args.trials == 1 else f"{args.trials} trials"
             print(f"\nDry run: {len(variants)} variants load. Without --dry-run, each replays {jobs} in {trials}.")
             return 0
         names = {}
         for variant in variants:
-            started = run([args.tsune, "eval", "start", "--factory", str(temporary / variant.name), "--trials", str(args.trials), *args.job_ids], temporary)
+            started = run([args.tsune, "eval", "start", "--factory", str(temporary / variant.name), "--folder-only", "--trials", str(args.trials), *args.job_ids], temporary)
             match = STARTED.search(started)
             if match is None:
                 raise SystemExit(f"tsune eval start printed no eval name for {variant.name}")

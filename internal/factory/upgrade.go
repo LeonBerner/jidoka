@@ -206,19 +206,20 @@ func CheckAgainst(directory string, shipped fs.FS) ([]FileUpdate, error) {
 		return nil, err
 	}
 	var updates []FileUpdate
-	for _, rel := range slices.Sorted(maps.Keys(files)) {
-		status, _, err := classifyFile(directory, rel, files[rel], manifest.Files[rel])
+	for _, rel := range slices.Sorted(maps.Keys(manifest.Files)) {
+		shippedBody, found := files[rel]
+		if !found {
+			continue
+		}
+		status, _, err := classifyFile(directory, rel, shippedBody, manifest.Files[rel])
 		if err != nil {
 			return nil, err
 		}
 		switch status {
-		case FileOutdated, FileEdited, FileMissing:
+		case FileOutdated, FileEdited:
 			updates = append(updates, FileUpdate{Path: rel, Status: status})
 		}
 	}
-	slices.SortFunc(updates, func(a, b FileUpdate) int {
-		return strings.Compare(a.Path, b.Path)
-	})
 	return updates, nil
 }
 

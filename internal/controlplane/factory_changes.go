@@ -3,6 +3,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -25,8 +26,12 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[tsunev1
 	if live == nil {
 		live = &factory.Factory{}
 	}
-	directory := st.config.Server.Factory
 	response := &tsunev1.GetFactoryChangesResponse{RestartToApply: a.role != RoleAll}
+	directory, err := st.config.Server.FactoryFolder()
+	if err != nil {
+		response.Problem = strings.ToValidUTF8(factory.WithoutDirectory(err, filepath.Dir(st.config.Server.Factory)), "\uFFFD")
+		return connect.NewResponse(response), nil
+	}
 	onDisk, err := factory.ReadLayers(factory.Shipped(), directory)
 	if err != nil {
 		response.Problem = strings.ToValidUTF8(factory.WithoutDirectory(err, directory), "\uFFFD")

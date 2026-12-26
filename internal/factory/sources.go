@@ -1,7 +1,6 @@
 package factory
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -40,41 +39,6 @@ func (k sourceKind) holds(file string) bool {
 	}
 	match, _ := filepath.Match(k.pattern, file)
 	return match
-}
-
-func (k sourceKind) find(directory string) ([]string, error) {
-	var paths []string
-	if k.file != "" {
-		_, err := os.Lstat(filepath.Join(directory, k.file))
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil
-		}
-		return []string{k.file}, err
-	}
-	if !k.nested {
-		matches, err := filepath.Glob(filepath.Join(directory, k.directory, k.pattern))
-		for _, match := range matches {
-			paths = append(paths, k.directory+"/"+filepath.Base(match))
-		}
-		sort.Strings(paths)
-		return paths, err
-	}
-	root := filepath.Join(directory, k.directory)
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		switch {
-		case path == root && errors.Is(err, fs.ErrNotExist):
-			return nil
-		case err != nil || entry.IsDir():
-			return err
-		}
-		// The walk only visits paths under root, so Rel cannot fail.
-		file, _ := filepath.Rel(root, path)
-		if file = filepath.ToSlash(file); k.holds(file) {
-			paths = append(paths, k.directory+"/"+file)
-		}
-		return nil
-	})
-	return paths, err
 }
 
 func (k sourceKind) problem(relative string, err error) error {
@@ -151,33 +115,6 @@ func FromSources(sources map[string]string) (*Factory, error) {
 		return nil, fmt.Errorf("factory %w", err)
 	}
 	return factory, err
-}
-
-func readSources(directory string) (map[string]string, error) {
-	sources := map[string]string{}
-	total := 0
-	for _, kind := range sourceKinds {
-		paths, err := kind.find(directory)
-		if err != nil {
-			return nil, kind.problem(cmp.Or(kind.file, kind.directory), err)
-		}
-		for _, relative := range paths {
-			if err := checkName(kind, relative); err != nil {
-				return nil, err
-			}
-			body, err := readFile(filepath.Join(directory, filepath.FromSlash(relative)))
-			if err != nil {
-				return nil, kind.problem(relative, err)
-			}
-			if kind.carried {
-				if total += len(body); total > maxFactoryFiles {
-					return nil, errFilesTooBig
-				}
-			}
-			sources[relative] = body
-		}
-	}
-	return sources, nil
 }
 
 func checkName(kind sourceKind, relative string) error {

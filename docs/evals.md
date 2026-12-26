@@ -72,7 +72,9 @@ variants of a factory, starts an eval of each over the same jobs, and compares t
    ```
 
    It reaches the control plane with `$TSUNE_URL` and `$TSUNE_TOKEN`. In the directory that holds
-   `config.yaml`, a control plane with SQLite needs neither. The factory directory must be on disk.
+   `config.yaml`, a control plane with SQLite needs neither. The factory directory must be on disk, and
+   must hold every file of the factory. If yours holds only your changes, use `examples/factory` with
+   `--skills skills`.
 3. Read the comparison of the variants.
    If the command stops part of the way, run it again. It starts only the trials that are
    missing, then waits and compares again.
@@ -124,6 +126,7 @@ variants of a factory, starts an eval of each over the same jobs, and compares t
 | Flag | Command | Default | What it does |
 | --- | --- | --- | --- |
 | `--factory <dir>` | `eval start` | the factory of `config.yaml` | The candidate factory directory |
+| `--folder-only` | `eval start` | off | Read the candidate from its directory alone, with no built-in file under it. Use it to try a factory without a built-in file |
 | `--count` | `eval start` | `20` | With no job named, how many jobs to replay, from 1 to 100 |
 | `--trials` | `eval start` | `1` | How many times to replay each job, from 1 to 5. The jobs times the trials is at most 100 |
 | `--dry-run` | `eval start` | off | Check that the candidate loads, say what it holds, and start nothing |
@@ -157,8 +160,8 @@ The command builds three variants of the factory in a temporary directory:
 | `implement` | `agents/implement.md` with the prompt from before the router ([`scripts/implement-without-router.txt`](../scripts/implement-without-router.txt)) under the factory's own front matter. The skills stay. |
 | `baseline` | That prompt, and no `skills/` folder at all. |
 
-It starts an eval of each with `tsune eval start --trials`, then runs `tsune eval compare --wait`
-on the three.
+It starts an eval of each with `tsune eval start --trials --folder-only`, so that no built-in skill
+returns to a variant that has none. Then it runs `tsune eval compare --wait` on the three.
 
 `--prune` adds one variant for each file in `skills/core/references/principles`. The variant has
 no such file, and no table row or sentence that links to it. The command compares each of these
@@ -234,9 +237,9 @@ router vs baseline: router is better on held-out tests. Held-out tests pass a tr
 
 ### Which jobs an eval replays
 
-`eval start` reads and checks the factory directory as it is on disk. With no job named, the
-control plane replays the 20 newest jobs of the pipelines that the change touches. It takes jobs
-that are done, have a pull request ready, or failed.
+`eval start` reads the factory directory as it is on disk, lays its files over the built-in files,
+and checks the result. With no job named, the control plane replays the 20 newest jobs of the
+pipelines that the change touches. It takes jobs that are done, have a pull request ready, or failed.
 
 - A change touches a pipeline when it changes the pipeline's definition, or an agent or a script
   that one of its steps uses.
@@ -358,9 +361,10 @@ gate run. A candidate that does less work never looks better for it.
 
 ### Candidates on the server
 
-`eval start` sends the candidate's files. A caller of the API can set `candidate_on_disk` in place
-of the files. The control plane then reads its own factory directory, with the changes that it has
-not reloaded. `ListEvals` lists the newest 20 evals with their totals.
+`eval start` sends every file of the candidate, the built-in ones too. The control plane adds no
+built-in file to them. A caller of the API can set `candidate_on_disk` in place of the files. The
+control plane then reads its own factory directory over its built-in files, with the changes that no
+reload applied yet. `ListEvals` lists the newest 20 evals with their totals.
 
 ## Limits
 

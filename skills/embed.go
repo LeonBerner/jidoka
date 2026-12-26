@@ -1,5 +1,5 @@
 // Package skills puts the skills in this folder inside the tsune binary, so
-// every factory it installs or upgrades gets them.
+// every factory that does not replace them has them.
 package skills
 
 import "embed"

@@ -97,6 +97,16 @@ func TestADryRunChecksTheCandidateAndStartsNothing(t *testing.T) {
 	}
 }
 
+func TestAnEvalOfTheFolderOnlyHasNoBuiltInFile(t *testing.T) {
+	directory := inTempDirectory(t)
+	writeConfigFile(t, directory, "candidate/pipelines/default.yaml", "description: Ours.\nsteps:\n  - name: only\n    run: \"true\"\n")
+	var stdout, stderr bytes.Buffer
+	code := Execute(t.Context(), []string{"eval", "start", "--dry-run", "--factory", "candidate", "--folder-only"}, strings.NewReader(""), &stdout, &stderr, "test")
+	if code != 0 || !strings.Contains(stdout.String(), "loads: 1 pipeline, 0 agents and 0 files in skills/.") {
+		t.Fatalf("code = %d, stdout = %q, stderr = %q, want only the pipeline of the folder", code, stdout.String(), stderr.String())
+	}
+}
+
 type evalStarts struct {
 	tsunev1connect.UnimplementedEvalServiceHandler
 	files chan map[string]string

@@ -41,7 +41,8 @@ ends. The hash of the candidate's snapshot names the eval.
 _Avoid_: benchmark, experiment, test run
 
 **Candidate factory**:
-A factory that an eval tries, usually the factory directory with changes not yet reloaded.
+A factory that an eval tries, usually the built-in files with the factory directory over them, with
+changes not yet reloaded.
 _Avoid_: draft factory, staging factory
 
 **Trial**:
@@ -98,9 +99,18 @@ _Avoid_: trigger, timer
 ## Factory
 
 **Factory**:
-The files in git that say how work is done: pipelines, agents, prompts, scripts, skills and
-automations.
+The files that say how work is done: pipelines, agents, prompts, scripts, skills and automations.
+They are the built-in files, with the files of the factory directory over them.
 _Avoid_: config, playbooks
+
+**Built-in file**:
+A factory file that the `tsune` program holds. It is in effect until a file in the factory directory
+replaces it.
+_Avoid_: default file, starter file
+
+**Origin**:
+Where a factory file in effect comes from: the program or the folder, which is the factory directory.
+_Avoid_: source, layer
 
 **Pipeline**:
 A named, straight list of steps that a job runs, with optional inputs.

@@ -296,7 +296,7 @@ harness, because Codex, Pi and agy load no skills of their own.
 
 The skills come from two places:
 
-- **The factory.** The skills in `skills/`, with any [project overlay](#how-an-overlay-applies)
+- **The factory.** The built-in skills and those in `factory/skills/`, with any [project overlay](#how-an-overlay-applies)
   applied, in the control directory.
 - **The home repository.** When the project has a
   [home repository](home-repository.md), the skills in its `skills/`, `.agents/skills/` and

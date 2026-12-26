@@ -188,6 +188,7 @@ class LoadTest(unittest.TestCase):
             self.assertEqual(code, 0, out.getvalue())
             self.assertEqual(out.getvalue().count(" loads: "), 12, out.getvalue())
             self.assertIn("Dry run: 12 variants load.", out.getvalue())
+            self.assertEqual(out.getvalue().count(" and 0 files in skills/"), 1, out.getvalue())
 
 
 if __name__ == "__main__":
