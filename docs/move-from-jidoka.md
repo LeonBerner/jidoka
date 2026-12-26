@@ -80,16 +80,18 @@ If it is from Tsune, put it aside and keep it for now:
 2. Rename the folder:
 
    ```sh
-   if [ -e .jidoka ] && [ ! -e state-before-move ]; then
-     mv state state-before-move
-   else
+   if [ ! -e .jidoka ] || [ ! -e state ]; then
      echo 'Nothing changed. You did this step before.'
+   elif [ -e state-before-move ]; then
+     echo 'Nothing changed. Give state-before-move another name, and run this again.'
+   else
+     mv state state-before-move
    fi
    ```
 
 3. Do the steps of [Move the configuration folder](#move-the-configuration-folder) from the start.
-4. If you ran `tsune init` or the container before the move, replace the runner token with the name `local`,
-   as the next part says.
+4. If you ran `tsune init` or the container before the move, replace the runner token `local`. The next part
+   says how.
 5. When Tsune shows your old jobs and a runner is online, delete `state-before-move`. It holds tokens, and each
    job that you started before the move.
 
