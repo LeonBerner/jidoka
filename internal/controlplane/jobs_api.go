@@ -364,7 +364,7 @@ func (a jobAPI) ReplyJob(ctx context.Context, request *connect.Request[tsunev1.R
 
 func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[tsunev1.ApproveGateRequest]) (*connect.Response[tsunev1.ApproveGateResponse], error) {
 	job, err := a.jobAction(ctx, request, "gate.approved", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (record.Job, error) {
-		return a.actions.Approve(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetReason())
+		return a.actions.Approve(ctx, request.Msg.GetJobId(), by, actsFor, engine.GateAnswer{Reason: request.Msg.GetReason()})
 	})
 	if err != nil {
 		return nil, err
@@ -374,7 +374,7 @@ func (a jobAPI) ApproveGate(ctx context.Context, request *connect.Request[tsunev
 
 func (a jobAPI) DenyGate(ctx context.Context, request *connect.Request[tsunev1.DenyGateRequest]) (*connect.Response[tsunev1.DenyGateResponse], error) {
 	job, err := a.jobAction(ctx, request, "gate.denied", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (record.Job, error) {
-		return a.actions.Deny(ctx, request.Msg.GetJobId(), by, actsFor, request.Msg.GetReason())
+		return a.actions.Deny(ctx, request.Msg.GetJobId(), by, actsFor, engine.GateAnswer{Reason: request.Msg.GetReason()})
 	})
 	if err != nil {
 		return nil, err

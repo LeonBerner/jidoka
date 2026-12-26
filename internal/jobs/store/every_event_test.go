@@ -105,7 +105,7 @@ func everyEvent(t *testing.T, store *Store) (ids []string) {
 	track(gated)
 	pauseAtGate(t, store, gated, jobs.Gate{Step: "review", Message: "Ship it?"}, nil, true)
 	track(gated)
-	if _, err := store.DenyGate(ctx, gated.ID, "alice", "not like this"); err != nil {
+	if _, err := store.DenyGate(ctx, gated.ID, jobs.GateDenied{By: "alice", Reason: "not like this"}); err != nil {
 		t.Fatal(err)
 	}
 	track(gated)

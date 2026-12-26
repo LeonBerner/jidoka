@@ -36,8 +36,8 @@ func (s *Store) SendBackGate(ctx context.Context, jobID string, event jobs.GateS
 	})
 }
 
-func (s *Store) DenyGate(ctx context.Context, jobID, by, reason string) (record.Job, error) {
-	event := jobs.GateDenied{By: strings.TrimSpace(by), Reason: strings.TrimSpace(reason)}
+func (s *Store) DenyGate(ctx context.Context, jobID string, event jobs.GateDenied) (record.Job, error) {
+	event.By, event.Reason = strings.TrimSpace(event.By), strings.TrimSpace(event.Reason)
 	return s.applyLocked(ctx, jobID, s.now(), func(transaction, record.Job) (jobs.Event, error) { return event, nil })
 }
 

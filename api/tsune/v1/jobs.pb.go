@@ -3449,7 +3449,11 @@ type Gate struct {
 	// send_back_to is the step where SendBackGate resumes the job. Only GetJob
 	// sets it. It is empty when the job does not wait at the gate, or when the
 	// gate cannot send it back.
-	SendBackTo    string `protobuf:"bytes,11,opt,name=send_back_to,json=sendBackTo,proto3" json:"send_back_to,omitempty"`
+	SendBackTo string `protobuf:"bytes,11,opt,name=send_back_to,json=sendBackTo,proto3" json:"send_back_to,omitempty"`
+	// run_id is the run that paused at the gate. Give it to ApproveGate or
+	// DenyGate, so that the decision counts only for the gate that you read. It is
+	// empty when the job does not wait at the gate.
+	RunId         string `protobuf:"bytes,12,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3557,6 +3561,13 @@ func (x *Gate) GetTriggers() []*GateTrigger {
 func (x *Gate) GetSendBackTo() string {
 	if x != nil {
 		return x.SendBackTo
+	}
+	return ""
+}
+
+func (x *Gate) GetRunId() string {
+	if x != nil {
+		return x.RunId
 	}
 	return ""
 }
@@ -5513,7 +5524,11 @@ type ApproveGateRequest struct {
 	JobId string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	// reason says why. It is optional, shown beside the decision, and cut to 1024
 	// bytes.
-	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	// run_id is the run_id of the gate that you read. It is optional. When the
+	// job waits at the gate of another run, the call fails and changes nothing.
+	// Without it, the decision is about the gate where the job waits now.
+	RunId         string `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5558,6 +5573,13 @@ func (x *ApproveGateRequest) GetJobId() string {
 func (x *ApproveGateRequest) GetReason() string {
 	if x != nil {
 		return x.Reason
+	}
+	return ""
+}
+
+func (x *ApproveGateRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
 	}
 	return ""
 }
@@ -5613,7 +5635,11 @@ type DenyGateRequest struct {
 	JobId string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
 	// reason says why. It is optional, shown beside the decision, and cut to 1024
 	// bytes.
-	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	Reason string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	// run_id is the run_id of the gate that you read. It is optional. When the
+	// job waits at the gate of another run, the call fails and changes nothing.
+	// Without it, the decision is about the gate where the job waits now.
+	RunId         string `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5658,6 +5684,13 @@ func (x *DenyGateRequest) GetJobId() string {
 func (x *DenyGateRequest) GetReason() string {
 	if x != nil {
 		return x.Reason
+	}
+	return ""
+}
+
+func (x *DenyGateRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
 	}
 	return ""
 }
@@ -6942,7 +6975,7 @@ const file_tsune_v1_jobs_proto_rawDesc = "" +
 	"\x04step\x18\x05 \x01(\tR\x04step\":\n" +
 	"\bHeldPush\x12\x12\n" +
 	"\x04step\x18\x01 \x01(\tR\x04step\x12\x1a\n" +
-	"\bfindings\x18\x02 \x03(\tR\bfindings\"\xc5\x03\n" +
+	"\bfindings\x18\x02 \x03(\tR\bfindings\"\xdc\x03\n" +
 	"\x04Gate\x12\x12\n" +
 	"\x04step\x18\x01 \x01(\tR\x04step\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x18\n" +
@@ -6959,7 +6992,8 @@ const file_tsune_v1_jobs_proto_rawDesc = "" +
 	"\btriggers\x18\n" +
 	" \x03(\v2\x15.tsune.v1.GateTriggerR\btriggers\x12 \n" +
 	"\fsend_back_to\x18\v \x01(\tR\n" +
-	"sendBackTo\"\xf6\x01\n" +
+	"sendBackTo\x12\x15\n" +
+	"\x06run_id\x18\f \x01(\tR\x05runId\"\xf6\x01\n" +
 	"\vPullRequest\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x120\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x1a.tsune.v1.PullRequestStateR\x05state\x12D\n" +
@@ -7121,15 +7155,17 @@ const file_tsune_v1_jobs_proto_rawDesc = "" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"3\n" +
 	"\x10ReplyJobResponse\x12\x1f\n" +
-	"\x03job\x18\x01 \x01(\v2\r.tsune.v1.JobR\x03job\"C\n" +
+	"\x03job\x18\x01 \x01(\v2\r.tsune.v1.JobR\x03job\"Z\n" +
 	"\x12ApproveGateRequest\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"6\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x15\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\"6\n" +
 	"\x13ApproveGateResponse\x12\x1f\n" +
-	"\x03job\x18\x01 \x01(\v2\r.tsune.v1.JobR\x03job\"@\n" +
+	"\x03job\x18\x01 \x01(\v2\r.tsune.v1.JobR\x03job\"W\n" +
 	"\x0fDenyGateRequest\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"3\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x15\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\"3\n" +
 	"\x10DenyGateResponse\x12\x1f\n" +
 	"\x03job\x18\x01 \x01(\v2\r.tsune.v1.JobR\x03job\"-\n" +
 	"\x14GetGateChangeRequest\x12\x15\n" +

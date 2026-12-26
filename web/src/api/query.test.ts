@@ -53,7 +53,7 @@ test("Jobs, a job and back shows the Jobs from the cache at once, and asks for t
 
 test("approving a gate updates the job page, the inbox count and the inbox, and the Jobs list it was on, without a reload", async () => {
   let state = JobState.WAITING;
-  const gate = { step: "approve-prod", message: "Promote to production?", waitingSince: now };
+  const gate = { runId: "run_1", step: "approve-prod", message: "Promote to production?", waitingSince: now };
   const gateJob = () => c.job({ id: "j_gate", title: "Promote the release", state, repository: "owner/repo", pipeline: "coding", createdBy: "alice", createdAt: now, updatedAt: now, ...(state === JobState.WAITING ? { gate } : {}) });
   const api = install()
     .on(JobService.method.listJobs, (request, call) => listJobsFrom([gateJob()])(request, call))
@@ -79,7 +79,7 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   await eventually(() => expect(inboxCount(), "the nav counts nothing waiting").toBe(""));
   expect(reads(JobService.method.getJob), "the job was read again once, by the write").toBe(jobReads + 1);
   expect(reads(JobService.method.listJobs), "and the inbox list with it").toBeGreaterThan(listReads);
-  expect(api.writes()).toStrictEqual([["JobService/ApproveGate", { jobId: "j_gate" }]]);
+  expect(api.writes()).toStrictEqual([["JobService/ApproveGate", { jobId: "j_gate", runId: "run_1" }]]);
 
   await navigate("#/home");
   await eventually(() => expect(document.body.textContent).toMatch(/Nothing waits on you/));

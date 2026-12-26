@@ -25,13 +25,15 @@ type Signal interface{ signal() }
 
 type ApproveGate struct {
 	By, Reason string
+	// ReadRun is the run whose gate the person read, or empty when they named none.
+	ReadRun string
 	// ActsFor is who By is, whom the forge must let write to the repository.
 	ActsFor jobs.ActsFor
 }
 
 type DenyGate struct {
-	By, Reason string
-	ActsFor    jobs.ActsFor
+	By, Reason, ReadRun string
+	ActsFor             jobs.ActsFor
 }
 
 // SendBackGate resumes a job at the step that its gate names, with the change

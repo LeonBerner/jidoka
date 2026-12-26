@@ -187,7 +187,7 @@ func TestSupersededCheckpointsCleanedUpImmediately(t *testing.T) {
 			store := openStore(t)
 			job := createJob(t, store, "api:deny-gate")
 			_, gateRun := pauseAtGate(t, store, job, jobs.Gate{Step: "approve-spec", Message: "Spec?"}, nil, true)
-			if _, err := store.DenyGate(ctx, job.ID, "alice", "no"); err != nil {
+			if _, err := store.DenyGate(ctx, job.ID, jobs.GateDenied{By: "alice", Reason: "no"}); err != nil {
 				t.Fatal(err)
 			}
 			assertCheckpointExists(t, store, gateRun.ID, false)

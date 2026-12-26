@@ -136,12 +136,15 @@ type JobServiceClient interface {
 	ReplyJob(context.Context, *connect.Request[v1.ReplyJobRequest]) (*connect.Response[v1.ReplyJobResponse], error)
 	// ApproveGate lets a job that waits at an approval gate carry on with the
 	// step after it. It fails with NOT_FOUND when no job has that ID. It fails
-	// with FAILED_PRECONDITION when the job does not wait at a gate, or the gate's
-	// step is no longer in its pipeline.
+	// with FAILED_PRECONDITION when the job does not wait at a gate, or when the
+	// gate's step is no longer in its pipeline. It also fails with
+	// FAILED_PRECONDITION when the job waits at the gate of another run than
+	// run_id.
 	ApproveGate(context.Context, *connect.Request[v1.ApproveGateRequest]) (*connect.Response[v1.ApproveGateResponse], error)
 	// DenyGate ends a job that waits at an approval gate. It fails with
-	// NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the
-	// job does not wait at a gate.
+	// NOT_FOUND when no job has that ID. It fails with FAILED_PRECONDITION when
+	// the job does not wait at a gate, or waits at the gate of another run than
+	// run_id.
 	DenyGate(context.Context, *connect.Request[v1.DenyGateRequest]) (*connect.Response[v1.DenyGateResponse], error)
 	// GetGateChange returns the change of a job that waits at an approval gate:
 	// its commits, and apart from them what it did not commit. It fails with
@@ -478,12 +481,15 @@ type JobServiceHandler interface {
 	ReplyJob(context.Context, *connect.Request[v1.ReplyJobRequest]) (*connect.Response[v1.ReplyJobResponse], error)
 	// ApproveGate lets a job that waits at an approval gate carry on with the
 	// step after it. It fails with NOT_FOUND when no job has that ID. It fails
-	// with FAILED_PRECONDITION when the job does not wait at a gate, or the gate's
-	// step is no longer in its pipeline.
+	// with FAILED_PRECONDITION when the job does not wait at a gate, or when the
+	// gate's step is no longer in its pipeline. It also fails with
+	// FAILED_PRECONDITION when the job waits at the gate of another run than
+	// run_id.
 	ApproveGate(context.Context, *connect.Request[v1.ApproveGateRequest]) (*connect.Response[v1.ApproveGateResponse], error)
 	// DenyGate ends a job that waits at an approval gate. It fails with
-	// NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the
-	// job does not wait at a gate.
+	// NOT_FOUND when no job has that ID. It fails with FAILED_PRECONDITION when
+	// the job does not wait at a gate, or waits at the gate of another run than
+	// run_id.
 	DenyGate(context.Context, *connect.Request[v1.DenyGateRequest]) (*connect.Response[v1.DenyGateResponse], error)
 	// GetGateChange returns the change of a job that waits at an approval gate:
 	// its commits, and apart from them what it did not commit. It fails with

@@ -584,7 +584,7 @@ test("a waiting gate comes before the runs and the step panel, with its escaped 
 test("GatePanel submits Approve and Deny with optional reason and refreshes, or shows error", async () => {
   let failNext = false;
   const decide = () => failNext ? connectFailure("failed_precondition", "job is not waiting at a gate") : {};
-  const view = detail({ state: JobState.WAITING, gate: { step: "approve-prod", message: "Promote to production?", details: "All smoke tests passed.", waitingSince: now } }, {
+  const view = detail({ state: JobState.WAITING, gate: { runId: "run_1", step: "approve-prod", message: "Promote to production?", details: "All smoke tests passed.", waitingSince: now } }, {
     runs: [run({ id: "run_1", state: RunState.WAITING, startedAt: now, endedAt: now, steps: [ok(StepState.WAITING, "approve-prod", undefined, { kind: StepKind.GATE })] })],
   });
   const api = jobApi().on(JobService.method.getJob, () => view).on(JobService.method.getGateChange, () => ({})).on(JobService.method.approveGate, decide).on(JobService.method.denyGate, decide);
@@ -599,23 +599,23 @@ test("GatePanel submits Approve and Deny with optional reason and refreshes, or 
 
   await setValue(reasonInput(), "Looks good, ship it");
   await click(approveButton());
-  expect(approvals().map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "j_1", reason: "Looks good, ship it" }]]);
+  expect(approvals().map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "j_1", reason: "Looks good, ship it", runId: "run_1" }]]);
   await eventually(() => expect(refreshes(), "the job is read again").toBe(1));
   expect(reasonInput().value, "reason clears after successful decision").toBe("");
 
   await setValue(reasonInput(), "Hold until after freeze");
   await click(denyButton());
-  expect(api.calls(JobService.method.denyGate).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "j_1", reason: "Hold until after freeze" }]]);
+  expect(api.calls(JobService.method.denyGate).map(call => [call.http, call.wire])).toStrictEqual([["POST", { jobId: "j_1", reason: "Hold until after freeze", runId: "run_1" }]]);
   await eventually(() => expect(refreshes()).toBe(2));
 
   await click(approveButton());
-  expect(approvals()[1].wire).toStrictEqual({ jobId: "j_1" });
+  expect(approvals()[1].wire).toStrictEqual({ jobId: "j_1", runId: "run_1" });
   await eventually(() => expect(refreshes()).toBe(3));
 
   failNext = true;
   await click(denyButton());
   expect(query('[data-gate] [role="alert"]').textContent).toMatch(/^Job is not waiting at a gate\.$/);
-  expect(refreshes(), "a refused decision changes nothing, so the job is not read again").toBe(3);
+  await eventually(() => expect(refreshes(), "a refused decision can mean that the page is old, so the job is read again").toBe(4));
 });
 
 const sha = "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d";
@@ -624,7 +624,7 @@ const gateChange = () => create(GetGateChangeResponseSchema, {
   commits: [{ sha, subject: "Load the config once", files: [{ path: "config.go", kind: FileChangeKind.MODIFIED, hunks: [{ oldStart: 10, newStart: 10, lines: [" data, err := read()", "-return err", "+return parse(<data>)"] }] }] }],
   uncommitted: [{ path: "logo.png", kind: FileChangeKind.ADDED, binary: true }],
 });
-const gated = (sendBackTo: string) => detail({ state: JobState.WAITING, gate: { step: "approve", message: "Go on?", waitingSince: now, sendBackTo } }, {
+const gated = (sendBackTo: string) => detail({ state: JobState.WAITING, gate: { runId: "run_1", step: "approve", message: "Go on?", waitingSince: now, sendBackTo } }, {
   runs: [run({ id: "run_1", state: RunState.WAITING, startedAt: now, endedAt: now, steps: [ok(StepState.WAITING, "approve", undefined, { kind: StepKind.GATE })] })],
 });
 

@@ -43,7 +43,7 @@ var jobIn = []struct {
 	}},
 	{"waiting", Job{
 		State:                  Waiting,
-		Gate:                   &Gate{Step: "approve", Message: "Check the plan.", WaitingSince: at(t0), TimeoutAt: at(t0.Add(time.Hour))},
+		Gate:                   &Gate{Run: "run_1", Step: "approve", Message: "Check the plan.", WaitingSince: at(t0), TimeoutAt: at(t0.Add(time.Hour))},
 		RemainingTimeoutMillis: millis(600_000),
 		ResumeCheckpointRun:    "",
 		HoldsPlace:             true,
@@ -194,7 +194,19 @@ var events = []struct {
 	{"gate approved, no checkpoint", func(Job) Event {
 		return GateApproved{By: "ana", NextStep: "implement"}
 	}},
+	{"gate approved, by someone who read it", func(Job) Event {
+		return GateApproved{By: "ana", Reason: "looks right", NextStep: "implement", CheckpointRun: "run_1", ReadRun: "run_1"}
+	}},
+	{"gate approved, by someone who read another run's gate", func(Job) Event {
+		return GateApproved{By: "ana", Reason: "looks right", NextStep: "implement", CheckpointRun: "run_1", ReadRun: "run_0"}
+	}},
 	{"gate denied", func(Job) Event { return GateDenied{By: "ana", Reason: "wrong plan"} }},
+	{"gate denied, by someone who read it", func(Job) Event {
+		return GateDenied{By: "ana", Reason: "wrong plan", ReadRun: "run_1"}
+	}},
+	{"gate denied, by someone who read another run's gate", func(Job) Event {
+		return GateDenied{By: "ana", Reason: "wrong plan", ReadRun: "run_0"}
+	}},
 	{"gate sent back", func(Job) Event {
 		return GateSentBack{By: "ana", Message: "Use the helper.", ToStep: "implement", CheckpointRun: "run_1", Comments: []LineComment{
 			{Commit: "1a2b3c4d5e6f7a8b9c0d", Path: "app/main.go", Line: 12, Code: "\treturn err", Body: "Wrap the error."},

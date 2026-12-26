@@ -41,7 +41,7 @@ func (e *Engine) Signal(ctx context.Context, jobID string, signal orchestrator.S
 		if err := may(s.ActsFor, "deny a gate"); err != nil {
 			return record.Job{}, err
 		}
-		return e.Store.DenyGate(ctx, jobID, s.By, s.Reason)
+		return e.Store.DenyGate(ctx, jobID, jobs.GateDenied{By: s.By, Reason: s.Reason})
 	case orchestrator.SendBackGate:
 		if err := may(s.ActsFor, "send a job back from a gate"); err != nil {
 			return record.Job{}, err

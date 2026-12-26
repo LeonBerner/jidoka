@@ -113,16 +113,19 @@ service JobService {
 
   // ApproveGate lets a job that waits at an approval gate carry on with the
   // step after it. It fails with NOT_FOUND when no job has that ID. It fails
-  // with FAILED_PRECONDITION when the job does not wait at a gate, or the gate's
-  // step is no longer in its pipeline.
+  // with FAILED_PRECONDITION when the job does not wait at a gate, or when the
+  // gate's step is no longer in its pipeline. It also fails with
+  // FAILED_PRECONDITION when the job waits at the gate of another run than
+  // run_id.
   rpc ApproveGate(ApproveGateRequest) returns (ApproveGateResponse) {
     option (tsune.v1.access) = ACCESS_RUN;
     option (tsune.v1.forge_permission) = FORGE_PERMISSION_WRITE;
   }
 
   // DenyGate ends a job that waits at an approval gate. It fails with
-  // NOT_FOUND when no job has that ID, and with FAILED_PRECONDITION when the
-  // job does not wait at a gate.
+  // NOT_FOUND when no job has that ID. It fails with FAILED_PRECONDITION when
+  // the job does not wait at a gate, or waits at the gate of another run than
+  // run_id.
   rpc DenyGate(DenyGateRequest) returns (DenyGateResponse) {
     option (tsune.v1.access) = ACCESS_RUN;
     option (tsune.v1.forge_permission) = FORGE_PERMISSION_WRITE;
@@ -945,6 +948,10 @@ message Gate {
   // sets it. It is empty when the job does not wait at the gate, or when the
   // gate cannot send it back.
   string send_back_to = 11;
+  // run_id is the run that paused at the gate. Give it to ApproveGate or
+  // DenyGate, so that the decision counts only for the gate that you read. It is
+  // empty when the job does not wait at the gate.
+  string run_id = 12;
 }
 
 // PullRequest is the pull request a job opened.
@@ -1321,6 +1328,10 @@ message ApproveGateRequest {
   // reason says why. It is optional, shown beside the decision, and cut to 1024
   // bytes.
   string reason = 2;
+  // run_id is the run_id of the gate that you read. It is optional. When the
+  // job waits at the gate of another run, the call fails and changes nothing.
+  // Without it, the decision is about the gate where the job waits now.
+  string run_id = 3;
 }
 
 // ApproveGateResponse is the job as it carries on.
@@ -1334,6 +1345,10 @@ message DenyGateRequest {
   // reason says why. It is optional, shown beside the decision, and cut to 1024
   // bytes.
   string reason = 2;
+  // run_id is the run_id of the gate that you read. It is optional. When the
+  // job waits at the gate of another run, the call fails and changes nothing.
+  // Without it, the decision is about the gate where the job waits now.
+  string run_id = 3;
 }
 
 // DenyGateResponse is the job after it ended.
