@@ -184,7 +184,8 @@ func (e *Engine) deliverRows(ctx context.Context, kind string, send sender, rows
 }
 
 func permanent(err error) bool {
-	return errors.Is(err, ErrPermanentTrigger) || errors.Is(err, traces.ErrPermanent) || forge.IsPermanent(err)
+	_, redirected := errors.AsType[*redirectedPost](err)
+	return redirected || errors.Is(err, ErrPermanentTrigger) || errors.Is(err, traces.ErrPermanent) || forge.IsPermanent(err)
 }
 
 // Every sendTrigger wakes the job, so a delivery that made it and failed before

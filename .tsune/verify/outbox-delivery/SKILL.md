@@ -144,6 +144,9 @@ the table on the real store. It checks that row 2 waits for the next claim.
   context can outlast any hold.
 - **A failed send never reached the target.** A send can reach the target and lose the answer.
   That is a success and then a stop before the mark, and the model has that.
+- **A dropped webhook row possibly reached its target.** A receiver that answers a post with 301, 302 or
+  303 can take the message first. The worker drops the row, because another send could repeat the message
+  without end. Webhook rows have no order, so no property of the model depends on this.
 
 ### Workers
 

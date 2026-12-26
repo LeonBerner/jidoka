@@ -469,6 +469,8 @@ A name that only your network knows, such as `tsune.internal`, is not the name i
 `server.public_url`. Use the IP address instead. Over `https://`, the certificate must cover the host
 that you use.
 
+A runner follows no redirect. So `control_plane` must be the final address, such as the one with `https`.
+
 ## How it works
 
 ### Tokens and the runner protocol

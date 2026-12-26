@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"net/http"
 	"net/url"
 	"reflect"
 	"slices"
@@ -54,7 +53,6 @@ type Options struct {
 	// Without Saved, only config.yaml has projects.
 	Saved         live.Saved
 	NotifyWebhook string
-	WebhookClient *http.Client
 	// Without Trigger, Traces, or the forges and trackers of Live, what the outbox
 	// holds for them stays there unsent.
 	Trigger      TriggerStarter

@@ -63,6 +63,15 @@ a request to a host that the credential is bound to
   listener fails by itself, its port is free for a moment before the lock goes.
 - A command with `--url` sends its token only to the address that the person gave, and follows no redirect. So
   make each of its clients of the API with `newClient`.
+- A runner also sends its token only to the address that it was given. It refuses each redirect in
+  `bearer.RoundTrip` of `api/runner/sdk`, because `http.Client` can give back the redirect of a stream without a
+  call of `CheckRedirect`.
+- `http.Client` sends a body again on some redirects, and a token to each port of the same host. So the clients
+  of Forgejo and of the webhook, and those that send a client secret to Linear or GitHub, have
+  `redirect.WithinAddress` as their `CheckRedirect`. It follows a redirect only to the same scheme, host and
+  port, and only with the same method. Give a new client with a credential the same rule.
+- Report an error of such a client through `redirect.Cause`. Else it can show the whole address of a request or
+  of a redirect.
 - Read the token with `readCommandsToken`, which refuses a link and a file that other users can open.
 - Only `tsune start` makes that token: with SQLite, or in the file of `--commands-token-file`. Never make a
   new one while the file exists, because a person who revokes it must stay in control. With SQLite,

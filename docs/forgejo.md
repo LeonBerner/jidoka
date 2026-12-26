@@ -151,7 +151,7 @@ Each entry of `forges` has these keys:
 | `handle` | The bot account's login. The token must belong to it |
 | `repositories` | Repositories on this server, as `owner/name`. Tsune stores them as `host/owner/name`. You can also add them on Settings → Projects |
 | `review_bots` | The logins of the review bots on this server whose findings on a job's pull request start a fix run. None by default. See [Review comments and commands](pr-steward.md#review-comments) |
-| `api_url` | The API root. Defaults to `https://<host>/api/v1` |
+| `api_url` | The API root. Defaults to `https://<host>/api/v1`. Tsune follows no redirect to another address, so give the final one, such as the one with `https` |
 | `token_env` | The environment variable that holds the bot's access token. Required, and must not be empty |
 | `issues` | Starts jobs from labelled issues. Off unless set. See [Issue settings](#issue-settings) |
 
