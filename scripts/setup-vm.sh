@@ -78,30 +78,68 @@ for agent_command in codex claude; do
     echo "$agent_command installer did not create $agent_path" >&2
     exit 1
   fi
-  # An older bootstrap linked these into root's PATH.
-  if [[ -L /usr/local/bin/$agent_command ]]; then
-    rm -f "/usr/local/bin/$agent_command"
-  fi
 done
 curl -fsSL "https://raw.githubusercontent.com/LeonBerner/tsune/$tsune_version/install.sh" | \
   env TSUNE_VERSION="$tsune_version" sh
 
+# An account can put a link in its home, and its runner.yaml can name any path.
+# So root opens no file there, and each account reads and writes its own.
+made_config=$runtime_home/.tsune/runner.yaml
+runner_config=$runner_home/.tsune/runner.yaml
+
+# token_file_of prints the path that the runner.yaml $2 of the account $1 names. It stops at a
+# form of YAML that it does not know, because the runner would read its token elsewhere.
+token_file_of() {
+  local text line file='' last=''
+  local plain='^token_file:([[:space:]]+([A-Za-z0-9_./][^:]*|~[^:]+))?$'
+  local quoted="^token_file:[[:space:]]+(\"([^\"\\]*)\"|'([^']*)')\$"
+  text=$(runuser -u "$1" -- sed -E 's/(^|[[:space:]])#.*//; s/[[:space:]]+$//' "$2") || return
+  while IFS= read -r line; do
+    if [[ $line =~ $plain && ${BASH_REMATCH[2]-} != [Nn]ull && ${BASH_REMATCH[2]-} != NULL ]]; then
+      file=${BASH_REMATCH[2]-}
+    elif [[ $line =~ $quoted ]]; then
+      file=${BASH_REMATCH[2]-}${BASH_REMATCH[3]-}
+    elif [[ $line == *token_file* || ( $last == token_file* && $line == [[:space:]]* ) ]]; then
+      echo "cannot read token_file in $2; write it on one line, such as token_file: \"state/runner.token\"" >&2
+      return 1
+    fi
+    last=${line:-$last}
+  done <<<"$text"
+  file=${file:-state/runner.token}
+  case $file in
+  /*) ;;
+  '~/'*) file=$(home_of "$1")/${file#'~/'} ;;
+  *) file=$(dirname "$2")/$file ;;
+  esac
+  printf '%s\n' "$file"
+}
+
+# The new name comes only after a whole copy, and the source goes last.
+move_to_runner() {
+  runuser -u "$runtime_user" -- cat "$1" |
+    runuser -u "$runner_user" -- sh -c 'umask 077 && mkdir -p "$(dirname "$1")" && cat >"$1.new"' sh "$2"
+  runuser -u "$runner_user" -- mv -f "$2.new" "$2"
+  runuser -u "$runtime_user" -- rm -f "$1"
+}
+
+# init can end the token of the runner, so a runner.yaml that this script cannot read stops it before that.
+runner_token=
+if runuser -u "$runner_user" -- test -e "$runner_config"; then
+  runner_token=$(token_file_of "$runner_user" "$runner_config")
+fi
 runuser -u "$runtime_user" -- env HOME="$runtime_home" bash -c 'cd && tsune init --sandbox'
 
 # runner.yaml moves once, so a later run of this script keeps the runner's own.
-# The token always moves: init revokes the last one, so only the new one works.
-install -d -o "$runner_user" -g "$runner_user" -m 0700 "$runner_home/state"
-if [[ -e $runtime_home/runner.yaml && ! -e $runner_home/runner.yaml ]]; then
-  install -o "$runner_user" -g "$runner_user" -m 0600 \
-    "$runtime_home/runner.yaml" "$runner_home/runner.yaml"
+# The token moves each time: init revokes the last one, so only the new one works.
+made_token=$(token_file_of "$runtime_user" "$made_config")
+if [[ -n $runner_token ]]; then
+  runuser -u "$runtime_user" -- rm -f "$made_config"
+else
+  move_to_runner "$made_config" "$runner_config"
+  runner_token=$(token_file_of "$runner_user" "$runner_config")
 fi
-rm -f "$runtime_home/runner.yaml"
-runner_token_moved=false
-if [[ -e $runtime_home/state/runner.token ]]; then
-  install -o "$runner_user" -g "$runner_user" -m 0600 \
-    "$runtime_home/state/runner.token" "$runner_home/state/runner.token"
-  rm -f "$runtime_home/state/runner.token"
-  runner_token_moved=true
+if [[ $made_token != "$runner_token" ]]; then
+  move_to_runner "$made_token" "$runner_token"
 fi
 
 service_base_url="https://raw.githubusercontent.com/LeonBerner/tsune/$tsune_version/deploy/systemd"
@@ -122,22 +160,23 @@ for env_file in /etc/tsune/control-plane.env /etc/tsune/runner.env; do
   [[ -e $env_file ]] || install -m 0600 /dev/null "$env_file"
 done
 systemctl daemon-reload
-systemctl enable tsune-control-plane.service
-systemctl restart tsune-control-plane.service
-if [[ $runner_token_moved == true ]]; then
-  systemctl try-restart tsune-runner.service
-fi
+# Without an account the control plane ends at once, and systemd would start it for ever.
+systemctl try-restart tsune-control-plane.service
+systemctl try-restart tsune-runner.service
 
 cat <<'EOF'
 
-VM bootstrap complete.
+Tsune is installed. On a new VM, the control plane does not run yet, because
+it needs the GitHub account that Tsune works as.
 
 Next steps:
-  1. Run `su - tsune`, then edit ~/config.yaml and set github.handle
-     and github.repositories. Set up a GitHub App and add github.app, as in
+  1. Run `su - tsune`, then edit ~/.tsune/config.yaml and set github.handle
+     and github.repositories. TSUNE_GITHUB_HANDLE in
+     /etc/tsune/control-plane.env can name the account too. Set up a GitHub App
+     and add github.app, as in
      https://github.com/LeonBerner/tsune/blob/main/docs/github-app.md.
-  2. Run `su - tsune-runner`, then edit ~/runner.yaml and name in credentials
-     the variable each harness reads. Each step runs in a sandbox with a private
+  2. Run `su - tsune-runner`, then edit ~/.tsune/runner.yaml and name in
+     credentials the variable each harness reads. Each step runs in a sandbox with a private
      home, where a Claude login saved in ~/.claude does not reach. Use
      ANTHROPIC_API_KEY, or run `/opt/tsune-agents/.local/bin/claude setup-token`
      and use CLAUDE_CODE_OAUTH_TOKEN.
@@ -145,7 +184,8 @@ Next steps:
      and env in /etc/tsune/runner.env. Without a GitHub App, also put GH_TOKEN, for the
      bot account, in both /etc/tsune/runner.env and
      /etc/tsune/control-plane.env. Make both files readable only by root.
-  4. Run `systemctl restart tsune-control-plane`.
+  4. Run `systemctl enable --now tsune-control-plane`. If it ran before, run
+     `systemctl restart tsune-control-plane` instead.
   5. Without a GitHub App, run `su - tsune-runner -c 'set -a; . /etc/tsune/runner.env; tsune runner check --repo owner/name'` as root.
   6. Run `systemctl enable --now tsune-runner`.
   7. Check `systemctl status tsune-control-plane tsune-runner`.

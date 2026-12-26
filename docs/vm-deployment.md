@@ -13,8 +13,8 @@ webhooks.
 
 Until the first release, [build from source](#build-from-source-instead).
 
-To keep the configuration in git, make `/home/tsune` a checkout of your repository before you
-run the script. `tsune init` keeps files that exist.
+To keep the configuration in git, make `/home/tsune/.tsune` a checkout of your repository before
+you run the script. `tsune init` keeps files that exist.
 
 1. As root, on Ubuntu or Debian, run the setup script. Replace `v0.9.0` with the published release tag that you want:<!-- x-release-please-version -->
 
@@ -25,7 +25,8 @@ run the script. `tsune init` keeps files that exist.
    <!-- x-release-please-end -->
 
    The script prints the steps that remain. They are the steps in
-   [Configure Tsune](#configure-tsune).
+   [Configure Tsune](#configure-tsune). On a new VM, the script does not start the control plane, because
+   Tsune needs the name of its account first.
 
 ## Build from source instead
 
@@ -46,16 +47,15 @@ not turn on the [sandbox](#the-sandbox-on-a-vm), which the script turns on.
    chmod 0700 /home/tsune /home/tsune-runner
    runuser -u tsune-runner -- env HOME=/home/tsune-runner bash -c 'cd && curl -fsSLo claude-install.sh https://claude.ai/install.sh && bash claude-install.sh'
    runuser -u tsune -- env HOME=/home/tsune bash -c 'cd && tsune init'
-   install -d -o tsune-runner -g tsune-runner -m 0700 /home/tsune-runner/state
-   install -o tsune-runner -g tsune-runner -m 0600 /home/tsune/runner.yaml /home/tsune-runner/runner.yaml
-   install -o tsune-runner -g tsune-runner -m 0600 /home/tsune/state/runner.token /home/tsune-runner/state/runner.token
-   rm /home/tsune/runner.yaml /home/tsune/state/runner.token
+   install -d -o tsune-runner -g tsune-runner -m 0700 /home/tsune-runner/.tsune /home/tsune-runner/.tsune/state
+   install -o tsune-runner -g tsune-runner -m 0600 /home/tsune/.tsune/runner.yaml /home/tsune-runner/.tsune/runner.yaml
+   install -o tsune-runner -g tsune-runner -m 0600 /home/tsune/.tsune/state/runner.token /home/tsune-runner/.tsune/state/runner.token
+   rm /home/tsune/.tsune/runner.yaml /home/tsune/.tsune/state/runner.token
    install -d -m 0700 /etc/tsune
    install -m 0600 /dev/null /etc/tsune/control-plane.env
    install -m 0600 /dev/null /etc/tsune/runner.env
    install -m 0644 deploy/systemd/tsune-control-plane.service deploy/systemd/tsune-runner.service /etc/systemd/system/
    systemctl daemon-reload
-   systemctl enable --now tsune-control-plane
    ```
 
 2. Continue with [Configure Tsune](#configure-tsune).
@@ -65,15 +65,15 @@ not turn on the [sandbox](#the-sandbox-on-a-vm), which the script turns on.
 Each step runs in the sandbox with a private home. A Claude login saved in `~/.claude` does not
 reach it, so the runner needs a key or a token for the agent.
 
-1. Run `su - tsune`. You are in `/home/tsune`.
+1. Run `su - tsune`. The configuration is in `/home/tsune/.tsune`.
 2. In `config.yaml`, set `github.handle`, and list the repositories that jobs can work on in
    `github.repositories`.
 3. Set up a [GitHub App](github-app.md). Each run then gets a token for its own repository that
    lasts an hour.
-4. Put the app's key at `/home/tsune/state/github-app.pem`, and add `github.app` to
+4. Put the app's key at `/home/tsune/.tsune/state/github-app.pem`, and add `github.app` to
    `config.yaml`. The key can also come from a
    [password manager](github-app.md#read-the-key-from-a-password-manager).
-5. Run `exit`, and then `su - tsune-runner`. You are in `/home/tsune-runner`.
+5. Run `exit`, and then `su - tsune-runner`. The configuration is in `/home/tsune-runner/.tsune`.
 6. In `runner.yaml`, keep `ANTHROPIC_API_KEY` in `credentials`. For a Claude subscription, run
    `/opt/tsune-agents/.local/bin/claude setup-token`, and name `CLAUDE_CODE_OAUTH_TOKEN` there
    instead.
@@ -83,11 +83,10 @@ reach it, so the runner needs a key or a token for the agent.
    [Credential files](#credential-files) lists.
 9. Without a GitHub App, check that the runner reaches a repository:
    `su - tsune-runner -c 'set -a; . /etc/tsune/runner.env; tsune runner check --repo owner/name'`.
-10. Restart the control plane, start the runner and check both services:
+10. Start both services and check them. If the control plane ran before, use `systemctl restart` for it:
 
     ```sh
-    systemctl restart tsune-control-plane
-    systemctl enable --now tsune-runner
+    systemctl enable --now tsune-control-plane tsune-runner
     systemctl status tsune-control-plane tsune-runner
     ```
 
@@ -139,7 +138,7 @@ If the job fails, the job page shows which step failed and why.
 2. Reload the control plane:
 
    ```sh
-   su - tsune -c 'cd && tsune reload'
+   su - tsune -c 'tsune reload'
    ```
 
    The reload does not restart the control plane or interrupt running jobs.
@@ -161,25 +160,9 @@ If the job fails, the job page shows which step failed and why.
 
 The runner dials out, so it needs no inbound route.
 
-## Give an existing runner its own user
-
-An install from before the runner had its own user runs both services as `tsune`.
-
-1. As root, run the setup script again, from a release that has `tsune-runner`. The script
-   installs the units from the release that you name.
-2. Add `sandbox: {enabled: true}` to `/home/tsune-runner/runner.yaml`. A `runner.yaml` that the
-   script moves keeps its own `sandbox` setting.
-3. Give the runner a credential, as in [Configure Tsune](#configure-tsune).
-4. Restart the runner with `systemctl restart tsune-runner`.
-5. When nothing uses them, remove `/home/tsune/.claude` and `/home/tsune/.codex`.
-
-The script creates `tsune-runner` and installs Claude Code and Codex under `/opt/tsune-agents`.
-It moves `runner.yaml` and the runner's token, and removes the old `/usr/local/bin/claude` and
-`codex` links. It also installs the hardened services.
-
 ## Replace a lost runner token
 
-Do this only when `/home/tsune-runner/state/runner.token` is missing, because the old token `local` stops
+Do this only when `/home/tsune-runner/.tsune/state/runner.token` is missing, because the old token `local` stops
 working.
 
 1. As root, make a new token:
@@ -192,8 +175,8 @@ working.
 2. Move the new token to the runner, and restart the runner:
 
    ```sh
-   install -o tsune-runner -g tsune-runner -m 0600 /home/tsune/state/runner.token /home/tsune-runner/state/runner.token
-   rm -f /home/tsune/runner.yaml /home/tsune/state/runner.token
+   install -o tsune-runner -g tsune-runner -m 0600 /home/tsune/.tsune/state/runner.token /home/tsune-runner/.tsune/state/runner.token
+   rm -f /home/tsune/.tsune/runner.yaml /home/tsune/.tsune/state/runner.token
    systemctl restart tsune-runner
    ```
 
@@ -257,7 +240,7 @@ are installed.
 
 ## Back up
 
-1. Back up `state/jobs.db` with a consistent SQLite copy.
+1. Back up `/home/tsune/.tsune/state/jobs.db` with a consistent SQLite copy.
 2. Back up your factory directory.
 
 If you put the copy into a new `state/` folder, also write the line `*` in `state/.gitignore`. Without that
@@ -287,9 +270,9 @@ agent's reach.
 ### What the setup script does
 
 The script installs Tsune, Git and the GitHub CLI. It installs Claude Code and Codex for the
-`tsune-runner` user. It runs `tsune init` as the `tsune` user in `/home/tsune`. It moves
-`runner.yaml` and the runner's token to `/home/tsune-runner`. Then it installs the hardened
-systemd services, which run from those directories.
+`tsune-runner` user. It runs `tsune init` as the `tsune` user, which writes to
+`/home/tsune/.tsune`. It moves `runner.yaml` and the runner's token to `/home/tsune-runner/.tsune`.
+Then it installs the hardened systemd services, which read those directories.
 
 ### The sandbox on a VM
 

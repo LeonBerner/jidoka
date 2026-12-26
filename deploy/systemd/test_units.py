@@ -72,6 +72,11 @@ class SystemdUnitTests(unittest.TestCase):
         self.assertRegex(script, r"apt-get install -y [^\n]*\bbubblewrap\b")
         self.assertIn("tsune init --sandbox", script)
 
+    def test_a_unit_names_no_settings(self):
+        # test_setup_vm.py runs the script and checks the folder that each unit reads.
+        for name in ("tsune-control-plane.service", "tsune-runner.service"):
+            self.assertNotIn("--config", service(name)["ExecStart"])
+
     def test_a_stop_reaches_the_runner_alone_and_gives_it_time(self):
         runner = service("tsune-runner.service")
         self.assertEqual(runner["KillMode"], "mixed")
