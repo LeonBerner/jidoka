@@ -23,6 +23,7 @@ func openTerminal(t *testing.T) (screen, terminal *os.File) {
 		}
 	}
 	var name [128]byte
+	//lint:ignore SA1019 x/sys/unix has no wrapper that returns the name of a terminal.
 	if _, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(fd), unix.TIOCPTYGNAME, uintptr(unsafe.Pointer(&name[0]))); errno != 0 {
 		t.Fatal(errno)
 	}
