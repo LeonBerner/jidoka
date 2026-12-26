@@ -45,6 +45,12 @@ func (n *listenNotifier) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+func (n *listenNotifier) String() string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.body.String()
+}
+
 func TestReloadCLIGoodBadAndRestartRequired(t *testing.T) {
 	fakegh.Install(t, "tsune-bot")
 	directory := inTempDirectory(t)

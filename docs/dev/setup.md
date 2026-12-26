@@ -138,6 +138,7 @@ owns the behavior must fail. A test of a lock, an access check, a crash or real 
 | --- | --- |
 | Step users, as root on Linux | In `internal/agentrunner`: `go test -c .`, then `sudo TSUNE_TEST_PROCESSES=1 ./agentrunner.test -test.run StepUser` |
 | The protocol on real Docker | `TSUNE_TEST_DOCKER_IMAGE=<image> go test -run '^TestProtocolConformanceOnRealDocker$' ./internal/agentrunner`. Build the image with `docker build --target runner -f deploy/docker/Dockerfile -t <image> .` On a Mac, set `TMPDIR` to a folder in your home. |
+| A control plane on a wildcard address | `TSUNE_TEST_WILDCARD=1 go test ./internal/cli`. It opens ports to the network for a moment, so a normal run skips these tests. CI runs them. |
 | Real ACP agents | `TSUNE_ACP_AGENTS='opencode acp,gemini --experimental-acp' go test -run '^TestACPAgents$' -v ./internal/e2e` |
 | Several API replicas | `TSUNE_E2E_API_REPLICAS=3 TEST_POSTGRES_URL=<url> go test ./internal/e2e` |
 | The [service level objectives](../slo.md) | `TSUNE_LOAD=1 TEST_POSTGRES_URL=<url> go test -run '^TestLoad$' -timeout 20m ./internal/e2e` |

@@ -505,8 +505,8 @@ func TestInitMakesAnExistingStateDirectoryPrivate(t *testing.T) {
 	if mode := info.Mode().Perm(); mode != 0o711 {
 		t.Fatalf("state directory has mode %o, want 711, so that a step user can pass through", mode)
 	}
-	if !strings.Contains(stdout.String(), "made .tsune/ private") {
-		t.Fatalf("stdout = %q, want it to say the state directory was made private", stdout.String())
+	if !strings.Contains(stdout.String(), "made .tsune/ closed to other users, who can only pass through it") {
+		t.Fatalf("stdout = %q, want it to say who can still use the state directory", stdout.String())
 	}
 }
 

@@ -4,13 +4,19 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -57,7 +63,7 @@ func startInBackground(t *testing.T, configPath string) *runningStart {
 	select {
 	case s.url = <-s.log.ready:
 	case code := <-s.done:
-		t.Fatalf("start ended with code %d", code)
+		t.Fatalf("start ended with code %d: %s", code, s.log)
 	case <-time.After(15 * time.Second):
 		t.Fatal("start did not listen")
 	}
@@ -68,7 +74,7 @@ func (s *runningStart) wait(t *testing.T) {
 	t.Helper()
 	s.stop()
 	if code := <-s.done; code != 0 {
-		t.Fatalf("start ended with code %d", code)
+		t.Fatalf("start ended with code %d: %s", code, s.log)
 	}
 }
 
@@ -94,6 +100,17 @@ func TestACommandTrustsNoStateFileWithoutALiveServer(t *testing.T) {
 			if err := os.Symlink(target, path); err != nil {
 				t.Fatal(err)
 			}
+		},
+		"a pipe, whose lock macOS refuses for another reason": func(t *testing.T, path, url string) {
+			if err := syscall.Mkfifo(path, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			pipe, err := os.OpenFile(path, os.O_RDWR, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = pipe.Close() })
+			fmt.Fprintf(pipe, "{\"url\":%q}\n", url)
 		},
 	} {
 		for source, variable := range map[string]string{"the file": "", "TSUNE_TOKEN": "mine"} {
@@ -165,16 +182,28 @@ func TestStartReplacesTheStateFileSoThatNoLockCoversAnOldAddress(t *testing.T) {
 }
 
 func TestTheStateFileStopsCountingBeforeThePortIsFree(t *testing.T) {
+	t.Run("on loopback", func(t *testing.T) { stopWithAnOpenRequest(t, "127.0.0.1:0") })
+	t.Run("on a wildcard", func(t *testing.T) {
+		skipUnlessAPortMayFaceTheNetwork(t)
+		stopWithAnOpenRequest(t, "0.0.0.0:0")
+	})
+}
+
+func stopWithAnOpenRequest(t *testing.T, listen string) {
+	t.Helper()
 	clearServerVariables(t)
 	fakegh.Install(t, "tsune-bot")
-	configPath := writeStartConfig(t)
+	configPath := writeStartConfigOn(t, listen)
 	server := startInBackground(t, configPath)
-	address := strings.TrimPrefix(server.url, "http://")
+	address := recordedAddress(t, configPath, "http://")
 	held, err := net.Dial("tcp", address)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer held.Close()
+	if err := held.SetReadDeadline(time.Now().Add(15 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
 	fmt.Fprintf(held, "POST %s HTTP/1.1\r\nHost: %s\r\nContent-Type: application/json\r\nContent-Length: 2\r\nExpect: 100-continue\r\n\r\n", getServerPath, address)
 	if line, err := bufio.NewReader(held).ReadString('\n'); err != nil || !strings.Contains(line, "100") {
 		t.Fatalf("the server answered %q, err = %v; want it to wait for the body", line, err)
@@ -203,6 +232,175 @@ func TestTheStateFileStopsCountingBeforeThePortIsFree(t *testing.T) {
 	_ = held.Close()
 	server.wait(t)
 	wantNoControlPlane(t, configPath)
+}
+
+var wildcards = []string{"0.0.0.0", "[::]", ""}
+
+const wildcardEnv = "TSUNE_TEST_WILDCARD"
+
+func skipUnlessAPortMayFaceTheNetwork(t *testing.T) {
+	t.Helper()
+	if os.Getenv(wildcardEnv) != "1" && os.Getenv("GITHUB_ACTIONS") != "true" {
+		t.Skipf("set %s=1 to run this. It opens a port to the network for a moment. CI runs it", wildcardEnv)
+	}
+}
+
+func TestTheRecordedAddressIsAlwaysOneAddress(t *testing.T) {
+	for listening, want := range map[string]string{
+		"0.0.0.0:80":      "http://127.0.0.1:80",
+		"[::]:80":         "http://127.0.0.1:80",
+		":80":             "http://127.0.0.1:80",
+		"127.0.0.1:80":    "http://127.0.0.1:80",
+		"[::1]:80":        "http://[::1]:80",
+		"192.0.2.1:80":    "http://192.0.2.1:80",
+		"[2001:db8::]:80": "http://[2001:db8::]:80",
+	} {
+		if got := controlPlaneURL(listening, false); got != want {
+			t.Errorf("a server on %s records %s, want %s", listening, got, want)
+		}
+		if got, want := controlPlaneURL(listening, true), strings.Replace(want, "http:", "https:", 1); got != want {
+			t.Errorf("a server with TLS on %s records %s, want %s", listening, got, want)
+		}
+	}
+}
+
+func writeStartConfigOn(t *testing.T, listen string, settings ...string) string {
+	t.Helper()
+	configPath := writeStartConfig(t)
+	body, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := append([]string{fmt.Sprintf("listen: %q", listen), "public_url: http://localhost"}, settings...)
+	return writeConfigFile(t, filepath.Dir(configPath), "config.yaml", strings.Replace(string(body), "listen: 127.0.0.1:0", strings.Join(lines, "\n  "), 1))
+}
+
+func recordedAddress(t *testing.T, configPath, scheme string) string {
+	t.Helper()
+	recorded, err := readControlPlaneURL(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	address, found := strings.CutPrefix(recorded, scheme)
+	if !found {
+		t.Fatalf("the state file holds %q, want the scheme %s", recorded, scheme)
+	}
+	return address
+}
+
+func TestNoOtherProgramCanTakeTheRecordedAddressOfALiveServer(t *testing.T) {
+	clearServerVariables(t)
+	fakegh.Install(t, "tsune-bot")
+	for _, host := range append([]string{"127.0.0.1", "[::1]"}, wildcards...) {
+		t.Run("listen on "+host, func(t *testing.T) {
+			if slices.Contains(wildcards, host) {
+				skipUnlessAPortMayFaceTheNetwork(t)
+			}
+			configPath := writeStartConfigOn(t, host+":0")
+			server := startInBackground(t, configPath)
+			address := recordedAddress(t, configPath, "http://")
+			if slices.Contains(wildcards, host) && !strings.HasPrefix(address, "127.0.0.1:") {
+				t.Errorf("the state file names %s, want 127.0.0.1, which every machine and container has", address)
+			}
+			if server.url != "http://"+address {
+				t.Errorf("start says that it listens on %s, but the state file names %s", server.url, address)
+			}
+
+			if other, err := net.Listen("tcp", address); err == nil {
+				_ = other.Close()
+				t.Errorf("another program can take %s while the server lives, and the commands send their token there", address)
+			} else if !errors.Is(err, syscall.EADDRINUSE) {
+				t.Fatal(err)
+			}
+			if code, output := runLocalReload(t, configPath); code != 0 {
+				t.Errorf("code = %d, output = %q; want the reload to reach the server", code, output)
+			}
+
+			server.wait(t)
+			after, err := net.Listen("tcp", address)
+			if err != nil {
+				t.Fatalf("the server still holds an address after its end: %v", err)
+			}
+			_ = after.Close()
+		})
+	}
+}
+
+func TestAServerOnAWildcardDoesNotStartWhenAnotherProgramHasTheLoopbackAddress(t *testing.T) {
+	skipUnlessAPortMayFaceTheNetwork(t)
+	clearServerVariables(t)
+	fakegh.Install(t, "tsune-bot")
+	for _, host := range wildcards {
+		t.Run("listen on "+host, func(t *testing.T) {
+			other, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer other.Close()
+			_, port, err := net.SplitHostPort(other.Addr().String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			configPath := writeStartConfigOn(t, host+":"+port)
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			log := newListenNotifier()
+			done := make(chan int, 1)
+			go func() {
+				done <- Execute(ctx, []string{"start", "--config=" + configPath}, strings.NewReader(""), io.Discard, log, "test")
+			}()
+
+			select {
+			case url := <-log.ready:
+				stop()
+				<-done
+				t.Fatalf("start listens and names %s, but another program has 127.0.0.1:%s", url, port)
+			case code := <-done:
+				named := ":" + port
+				if runtime.GOOS == "darwin" {
+					named = other.Addr().String()
+				}
+				if output := log.String(); code == 0 || !strings.Contains(output, named) || !strings.Contains(output, "address already in use") {
+					t.Errorf("code = %d, output = %q; want it to say that %s is in use", code, output, named)
+				}
+			case <-time.After(15 * time.Second):
+				t.Fatal("start neither listened nor ended")
+			}
+			if _, err := os.Lstat(stateFileOf(configPath)); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("the start that failed left a state file, err = %v", err)
+			}
+		})
+	}
+}
+
+func TestAServerOnAWildcardSpeaksTLSAtTheRecordedAddress(t *testing.T) {
+	skipUnlessAPortMayFaceTheNetwork(t)
+	clearServerVariables(t)
+	fakegh.Install(t, "tsune-bot")
+	issuer := httptest.NewTLSServer(http.NotFoundHandler())
+	defer issuer.Close()
+	pair := issuer.TLS.Certificates[0]
+	key, err := x509.MarshalPKCS8PrivateKey(pair.PrivateKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory := t.TempDir()
+	certPath := writeConfigFile(t, directory, "cert.pem", string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: pair.Certificate[0]})))
+	keyPath := writeConfigFile(t, directory, "key.pem", string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key})))
+	configPath := writeStartConfigOn(t, "0.0.0.0:0", "tls_cert: "+certPath, "tls_key: "+keyPath)
+	server := startInBackground(t, configPath)
+
+	client := issuer.Client()
+	client.Timeout = 15 * time.Second
+	response, err := client.Get("https://" + recordedAddress(t, configPath, "https://") + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Errorf("status = %d, want 200", response.StatusCode)
+	}
+	server.wait(t)
 }
 
 func TestAStartOrAStopLeavesTheAddressOfAnotherLiveServer(t *testing.T) {

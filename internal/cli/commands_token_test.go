@@ -162,7 +162,7 @@ func TestStartKeepsOtherUsersOutOfTheStateFolderAndLetsThemPassThrough(t *testin
 			if info.Mode().Perm() != test.after {
 				t.Errorf("mode = %o, want %o", info.Mode().Perm(), test.after)
 			}
-			lines, want := strings.Count(logs, "made .tsune/ private"), 0
+			lines, want := strings.Count(logs, "made .tsune/ closed to other users, who can only pass through it"), 0
 			if test.before != 0 && test.before != test.after {
 				want = 1
 			}
