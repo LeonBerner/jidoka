@@ -420,9 +420,10 @@ func TestAFailedLookLeavesTheDecisionAsItIs(t *testing.T) {
 func TestTheWorkflowQueuesTheRunThatTheCallCouldNot(t *testing.T) {
 	for _, test := range []struct {
 		name string
+		logs bool
 		stop func(watched *watchedStore, leave context.CancelFunc) (goOn func())
 	}{
-		{"its look failed", func(watched *watchedStore, _ context.CancelFunc) func() {
+		{"its look failed", true, func(watched *watchedStore, _ context.CancelFunc) func() {
 			var works atomic.Bool
 			watched.queues = func(string) error {
 				if works.Load() {
@@ -432,7 +433,7 @@ func TestTheWorkflowQueuesTheRunThatTheCallCouldNot(t *testing.T) {
 			}
 			return func() { works.Store(true) }
 		}},
-		{"the client went away after the decision", func(watched *watchedStore, leave context.CancelFunc) func() {
+		{"the client went away after the decision", false, func(watched *watchedStore, leave context.CancelFunc) func() {
 			watched.afterWrite = leave
 			return func() {}
 		}},
@@ -448,7 +449,7 @@ func TestTheWorkflowQueuesTheRunThatTheCallCouldNot(t *testing.T) {
 				t.Fatalf("run = %+v, want that of the job made before the leader", run)
 			}
 
-			request := db.engine(t)
+			request, log := db.loggedEngine(t)
 			watched := watch(request)
 			d := db.durable(t, request)
 			var job record.Job
@@ -485,6 +486,9 @@ func TestTheWorkflowQueuesTheRunThatTheCallCouldNot(t *testing.T) {
 				t.Fatalf("resumed run = %+v", resumed)
 			}
 			hasRuns(t, leader, job.ID, runs.Waiting, runs.Running)
+			if logged := strings.Contains(log.String(), "left its next run to its workflow"); logged != test.logs {
+				t.Fatalf("logged a look that did not queue = %v, want %v: %q", logged, test.logs, log.String())
+			}
 		})
 	}
 }
