@@ -1,58 +1,88 @@
 # Vision
 
-Jidoka is a job runner for coding agents. A job is a prompt, an agent and a host. You run it by
-clicking **Run**, on a schedule, or from a trigger, and the whole team sees every run, step by
-step.
+Jidoka is a job runner for coding agents, on machines that you own. A job is a prompt, an agent
+and a host. You start it from the web app, the run API, a schedule or a trigger. An agent does the
+work, and a person decides on the result, which is usually a pull request.
 
-Think of a Jenkins job in which each step is an agent that works headless. "Triage open PRs" is a
-file in your repository. It runs Codex on your VM every weekday at 9. Anyone can click **Run** to
-start it now with a different prompt.
+Jidoka becomes first a tool for one person. The plan is that this person starts it with one
+command, works in the terminal, and answers what needs them in one list. The parts for a team
+stay, and a team can use them.
 
-## What we build
+The aim is a set of parts to build with, with few opinions about how you work.
 
-- **Saved jobs.** A saved job is a file in git with a prompt, a repository, an agent, a host and
-  an optional schedule. The web app lists them, each with a **Run** button and its last result.
-  Run takes the saved prompt, or an edited one for that run.
-- **Any trigger.** A job starts from the **Run** button, a schedule, an assigned Linear issue, or
-  `curl` against the run API. Every caller has its own token, which you can revoke.
-- **One-off jobs.** The New job form takes a repository and a prompt, and runs the defaults.
+## What holds today
+
+[What is built](#what-is-built) has the full list.
+
+- **Your machines, your data.** Jidoka has no hosted service of ours and no account with us.
+  Nobody but you holds your data. Jidoka has no relay and no telemetry of ours.
 - **Any agent.** Claude Code, Codex, Antigravity, Pi or any other command. Each agent has a small
-  adapter script that takes the prompt and runs headless. Jidoka is not an agent.
+  adapter that takes the prompt and runs headless. Jidoka is not an agent.
 - **Any host.** A runner is a small daemon on a laptop, a VM or Kubernetes. It asks the control
-  plane for work, so it needs no inbound route. Runners carry labels such as `vm`, and report
-  which agents they have. A job runs only where its host label and its agent match.
-- **One place for the team.** One control plane holds every job and run. Anyone who is signed in
-  sees what is queued and running, what each running agent does now, and the result.
-- **Headless runs.** Steps run headless and never stop in a step to ask a question. An agent does
-  the work, lists its assumptions, and ends with a result that a person reviews: a pull request,
-  comments or a report. A job can also pause between steps at an explicit approval gate.
-- **Narrow credentials.** Each run gets GitHub tokens for its own repository that expire after an
-  hour. Model and tracker keys stay on runners.
+  plane for work, so it needs no inbound route. Runners on several machines work today.
+- **Any trigger.** A job starts from the **Run** button, a schedule, an assigned Linear issue, or
+  a call of the run API. Every caller has its own token, which you can revoke.
+
+## The plan
+
+Nothing in this list exists yet. [What comes next](#what-comes-next) gives the order.
+
+- **One command.** One person starts Jidoka on one machine with one command and no settings file.
+- **The terminal first.** A terminal interface becomes the main interface. Its first screen is
+  the inbox: one list of what needs you. You approve, send back or open an entry with one key. The
+  web app stays.
+- **A command for each action.** Each action on a job becomes a command that can print JSON. A
+  script or an agent can then do all that a person can do. An agent skill, which Jidoka installs,
+  says how.
+- **Parts, not a fixed workflow.** Jidoka gives steps, agents, gates, triggers, events and an API.
+  The aim is that what is built in uses only those parts, so you can replace it or build something
+  else. A new workflow is then a pipeline or a recipe, and not a feature of the engine.
+- **Only your changes in your folder.** The defaults move into the program. Your folder then holds
+  only the files that you change, and a command shows what is in effect and where it comes from.
+- **Safe by default.** A step will run in a sandbox by default, and it will not reach the controls
+  of Jidoka. Today the sandbox is off by default, as [Security](SECURITY.md#runners) says. Safety
+  is the one place where Jidoka has a firm opinion. You can still change each default.
+- **The same program on each machine.** Later each machine runs the same program, and one of them
+  has the main role. The first version targets one machine, and its design keeps more possible.
 
 ## Design rules
 
-- **Files in git are the source of truth.** `config.yaml`, pipelines, agents, prompts, scripts
-  and skills change by pull request. Automations can live in `factory/automations/`, or you can
-  create them in the web app.
-- **Ship no example jobs.** Jidoka installs one pipeline, `default`, and no saved jobs. Each team
-  writes the jobs that it uses.
+These rules hold today.
+
 - **A pipeline is a straight list of steps.** Steps run in order in one workspace, and the first
   step that fails ends the run. A pipeline has no loops, branches or parallel steps. A `gate` step
   can pause between steps for human approval. A `trigger` step or an `on_merge` rule can start a
   downstream pipeline as a linked child job.
-- **Jobs ship themselves.** The default pipeline opens a pull request, and a merge gate rates its
-  risk. The pipeline waits for the checks, and merges the pull request when the risk is low. A
-  team can add a review by a second agent.
-- **People decide when jobs merge.** Every project starts in observe mode, where a person merges,
-  until a team turns on that project's auto-merge. How a job ships is a prompt in the factory that
-  a team edits. Branch protection and the GitHub token's permissions are the real limits on a step.
+- **Headless runs.** A step never stops to ask a question. An agent does the work, lists its
+  assumptions, and ends with a result that a person reviews.
+- **People decide when jobs merge.** Every project starts in observe mode, where a person merges.
+  Branch protection and the permissions of the GitHub token are the real limits on a step.
+- **Narrow credentials.** With a GitHub App, each run gets GitHub tokens for its own repository
+  that expire after an hour. The model keys that you list stay in the proxy of the runner.
 - **Simple over clever.** Fewer settings, fewer pipelines, short docs.
+
+## Rules that the first version adds
+
+These rules do not hold yet. [#844](https://github.com/LeonBerner/jidoka/issues/844) has the work.
+
+- **One built-in pipeline.** Jidoka has one pipeline, `default`. Other pipelines are recipes in
+  the docs.
+- **A step cannot reach the controls of Jidoka.** It cannot approve or merge its own work, read
+  the credential of the person, or write a file that Jidoka trusts.
+- **A file that Jidoka trusts never comes from the workspace of a job.** An agent writes there.
+- **Every interface uses the API.** The terminal interface, the commands and the web app hold no
+  rules of their own.
+- **Promise little, and keep it.** A later decision names the small surface that Jidoka keeps
+  stable. The candidates are the commands that print JSON, their exit codes and a revision of the
+  API.
 
 ## Out of scope
 
 - An agent. Adapters run agents that already exist.
+- A hosted service of ours, an account with us or a relay.
 - A visual workflow editor, or a general workflow engine.
 - A tracker or a code host.
+- A terminal. Jidoka needs no special one.
 
 ## What is built
 
@@ -138,4 +168,11 @@ start it now with a different prompt.
 
 ## What comes next
 
-Nothing is queued. The open issues hold what comes next.
+- **The first version for one person.** It builds [the plan](#the-plan) and the
+  [rules that the first version adds](#rules-that-the-first-version-adds).
+  [#844](https://github.com/LeonBerner/jidoka/issues/844) has the parts.
+- **The new name and the new look.** [#913](https://github.com/LeonBerner/jidoka/issues/913) has
+  the parts. The README and the landing page change with them.
+- **Two weeks of use.** What they show decides the order of the rest.
+- **Ideas for later.** Each one has an issue with the label `later`. Among them are a plan that
+  splits into small jobs, separate agents for separate roles in one job, scripts, and the phone.
