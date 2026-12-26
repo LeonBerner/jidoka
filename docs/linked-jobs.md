@@ -106,76 +106,32 @@ gate.
 For example, the storefront can use a field only after the payments API has it. A plan that finds
 nothing to change writes `[]`. The trigger step then starts nothing and passes.
 
-## Take an issue to production
+## Deploy the merged commit
 
-This example takes an issue to a pull request, merges it, and deploys the merged commit in stages
-on deploy runners. `tsune init` does not install these pipelines.
+Give the deploy a pipeline of its own, and start it with `on_merge:`. The deploy then runs only on the
+runners that hold the deploy credentials.
 
-1. Copy [`examples/pipelines/agents/plan.md`](../examples/pipelines/agents/plan.md) to
-   `factory/agents/plan.md`.
-2. Add your deploy scripts, `deploy.sh` and `smoke-test.sh`, to `factory/scripts/`.
-3. Add the two pipelines below to `factory/pipelines/`.
-4. Give the runners that hold the deploy credentials the label `deploy`.
-5. Run `tsune setup check`, then `tsune reload`.
+**Caution:** A runner with a label also takes jobs that name no label. Set `runs_on` in your other
+pipelines too, with a label that the deploy runners do not have. Without it, a step of any job can run
+beside the deploy credentials.
 
-### `factory/pipelines/feature.yaml`
+1. Give those runners the [label](runners.md#target-hosts-with-labels) `deploy`.
+2. In the deploy pipeline, set `runs_on: [deploy]`, and check out the commit that merged:
 
-```yaml
-description: Plan the job, build it one commit per piece, and deploy once it merges.
-extends: default
-on_merge:
-  pipeline: deploy
+   ```yaml
+   runs_on: [deploy]
+   steps:
+     - name: checkout
+       run: |
+         checkout.sh
+         git checkout --detach "${TSUNE_MERGE_SHA:-origin/HEAD}"
+   ```
 
-steps:
-  - name: plan
-    before: implement
-    agent: plan            # factory/agents/plan.md writes $TSUNE_DIR/plan.md
-```
-
-### `factory/pipelines/deploy.yaml`
-
-```yaml
-description: Deploy a merged commit to staging, test it, and promote it to production after approval.
-runs_on: [deploy]
-inputs:
-  environment:
-    description: Initial deployment environment
-    default: staging
-
-steps:
-  - name: checkout
-    run: |
-      checkout.sh
-      git checkout --detach "${TSUNE_MERGE_SHA:-origin/HEAD}"
-  - name: deploy-staging
-    run: deploy.sh "$TSUNE_INPUT_ENVIRONMENT"
-  - name: smoke-staging
-    run: smoke-test.sh "$TSUNE_INPUT_ENVIRONMENT" > "$TSUNE_DIR/smoke.md"
-  - name: approve-production
-    gate:
-      message: Promote to production?
-      details: smoke.md
-      timeout: 24h
-  - name: deploy-production
-    run: deploy.sh production
-  - name: smoke-production
-    run: smoke-test.sh production
-```
-
-A job goes through the two pipelines like this:
-
-- **Plan and build.** A `feature` job can start from [GitHub Issues](github-issues.md),
-  [Linear](linear.md), the web app or the Run API. It checks out the repository, and `plan`
-  writes `$TSUNE_DIR/plan.md`. `implement` then builds one commit for each piece of the plan.
-- **Pull request.** `publish`, `merge-gate` and `merge` open the pull request, or merge it
-  automatically. The pull request lists the pieces, so a person can review it one commit at a
-  time. [Plan and build](recipes.md#plan-and-build) describes this recipe.
-- **Deploy.** When the pull request merges, `on_merge` starts a linked `deploy` job, with
-  `TSUNE_PARENT_JOB_ID` and `TSUNE_MERGE_SHA` set. Only a runner with the `deploy` label claims
-  it.
-- **Promote.** `deploy` checks out the exact merged commit, then deploys and smoke-tests
-  `staging`. It writes `$TSUNE_DIR/smoke.md` and pauses at `approve-production`. An approval
-  deploys that exact commit to `production` and runs the production smoke tests.
+   Without a merge, such as from **New job**, this checks out the default branch.
+3. Add the steps that deploy, with your own scripts in `factory/scripts/`.
+4. If a person must approve the step to production, add a [gate](gates.md#pause-a-job-for-approval)
+   before it. The run after the gate deploys the same commit.
+5. In the pipeline that opens the pull request, add `on_merge:` with the name of the deploy pipeline.
 
 ## Trigger fields
 

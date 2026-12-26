@@ -46,6 +46,21 @@ If a repository has no `.tsune/merge-policy.md`, the gate uses `factory/prompts/
 the factory directory has no such file, the gate uses the built-in policy,
 [`examples/factory/prompts/merge-policy.md`](../examples/factory/prompts/merge-policy.md).
 
+## Observe one pipeline
+
+One pipeline can stay in observe mode in a project that merges by itself. Its merge gate still comments
+on each pull request, and a person merges.
+
+1. In a pipeline that extends `default`, change the `merge` step:
+
+   ```yaml
+   steps:
+     - name: merge
+       run: TSUNE_AUTO_MERGE=false tsune merge --without-review --require-gate
+   ```
+
+2. Run `tsune setup check`, then `tsune reload`.
+
 ## Run a pipeline without the merge gate
 
 A custom pipeline can leave out the `merge-gate` step.

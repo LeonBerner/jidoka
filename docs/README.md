@@ -42,14 +42,13 @@ then how it works. To run a first job, start with the [quick start](quick-start.
 | [Gates](gates.md) | Pause a job until a person approves it |
 | [Linked jobs](linked-jobs.md) | Start a job from another job, after a merge or in several repositories |
 | [Step reference](step-reference.md) | Look up the commands, variables and files that a step can use |
-| [Pipeline recipes](recipes.md) | Copy a pipeline for a review by a second model, deploys, inputs or observe mode |
+| [Pipeline recipes](recipes.md) | Copy a pipeline for a review by a second model, a change in several repositories or formal checks |
 | [Agents and skills](agents-and-skills.md) | Write agents, give them skills, and choose a harness, a model and an effort |
 | [Automations](automations.md) | Start jobs on a cron schedule |
 | [Merging](merging.md) | Choose a merge policy, and see what a change needs before it merges |
 | [Push guard](push-guard.md) | Choose which changes Tsune holds before a push, and allow a held push |
 | [Checks](checks.md) | Declare the checks that every change must pass, and add formal checks |
 | [PR Steward](pr-steward.md) | Let Tsune fix failed checks, conflicts and review comments on its pull requests |
-| [Lessons](lessons.md) | Turn people's corrections into changes to the factory |
 | [Budgets and prices](budgets.md) | Limit what a job or a day can spend |
 | [Find the job behind a line](blame.md) | See which job a line of code came from, and why the job ran |
 | [Evals](evals.md) | Run past jobs again with a changed factory, and compare the results |

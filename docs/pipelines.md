@@ -19,8 +19,8 @@ review by a second model, a separate test, an approval gate or a deploy.
    [Factory files](factory.md#check-the-factory) says what to do when the check fails.
 
 ```yaml
-# pipelines/default.yaml
-description: Clone the repository, run Claude Code on the prompt and open one pull request.
+# pipelines/ours.yaml
+description: Clone the repository, make the change, test it and open one pull request.
 timeout: 60m          # all steps together; optional
 queue_timeout: 4h     # how long a run may wait for a runner; optional
 runs_on: [macos]      # optional; require runner labels (omit to match any runner)
@@ -37,6 +37,9 @@ steps:
   - name: test
     idle_timeout: 30m # stop it after this long with no output; optional
     run: go test ./...
+
+  - name: publish
+    run: publish.sh   # pushes the branch and opens the pull request
 ```
 
 `default_pipeline` in `config.yaml` picks the pipeline for a job that names none.
@@ -71,7 +74,8 @@ To change one step only, set `harness`, `model`, `effort` or `advisor` on that s
 3. To change an inherited step, add a step with the same `name` and set only the fields to
    change. Do not give it `before:` or `after:`.
 
-This pipeline adds a plan before `implement`, and a review and a revision after it:
+This pipeline adds a plan before `implement`, and a review and a revision after it. The `plan` agent
+is a file of your own, `agents/plan.md`:
 
 ```yaml
 # pipelines/feature.yaml
@@ -90,36 +94,13 @@ steps:
     run: revise.sh
 ```
 
-This pipeline extends `neon` with a review and a revision by Claude Opus, using the shipped
-`review.sh` and `revise.sh`. The merge reads only the review that its own
-[merge gate run](merging.md#merge-gate) wrote. `merge_gate_run: final-review` starts
-that run with a review of the head of the pull request:
+The built-in agents know a plan that is in `$TSUNE_DIR/plan.md`. If your agent writes numbered pieces
+there, such as `## T1: Add the field`, `implement` makes one commit for each piece. `publish` then lists
+the pieces in the pull request, so that a person can review it commit by commit.
 
-```yaml
-# pipelines/neon-opus-review.yaml
-description: Default steps on Antigravity with Claude Opus review.
-extends: neon
-merge_gate_run: final-review
-
-steps:
-  - name: review
-    after: implement
-    timeout: 15m
-    harness: claude
-    model: opus
-    run: review.sh
-  - name: revise
-    after: implement
-    run: revise.sh
-  - name: final-review
-    after: publish
-    timeout: 15m
-    harness: claude
-    model: opus
-    run: review.sh
-  - name: merge
-    run: tsune merge --require-gate
-```
+In `feature`, the merge does not wait for the review. The
+[cross-model review recipe](recipes.md#cross-model-review) is a whole pipeline that merges only after an
+accepted review.
 
 [Extends](#extends) lists what a pipeline inherits and the placement rules.
 

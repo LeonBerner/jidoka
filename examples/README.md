@@ -23,12 +23,11 @@ to use them, such as `pipelines/cross-model-review.yaml`.
 
 | Path | What it holds |
 | --- | --- |
-| `automations/review-lessons.md` | An automation that runs the `review-lessons` recipe monthly, once you set its `repo` and `repositories`. |
 | `merge-policies/` | Starter `.tsune/merge-policy.md` templates: `conservative`, `balanced`, `fast-startup`, and `strict-fintech`. See [Merge policies](../docs/merging.md#choose-a-merge-policy). |
-| `pipelines/` | Pipeline recipes to copy: cross-model review, formal checks before the merge, spec with approval gate, `on_merge` staged deploy, parameterized `inputs` with `trigger`, PR-only observe mode, and lessons from review comments. See [Pipeline recipes](../docs/recipes.md). |
+| `pipelines/` | Pipeline recipes to copy: cross-model review, a plan for a change in several repositories, and formal checks before the merge. See [Pipeline recipes](../docs/recipes.md). |
 
-`tsune init` does not install the recipes in `pipelines/`. Copy the ones that you want into
-`factory/pipelines/`, and run `tsune reload`.
+`tsune init` does not install the recipes in `pipelines/`. [Install a
+recipe](../docs/recipes.md#install-a-recipe) has the commands.
 
 ## Run the default steps on another harness
 

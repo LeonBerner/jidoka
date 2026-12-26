@@ -154,19 +154,6 @@ The exact factory and run settings that Tsune queued a run with. Tsune keeps it 
 never changes a run already queued. An eval job keeps its candidate's snapshot for every run.
 _Avoid_: pin, version
 
-**Correction**:
-A review comment that a person wrote on a pull request that merged, when a commit followed it
-before the merge. Only people who can write to the repository make corrections. The
-`review-lessons` pipeline reads them.
-_Avoid_: feedback, review, intervention
-
-**Lesson**:
-One thing that people asked for in corrections on more than one pull request. The
-`review-lessons` pipeline proposes it as a change to the factory, in a pull request that links
-each correction. A person merges or closes that pull request.
-_Avoid_: memory, observation, learned rule, insight
-
-
 **Project overlay**:
 The prompts and skills in `factory/projects/<repo>/`, which apply only to that project's jobs.
 Tsune adds its prompt after the shared prompt of the same name. Its skill takes the place of the

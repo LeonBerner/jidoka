@@ -274,8 +274,13 @@ duplicates. A label must match `[a-z0-9][a-z0-9._-]*`.
 
 An agent that does frontend work takes screenshots of the screens it changes, with Playwright and
 headless Chromium. The runner image has no browser. A frontend pipeline names the `browser` label
-in `runs_on`, as the [`frontend.yaml`](../examples/pipelines/frontend.yaml) recipe does. Its jobs
-then wait for a runner that has a browser.
+in `runs_on`, and its jobs then wait for a runner that has a browser:
+
+```yaml
+description: Run the default steps on a runner with a browser.
+extends: default
+runs_on: [browser]
+```
 
 Give the label only to Linux runners. Tsune never loosens the macOS Seatbelt profile so that a
 browser can start in it.
