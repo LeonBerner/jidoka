@@ -37,15 +37,29 @@ func New(app *githubapp.App) *Forge {
 	return f
 }
 
+// WithToken makes each call that no app has a token for use token, and not the one in GH_TOKEN. An
+// empty token changes nothing.
+func (f *Forge) WithToken(token string) *Forge {
+	f.client.WithOwnToken(token)
+	f.rerunner.WithOwnToken(token)
+	return f
+}
+
 // Fine-grained tokens report no scopes, so TokenScopes returns none.
-func TokenScopes(ctx context.Context) ([]string, error) {
-	scopes, err := ghclient.New().TokenScopes(ctx)
+func TokenScopes(ctx context.Context, token string) ([]string, error) {
+	scopes, err := ghclient.New().WithOwnToken(token).TokenScopes(ctx)
 	return scopes, classify(err)
 }
 
-func TokenLogin(ctx context.Context) (string, error) {
-	login, err := ghclient.New().TokenLogin(ctx)
+func TokenLogin(ctx context.Context, token string) (string, error) {
+	login, err := ghclient.New().WithOwnToken(token).TokenLogin(ctx)
 	return login, classify(err)
+}
+
+// StoredToken reads the login that a person stored in the GitHub CLI. Call it only after they said yes.
+func StoredToken(ctx context.Context) (string, error) {
+	token, err := ghclient.New().StoredToken(ctx)
+	return token, classify(err)
 }
 
 // RefusesToken is false for an answer that says nothing about the token, such as none at all.

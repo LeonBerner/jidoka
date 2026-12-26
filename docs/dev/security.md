@@ -65,6 +65,9 @@ a request to a host that the credential is bound to
 - Only `tsune start` makes that token, and only with SQLite. Never make a new one while the file exists,
   because a person who revokes it must stay in control. `tsune start` replaces only a full operator token
   with no owner and no end.
+- The control plane and a runner give each call of `gh` its token as a value, and the call fails without one.
+  Without this, `gh` uses the login that a person stored. Only `StoredToken` in `internal/forge/github` reads
+  that login, so call it only after the person said yes.
 - `tsune forge` reads no `config.yaml`, because Git runs it in the folder of any repository.
 
 ## What the control plane does not trust

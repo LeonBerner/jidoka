@@ -11,6 +11,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/factory"
 	"github.com/LeonBerner/tsune/internal/fleet"
 	"github.com/LeonBerner/tsune/internal/forge"
@@ -28,15 +29,19 @@ func (a setupAPI) setup(ctx context.Context, refresh bool) (*tsunev1.Setup, erro
 	st := a.current.state.Load()
 	setup := &tsunev1.Setup{}
 	github := &tsunev1.SetupCheck{Name: "GitHub", Required: true}
+	token, source := st.config.GitHub.Token(os.Getenv)
+	if source == config.GitHubCLI {
+		source = "the login of " + source
+	}
 	switch {
-	case st.app == nil && forge.GitHubTokenVariable(os.Getenv) == "":
+	case st.app == nil && token == "":
 		github.Ok = false
 		github.Detail = "Neither a GitHub App nor GH_TOKEN is configured."
 		github.Fix = "Configure github.app in config.yaml, or set GH_TOKEN in the control plane and runner environments."
 		github.Link = docs + "github-app.md"
 	case st.app == nil:
 		github.Ok = true
-		github.Detail = "No GitHub App is set, so runs use GH_TOKEN."
+		github.Detail = "No GitHub App is set, so runs use " + source + "."
 		github.Fix = "Set up a GitHub App so each run gets a short-lived token and commits as the app."
 		github.Link = docs + "github-app.md"
 	default:

@@ -78,6 +78,8 @@ type Client struct {
 	sem        chan struct{}
 	mu         sync.RWMutex
 	token      func(ctx context.Context, repository string) (string, error)
+	own        string
+	inStep     bool
 }
 
 func New() *Client { return &Client{executable: "gh", timeout: commandTimeout, sem: ghProcessSem} }
@@ -89,24 +91,69 @@ func (c *Client) WithToken(token func(ctx context.Context, repository string) (s
 	return c
 }
 
-func (c *Client) environment(ctx context.Context, repository string) ([]string, error) {
+// WithOwnToken takes the place of the token in GH_TOKEN or GITHUB_TOKEN.
+func (c *Client) WithOwnToken(token string) *Client {
+	c.mu.Lock()
+	c.own = token
+	c.mu.Unlock()
+	return c
+}
+
+// environment refuses a call with no token, because gh would then use the login that a person stored.
+func (c *Client) environment(ctx context.Context, repository, operation string) ([]string, error) {
 	c.mu.RLock()
-	tokenFn := c.token
+	tokenFn, token, inherited := c.token, c.own, c.inherited()
 	c.mu.RUnlock()
-	if tokenFn == nil || repository == "" {
-		return nil, nil
-	}
-	token, err := tokenFn(ctx, repository)
-	if err != nil {
-		return nil, &Error{Kind: ErrorAuth, Operation: "get a token for " + repository, Detail: sanitize([]byte(err.Error())), Err: err}
-	}
-	environment := []string{}
-	for _, entry := range os.Environ() {
-		if !strings.HasPrefix(entry, "GH_TOKEN=") && !strings.HasPrefix(entry, "GITHUB_TOKEN=") {
-			environment = append(environment, entry)
+	switch {
+	case tokenFn != nil && repository != "":
+		var err error
+		if token, err = tokenFn(ctx, repository); err != nil {
+			return nil, &Error{Kind: ErrorAuth, Operation: "get a token for " + repository, Detail: sanitize([]byte(err.Error())), Err: err}
 		}
+	case token == "":
+		token = forge.GitHubToken(os.Getenv)
 	}
-	return append(environment, "GH_TOKEN="+token), nil
+	if strings.TrimSpace(token) == "" {
+		return nil, &Error{Kind: ErrorAuth, Operation: operation, Detail: "there is no GitHub token; set " + forge.GitHubTokenEnv}
+	}
+	return append(inherited, forge.GitHubTokenEnv+"="+token), nil
+}
+
+// InStep passes on the whole environment of a step, because gh starts git there.
+func (c *Client) InStep() *Client {
+	c.mu.Lock()
+	c.inStep = true
+	c.mu.Unlock()
+	return c
+}
+
+var passedOn = regexp.MustCompile(`(?i)^(PATH|HOME|USER|LOGNAME|LANG|LC_\w+|TMPDIR|XDG_\w+|GH_CONFIG_DIR|DBUS_SESSION_BUS_ADDRESS|(HTTP|HTTPS|ALL|NO)_PROXY|(NIX_)?SSL_CERT_(FILE|DIR))=`)
+
+// inherited has no other secret of this process, because a step on this machine can read the environment
+// of gh.
+func (c *Client) inherited() []string {
+	return slices.DeleteFunc(os.Environ(), func(entry string) bool {
+		if c.inStep {
+			return strings.HasPrefix(entry, "GH_TOKEN=") || strings.HasPrefix(entry, "GITHUB_TOKEN=")
+		}
+		return !passedOn.MatchString(entry)
+	})
+}
+
+// StoredToken is the only call that reads the login that a person stored in gh.
+func (c *Client) StoredToken(ctx context.Context) (string, error) {
+	const operation = "read the stored login"
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	var output limitedBuffer
+	if err := c.execute(ctx, operation, c.inherited(), nil, &output, "auth", "token", "--hostname", "github.com"); err != nil {
+		return "", err
+	}
+	token := strings.TrimSpace(output.kept.String())
+	if token == "" {
+		return "", &Error{Kind: ErrorMalformed, Operation: operation, Detail: "the answer has no token"}
+	}
+	return token, nil
 }
 
 var errTooLarge = fmt.Errorf("gh output exceeds %d MiB", maxOutputBytes>>20)
@@ -155,10 +202,14 @@ func (c *Client) runInto(ctx context.Context, repository, operation string, inpu
 	case <-ctx.Done():
 		return &Error{Kind: classify(ctx, nil, ctx.Err()), Operation: operation, Detail: sanitize([]byte(ctx.Err().Error())), Err: ctx.Err()}
 	}
-	environment, err := c.environment(ctx, repository)
+	environment, err := c.environment(ctx, repository, operation)
 	if err != nil {
 		return err
 	}
+	return c.execute(ctx, operation, environment, input, stdout, args...)
+}
+
+func (c *Client) execute(ctx context.Context, operation string, environment []string, input []byte, stdout io.Writer, args ...string) error {
 	command := exec.CommandContext(ctx, c.executable, args...)
 	command.WaitDelay = commandWaitDelay
 	command.Env = environment
@@ -167,7 +218,7 @@ func (c *Client) runInto(ctx context.Context, repository, operation string, inpu
 	}
 	var stderr bytes.Buffer
 	command.Stdout, command.Stderr = stdout, &stderr
-	err = command.Run()
+	err := command.Run()
 	if err == nil {
 		return nil
 	}
@@ -768,7 +819,7 @@ func (c *Client) TokenScopes(ctx context.Context) ([]string, error) {
 	return scopes, nil
 }
 
-// TokenLogin asks github.com only, because for another host gh would use the login that a person stored.
+// TokenLogin asks github.com only, because the token is for no other host.
 func (c *Client) TokenLogin(ctx context.Context) (string, error) {
 	const operation = "read the account of the token"
 	output, err := c.run(ctx, "", operation, nil, "api", "--hostname", "github.com", "--method", "GET", "user")
@@ -787,8 +838,8 @@ func (c *Client) TokenLogin(ctx context.Context) (string, error) {
 	return found.Login, nil
 }
 
-// The caller checks the login, and the process's own gh login asks, because the lookup names no
-// repository to get an installation token for.
+// The caller checks the login. The client's own token asks, because the lookup names no repository to
+// get an installation token for.
 func (c *Client) User(ctx context.Context, login string) (forge.Account, error) {
 	return c.account(ctx, "", "users/"+url.PathEscape(login))
 }

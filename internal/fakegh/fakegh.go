@@ -39,8 +39,13 @@ func script(t testing.TB) string {
 	return path
 }
 
+// Install also sets GH_TOKEN, except in a test that already says what it is, because Tsune starts no gh
+// without a token.
 func Install(t testing.TB, login string) *GitHub {
 	t.Helper()
+	if _, said := os.LookupEnv("GH_TOKEN"); !said {
+		t.Setenv("GH_TOKEN", "fixture")
+	}
 	bin := t.TempDir()
 	dir := filepath.Join(bin, "state")
 	if err := os.Mkdir(dir, 0o700); err != nil {
@@ -83,6 +88,20 @@ func (g *GitHub) read(name string) string {
 		g.t.Fatal(err)
 	}
 	return string(body)
+}
+
+// SetStoredLogin signs the person in to the gh command. A call that has no GH_TOKEN then acts with this
+// token, and Tokens shows an empty line for it.
+func (g *GitHub) SetStoredLogin(token string) {
+	g.t.Helper()
+	g.writeText("stored-login", token+"\n")
+}
+
+func (g *GitHub) RemoveStoredLogin() {
+	g.t.Helper()
+	if err := os.Remove(filepath.Join(g.dir, "stored-login")); err != nil {
+		g.t.Fatal(err)
+	}
 }
 
 func (g *GitHub) SetAccount(id int64, login string) {

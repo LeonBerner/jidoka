@@ -13,7 +13,6 @@ import (
 	"github.com/LeonBerner/tsune/internal/forge"
 	"github.com/LeonBerner/tsune/internal/forge/github/internal/ghclient"
 	"github.com/LeonBerner/tsune/internal/forge/labeltracker"
-	"github.com/LeonBerner/tsune/internal/githubapp"
 	"github.com/LeonBerner/tsune/internal/tracker"
 )
 
@@ -29,10 +28,10 @@ const (
 )
 
 // NewIssues sets the options' Name, Server and Connect.
-func NewIssues(app *githubapp.App, options labeltracker.Options) (*labeltracker.Tracker, error) {
+func NewIssues(host *Forge, options labeltracker.Options) (*labeltracker.Tracker, error) {
 	options.Name, options.Server = TrackerName, forge.GitHubHost
 	options.Connect = "Add the repository to Tsune's config, then hand the issue to Tsune again."
-	return labeltracker.New(issues{client: New(app).client}, options)
+	return labeltracker.New(issues{client: host.client}, options)
 }
 
 // A label's key is its name in lower case: GitHub's timeline names a label as

@@ -313,7 +313,7 @@ func newExecutor(ctx context.Context, options *commandOptions, runnerConfig agen
 	if err == nil {
 		warnAboutAgentToken(options.stderr, os.Getenv)
 		// A failed scope lookup must not prevent the runner from taking work.
-		if scopes, scopeErr := githubforge.TokenScopes(ctx); scopeErr == nil {
+		if scopes, scopeErr := githubforge.TokenScopes(ctx, forge.GitHubToken(os.Getenv)); scopeErr == nil {
 			warnAboutTokenScopes(options.stderr, scopes)
 		}
 	}

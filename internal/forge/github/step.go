@@ -16,7 +16,7 @@ type Step struct {
 var _ forge.Step = (*Step)(nil)
 
 func NewStep(token string) *Step {
-	client := ghclient.New().WithToken(func(context.Context, string) (string, error) { return token, nil })
+	client := ghclient.New().WithToken(func(context.Context, string) (string, error) { return token, nil }).InStep()
 	return &Step{client: client}
 }
 

@@ -484,6 +484,9 @@ tsune: works on GitHub as octo, the account of the token in GH_TOKEN
 tsune: works on GitHub as tsune-bot, the account that github.handle names
 ```
 
+If a setting names the account, Tsune also starts with no token and no `github.app`. Then each request to GitHub
+fails, because Tsune never uses the login that the GitHub CLI stored.
+
 Tsune does not compare the account with the login of the token. Check this line, because commits and comments
 get the name of the account.
 

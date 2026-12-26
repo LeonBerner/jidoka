@@ -26,19 +26,19 @@ func nameAccount(ctx context.Context, next, prev config.Config) (config.Config, 
 	if next.GitHub.App != nil {
 		return config.Config{}, fmt.Errorf("github.handle is not set, and with github.app a token does not name the account; %s", remedy)
 	}
-	variable := forge.GitHubTokenVariable(os.Getenv)
-	if variable == "" {
-		return config.Config{}, fmt.Errorf("%w; %s", ErrNoGitHubToken, remedy)
+	token, source := next.GitHub.Token(os.Getenv)
+	if token == "" {
+		return config.Config{}, fmt.Errorf("%w; export %s, or %s", ErrNoGitHubToken, forge.GitHubTokenEnv, remedy)
 	}
-	if prev.GitHub.HandleFrom() == variable {
-		return next.WithLogin(prev.GitHub.Handle, variable)
+	if prev.GitHub.HandleFrom() == source {
+		return next.WithLogin(prev.GitHub.Handle, source)
 	}
-	login, err := githubforge.TokenLogin(ctx)
+	login, err := githubforge.TokenLogin(ctx, token)
 	if githubforge.RefusesToken(err) {
 		remedy = "check the token, or " + remedy
 	}
 	if err != nil {
-		return config.Config{}, fmt.Errorf("ask GitHub for the account of %s: %w; %s", variable, err, remedy)
+		return config.Config{}, fmt.Errorf("ask GitHub for the account of %s: %w; %s", source, err, remedy)
 	}
-	return next.WithLogin(login, variable)
+	return next.WithLogin(login, source)
 }

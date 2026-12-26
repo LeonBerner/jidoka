@@ -67,7 +67,7 @@ func Code(code int, report string) int {
 	if lines == "" {
 		return code
 	}
-	fmt.Fprintf(os.Stderr, "%v:\n%s\n", ErrDefaultPort, lines)
+	fmt.Fprintf(os.Stderr, "a test asked for something of a person:\n%s\n", lines)
 	return max(code, 1)
 }
 

@@ -291,6 +291,7 @@ exit 1
 }
 
 func TestDockerRunnerStartAndCheckValidateRuntimeAndDefaults(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
 	t.Setenv("GH_TOKEN", "fixture")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-key")
 
@@ -352,6 +353,7 @@ func TestDockerRunnerStartAndCheckValidateRuntimeAndDefaults(t *testing.T) {
 }
 
 func TestDockerRunnerStartSweepsOrphansAndCheckDoesNot(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
 	t.Setenv("GH_TOKEN", "fixture")
 	t.Setenv("ANTHROPIC_API_KEY", "fixture-key")
 
@@ -470,6 +472,7 @@ exit 1
 }
 
 func TestRunnerStartReadsTokenFileAndStopsOnCancellation(t *testing.T) {
+	fakegh.Install(t, "tsune-bot")
 	t.Setenv("GH_TOKEN", "fixture")
 	directory := t.TempDir()
 	path := writeConfigFile(t, directory, "runner.yaml", runnerConfigBody+"\n")

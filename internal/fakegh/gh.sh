@@ -40,6 +40,11 @@ s|}\$|,\"baseRefName\":\"$2\"}|
   done
 }
 case "$1 $2" in
+"auth token")
+  if [ -n "$GH_TOKEN" ]; then printf '%s\n' "$GH_TOKEN"; exit 0; fi
+  if [ ! -f "$dir/stored-login" ]; then echo 'no oauth token found for github.com' >&2; exit 1; fi
+  cat "$dir/stored-login"
+  exit 0;;
 "repo clone")
   # gh repo clone REPO DIR -- GIT-FLAGS clones the remote the test set.
   target=$4
