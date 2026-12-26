@@ -150,6 +150,8 @@ func connectCode(status int) connect.Code {
 		return connect.CodeUnauthenticated
 	case http.StatusForbidden:
 		return connect.CodePermissionDenied
+	case http.StatusPreconditionFailed:
+		return connect.CodeFailedPrecondition
 	default:
 		return connect.CodeInternal
 	}

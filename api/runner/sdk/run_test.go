@@ -245,6 +245,16 @@ func TestDaemonLogsWhyTheControlPlaneRefusesItsCalls(t *testing.T) {
 	}
 }
 
+func TestDaemonSaysThatTheControlPlaneHasAnotherVersion(t *testing.T) {
+	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
+		server := serve(http.NotFoundHandler())
+		t.Cleanup(server.Close)
+		log := logged(t, server, 1, nil)
+		const want = "Use the same version of Tsune for both"
+		waitFor(t, func() bool { return strings.Contains(log.String(), want) })
+	})
+}
+
 func TestDaemonExplainsARejectedTokenOnce(t *testing.T) {
 	eachTransport(t, func(t *testing.T, serve func(http.Handler) *httptest.Server) {
 		plane := newFakeControlPlane()

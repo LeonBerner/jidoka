@@ -40,10 +40,10 @@ func waitOutLimit(job Job, e RunEnded, now time.Time) (Job, []Effect, bool) {
 	again := "Running the run again"
 	if resumes {
 		// A push a person let through stays allowed at the step it was held.
-		allowed := next.PushAllowedBy
+		allowedBy, allowed := next.PushAllowedBy, next.PushAllowed
 		next = next.resume(e.FailedStep, e.Run)
 		if e.FailedStep == job.ResumeFromStep {
-			next.PushAllowedBy = allowed
+			next.PushAllowedBy, next.PushAllowed = allowedBy, allowed
 		}
 		again = "Resuming at " + e.FailedStep
 	}

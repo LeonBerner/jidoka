@@ -58,6 +58,7 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   const api = install()
     .on(JobService.method.listJobs, (request, call) => listJobsFrom([gateJob()])(request, call))
     .on(JobService.method.getJob, () => c.getJob({ job: gateJob(), runs: [c.run({ id: "run_1", state: state === JobState.WAITING ? c.RunState.WAITING : c.RunState.RUNNING, startedAt: now })] }))
+    .on(JobService.method.getGateChange, () => ({ runId: "run_1" }))
     .on(JobService.method.approveGate, () => { state = JobState.RUNNING; return {}; });
   const inboxCount = () => document.querySelector('nav[aria-label="Primary"] [data-inbox-count]')?.textContent ?? "";
   const group = (name: string) => queryAll(`[data-job-group="${name}"] [data-job-row]`).length;
@@ -68,7 +69,7 @@ test("approving a gate updates the job page, the inbox count and the inbox, and 
   expect(group("on_the_line"), "the job is not running yet").toBe(0);
 
   await click(query('a[href="#/jobs/j_gate"]'));
-  await eventually(() => expect(query("[data-gate]")));
+  await eventually(() => query("[data-gate-change]"));
   const reads = (method: Parameters<typeof api.calls>[0]) => api.calls(method).length;
   const jobReads = reads(JobService.method.getJob);
   const listReads = reads(JobService.method.listJobs);
@@ -106,6 +107,7 @@ test("an older answer cannot replace a newer one", async () => {
   let approved = false;
   const api = mockApi()
     .on(RunService.method.listRunEvents, () => c.runEvents())
+    .on(JobService.method.getGateChange, () => ({ runId: "run_1" }))
     .on(JobService.method.approveGate, () => { approved = true; return {}; })
     .on(JobService.method.getJob, () => {
       reads += 1;
@@ -113,7 +115,7 @@ test("an older answer cannot replace a newer one", async () => {
       return approved ? running : waiting;
     });
   await render(React.createElement(JobPage, { jobID: "j_1" }));
-  await eventually(() => query("[data-gate]"));
+  await eventually(() => query("[data-gate-change]"));
 
   await changed(api);
   expect(reads).toBe(2);

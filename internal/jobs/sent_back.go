@@ -9,6 +9,8 @@ import (
 type LineComment struct {
 	// Commit is empty for a change that the job did not commit.
 	Commit string
+	// Parent is set only for a merge, and names the parent that it is compared with.
+	Parent string
 	Path   string
 	Line   int
 	// Old says that Line counts in the file before the change.
@@ -26,6 +28,9 @@ func (c LineComment) String() string {
 		where += ", not committed"
 	} else {
 		where += ", in commit " + c.Commit[:min(len(c.Commit), 12)]
+	}
+	if c.Parent != "" {
+		where += " against its parent " + c.Parent[:min(len(c.Parent), 12)]
 	}
 	return fmt.Sprintf("%s:\n> %s\n%s", where, c.Code, c.Body)
 }

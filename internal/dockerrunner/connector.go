@@ -568,7 +568,7 @@ func (c Connector) run(ctx context.Context, request runnerv1.RunRequest, dirs Ru
 
 	result, readErr := readResultFile(exchangeRoot, "result.json", key)
 	if readErr == nil {
-		return result
+		return runner.FromImage(request, result)
 	}
 	_, rmErr := c.removeContainer(containerName)
 	var parts []string

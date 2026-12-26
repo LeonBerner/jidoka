@@ -111,6 +111,13 @@ An earlier step can write anything in the workspace, in `.git` and in the contro
 
 - Run Git only through `workspaceGit`, or with `HardenedGitEnvironment` in a step. The `.git` of a
   repository can name programs to run.
+- Show and apply a saved change only through `contract.ReadCheckpoint`. Read and apply it in a
+  `cleanGit`, which uses no setting, attribute or ref that a step wrote. Compare the Git IDs before a
+  step starts.
+- Take the base of a job only from `noteBase`, which runs right after `checkout`. Give git the whole name
+  of a ref, such as `refs/remotes/origin/main`, because a tag wins over a short name.
+- Take what a person allowed only from `PushAllowed` of the run request, through `ship.NamedSecrets`. A
+  step can write its own `push-held.json`, but a person reads those findings before they count.
 - Read a control file through `readControlBytes`, and any other file that a step can write through
   `ReadRegular`. Both refuse a link and a FIFO, and limit the size.
 - Write and remove control files through `writeControlFile` and `removeControlFile`. Remove a run's
@@ -150,6 +157,9 @@ the other.
 | No container of a Pod gets a token of its run | `TestTheRunsTokensReachNoContainerOfThePod` in `internal/kuberunner` |
 | A result counts only with the signature of its run | `TestOnlyTheRunsKeyOpensItsResult` in `internal/runner`, `TestAResultTheRunsKeyDidNotSignIsRefused` in `internal/dockerrunner` |
 | Only the next event of a run reaches the runner's log | `TestTheSpoolLeavesOutWhatFollowsAGap` in `internal/runner`, `TestOnlyTheNextEventReachesTheSpool` in `internal/kuberunner` |
+| No step starts after a gate from a commit or a file that the gate did not show | `TestTheNextStepGetsTheTreeThatTheGateShows`, `TestTheNextStepGetsTheCommitsThatTheJobMade` and `TestNoStepStartsOnATreeThatTheGateDidNotSave` in `internal/runner`, `TestTheForgeGetsTheChangeThatTheGateShowed` in `internal/e2e` |
+| A gate stops each secret that no person saw in the findings of a held push | `TestAPersonAllowsOnlyTheSecretsThatTheySaw` and `TestAGateStopsASecretThatCameAfterTheAllowedPush` in `internal/runner` |
+| A person approves only a change that is on the page | “nobody approves a change that is not on the page” in `web/src/features/job/page.test.ts` |
 | What a step left running ends before the merge step starts, and no step inherits the file that says a push was held | `TestTheEffectsOfARunKeepTheirOrder` in `internal/runner` |
 
 ## Text that leaves a run

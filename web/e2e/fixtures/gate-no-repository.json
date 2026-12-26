@@ -1,0 +1,12 @@
+{
+  "description": "factory, with a gate whose workspace has no Git repository.",
+  "extends": "factory",
+  "responses": {
+    "GET /api/tsune.v1.JobService/GetGateChange {\"jobId\":\"j_gate\"}": {
+      "body": {
+        "runId": "run_gate_1",
+        "noRepository": true
+      }
+    }
+  }
+}

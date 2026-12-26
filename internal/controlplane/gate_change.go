@@ -19,13 +19,20 @@ func (a jobAPI) GetGateChange(ctx context.Context, request *connect.Request[tsun
 	if err != nil {
 		return nil, err
 	}
-	run, change, err := a.actions.GateChange(ctx, record)
+	change, err := a.actions.GateChange(ctx, record)
 	if err != nil {
 		return nil, apicall.Error(err)
 	}
-	response := &tsunev1.GetGateChangeResponse{RunId: run, Uncommitted: fileChangeMessages(change.Uncommitted)}
+	response := &tsunev1.GetGateChangeResponse{RunId: change.Run, Uncommitted: fileChangeMessages(change.Uncommitted), NoRepository: change.NoRepository}
+	if start := change.Start; start != nil {
+		response.Start = &tsunev1.WorkStart{BaseBranch: strings.ToValidUTF8(start.BaseBranch, "\uFFFD"), Sha: start.SHA, Behind: int32(start.Behind)}
+	}
 	for _, commit := range change.Commits {
-		response.Commits = append(response.Commits, &tsunev1.CommitChange{Sha: commit.SHA, Subject: strings.ToValidUTF8(commit.Subject, "\uFFFD"), Files: fileChangeMessages(commit.Files)})
+		message := &tsunev1.CommitChange{Sha: commit.SHA, Subject: strings.ToValidUTF8(commit.Subject, "\uFFFD"), Files: fileChangeMessages(commit.Files)}
+		for _, parent := range commit.Parents {
+			message.Parents = append(message.Parents, &tsunev1.ParentChange{Sha: parent.SHA, BaseBranch: strings.ToValidUTF8(parent.BaseBranch, "\uFFFD"), Files: fileChangeMessages(parent.Files)})
+		}
+		response.Commits = append(response.Commits, message)
 	}
 	return connect.NewResponse(response), nil
 }
@@ -57,7 +64,7 @@ func fileChangeMessages(files []contract.FileChange) []*tsunev1.FileChange {
 func (a jobAPI) SendBackGate(ctx context.Context, request *connect.Request[tsunev1.SendBackGateRequest]) (*connect.Response[tsunev1.SendBackGateResponse], error) {
 	back := engine.SendBack{Message: request.Msg.GetMessage(), Run: request.Msg.GetRunId()}
 	for _, comment := range request.Msg.GetComments() {
-		back.Comments = append(back.Comments, jobs.LineComment{Commit: comment.GetCommit(), Path: comment.GetPath(), Line: int(comment.GetLine()), Old: comment.GetSide() == tsunev1.DiffSide_DIFF_SIDE_OLD, Body: comment.GetBody()})
+		back.Comments = append(back.Comments, jobs.LineComment{Commit: comment.GetCommit(), Parent: comment.GetParent(), Path: comment.GetPath(), Line: int(comment.GetLine()), Old: comment.GetSide() == tsunev1.DiffSide_DIFF_SIDE_OLD, Body: comment.GetBody()})
 	}
 	job, err := a.jobAction(ctx, request, "gate.sent_back", request.Msg.GetJobId(), func(by string, actsFor jobs.ActsFor) (record.Job, error) {
 		return a.actions.SendBack(ctx, request.Msg.GetJobId(), by, actsFor, back)

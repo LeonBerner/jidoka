@@ -804,7 +804,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, method) (rate(tsune_api_request_seconds_bucket{method!=\"tsune.runner.v1.RunnerProtocol/Exchange\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, method) (rate(tsune_api_request_seconds_bucket{method!=\"tsune.runner.v2.RunnerProtocol/Exchange\"}[$__rate_interval])))",
           "legendFormat": "{{method}}",
           "refId": "A"
         }

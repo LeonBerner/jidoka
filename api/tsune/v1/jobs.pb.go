@@ -5813,10 +5813,16 @@ type GetGateChangeResponse struct {
 	// run_id is the run that made the change and paused at the gate.
 	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// commits are the job's commits, oldest first. A commit that changes no file
-	// is left out.
+	// has no files.
 	Commits []*CommitChange `protobuf:"bytes,2,rep,name=commits,proto3" json:"commits,omitempty"`
 	// uncommitted are the changes that the job did not commit.
-	Uncommitted   []*FileChange `protobuf:"bytes,3,rep,name=uncommitted,proto3" json:"uncommitted,omitempty"`
+	Uncommitted []*FileChange `protobuf:"bytes,3,rep,name=uncommitted,proto3" json:"uncommitted,omitempty"`
+	// start says where the work starts. It is not set in the usual case, when the
+	// work has all commits that the base branch had after the checkout step.
+	Start *WorkStart `protobuf:"bytes,4,opt,name=start,proto3" json:"start,omitempty"`
+	// no_repository is true when the workspace has no Git repository. The response
+	// then has no change, also when the job wrote files.
+	NoRepository  bool `protobuf:"varint,5,opt,name=no_repository,json=noRepository,proto3" json:"no_repository,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5872,20 +5878,105 @@ func (x *GetGateChangeResponse) GetUncommitted() []*FileChange {
 	return nil
 }
 
+func (x *GetGateChangeResponse) GetStart() *WorkStart {
+	if x != nil {
+		return x.Start
+	}
+	return nil
+}
+
+func (x *GetGateChangeResponse) GetNoRepository() bool {
+	if x != nil {
+		return x.NoRepository
+	}
+	return false
+}
+
+// WorkStart is where the work of a job starts on its base branch.
+type WorkStart struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// base_branch is empty when Tsune found no branch on origin.
+	BaseBranch string `protobuf:"bytes,1,opt,name=base_branch,json=baseBranch,proto3" json:"base_branch,omitempty"`
+	// sha is the commit of the base branch where the work starts. It is empty when
+	// the work has no history in common with the base branch. Its files then
+	// replace all files of the branch.
+	Sha string `protobuf:"bytes,2,opt,name=sha,proto3" json:"sha,omitempty"`
+	// behind is how many commits of the base branch the work does not have. It is
+	// 0 when sha is empty, or when Tsune cannot count them in a shallow clone.
+	Behind        int32 `protobuf:"varint,3,opt,name=behind,proto3" json:"behind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkStart) Reset() {
+	*x = WorkStart{}
+	mi := &file_tsune_v1_jobs_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkStart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkStart) ProtoMessage() {}
+
+func (x *WorkStart) ProtoReflect() protoreflect.Message {
+	mi := &file_tsune_v1_jobs_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkStart.ProtoReflect.Descriptor instead.
+func (*WorkStart) Descriptor() ([]byte, []int) {
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *WorkStart) GetBaseBranch() string {
+	if x != nil {
+		return x.BaseBranch
+	}
+	return ""
+}
+
+func (x *WorkStart) GetSha() string {
+	if x != nil {
+		return x.Sha
+	}
+	return ""
+}
+
+func (x *WorkStart) GetBehind() int32 {
+	if x != nil {
+		return x.Behind
+	}
+	return 0
+}
+
 // CommitChange is what one commit changed.
 type CommitChange struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Sha   string                 `protobuf:"bytes,1,opt,name=sha,proto3" json:"sha,omitempty"`
 	// subject is the first line of the commit's message.
-	Subject       string        `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
-	Files         []*FileChange `protobuf:"bytes,3,rep,name=files,proto3" json:"files,omitempty"`
+	Subject string `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	// files is empty for a merge, which has its files in parents.
+	Files []*FileChange `protobuf:"bytes,3,rep,name=files,proto3" json:"files,omitempty"`
+	// parents is set only for a merge. It has the change against each parent, in
+	// the order of the commit.
+	Parents       []*ParentChange `protobuf:"bytes,4,rep,name=parents,proto3" json:"parents,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CommitChange) Reset() {
 	*x = CommitChange{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[60]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5897,7 +5988,7 @@ func (x *CommitChange) String() string {
 func (*CommitChange) ProtoMessage() {}
 
 func (x *CommitChange) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[60]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5910,7 +6001,7 @@ func (x *CommitChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitChange.ProtoReflect.Descriptor instead.
 func (*CommitChange) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{60}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *CommitChange) GetSha() string {
@@ -5934,6 +6025,77 @@ func (x *CommitChange) GetFiles() []*FileChange {
 	return nil
 }
 
+func (x *CommitChange) GetParents() []*ParentChange {
+	if x != nil {
+		return x.Parents
+	}
+	return nil
+}
+
+type ParentChange struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// sha is the commit that the merge is compared with.
+	Sha string `protobuf:"bytes,1,opt,name=sha,proto3" json:"sha,omitempty"`
+	// files is empty when the merge has the same files as this parent.
+	Files []*FileChange `protobuf:"bytes,2,rep,name=files,proto3" json:"files,omitempty"`
+	// base_branch is the name of the base branch when this parent is one of its
+	// commits, and empty for any other parent.
+	BaseBranch    string `protobuf:"bytes,3,opt,name=base_branch,json=baseBranch,proto3" json:"base_branch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ParentChange) Reset() {
+	*x = ParentChange{}
+	mi := &file_tsune_v1_jobs_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ParentChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ParentChange) ProtoMessage() {}
+
+func (x *ParentChange) ProtoReflect() protoreflect.Message {
+	mi := &file_tsune_v1_jobs_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ParentChange.ProtoReflect.Descriptor instead.
+func (*ParentChange) Descriptor() ([]byte, []int) {
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *ParentChange) GetSha() string {
+	if x != nil {
+		return x.Sha
+	}
+	return ""
+}
+
+func (x *ParentChange) GetFiles() []*FileChange {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *ParentChange) GetBaseBranch() string {
+	if x != nil {
+		return x.BaseBranch
+	}
+	return ""
+}
+
 // FileChange is what a change did to one file.
 type FileChange struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -5951,7 +6113,7 @@ type FileChange struct {
 
 func (x *FileChange) Reset() {
 	*x = FileChange{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[61]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5963,7 +6125,7 @@ func (x *FileChange) String() string {
 func (*FileChange) ProtoMessage() {}
 
 func (x *FileChange) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[61]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5976,7 +6138,7 @@ func (x *FileChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileChange.ProtoReflect.Descriptor instead.
 func (*FileChange) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{61}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *FileChange) GetPath() string {
@@ -6032,7 +6194,7 @@ type DiffHunk struct {
 
 func (x *DiffHunk) Reset() {
 	*x = DiffHunk{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[62]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6044,7 +6206,7 @@ func (x *DiffHunk) String() string {
 func (*DiffHunk) ProtoMessage() {}
 
 func (x *DiffHunk) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[62]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6057,7 +6219,7 @@ func (x *DiffHunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffHunk.ProtoReflect.Descriptor instead.
 func (*DiffHunk) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{62}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *DiffHunk) GetOldStart() int32 {
@@ -6095,14 +6257,17 @@ type LineComment struct {
 	// it is not set.
 	Side DiffSide `protobuf:"varint,4,opt,name=side,proto3,enum=tsune.v1.DiffSide" json:"side,omitempty"`
 	// body is the comment. It is required, and at most 4096 bytes.
-	Body          string `protobuf:"bytes,5,opt,name=body,proto3" json:"body,omitempty"`
+	Body string `protobuf:"bytes,5,opt,name=body,proto3" json:"body,omitempty"`
+	// parent is the sha of the parent whose change shows the line. A merge needs
+	// it, and any other commit has none.
+	Parent        string `protobuf:"bytes,6,opt,name=parent,proto3" json:"parent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LineComment) Reset() {
 	*x = LineComment{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[63]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6114,7 +6279,7 @@ func (x *LineComment) String() string {
 func (*LineComment) ProtoMessage() {}
 
 func (x *LineComment) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[63]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6127,7 +6292,7 @@ func (x *LineComment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LineComment.ProtoReflect.Descriptor instead.
 func (*LineComment) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{63}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *LineComment) GetCommit() string {
@@ -6165,6 +6330,13 @@ func (x *LineComment) GetBody() string {
 	return ""
 }
 
+func (x *LineComment) GetParent() string {
+	if x != nil {
+		return x.Parent
+	}
+	return ""
+}
+
 // SendBackGateRequest says what the job must change.
 type SendBackGateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -6185,7 +6357,7 @@ type SendBackGateRequest struct {
 
 func (x *SendBackGateRequest) Reset() {
 	*x = SendBackGateRequest{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[64]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6197,7 +6369,7 @@ func (x *SendBackGateRequest) String() string {
 func (*SendBackGateRequest) ProtoMessage() {}
 
 func (x *SendBackGateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[64]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6210,7 +6382,7 @@ func (x *SendBackGateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendBackGateRequest.ProtoReflect.Descriptor instead.
 func (*SendBackGateRequest) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{64}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *SendBackGateRequest) GetJobId() string {
@@ -6251,7 +6423,7 @@ type SendBackGateResponse struct {
 
 func (x *SendBackGateResponse) Reset() {
 	*x = SendBackGateResponse{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[65]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6263,7 +6435,7 @@ func (x *SendBackGateResponse) String() string {
 func (*SendBackGateResponse) ProtoMessage() {}
 
 func (x *SendBackGateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[65]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6276,7 +6448,7 @@ func (x *SendBackGateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendBackGateResponse.ProtoReflect.Descriptor instead.
 func (*SendBackGateResponse) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{65}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *SendBackGateResponse) GetJob() *Job {
@@ -6296,7 +6468,7 @@ type MergePullRequestRequest struct {
 
 func (x *MergePullRequestRequest) Reset() {
 	*x = MergePullRequestRequest{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[66]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6308,7 +6480,7 @@ func (x *MergePullRequestRequest) String() string {
 func (*MergePullRequestRequest) ProtoMessage() {}
 
 func (x *MergePullRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[66]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6321,7 +6493,7 @@ func (x *MergePullRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergePullRequestRequest.ProtoReflect.Descriptor instead.
 func (*MergePullRequestRequest) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{66}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *MergePullRequestRequest) GetJobId() string {
@@ -6342,7 +6514,7 @@ type MergePullRequestResponse struct {
 
 func (x *MergePullRequestResponse) Reset() {
 	*x = MergePullRequestResponse{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[67]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6354,7 +6526,7 @@ func (x *MergePullRequestResponse) String() string {
 func (*MergePullRequestResponse) ProtoMessage() {}
 
 func (x *MergePullRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[67]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6367,7 +6539,7 @@ func (x *MergePullRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergePullRequestResponse.ProtoReflect.Descriptor instead.
 func (*MergePullRequestResponse) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{67}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *MergePullRequestResponse) GetJob() *Job {
@@ -6387,7 +6559,7 @@ type DeleteJobRequest struct {
 
 func (x *DeleteJobRequest) Reset() {
 	*x = DeleteJobRequest{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[68]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6399,7 +6571,7 @@ func (x *DeleteJobRequest) String() string {
 func (*DeleteJobRequest) ProtoMessage() {}
 
 func (x *DeleteJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[68]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6412,7 +6584,7 @@ func (x *DeleteJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteJobRequest.ProtoReflect.Descriptor instead.
 func (*DeleteJobRequest) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{68}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *DeleteJobRequest) GetJobId() string {
@@ -6430,7 +6602,7 @@ type DeleteJobResponse struct {
 
 func (x *DeleteJobResponse) Reset() {
 	*x = DeleteJobResponse{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[69]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6442,7 +6614,7 @@ func (x *DeleteJobResponse) String() string {
 func (*DeleteJobResponse) ProtoMessage() {}
 
 func (x *DeleteJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[69]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6455,7 +6627,7 @@ func (x *DeleteJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteJobResponse.ProtoReflect.Descriptor instead.
 func (*DeleteJobResponse) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{69}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{71}
 }
 
 // WatchJobsRequest asks for every change to any job.
@@ -6467,7 +6639,7 @@ type WatchJobsRequest struct {
 
 func (x *WatchJobsRequest) Reset() {
 	*x = WatchJobsRequest{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[70]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6479,7 +6651,7 @@ func (x *WatchJobsRequest) String() string {
 func (*WatchJobsRequest) ProtoMessage() {}
 
 func (x *WatchJobsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[70]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6492,7 +6664,7 @@ func (x *WatchJobsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchJobsRequest.ProtoReflect.Descriptor instead.
 func (*WatchJobsRequest) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{70}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{72}
 }
 
 // WatchJobsResponse is one change, the first message, which has no job_id, or a
@@ -6511,7 +6683,7 @@ type WatchJobsResponse struct {
 
 func (x *WatchJobsResponse) Reset() {
 	*x = WatchJobsResponse{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[71]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6523,7 +6695,7 @@ func (x *WatchJobsResponse) String() string {
 func (*WatchJobsResponse) ProtoMessage() {}
 
 func (x *WatchJobsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[71]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6536,7 +6708,7 @@ func (x *WatchJobsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchJobsResponse.ProtoReflect.Descriptor instead.
 func (*WatchJobsResponse) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{71}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *WatchJobsResponse) GetJobId() string {
@@ -6567,7 +6739,7 @@ type WatchJobRequest struct {
 
 func (x *WatchJobRequest) Reset() {
 	*x = WatchJobRequest{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[72]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6579,7 +6751,7 @@ func (x *WatchJobRequest) String() string {
 func (*WatchJobRequest) ProtoMessage() {}
 
 func (x *WatchJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[72]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6592,7 +6764,7 @@ func (x *WatchJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchJobRequest.ProtoReflect.Descriptor instead.
 func (*WatchJobRequest) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{72}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *WatchJobRequest) GetJobId() string {
@@ -6630,7 +6802,7 @@ type WatchJobResponse struct {
 
 func (x *WatchJobResponse) Reset() {
 	*x = WatchJobResponse{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[73]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6642,7 +6814,7 @@ func (x *WatchJobResponse) String() string {
 func (*WatchJobResponse) ProtoMessage() {}
 
 func (x *WatchJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[73]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6655,7 +6827,7 @@ func (x *WatchJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchJobResponse.ProtoReflect.Descriptor instead.
 func (*WatchJobResponse) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{73}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *WatchJobResponse) GetSeq() int64 {
@@ -6709,7 +6881,7 @@ type JobEvent struct {
 
 func (x *JobEvent) Reset() {
 	*x = JobEvent{}
-	mi := &file_tsune_v1_jobs_proto_msgTypes[74]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6721,7 +6893,7 @@ func (x *JobEvent) String() string {
 func (*JobEvent) ProtoMessage() {}
 
 func (x *JobEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_tsune_v1_jobs_proto_msgTypes[74]
+	mi := &file_tsune_v1_jobs_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6734,7 +6906,7 @@ func (x *JobEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JobEvent.ProtoReflect.Descriptor instead.
 func (*JobEvent) Descriptor() ([]byte, []int) {
-	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{74}
+	return file_tsune_v1_jobs_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *JobEvent) GetSeq() int64 {
@@ -7192,15 +7364,28 @@ const file_tsune_v1_jobs_proto_rawDesc = "" +
 	"\x10DenyGateResponse\x12\x1f\n" +
 	"\x03job\x18\x01 \x01(\v2\r.tsune.v1.JobR\x03job\"-\n" +
 	"\x14GetGateChangeRequest\x12\x15\n" +
-	"\x06job_id\x18\x01 \x01(\tR\x05jobId\"\x98\x01\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\"\xe8\x01\n" +
 	"\x15GetGateChangeResponse\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x120\n" +
 	"\acommits\x18\x02 \x03(\v2\x16.tsune.v1.CommitChangeR\acommits\x126\n" +
-	"\vuncommitted\x18\x03 \x03(\v2\x14.tsune.v1.FileChangeR\vuncommitted\"f\n" +
+	"\vuncommitted\x18\x03 \x03(\v2\x14.tsune.v1.FileChangeR\vuncommitted\x12)\n" +
+	"\x05start\x18\x04 \x01(\v2\x13.tsune.v1.WorkStartR\x05start\x12#\n" +
+	"\rno_repository\x18\x05 \x01(\bR\fnoRepository\"V\n" +
+	"\tWorkStart\x12\x1f\n" +
+	"\vbase_branch\x18\x01 \x01(\tR\n" +
+	"baseBranch\x12\x10\n" +
+	"\x03sha\x18\x02 \x01(\tR\x03sha\x12\x16\n" +
+	"\x06behind\x18\x03 \x01(\x05R\x06behind\"\x98\x01\n" +
 	"\fCommitChange\x12\x10\n" +
 	"\x03sha\x18\x01 \x01(\tR\x03sha\x12\x18\n" +
 	"\asubject\x18\x02 \x01(\tR\asubject\x12*\n" +
-	"\x05files\x18\x03 \x03(\v2\x14.tsune.v1.FileChangeR\x05files\"\xab\x01\n" +
+	"\x05files\x18\x03 \x03(\v2\x14.tsune.v1.FileChangeR\x05files\x120\n" +
+	"\aparents\x18\x04 \x03(\v2\x16.tsune.v1.ParentChangeR\aparents\"m\n" +
+	"\fParentChange\x12\x10\n" +
+	"\x03sha\x18\x01 \x01(\tR\x03sha\x12*\n" +
+	"\x05files\x18\x02 \x03(\v2\x14.tsune.v1.FileChangeR\x05files\x12\x1f\n" +
+	"\vbase_branch\x18\x03 \x01(\tR\n" +
+	"baseBranch\"\xab\x01\n" +
 	"\n" +
 	"FileChange\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x19\n" +
@@ -7211,13 +7396,14 @@ const file_tsune_v1_jobs_proto_rawDesc = "" +
 	"\bDiffHunk\x12\x1b\n" +
 	"\told_start\x18\x01 \x01(\x05R\boldStart\x12\x1b\n" +
 	"\tnew_start\x18\x02 \x01(\x05R\bnewStart\x12\x14\n" +
-	"\x05lines\x18\x03 \x03(\tR\x05lines\"\x89\x01\n" +
+	"\x05lines\x18\x03 \x03(\tR\x05lines\"\xa1\x01\n" +
 	"\vLineComment\x12\x16\n" +
 	"\x06commit\x18\x01 \x01(\tR\x06commit\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
 	"\x04line\x18\x03 \x01(\x05R\x04line\x12&\n" +
 	"\x04side\x18\x04 \x01(\x0e2\x12.tsune.v1.DiffSideR\x04side\x12\x12\n" +
-	"\x04body\x18\x05 \x01(\tR\x04body\"\x90\x01\n" +
+	"\x04body\x18\x05 \x01(\tR\x04body\x12\x16\n" +
+	"\x06parent\x18\x06 \x01(\tR\x06parent\"\x90\x01\n" +
 	"\x13SendBackGateRequest\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x121\n" +
@@ -7378,7 +7564,7 @@ func file_tsune_v1_jobs_proto_rawDescGZIP() []byte {
 }
 
 var file_tsune_v1_jobs_proto_enumTypes = make([]protoimpl.EnumInfo, 14)
-var file_tsune_v1_jobs_proto_msgTypes = make([]protoimpl.MessageInfo, 78)
+var file_tsune_v1_jobs_proto_msgTypes = make([]protoimpl.MessageInfo, 80)
 var file_tsune_v1_jobs_proto_goTypes = []any{
 	(JobState)(0),                    // 0: tsune.v1.JobState
 	(JobGroup)(0),                    // 1: tsune.v1.JobGroup
@@ -7454,35 +7640,37 @@ var file_tsune_v1_jobs_proto_goTypes = []any{
 	(*DenyGateResponse)(nil),         // 71: tsune.v1.DenyGateResponse
 	(*GetGateChangeRequest)(nil),     // 72: tsune.v1.GetGateChangeRequest
 	(*GetGateChangeResponse)(nil),    // 73: tsune.v1.GetGateChangeResponse
-	(*CommitChange)(nil),             // 74: tsune.v1.CommitChange
-	(*FileChange)(nil),               // 75: tsune.v1.FileChange
-	(*DiffHunk)(nil),                 // 76: tsune.v1.DiffHunk
-	(*LineComment)(nil),              // 77: tsune.v1.LineComment
-	(*SendBackGateRequest)(nil),      // 78: tsune.v1.SendBackGateRequest
-	(*SendBackGateResponse)(nil),     // 79: tsune.v1.SendBackGateResponse
-	(*MergePullRequestRequest)(nil),  // 80: tsune.v1.MergePullRequestRequest
-	(*MergePullRequestResponse)(nil), // 81: tsune.v1.MergePullRequestResponse
-	(*DeleteJobRequest)(nil),         // 82: tsune.v1.DeleteJobRequest
-	(*DeleteJobResponse)(nil),        // 83: tsune.v1.DeleteJobResponse
-	(*WatchJobsRequest)(nil),         // 84: tsune.v1.WatchJobsRequest
-	(*WatchJobsResponse)(nil),        // 85: tsune.v1.WatchJobsResponse
-	(*WatchJobRequest)(nil),          // 86: tsune.v1.WatchJobRequest
-	(*WatchJobResponse)(nil),         // 87: tsune.v1.WatchJobResponse
-	(*JobEvent)(nil),                 // 88: tsune.v1.JobEvent
-	nil,                              // 89: tsune.v1.CreateJobRequest.InputsEntry
-	nil,                              // 90: tsune.v1.Job.InputsEntry
-	nil,                              // 91: tsune.v1.PlannedJob.VarsEntry
-	(*AgentOptions)(nil),             // 92: tsune.v1.AgentOptions
-	(*AgentRef)(nil),                 // 93: tsune.v1.AgentRef
-	(*timestamppb.Timestamp)(nil),    // 94: google.protobuf.Timestamp
-	(Isolation)(0),                   // 95: tsune.v1.Isolation
-	(*durationpb.Duration)(nil),      // 96: google.protobuf.Duration
+	(*WorkStart)(nil),                // 74: tsune.v1.WorkStart
+	(*CommitChange)(nil),             // 75: tsune.v1.CommitChange
+	(*ParentChange)(nil),             // 76: tsune.v1.ParentChange
+	(*FileChange)(nil),               // 77: tsune.v1.FileChange
+	(*DiffHunk)(nil),                 // 78: tsune.v1.DiffHunk
+	(*LineComment)(nil),              // 79: tsune.v1.LineComment
+	(*SendBackGateRequest)(nil),      // 80: tsune.v1.SendBackGateRequest
+	(*SendBackGateResponse)(nil),     // 81: tsune.v1.SendBackGateResponse
+	(*MergePullRequestRequest)(nil),  // 82: tsune.v1.MergePullRequestRequest
+	(*MergePullRequestResponse)(nil), // 83: tsune.v1.MergePullRequestResponse
+	(*DeleteJobRequest)(nil),         // 84: tsune.v1.DeleteJobRequest
+	(*DeleteJobResponse)(nil),        // 85: tsune.v1.DeleteJobResponse
+	(*WatchJobsRequest)(nil),         // 86: tsune.v1.WatchJobsRequest
+	(*WatchJobsResponse)(nil),        // 87: tsune.v1.WatchJobsResponse
+	(*WatchJobRequest)(nil),          // 88: tsune.v1.WatchJobRequest
+	(*WatchJobResponse)(nil),         // 89: tsune.v1.WatchJobResponse
+	(*JobEvent)(nil),                 // 90: tsune.v1.JobEvent
+	nil,                              // 91: tsune.v1.CreateJobRequest.InputsEntry
+	nil,                              // 92: tsune.v1.Job.InputsEntry
+	nil,                              // 93: tsune.v1.PlannedJob.VarsEntry
+	(*AgentOptions)(nil),             // 94: tsune.v1.AgentOptions
+	(*AgentRef)(nil),                 // 95: tsune.v1.AgentRef
+	(*timestamppb.Timestamp)(nil),    // 96: google.protobuf.Timestamp
+	(Isolation)(0),                   // 97: tsune.v1.Isolation
+	(*durationpb.Duration)(nil),      // 98: google.protobuf.Duration
 }
 var file_tsune_v1_jobs_proto_depIdxs = []int32{
-	89,  // 0: tsune.v1.CreateJobRequest.inputs:type_name -> tsune.v1.CreateJobRequest.InputsEntry
-	92,  // 1: tsune.v1.CreateJobRequest.options:type_name -> tsune.v1.AgentOptions
+	91,  // 0: tsune.v1.CreateJobRequest.inputs:type_name -> tsune.v1.CreateJobRequest.InputsEntry
+	94,  // 1: tsune.v1.CreateJobRequest.options:type_name -> tsune.v1.AgentOptions
 	40,  // 2: tsune.v1.CreateJobResponse.job:type_name -> tsune.v1.Job
-	92,  // 3: tsune.v1.ForkJobRequest.options:type_name -> tsune.v1.AgentOptions
+	94,  // 3: tsune.v1.ForkJobRequest.options:type_name -> tsune.v1.AgentOptions
 	40,  // 4: tsune.v1.ForkJobResponse.job:type_name -> tsune.v1.Job
 	0,   // 5: tsune.v1.ListJobsRequest.states:type_name -> tsune.v1.JobState
 	12,  // 6: tsune.v1.ListJobsRequest.sort:type_name -> tsune.v1.JobSort
@@ -7506,10 +7694,10 @@ var file_tsune_v1_jobs_proto_depIdxs = []int32{
 	29,  // 24: tsune.v1.FindJobsByCommitResponse.jobs:type_name -> tsune.v1.FoundJob
 	28,  // 25: tsune.v1.CommitJobs.pull_requests:type_name -> tsune.v1.JobPullRequest
 	40,  // 26: tsune.v1.FoundJob.job:type_name -> tsune.v1.Job
-	93,  // 27: tsune.v1.FoundJob.agents:type_name -> tsune.v1.AgentRef
+	95,  // 27: tsune.v1.FoundJob.agents:type_name -> tsune.v1.AgentRef
 	49,  // 28: tsune.v1.FoundJob.route:type_name -> tsune.v1.RunRoute
 	31,  // 29: tsune.v1.QueueWait.reasons:type_name -> tsune.v1.WaitReason
-	94,  // 30: tsune.v1.QueueWait.fails_at:type_name -> google.protobuf.Timestamp
+	96,  // 30: tsune.v1.QueueWait.fails_at:type_name -> google.protobuf.Timestamp
 	32,  // 31: tsune.v1.WaitReason.no_runner_online:type_name -> tsune.v1.NoRunnerOnline
 	33,  // 32: tsune.v1.WaitReason.runner_lacks:type_name -> tsune.v1.RunnerLacks
 	34,  // 33: tsune.v1.WaitReason.project_cap:type_name -> tsune.v1.ProjectCap
@@ -7517,16 +7705,16 @@ var file_tsune_v1_jobs_proto_depIdxs = []int32{
 	36,  // 35: tsune.v1.WaitReason.retry_backoff:type_name -> tsune.v1.RetryBackoff
 	37,  // 36: tsune.v1.WaitReason.candidate_unread:type_name -> tsune.v1.CandidateUnread
 	38,  // 37: tsune.v1.WaitReason.usage_limit:type_name -> tsune.v1.UsageLimit
-	95,  // 38: tsune.v1.RunnerLacks.isolation:type_name -> tsune.v1.Isolation
-	94,  // 39: tsune.v1.RetryBackoff.retry_at:type_name -> google.protobuf.Timestamp
-	94,  // 40: tsune.v1.UsageLimit.retry_at:type_name -> google.protobuf.Timestamp
-	94,  // 41: tsune.v1.Delivery.next_attempt_at:type_name -> google.protobuf.Timestamp
-	94,  // 42: tsune.v1.Delivery.created_at:type_name -> google.protobuf.Timestamp
+	97,  // 38: tsune.v1.RunnerLacks.isolation:type_name -> tsune.v1.Isolation
+	96,  // 39: tsune.v1.RetryBackoff.retry_at:type_name -> google.protobuf.Timestamp
+	96,  // 40: tsune.v1.UsageLimit.retry_at:type_name -> google.protobuf.Timestamp
+	96,  // 41: tsune.v1.Delivery.next_attempt_at:type_name -> google.protobuf.Timestamp
+	96,  // 42: tsune.v1.Delivery.created_at:type_name -> google.protobuf.Timestamp
 	0,   // 43: tsune.v1.Job.state:type_name -> tsune.v1.JobState
-	92,  // 44: tsune.v1.Job.options:type_name -> tsune.v1.AgentOptions
-	90,  // 45: tsune.v1.Job.inputs:type_name -> tsune.v1.Job.InputsEntry
-	94,  // 46: tsune.v1.Job.created_at:type_name -> google.protobuf.Timestamp
-	94,  // 47: tsune.v1.Job.updated_at:type_name -> google.protobuf.Timestamp
+	94,  // 44: tsune.v1.Job.options:type_name -> tsune.v1.AgentOptions
+	92,  // 45: tsune.v1.Job.inputs:type_name -> tsune.v1.Job.InputsEntry
+	96,  // 46: tsune.v1.Job.created_at:type_name -> google.protobuf.Timestamp
+	96,  // 47: tsune.v1.Job.updated_at:type_name -> google.protobuf.Timestamp
 	44,  // 48: tsune.v1.Job.gate:type_name -> tsune.v1.Gate
 	45,  // 49: tsune.v1.Job.pull_request:type_name -> tsune.v1.PullRequest
 	46,  // 50: tsune.v1.Job.merge_gate:type_name -> tsune.v1.MergeGate
@@ -7534,96 +7722,99 @@ var file_tsune_v1_jobs_proto_depIdxs = []int32{
 	42,  // 52: tsune.v1.Job.over_budget:type_name -> tsune.v1.OverBudget
 	41,  // 53: tsune.v1.Job.budget:type_name -> tsune.v1.Budget
 	1,   // 54: tsune.v1.Job.group:type_name -> tsune.v1.JobGroup
-	94,  // 55: tsune.v1.Gate.waiting_since:type_name -> google.protobuf.Timestamp
-	94,  // 56: tsune.v1.Gate.timeout_at:type_name -> google.protobuf.Timestamp
-	94,  // 57: tsune.v1.Gate.decided_at:type_name -> google.protobuf.Timestamp
+	96,  // 55: tsune.v1.Gate.waiting_since:type_name -> google.protobuf.Timestamp
+	96,  // 56: tsune.v1.Gate.timeout_at:type_name -> google.protobuf.Timestamp
+	96,  // 57: tsune.v1.Gate.decided_at:type_name -> google.protobuf.Timestamp
 	5,   // 58: tsune.v1.Gate.decision:type_name -> tsune.v1.GateDecision
 	59,  // 59: tsune.v1.Gate.triggers:type_name -> tsune.v1.GateTrigger
 	8,   // 60: tsune.v1.PullRequest.state:type_name -> tsune.v1.PullRequestState
-	94,  // 61: tsune.v1.PullRequest.state_changed_at:type_name -> google.protobuf.Timestamp
+	96,  // 61: tsune.v1.PullRequest.state_changed_at:type_name -> google.protobuf.Timestamp
 	9,   // 62: tsune.v1.MergeGate.decision:type_name -> tsune.v1.MergeDecision
 	10,  // 63: tsune.v1.MergeGate.risk:type_name -> tsune.v1.MergeRisk
 	11,  // 64: tsune.v1.HistoryEntry.kind:type_name -> tsune.v1.HistoryKind
-	94,  // 65: tsune.v1.HistoryEntry.created_at:type_name -> google.protobuf.Timestamp
+	96,  // 65: tsune.v1.HistoryEntry.created_at:type_name -> google.protobuf.Timestamp
 	2,   // 66: tsune.v1.Run.state:type_name -> tsune.v1.RunState
 	51,  // 67: tsune.v1.Run.report:type_name -> tsune.v1.RunReport
 	52,  // 68: tsune.v1.Run.steps:type_name -> tsune.v1.StepResult
-	94,  // 69: tsune.v1.Run.started_at:type_name -> google.protobuf.Timestamp
-	94,  // 70: tsune.v1.Run.ended_at:type_name -> google.protobuf.Timestamp
+	96,  // 69: tsune.v1.Run.started_at:type_name -> google.protobuf.Timestamp
+	96,  // 70: tsune.v1.Run.ended_at:type_name -> google.protobuf.Timestamp
 	49,  // 71: tsune.v1.Run.route:type_name -> tsune.v1.RunRoute
 	50,  // 72: tsune.v1.RunRoute.principles:type_name -> tsune.v1.RoutePrinciple
 	4,   // 73: tsune.v1.StepResult.kind:type_name -> tsune.v1.StepKind
 	3,   // 74: tsune.v1.StepResult.state:type_name -> tsune.v1.StepState
-	96,  // 75: tsune.v1.StepResult.duration:type_name -> google.protobuf.Duration
-	93,  // 76: tsune.v1.StepResult.agents:type_name -> tsune.v1.AgentRef
+	98,  // 75: tsune.v1.StepResult.duration:type_name -> google.protobuf.Duration
+	95,  // 76: tsune.v1.StepResult.agents:type_name -> tsune.v1.AgentRef
 	53,  // 77: tsune.v1.StepResult.repeats:type_name -> tsune.v1.ToolRepeat
-	93,  // 78: tsune.v1.PipelineStep.agents:type_name -> tsune.v1.AgentRef
-	96,  // 79: tsune.v1.JobFigures.elapsed:type_name -> google.protobuf.Duration
+	95,  // 78: tsune.v1.PipelineStep.agents:type_name -> tsune.v1.AgentRef
+	98,  // 79: tsune.v1.JobFigures.elapsed:type_name -> google.protobuf.Duration
 	0,   // 80: tsune.v1.ChildJob.state:type_name -> tsune.v1.JobState
 	61,  // 81: tsune.v1.ChildJob.steps:type_name -> tsune.v1.ChildStep
 	45,  // 82: tsune.v1.ChildJob.pull_request:type_name -> tsune.v1.PullRequest
 	57,  // 83: tsune.v1.ChildJob.checks:type_name -> tsune.v1.ChecksSummary
 	58,  // 84: tsune.v1.ChildJob.later:type_name -> tsune.v1.LaterJob
 	60,  // 85: tsune.v1.GateTrigger.jobs:type_name -> tsune.v1.PlannedJob
-	91,  // 86: tsune.v1.PlannedJob.vars:type_name -> tsune.v1.PlannedJob.VarsEntry
+	93,  // 86: tsune.v1.PlannedJob.vars:type_name -> tsune.v1.PlannedJob.VarsEntry
 	60,  // 87: tsune.v1.PlannedJob.on_pr:type_name -> tsune.v1.PlannedJob
 	60,  // 88: tsune.v1.PlannedJob.on_merge:type_name -> tsune.v1.PlannedJob
 	3,   // 89: tsune.v1.ChildStep.state:type_name -> tsune.v1.StepState
-	96,  // 90: tsune.v1.ChildStep.duration:type_name -> google.protobuf.Duration
+	98,  // 90: tsune.v1.ChildStep.duration:type_name -> google.protobuf.Duration
 	40,  // 91: tsune.v1.CancelJobResponse.job:type_name -> tsune.v1.Job
 	41,  // 92: tsune.v1.RerunJobRequest.budget:type_name -> tsune.v1.Budget
 	40,  // 93: tsune.v1.RerunJobResponse.job:type_name -> tsune.v1.Job
 	40,  // 94: tsune.v1.ReplyJobResponse.job:type_name -> tsune.v1.Job
 	40,  // 95: tsune.v1.ApproveGateResponse.job:type_name -> tsune.v1.Job
 	40,  // 96: tsune.v1.DenyGateResponse.job:type_name -> tsune.v1.Job
-	74,  // 97: tsune.v1.GetGateChangeResponse.commits:type_name -> tsune.v1.CommitChange
-	75,  // 98: tsune.v1.GetGateChangeResponse.uncommitted:type_name -> tsune.v1.FileChange
-	75,  // 99: tsune.v1.CommitChange.files:type_name -> tsune.v1.FileChange
-	6,   // 100: tsune.v1.FileChange.kind:type_name -> tsune.v1.FileChangeKind
-	76,  // 101: tsune.v1.FileChange.hunks:type_name -> tsune.v1.DiffHunk
-	7,   // 102: tsune.v1.LineComment.side:type_name -> tsune.v1.DiffSide
-	77,  // 103: tsune.v1.SendBackGateRequest.comments:type_name -> tsune.v1.LineComment
-	40,  // 104: tsune.v1.SendBackGateResponse.job:type_name -> tsune.v1.Job
-	40,  // 105: tsune.v1.MergePullRequestResponse.job:type_name -> tsune.v1.Job
-	88,  // 106: tsune.v1.WatchJobResponse.event:type_name -> tsune.v1.JobEvent
-	94,  // 107: tsune.v1.JobEvent.at:type_name -> google.protobuf.Timestamp
-	14,  // 108: tsune.v1.JobService.CreateJob:input_type -> tsune.v1.CreateJobRequest
-	18,  // 109: tsune.v1.JobService.ListJobs:input_type -> tsune.v1.ListJobsRequest
-	21,  // 110: tsune.v1.JobService.GetJob:input_type -> tsune.v1.GetJobRequest
-	25,  // 111: tsune.v1.JobService.FindJobsByCommit:input_type -> tsune.v1.FindJobsByCommitRequest
-	62,  // 112: tsune.v1.JobService.CancelJob:input_type -> tsune.v1.CancelJobRequest
-	64,  // 113: tsune.v1.JobService.RerunJob:input_type -> tsune.v1.RerunJobRequest
-	16,  // 114: tsune.v1.JobService.ForkJob:input_type -> tsune.v1.ForkJobRequest
-	66,  // 115: tsune.v1.JobService.ReplyJob:input_type -> tsune.v1.ReplyJobRequest
-	68,  // 116: tsune.v1.JobService.ApproveGate:input_type -> tsune.v1.ApproveGateRequest
-	70,  // 117: tsune.v1.JobService.DenyGate:input_type -> tsune.v1.DenyGateRequest
-	72,  // 118: tsune.v1.JobService.GetGateChange:input_type -> tsune.v1.GetGateChangeRequest
-	78,  // 119: tsune.v1.JobService.SendBackGate:input_type -> tsune.v1.SendBackGateRequest
-	80,  // 120: tsune.v1.JobService.MergePullRequest:input_type -> tsune.v1.MergePullRequestRequest
-	82,  // 121: tsune.v1.JobService.DeleteJob:input_type -> tsune.v1.DeleteJobRequest
-	84,  // 122: tsune.v1.JobService.WatchJobs:input_type -> tsune.v1.WatchJobsRequest
-	86,  // 123: tsune.v1.JobService.WatchJob:input_type -> tsune.v1.WatchJobRequest
-	15,  // 124: tsune.v1.JobService.CreateJob:output_type -> tsune.v1.CreateJobResponse
-	19,  // 125: tsune.v1.JobService.ListJobs:output_type -> tsune.v1.ListJobsResponse
-	22,  // 126: tsune.v1.JobService.GetJob:output_type -> tsune.v1.GetJobResponse
-	26,  // 127: tsune.v1.JobService.FindJobsByCommit:output_type -> tsune.v1.FindJobsByCommitResponse
-	63,  // 128: tsune.v1.JobService.CancelJob:output_type -> tsune.v1.CancelJobResponse
-	65,  // 129: tsune.v1.JobService.RerunJob:output_type -> tsune.v1.RerunJobResponse
-	17,  // 130: tsune.v1.JobService.ForkJob:output_type -> tsune.v1.ForkJobResponse
-	67,  // 131: tsune.v1.JobService.ReplyJob:output_type -> tsune.v1.ReplyJobResponse
-	69,  // 132: tsune.v1.JobService.ApproveGate:output_type -> tsune.v1.ApproveGateResponse
-	71,  // 133: tsune.v1.JobService.DenyGate:output_type -> tsune.v1.DenyGateResponse
-	73,  // 134: tsune.v1.JobService.GetGateChange:output_type -> tsune.v1.GetGateChangeResponse
-	79,  // 135: tsune.v1.JobService.SendBackGate:output_type -> tsune.v1.SendBackGateResponse
-	81,  // 136: tsune.v1.JobService.MergePullRequest:output_type -> tsune.v1.MergePullRequestResponse
-	83,  // 137: tsune.v1.JobService.DeleteJob:output_type -> tsune.v1.DeleteJobResponse
-	85,  // 138: tsune.v1.JobService.WatchJobs:output_type -> tsune.v1.WatchJobsResponse
-	87,  // 139: tsune.v1.JobService.WatchJob:output_type -> tsune.v1.WatchJobResponse
-	124, // [124:140] is the sub-list for method output_type
-	108, // [108:124] is the sub-list for method input_type
-	108, // [108:108] is the sub-list for extension type_name
-	108, // [108:108] is the sub-list for extension extendee
-	0,   // [0:108] is the sub-list for field type_name
+	75,  // 97: tsune.v1.GetGateChangeResponse.commits:type_name -> tsune.v1.CommitChange
+	77,  // 98: tsune.v1.GetGateChangeResponse.uncommitted:type_name -> tsune.v1.FileChange
+	74,  // 99: tsune.v1.GetGateChangeResponse.start:type_name -> tsune.v1.WorkStart
+	77,  // 100: tsune.v1.CommitChange.files:type_name -> tsune.v1.FileChange
+	76,  // 101: tsune.v1.CommitChange.parents:type_name -> tsune.v1.ParentChange
+	77,  // 102: tsune.v1.ParentChange.files:type_name -> tsune.v1.FileChange
+	6,   // 103: tsune.v1.FileChange.kind:type_name -> tsune.v1.FileChangeKind
+	78,  // 104: tsune.v1.FileChange.hunks:type_name -> tsune.v1.DiffHunk
+	7,   // 105: tsune.v1.LineComment.side:type_name -> tsune.v1.DiffSide
+	79,  // 106: tsune.v1.SendBackGateRequest.comments:type_name -> tsune.v1.LineComment
+	40,  // 107: tsune.v1.SendBackGateResponse.job:type_name -> tsune.v1.Job
+	40,  // 108: tsune.v1.MergePullRequestResponse.job:type_name -> tsune.v1.Job
+	90,  // 109: tsune.v1.WatchJobResponse.event:type_name -> tsune.v1.JobEvent
+	96,  // 110: tsune.v1.JobEvent.at:type_name -> google.protobuf.Timestamp
+	14,  // 111: tsune.v1.JobService.CreateJob:input_type -> tsune.v1.CreateJobRequest
+	18,  // 112: tsune.v1.JobService.ListJobs:input_type -> tsune.v1.ListJobsRequest
+	21,  // 113: tsune.v1.JobService.GetJob:input_type -> tsune.v1.GetJobRequest
+	25,  // 114: tsune.v1.JobService.FindJobsByCommit:input_type -> tsune.v1.FindJobsByCommitRequest
+	62,  // 115: tsune.v1.JobService.CancelJob:input_type -> tsune.v1.CancelJobRequest
+	64,  // 116: tsune.v1.JobService.RerunJob:input_type -> tsune.v1.RerunJobRequest
+	16,  // 117: tsune.v1.JobService.ForkJob:input_type -> tsune.v1.ForkJobRequest
+	66,  // 118: tsune.v1.JobService.ReplyJob:input_type -> tsune.v1.ReplyJobRequest
+	68,  // 119: tsune.v1.JobService.ApproveGate:input_type -> tsune.v1.ApproveGateRequest
+	70,  // 120: tsune.v1.JobService.DenyGate:input_type -> tsune.v1.DenyGateRequest
+	72,  // 121: tsune.v1.JobService.GetGateChange:input_type -> tsune.v1.GetGateChangeRequest
+	80,  // 122: tsune.v1.JobService.SendBackGate:input_type -> tsune.v1.SendBackGateRequest
+	82,  // 123: tsune.v1.JobService.MergePullRequest:input_type -> tsune.v1.MergePullRequestRequest
+	84,  // 124: tsune.v1.JobService.DeleteJob:input_type -> tsune.v1.DeleteJobRequest
+	86,  // 125: tsune.v1.JobService.WatchJobs:input_type -> tsune.v1.WatchJobsRequest
+	88,  // 126: tsune.v1.JobService.WatchJob:input_type -> tsune.v1.WatchJobRequest
+	15,  // 127: tsune.v1.JobService.CreateJob:output_type -> tsune.v1.CreateJobResponse
+	19,  // 128: tsune.v1.JobService.ListJobs:output_type -> tsune.v1.ListJobsResponse
+	22,  // 129: tsune.v1.JobService.GetJob:output_type -> tsune.v1.GetJobResponse
+	26,  // 130: tsune.v1.JobService.FindJobsByCommit:output_type -> tsune.v1.FindJobsByCommitResponse
+	63,  // 131: tsune.v1.JobService.CancelJob:output_type -> tsune.v1.CancelJobResponse
+	65,  // 132: tsune.v1.JobService.RerunJob:output_type -> tsune.v1.RerunJobResponse
+	17,  // 133: tsune.v1.JobService.ForkJob:output_type -> tsune.v1.ForkJobResponse
+	67,  // 134: tsune.v1.JobService.ReplyJob:output_type -> tsune.v1.ReplyJobResponse
+	69,  // 135: tsune.v1.JobService.ApproveGate:output_type -> tsune.v1.ApproveGateResponse
+	71,  // 136: tsune.v1.JobService.DenyGate:output_type -> tsune.v1.DenyGateResponse
+	73,  // 137: tsune.v1.JobService.GetGateChange:output_type -> tsune.v1.GetGateChangeResponse
+	81,  // 138: tsune.v1.JobService.SendBackGate:output_type -> tsune.v1.SendBackGateResponse
+	83,  // 139: tsune.v1.JobService.MergePullRequest:output_type -> tsune.v1.MergePullRequestResponse
+	85,  // 140: tsune.v1.JobService.DeleteJob:output_type -> tsune.v1.DeleteJobResponse
+	87,  // 141: tsune.v1.JobService.WatchJobs:output_type -> tsune.v1.WatchJobsResponse
+	89,  // 142: tsune.v1.JobService.WatchJob:output_type -> tsune.v1.WatchJobResponse
+	127, // [127:143] is the sub-list for method output_type
+	111, // [111:127] is the sub-list for method input_type
+	111, // [111:111] is the sub-list for extension type_name
+	111, // [111:111] is the sub-list for extension extendee
+	0,   // [0:111] is the sub-list for field type_name
 }
 
 func init() { file_tsune_v1_jobs_proto_init() }
@@ -7653,14 +7844,14 @@ func file_tsune_v1_jobs_proto_init() {
 	file_tsune_v1_jobs_proto_msgTypes[34].OneofWrappers = []any{}
 	file_tsune_v1_jobs_proto_msgTypes[38].OneofWrappers = []any{}
 	file_tsune_v1_jobs_proto_msgTypes[41].OneofWrappers = []any{}
-	file_tsune_v1_jobs_proto_msgTypes[72].OneofWrappers = []any{}
+	file_tsune_v1_jobs_proto_msgTypes[74].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_tsune_v1_jobs_proto_rawDesc), len(file_tsune_v1_jobs_proto_rawDesc)),
 			NumEnums:      14,
-			NumMessages:   78,
+			NumMessages:   80,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

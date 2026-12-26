@@ -89,6 +89,7 @@ type Job struct {
 	ForkOf              string
 	AgentOptions        string
 	GateRun             string
+	PushAllowed         string
 }
 
 type JobEntry struct {

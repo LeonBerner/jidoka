@@ -36,6 +36,7 @@ func TestAJobSentBackWorksOnItsOwnChangeWithAFreshTurn(t *testing.T) {
 func TestTheLogEntryOfAJobSentBackNamesEachLine(t *testing.T) {
 	event := GateSentBack{Message: "Two things.", ToStep: "implement", Comments: []LineComment{
 		{Commit: "1a2b3c4d5e6f7a8b9c0d", Path: "main.go", Line: 12, Code: "\treturn err", Body: "Wrap the error."},
+		{Commit: "1a2b3c4d5e6f7a8b9c0d", Parent: "9f8e7d6c5b4a39281706", Path: "auth.go", Line: 7, Code: "allow(user)", Body: "Keep the check."},
 		{Path: "util.go", Line: 3, Old: true, Code: "func old() {}", Body: "Keep this."},
 	}}
 	want := `Sent back gate "approve" to step "implement": Two things.
@@ -43,6 +44,10 @@ func TestTheLogEntryOfAJobSentBackNamesEachLine(t *testing.T) {
 main.go, line 12, in commit 1a2b3c4d5e6f:
 > 	return err
 Wrap the error.
+
+auth.go, line 7, in commit 1a2b3c4d5e6f against its parent 9f8e7d6c5b4a:
+> allow(user)
+Keep the check.
 
 util.go, line 3 before the change, not committed:
 > func old() {}

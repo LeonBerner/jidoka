@@ -129,11 +129,13 @@ type RunRequest struct {
 	// Files are the factory's agents, prompts, scripts and skills, by a path
 	// FilePath matches, such as prompts/plan.md or skills/core/SKILL.md. They
 	// are written to the control directory.
-	Files         map[string]string `json:"files,omitempty"`
-	Steps         []Step            `json:"steps"`
-	TimeoutMillis int64             `json:"timeout_millis"`
-	GitName       string            `json:"git_name"`
-	GitEmail      string            `json:"git_email"`
+	Files map[string]string `json:"files,omitempty"`
+	// Steps had the key "steps" before Checkpoint.Tree, so an older Tsune in a
+	// runner image finds no step to run.
+	Steps         []Step `json:"pipeline_steps"`
+	TimeoutMillis int64  `json:"timeout_millis"`
+	GitName       string `json:"git_name"`
+	GitEmail      string `json:"git_email"`
 	// ForgeKind is the kind of forge Repository is on, and ForgeAPIURL its
 	// API root when the kind has no fixed one. An empty ForgeKind means the
 	// kind follows from Repository's host.
@@ -176,6 +178,9 @@ type RunRequest struct {
 	// this one resumes. Only the step ResumeFromStep gets it, as
 	// TSUNE_PUSH_ALLOWED_BY, so a later step's push is checked again.
 	PushAllowedBy string `json:"push_allowed_by,omitempty"`
+	// PushAllowed is what that person saw and allowed: the findings of the push
+	// that was held.
+	PushAllowed []string `json:"push_allowed,omitempty"`
 	// Warm, when set, starts the run from a copy of its project's warm
 	// workspace. See Warm.
 	Warm *Warm `json:"warm,omitempty"`

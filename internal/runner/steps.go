@@ -14,12 +14,14 @@ import (
 	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
+const noSteps = "the pipeline has no steps"
+
 func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Workspace, dataDirectory string) runnerv1.Completion {
 	if !runnerv1.ValidRunID(request.RunID) {
 		return runnerv1.Completion{State: StateFailed, Error: fmt.Sprintf("invalid run ID %q", request.RunID)}
 	}
 	if len(request.Steps) == 0 {
-		return runnerv1.Completion{State: StateFailed, Error: "the pipeline has no steps"}
+		return runnerv1.Completion{State: StateFailed, Error: noSteps}
 	}
 	if err := createDurableDirectory(filepath.Join(dataDirectory, "runs", request.RunID)); err != nil {
 		return runnerv1.Completion{State: StateFailed, Error: fmt.Sprintf("create run directory: %v", err)}
@@ -51,6 +53,10 @@ func RunSteps(ctx context.Context, request runnerv1.RunRequest, workspace Worksp
 			return runnerv1.Completion{State: StateFailed, Error: fmt.Sprintf("resume step %q is not in the pipeline", request.ResumeFromStep), Stages: run.output.Stages}
 		}
 		run.checkoutIndex = stepIndex(request.Steps, "checkout")
+	}
+	// With no checkout step, the repository can only be a warm workspace.
+	if stepIndex(request.Steps, "checkout") < 0 {
+		run.noteBase()
 	}
 	run.deadline = time.Now().Add(time.Duration(request.TimeoutMillis) * time.Millisecond)
 	for index := range request.Steps {
@@ -91,6 +97,10 @@ type stepsRun struct {
 	// Each index is -1 in a run that does not resume.
 	resumeIndex, checkoutIndex int
 	restored                   bool
+	base                       *gateBase
+	baseErr                    error
+	// allowed has the hash of each secret that a person allowed.
+	allowed []string
 
 	spend      runSpend
 	causes     causeReader
@@ -118,6 +128,10 @@ func (r *stepsRun) step(ctx context.Context, index int) bool {
 	return r.command(ctx, index, step, entry)
 }
 
+func (r *stepsRun) noteBase() {
+	r.base, r.baseErr = noteBase(r.workspace, r.request.BaseBranch, r.request.Repository)
+}
+
 func (r *stepsRun) restore(ctx context.Context) bool {
 	if r.restored {
 		return true
@@ -129,6 +143,17 @@ func (r *stepsRun) restore(ctx context.Context) bool {
 		return false
 	}
 	r.restored = true
+	// The gate of the earlier run already checked what this change builds on.
+	if checkpoint := r.request.Checkpoint; r.base != nil && checkpoint != nil && checkpoint.HeadSHA != "" {
+		change := contract.ReadCheckpoint(checkpoint)
+		if outside, err := builtOn(change, checkpoint); err == nil {
+			r.base.commits = append(r.base.commits, outside...)
+		}
+		r.allowed = checkpoint.AllowedSecrets
+		if r.request.PushAllowedBy != "" {
+			r.allowed = allowedSecrets(checkpoint, r.workspace.namedSecrets(r.secrets), r.request.PushAllowed)
+		}
+	}
 	r.reviews.restored()
 	return true
 }
@@ -162,10 +187,10 @@ func (r *stepsRun) gate(ctx context.Context, step runnerv1.Step, entry *runnerv1
 		}
 		extraFiles = append(extraFiles, name)
 	}
-	checkpoint, err := r.checkpoint(step, r.request.PushAllowedBy != "", extraFiles...)
+	checkpoint, err := r.checkpoint(step, false, extraFiles...)
 	switch {
 	case errors.Is(err, errCheckpointTooLarge):
-		r.stop(step, entry, StateFailed, fmt.Sprintf("cannot pause at gate %s: workspace checkpoint exceeds the %d MiB limit (%v)", step.Name, runnerv1.MaxPatchBytes>>20, err))
+		r.stop(step, entry, StateFailed, fmt.Sprintf("cannot pause at gate %s: the change is over the %d MiB limit: %v", step.Name, runnerv1.MaxPatchBytes>>20, err))
 	case err != nil:
 		r.stop(step, entry, StateFailed, fmt.Sprintf("cannot pause at gate %s: capture workspace checkpoint: %v", step.Name, err))
 	default:
@@ -177,13 +202,17 @@ func (r *stepsRun) gate(ctx context.Context, step runnerv1.Step, entry *runnerv1
 	}
 }
 
-func (r *stepsRun) checkpoint(step runnerv1.Step, commitsJudged bool, extraFiles ...string) (*runnerv1.Checkpoint, error) {
+func (r *stepsRun) checkpoint(step runnerv1.Step, held bool, extraFiles ...string) (*runnerv1.Checkpoint, error) {
+	if r.baseErr != nil {
+		return nil, fmt.Errorf("note where the job starts: %w", r.baseErr)
+	}
 	extraFiles = append(extraFiles, linkedJobFiles(r.request.Steps)...)
-	checkpoint, err := captureCheckpoint(r.workspace, r.request.Branch, r.request.BaseBranch, step.Name, extraFiles...)
+	checkpoint, err := saveCheckpoint(r.workspace, r.base, step.Name, extraFiles...)
 	if err != nil {
 		return nil, err
 	}
-	return withoutSecrets(checkpoint, slices.Concat(r.secrets, r.workspace.secretValues()), commitsJudged)
+	checkpoint.AllowedSecrets = r.allowed
+	return withoutSecrets(checkpoint, r.workspace.namedSecrets(r.secrets), held)
 }
 
 func (r *stepsRun) trigger(ctx context.Context, step runnerv1.Step, entry *runnerv1.StageResult) bool {
@@ -271,6 +300,9 @@ func (r *stepsRun) command(ctx context.Context, index int, step runnerv1.Step, e
 	if merges {
 		r.handedOver = shipped
 	}
+	if step.Name == "checkout" {
+		r.noteBase()
+	}
 	if index == r.checkoutIndex && index < r.resumeIndex && !r.restore(ctx) {
 		return false
 	}
@@ -304,7 +336,7 @@ func (r *stepsRun) commandFailed(index int, step runnerv1.Step, entry *runnerv1.
 		}
 		// A merge gate run starts over at its head, so it keeps nothing to resume from.
 		if r.request.HeadSHA == "" && canCheckpointStep(r.request.Steps, index) {
-			checkpoint, err := r.checkpoint(step, r.output.PushHeld != nil || r.request.PushAllowedBy != "")
+			checkpoint, err := r.checkpoint(step, r.output.PushHeld != nil)
 			if err != nil {
 				entry.Error = strings.TrimPrefix(entry.Error+"; no checkpoint saved, so this run cannot resume: "+err.Error(), "; ")
 			}

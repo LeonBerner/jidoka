@@ -80,7 +80,7 @@ var jobIn = []struct {
 		UpdatedAt:  t0,
 	}},
 	{"failed (push held)", Job{State: Failed, PushHeld: &PushHeld{Step: "publish", Findings: []string{"changes protected path go.mod"}}, UpdatedAt: t0}},
-	{"working (push allowed)", Job{State: Working, ResumeFromStep: "publish", ResumeCheckpointRun: "run_1", PushAllowedBy: "ana", UpdatedAt: t0}},
+	{"working (push allowed)", Job{State: Working, ResumeFromStep: "publish", ResumeCheckpointRun: "run_1", PushAllowedBy: "ana", PushAllowed: []string{"changes protected path go.mod"}, UpdatedAt: t0}},
 	{"cancelled", Job{State: Cancelled, PRNumber: 7, PRState: PROpen, PRStateAt: at(t0), PROpenedAt: at(t0), UpdatedAt: t0}},
 	// A traced job owes spans (ADR 0011). The rows above, which have no trace ID, owe none.
 	{"working (traced)", Job{State: Working, TraceID: traceID, UpdatedAt: t0}},

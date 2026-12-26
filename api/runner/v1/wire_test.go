@@ -25,7 +25,11 @@ var checkpoint = &Checkpoint{
 	BaseSHA:      "2222222222222222222222222222222222222222",
 	Patch:        []byte("diff --git a/x b/x\n"),
 	Worktree:     []byte("diff --git a/y b/y\n"),
+	Tree:         "9999999999999999999999999999999999999999",
 	ControlFiles: map[string]string{"review.json": `{"verdict":"approve"}`},
+
+	Start:          &WorkStart{BaseBranch: "main", SHA: "8888888888888888888888888888888888888888", Behind: 3},
+	AllowedSecrets: []string{"3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b"},
 }
 
 var event = RunEvent{
@@ -118,6 +122,7 @@ var runRequest = RunRequest{
 		Scanner:  "gitleaks stdin --redact",
 	},
 	PushAllowedBy: "ana",
+	PushAllowed:   []string{"changes protected path package.json"},
 	Warm: &Warm{
 		Key:    "3f2a91c0d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f",
 		Commit: "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d",

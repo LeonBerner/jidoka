@@ -167,6 +167,8 @@ type Job struct {
 	// PushAllowedBy is who let that push through, for the run that resumes from
 	// the step that held it and each retry of that run. Empty otherwise.
 	PushAllowedBy string `json:"-"`
+	// PushAllowed is what that person saw: the findings of the held push.
+	PushAllowed []string `json:"-"`
 	// MergeGateHead, when set, makes the next run the merge gate run, which
 	// starts in a fresh workspace at this head of the job's pull request.
 	// It is never set together with ResumeFromStep or PushAllowedBy.
@@ -199,7 +201,8 @@ func (j Job) mergeGate(gate *MergeGate) Job {
 }
 
 func (j Job) resume(step, checkpointRun string) Job {
-	j.ResumeFromStep, j.ResumeCheckpointRun, j.MergeGateHead, j.PushAllowedBy = step, checkpointRun, "", ""
+	j.ResumeFromStep, j.ResumeCheckpointRun, j.MergeGateHead = step, checkpointRun, ""
+	j.PushAllowedBy, j.PushAllowed = "", nil
 	return j
 }
 
@@ -269,6 +272,8 @@ var (
 	// ErrIssueTaken comes as an *IssueTakenError that names the other job.
 	ErrIssueTaken   = errors.New("another job is working on the issue")
 	ErrNoCheckpoint = errors.New("no saved checkpoint is available to resume from")
+	//lint:ignore ST1005 A person reads the second sentence, so it ends with a full stop.
+	ErrNoGateChange = fmt.Errorf("%w. Cancel the job and run it again.", ErrNoCheckpoint)
 	ErrNoHeldPush   = errors.New("no push was held at that step, so there is none to allow")
 	ErrStale        = errors.New("the job changed since it was listed")
 	ErrNoChange     = errors.New("nothing changes")

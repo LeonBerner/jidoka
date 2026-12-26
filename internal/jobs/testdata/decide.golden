@@ -1320,7 +1320,7 @@ waiting | gate approved | -> working
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append gate.approved by ana {"from":"waiting","to":"working","step":"approve","reason":"looks right","next_step":"implement"}
     do  note from ana "Approved gate \"approve\": looks right"
-waiting | gate approved, no checkpoint | illegal: no saved checkpoint is available to resume from
+waiting | gate approved, no checkpoint | illegal: no saved checkpoint is available to resume from. Cancel the job and run it again.
 waiting | gate approved, by someone who read it | -> working
     set Gate = {DecidedBy:"ana" DecidedAt:2026-01-02T12:00:00Z Decision:"approved" Reason:"looks right"}
     set ResumeFromStep = "implement"
@@ -1366,7 +1366,7 @@ waiting | gate sent back, no message | -> working
     do  append gate.sent_back by ana {"from":"waiting","to":"working","step":"approve","to_step":"implement","comments":1}
     do  note from ana "Sent back gate \"approve\" to step \"implement\".\n\nmain.go, line 1, not committed:\n> x\nRename it."
     do  record reply by ana
-waiting | gate sent back, no checkpoint | illegal: no saved checkpoint is available to resume from
+waiting | gate sent back, no checkpoint | illegal: no saved checkpoint is available to resume from. Cancel the job and run it again.
 waiting | gate timed out | -> cancelled
     set Gate = {DecidedAt:2026-01-02T12:00:00Z Decision:"timed_out"}
     set RemainingTimeoutMillis = nil
@@ -3332,6 +3332,7 @@ failed (push held) | run again from a step, allowing the held push | -> working
     set ResumeCheckpointRun = "run_1"
     set PushHeld = nil
     set PushAllowedBy = "ana"
+    set PushAllowed = "[changes protected path go.mod]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append job.run_again by ana {"from":"failed","to":"working","touch":"rerun","from_step":"publish","allowed_push":true}
     do  record rerun by ana
@@ -3454,6 +3455,7 @@ working (push allowed) | run ended: waiting at a gate with a timeout | -> waitin
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve","message":"Check the plan.","timeout_at":"2026-01-02T13:00:00Z"}}
     do  drop checkpoints but this run's
@@ -3464,6 +3466,7 @@ working (push allowed) | run ended: waiting at a gate without a timeout | -> wai
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"waiting","run":"run_2","status":"waiting","gate":{"step":"approve"}}
     do  drop checkpoints but this run's
@@ -3482,6 +3485,7 @@ working (push allowed) | run ended: pull request ready and open | -> pr_ready
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate":{"decision":"approve","risk":"low","reason":"small"}}
     do  report "pr_ready: Opened a fix."
@@ -3494,6 +3498,7 @@ working (push allowed) | run ended: pull request for the merge gate run | -> wor
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set MergeGateHead = "abc123"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"succeeded","outcome":"pr_ready","pr_number":7,"merge_gate_head":"abc123"}
@@ -3505,6 +3510,7 @@ working (push allowed) | run ended: pull request ready but none open | -> failed
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"pr_ready"}
     do  report "pr_ready: Opened a fix."
@@ -3517,6 +3523,7 @@ working (push allowed) | run ended: no change | -> done
     set ResumeCheckpointRun = ""
     set Spent = "{1000 0.25}"
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","spent_tokens":1000,"spent_usd":0.25}
     do  report "no_change: Nothing to do."
@@ -3531,6 +3538,7 @@ working (push allowed) | run ended: no change, pull request left open | -> pr_re
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"pr_ready","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "pr_ready: Left it for review."
@@ -3548,6 +3556,7 @@ working (push allowed) | run ended: no change, pull request merged | -> done
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"done","run":"run_2","status":"succeeded","outcome":"no_change","pr_number":7}
     do  report "merged: Merged it."
@@ -3561,6 +3570,7 @@ working (push allowed) | run ended: reported failed, patch saved | -> failed
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded","outcome":"failed"}
     do  report "failed: Tests fail"
@@ -3572,6 +3582,7 @@ working (push allowed) | run ended: no report | -> failed
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"succeeded"}
     do  post "The run ended without a report: result.json is missing"
@@ -3590,6 +3601,7 @@ working (push allowed) | run ended: push held, patch saved | -> failed
     set ResumeCheckpointRun = ""
     set PushHeld = "{publish [changes protected path go.mod]}"
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","push_held":{"step":"publish","findings":["changes protected path go.mod"]}}
     do  post "Push held: changes protected path go.mod. The change is saved as a patch: download it from the job page and apply it with git am."
@@ -3604,6 +3616,7 @@ working (push allowed) | run ended: usage limit | -> working
     set ResumeFromStep = "review"
     set ResumeCheckpointRun = "run_2"
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"working","run":"run_2","status":"failed","retry":1,"retry_at":"2026-01-02T15:01:00Z","usage_limit":{"harness":"Claude Code","resets_at":"2026-01-02T15:00:00Z"},"resume_from_step":"review"}
     do  post "Claude Code hit its usage limit. Resuming at review at 15:01 UTC (1 of 3)."
@@ -3619,6 +3632,7 @@ working (push allowed) | run ended: over its step's budget | -> failed
     set Spent = "{600000 1.5}"
     set OverBudget = "{step tokens 500000 600000 implement}"
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":600000,"spent_usd":1.5,"over_budget":{"scope":"step","unit":"tokens","limit":500000,"spent":600000,"step":"implement"}}
     do  post "Over budget: implement spent 600k tokens of its own 500k tokens. Run again with a higher budget to carry on."
@@ -3631,6 +3645,7 @@ working (push allowed) | run ended: over the job's budget | -> failed
     set Spent = "{900 2.5}"
     set OverBudget = "{job usd 2 2.5 implement}"
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","spent_tokens":900,"spent_usd":2.5,"over_budget":{"scope":"job","unit":"usd","limit":2,"spent":2.5,"step":"implement"}}
     do  post "Over budget: implement spent $2.50 of the job's $2.00. Run again with a higher budget to carry on."
@@ -3642,6 +3657,7 @@ working (push allowed) | run ended: refused, budget spent | -> failed
     set ResumeCheckpointRun = ""
     set OverBudget = "{job tokens 2e+06 2.1e+06 }"
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Over budget.","over_budget":{"scope":"job","unit":"tokens","limit":2000000,"spent":2100000}}
     do  post "Over budget: the job has spent 2.1M tokens of its 2M tokens, so the run did not start. Run again with a higher budget to carry on."
@@ -3652,6 +3668,7 @@ working (push allowed) | run ended: refused | -> failed
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append run.ended by tsune {"from":"working","to":"failed","run":"run_2","status":"failed","refused":"Tsune could not load the saved checkpoint for this run."}
     do  post "Tsune could not load the saved checkpoint for this run."
@@ -3662,6 +3679,7 @@ working (push allowed) | cannot run | -> failed
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append job.cannot_run by tsune {"from":"working","to":"failed","reason":"Pipeline \"fix\" is not in the factory."}
     do  post "Pipeline \"fix\" is not in the factory."
@@ -3671,6 +3689,7 @@ working (push allowed) | queue timed out | -> failed
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append queue.timed_out by tsune {"from":"working","to":"failed","run":"run_2","reason":"no online runner has label gpu"}
     do  post "No runner took the run within its 30m queue timeout, because no online runner has label gpu."
@@ -3703,6 +3722,7 @@ working (push allowed) | cancel | -> cancelled
     set ResumeFromStep = ""
     set ResumeCheckpointRun = ""
     set PushAllowedBy = ""
+    set PushAllowed = "[]"
     set UpdatedAt = 2026-01-02T12:00:00Z
     do  append job.cancelled by ana {"from":"working","to":"cancelled"}
     do  stop runs

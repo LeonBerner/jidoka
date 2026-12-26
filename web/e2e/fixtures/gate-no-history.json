@@ -1,0 +1,23 @@
+{
+  "description": "factory, with a gate whose work has no history in common with main.",
+  "extends": "factory",
+  "responses": {
+    "GET /api/tsune.v1.JobService/GetGateChange {\"jobId\":\"j_gate\"}": {
+      "body": {
+        "runId": "run_gate_1",
+        "commits": [
+          {
+            "sha": "7c1e0b2f9a4d6385e1c7b0a92d4f6e8135a7c9d0",
+            "subject": "Publish the region table",
+            "files": [
+              {"path": "index.html", "kind": "FILE_CHANGE_KIND_ADDED", "hunks": [{"oldStart": 0, "newStart": 1, "lines": ["+<h1>Customer regions</h1>", "+<p>EU, NA, APAC and other.</p>"]}]}
+            ]
+          }
+        ],
+        "start": {
+          "baseBranch": "main"
+        }
+      }
+    }
+  }
+}

@@ -302,42 +302,46 @@ func TestARunnerThatUsesAnotherNameLogsWhatToFix(t *testing.T) {
 				r.Host = "tsune.alias.example"
 				h.handler.ServeHTTP(w, r)
 			})
-			if log := firstLineOfARunner(t, underAnotherName, h.runner); !strings.Contains(log, "server.public_url") {
-				t.Errorf("log = %q, want it to name server.public_url", log)
+			log := logOfARunner(t, startHTTP2(t, underAnotherName).URL, h.runner)
+			if !log.Scan() || !strings.Contains(log.Text(), "server.public_url") {
+				t.Errorf("log = %q, want it to name server.public_url", log.Text())
 			}
 		})
 	}
 }
 
-func firstLineOfARunner(t *testing.T, handler http.Handler, secret string) string {
+func startHTTP2(t *testing.T, handler http.Handler) *httptest.Server {
 	t.Helper()
 	server := httptest.NewUnstartedServer(handler)
 	server.Config.Protocols = new(http.Protocols)
 	server.Config.Protocols.SetHTTP1(true)
 	server.Config.Protocols.SetUnencryptedHTTP2(true)
 	server.Start()
-	defer server.Close()
-	ctx, stop := context.WithTimeout(t.Context(), 10*time.Second)
-	defer stop()
+	t.Cleanup(server.Close)
+	return server
+}
+
+// logOfARunner ends after 20 seconds, and with the test.
+func logOfARunner(t *testing.T, url, secret string) *bufio.Scanner {
+	t.Helper()
+	ctx, stop := context.WithTimeout(t.Context(), 20*time.Second)
 	read, write := io.Pipe()
 	ended := make(chan error, 1)
 	go func() {
 		ended <- sdk.Run(ctx, sdk.Config{
-			ControlPlane: server.URL, Token: secret, DataDirectory: t.TempDir(), Log: write,
+			ControlPlane: url, Token: secret, DataDirectory: t.TempDir(), Log: write,
 			Hello: runnerv1.Hello{Harnesses: []string{runnerv1.StepsHarness}, Kind: "local", Slots: 1},
 		}, nil)
 		_ = write.Close()
 	}()
-	line, err := bufio.NewReader(read).ReadString('\n')
-	stop()
-	_ = read.Close()
-	if err := <-ended; err != nil {
-		t.Fatal(err)
-	}
-	if err != nil {
-		t.Fatalf("the runner logged nothing: %v", err)
-	}
-	return line
+	t.Cleanup(func() {
+		stop()
+		_ = read.Close()
+		if err := <-ended; err != nil {
+			t.Error(err)
+		}
+	})
+	return bufio.NewScanner(read)
 }
 
 func TestACommandCanAskForTheRevisionWhereverItsTokenWorks(t *testing.T) {
@@ -404,12 +408,14 @@ func TestOnlyThePublicMethodsAnswerWithoutACredential(t *testing.T) {
 func TestOnlyTheOpenRoutesAnswerWithoutACredential(t *testing.T) {
 	const testedByMethod = -1
 	routes := map[string]map[string]int{
-		`"GET /healthz"`:              {"/healthz": http.StatusOK},
-		`"GET /auth/github/start"`:    {"/auth/github/start": http.StatusNotFound},
-		`"GET /auth/github/callback"`: {"/auth/github/callback": http.StatusNotFound},
-		`forgeReadRoute`:              {"/forge/": http.StatusUnauthorized, forgeAPI: http.StatusUnauthorized, forgeClone: http.StatusUnauthorized},
-		`"/api" + path`:               {"": testedByMethod},
-		`"/api" + procedure`:          {"": testedByMethod},
+		`"GET /healthz"`:                             {"/healthz": http.StatusOK},
+		`"GET /auth/github/start"`:                   {"/auth/github/start": http.StatusNotFound},
+		`"GET /auth/github/callback"`:                {"/auth/github/callback": http.StatusNotFound},
+		`forgeReadRoute`:                             {"/forge/": http.StatusUnauthorized, forgeAPI: http.StatusUnauthorized, forgeClone: http.StatusUnauthorized},
+		`"/api" + path`:                              {"": testedByMethod},
+		`"/api" + procedure`:                         {"": testedByMethod},
+		`"/api" + runnerv1.ReplacedServicePath`:      {"/api" + runnerv1.ReplacedServicePath + "Exchange": http.StatusUnauthorized},
+		`"/api" + runnerv1.ReplacedConnectProcedure`: {"/api" + runnerv1.ReplacedConnectProcedure: http.StatusUnauthorized},
 		`"/"`: {
 			"/": http.StatusOK, "/api": http.StatusNotFound, "/api/": http.StatusNotFound, "/auth/": http.StatusNotFound,
 			"/metrics": http.StatusNotFound, "/debug/pprof/": http.StatusNotFound, "/config.yaml": http.StatusNotFound,

@@ -1,0 +1,97 @@
+{
+  "description": "factory, with a gate whose change merges a newer main and has a commit that changes no file.",
+  "extends": "factory",
+  "responses": {
+    "GET /api/tsune.v1.JobService/GetGateChange {\"jobId\":\"j_gate\"}": {
+      "body": {
+        "runId": "run_gate_1",
+        "commits": [
+          {
+            "sha": "7c1e0b2f9a4d6385e1c7b0a92d4f6e8135a7c9d0",
+            "subject": "Backfill customers.region in batches",
+            "files": [
+              {"path": "migrations/0042_customer_region.sql", "kind": "FILE_CHANGE_KIND_ADDED", "hunks": [{"oldStart": 0, "newStart": 1, "lines": ["+ALTER TABLE customers ADD COLUMN region text;", "+CREATE INDEX CONCURRENTLY customers_region_idx ON customers (region);"]}]},
+              {"path": "internal/customers/region.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 18, "newStart": 18, "lines": [" func regionFor(country string) string {", "-\treturn regions[country]", "+\tif region, ok := regions[country]; ok {", "+\t\treturn region", "+\t}", "+\treturn \"other\"", " }"]}]}
+            ]
+          },
+          {
+            "sha": "2f8d5c1a7b3e9046d1f5a8c2e7b04396fd1c8a5e",
+            "subject": "Show 100 rows on each page",
+            "files": [
+              {"path": "internal/account/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/address/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/audit/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/billing/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/cart/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/catalog/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/country/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/coupon/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/currency/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/customer/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/delivery/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/discount/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/invoice/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/login/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/order/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/payment/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/price/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/profile/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/refund/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/report/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/search/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/session/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/tax/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+              {"path": "internal/warehouse/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]}
+            ]
+          },
+          {
+            "sha": "91b7e4d20c6f8a35e2d9b1c7f40a6e8d53c2b7f1",
+            "subject": "Merge branch 'main' into customer-region",
+            "parents": [
+              {
+                "sha": "7c1e0b2f9a4d6385e1c7b0a92d4f6e8135a7c9d0",
+                "files": [
+                  {"path": "internal/account/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/address/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/audit/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/billing/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/cart/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/catalog/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/country/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/coupon/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/currency/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/customer/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/delivery/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/discount/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/invoice/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/login/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/order/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/payment/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/price/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/profile/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/refund/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/report/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/search/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/session/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/tax/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]},
+                  {"path": "internal/warehouse/limits.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 4, "newStart": 4, "lines": ["-const pageSize = 50", "+const pageSize = 100"]}]}
+                ]
+              },
+              {
+                "sha": "2f8d5c1a7b3e9046d1f5a8c2e7b04396fd1c8a5e",
+                "files": [
+                  {"path": "migrations/0042_customer_region.sql", "kind": "FILE_CHANGE_KIND_ADDED", "hunks": [{"oldStart": 0, "newStart": 1, "lines": ["+ALTER TABLE customers ADD COLUMN region text;", "+CREATE INDEX CONCURRENTLY customers_region_idx ON customers (region);"]}]},
+                  {"path": "internal/customers/region.go", "kind": "FILE_CHANGE_KIND_MODIFIED", "hunks": [{"oldStart": 18, "newStart": 18, "lines": [" func regionFor(country string) string {", "-\treturn regions[country]", "+\tif region, ok := regions[country]; ok {", "+\t\treturn region", "+\t}", "+\treturn \"other\"", " }"]}]}
+                ]
+              }
+            ]
+          },
+          {
+            "sha": "c04a9e7f1d3b5826a7e0c9d4f2b86153e8a7d0c4",
+            "subject": "Run the checks again"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -109,8 +109,8 @@ type SecretFinding struct {
 	// empty for one of the values the caller gave, values[Value].
 	Name  string
 	Value int
-	// Offset is the byte of the text the secret starts at.
-	Offset int
+	// The secret is text[Offset:End].
+	Offset, End int
 }
 
 // FindSecrets finds in text what MaskSecrets masks, in order: each of values
@@ -132,18 +132,19 @@ func FindSecrets(text string, values ...string) []SecretFinding {
 			if at < 0 {
 				break
 			}
-			spans = append(spans, span{SecretFinding{Value: index, Offset: from + at}, from + at + len(value)})
-			from += at + len(value)
+			end := from + at + len(value)
+			spans = append(spans, span{SecretFinding{Value: index, Offset: from + at, End: end}, end})
+			from = end
 		}
 	}
 	for _, at := range wholeSecret.FindAllStringIndex(text, -1) {
 		shape := secretShapes[slices.IndexFunc(secretShapes, func(shape secretShape) bool {
 			return strings.HasPrefix(text[at[0]:], shape.start)
 		})]
-		spans = append(spans, span{SecretFinding{Name: shape.name, Offset: at[0]}, at[1]})
+		spans = append(spans, span{SecretFinding{Name: shape.name, Offset: at[0], End: at[1]}, at[1]})
 	}
 	for _, at := range privateKeyBegin.FindAllStringIndex(text, -1) {
-		spans = append(spans, span{SecretFinding{Name: "a private key", Offset: at[0]}, at[1]})
+		spans = append(spans, span{SecretFinding{Name: "a private key", Offset: at[0], End: at[0] + privateKeyLength(text[at[0]:])}, at[1]})
 	}
 	slices.SortStableFunc(spans, func(a, b span) int { return cmp.Compare(a.Offset, b.Offset) })
 	// One secret can be found both as a value and by its shape.
@@ -155,6 +156,13 @@ func FindSecrets(text string, values ...string) []SecretFinding {
 		}
 	}
 	return found
+}
+
+func privateKeyLength(text string) int {
+	if whole := privateKeyBlock.FindStringIndex(text); whole != nil && whole[0] == 0 {
+		return whole[1]
+	}
+	return openPrivateKey.FindStringIndex(text)[1]
 }
 
 func secretValues(values []string) [][]byte {

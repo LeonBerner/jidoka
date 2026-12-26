@@ -165,12 +165,14 @@ func (g Guard) secrets(ctx context.Context) ([]string, error) {
 	if err := g.diff(ctx, &patch, append(slices.Clone(patchOptions), g.change())...); err != nil {
 		return nil, fmt.Errorf("look for secrets in the change: %w", err)
 	}
-	var findings []string
-	seen := map[string]bool{}
+	var findings secretFindings
+	type place struct{ start, value string }
+	seen := map[place]bool{}
 	for _, hunk := range addedHunks(patch.String()) {
 		for _, secret := range findSecrets(hunk.text, g.Secrets) {
-			seen[secret.what+"\x00"+hunk.path] = true
-			findings = addFinding(findings, fmt.Sprintf("adds what looks like %s at %s", secret.what, hunk.at(secret.offset)))
+			start := addsSecret(secret.what, hunk.path)
+			seen[place{start, secret.value}] = true
+			findings.add(start+hunk.line(secret.offset), secret.value)
 		}
 	}
 
@@ -182,7 +184,7 @@ func (g Guard) secrets(ctx context.Context) ([]string, error) {
 	for entry := range strings.SplitSeq(messages.String(), "\x00") {
 		commit, message, _ := strings.Cut(entry, "\n")
 		for _, secret := range findSecrets(message, g.Secrets) {
-			findings = addFinding(findings, fmt.Sprintf("has what looks like %s in the message of commit %s", secret.what, shortSHA(commit)))
+			findings.add(hasSecret(secret.what, commit), secret.value)
 		}
 	}
 
@@ -193,17 +195,17 @@ func (g Guard) secrets(ctx context.Context) ([]string, error) {
 	}
 	for _, hunk := range addedHunks(commits.String()) {
 		for _, secret := range findSecrets(hunk.text, g.Secrets) {
-			if !seen[secret.what+"\x00"+hunk.path] {
-				findings = addFinding(findings, fmt.Sprintf("adds what looks like %s at %s in commit %s", secret.what, hunk.at(secret.offset), shortSHA(hunk.commit)))
+			if start := addsSecret(secret.what, hunk.path); !seen[place{start, secret.value}] {
+				findings.add(start+hunk.line(secret.offset)+" in commit "+shortSHA(hunk.commit), secret.value)
 			}
 		}
 	}
-	return findings, nil
+	return findings.texts(), nil
 }
 
 type foundSecret struct {
-	what   string
-	offset int
+	what, value string
+	offset      int
 }
 
 func findSecrets(text string, secrets []Secret) []foundSecret {
@@ -217,7 +219,7 @@ func findSecrets(text string, secrets []Secret) []foundSecret {
 		if what == "" {
 			what = "the value of " + secrets[finding.Value].Name
 		}
-		found = append(found, foundSecret{what, finding.Offset})
+		found = append(found, foundSecret{what, text[finding.Offset:finding.End], finding.Offset})
 	}
 	return found
 }
@@ -242,12 +244,12 @@ const commitLine = "commit "
 
 type addedHunk struct {
 	commit, path string
-	line         int
+	start        int
 	text         string
 }
 
-func (h addedHunk) at(offset int) string {
-	return fmt.Sprintf("%s:%d", shownPath(h.path), h.line+strings.Count(h.text[:offset], "\n"))
+func (h addedHunk) line(offset int) string {
+	return strconv.Itoa(h.start + strings.Count(h.text[:offset], "\n"))
 }
 
 // addedHunks reads whole hunks at a time, so a secret of several lines is found
@@ -277,7 +279,7 @@ func addedHunks(patch string) []addedHunk {
 			current.path = strings.TrimPrefix(contract.DiffPath(line[4:]), "b/")
 		case strings.HasPrefix(line, "@@ "):
 			end()
-			_, current.line = contract.HunkStarts(line)
+			_, current.start = contract.HunkStarts(line)
 		}
 	}
 	end()

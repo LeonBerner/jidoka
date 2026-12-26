@@ -242,17 +242,20 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (int64, er
 }
 
 const getCheckpoint = `-- name: GetCheckpoint :one
-SELECT failed_step, head_sha, base_ref, base_sha, patch, worktree, control_files FROM run_checkpoints WHERE run = ?1
+SELECT failed_step, head_sha, base_ref, base_sha, patch, worktree, tree, control_files, start, allowed_secrets FROM run_checkpoints WHERE run = ?1
 `
 
 type GetCheckpointRow struct {
-	FailedStep   string
-	HeadSha      string
-	BaseRef      string
-	BaseSha      string
-	Patch        []byte
-	Worktree     []byte
-	ControlFiles string
+	FailedStep     string
+	HeadSha        string
+	BaseRef        string
+	BaseSha        string
+	Patch          []byte
+	Worktree       []byte
+	Tree           string
+	ControlFiles   string
+	Start          string
+	AllowedSecrets string
 }
 
 func (q *Queries) GetCheckpoint(ctx context.Context, run string) (GetCheckpointRow, error) {
@@ -265,7 +268,10 @@ func (q *Queries) GetCheckpoint(ctx context.Context, run string) (GetCheckpointR
 		&i.BaseSha,
 		&i.Patch,
 		&i.Worktree,
+		&i.Tree,
 		&i.ControlFiles,
+		&i.Start,
+		&i.AllowedSecrets,
 	)
 	return i, err
 }
@@ -536,19 +542,22 @@ func (q *Queries) GetRunJob(ctx context.Context, id string) (string, error) {
 }
 
 const insertCheckpoint = `-- name: InsertCheckpoint :exec
-INSERT INTO run_checkpoints(run, failed_step, head_sha, base_ref, base_sha, patch, worktree, control_files)
-VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+INSERT INTO run_checkpoints(run, failed_step, head_sha, base_ref, base_sha, patch, worktree, tree, control_files, start, allowed_secrets)
+VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
 `
 
 type InsertCheckpointParams struct {
-	Run          string
-	FailedStep   string
-	HeadSha      string
-	BaseRef      string
-	BaseSha      string
-	Patch        []byte
-	Worktree     []byte
-	ControlFiles string
+	Run            string
+	FailedStep     string
+	HeadSha        string
+	BaseRef        string
+	BaseSha        string
+	Patch          []byte
+	Worktree       []byte
+	Tree           string
+	ControlFiles   string
+	Start          string
+	AllowedSecrets string
 }
 
 func (q *Queries) InsertCheckpoint(ctx context.Context, arg InsertCheckpointParams) error {
@@ -560,7 +569,10 @@ func (q *Queries) InsertCheckpoint(ctx context.Context, arg InsertCheckpointPara
 		arg.BaseSha,
 		arg.Patch,
 		arg.Worktree,
+		arg.Tree,
 		arg.ControlFiles,
+		arg.Start,
+		arg.AllowedSecrets,
 	)
 	return err
 }

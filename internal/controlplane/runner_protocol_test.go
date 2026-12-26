@@ -15,6 +15,7 @@ import (
 
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/internal/controlplane"
 	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 	"github.com/LeonBerner/tsune/internal/factory"
 	"github.com/LeonBerner/tsune/internal/runs"
@@ -262,4 +263,47 @@ func TestARunnerIsRefusedWhenItClaimsMoreThanItsFirstHello(t *testing.T) {
 	if planetest.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), `label "deploy"`) || !strings.Contains(err.Error(), "Runners page") {
 		t.Fatalf("err = %v", err)
 	}
+}
+
+func TestAnOlderRunnerIsToldToUpdate(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	runner := p.WithToken(p.NewRunner(t, "runner-1").Token)
+	for _, call := range []string{"Exchange", "RefreshToken"} {
+		answer := runner.Post(t, "/api/tsune.runner.v1.RunnerProtocol/"+call, struct{}{})
+		if answer.Status != http.StatusPreconditionFailed || !strings.Contains(answer.Body, "older than the control plane") {
+			t.Errorf("%s = %d %s", call, answer.Status, answer.Body)
+		}
+	}
+	for _, call := range []string{"Connect", "Exchange"} {
+		if answer := p.Anyone().Post(t, "/api/tsune.runner.v1.RunnerProtocol/"+call, struct{}{}); answer.Status != http.StatusUnauthorized {
+			t.Errorf("%s without a token = %d %s", call, answer.Status, answer.Body)
+		}
+	}
+}
+
+func TestARunnerThatIsOnlineDuringAnUpdateIsToldToUpdate(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{})
+	handler := p.Server.Handler(controlplane.RoleAll)
+	var updated atomic.Bool
+	server := startHTTP2(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if updated.Load() {
+			r.URL.Path = strings.Replace(r.URL.Path, runnerv1.ServicePath, "/tsune.runner.v1.RunnerProtocol/", 1)
+		}
+		handler.ServeHTTP(w, r)
+	}))
+	log := logOfARunner(t, server.URL, p.NewRunner(t, "runner-1").Token)
+	next := func(want string) {
+		t.Helper()
+		var seen []string
+		for log.Scan() {
+			if seen = append(seen, log.Text()); strings.Contains(log.Text(), want) {
+				return
+			}
+		}
+		t.Fatalf("no line has %q:\n%s", want, strings.Join(seen, "\n"))
+	}
+	next("connected to the control plane")
+	updated.Store(true)
+	server.CloseClientConnections()
+	next("Update Tsune on the host of the runner")
 }

@@ -37,13 +37,56 @@ func checkpointOf(ctx context.Context, q queries, runID string) (*runnerv1.Check
 		BaseSHA:    row.BaseSha,
 		Patch:      row.Patch,
 		Worktree:   row.Worktree,
+		Tree:       row.Tree,
 	}
-	if row.ControlFiles != "" {
-		if err := json.Unmarshal([]byte(row.ControlFiles), &cp.ControlFiles); err != nil {
-			return nil, fmt.Errorf("decode stored checkpoint control files: %w", err)
+	for _, column := range []struct {
+		name, body string
+		value      any
+	}{
+		{"control files", row.ControlFiles, &cp.ControlFiles},
+		{"start", row.Start, &cp.Start},
+		{"allowed secrets", row.AllowedSecrets, &cp.AllowedSecrets},
+	} {
+		if column.body == "" {
+			continue
+		}
+		if err := json.Unmarshal([]byte(column.body), column.value); err != nil {
+			return nil, fmt.Errorf("decode stored checkpoint %s: %w", column.name, err)
 		}
 	}
 	return &cp, nil
+}
+
+func checkpointParams(runID string, checkpoint *runnerv1.Checkpoint) (sqlitedb.InsertCheckpointParams, error) {
+	params := sqlitedb.InsertCheckpointParams{
+		Run:        runID,
+		FailedStep: checkpoint.FailedStep,
+		HeadSha:    checkpoint.HeadSHA,
+		BaseRef:    checkpoint.BaseRef,
+		BaseSha:    checkpoint.BaseSHA,
+		Patch:      checkpoint.Patch,
+		Worktree:   checkpoint.Worktree,
+		Tree:       checkpoint.Tree,
+	}
+	for _, column := range []struct {
+		set   bool
+		value any
+		body  *string
+	}{
+		{len(checkpoint.ControlFiles) > 0, checkpoint.ControlFiles, &params.ControlFiles},
+		{checkpoint.Start != nil, checkpoint.Start, &params.Start},
+		{len(checkpoint.AllowedSecrets) > 0, checkpoint.AllowedSecrets, &params.AllowedSecrets},
+	} {
+		if !column.set {
+			continue
+		}
+		body, err := json.Marshal(column.value)
+		if err != nil {
+			return params, err
+		}
+		*column.body = string(body)
+	}
+	return params, nil
 }
 
 // ErrNotFound means the run saved no checkpoint.

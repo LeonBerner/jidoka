@@ -61,6 +61,9 @@ func TestAPersonAllowsAHeldPushFromTheStepThatHeldIt(t *testing.T) {
 		t.Fatalf("audit = %+v, want job.push_allowed by %s", records, planetest.OperatorName)
 	}
 	second := runner.Next(t)
+	if want := []string{"changes protected path go.mod"}; !reflect.DeepEqual(second.PushAllowed, want) {
+		t.Errorf("the run may push %q, want what the person saw: %q", second.PushAllowed, want)
+	}
 	if second.PushAllowedBy != planetest.OperatorName || second.ResumeFromStep != "publish" {
 		t.Fatalf("request resumes from %q allowed by %q", second.ResumeFromStep, second.PushAllowedBy)
 	}

@@ -1,22 +1,51 @@
 package contract
 
 import (
+	"fmt"
 	"mime"
 	"regexp"
+	"strconv"
 	"strings"
+
+	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 )
 
 // Change is what a job changed, as a checkpoint keeps it.
 type Change struct {
 	Commits []CommitChange
 	// Uncommitted is what the workspace held on top of the commits.
-	Uncommitted []FileChange
+	Uncommitted     []FileChange
+	UncommittedDiff string
 }
 
 type CommitChange struct {
 	SHA     string
 	Subject string
-	Files   []FileChange
+	// Object is the whole Git object of the commit, which only SaveCommit keeps.
+	Object string
+	// Files is what a person sees of Diff, and a restore applies Diff. A merge has
+	// both in Parents.
+	Files []FileChange
+	Diff  string
+	// Parents is set only for a merge, with each parent in the order of the commit.
+	Parents []ParentChange
+}
+
+// ParentChange is what a merge changes against one of its parents.
+type ParentChange struct {
+	SHA string
+	// BaseBranch is the name of the base branch when SHA is one of its commits.
+	BaseBranch string
+	Files      []FileChange
+	Diff       string
+}
+
+// AgainstParents gives one change with no SHA for a commit that is no merge.
+func (c CommitChange) AgainstParents() []ParentChange {
+	if len(c.Parents) > 0 {
+		return c.Parents
+	}
+	return []ParentChange{{Files: c.Files, Diff: c.Diff}}
 }
 
 type FileChangeKind int
@@ -64,6 +93,13 @@ func (f FileChange) Line(number int, old bool) (string, bool) {
 	return "", false
 }
 
+const (
+	objectHeader = "Object: "
+	// parentHeader starts the change of a merge against one parent, with its commit
+	// and the name of the base branch that has it. No line of a diff starts like this.
+	parentHeader = "Parent: "
+)
+
 var (
 	// git format-patch starts each commit with this line and this fixed date.
 	patchStart = regexp.MustCompile(`^From ([0-9a-f]{40,64}) Mon Sep 17 00:00:00 2001$`)
@@ -73,7 +109,48 @@ var (
 // StartsCommit reports whether a line of git format-patch starts a commit.
 func StartsCommit(line string) bool { return patchStart.MatchString(line) }
 
-// ReadChange reads the output of git format-patch and of git diff.
+// FirstCommit is empty for a patch that does not start with a commit.
+func FirstCommit(patch string) string {
+	line, _, _ := strings.Cut(patch, "\n")
+	if start := patchStart.FindStringSubmatch(line); start != nil {
+		return start[1]
+	}
+	return ""
+}
+
+// SaveMerge is a merge of Checkpoint.Patch, with its change against each parent.
+func SaveMerge(sha, object string, parents []ParentChange) string {
+	var diffs strings.Builder
+	for _, parent := range parents {
+		diffs.WriteString(strings.TrimSuffix(parentHeader+parent.SHA+" "+parent.BaseBranch, " ") + "\n" + parent.Diff)
+	}
+	return SaveCommit(sha, object, diffs.String())
+}
+
+// SaveCommit is one commit of Checkpoint.Patch. It quotes the object on one
+// line, so no commit message can read like a part of the change.
+func SaveCommit(sha, object, diff string) string {
+	return fmt.Sprintf("From %s Mon Sep 17 00:00:00 2001\n%s%s\n\n---\n%s", sha, objectHeader, strconv.Quote(object), diff)
+}
+
+// CommitObject reads the Git object from its line in a commit of SaveCommit.
+func CommitObject(line string) (string, bool) {
+	quoted, ok := strings.CutPrefix(line, objectHeader)
+	if !ok {
+		return "", false
+	}
+	object, err := strconv.Unquote(quoted)
+	return object, err == nil
+}
+
+// ReadCheckpoint is the only reader of the change in a checkpoint, so a gate shows
+// the same change that a restore applies.
+func ReadCheckpoint(checkpoint *runnerv1.Checkpoint) Change {
+	return ReadChange(string(checkpoint.Patch), string(checkpoint.Worktree))
+}
+
+// ReadChange reads commits of SaveCommit or of git format-patch, and the output
+// of git diff.
 func ReadChange(patch, uncommitted string) Change {
 	var change Change
 	var section strings.Builder
@@ -93,7 +170,7 @@ func ReadChange(patch, uncommitted string) Change {
 		section.WriteString(raw)
 	}
 	add()
-	change.Uncommitted = fileChanges(uncommitted)
+	change.Uncommitted, change.UncommittedDiff = fileChanges(uncommitted), uncommitted
 	return change
 }
 
@@ -101,7 +178,9 @@ func readCommitChange(commit *CommitChange, section string) {
 	headers, message, _ := strings.Cut(section, "\n\n")
 	inSubject := false
 	for line := range strings.SplitSeq(headers, "\n") {
-		if subject, ok := strings.CutPrefix(line, "Subject: "); ok {
+		if object, ok := CommitObject(line); ok {
+			commit.Object = object
+		} else if subject, ok := strings.CutPrefix(line, "Subject: "); ok {
 			commit.Subject, inSubject = subject, true
 		} else if inSubject && strings.HasPrefix(line, " ") {
 			commit.Subject += line
@@ -113,10 +192,36 @@ func readCommitChange(commit *CommitChange, section string) {
 		commit.Subject = decoded
 	}
 	commit.Subject = patchCount.ReplaceAllString(commit.Subject, "")
-	// The message can quote a diff of its own. The change starts after "---".
-	if _, diff, ok := strings.Cut("\n"+message, "\n---\n"); ok {
-		commit.Files = fileChanges(diff)
+	if commit.Object != "" {
+		commit.Subject = objectSubject(commit.Object)
 	}
+	// The message can quote a diff of its own. The change starts after "---".
+	_, diff, _ := strings.Cut("\n"+message, "\n---\n")
+	if commit.Object != "" && strings.HasPrefix(diff, parentHeader) {
+		commit.Parents = parentChanges(diff)
+		return
+	}
+	commit.Files, commit.Diff = fileChanges(diff), diff
+}
+
+func parentChanges(diffs string) []ParentChange {
+	var parents []ParentChange
+	for part := range strings.SplitSeq("\n"+strings.TrimSuffix(diffs, "\n"), "\n"+parentHeader) {
+		if part == "" {
+			continue
+		}
+		header, diff, _ := strings.Cut(part+"\n", "\n")
+		// Git allows no space in the name of a branch.
+		sha, branch, _ := strings.Cut(header, " ")
+		parents = append(parents, ParentChange{SHA: sha, BaseBranch: branch, Files: fileChanges(diff), Diff: diff})
+	}
+	return parents
+}
+
+func objectSubject(object string) string {
+	_, message, _ := strings.Cut(object, "\n\n")
+	subject, _, _ := strings.Cut(strings.TrimLeft(message, "\n"), "\n\n")
+	return strings.Join(strings.FieldsFunc(subject, func(r rune) bool { return r == '\n' }), " ")
 }
 
 func fileChanges(diff string) []FileChange {

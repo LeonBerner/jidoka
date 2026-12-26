@@ -95,8 +95,8 @@ WHERE id = sqlc.arg(id) AND status = sqlc.arg(from_status);
 INSERT INTO run_patches(run, body) VALUES(sqlc.arg(run), sqlc.arg(body));
 
 -- name: InsertCheckpoint :exec
-INSERT INTO run_checkpoints(run, failed_step, head_sha, base_ref, base_sha, patch, worktree, control_files)
-VALUES(sqlc.arg(run), sqlc.arg(failed_step), sqlc.arg(head_sha), sqlc.arg(base_ref), sqlc.arg(base_sha), sqlc.arg(patch), sqlc.arg(worktree), sqlc.arg(control_files));
+INSERT INTO run_checkpoints(run, failed_step, head_sha, base_ref, base_sha, patch, worktree, tree, control_files, start, allowed_secrets)
+VALUES(sqlc.arg(run), sqlc.arg(failed_step), sqlc.arg(head_sha), sqlc.arg(base_ref), sqlc.arg(base_sha), sqlc.arg(patch), sqlc.arg(worktree), sqlc.arg(tree), sqlc.arg(control_files), sqlc.arg(start), sqlc.arg(allowed_secrets));
 
 -- name: InsertStage :exec
 INSERT INTO run_stages(run, position, name, kind, state, outcome, tokens, cost, cost_unknown, duration_millis, error, agents, started_at)
@@ -106,7 +106,7 @@ VALUES(sqlc.arg(run), CAST(sqlc.arg(position) AS BIGINT), sqlc.arg(name), sqlc.a
 SELECT body FROM run_patches WHERE run = sqlc.arg(run);
 
 -- name: GetCheckpoint :one
-SELECT failed_step, head_sha, base_ref, base_sha, patch, worktree, control_files FROM run_checkpoints WHERE run = sqlc.arg(run);
+SELECT failed_step, head_sha, base_ref, base_sha, patch, worktree, tree, control_files, start, allowed_secrets FROM run_checkpoints WHERE run = sqlc.arg(run);
 
 -- name: GetLatestRun :one
 SELECT id, status FROM runs WHERE job_id = sqlc.arg(job_id) ORDER BY seq DESC, id DESC LIMIT 1;

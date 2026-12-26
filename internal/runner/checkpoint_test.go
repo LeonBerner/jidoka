@@ -208,8 +208,8 @@ printf '{"decision":"approve","risk":"low","reason":"ok"}\n' > "$TSUNE_DIR/merge
 	if res1.State != StateFailed || res1.FailedStep != "merge" || res1.Checkpoint == nil {
 		t.Fatalf("res1 = %+v", res1)
 	}
-	if len(res1.Checkpoint.Patch) != 0 {
-		t.Fatalf("expected empty patch when commits are already on origin/$TSUNE_BRANCH, got %d bytes", len(res1.Checkpoint.Patch))
+	if !bytes.Contains(res1.Checkpoint.Patch, []byte("Pushed change")) {
+		t.Fatalf("patch = %q, want it to hold the commit that the job already pushed", res1.Checkpoint.Patch)
 	}
 	if !strings.Contains(res1.Checkpoint.ControlFiles["merge-gate.json"], "approve") {
 		t.Fatalf("merge-gate.json not saved: %+v", res1.Checkpoint.ControlFiles)
@@ -424,8 +424,8 @@ echo "uncommitted wip" > wip.txt
 		if res1.State != StateFailed || res1.FailedStep != "review" || res1.Checkpoint == nil {
 			t.Fatalf("res1 = %+v", res1)
 		}
-		if res1.Checkpoint.BaseRef != "origin/HEAD" {
-			t.Fatalf("BaseRef = %q, want origin/HEAD", res1.Checkpoint.BaseRef)
+		if res1.Checkpoint.BaseRef != "refs/remotes/origin/HEAD" {
+			t.Fatalf("BaseRef = %q, want refs/remotes/origin/HEAD", res1.Checkpoint.BaseRef)
 		}
 		if len(res1.Checkpoint.Patch) == 0 {
 			t.Fatalf("expected commit patch for amended pushed branch")
@@ -492,8 +492,8 @@ git commit -m "Follow up after rebase"
 		if res1.State != StateFailed || res1.FailedStep != "review" || res1.Checkpoint == nil {
 			t.Fatalf("res1 = %+v", res1)
 		}
-		if res1.Checkpoint.BaseRef != "origin/HEAD" {
-			t.Fatalf("BaseRef = %q, want origin/HEAD", res1.Checkpoint.BaseRef)
+		if res1.Checkpoint.BaseRef != "refs/remotes/origin/HEAD" {
+			t.Fatalf("BaseRef = %q, want refs/remotes/origin/HEAD", res1.Checkpoint.BaseRef)
 		}
 
 		req2 := stepsRequest(

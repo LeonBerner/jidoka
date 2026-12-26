@@ -1,12 +1,18 @@
 # Runner protocol
 
 A runner talks to the control plane through one Connect service,
-`tsune.runner.v1.RunnerProtocol`. The runner always dials out, so it needs no inbound route. This
+`tsune.runner.v2.RunnerProtocol`. The runner always dials out, so it needs no inbound route. This
 page is the specification. The Go types are in [`api/runner/v1`](../api/runner/v1), and
 `api/runner/v1/testdata/*.json` pins the JSON of every message.
 
-The control plane and its runners ship together. The protocol has no version negotiation
-([ADR 0002](adr/0002-no-backward-compatibility.md)), so upgrade both at once.
+The control plane, its runners and the runner images ship together. The protocol has no version
+negotiation ([ADR 0002](adr/0002-no-backward-compatibility.md)), so upgrade all of them at once.
+The number in the name of the service is the revision of the protocol:
+
+- An older runner gets `failed_precondition` for each call, with a message to update it. It gets no run.
+- A newer runner gets `unimplemented` from an older control plane. It logs that both need the same
+  version.
+- A runner and an image of different revisions run no step. The run fails and names the cause.
 
 ## Write a runner
 
@@ -24,9 +30,9 @@ The control plane and its runners ship together. The protocol has no version neg
 
 | Procedure | Kind | Request | Response |
 | --- | --- | --- | --- |
-| `/api/tsune.runner.v1.RunnerProtocol/Connect` | Bidirectional stream | `RunnerMessage` stream | `ControlMessage` stream |
-| `/api/tsune.runner.v1.RunnerProtocol/Exchange` | Unary | `ExchangeRequest` | `ExchangeResponse` |
-| `/api/tsune.runner.v1.RunnerProtocol/RefreshToken` | Unary | `RefreshTokenRequest` | `RefreshedToken` |
+| `/api/tsune.runner.v2.RunnerProtocol/Connect` | Bidirectional stream | `RunnerMessage` stream | `ControlMessage` stream |
+| `/api/tsune.runner.v2.RunnerProtocol/Exchange` | Unary | `ExchangeRequest` | `ExchangeResponse` |
+| `/api/tsune.runner.v2.RunnerProtocol/RefreshToken` | Unary | `RefreshTokenRequest` | `RefreshedToken` |
 
 `Connect` is the normal path. `Exchange` is the fallback for a network that cannot hold a stream.
 `RefreshToken` gives a running step a new forge token.
@@ -121,6 +127,49 @@ field.
 | `triggers` | See [Triggers](#triggers) |
 | `over_budget` | See [Over budget](#over-budget) |
 | `warm` | How a run whose request had `warm` started, as [Warm workspaces](#warm-workspaces) says |
+
+#### Checkpoint
+
+A checkpoint is the change of the job and some control files, at most 4 MiB in all.
+
+| Field | Meaning |
+| --- | --- |
+| `failed_step` | The step that failed, or the gate |
+| `head_sha` | The commit that the workspace is on |
+| `patch` | Each commit of the job, parents first, in base64. It has the form below |
+| `worktree` | The changes not committed, as `git diff --binary --full-index` writes them, in base64 |
+| `tree` | The Git tree of `head_sha` with `worktree` applied |
+| `base_ref`, `base_sha` | The base branch and where the job left it, for a person to read |
+| `control_files` | The control files by name |
+| `start` | Where the work starts, when that is not the tip of the base branch. It has the `base_branch`, the `sha` and how many commits the work is `behind`. That is 0 when a shallow clone cannot count them. Without a `sha`, the work has no history in common with the base branch |
+| `allowed_secrets` | A hash of each secret that a person allowed, so that a later run does not stop at it |
+
+A commit in `patch` has this form:
+
+```text
+From <ID of the commit> Mon Sep 17 00:00:00 2001
+Object: "<the raw commit object, quoted as a Go string>"
+
+---
+<the diff from the tree of its parent, or from the empty tree>
+```
+
+A merge has one diff for each parent, in the order of its `Object`. A line with the parent comes before
+each diff, also before an empty one. When the parent is a commit of the base branch, as the `checkout` step
+found it, the line ends with the name of that branch:
+
+```text
+---
+Parent: <ID of the first parent>
+<the diff from the tree of the first parent>
+Parent: <ID of the second parent> main
+<the diff from the tree of the second parent>
+```
+
+A gate shows these diffs. The next run applies the same diffs, and makes each commit again from its
+`Object`. It then compares the IDs with the names of the commits, `head_sha` and `tree`. It runs no
+step when one differs, or when a commit has no `Object` or the checkpoint no `tree`. A runner in
+another language must do the same.
 
 #### Route
 
@@ -256,6 +305,7 @@ field has none.
 | `failed_check` | `TSUNE_FAILED_CHECK` | Set only on a run that PR Steward sent to fix a failed check. It names the check, as [Fixing a failed check](#fixing-a-failed-check) says |
 | `push_guard` | `TSUNE_PUSH_GUARD` | The pipeline's push guard, with its defaults filled in, as JSON. It goes to every step, over any value of the runner's own. The runner also gives the names of the secrets that it passes to steps in `TSUNE_SECRET_NAMES` |
 | `push_allowed_by` | `TSUNE_PUSH_ALLOWED_BY` | Who allowed the push that was held. It goes only to the step in `resume_from_step` |
+| `push_allowed` | None | The findings of that push, which the person saw. A later gate of the run does not stop at a secret that they name |
 | `issue` | `TSUNE_ISSUE` | The issue that the job works on, as its pull request links it: `#12`, `owner/repo#12` or a tracker's identifier such as `ENG-123`. Absent when the job works on none |
 | `part_of` | `TSUNE_PART_OF` | In the same forms, the issue that the job's work is a part of, and that its pull request must not close. See [Part of an issue](#part-of-an-issue) |
 | `job_url` | `TSUNE_JOB_URL` | A link to the job in the web app. Absent for an eval job, and without a public URL |
@@ -264,7 +314,7 @@ field has none.
 | `warm` | | Asks the runner to start the run from a [warm workspace](#warm-workspaces) |
 | `prices` | `TSUNE_PRICES` | The factory's [price table](budgets.md#prices), as JSON: each model's `input`, `cached_input` and `output` price, in US dollars per million tokens. `tsune agent` uses it to price an agent whose harness reports no cost |
 | `budget` | `TSUNE_BUDGET` | What is left of the job's [budget](budgets.md), in `tokens`, `usd` or both. Absent when nothing caps the job. See [Budgets in a run](#budgets-in-a-run) |
-| `steps` | | The steps, as [Steps](#steps) says |
+| `pipeline_steps` | | The steps, as [Steps](#steps) says |
 | `read` | | The other repositories that the run can read, as [Repositories to read](#repositories-to-read) says |
 | `unreadable` | `TSUNE_UNREADABLE_REPOS` | The projects left out of `read`, because whoever the job acts for cannot read them, or the control plane got no token for them |
 | `siblings` | `TSUNE_SIBLINGS` | The work's other linked jobs, as [Siblings](#siblings) says |
@@ -291,7 +341,7 @@ in its completion.
 
 #### Steps
 
-A step in `steps` has `run`, `gate` or `trigger`. A `trigger` names one of these:
+A step in `pipeline_steps` has `run`, `gate` or `trigger`. A `trigger` names one of these:
 
 - a `pipeline` with its `vars`
 - a file in `from`, the `pipelines` that an entry of that file can ask for, and `max`, the most
@@ -580,5 +630,5 @@ The same first run over the fallback, with `curl`:
 ```sh
 curl -X POST -H "Authorization: Bearer $RUNNER_TOKEN" -H "Content-Type: application/json" \
 	-d '{"hello":{"harnesses":["steps"]},"messages":[{"ready":{}}],"wait_millis":25000}' \
-	http://127.0.0.1:7331/api/tsune.runner.v1.RunnerProtocol/Exchange
+	http://127.0.0.1:7331/api/tsune.runner.v2.RunnerProtocol/Exchange
 ```

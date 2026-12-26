@@ -168,3 +168,22 @@ func TestAResultKeepsAllThatTheRunReported(t *testing.T) {
 		t.Fatalf("result = %+v, err = %v\nwant %+v", got, err, want)
 	}
 }
+
+func TestARunnerAndAnImageOfDifferentVersionsRunNoStep(t *testing.T) {
+	if result := RunInside(t.Context(), runnerv1.RunRequest{RunID: testRunID}, t.TempDir(), t.TempDir(), t.TempDir()); result.State != StateFailed || !strings.Contains(result.Error, "different versions of Tsune") {
+		t.Errorf("an image with the request of an older runner = %+v", result)
+	}
+	var old struct {
+		Steps []runnerv1.Step `json:"steps"`
+	}
+	request := stepsRequest(runnerv1.Step{Name: "never", Run: "exit 99"})
+	if body, err := json.Marshal(request); err != nil || json.Unmarshal(body, &old) != nil || len(old.Steps) != 0 {
+		t.Fatalf("an older image finds the steps %+v in %s", old.Steps, body)
+	}
+	if result := FromImage(request, runnerv1.Completion{State: StateFailed, Error: "the pipeline has no steps"}); !strings.Contains(result.Error, "different versions of Tsune") {
+		t.Errorf("the answer of an older image = %+v", result)
+	}
+	if result := FromImage(request, runnerv1.Completion{State: StateFailed, Error: "step never: x"}); result.Error != "step never: x" {
+		t.Errorf("the answer of an image = %+v", result)
+	}
+}

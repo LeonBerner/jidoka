@@ -31,7 +31,7 @@ export function GatePanel({ job, canRun }: { job: Job; canRun: boolean }) {
   const [commented, setCommented] = useState<{ gate: string; drafts: Drafts }>({ gate: key, drafts: new Map() });
   const drafts: Drafts = commented.gate === key ? commented.drafts : new Map();
   const { reason, setReason, decide, sendBack, busy, error } = useGateDecision(job.id, gate.runId, paused);
-  const { change, failed, refetch } = useGateChange(job.id, gate.runId);
+  const { change, failed, refused, refetch } = useGateChange(job.id, gate.runId);
   const { retry, retrying } = useRetry(refetch);
   const comments = written(drafts);
   const off = paused || Boolean(busy);
@@ -56,7 +56,7 @@ export function GatePanel({ job, canRun }: { job: Job; canRun: boolean }) {
       <GateJobs triggers={gate.triggers} />
       {change
         ? <GateChange key={key} change={change} drafts={drafts} onDraft={commentable ? (place, body) => setCommented({ gate: key, drafts: withDraft(drafts, place, body) }) : undefined} />
-        : failed ? <ErrorBanner message={failed} onRetry={retry} retrying={retrying} /> : <LogSkeleton label="Loading the change" />}
+        : failed ? <ErrorBanner message={canRun && !refused ? `${failed.replace(/[.\s]*$/, ".")} You can approve only a change that is on this page. Press Retry.` : failed} onRetry={retry} retrying={retrying} /> : <LogSkeleton label="Loading the change" />}
       {canRun && gate.sendBackTo && <p data-send-back-hint id="send-back-hint" className="text-sm text-pretty text-text-secondary">
         {comments.length > 0
           ? <>Send back takes your {comments.length === 1 ? "comment" : `${comments.length} comments`} to <Code>{gate.sendBackTo}</Code>. Approve and Deny leave {comments.length === 1 ? "it" : "them"} out.</>
@@ -65,7 +65,7 @@ export function GatePanel({ job, canRun }: { job: Job; canRun: boolean }) {
       {canRun && <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
         <Textarea rows={1} value={reason} onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setReason(event.target.value)} placeholder="Optional reason" aria-label="Reason" disabled={Boolean(busy)} className="max-h-64 min-h-(--size-element-md) resize-none py-1 field-sizing-content sm:flex-1" />
         <div data-decides className="flex flex-wrap gap-2">
-          <Button variant={comments.length > 0 ? "secondary" : "primary"} onClick={() => decide("approve")} aria-disabled={off || undefined} aria-busy={busy === "approve" || undefined}>
+          <Button variant={comments.length > 0 ? "secondary" : "primary"} onClick={() => { if (change) decide("approve"); }} aria-disabled={off || !change || undefined} aria-busy={busy === "approve" || undefined}>
             {busy === "approve" ? spinner : <Check aria-hidden="true" />}
             {busy === "approve" ? "Approving" : "Approve"}
           </Button>

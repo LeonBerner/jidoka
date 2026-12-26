@@ -11,6 +11,7 @@ import (
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/internal/controlplane/planetest"
 	"github.com/LeonBerner/tsune/internal/runs"
+	"github.com/LeonBerner/tsune/internal/step/contract"
 )
 
 const changeCommit = "1a2b3c4d5e6f7a8b9c0d1a2b3c4d5e6f7a8b9c0d"
@@ -211,5 +212,129 @@ func TestSendBackGateRefusesWhatItCannotPlace(t *testing.T) {
 	}
 	if answer := p.Operator.Post(t, "/api/tsune.v1.JobService/SendBackGate", []byte("{bad")); answer.Status != http.StatusBadRequest {
 		t.Fatalf("malformed json = %d", answer.Status)
+	}
+}
+
+func TestAGateWithNoSavedChangeSaysToCancelTheJob(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(gated())})
+	waiting, run := waitsWithAChange(t, p, p.NewRunner(t, "runner-1"))
+	if _, err := p.Stores.Database.Pool().ExecContext(t.Context(), `DELETE FROM run_checkpoints`); err != nil {
+		t.Fatal(err)
+	}
+	for name, ask := range map[string]func() error{
+		"read": func() error {
+			_, err := planetest.Call(t, p.Operator.Jobs.GetGateChange, &tsunev1.GetGateChangeRequest{JobId: waiting})
+			return err
+		},
+		"approve": func() error {
+			_, err := planetest.Call(t, p.Operator.Jobs.ApproveGate, &tsunev1.ApproveGateRequest{JobId: waiting, RunId: run})
+			return err
+		},
+		"send back": func() error {
+			_, err := planetest.Call(t, p.Operator.Jobs.SendBackGate, &tsunev1.SendBackGateRequest{JobId: waiting, RunId: run, Message: "Again."})
+			return err
+		},
+	} {
+		if err := ask(); err == nil || !strings.Contains(err.Error(), "Cancel the job and run it again.") {
+			t.Errorf("%s: %v, want it to say what to do", name, err)
+		}
+	}
+	if job := planetest.Must(t, p.Operator.Jobs.CancelJob, &tsunev1.CancelJobRequest{JobId: waiting}).Job; job.State != tsunev1.JobState_JOB_STATE_CANCELLED {
+		t.Fatalf("the job is %s, want it cancelled", job.State)
+	}
+	planetest.Must(t, p.Operator.Jobs.RerunJob, &tsunev1.RerunJobRequest{JobId: waiting})
+}
+
+func TestAGateShowsWhereTheWorkStartsAndTakesACommentOnAMerge(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(gated())})
+	runner := p.NewRunner(t, "runner-1")
+	job := p.StartJob(t, planetest.NewJob("merged"))
+	run := runner.Next(t)
+	const own, main = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	diff := "diff --git a/auth.go b/auth.go\n--- a/auth.go\n+++ b/auth.go\n@@ -7 +7 @@\n-check(user)\n+allow(user)\n"
+	merge := contract.SaveMerge(changeCommit, "tree 1\nparent "+own+"\nparent "+main+"\n\nMerge main\n", []contract.ParentChange{{SHA: own}, {SHA: main, Diff: diff}})
+	runner.Complete(t, run.RunID, runnerv1.Completion{
+		State: string(runs.Waiting), GateStep: "approve-spec",
+		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: changeCommit, Patch: []byte(merge), Start: &runnerv1.WorkStart{BaseBranch: "main", SHA: main, Behind: 3}},
+	})
+	p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_WAITING)
+	shown := planetest.Must(t, p.Operator.Jobs.GetGateChange, &tsunev1.GetGateChangeRequest{JobId: job.Id})
+	if start := shown.Start; start.GetBaseBranch() != "main" || start.GetSha() != main || start.GetBehind() != 3 {
+		t.Errorf("start = %v", start)
+	}
+	if len(shown.Commits) != 1 || len(shown.Commits[0].Files) != 0 || len(shown.Commits[0].Parents) != 2 || shown.Commits[0].Parents[1].Sha != main || len(shown.Commits[0].Parents[1].Files) != 1 {
+		t.Fatalf("commits = %v, want one merge with its files against its second parent", shown.Commits)
+	}
+	about := func(parent string) *tsunev1.SendBackGateRequest {
+		return &tsunev1.SendBackGateRequest{JobId: job.Id, RunId: shown.RunId, Comments: []*tsunev1.LineComment{{Commit: changeCommit, Parent: parent, Path: "auth.go", Line: 7, Body: "Keep the check."}}}
+	}
+	for _, parent := range []string{"", own} {
+		if _, err := planetest.Call(t, p.Operator.Jobs.SendBackGate, about(parent)); planetest.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("a comment against %q: %v, want INVALID_ARGUMENT", parent, err)
+		}
+	}
+	planetest.Must(t, p.Operator.Jobs.SendBackGate, about(main))
+	if prompt := runner.Next(t).Prompt; !strings.Contains(prompt, "against its parent bbbbbbbbbbbb") || !strings.Contains(prompt, "> allow(user)") {
+		t.Errorf("the prompt does not have the comment:\n%s", prompt)
+	}
+}
+
+func TestAGateSaysWhenTheWorkspaceHasNoRepository(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(gated())})
+	runner := p.NewRunner(t, "runner-1")
+	for name, test := range map[string]struct {
+		head string
+		want bool
+	}{
+		"no repository":                    {"", true},
+		"a repository and no file changed": {changeCommit, false},
+	} {
+		job := p.StartJob(t, planetest.NewJob(name))
+		runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{
+			State: string(runs.Waiting), GateStep: "approve-spec",
+			Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: test.head},
+		})
+		p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_WAITING)
+		shown := planetest.Must(t, p.Operator.Jobs.GetGateChange, &tsunev1.GetGateChangeRequest{JobId: job.Id})
+		if shown.NoRepository != test.want || len(shown.Commits)+len(shown.Uncommitted) != 0 {
+			t.Errorf("%s: the gate shows %v, want no_repository = %t and no change", name, shown, test.want)
+		}
+		planetest.Must(t, p.Operator.Jobs.ApproveGate, &tsunev1.ApproveGateRequest{JobId: job.Id, RunId: shown.RunId})
+		runner.Complete(t, runner.Next(t).RunID, runnerv1.Completion{State: string(runs.Succeeded)})
+	}
+}
+
+func TestAGateShowsAMergeWhoseBaseBranchIsNotUTF8(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(gated())})
+	job, runner := p.StartJob(t, planetest.NewJob("merged")), p.NewRunner(t, "runner-1")
+	run := runner.Next(t)
+	own, main := strings.Repeat("3", 40), strings.Repeat("4", 40)
+	merge := contract.SaveMerge(changeCommit, "tree "+own+"\n\nMerge\n", []contract.ParentChange{{SHA: own}, {SHA: main, BaseBranch: "caf\xe9", Diff: changeWorktree}})
+	runner.Complete(t, run.RunID, runnerv1.Completion{
+		State: string(runs.Waiting), GateStep: "approve-spec",
+		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: changeCommit, Patch: []byte(merge), Start: &runnerv1.WorkStart{BaseBranch: "caf\xe9", SHA: main, Behind: 3}},
+	})
+	p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_WAITING)
+	shown := planetest.Must(t, p.Operator.Jobs.GetGateChange, &tsunev1.GetGateChangeRequest{JobId: job.Id})
+	const name = "caf\uFFFD"
+	if parent, start := shown.Commits[0].Parents[1].BaseBranch, shown.Start.GetBaseBranch(); parent != name || start != name {
+		t.Fatalf("the base branch is %q at the parent and %q at the start, want %q", parent, start, name)
+	}
+}
+
+func TestAGateSaysWhichParentOfAMergeIsOnTheBaseBranch(t *testing.T) {
+	p := planetest.Start(t, planetest.Options{Factory: planetest.Pipelines(gated())})
+	job, runner := p.StartJob(t, planetest.NewJob("merged")), p.NewRunner(t, "runner-1")
+	run := runner.Next(t)
+	own, main := strings.Repeat("3", 40), strings.Repeat("4", 40)
+	merge := contract.SaveMerge(changeCommit, "tree "+own+"\n\nMerge main\n", []contract.ParentChange{{SHA: own}, {SHA: main, BaseBranch: "main", Diff: changeWorktree}})
+	runner.Complete(t, run.RunID, runnerv1.Completion{
+		State: string(runs.Waiting), GateStep: "approve-spec",
+		Checkpoint: &runnerv1.Checkpoint{FailedStep: "approve-spec", HeadSHA: changeCommit, Patch: []byte(merge)},
+	})
+	p.WaitForState(t, job.Id, tsunev1.JobState_JOB_STATE_WAITING)
+	parents := planetest.Must(t, p.Operator.Jobs.GetGateChange, &tsunev1.GetGateChangeRequest{JobId: job.Id}).Commits[0].Parents
+	if len(parents) != 2 || parents[0].BaseBranch != "" || parents[1].BaseBranch != "main" || len(parents[1].Files) != 1 {
+		t.Fatalf("the parents = %v, want the second one on main", parents)
 	}
 }

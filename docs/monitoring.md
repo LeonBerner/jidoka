@@ -150,7 +150,7 @@ Each process reports its own.
 
 | Metric | Type | Labels | Meaning |
 | --- | --- | --- | --- |
-| `tsune_api_request_seconds` | histogram | `method` (a procedure, such as `tsune.v1.JobService/ListJobs`), `code` (its Connect code, such as `ok`, `not_found` or `unauthenticated`) | Seconds this process took to answer a unary call of the API or the runner protocol, a refused one included. `unknown` is a call Connect refused before its handler ran, such as one whose body does not parse. `tsune.runner.v1.RunnerProtocol/Exchange` waits up to 25 seconds for a run, so leave it out of a latency alert |
+| `tsune_api_request_seconds` | histogram | `method` (a procedure, such as `tsune.v1.JobService/ListJobs`), `code` (its Connect code, such as `ok`, `not_found` or `unauthenticated`) | Seconds this process took to answer a unary call of the API or the runner protocol, a refused one included. `unknown` is a call Connect refused before its handler ran, such as one whose body does not parse. `tsune.runner.v2.RunnerProtocol/Exchange` waits up to 25 seconds for a run, so leave it out of a latency alert |
 | `tsune_streams_open` | gauge | `kind`: `watch` (`WatchJobs`, `WatchJob`), `runner` | Streams this process holds open. A stream is counted, never timed |
 | `tsune_run_event_batch_seconds` | histogram | `outcome`: `stored`, `refused` | Seconds from this process taking a batch of a run's events from its runner's stream to having stored it |
 | `tsune_leader` | gauge | | `1` while this process holds the `control-plane` lease and runs the leader's work, `0` otherwise |

@@ -1388,10 +1388,29 @@ message GetGateChangeResponse {
   // run_id is the run that made the change and paused at the gate.
   string run_id = 1;
   // commits are the job's commits, oldest first. A commit that changes no file
-  // is left out.
+  // has no files.
   repeated CommitChange commits = 2;
   // uncommitted are the changes that the job did not commit.
   repeated FileChange uncommitted = 3;
+  // start says where the work starts. It is not set in the usual case, when the
+  // work has all commits that the base branch had after the checkout step.
+  WorkStart start = 4;
+  // no_repository is true when the workspace has no Git repository. The response
+  // then has no change, also when the job wrote files.
+  bool no_repository = 5;
+}
+
+// WorkStart is where the work of a job starts on its base branch.
+message WorkStart {
+  // base_branch is empty when Tsune found no branch on origin.
+  string base_branch = 1;
+  // sha is the commit of the base branch where the work starts. It is empty when
+  // the work has no history in common with the base branch. Its files then
+  // replace all files of the branch.
+  string sha = 2;
+  // behind is how many commits of the base branch the work does not have. It is
+  // 0 when sha is empty, or when Tsune cannot count them in a shallow clone.
+  int32 behind = 3;
 }
 
 // CommitChange is what one commit changed.
@@ -1399,7 +1418,21 @@ message CommitChange {
   string sha = 1;
   // subject is the first line of the commit's message.
   string subject = 2;
+  // files is empty for a merge, which has its files in parents.
   repeated FileChange files = 3;
+  // parents is set only for a merge. It has the change against each parent, in
+  // the order of the commit.
+  repeated ParentChange parents = 4;
+}
+
+message ParentChange {
+  // sha is the commit that the merge is compared with.
+  string sha = 1;
+  // files is empty when the merge has the same files as this parent.
+  repeated FileChange files = 2;
+  // base_branch is the name of the base branch when this parent is one of its
+  // commits, and empty for any other parent.
+  string base_branch = 3;
 }
 
 // FileChange is what a change did to one file.
@@ -1441,6 +1474,9 @@ message LineComment {
   DiffSide side = 4;
   // body is the comment. It is required, and at most 4096 bytes.
   string body = 5;
+  // parent is the sha of the parent whose change shows the line. A merge needs
+  // it, and any other commit has none.
+  string parent = 6;
 }
 
 // SendBackGateRequest says what the job must change.

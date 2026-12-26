@@ -223,7 +223,7 @@ func TestAHeldPushIsNeverRetriedAndAPersonAllowsIt(t *testing.T) {
 	}
 
 	allowed, effects, err := Decide(job, allow, now)
-	if err != nil || allowed.State != Working || allowed.PushAllowedBy != "ana" || allowed.PushHeld != nil {
+	if err != nil || allowed.State != Working || allowed.PushAllowedBy != "ana" || !slices.Equal(allowed.PushAllowed, held.Findings) || allowed.PushHeld != nil {
 		t.Fatalf("job = %+v, %v", allowed, err)
 	}
 	if body, ok := effects[0].(Append).Body.(eventsv1.RunAgain); !ok || !body.AllowedPush || effects[0].(Append).Actor != "ana" {
@@ -231,10 +231,10 @@ func TestAHeldPushIsNeverRetriedAndAPersonAllowsIt(t *testing.T) {
 	}
 	// The forge can still refuse the push. The retry makes the same one.
 	retried, _ := decide(t, allowed, RunEnded{Run: "run_2", Status: runs.Failed, Ending: Ending{Retry: policy}}, now)
-	if retried.State != Working || retried.PushAllowedBy != "ana" {
+	if retried.State != Working || retried.PushAllowedBy != "ana" || !slices.Equal(retried.PushAllowed, held.Findings) {
 		t.Fatalf("after a retry: job = %+v", retried)
 	}
-	if fresh, _ := decide(t, job, RunAgain{By: "ana", Touch: TouchRerun, FromStep: "publish", CheckpointRun: "run_1"}, now); fresh.PushAllowedBy != "" {
+	if fresh, _ := decide(t, job, RunAgain{By: "ana", Touch: TouchRerun, FromStep: "publish", CheckpointRun: "run_1"}, now); fresh.PushAllowedBy != "" || fresh.PushAllowed != nil {
 		t.Fatalf("job = %+v", fresh)
 	}
 }

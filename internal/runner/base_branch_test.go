@@ -89,8 +89,8 @@ git commit -m "Job commit"
 	if res1.State != StateFailed || res1.Checkpoint == nil {
 		t.Fatalf("res1 = %+v, want failed with checkpoint", res1)
 	}
-	if res1.Checkpoint.BaseRef != "origin/release/1.2" {
-		t.Fatalf("Checkpoint.BaseRef = %q, want origin/release/1.2", res1.Checkpoint.BaseRef)
+	if res1.Checkpoint.BaseRef != "refs/remotes/origin/release/1.2" {
+		t.Fatalf("Checkpoint.BaseRef = %q, want refs/remotes/origin/release/1.2", res1.Checkpoint.BaseRef)
 	}
 	if strings.Contains(string(res1.Checkpoint.Patch), "Release branch commit") {
 		t.Fatalf("checkpoint patch must not include commits already on release/1.2:\n%s", res1.Checkpoint.Patch)

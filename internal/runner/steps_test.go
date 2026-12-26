@@ -149,7 +149,8 @@ func TestTheEffectsOfARunKeepTheirOrder(t *testing.T) {
 	ran := func(name, started, left string) string {
 		return "refresh the token\nstep.started name=" + name + started + "\nread the secrets\nrun the step\nprotect the clones" + left + "\n"
 	}
-	checkedOut := start + ran("checkout", first, "")
+	withoutRepository := start + ran("checkout", first, "")
+	checkedOut := withoutRepository + "run git\n"
 
 	for name, test := range map[string]effectsTest{
 		"each kind of step": {
@@ -198,13 +199,13 @@ func TestTheEffectsOfARunKeepTheirOrder(t *testing.T) {
 		},
 		"a run that resumes": {
 			request: resumed,
-			want: checkedOut + "run git\ncheckpoint.restored commits=false worktree=false files=0\n" +
+			want: checkedOut + "checkpoint.restored commits=false worktree=false files=0\n" +
 				ran("publish", "", "") + ran("report", "", "") + readTheWork +
 				"succeeded: succeeded skipped succeeded succeeded",
 		},
 		"a run that cannot resume after its checkout": {
 			request: noRepository,
-			want:    checkedOut + readTheWork + "failed: succeeded skipped skipped; restore checkpoint: workspace is not a git repository",
+			want:    withoutRepository + readTheWork + "failed: succeeded skipped skipped; restore checkpoint: workspace is not a git repository",
 		},
 		"a run that cannot resume and has no checkout": {
 			request: noCheckout,
@@ -223,12 +224,12 @@ func TestTheEffectsOfARunKeepTheirOrder(t *testing.T) {
 		"a run cancelled before a trigger": {
 			request:   reading(checkout, deploy, never),
 			cancelled: true,
-			want:      checkedOut + readTheWork + "cancelled: succeeded cancelled skipped; step deploy: run cancelled",
+			want:      withoutRepository + readTheWork + "cancelled: succeeded cancelled skipped; step deploy: run cancelled",
 		},
 		"a run cancelled before a gate": {
 			request:   reading(checkout, approve, never),
 			cancelled: true,
-			want:      checkedOut + readTheWork + "cancelled: succeeded cancelled skipped; step approve: run cancelled",
+			want:      withoutRepository + readTheWork + "cancelled: succeeded cancelled skipped; step approve: run cancelled",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
