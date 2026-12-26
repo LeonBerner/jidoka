@@ -600,7 +600,10 @@ The scheme, the IP address and the port must be the same, so `localhost` does no
 address, give both the address and a token: `--url` and `--token`, or `TSUNE_URL` and `TSUNE_TOKEN`. An
 example is a tunnel to another machine.
 
-With PostgreSQL there is no token file, so make a token with `tsune token create` and set `TSUNE_TOKEN`.
+With PostgreSQL there is no token file, unless you name one with
+[`--commands-token-file`](people.md#a-token-file-with-postgresql). The commands look only in
+`state/commands.token` beside `config.yaml`. For a file elsewhere, set `TSUNE_TOKEN` to the token in it, or to
+one from `tsune token create`.
 
 Three cases need care:
 

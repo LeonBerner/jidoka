@@ -39,6 +39,77 @@ func TestAStartOnPostgreSQLMakesNoTokenForTheCommands(t *testing.T) {
 	}
 }
 
+func TestAFlagNamesTheFileForTheFirstTokenOnPostgreSQL(t *testing.T) {
+	address := databasetest.PostgresDatabase(t, databasetest.RequirePostgres(t))
+	t.Setenv(config.DatabaseURLEnv, address)
+	db, err := database.Open(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store := jobstore.New(db)
+	people := identity.New(db, fleet.New(db, store))
+	server := func(tokenFile string) *crashable {
+		found, listen := prepare(t, options{}), freeAddress(t)
+		return &crashable{configPath: found.writeConfig(t, options{}, listen), flags: []string{"--commands-token-file", tokenFile}, system: &system{db: db, store: store, log: &lockedBuffer{}, address: listen}}
+	}
+	tokenIn := func(path string) string {
+		t.Helper()
+		info, err := os.Lstat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := os.ReadFile(path)
+		if err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("mode %o, err = %v; want a file for the person alone", info.Mode().Perm(), err)
+		}
+		return strings.TrimSpace(string(body))
+	}
+	works := func(token string) bool {
+		known, err := people.Authenticate(t.Context(), token)
+		return err == nil && known.Role == identity.RoleOperator
+	}
+
+	path := filepath.Join(t.TempDir(), "first.token")
+	first := server(path)
+	first.start(t)
+	first.stop()
+	token := tokenIn(path)
+	if !works(token) {
+		t.Errorf("the token in %s does not work as an operator", path)
+	}
+	if log := first.log.String(); !strings.Contains(log, path) || strings.Contains(log, token) {
+		t.Errorf("the log must name %s and not show the token:\n%s", path, log)
+	}
+	first.start(t)
+	first.stop()
+	if again := tokenIn(path); again != token {
+		t.Error("the second start replaced the token that a person can use")
+	}
+
+	other := filepath.Join(t.TempDir(), "other.token")
+	second := server(other)
+	second.start(t)
+	second.stop()
+	if !works(token) || !works(tokenIn(other)) {
+		t.Error("a second server on the same database ended the token of the first one, or got none")
+	}
+
+	before, err := people.ListTokens(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := filepath.Join(t.TempDir(), "no-folder", "first.token")
+	third := server(gone)
+	output, err := exec.Command(filepath.Join(tsuneBin, "tsune"), append([]string{"start", "--config", third.configPath}, third.flags...)...).CombinedOutput()
+	if err == nil || !strings.Contains(string(output), gone) || strings.Contains(string(output), "listening on") {
+		t.Errorf("err = %v, want no server without the file that the person asked for:\n%s", err, output)
+	}
+	if after, err := people.ListTokens(t.Context()); err != nil || len(after) != len(before) {
+		t.Errorf("%d tokens, err = %v; want %d, because nobody can read a new one", len(after), err, len(before))
+	}
+}
+
 func TestACommandReachesTheServerProcessOnlyWhileItLives(t *testing.T) {
 	t.Setenv("TSUNE_URL", "")
 	t.Setenv("TSUNE_TOKEN", "")

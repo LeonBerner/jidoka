@@ -30,6 +30,7 @@ type crashable struct {
 	*system
 	configPath  string
 	role        string
+	flags       []string
 	process     *exec.Cmd
 	runnerToken string
 	exited      chan struct{}
@@ -87,6 +88,7 @@ func (c *crashable) start(t *testing.T) {
 	if c.role != "" {
 		args = append(args, "--role="+c.role)
 	}
+	args = append(args, c.flags...)
 	c.process = exec.Command(filepath.Join(tsuneBin, "tsune"), args...)
 	c.process.Dir = filepath.Dir(c.configPath)
 	c.process.Env = append(os.Environ(), config.ListenEnv+"="+c.address)

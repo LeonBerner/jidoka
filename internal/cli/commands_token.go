@@ -26,6 +26,8 @@ var errLocked = errors.New("another program holds the lock")
 
 var stateLockWait = 5 * time.Second
 
+const tokenCallWait = 10 * time.Second
+
 func ensureCommandsToken(ctx context.Context, people *identity.Store, configPath string, log io.Writer) (name string, err error) {
 	path, err := statePath(configPath, commandsTokenFile)
 	if err != nil {
@@ -35,7 +37,15 @@ func ensureCommandsToken(ctx context.Context, people *identity.Store, configPath
 	if err := ensureStateDirectory(directory, "tsune: ", log); err != nil {
 		return "", err
 	}
-	startAgain := "tsune start" + configFlagFor(configPath)
+	flag := configFlagFor(configPath)
+	name, err = ensureTokenFile(ctx, people, path, "tsune start"+flag, flag, issueCommandsToken)
+	return name, replaceCommandsToken(err, "tsune start"+flag)
+}
+
+type issueToken func(ctx context.Context, people *identity.Store) (name, secret string, err error)
+
+func ensureTokenFile(ctx context.Context, people *identity.Store, path, startAgain, flag string, issue issueToken) (name string, err error) {
+	directory := filepath.Dir(path)
 	unlock, err := lockDirectory(ctx, directory)
 	if errors.Is(err, errLocked) {
 		return "", fmt.Errorf("%w; stop it, then run %s again", err, startAgain)
@@ -48,14 +58,14 @@ func ensureCommandsToken(ctx context.Context, people *identity.Store, configPath
 	temporary := temporaryFor(path)
 	secret, err := readCommandsToken(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return installCommandsToken(ctx, people, path, temporary)
+		return installToken(ctx, people, path, temporary, flag, issue)
 	}
 	if err != nil {
-		return "", replaceCommandsToken(err, startAgain)
+		return "", err
 	}
 	known, err := people.Authenticate(ctx, secret)
 	if errors.Is(err, identity.ErrNotFound) {
-		return "", replaceCommandsToken(unusableToken{path, "holds a token that does not work"}, startAgain)
+		return "", unusableToken{path, "holds a token that does not work"}
 	}
 	if err != nil {
 		return "", err
@@ -65,7 +75,7 @@ func ensureCommandsToken(ctx context.Context, people *identity.Store, configPath
 		return "", err
 	}
 	if token, found := activeToken(tokens, known.Name); !found || !isCommandsToken(token) {
-		return "", replaceCommandsToken(unusableToken{path, "holds a token of another kind, and the commands need a full operator token with no owner and no end"}, startAgain)
+		return "", unusableToken{path, "holds a token of another kind, and the commands need a full operator token with no owner and no end"}
 	}
 	return known.Name, nil
 }
@@ -130,12 +140,29 @@ func temporaryFor(path string) string {
 	return temporary
 }
 
-func installCommandsToken(ctx context.Context, people *identity.Store, path, temporary string) (name string, err error) {
+func installToken(ctx context.Context, people *identity.Store, path, temporary, flag string, issue issueToken) (name string, err error) {
+	made := false
 	err = writeToken(path, temporary, func() (secret string, err error) {
-		name, secret, err = issueCommandsToken(ctx, people)
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		// A stop in the middle of the commit would leave a token that nobody can read.
+		making, cancel := context.WithTimeout(context.WithoutCancel(ctx), tokenCallWait)
+		defer cancel()
+		name, secret, err = issue(making, people)
+		made = err == nil
 		return secret, err
 	})
-	return name, err
+	if err == nil || !made {
+		return name, err
+	}
+	// Nobody can read this token, so it ends also when the start ends now.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), tokenCallWait)
+	defer cancel()
+	if revokeErr := people.RevokeToken(ctx, name); revokeErr != nil && !errors.Is(revokeErr, identity.ErrNotFound) {
+		err = fmt.Errorf("%w. The new token %s is still active, because the server cannot revoke it: %w. Run tsune token revoke %s%s", err, name, revokeErr, shellWord(name), flag)
+	}
+	return "", err
 }
 
 func writeToken(path, temporary string, issue func() (secret string, err error)) error {

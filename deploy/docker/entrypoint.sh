@@ -91,7 +91,7 @@ runner_yaml() {
 }
 
 # control_plane_command is one command, so started in the background its PID
-# is the control plane's.
+# is the control plane's. The arguments of the container are flags of tsune start.
 control_plane_command() {
 	local name
 	as_tsune=(env)
@@ -99,6 +99,7 @@ control_plane_command() {
 		as_tsune+=(-u "$name")
 	done
 	as_tsune+=(/usr/local/sbin/tsune)
+	start=("${as_tsune[@]}" start --config "$data/config.yaml" "$@")
 }
 
 # The runner runs without TSUNE_PROXY_SECRET. Only the control plane checks
@@ -150,7 +151,7 @@ main() {
 	step_users
 	acp_programs
 	create_step_users
-	control_plane_command
+	control_plane_command "$@"
 	runner_command
 	install -d -m 0700 "$(dirname "$runner_config")"
 	(umask 077 && runner_yaml >"$runner_config.tmp")
@@ -158,7 +159,7 @@ main() {
 	prepare_data
 
 	trap 'stop; exit 0' TERM INT
-	"${as_tsune[@]}" start --config "$data/config.yaml" &
+	"${start[@]}" &
 	control_plane=$!
 	wait_for_control_plane
 	"${as_runner[@]}" runner start --config "$runner_config" &

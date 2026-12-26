@@ -55,6 +55,10 @@ To open Tsune from your phone or another computer, read
 Never open the database from the host while the container runs. File locks do not work across
 the file sharing of Docker Desktop, and the database can be damaged.
 
+The container gives each argument after the name of the image to `tsune start`, and so does `command:` in a
+Compose file. [Commands](commands.md#flags-of-tsune-start) lists the flags. A wrong argument stops the
+container.
+
 `/data` belongs to the control plane's user, so change its files through `docker exec` as that
 user. Copy `config.yaml` out, edit it, copy it back and reload:
 

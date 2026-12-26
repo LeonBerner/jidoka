@@ -605,3 +605,23 @@ func TestAnUnknownTokenRoleAllowsNothing(t *testing.T) {
 		}
 	}
 }
+
+func TestANumberedTokenTakesTheFirstFreeName(t *testing.T) {
+	store, _ := openAuthTestStore(t)
+	secrets := map[string]bool{}
+	for _, want := range []string{"local-commands-web", "local-commands-web-2", "local-commands-web-3"} {
+		name, secret, err := store.CreateNumberedToken(t.Context(), "local-commands-web", RoleOperator)
+		if err != nil || name != want || secret == "" || secrets[secret] {
+			t.Fatalf("name = %q, err = %v; want the name %q and a secret of its own", name, err, want)
+		}
+		secrets[secret] = true
+		if name == "local-commands-web-2" {
+			if err := store.RevokeToken(t.Context(), name); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if name, secret, err := store.CreateNumberedToken(t.Context(), "a/b", RoleOperator); err == nil {
+		t.Errorf("name = %q, secret = %t, err = nil; want the refusal of a name that no token can have", name, secret != "")
+	}
+}

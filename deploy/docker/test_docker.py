@@ -111,6 +111,16 @@ class RunnerConfigTests(unittest.TestCase):
 class RunnerProcessTests(unittest.TestCase):
     """The runner runs as root with the container's environment, less what only the control plane may hold."""
 
+    def test_the_arguments_of_the_container_are_flags_of_tsune_start(self):
+        for arguments in [[], ["--commands-token-file=/data/state/commands.token", "--role", "a b"]]:
+            result = subprocess.run(
+                [BASH, "-c", 'source "$1"; shift; variables=(); kept=(); control_plane_command "$@"; printf "%s\\n" "${start[@]}"', "_", str(ENTRYPOINT), *arguments],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines()[-3 - len(arguments):], ["start", "--config", "/data/config.yaml", *arguments])
+
     def test_the_runner_never_holds_the_proxys_secret(self):
         result = subprocess.run(
             [BASH, "-c", 'source "$1"; tsune=/usr/bin/env; runner_command; "${as_runner[@]}"', "_", str(ENTRYPOINT)],
