@@ -1,7 +1,7 @@
 # Change paths
 
-Five changes touch many files: a job field, an option of an agent, a setting, a harness and a merge
-rule. This page lists the files of each, in the order that works best. Skip a line that your change
+Six changes touch many files: a job field, an option of an agent, a setting, a harness, a merge rule
+and the API. This page lists the files of each, in the order that works best. Skip a line that your change
 does not need. After each path, run `just check` and [the formal checks](setup.md#formal-checks) that
 cover the files.
 
@@ -174,3 +174,23 @@ gate and the review is in `internal/step/contract`.
 8. Document the rule in `docs/merging.md`.
 
 Judge a pull request at one head, and merge that head only. An answer about an older head merges nothing.
+
+## Change the API
+
+A server and its clients can come from different versions of Tsune. Before a command does its work, it
+asks the server for its [API revision](../../GLOSSARY.md) with `ServerService.GetServer`. If one side is
+too old, the command stops and names the side to update. The web app comes with its server, so it does
+not ask.
+
+`api/tsune/revision/revision.go` has the three numbers. Raise them in the pull request that changes the
+API:
+
+| The change | Raise |
+| --- | --- |
+| An older client no longer works, because a method or a field went, got another name or another meaning, or is now required | `current` by one, and `oldestClient` to the new `current` |
+| A client in Go no longer works with an older server, because it needs a new method, field or meaning | `current` by one, and `oldestServer` to the new `current` |
+| Both | `current` by one, and both others to the new `current` |
+| A new method or field that no client needs yet | Nothing |
+
+Never lower a number. Every older client must be able to read the answer of `GetServer`. So never change
+the name of the method, its access, or the number and the meaning of a field in the answer.

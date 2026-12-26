@@ -37,5 +37,12 @@ const (
 // Check compares a client with the server that it calls. A server that reports no revision has the
 // revision 0, which is older than every client accepts.
 func Check(client, server Side) Verdict {
-	return Compatible
+	switch {
+	case server.Revision < client.OldestAccepted:
+		return UpdateServer
+	case client.Revision < server.OldestAccepted:
+		return UpdateClient
+	default:
+		return Compatible
+	}
 }

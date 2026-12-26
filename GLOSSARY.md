@@ -219,9 +219,20 @@ _Avoid_: guideline, best practice
 
 ## Running
 
+**Server**:
+The one Tsune program on a machine. It has two parts, which talk only through the runner protocol.
+The control plane decides, and a runner runs steps. Today a person starts each part with its own
+command. A client, such as a command or the web app, reaches the server at its address.
+_Avoid_: node, instance
+
+**API revision**:
+The number of the API that a client or a server was built with. Each side also knows the oldest
+revision of the other side that it works with.
+_Avoid_: API version, protocol version
+
 **Control plane**:
-The server that holds every job and hands runs to runners. It never runs a step.
-_Avoid_: server, backend, coordinator
+The part of the server that holds every job and hands runs to runners. It never runs a step.
+_Avoid_: backend, coordinator
 
 **Runner**:
 A daemon that asks the control plane for runs and executes their steps. It runs on a laptop, a

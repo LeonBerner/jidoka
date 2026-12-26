@@ -28,6 +28,7 @@ func (s *Server) mountAPI(mux *http.ServeMux, role Role) {
 	}
 	hide := connect.WithHandlerOptions(s.hideInternalErrors(), callCodes())
 	limit := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), hide)
+	mount(tsunev1connect.NewServerServiceHandler(serverAPI{}, limit))
 	mount(tsunev1connect.NewRunnerServiceHandler(runnerAPI{current: s.current, callers: s.callers, fleet: s.fleet, store: s.store, engine: s.engine, now: s.now, log: s.log}, limit))
 	mount(tsunev1connect.NewJobServiceHandler(s.jobAPI(), limit))
 	mount(tsunev1connect.NewRunServiceHandler(runAPI{callers: s.callers, store: s.store}, limit))
