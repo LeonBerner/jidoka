@@ -34,9 +34,10 @@ func newFactoryCommand(options *commandOptions) *cobra.Command {
 	check := &cobra.Command{
 		Use:   "check",
 		Short: "Check that the factory loads against config.yaml, with no server and no database",
-		Long: "Run the checks that tsune start and tsune reload run on config.yaml and the factory: the built-in files,\n" +
-			"with those of the factory directory over them. Print every problem that they find. Run it before a restart\n" +
-			"or a reload, and in CI.",
+		Long: "Load config.yaml and the factory as tsune start does: the built-in files of this program, with those of\n" +
+			"the factory directory over them. Print every problem, or what the factory directory replaces and adds.\n" +
+			"Run it before a restart or a reload, and in CI. A control plane that runs another version of Tsune has\n" +
+			"its own built-in files.",
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			tsuneConfig, err := loadConfig(options)
@@ -62,6 +63,7 @@ func checkFactory(folder factory.Folder, tsuneConfig config.Config, output io.Wr
 	}
 	fmt.Fprintf(output, "factory loads: %s, %s, %s\n", evalCount(len(loaded.Pipelines), "pipeline", "pipelines"),
 		evalCount(len(loaded.Agents), "agent", "agents"), evalCount(len(loaded.Automations), "automation", "automations"))
+	fmt.Fprintln(output, loaded.Folder.Summary())
 	return nil
 }
 

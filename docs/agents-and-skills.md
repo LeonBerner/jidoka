@@ -275,10 +275,10 @@ recorded usage look the same either way.
 
 ### How agents use skills
 
-`init` installs the skills that Tsune ships, such as `core`. `core` is the router: it sends the
-agent to a playbook for the kind of work, and to the principles that apply.
-`tsune factory upgrade` keeps the shipped skills current and keeps your edits, as it does for
-every shipped file.
+Tsune has built-in skills, such as `core`. They are in effect in every factory that does not replace
+them. `core` is the router: it sends the agent to a playbook for the kind of work, and to the
+principles that apply. A file in `factory/skills/core/` replaces the built-in file with the same path,
+and the other files of the skill stay the [built-in ones](factory.md#the-built-in-files-and-the-directory).
 
 The playbooks of the router cover work inside a step: bug fix, feature, refactoring,
 performance, investigation, frontend, formal verification and writing a skill. Work that
@@ -351,7 +351,8 @@ The factory does not load when a skill is broken:
 - front matter without a `description`, or with a `name` that is not the name of the folder
 - a relative link to a file that is not in `skills/`
 
-A file beside the skill folders, such as `skills/README.md`, is not part of the factory.
+A `README.md` beside the skill folders is not part of the factory. Any other file there stops the
+load.
 
 A broken skill in the home repository does not stop the factory. A skill is broken there when
 its `SKILL.md` does not read, or names another folder. The step leaves the skill out, names it

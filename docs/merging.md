@@ -42,8 +42,8 @@ code. Start from one question: "Which risks do our pull requests manage here, an
 2. Copy it to `.tsune/merge-policy.md` in the repository.
 3. Commit it to the repository's default branch. The merge gate reads the policy only from there.
 
-If a repository has no `.tsune/merge-policy.md`, the gate uses the factory's
-`factory/prompts/merge-policy.md`. The shipped default is
+If a repository has no `.tsune/merge-policy.md`, the gate uses `factory/prompts/merge-policy.md`. If
+the factory directory has no such file, the gate uses the built-in policy,
 [`examples/factory/prompts/merge-policy.md`](../examples/factory/prompts/merge-policy.md).
 
 ## Run a pipeline without the merge gate

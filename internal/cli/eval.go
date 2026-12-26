@@ -77,6 +77,7 @@ func newEvalCommand(options *commandOptions) *cobra.Command {
 	start.Flags().Int32Var(&count, "count", 20, "with no job named, how many jobs to replay, from 1 to 100")
 	start.Flags().Int32Var(&trials, "trials", 1, "how many times to replay each job, from 1 to 5. The jobs times the trials is at most 100")
 	start.Flags().BoolVar(&folderOnly, "folder-only", false, "read the candidate from its directory alone, with no built-in file under it")
+	_ = start.Flags().MarkHidden("folder-only")
 	start.Flags().BoolVar(&dryRun, "dry-run", false, "check that the candidate loads, say what it holds, and start nothing")
 
 	var wait bool

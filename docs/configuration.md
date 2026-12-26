@@ -56,7 +56,7 @@ operator token.
    It applies `config.yaml` too, as `tsune reload` does. Only an admin sees this button.
 
 If the changed files do not load, or `config.yaml` refuses them, the web app says why in place of
-the buttons. It shows the error that `tsune reload` and `tsune factory check` would show.
+the buttons. It shows the error that `tsune reload` would show.
 
 ## Files and paths
 
@@ -102,7 +102,7 @@ server:
   listen: 127.0.0.1:7331
   # public_url: https://tsune.example.com
   database: state/jobs.db
-  factory: factory
+  # factory: factory
   default_pipeline: default
   run_timeout: 60m
   # queue_timeout: 4h
@@ -158,7 +158,7 @@ github:
 | `server.public_url` | URL | none | The base URL of the web app, such as `https://tsune.example.com`. See [Public URL](#public-url) |
 | `server.trusted_proxies` | list of addresses and CIDRs | empty, which trusts the header of no one | The addresses that the proxies in front of the control plane connect from. See [Trusted proxies](#trusted-proxies) |
 | `server.database` | path or URL | `state/jobs.db` | A SQLite file, or a PostgreSQL URL that starts with `postgres://` or `postgresql://`. Back it up. See [Database](#database) |
-| `server.factory` | path | `factory` | The [factory directory](factory.md). Its files replace the built-in files with the same path. The directory can be missing only at the default path |
+| `server.factory` | path | `factory` | The [factory directory](factory.md). Its files replace the built-in files with the same path. If you set it, the directory must exist |
 | `server.default_pipeline` | pipeline name | `default` | The pipeline of a job that names none. It cannot declare required [pipeline inputs](pipelines.md#pipeline-inputs), which are inputs with no `default:` |
 | `server.run_timeout` | duration, `1s` or more | `60m` | The deadline of one run, when its pipeline sets none |
 | `server.queue_timeout` | duration, `1s` or more | no limit | How long one run can wait for a runner before its job fails, when its pipeline sets no `queue_timeout`. See [Pipelines](pipelines.md) |

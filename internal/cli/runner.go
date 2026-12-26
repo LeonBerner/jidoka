@@ -66,6 +66,7 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			people := identity.New(db, runners)
 			saved := factory.NewStore(db, store)
 			log := newTimestampWriter(options.stderr, time.Now)
+			fmt.Fprintf(log, "tsune: %s\n", loaded.Folder.Summary())
 			var outside []controlplane.Option
 			// Linux lets no other program take the loopback address beside a wildcard, and refuses a second listener of our own.
 			if runtime.GOOS != "linux" {

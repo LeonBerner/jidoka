@@ -32,12 +32,12 @@ Check the factory before each restart or reload, and in CI on each change to `fa
 
    ```sh
    $ tsune factory check
-   factory loads: 1 pipeline, 6 agents, 0 automations
+   factory loads: 2 pipelines, 6 agents, 0 automations
+   2 files from /srv/tsune/factory: replaces prompts/rules.md; adds pipelines/ours.yaml
    ```
 
-   The command runs the checks that `tsune start` and `tsune reload` run on `config.yaml`, the
-   built-in files and the factory directory. It needs no server, no database and no network. The
-   counts include the built-in files.
+   The first line counts the built-in files too. The second line says what the factory directory
+   replaces and adds, and `tsune start` writes the same line to its log.
 2. If the factory does not load, fix each problem that the command prints, and run it again.
    The command prints one problem a line, with the path of the file inside the factory, and
    exits 1.
@@ -45,7 +45,13 @@ Check the factory before each restart or reload, and in CI on each change to `fa
 4. To check another factory directory against that `config.yaml`, add `--dir <directory>`. In CI,
    use it to check the `factory/` of a pull request.
 
-The web app shows the same problems for a change to the factory on Pipelines, Agents, Automations
+The command loads `config.yaml` and the factory in the same way as `tsune start`. It needs no server,
+no database and no network. It uses the built-in files of the `tsune` program that you run, and
+`tsune reload` uses those of the control plane that runs. If you update Tsune, restart the control
+plane, or the two can differ. `tsune eval start` also uses the built-in files of the program that you
+run.
+
+The web app shows the problems of a change to the factory on Pipelines, Agents, Automations
 and Evals, before you press **Reload**.
 
 ## Reload the factory
@@ -56,6 +62,9 @@ and Evals, before you press **Reload**.
    If it is not valid, the control plane keeps the factory that it has and reports the problem.
 3. If `tsune reload` names a setting that
    [needs a restart](configuration.md#settings-that-need-a-restart), restart the control plane.
+
+If the factory directory is in a git checkout, do not reload during a pull. Reload after it. A reload
+during a pull can read some old files and some new ones.
 
 A control plane that runs as separate processes, one for each role, cannot reload. Check its
 factory, then restart it.
@@ -106,7 +115,7 @@ Tsune reads the built-in files, then lays the files of the factory directory ove
 
 - **A file with the path of a built-in file** replaces the whole built-in file. This is so for each
   kind of file, also for the merge gate and the merge policy. Tsune never merges two files line by
-  line.
+  line. A skill is a folder of files, so each file of a skill is replaced alone.
 - **Any other factory file** is a new file beside the built-in ones. A new pipeline can name a
   built-in pipeline in `extends`. A file that replaces a built-in pipeline cannot extend the pipeline
   that it replaces.
@@ -117,19 +126,37 @@ A copy of a built-in file counts as your file, even when nobody edited it. Tsune
 `manifest.yaml` to choose a file.
 
 If the factory directory does not exist, the built-in files are the whole factory. This is so only
-for the default directory, `factory/` beside `config.yaml`. If `server.factory`, `--dir` or
-`--factory` names another directory, it must exist. A wrong name would otherwise replace your merge
-policy with the built-in one.
+when nothing names the directory. If `server.factory`, `--dir` or `--factory` names it, it must exist,
+also when the name is `factory`.
 
-If Tsune cannot read a part of the directory, the factory does not load. Tsune never uses a built-in
-file in place of a file that it cannot read. The `skills/` and `projects/` directories cannot be
-links or hold links.
+### Names that stop the load
+
+A file with a wrong name would leave the built-in file in effect, such as the built-in merge policy.
+So the factory does not load in these cases, and the error names each path:
+
+- **A name that nothing reads**, such as `pipelines/default.yml`, `prompt/rules.md` or a `LICENSE` at
+  the top. This is so for each file and folder in the factory directory.
+- **Two paths that differ only in case**, such as `prompts/Rules.md` beside the built-in
+  `prompts/rules.md`. On some disks, they are one file.
+- **A file or a folder that Tsune cannot read.** Tsune never uses a built-in file in its place. The
+  `skills/` and `projects/` directories cannot be links or hold links.
+
+Tsune leaves out these names, so you can keep them in the directory:
+
+- a name with a dot at the start, such as `.git` or `.DS_Store`
+- a `README.md` at the top, directly in the folder of a kind such as `agents/`, or in a project
+  overlay. A `README.md` in a skill is a file of the skill
+- `manifest.yaml` at the top
 
 ### Files from a repository
 
 Only the factory directory can replace a built-in file or add a factory file. Tsune never reads a
 pipeline, an agent, a prompt or a script from the repository that a job works on, because an agent
-writes there. These are the only files for Tsune that a repository can give:
+writes there. There is one exception, and only a person can make it. The factory directory can be in
+a checkout of a repository. It can also be a link into one, and so can a folder in it, such as
+`prompts/`. Whoever can change that checkout can then change the factory.
+
+These are the only files for Tsune that a repository can give:
 
 | File | Where Tsune reads it | Why a change cannot use its own version |
 | --- | --- | --- |
@@ -139,7 +166,9 @@ writes there. These are the only files for Tsune that a repository can give:
 | [`.tsune/merge-policy.md`](merging.md#choose-a-merge-policy) | The default branch | The prompt of the `merge-gate` agent tells it to read the policy only there. No code enforces this for the agent |
 
 The [tripwire](merging.md#tripwire-paths) sends each pull request that changes one of these files to a
-person. A [home repository](home-repository.md) can also give skills, from its default branch. A skill
+person.
+
+A [home repository](home-repository.md) can also give skills, from its default branch. A skill
 of the factory wins over a skill of the home with the same name. The tripwire does not cover the
 skills of a home.
 

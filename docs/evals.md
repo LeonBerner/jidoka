@@ -125,8 +125,7 @@ variants of a factory, starts an eval of each over the same jobs, and compares t
 
 | Flag | Command | Default | What it does |
 | --- | --- | --- | --- |
-| `--factory <dir>` | `eval start` | the factory of `config.yaml` | The candidate factory directory |
-| `--folder-only` | `eval start` | off | Read the candidate from its directory alone, with no built-in file under it. Use it to try a factory without a built-in file |
+| `--factory <dir>` | `eval start` | the factory of `config.yaml` | The candidate factory directory. Its files lie over the built-in files of the `tsune` program that you run |
 | `--count` | `eval start` | `20` | With no job named, how many jobs to replay, from 1 to 100 |
 | `--trials` | `eval start` | `1` | How many times to replay each job, from 1 to 5. The jobs times the trials is at most 100 |
 | `--dry-run` | `eval start` | off | Check that the candidate loads, say what it holds, and start nothing |

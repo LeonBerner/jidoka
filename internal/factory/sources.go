@@ -250,7 +250,30 @@ func checkSources(sources map[string]string) error {
 			return err
 		}
 	}
-	return nil
+	var shared []string
+	for path := range sources {
+		if !strings.HasPrefix(path, projectsKind.directory+"/") {
+			shared = append(shared, path)
+		}
+	}
+	return checkCase(shared, func(path string) string { return path })
+}
+
+// checkCase finds paths that are one file on a disk that ignores case, where a
+// run would get either of them.
+func checkCase(paths []string, name func(string) string) error {
+	slices.Sort(paths)
+	first := map[string]string{}
+	var problems []error
+	for _, path := range paths {
+		folded := strings.ToLower(path)
+		if other, found := first[folded]; found {
+			problems = append(problems, fmt.Errorf("%s and %s differ only in case: rename or remove one of them", name(other), name(path)))
+			continue
+		}
+		first[folded] = path
+	}
+	return errors.Join(problems...)
 }
 
 func eachSource(sources map[string]string, kind sourceKind, visit func(name, body string) error) error {

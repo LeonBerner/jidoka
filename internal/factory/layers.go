@@ -7,7 +7,11 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
 )
 
 type Origin string
@@ -46,100 +50,222 @@ func ReadLayers(builtIn fs.FS, folder Folder) (Layers, error) {
 	if err != nil {
 		return Layers{}, err
 	}
-	files, err := readFolder(folder)
+	read, err := readFolder(folder)
 	if err != nil {
 		return Layers{}, err
 	}
-	layers := Layers{Sources: map[string]string{}, Origins: map[string]Origin{}}
+	layers := Layers{Sources: map[string]string{}, Origins: map[string]Origin{}, Folder: FolderFiles{Path: folder.Path, Exists: read.exists}}
 	for path, body := range shipped {
-		if _, found := kindOf(path); found {
+		if _, found := kindOf(path); found && !read.hides(path) {
 			layers.Sources[path] = string(body)
 			layers.Origins[path] = OriginProgram
 		}
 	}
-	maps.Copy(layers.Sources, files)
-	for path := range files {
+	for _, path := range slices.Sorted(maps.Keys(read.files)) {
+		if layers.Origins[path] == OriginProgram {
+			layers.Folder.Replaces = append(layers.Folder.Replaces, path)
+		} else {
+			layers.Folder.Adds = append(layers.Folder.Adds, path)
+		}
+		layers.Sources[path] = read.files[path]
 		layers.Origins[path] = OriginFolder
 	}
-	return layers, nil
+	return layers, errors.Join(read.problems...)
 }
 
-func readFolder(folder Folder) (map[string]string, error) {
-	directory := folder.Path
-	sources := map[string]string{}
-	if _, err := os.Lstat(directory); errors.Is(err, fs.ErrNotExist) {
-		if folder.NamedBy != "" {
-			return nil, fmt.Errorf("%s: the factory folder %s does not exist", folder.NamedBy, directory)
-		}
-		return sources, nil
+const maxNamedFiles = 5
+
+func (f FolderFiles) Summary() string {
+	count := len(f.Replaces) + len(f.Adds)
+	switch {
+	case !f.Exists:
+		return fmt.Sprintf("only the built-in files are in effect: %s does not exist", f.Path)
+	case count == 0:
+		return fmt.Sprintf("only the built-in files are in effect: %s has no factory files", f.Path)
 	}
-	if _, err := os.ReadDir(directory); err != nil {
+	noun := "files"
+	if count == 1 {
+		noun = "file"
+	}
+	var parts []string
+	for _, part := range []struct {
+		verb  string
+		paths []string
+	}{{"replaces", f.Replaces}, {"adds", f.Adds}} {
+		if len(part.paths) == 0 {
+			continue
+		}
+		names := strings.Join(part.paths, ", ")
+		if count > maxNamedFiles {
+			names = strconv.Itoa(len(part.paths))
+		}
+		parts = append(parts, part.verb+" "+names)
+	}
+	separator := "; "
+	if count > maxNamedFiles {
+		separator = ", "
+	}
+	return fmt.Sprintf("%d %s from %s: %s", count, noun, f.Path, strings.Join(parts, separator))
+}
+
+type folderRead struct {
+	directory string
+	exists    bool
+	files     map[string]string
+	size      int
+	// unread are the paths of files and folders that have a problem.
+	unread   []string
+	problems []error
+}
+
+func readFolder(folder Folder) (*folderRead, error) {
+	read := &folderRead{directory: folder.Path, files: map[string]string{}}
+	if _, err := os.Lstat(folder.Path); errors.Is(err, fs.ErrNotExist) {
+		return read, folder.missing()
+	}
+	entries, err := os.ReadDir(folder.Path)
+	if err != nil {
 		return nil, fmt.Errorf("read the factory folder: %w", err)
 	}
-	total := 0
-	for _, kind := range sourceKinds {
-		paths, err := kind.find(directory)
-		if err != nil {
-			return nil, kind.problem(cmp.Or(kind.file, kind.directory), err)
+	read.exists = true
+	for _, entry := range entries {
+		name := entry.Name()
+		if leftOut(name) || name == ManifestName {
+			continue
 		}
-		for _, relative := range paths {
-			if err := checkName(kind, relative); err != nil {
-				return nil, err
-			}
-			body, err := readFile(filepath.Join(directory, filepath.FromSlash(relative)))
-			if err != nil {
-				return nil, kind.problem(relative, err)
-			}
-			if kind.carried {
-				if total += len(body); total > maxFactoryFiles {
-					return nil, errFilesTooBig
-				}
-			}
-			sources[relative] = body
+		index := slices.IndexFunc(sourceKinds, func(kind sourceKind) bool { return name == cmp.Or(kind.file, kind.directory) })
+		if index < 0 {
+			read.problem(name, fmt.Errorf("%s: nothing reads this name, so correct it or move it out of the factory folder", name))
+			continue
+		}
+		switch kind := sourceKinds[index]; {
+		case kind.file != "":
+			err = read.file(kind, name)
+		case kind.nested:
+			err = read.tree(kind)
+		default:
+			err = read.flat(kind)
+		}
+		if err != nil {
+			return nil, err
 		}
 	}
-	return sources, nil
+	return read, nil
 }
 
-// find never hides a read error, because the built-in files would then replace
-// the ones that it could not read.
-func (k sourceKind) find(directory string) ([]string, error) {
-	root := filepath.Join(directory, cmp.Or(k.file, k.directory))
-	info, err := os.Lstat(root)
+func (f Folder) missing() error {
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil, nil
-	case err != nil:
-		return nil, err
-	case k.file != "":
-		return []string{k.file}, nil
+	case f.NamedBy == "":
+		return nil
+	case strings.HasPrefix(f.NamedBy, "--"):
+		return fmt.Errorf("%s: the factory folder %s does not exist", f.NamedBy, f.Path)
 	}
-	var paths []string
-	if !k.nested {
-		entries, err := os.ReadDir(root)
-		for _, entry := range entries {
-			if k.holds(entry.Name()) {
-				paths = append(paths, k.directory+"/"+entry.Name())
+	return fmt.Errorf("%s: the factory folder %s does not exist: create it, or remove %s from the configuration to use the default folder", f.NamedBy, f.Path, f.NamedBy)
+}
+
+// leftOut are the names that people and their tools keep beside factory files.
+func leftOut(relative string) bool {
+	base := path.Base(relative)
+	if strings.HasPrefix(base, ".") {
+		return true
+	}
+	if base != "README.md" {
+		return false
+	}
+	shared := relative
+	if strings.HasPrefix(relative, projectsKind.directory+"/") {
+		_, shared, _ = overlayPath(relative)
+	}
+	kind, _ := kindOf(shared)
+	return kind != skillsKind
+}
+
+func (r *folderRead) hides(relative string) bool {
+	return slices.ContainsFunc(r.unread, func(unread string) bool {
+		return relative == unread || strings.HasPrefix(relative, unread+"/")
+	})
+}
+
+func (r *folderRead) problem(relative string, err error) {
+	r.unread = append(r.unread, relative)
+	r.problems = append(r.problems, err)
+}
+
+func (r *folderRead) flat(kind sourceKind) error {
+	entries, err := os.ReadDir(filepath.Join(r.directory, kind.directory))
+	if err != nil {
+		r.problem(kind.directory, kind.problem(kind.directory, err))
+		return nil
+	}
+	for _, entry := range entries {
+		relative := kind.directory + "/" + entry.Name()
+		switch {
+		case leftOut(relative):
+		case entry.IsDir() || !kind.holds(entry.Name()):
+			r.problem(relative, kind.unknown(relative))
+		default:
+			if err := r.file(kind, relative); err != nil {
+				return err
 			}
 		}
-		return paths, err
 	}
-	if !info.IsDir() {
-		return nil, fmt.Errorf("%s must be a folder, and not a link or a file", root)
-	}
-	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
+	return nil
+}
+
+func (r *folderRead) tree(kind sourceKind) error {
+	return filepath.WalkDir(filepath.Join(r.directory, kind.directory), func(target string, entry fs.DirEntry, err error) error {
+		// The walk only visits paths under the directory, so Rel cannot fail.
+		relative, _ := filepath.Rel(r.directory, target)
+		relative = filepath.ToSlash(relative)
+		switch {
+		case leftOut(relative):
+			if entry.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		case err != nil:
+			r.problem(relative, kind.problem(relative, err))
+			return nil
+		case entry.IsDir():
+			return nil
+		case entry.Type()&fs.ModeSymlink != 0 || relative == kind.directory:
+			r.problem(relative, fmt.Errorf("%s: must be a folder or a regular file, and not a link", relative))
+			return nil
+		case !kind.holds(strings.TrimPrefix(relative, kind.directory+"/")):
+			r.problem(relative, kind.unknown(relative))
+			return nil
 		}
-		if entry.Type()&fs.ModeSymlink != 0 {
-			return fmt.Errorf("%s must be a regular file or a folder, and not a link", path)
-		}
-		// The walk only visits paths under root, so Rel cannot fail.
-		file, _ := filepath.Rel(root, path)
-		if file = filepath.ToSlash(file); k.holds(file) {
-			paths = append(paths, k.directory+"/"+file)
-		}
-		return nil
+		return r.file(kind, relative)
 	})
-	return paths, err
+}
+
+// file returns an error only when the folder has too much to read on.
+func (r *folderRead) file(kind sourceKind, relative string) error {
+	if err := checkName(kind, relative); err != nil {
+		r.problem(relative, err)
+		return nil
+	}
+	body, err := readFile(filepath.Join(r.directory, filepath.FromSlash(relative)))
+	if err != nil {
+		r.problem(relative, kind.problem(relative, err))
+		return nil
+	}
+	if kind.carried {
+		if r.size += len(body); r.size > maxFactoryFiles {
+			return errFilesTooBig
+		}
+	}
+	r.files[relative] = body
+	return nil
+}
+
+func (k sourceKind) unknown(relative string) error {
+	form := strings.Replace(k.pattern, "*", "<name>", 1)
+	switch k {
+	case skillsKind:
+		form = "<skill>/<file>"
+	case projectsKind:
+		form = "<repo>/<file>"
+	}
+	return fmt.Errorf("%s: nothing reads this name: a file in %s/ is %s/%s", relative, k.directory, k.directory, form)
 }
