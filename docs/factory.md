@@ -44,6 +44,15 @@ of steps that call them.
 3. To see how your files differ from the built-in ones, run `tsune setup diff`.
    Add a file to compare only that file.
 
+One job can get something else than these files say, for two reasons:
+
+- **The merge policy of a repository.** The merge gate uses `prompts/merge-policy.md` only for a
+  repository that has no [`.tsune/merge-policy.md`](merging.md#choose-a-merge-policy) on its default
+  branch.
+- **A [project overlay](agents-and-skills.md#how-an-overlay-applies).** A file in `projects/<repo>/`
+  changes the shared files for the jobs of one project. Tsune adds a prompt of the overlay after the
+  shared prompt. A skill of the overlay replaces the whole shared skill.
+
 ## Change a built-in file
 
 1. Run `tsune setup eject <file>`, such as `tsune setup eject prompts/merge-policy.md`.
@@ -140,16 +149,16 @@ no database. They take the directory from `config.yaml`, or from `--dir <directo
 | --- | --- | --- | --- |
 | `program` | `program` | Not there | The built-in file |
 | `folder (changed)` | `folder` | `changed` | Your file replaces a built-in file and differs from it |
-| `folder (new)` | `folder` | `new` | Your file has no built-in file |
+| `folder (new)` | `folder` | `new` | Your file has no built-in file. A project overlay has this mark too |
 | `folder (equal)` | `folder` | `equal` | Your file is a copy of the built-in file, and gets no updates |
 
 | Exit code | Meaning |
 | --- | --- |
 | 0 | The command did its work. For `diff`, this is so also when files differ |
-| 1 | The factory does not load, or `eject` could not write the file |
-| 2 | The name of a file is wrong, `eject` refused to copy, a directory that you named does not exist, or `config.yaml` is not valid |
+| 1 | The factory has a problem that `check` finds, such as a file that does not parse or a wrong `default_pipeline` in `config.yaml`. Or `eject` could not read or write the directory |
+| 2 | The command could not start: the name of a file is wrong, a directory that you named does not exist, or `config.yaml` is missing or not valid. Or `eject` refused to copy |
 
-With `--json`, each command prints `folder` and `problems`. Each problem is a text, and the list is empty
+With `--json`, each command prints `folder`, as an absolute path, and `problems`. Each problem is a text, and the list is empty
 when the factory loads. `show` and `diff` add `files`. Each file has `path`, `origin` and `change`.
 `show <file>` adds `content`, and `diff` adds `diff` for a changed file. `check` adds `warnings`, each
 with a `path` and a `reason`.
@@ -184,7 +193,8 @@ JSON holds only UTF-8, so a byte that is not UTF-8 becomes the character U+FFFD.
 Tsune reads the built-in files, then lays the files of the factory directory over them:
 
 - **A file with the path of a built-in file** replaces the whole built-in file. This is so for each
-  kind of file, also for the merge gate and the merge policy. Tsune never merges two files line by
+  kind of file, also for the agent of the merge gate and for `prompts/merge-policy.md`. A repository
+  that has a merge policy of its own does not use that file. Tsune never merges two files line by
   line. A skill is a folder of files, so each file of a skill is replaced alone.
 - **Any other factory file** is a new file beside the built-in ones. A new pipeline can name a
   built-in pipeline in `extends`. A file that replaces a built-in pipeline cannot extend the pipeline
@@ -203,6 +213,10 @@ also when the name is `factory`.
 
 `tsune setup eject` never replaces a file. It also refuses a file or a folder in the directory that is a
 link, because the copy could then land in another place. The factory directory itself can be a link.
+
+The copy gets its name only when it is complete. If something stops the command before that, a file whose
+name starts with `.tsune-eject-` can stay. Tsune does not read it, and the next `eject` into the same
+folder removes it. On a disk with no hard links, the copy has its name from the start.
 
 A file can hold control characters that move the cursor or hide text. So `show` and `diff` print them as
 text on a terminal, such as `\x1b`. A file or a pipe gets the exact bytes. `check` always prints them as

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -46,8 +47,9 @@ func newSetupCommand(options *commandOptions) *cobra.Command {
 		Short: "Show, compare, check and copy the factory files in effect",
 		Long: "Tsune has built-in factory files, and a file in your factory folder replaces the built-in one with the\n" +
 			"same path. These commands read the folder on this machine. They need no server and no database.\n\n" +
-			"The exit code is 1 when the factory does not load. It is 2 for a wrong name, for a refused copy, for a\n" +
-			"folder that you named and that does not exist, and for a config.yaml that is not valid.",
+			"The exit code is 1 when the factory does not load against config.yaml, and when eject cannot read or\n" +
+			"write the folder. It is 2 for a wrong name, for a refused copy, for a folder that you named and that does\n" +
+			"not exist, and for a config.yaml that is missing or not valid.",
 		Args: cobra.NoArgs,
 		RunE: func(command *cobra.Command, _ []string) error { return command.Help() },
 	}
@@ -62,6 +64,9 @@ func newSetupShowCommand(options *commandOptions) *cobra.Command {
 		Short: "List the files in effect and where each comes from, or print one",
 		Long: "List each factory file in effect. A file comes from the program, or from your folder as a changed, a new\n" +
 			"or an equal file. With FILE, print that file.\n\n" +
+			"Two things can change what one job gets. A file in projects/ changes the shared prompts and skills for one\n" +
+			"project. And the merge gate uses .tsune/merge-policy.md on the default branch of the repository, if there is\n" +
+			"one, in place of prompts/merge-policy.md.\n\n" +
 			"If the factory does not load, no file is in effect. The command then prints each problem that tsune setup\n" +
 			"check finds, still prints the files, and exits with 1.\n\n" +
 			"Only a terminal gets control characters as text, such as \\x1b. A file or a pipe gets the exact bytes.",
@@ -125,8 +130,8 @@ func newSetupDiffCommand(options *commandOptions) *cobra.Command {
 		Use:   "diff [FILE]",
 		Short: "Show how your files differ from the built-in ones",
 		Long: "Print a unified diff for each file of your folder that replaces a built-in one. Then list your new files,\n" +
-			"and the copies that are equal to the built-in file. An equal copy gets no updates, so delete it if you do\n" +
-			"not need it. The exit code is 0 also when files differ.\n\n" +
+			"your project overlays, and the copies that are equal to the built-in file. An equal copy gets no\n" +
+			"updates, so delete it if you do not need it. The exit code is 0 also when files differ.\n\n" +
 			"If the factory does not load, no file is in effect. The command then prints each problem that tsune setup\n" +
 			"check finds, still prints the diffs, and exits with 1.\n\n" +
 			"Only a terminal gets control characters as text, such as \\x1b. A file or a pipe gets the exact bytes.",
@@ -142,7 +147,7 @@ func newSetupDiffCommand(options *commandOptions) *cobra.Command {
 		}
 		layers, answer := read.layers, setupFiles{Folder: read.folder, Problems: read.problems, Files: []setupFile{}}
 		for _, path := range paths {
-			if change := layers.Change(path); change != "" {
+			if change := layers.Change(path); change != "" || len(args) == 1 {
 				answer.Files = append(answer.Files, setupFile{Path: path, Origin: layers.Origins[path], Change: change, Diff: layers.Diff(path)})
 			}
 		}
@@ -151,7 +156,7 @@ func newSetupDiffCommand(options *commandOptions) *cobra.Command {
 			err = printJSON(options.stdout, answer)
 		case len(paths) == 0:
 		case len(args) == 1:
-			err = printText(options.stdout, setupDiffOf(args[0], answer.Files))
+			err = printText(options.stdout, setupDiffOf(answer.Files[0]))
 		default:
 			err = printText(options.stdout, setupDiff(answer.Files, read.loads()))
 		}
@@ -160,35 +165,47 @@ func newSetupDiffCommand(options *commandOptions) *cobra.Command {
 	return command
 }
 
-func setupDiffOf(path string, files []setupFile) string {
-	if len(files) == 0 {
-		return path + " comes from the program.\n"
+func setupDiffOf(file setupFile) string {
+	switch {
+	case file.Origin == factory.OriginProgram:
+		return file.Path + " comes from the program.\n"
+	case factory.IsOverlay(file.Path):
+		return file.Path + " is a project overlay, which changes the shared files for one project.\n"
+	case file.Change == factory.ChangeNew:
+		return file.Path + " is a new file, with no built-in file.\n"
+	case file.Change == factory.ChangeEqual:
+		return file.Path + " is equal to the built-in file. Delete it to get updates.\n"
 	}
-	switch files[0].Change {
-	case factory.ChangeNew:
-		return path + " is a new file, with no built-in file.\n"
-	case factory.ChangeEqual:
-		return path + " is equal to the built-in file. Delete it to get updates.\n"
-	}
-	return files[0].Diff
+	return file.Diff
 }
 
 func setupDiff(files []setupFile, loads bool) string {
-	var diffs strings.Builder
-	paths := map[factory.Change]string{}
+	var diffs, added, overlays, equal strings.Builder
 	for _, file := range files {
 		diffs.WriteString(file.Diff)
-		paths[file.Change] += "  " + file.Path + "\n"
+		list := &added
+		switch {
+		case file.Change == factory.ChangeChanged:
+			continue
+		case file.Change == factory.ChangeEqual:
+			list = &equal
+		case factory.IsOverlay(file.Path):
+			list = &overlays
+		}
+		list.WriteString("  " + file.Path + "\n")
 	}
 	var parts []string
 	if diffs.Len() > 0 {
 		parts = append(parts, diffs.String())
 	}
-	if added := paths[factory.ChangeNew]; added != "" {
-		parts = append(parts, "New files, with no built-in file:\n"+added)
-	}
-	if equal := paths[factory.ChangeEqual]; equal != "" {
-		parts = append(parts, "Equal to the built-in files. Delete these copies to get updates:\n"+equal)
+	for _, list := range []struct{ heading, paths string }{
+		{"New files, with no built-in file:", added.String()},
+		{"Project overlays, which change the shared files for one project:", overlays.String()},
+		{"Equal to the built-in files. Delete these copies to get updates:", equal.String()},
+	} {
+		if list.paths != "" {
+			parts = append(parts, list.heading+"\n"+list.paths)
+		}
 	}
 	if len(parts) == 0 && loads {
 		return "Each file in effect comes from the program.\n"
@@ -315,7 +332,13 @@ type setupRead struct {
 func (r setupRead) loads() bool { return len(r.problems) == 0 }
 
 func (r setupRead) problemText() string {
-	return "the factory does not load:\n" + strings.Join(r.problems, "\n")
+	var text strings.Builder
+	text.WriteString("the factory does not load:")
+	for _, problem := range r.problems {
+		// The text of a file can put a newline in a problem, and so forge the next one.
+		text.WriteString("\n" + strings.ReplaceAll(problem, "\n", "\n  "))
+	}
+	return text.String()
 }
 
 func (r setupRead) notInEffect() error {
@@ -330,8 +353,11 @@ func readSetup(folder factory.Folder, tsuneConfig *config.Config) (setupRead, er
 	if errors.Is(readProblem, factory.ErrFolderMissing) {
 		return setupRead{}, errors.New(visibleControls(readProblem.Error()))
 	}
-	read := setupRead{folder: folder.Path, layers: layers, problems: []string{}}
-	var err error
+	absolute, err := filepath.Abs(folder.Path)
+	if err != nil {
+		return setupRead{}, fmt.Errorf("find the factory folder: %w", err)
+	}
+	read := setupRead{folder: absolute, layers: layers, problems: []string{}}
 	if tsuneConfig == nil {
 		read.loaded, err = factory.LoadOver(factory.Shipped(), folder)
 	} else {

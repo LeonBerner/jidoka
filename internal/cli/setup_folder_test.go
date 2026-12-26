@@ -197,3 +197,80 @@ func TestSetupAsJSONNamesTheProblemOfAFileThatItCannotRead(t *testing.T) {
 		requireJSON(t, stdout, want)
 	}
 }
+
+func TestSetupShowAndDiffFindEachProblemThatOnlyALoadFinds(t *testing.T) {
+	big := strings.Repeat("x", 1<<20-1)
+	for _, test := range []struct {
+		name, problem string
+		files         map[string]string
+	}{
+		{"a wrong manifest", "manifest: ", map[string]string{"manifest.yaml": "[not closed\n"}},
+		{"too much only together with the built-in files", "less than 4 MiB", map[string]string{"prompts/a.md": big, "prompts/b.md": big, "prompts/c.md": big, "prompts/d.md": big}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			folderWith(t, test.files)
+			requireRefusal(t, 1, []string{"check"}, test.problem)
+			for _, command := range []string{"show", "diff"} {
+				if exitCode, _, stderr := setup(t, command); exitCode != 1 || !strings.Contains(stderr, test.problem) || !strings.HasSuffix(stderr, notInEffect) {
+					t.Errorf("setup %s exits %d, stderr = %q; want %q", command, exitCode, stderr, test.problem)
+				}
+			}
+		})
+	}
+}
+
+func TestSetupDiffListsProjectOverlaysApart(t *testing.T) {
+	const overlay = "projects/owner/app/prompts/rules.md"
+	folderWith(t, map[string]string{"agents/security.md": ourAgent, overlay: "Rules of one project.\n"})
+	want := "New files, with no built-in file:\n  agents/security.md\n\nProject overlays, which change the shared files for one project:\n  " + overlay + "\n"
+	if got := requireSetup(t, "diff"); got != want {
+		t.Errorf("setup diff prints %q, want %q", got, want)
+	}
+	if got, want := requireSetup(t, "diff", overlay), overlay+" is a project overlay, which changes the shared files for one project.\n"; got != want {
+		t.Errorf("setup diff of an overlay prints %q, want %q", got, want)
+	}
+}
+
+func TestSetupAsJSONHasTheAbsolutePathOfTheFolder(t *testing.T) {
+	directory, _ := configured(t)
+	writeConfigFile(t, directory, "ours/prompts/rules.md", "Our rules.\n")
+	for _, command := range []string{"show", "diff", "check"} {
+		var answer struct{ Folder string }
+		if err := json.Unmarshal([]byte(requireSetup(t, command, "--dir", "ours", "--json")), &answer); err != nil || !filepath.IsAbs(answer.Folder) || filepath.Base(answer.Folder) != "ours" {
+			t.Errorf("setup %s has the folder %q (%v), want an absolute path", command, answer.Folder, err)
+		}
+	}
+}
+
+func TestSetupDiffOfABuiltInFileAsJSON(t *testing.T) {
+	folder := folderWith(t, nil)
+	requireJSON(t, requireSetup(t, "diff", "agents/review.md", "--json"), object{
+		"folder": folder, "problems": []string{}, "files": []object{{"path": "agents/review.md", "origin": "program"}},
+	})
+}
+
+func TestSetupCheckOfWhatInitWrites(t *testing.T) {
+	folder := filepath.Join(initFactory(t), "factory")
+	exitCode, stdout, stderr := setup(t, "check")
+	if exitCode != 0 || !strings.HasPrefix(stdout, allLoaded) || strings.Count(stdout, "\n") != 2 || !strings.Contains(stdout, folder+": replaces ") {
+		t.Errorf("setup check exits %d, stdout = %q", exitCode, stdout)
+	}
+	want := "tsune: warning: these files equal the built-in ones. Delete them to get updates:\n"
+	for _, path := range builtInPaths(t) {
+		want += "  " + path + "\n"
+	}
+	if stderr != want {
+		t.Errorf("stderr = %q, want %q", stderr, want)
+	}
+}
+
+func TestSetupNeverLetsTheTextOfAFileForgeALine(t *testing.T) {
+	const forged = "factory loads: 9 pipelines"
+	folderWith(t, map[string]string{"agents/review.md": "---\nharness: claude\n\"x\\n" + forged + "\": red\n---\nReview.\n"})
+	for _, command := range []string{"check", "show"} {
+		_, _, stderr := setup(t, command)
+		if !strings.Contains(stderr, forged) || strings.Contains(stderr, "\n"+forged) {
+			t.Errorf("setup %s prints %q, want the text of the file not at the start of a line", command, stderr)
+		}
+	}
+}
