@@ -4176,6 +4176,9 @@ export const JobService: GenService<{
    * review. Its runner stops the work. It fails with NOT_FOUND when no job has
    * that ID, and with FAILED_PRECONDITION when the job ended already.
    *
+   * A cancel does not remove the pull request from the merge queue of the
+   * forge, so the forge can still merge it.
+   *
    * @generated from rpc tsune.v1.JobService.CancelJob
    */
   cancelJob: {
@@ -4323,8 +4326,14 @@ export const JobService: GenService<{
     output: typeof MergePullRequestResponseSchema;
   },
   /**
-   * DeleteJob removes a job that ended, with its runs, logs and history, for
-   * good. It fails with NOT_FOUND when no job has that ID.
+   * DeleteJob removes a job with its runs, logs and history, for good. It does
+   * not change the job's pull request, and Tsune no longer follows it.
+   *
+   * It fails with these codes:
+   *   - NOT_FOUND when no job has that ID
+   *   - FAILED_PRECONDITION when the job is queued or running, when it waits at
+   *     a gate, or when PullRequest.waits_for_checks is true. Cancel it first.
+   *   - FAILED_PRECONDITION while the runner still stops a job that ended
    *
    * @generated from rpc tsune.v1.JobService.DeleteJob
    */

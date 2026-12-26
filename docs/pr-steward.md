@@ -42,7 +42,7 @@ cancelled job whose pull request is still open.
 | Command | What it does |
 | --- | --- |
 | `/tsune fix` | Starts a fix run with every comment so far. Text after it, such as `/tsune fix the typo`, goes along |
-| `/tsune stop` | Cancels the job. The pull request stays open |
+| `/tsune stop` | Cancels the job. The pull request stays open. If it is in the [merge queue of the forge](run-api.md#cancel-a-job), it stays there, so the forge can still merge it |
 | `/tsune retry` | Runs the job again |
 
 A command in a quote or a code block does nothing. `stop` or `retry` with more words on the same
