@@ -66,6 +66,16 @@ A step's own budget comes from the pipeline, so only a change there raises it. R
 that a daily budget stopped offers no higher budget. The job's own budget was not the one spent.
 Raise the daily budget, or wait for the next UTC day, and the job can run again.
 
+With the command line, you can set a budget each time that you run an ended job again. The job does not need to be
+over its budget:
+
+```sh
+tsune job rerun j_5be2d863b6ca1daf --from implement --budget-tokens 4000000 --budget-usd 20
+```
+
+The new budget replaces the one that the job has. If you give only one of the two flags, the limit of the pipeline
+holds for the other unit, if it has one. The budget of a step and a daily budget still stop the job.
+
 ## Budget settings
 
 | Setting | Where | What it caps |

@@ -23,11 +23,12 @@ const (
 	matchTitleWidth  = 36
 )
 
-const jobNameHelp = "Name the job by its ID, by the start of its ID with at least 4 characters after \"j_\", or by its branch."
+const jobNameHelp = "Name the job by its ID, by the start of its ID with at least 4 characters after \"j_\", or by its branch. In a script, give the whole ID."
 
 func newJobCommand(options *commandOptions) *cobra.Command {
-	group := newGroup("job", "Start jobs and look at them", "Start jobs on a control plane, and look at them.")
+	group := newGroup("job", "Start, follow and change jobs", "Start jobs on a control plane, look at them, and change them.")
 	group.AddCommand(newJobStartCommand(options), newJobListCommand(options), newJobShowCommand(options), newJobLogCommand(options))
+	addJobChangeCommands(group, options)
 	return group
 }
 

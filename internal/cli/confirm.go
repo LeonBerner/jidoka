@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -18,7 +19,8 @@ func (c *confirmation) add(command *cobra.Command) {
 }
 
 func (c confirmation) check(options *commandOptions, asJSON bool) error {
-	if c.yes || !asJSON && isTerminal(options.stdin) && isTerminal(options.stderr) {
+	terminal, _ := options.stdin.(*os.File)
+	if c.yes || !asJSON && isTerminal(terminal) && isTerminal(options.stderr) && !inBackground(terminal) {
 		return nil
 	}
 	return wrongUse(errors.New("this command asks first, and nobody can answer here. If you are sure, add --yes"))
@@ -27,6 +29,12 @@ func (c confirmation) check(options *commandOptions, asJSON bool) error {
 func (c confirmation) ask(ctx context.Context, options *commandOptions, question string) error {
 	if c.yes {
 		return nil
+	}
+	if terminal, ok := options.stdin.(*os.File); ok {
+		// What came before the question, such as a pasted line, is no answer to it.
+		if err := discardInput(terminal); err != nil {
+			return fmt.Errorf("empty the input of the terminal before a question: %w", err)
+		}
 	}
 	fmt.Fprintf(options.stderr, "%s [y/N] ", question)
 	typed, err := besideContext(ctx, func() (string, error) {

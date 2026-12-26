@@ -136,6 +136,9 @@ func printJobPage(sheet jobSheet, found foundJob) {
 	printRuns(sheet, page.GetRuns())
 	fmt.Fprintln(sheet.out)
 	sheet.row("Next", nextAction(job))
+	if job.GetState() == tsunev1.JobState_JOB_STATE_FAILED {
+		sheet.exact("Run again", "tsune job rerun "+found.id+found.flags)
+	}
 	sheet.exact("Web app", found.plane.shown()+"/#/jobs/"+found.id)
 	if len(page.GetRuns()) > 0 {
 		sheet.exact("Output", "tsune job log "+found.id+found.flags)
@@ -335,9 +338,9 @@ func nextAction(job *tsunev1.Job) string {
 	case waitsAtGate(job):
 		return "Approve or deny the gate in the web app"
 	case job.GetHeldPush() != nil:
-		return "Read what the push guard found. Then allow the push or run the job again, in the web app"
+		return "Read what the push guard found. Then allow the push in the web app, or run the job again"
 	case job.GetState() == tsunev1.JobState_JOB_STATE_FAILED:
-		return "Read the output. Then run the job again in the web app"
+		return "Read the output. Then run the job again"
 	case job.GetGroup() == tsunev1.JobGroup_JOB_GROUP_NEEDS_PERSON && job.GetPullRequest() != nil && job.GetSource() != record.OriginEval:
 		return "Review the pull request, and merge it"
 	}

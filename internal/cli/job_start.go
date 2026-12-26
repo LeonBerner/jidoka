@@ -25,9 +25,9 @@ const (
 )
 
 type jobStartFlags struct {
-	file, repository, pipeline, base, title, key string
-	issue                                        int32
-	inputs, runsOn                               []string
+	repository, pipeline, base, title, key string
+	issue                                  int32
+	inputs, runsOn                         []string
 }
 
 func newJobStartCommand(options *commandOptions) *cobra.Command {
@@ -51,7 +51,7 @@ func newJobStartCommand(options *commandOptions) *cobra.Command {
 			"An issue that has an active job starts no second one, with or without a key.",
 		RunE: func(command *cobra.Command, args []string) error {
 			given := command.Flags().Changed
-			prompt, err := textSourceOf(promptName, args, flags.file, given("file"))
+			prompt, err := textSourceOf(promptName, args, command.Flags())
 			if err != nil {
 				return err
 			}
@@ -73,7 +73,7 @@ func newJobStartCommand(options *commandOptions) *cobra.Command {
 			return startJob(command.Context(), options, server, prompt, request, given("key"), asJSON)
 		},
 	}
-	command.Flags().StringVar(&flags.file, "file", "", "read the prompt from this file")
+	command.Flags().String(fileFlag, "", "read the prompt from this file")
 	command.Flags().Int32Var(&flags.issue, "issue", 0, "the number of an issue of the repository to work on, in place of a prompt")
 	command.Flags().StringVar(&flags.repository, "repo", "", "the repository to work on, as owner/name or host/owner/name (default: the one that origin names)")
 	command.Flags().StringVar(&flags.pipeline, "pipeline", "", "the pipeline to run (default: the default pipeline of the repository)")
@@ -88,13 +88,11 @@ func newJobStartCommand(options *commandOptions) *cobra.Command {
 }
 
 func (f jobStartFlags) request(given func(flag string) bool) (*tsunev1.CreateJobRequest, error) {
-	request := &tsunev1.CreateJobRequest{Key: f.key, Pipeline: f.pipeline, BaseBranch: f.base, Title: f.title, RunsOn: f.runsOn}
-	if given("key") && strings.TrimSpace(f.key) == "" {
-		return nil, wrongUse(errors.New("--key is empty, so it cannot protect from a second job"))
+	key, err := keyOrRandom(f.key, given("key"))
+	if err != nil {
+		return nil, err
 	}
-	if !given("key") {
-		request.Key = rand.Text()
-	}
+	request := &tsunev1.CreateJobRequest{Key: key, Pipeline: f.pipeline, BaseBranch: f.base, Title: f.title, RunsOn: f.runsOn}
 	for _, flag := range []struct{ name, value string }{{"pipeline", f.pipeline}, {"base", f.base}, {"title", f.title}} {
 		if given(flag.name) && strings.TrimSpace(flag.value) == "" {
 			return nil, wrongUse(fmt.Errorf("--%s is empty. Leave it out to get the default", flag.name))
@@ -122,6 +120,48 @@ func (f jobStartFlags) request(given func(flag string) bool) (*tsunev1.CreateJob
 	return request, nil
 }
 
+func keyOrRandom(key string, given bool) (string, error) {
+	if !given {
+		return rand.Text(), nil
+	}
+	if strings.TrimSpace(key) == "" {
+		return "", wrongUse(errors.New("--key is empty, so it cannot protect from a second job"))
+	}
+	return key, nil
+}
+
+func sameCallWith(key string) string {
+	return "To get this job and not a second one, use the same command again with --key " + shellWord(key)
+}
+
+func checkCall(request proto.Message, text string) error {
+	if _, err := proto.Marshal(request); err != nil {
+		return wrongUse(errors.New("a flag is not UTF-8 text"))
+	}
+	if proto.Size(request) > maxCallBytes {
+		return tooLong(text)
+	}
+	return nil
+}
+
+func printHowToFollow(out io.Writer, id, flags string) {
+	fmt.Fprintf(out, "\nSee how it stands:\n  tsune job show %s%s\nRead its output:\n  tsune job log %s%s\n", shellWord(id), flags, shellWord(id), flags)
+}
+
+func printNewJob(options *commandOptions, asJSON bool, answer proto.Message, job foundJob, say func(out io.Writer)) error {
+	return printChange(options, asJSON, answer, job.fact("exists"), func(out io.Writer) {
+		say(out)
+		printHowToFollow(out, oneLine(job.id), job.flags)
+	})
+}
+
+func printChange(options *commandOptions, asJSON bool, answer proto.Message, fact string, say func(out io.Writer)) error {
+	if err := printAnswer(options.stdout, asJSON, answer, say); err != nil {
+		return &leftBehind{err, fact}
+	}
+	return nil
+}
+
 func repositoryOfJob(ctx context.Context, name string, given bool) (forge.RepoRef, error) {
 	if !given {
 		return originRepository(ctx, ".")
@@ -145,11 +185,8 @@ func startJob(ctx context.Context, options *commandOptions, server serverFlags, 
 		}
 		request.Work = &tsunev1.CreateJobRequest_Prompt{Prompt: text}
 	}
-	if _, err := proto.Marshal(request); err != nil {
-		return wrongUse(errors.New("a flag is not UTF-8 text"))
-	}
-	if proto.Size(request) > maxCallBytes {
-		return tooLong(promptName)
+	if err := checkCall(request, promptName); err != nil {
+		return err
 	}
 	flags := hintFlags(options, server)
 	response, err := newClient(plane, operatorCallTimeout, tsunev1connect.NewJobServiceClient).CreateJob(ctx, connect.NewRequest(request))
@@ -158,23 +195,18 @@ func startJob(ctx context.Context, options *commandOptions, server serverFlags, 
 			err = fmt.Errorf("%s is not connected, or you cannot read it: %w. To connect it, an admin uses tsune project add %s%s", request.Repository, err, shellWord(request.Repository), flags)
 			return &failure{kind: usage, err: err, fromServer: true}
 		}
-		return lostAnswer(ctx, err, "The job may exist. To get this job and not a second one, use the same command again with --key "+shellWord(request.Key))
+		return lostAnswer(ctx, err, "The job may exist. "+sameCallWith(request.Key))
 	}
-	job := response.Msg.GetJob()
-	if err := printAnswer(options.stdout, asJSON, response.Msg, func(out io.Writer) {
-		id := oneLine(job.GetId())
-		named := fmt.Sprintf("%s %q in %s", id, cutTo(shownTitleWidth, oneLine(job.GetTitle())), cmp.Or(oneLine(job.GetRepository()), request.Repository))
+	job := foundJob{id: response.Msg.GetJob().GetId(), flags: flags, page: &tsunev1.GetJobResponse{Job: response.Msg.GetJob()}}
+	return printNewJob(options, asJSON, response.Msg, job, func(out io.Writer) {
+		named := job.named() + " in " + cmp.Or(oneLine(response.Msg.GetJob().GetRepository()), request.Repository)
 		// Nobody else has a random key, so a job of this key is from this call.
 		if response.Msg.GetCreated() || !hasKey && request.GetIssueNumber() == 0 {
 			fmt.Fprintf(out, "Started %s\n", named)
 		} else {
 			fmt.Fprintf(out, "There is already %s, so this call started none:\n  %s\n", whatHasTheJob(request, hasKey), named)
 		}
-		fmt.Fprintf(out, "\nSee how it stands:\n  tsune job show %s%s\nRead its output:\n  tsune job log %s%s\n", shellWord(id), flags, shellWord(id), flags)
-	}); err != nil {
-		return &leftBehind{err, fmt.Sprintf("The job %s exists. To see it, use tsune job show %s%s", job.GetId(), shellWord(job.GetId()), flags)}
-	}
-	return nil
+	})
 }
 
 func whatHasTheJob(request *tsunev1.CreateJobRequest, hasKey bool) string {
