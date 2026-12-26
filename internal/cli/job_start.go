@@ -17,6 +17,7 @@ import (
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 	"github.com/LeonBerner/tsune/internal/forge"
+	"github.com/LeonBerner/tsune/internal/platform/termtext"
 )
 
 const (
@@ -151,7 +152,7 @@ func printHowToFollow(out io.Writer, id, flags string) {
 func printNewJob(options *commandOptions, asJSON bool, answer proto.Message, job foundJob, say func(out io.Writer)) error {
 	return printChange(options, asJSON, answer, job.fact("exists"), func(out io.Writer) {
 		say(out)
-		printHowToFollow(out, oneLine(job.id), job.flags)
+		printHowToFollow(out, termtext.OneLine(job.id), job.flags)
 	})
 }
 
@@ -199,7 +200,7 @@ func startJob(ctx context.Context, options *commandOptions, server serverFlags, 
 	}
 	job := foundJob{id: response.Msg.GetJob().GetId(), flags: flags, page: &tsunev1.GetJobResponse{Job: response.Msg.GetJob()}}
 	return printNewJob(options, asJSON, response.Msg, job, func(out io.Writer) {
-		named := job.named() + " in " + cmp.Or(oneLine(response.Msg.GetJob().GetRepository()), request.Repository)
+		named := job.named() + " in " + cmp.Or(termtext.OneLine(response.Msg.GetJob().GetRepository()), request.Repository)
 		// Nobody else has a random key, so a job of this key is from this call.
 		if response.Msg.GetCreated() || !hasKey && request.GetIssueNumber() == 0 {
 			fmt.Fprintf(out, "Started %s\n", named)

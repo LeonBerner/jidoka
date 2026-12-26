@@ -131,3 +131,18 @@ func TestOnlyTheMetricsAdaptersImportAMetricsLibrary(t *testing.T) {
 		t.Fatalf("got %q\nwant %q", got, want)
 	}
 }
+
+func TestTheWordsForAJobKnowNoTerminalAndNoCommand(t *testing.T) {
+	got := checkLibraries(map[string][]string{
+		"internal/cli": {"github.com/mattn/go-isatty", "github.com/spf13/cobra"},
+		"internal/jobwords": {
+			"charm.land/bubbletea/v2", "github.com/charmbracelet/x/ansi", "github.com/mattn/go-isatty", "github.com/spf13/cobra",
+			"golang.org/x/sys/unix", "golang.org/x/term", "golang.org/x/text/width", "google.golang.org/protobuf/reflect/protoreflect",
+		},
+	}, jobWordsLibraries)
+	if len(got) != 7 || slices.ContainsFunc(got, func(problem string) bool {
+		return !strings.HasPrefix(problem, "internal/jobwords imports ") || strings.Contains(problem, "protoreflect")
+	}) {
+		t.Errorf("got %q, want a problem for each library of a terminal or a command in internal/jobwords, and for nothing else", got)
+	}
+}

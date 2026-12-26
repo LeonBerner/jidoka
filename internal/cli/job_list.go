@@ -16,14 +16,11 @@ import (
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 	"github.com/LeonBerner/tsune/internal/jobs/record"
+	"github.com/LeonBerner/tsune/internal/jobwords"
+	"github.com/LeonBerner/tsune/internal/platform/termtext"
 )
 
 const minTitleWidth = 20
-
-var groupOrder = []tsunev1.JobGroup{
-	tsunev1.JobGroup_JOB_GROUP_NEEDS_PERSON, tsunev1.JobGroup_JOB_GROUP_FAILED,
-	tsunev1.JobGroup_JOB_GROUP_WORKING, tsunev1.JobGroup_JOB_GROUP_ENDED,
-}
 
 // The board view has each job of the other groups, but only the newest of these two.
 var statesOfEndedGroup = map[tsunev1.JobGroup][]tsunev1.JobState{
@@ -116,7 +113,7 @@ func runJobList(ctx context.Context, options *commandOptions, server serverFlags
 		list, err = query.page(ctx, client, query.states, query.limit, query.offset)
 	default:
 		if list, err = query.board(ctx, client); err == nil {
-			slices.SortStableFunc(list.Jobs, func(a, b *tsunev1.Job) int { return placeOf(a.Group) - placeOf(b.Group) })
+			slices.SortStableFunc(list.Jobs, func(a, b *tsunev1.Job) int { return jobwords.PlaceOf(a.Group) - jobwords.PlaceOf(b.Group) })
 		}
 	}
 	if err != nil {
@@ -134,8 +131,6 @@ func runJobList(ctx context.Context, options *commandOptions, server serverFlags
 	}
 	return nil
 }
-
-func placeOf(group tsunev1.JobGroup) int { return max(slices.Index(groupOrder, group), 0) }
 
 func (q jobQuery) page(ctx context.Context, client tsunev1connect.JobServiceClient, states []tsunev1.JobState, limit, offset int) (*tsunev1.ListJobsResponse, error) {
 	response, err := client.ListJobs(ctx, connect.NewRequest(&tsunev1.ListJobsRequest{
@@ -162,7 +157,7 @@ func pageOfGroups(ctx context.Context, client tsunev1connect.JobServiceClient, q
 	answer := &tsunev1.ListJobsResponse{Limit: int32(query.limit), Offset: int32(query.offset)}
 	var board, counted *tsunev1.ListJobsResponse
 	want := query.limit
-	for _, group := range groupOrder {
+	for _, group := range jobwords.Groups() {
 		if !slices.Contains(query.groups, group) {
 			continue
 		}
@@ -230,7 +225,7 @@ func (q jobQuery) note(list *tsunev1.ListJobsResponse) string {
 	switch {
 	case shown == 0 && q.offset > 0 && total > 0:
 		return fmt.Sprintf("--offset %d skips each of the %d jobs.", q.offset, total)
-	case shown == 0 && !filtered && slices.Equal(q.groups, groupOrder[:1]):
+	case shown == 0 && !filtered && slices.Equal(q.groups, jobwords.Groups()[:1]):
 		return "No job needs a person."
 	case shown == 0 && (filtered || len(q.groups) > 0):
 		return "No job matches."
@@ -256,19 +251,19 @@ var jobColumns = []struct {
 	{"REPOSITORY", (*tsunev1.Job).GetRepository},
 	{"PIPELINE", (*tsunev1.Job).GetPipeline},
 	{titleColumn, (*tsunev1.Job).GetTitle},
-	{"UPDATED", func(job *tsunev1.Job) string { return shownTime(job.UpdatedAt) }},
+	{"UPDATED", func(job *tsunev1.Job) string { return jobwords.Time(job.UpdatedAt) }},
 }
 
 func printJobs(out io.Writer, list []*tsunev1.Job, terminal int) {
-	jobs := table{cut: titleColumn, atLeast: minTitleWidth, leftOut: []string{"PIPELINE", "UPDATED", "REPOSITORY", "STATE"}, terminal: terminal}
+	jobs := termtext.Table{Cut: titleColumn, AtLeast: minTitleWidth, LeftOut: []string{"PIPELINE", "UPDATED", "REPOSITORY", "STATE"}, Terminal: terminal}
 	for _, column := range jobColumns {
 		cells := []string{column.name}
 		for _, job := range list {
-			cells = append(cells, cmp.Or(oneLine(column.cell(job)), "-"))
+			cells = append(cells, cmp.Or(termtext.OneLine(column.cell(job)), "-"))
 		}
-		jobs.columns = append(jobs.columns, tableColumn{column.name, cells})
+		jobs.Columns = append(jobs.Columns, termtext.Column{Name: column.name, Cells: cells})
 	}
-	for _, line := range jobs.lines() {
+	for _, line := range jobs.Lines() {
 		fmt.Fprintln(out, line)
 	}
 }

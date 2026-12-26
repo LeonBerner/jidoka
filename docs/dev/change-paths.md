@@ -184,7 +184,8 @@ Judge a pull request at one head, and merge that head only. An answer about an o
 2. If it calls the control plane, take its flags from `serverFlags`, connect with `dialControlPlane`, and
    make each client with `newClient`. The client sends the token and gives each error its exit code.
 3. If it has an answer, add `--json` with `addJSONFlag` and print with `printAnswer`. Put each text from the
-   control plane through `oneLine`.
+   control plane through `termtext.OneLine`. The words for a job are in `internal/jobwords`, which
+   knows no terminal, so that the terminal interface says the same.
 4. Give each error its kind from `internal/cli/failure.go`. For wrong use that the command finds after it
    starts, such as a bad value, return `wrongUse`. With `--json`, any other error with no kind exits with 1.
 5. Read a long text, such as a prompt, with `textSource` in `command_text.go`. If the command deletes something,

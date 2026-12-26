@@ -163,7 +163,11 @@ Every other process serves the API, and wakes workflows through a DBOS client.
 
 `cmd/tsune` is the one binary. `internal/` has one folder for each module. `api/` has the
 contracts that others can import: the public API, the runner protocol with its SDK, and the job events.
+
 `internal/jobclient` follows the changes of jobs through the public API, for the commands and the terminal interface.
+`internal/jobwords` says in words how a job stands, for the commands and the terminal interface.
+`internal/platform/termtext` has the filters for the text of others, and fits filtered text to the width of a terminal.
+
 [ADR 0032](docs/adr/0032-modules-around-one-job-core.md) gives the layout and its reasons. The
 dependency rule is data in [`internal/archtest`](internal/archtest/imports_test.go), which fails on an
 import that breaks it.

@@ -14,6 +14,7 @@ import (
 	runnerv1 "github.com/LeonBerner/tsune/api/runner/v1"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/platform/termtext"
 )
 
 const (
@@ -97,7 +98,7 @@ func newJobRerunCommand(options *commandOptions) *cobra.Command {
 				return found.notChanged(ctx, err, "The job may have started again")
 			}
 			return printChange(options, asJSON, response.Msg, found.fact("runs again"), func(out io.Writer) {
-				fmt.Fprintf(out, "%s runs again from %s.\n", found.named(), cmp.Or(oneLine(from), "its first step"))
+				fmt.Fprintf(out, "%s runs again from %s.\n", found.named(), cmp.Or(termtext.OneLine(from), "its first step"))
 				if !budget.IsZero() {
 					fmt.Fprintf(out, "Its budget is now %s.%s\n", &budget, otherLimit(budget))
 				}
@@ -321,17 +322,19 @@ func (f foundJob) beforeDelete() string {
 }
 
 func (f foundJob) fact(what string) string {
-	return fmt.Sprintf("The job %s %s. To see it, use %s", oneLine(f.id), what, f.show())
+	return fmt.Sprintf("The job %s %s. To see it, use %s", termtext.OneLine(f.id), what, f.show())
 }
 
-func (f foundJob) show() string { return "tsune job show " + shellWord(oneLine(f.id)) + f.flags }
+func (f foundJob) show() string {
+	return "tsune job show " + shellWord(termtext.OneLine(f.id)) + f.flags
+}
 
 func (f foundJob) client() tsunev1connect.JobServiceClient {
 	return newClient(f.plane, operatorCallTimeout, tsunev1connect.NewJobServiceClient)
 }
 
 func (f foundJob) named() string {
-	return fmt.Sprintf("%s %q", oneLine(f.id), cutTo(shownTitleWidth, oneLine(f.page.GetJob().GetTitle())))
+	return fmt.Sprintf("%s %q", termtext.OneLine(f.id), termtext.Cut(shownTitleWidth, termtext.OneLine(f.page.GetJob().GetTitle())))
 }
 
 func (f foundJob) refused(err error) error { return fmt.Errorf("%s: %w", f.named(), err) }

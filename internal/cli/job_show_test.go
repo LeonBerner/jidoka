@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
+	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 )
 
 var namedCommand = regexp.MustCompile(`tsune ((?:job|project|eval|setup|run|gate|token|user)\b(?: [a-z][a-z-]*)*)`)
@@ -200,5 +201,17 @@ func TestShowKeepsThePasswordOfTheURLToItself(t *testing.T) {
 		if got.code != 0 || strings.Contains(got.stdout+got.stderr, "pw-81c2") {
 			t.Errorf("%q: got %+v, want an answer without the password", form, got)
 		}
+	}
+}
+
+func TestShowNamesTheJobThatWasAskedFor(t *testing.T) {
+	for name, id := range map[string]string{"another ID": "j_0000000000000bad", "no ID": ""} {
+		t.Run(name, func(t *testing.T) {
+			server := serveAnswers(t, apiAnswers{tsunev1connect.JobServiceGetJobProcedure: jobIn(id, stateFailed, inFailed)}, nil)
+			page := requireAnswer(t, runCommand(t, jobArgs(server.URL, "show", jobID)...))
+			if !regexp.MustCompile(`(?m)^Job +`+jobID+`$`).MatchString(page) || strings.Contains(page, "bad") {
+				t.Errorf("the page does not name %s:\n%s", jobID, page)
+			}
+		})
 	}
 }

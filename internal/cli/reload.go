@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/platform/termtext"
 	"github.com/spf13/cobra"
 )
 
@@ -57,7 +58,7 @@ func printReloadResult(out io.Writer, result *tsunev1.ReloadResponse) {
 	case len(result.Changed) > 0:
 		fmt.Fprintln(out, "Reloaded:")
 		for _, item := range result.Changed {
-			fmt.Fprintf(out, "  %s\n", oneLine(item))
+			fmt.Fprintf(out, "  %s\n", termtext.OneLine(item))
 		}
 	case len(result.RestartNeeded) > 0:
 		fmt.Fprintln(out, "No reloadable changes applied.")
@@ -67,10 +68,10 @@ func printReloadResult(out io.Writer, result *tsunev1.ReloadResponse) {
 	if len(result.RestartNeeded) > 0 {
 		fmt.Fprintln(out, "Restart required to apply:")
 		for _, setting := range result.RestartNeeded {
-			fmt.Fprintf(out, "  %s\n", oneLine(setting))
+			fmt.Fprintf(out, "  %s\n", termtext.OneLine(setting))
 		}
 	}
 	for _, warning := range result.Warnings {
-		fmt.Fprintf(out, "Warning: %s\n", oneLine(warning))
+		fmt.Fprintf(out, "Warning: %s\n", termtext.OneLine(warning))
 	}
 }

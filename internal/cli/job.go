@@ -13,6 +13,8 @@ import (
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
 	"github.com/LeonBerner/tsune/internal/jobs"
+	"github.com/LeonBerner/tsune/internal/jobwords"
+	"github.com/LeonBerner/tsune/internal/platform/termtext"
 )
 
 const (
@@ -33,10 +35,10 @@ func newJobCommand(options *commandOptions) *cobra.Command {
 }
 
 func groupWord(group tsunev1.JobGroup) string {
-	return strings.ReplaceAll(enumWord(group, "JOB_GROUP_"), "_", "-")
+	return jobwords.Group(group)
 }
 
-func stateWord(state tsunev1.JobState) string { return enumWord(state, "JOB_STATE_") }
+func stateWord(state tsunev1.JobState) string { return jobwords.State(state) }
 
 func oneJob(command *cobra.Command, args []string) error {
 	if len(args) != 1 {
@@ -102,7 +104,7 @@ func onlyMatch(ctx context.Context, client tsunev1connect.JobServiceClient, pref
 	var said strings.Builder
 	fmt.Fprintf(&said, "%d jobs have an ID that starts with %s. Give more of the ID:", total, prefix)
 	for _, job := range matches {
-		fmt.Fprintf(&said, "\n  %s  %s", job.Id, cutTo(matchTitleWidth, oneLine(job.Title)))
+		fmt.Fprintf(&said, "\n  %s  %s", job.Id, termtext.Cut(matchTitleWidth, termtext.OneLine(job.Title)))
 	}
 	if more := total - len(matches); more > 0 {
 		fmt.Fprintf(&said, "\n  and %d more", more)
