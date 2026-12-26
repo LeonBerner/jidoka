@@ -1383,6 +1383,48 @@ func (q *Queries) ListPRJobs(ctx context.Context, arg ListPRJobsParams) ([]Job, 
 	return items, nil
 }
 
+const listShippingInState = `-- name: ListShippingInState :many
+SELECT shipping FROM jobs
+WHERE state = ?1 AND (CAST(?2 AS BIGINT) = 1 OR repo IN (SELECT value FROM json_each(CAST(?3 AS TEXT)))) AND (CAST(?4 AS TEXT) = '' OR origin = ?4)
+`
+
+type ListShippingInStateParams struct {
+	State     string
+	EveryRepo int64
+	Repos     string
+	Origin    string
+}
+
+// The repos are a JSON array, which counts unless every_repo is 1. An empty
+// origin matches all.
+func (q *Queries) ListShippingInState(ctx context.Context, arg ListShippingInStateParams) ([]sql.NullString, error) {
+	rows, err := q.db.QueryContext(ctx, listShippingInState,
+		arg.State,
+		arg.EveryRepo,
+		arg.Repos,
+		arg.Origin,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []sql.NullString
+	for rows.Next() {
+		var shipping sql.NullString
+		if err := rows.Scan(&shipping); err != nil {
+			return nil, err
+		}
+		items = append(items, shipping)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTouches = `-- name: ListTouches :many
 SELECT job_id, kind, at FROM human_touches WHERE job_id IN (SELECT value FROM json_each(CAST(?1 AS TEXT)))
 `

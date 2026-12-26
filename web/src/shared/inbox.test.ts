@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { job, JobSort, JobState, me as meMessage, UserRole } from "@/testing/fixtures";
+import { job, JobGroup, JobSort, JobState, me as meMessage, UserRole } from "@/testing/fixtures";
 import { canDecideGates, failedWindowMillis, inboxItems, inboxRequest, viewerHandle } from "./inbox";
 import { create } from "@bufbuild/protobuf";
 import { OverBudgetSchema } from "@/gen/tsune/v1/jobs_pb";
@@ -31,6 +31,12 @@ test("the inbox holds every gate, then every pull request held for a person, lon
   expect(items.map(item => [item.kind, item.job.id]), "a pull request that waits for its checks waits on no one").toStrictEqual([
     ["gate", "j_gate_old"], ["gate", "j_gate_new"], ["hold", "j_held_old"], ["hold", "j_held_new"], ["failed", "j_new_mine"], ["failed", "j_old_mine"],
   ]);
+});
+
+test("a pull request is in the inbox when the server says that it needs a person", () => {
+  const ready = (id: string, waitsForChecks: boolean, group: JobGroup) => job({ id, state: JobState.PR_READY, updatedAt: "2026-06-01T09:00:00Z", pullRequest: { number: 7, waitsForChecks }, group });
+  const items = inboxItems([ready("j_working", false, JobGroup.WORKING), ready("j_asks", true, JobGroup.NEEDS_PERSON)], { me, role: UserRole.ADMIN, now });
+  expect(items.map(item => [item.kind, item.job.id])).toStrictEqual([["hold", "j_asks"]]);
 });
 
 test("a held push waits on everyone who may run jobs, and stays its starter's failure for a viewer", () => {

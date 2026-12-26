@@ -1,6 +1,6 @@
 import { create, fromJson, toJson, type DescMessage, type DescMethodServerStreaming, type DescMethodUnary, type DescService, type JsonObject, type MessageInitShape, type MessageShape } from "@bufbuild/protobuf";
 import { onTestFinished, vi } from "vitest";
-import { JobState, JobListView, ListJobsRequestSchema, ListJobsResponseSchema, type Job } from "@/gen/tsune/v1/jobs_pb";
+import { JobGroup, JobState, JobListView, ListJobsRequestSchema, ListJobsResponseSchema, type Job } from "@/gen/tsune/v1/jobs_pb";
 
 export function connectReply(message: unknown = {}): Response {
   return new Response(JSON.stringify(message), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -156,7 +156,7 @@ export const listJobsFrom = (jobs: Job[]): Handler<typeof ListJobsRequestSchema,
   const matching = inSource.filter(job => !states.length || states.includes(job.state));
   const count = (...of: JobState[]) => inSource.filter(job => of.includes(job.state)).length;
   const { QUEUED, RUNNING, WAITING, PR_READY, DONE, FAILED, CANCELLED } = JobState;
-  const counts = { queued: count(QUEUED), running: count(RUNNING), waiting: count(WAITING), done: count(DONE, PR_READY), failed: count(FAILED), needsPerson: count(PR_READY, WAITING), cancelled: count(CANCELLED) };
+  const counts = { queued: count(QUEUED), running: count(RUNNING), waiting: count(WAITING), done: count(DONE, PR_READY), failed: count(FAILED), needsPerson: inSource.filter(job => job.group === JobGroup.NEEDS_PERSON).length, cancelled: count(CANCELLED) };
   const sources = [...new Set(inRepository.map(job => job.source))];
   if (view === JobListView.BOARD) {
     const open = matching.filter(job => [QUEUED, RUNNING, WAITING, PR_READY].includes(job.state));

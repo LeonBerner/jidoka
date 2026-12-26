@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { automation, figures, GateDecision, getJob, HistoryKind, job, JobListView, JobState, knownHarnesses, me as meMessage, pipelineStep, PullRequestState, queueWait, run, runner, runnerJob, RunState, setupPage, stats, StepKind, StepState, UserRole } from "@/testing/fixtures";
+import { automation, figures, GateDecision, getJob, HistoryKind, job, JobGroup, JobListView, JobState, knownHarnesses, me as meMessage, pipelineStep, PullRequestState, queueWait, run, runner, runnerJob, RunState, setupPage, stats, StepKind, StepState, UserRole } from "@/testing/fixtures";
 import { detailIds, fleetFigures, headline, homeJobs, homeSections, lampsOf, lineRequest, shownRows, upNext, weekFigures, handsFreeMerges } from "./home";
 import { inboxItems } from "@/shared/inbox";
 import { setupProblems } from "@/shared/setup";
@@ -28,6 +28,18 @@ test("the line runs from the jobs a runner holds, to those waiting for CI, to th
   const { onTheLine } = homeJobs({ line, now });
   expect(onTheLine.rows.map(item => item.job.id), "a pull request held for a person is in Needs you, not on the line").toStrictEqual(["j_running_old", "j_running_new", "j_ci", "j_queued_old", "j_queued_new"]);
   expect(onTheLine.total).toBe(5);
+});
+
+test("a job that the server says needs a person is not on the line, because Needs you has it", () => {
+  const asks = job({ id: "j_asks", state: JobState.PR_READY, group: JobGroup.NEEDS_PERSON, pullRequest: { number: 7, waitsForChecks: true } });
+  const { onTheLine } = homeJobs({ line: [...line, asks], now });
+  expect(onTheLine.rows.map(item => item.job.id)).toStrictEqual(["j_running_old", "j_running_new", "j_ci", "j_queued_old", "j_queued_new"]);
+  expect(onTheLine.total).toBe(5);
+});
+
+test("a job in a state that this web app does not know is not on the line", () => {
+  const unknown = job({ id: "j_unknown", state: 99 as JobState, group: JobGroup.WORKING });
+  expect(homeJobs({ line: [unknown], now }).onTheLine.total).toBe(0);
 });
 
 test("shipped today is what ended well on today's date, by when its pull request merged, the newest first", () => {

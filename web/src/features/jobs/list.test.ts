@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { facetOptions, freshList, groupJobs, joinJobs, matchesFilters, orderSources, parseKept, parseSavedViews, stateOfTab, suggestedLabel, tabsOf, currentTab, views, type SavedView } from "./list";
-import { job, JobState } from "@/testing/fixtures";
+import { job, JobGroup, JobState } from "@/testing/fixtures";
 
 const at = (minutesAgo: number) => new Date(Date.UTC(2026, 10, 24, 12, 0) - minutesAgo * 60_000).toISOString();
 
@@ -40,6 +40,32 @@ test("each view keeps its jobs", () => {
     automations: ["j_failed_new", "j_done"],
   });
   expect(jobs.filter(item => views[1].matches(item, { me: "" })), "no one signed in started nothing").toStrictEqual([]);
+});
+
+const serverDecides = [
+  job({ id: "j_done", state: JobState.DONE, group: JobGroup.NEEDS_PERSON }),
+  job({ id: "j_ci", state: JobState.PR_READY, pullRequest: { number: 8, waitsForChecks: true }, group: JobGroup.NEEDS_PERSON }),
+  job({ id: "j_queued", state: JobState.QUEUED, group: JobGroup.FAILED }),
+  job({ id: "j_review", state: JobState.PR_READY, pullRequest: { number: 7 }, group: JobGroup.WORKING }),
+  job({ id: "j_gate", state: JobState.WAITING, group: JobGroup.ENDED }),
+];
+
+test("a job is in the group that the server names, and its state does not change that", () => {
+  expect(groupJobs(serverDecides).map(group => [group.id, ids(group.jobs).sort()])).toStrictEqual([
+    ["needs_person", ["j_ci", "j_done"]],
+    ["failed", ["j_queued"]],
+    ["on_the_line", ["j_review"]],
+    ["finished", ["j_gate"]],
+  ]);
+  const kept = (id: string) => ids(serverDecides.filter(item => views.find(view => view.id === id)?.matches(item, { me: "" })));
+  expect(kept("needs_person")).toStrictEqual(["j_done", "j_ci"]);
+  expect(kept("failed")).toStrictEqual(["j_queued"]);
+  expect(kept("on_the_line")).toStrictEqual(["j_review"]);
+});
+
+test("a job in a group that this web app does not know stays on the screen, as one that needs a person", () => {
+  const unknown = [job({ id: "j_new", state: JobState.RUNNING, group: 99 as JobGroup }), job({ id: "j_none", state: JobState.DONE, group: JobGroup.UNSPECIFIED })];
+  expect(groupJobs(unknown).map(group => [group.id, ids(group.jobs).sort()])).toStrictEqual([["needs_person", ["j_new", "j_none"]]]);
 });
 
 test("each filter keeps the jobs with its value, and every filter set must hold", () => {

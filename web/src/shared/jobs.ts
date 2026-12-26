@@ -1,4 +1,4 @@
-import { HistoryKind, JobState, MergeDecision, MergeRisk, PullRequestState, type HistoryEntry, type Job } from "@/gen/tsune/v1/jobs_pb";
+import { HistoryKind, JobGroup, JobState, MergeDecision, MergeRisk, PullRequestState, type HistoryEntry, type Job } from "@/gen/tsune/v1/jobs_pb";
 import type { Runner, RunnerJob } from "@/gen/tsune/v1/runners_pb";
 
 export type JobStateName = "queued" | "running" | "waiting" | "waiting_for_ci" | "needs_you" | "done" | "failed" | "cancelled";
@@ -28,6 +28,17 @@ export function stateName(state: JobState, waitsForChecks = false): JobStateName
 
 export function jobState(job: Pick<Job, "state" | "pullRequest"> | undefined): JobStateName {
   return stateName(job?.state ?? JobState.UNSPECIFIED, job?.pullRequest?.waitsForChecks);
+}
+
+export type GroupId = "needs_person" | "failed" | "on_the_line" | "finished";
+
+export function groupOf(job: Pick<Job, "group">): GroupId {
+  switch (job.group) {
+    case JobGroup.FAILED: return "failed";
+    case JobGroup.WORKING: return "on_the_line";
+    case JobGroup.ENDED: return "finished";
+    default: return "needs_person";
+  }
 }
 
 export function mergesFromTsune(job: Pick<Job, "state" | "pullRequest" | "mergeGate" | "source"> | undefined): boolean {

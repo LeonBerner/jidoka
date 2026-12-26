@@ -431,6 +431,7 @@ func (v jobViews) jobMessage(record record.Job, state tsunev1.JobState, runsOn [
 		ParentId:   record.ParentJobID,
 		ForkedFrom: record.ForkOf,
 		ServerId:   v.serverID,
+		Group:      jobGroups.value(jobs.GroupOf(record.State, engine.WaitsForChecks(record)), tsunev1.JobGroup_JOB_GROUP_UNSPECIFIED),
 	}
 	if gate := record.Gate; gate != nil {
 		job.Gate = &tsunev1.Gate{

@@ -102,7 +102,7 @@ test("under about 1100px the preview hides and a click on a row opens its job", 
 test("the Project filter shows an older job that ended, behind more than 200 of another project", async ({ page }) => {
   const ended = (id, repository, minutesAgo) => {
     const updatedAt = new Date(Date.parse(now) - minutesAgo * 60_000).toISOString();
-    return { id, title: `Job ${id}`, state: "JOB_STATE_DONE", repository, pipeline: "default", source: "web", createdAt: updatedAt, updatedAt };
+    return { id, title: `Job ${id}`, state: "JOB_STATE_DONE", group: "JOB_GROUP_ENDED", repository, pipeline: "default", source: "web", createdAt: updatedAt, updatedAt };
   };
   const jobs = [...Array.from({ length: 210 }, (_, index) => ended(`j_api_${index}`, "acme/api", index)), ended("j_infra", "git.example.com/acme/infra", 5000)];
   await open(page, "#/jobs");

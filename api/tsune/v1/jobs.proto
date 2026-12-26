@@ -226,8 +226,27 @@ enum JobState {
   JOB_STATE_DONE = 5;
   // JOB_STATE_FAILED means the job ended in failure.
   JOB_STATE_FAILED = 6;
-  // JOB_STATE_CANCELLED means a person cancelled the job.
+  // JOB_STATE_CANCELLED means a person cancelled or denied the job, or its
+  // gate timed out.
   JOB_STATE_CANCELLED = 7;
+}
+
+// JobGroup is what a job needs next. The server decides it, so that each
+// client shows the same groups.
+enum JobGroup {
+  // JOB_GROUP_UNSPECIFIED is the zero value. The control plane never sends it.
+  JOB_GROUP_UNSPECIFIED = 0;
+  // JOB_GROUP_NEEDS_PERSON means the job waits for a person, at an approval
+  // gate or with a pull request that a person has to merge.
+  JOB_GROUP_NEEDS_PERSON = 1;
+  // JOB_GROUP_FAILED means the job ended in failure. A person can still have to
+  // decide about it, as held_push and over_budget say.
+  JOB_GROUP_FAILED = 2;
+  // JOB_GROUP_WORKING means Tsune goes on with the job by itself. The job is
+  // queued, runs, or has a pull request that waits for its checks.
+  JOB_GROUP_WORKING = 3;
+  // JOB_GROUP_ENDED means the job ended well or was cancelled.
+  JOB_GROUP_ENDED = 4;
 }
 
 // RunState is where one run of a job is.
@@ -531,7 +550,7 @@ message ListJobsResponse {
   repeated string sources = 9;
 }
 
-// JobCounts is how many jobs are in each group the web app filters by.
+// JobCounts is how many jobs are in each state, and how many need a person.
 message JobCounts {
   // queued is the jobs that wait for a runner.
   int32 queued = 1;
@@ -543,8 +562,7 @@ message JobCounts {
   // yet.
   int32 done = 4;
   int32 failed = 5;
-  // needs_person is the jobs paused at a gate or holding a pull request for a
-  // person.
+  // needs_person is the jobs in JOB_GROUP_NEEDS_PERSON.
   int32 needs_person = 6;
   // cancelled is the jobs a person cancelled.
   int32 cancelled = 7;
@@ -857,6 +875,9 @@ message Job {
   // server_id is the server that the job belongs to, as GetMe names it. A
   // client that shows the jobs of several servers tells them apart by it.
   string server_id = 28;
+  // group is what the job needs next, which follows from its state and from
+  // PullRequest.waits_for_checks.
+  JobGroup group = 29;
 }
 
 // Budget caps what a job may spend, in tokens, in US dollars or both. A unit

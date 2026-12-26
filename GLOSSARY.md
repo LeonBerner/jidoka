@@ -12,6 +12,11 @@ under a term lists the words that it replaces.
 One piece of work: one pipeline, one repository and one branch, `tsune/<job id>`.
 _Avoid_: ticket, task, build
 
+**Job group**:
+What a job needs next: a person, more work by Tsune, or nothing more by itself because it failed or
+ended. The server decides it, and each interface shows it.
+_Avoid_: category, bucket
+
 **Run**:
 One attempt to carry out a job on a runner, from its first step to its last or to a gate. A job
 has a new run each time it retries, resumes, or gets a rerun or a reply.

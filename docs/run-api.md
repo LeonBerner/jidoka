@@ -56,6 +56,7 @@ job and `created` false.
     "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e",
     "title": "Deploy the latest release to staging.",
     "state": "JOB_STATE_QUEUED",
+    "group": "JOB_GROUP_WORKING",
     "repository": "owner/name",
     "pipeline": "deploy",
     "inputs": {"environment": "staging"},
@@ -98,6 +99,7 @@ curl -sS -G "$TSUNE_URL/api/tsune.v1.JobService/ListJobs" \
       "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e",
       "title": "Deploy the latest release to staging.",
       "state": "JOB_STATE_WAITING",
+      "group": "JOB_GROUP_NEEDS_PERSON",
       "repository": "owner/name",
       "pipeline": "deploy",
       "source": "trigger",
@@ -145,6 +147,7 @@ curl -sS -G "$TSUNE_URL/api/tsune.v1.JobService/GetJob" \
     "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e",
     "title": "Deploy the latest release to staging.",
     "state": "JOB_STATE_PR_READY",
+    "group": "JOB_GROUP_WORKING",
     "repository": "owner/name",
     "pipeline": "deploy",
     "source": "api",
@@ -226,6 +229,7 @@ each line, so the answer says which job a line came from.
         "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e",
         "title": "Retry a failed upload",
         "state": "JOB_STATE_DONE",
+        "group": "JOB_GROUP_ENDED",
         "repository": "owner/name",
         "pipeline": "default",
         "createdBy": "ana",
@@ -407,7 +411,7 @@ curl -sS -X POST "$TSUNE_URL/api/tsune.v1.JobService/ApproveGate" \
 
 <!-- tsune.v1.JobService/ApproveGate response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "group": "JOB_GROUP_WORKING", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
 <!-- tsune.v1.JobService/DenyGate request -->
@@ -417,7 +421,7 @@ curl -sS -X POST "$TSUNE_URL/api/tsune.v1.JobService/ApproveGate" \
 
 <!-- tsune.v1.JobService/DenyGate response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "group": "JOB_GROUP_ENDED", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
 Both fail with `failed_precondition` when the job is not `JOB_STATE_WAITING`. `ApproveGate` also
@@ -467,7 +471,7 @@ that `sendBackTo` of its gate names in `GetJob`. The next prompt quotes the code
 
 <!-- tsune.v1.JobService/SendBackGate response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Load the config once at startup.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "reviewed", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Load the config once at startup.", "state": "JOB_STATE_QUEUED", "group": "JOB_GROUP_WORKING", "repository": "owner/name", "pipeline": "reviewed", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
 A comment on a line that the change does not show fails with `invalid_argument`. The call fails with
@@ -487,7 +491,7 @@ pull request. The `hold` of `GetJob` says why the pull request waits.
 
 <!-- tsune.v1.JobService/MergePullRequest response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Drop the legacy region column.", "state": "JOB_STATE_PR_READY", "repository": "owner/name", "pipeline": "default", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e", "pullRequest": {"number": 42, "state": "PULL_REQUEST_STATE_OPEN", "url": "https://github.com/owner/name/pull/42"}}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Drop the legacy region column.", "state": "JOB_STATE_PR_READY", "group": "JOB_GROUP_NEEDS_PERSON", "repository": "owner/name", "pipeline": "default", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e", "pullRequest": {"number": 42, "state": "PULL_REQUEST_STATE_OPEN", "url": "https://github.com/owner/name/pull/42"}}}
 ```
 
 Tsune merges with its own token, at the head commit that the merge gate judged. The forge's
@@ -516,7 +520,7 @@ job that ended.
 
 <!-- tsune.v1.JobService/CancelJob response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_CANCELLED", "group": "JOB_GROUP_ENDED", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
 ## Run a job again
@@ -542,7 +546,7 @@ job that ended.
 
 <!-- tsune.v1.JobService/RerunJob response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "group": "JOB_GROUP_WORKING", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
 ## Fork a job
@@ -575,7 +579,7 @@ checkout ends. `GetJob` then gives it as `startCommit`.
 
 <!-- tsune.v1.JobService/ForkJob response -->
 ```json
-{"job": {"id": "j_7f31b2ad90c4e855", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e", "options": {"harness": "codex", "model": "gpt-5"}, "forkedFrom": "j_cc205867de0efc0e"}, "created": true}
+{"job": {"id": "j_7f31b2ad90c4e855", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_QUEUED", "group": "JOB_GROUP_WORKING", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e", "options": {"harness": "codex", "model": "gpt-5"}, "forkedFrom": "j_cc205867de0efc0e"}, "created": true}
 ```
 
 `GetJob` compares a job with its forks in `compared`. The list holds the job that it was forked
@@ -602,7 +606,7 @@ The call fails with `invalid_argument` for an empty message or one over 4096 byt
 
 <!-- tsune.v1.JobService/ReplyJob response -->
 ```json
-{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
+{"job": {"id": "j_cc205867de0efc0e", "title": "Deploy the latest release to staging.", "state": "JOB_STATE_RUNNING", "group": "JOB_GROUP_WORKING", "repository": "owner/name", "pipeline": "deploy", "serverId": "4f9c2b7e81d3a5069c1e8f24b6a07d5e"}}
 ```
 
 ## Delete a job
@@ -706,6 +710,25 @@ Every route needs `Authorization: Bearer <token>` or the sign-in cookie, except 
 | `JOB_STATE_DONE` | It finished. `pullRequest`, when set, says whether the pull request is open, merged or closed. `pullRequest.mergedBy` says who merged it, as [Who merged a pull request](#who-merged-a-pull-request) says |
 | `JOB_STATE_FAILED` | It could not finish |
 | `JOB_STATE_CANCELLED` | Someone cancelled or denied it, or a gate timed out |
+
+## Job groups
+
+`group` says what a job needs next. Tsune decides it from the state and from
+`pullRequest.waitsForChecks`. Each client that uses it shows the same groups.
+
+| `group` | Jobs in it |
+| --- | --- |
+| `JOB_GROUP_NEEDS_PERSON` | The jobs at an approval gate, and those with a pull request that Tsune leaves to a person |
+| `JOB_GROUP_WORKING` | The queued jobs, the running jobs, and those with a pull request that waits for its checks |
+| `JOB_GROUP_FAILED` | The failed jobs |
+| `JOB_GROUP_ENDED` | The done jobs and the cancelled jobs |
+
+A failed job can still wait for a decision of a person. `heldPush` says that a person has to allow its
+push, and `overBudget` says that a run went over its budget. A job of an eval with a pull request stays
+in `JOB_GROUP_NEEDS_PERSON`, although Tsune does not merge it.
+
+`counts.needsPerson` of `ListJobs` is the number of jobs in `JOB_GROUP_NEEDS_PERSON`. It ignores the
+filter by `states`, as each count does.
 
 ## Job sources
 

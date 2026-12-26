@@ -1,23 +1,6 @@
 import { JobState, type Job } from "@/gen/tsune/v1/jobs_pb";
 import { timestampMillis } from "@/shared/timestamp";
-import { jobState, sourceLabel, stateLabels, sourceLabels, type JobStateName } from "@/shared/jobs";
-
-export type GroupId = "needs_person" | "failed" | "on_the_line" | "finished";
-
-const groupOfState: Record<JobStateName, GroupId> = {
-  waiting: "needs_person",
-  needs_you: "needs_person",
-  failed: "failed",
-  running: "on_the_line",
-  waiting_for_ci: "on_the_line",
-  queued: "on_the_line",
-  done: "finished",
-  cancelled: "finished",
-};
-
-export function groupOf(job: Job): GroupId {
-  return groupOfState[jobState(job)];
-}
+import { groupOf, jobState, sourceLabel, stateLabels, sourceLabels, type GroupId, type JobStateName } from "@/shared/jobs";
 
 type Order = (a: Job, b: Job) => number;
 
