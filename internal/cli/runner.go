@@ -44,13 +44,10 @@ func newStartCommand(options *commandOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			directory, err := tsuneConfig.Server.FactoryFolder()
+			folder := tsuneConfig.Server.FactoryFolder()
+			loaded, err := factory.LoadFor(folder, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
 			if err != nil {
-				return err
-			}
-			loaded, err := factory.LoadFor(directory, tsuneConfig.Server.EffectiveDefaultPipeline(), tsuneConfig.Repositories())
-			if err != nil {
-				return fmt.Errorf("load factory:\n%s\nRun tsune factory check to check a fix without starting", factory.WithoutDirectory(err, directory))
+				return fmt.Errorf("load factory:\n%s\nRun tsune factory check to check a fix without starting", factory.WithoutDirectory(err, folder.Path))
 			}
 			if err := refuseForeignState(tsuneConfig.Path()); err != nil {
 				return err

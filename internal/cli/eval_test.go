@@ -97,6 +97,14 @@ func TestADryRunChecksTheCandidateAndStartsNothing(t *testing.T) {
 	}
 }
 
+func TestTheHelpOfEvalStartHidesFolderOnly(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := Execute(t.Context(), []string{"eval", "start", "--help"}, strings.NewReader(""), &stdout, &stderr, "test")
+	if code != 0 || !strings.Contains(stdout.String(), "--dry-run") || strings.Contains(stdout.String(), "folder-only") {
+		t.Fatalf("code = %d, stdout = %q, want the flags without --folder-only", code, stdout.String())
+	}
+}
+
 func TestAnEvalOfTheFolderOnlyHasNoBuiltInFile(t *testing.T) {
 	directory := inTempDirectory(t)
 	writeConfigFile(t, directory, "candidate/pipelines/default.yaml", "description: Ours.\nsteps:\n  - name: only\n    run: \"true\"\n")

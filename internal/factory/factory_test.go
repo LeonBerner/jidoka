@@ -27,7 +27,7 @@ func writeFiles(t *testing.T, files map[string]string) string {
 }
 
 func loadAlone(directory string) (*Factory, error) {
-	return LoadOver(fstest.MapFS{}, directory)
+	return LoadOver(fstest.MapFS{}, Folder{Path: directory})
 }
 
 const defaultPipeline = `description: >
@@ -170,8 +170,8 @@ func TestLoadRejectsInvalidFactories(t *testing.T) {
 		{"empty automation prompt", "prompt is empty", func(files map[string]string) {
 			files["automations/nightly.md"] = "---\nschedule: \"0 6 * * 1\"\ntimezone: UTC\nrepo: o/r\npipeline: default\n---\n\n"
 		}},
-		{"bad script name", "invalid file name", func(files map[string]string) { files["scripts/.hidden"] = "x" }},
-		{"script directory", "regular file", func(files map[string]string) { files["scripts/nested/run.sh"] = "x" }},
+		{"bad script name", "invalid file name", func(files map[string]string) { files["scripts/two words"] = "x" }},
+		{"script directory", "scripts/nested", func(files map[string]string) { files["scripts/nested/run.sh"] = "x" }},
 		{"too many file bytes", "add up to less than", func(files map[string]string) {
 			for _, name := range []string{"a", "b", "c", "d", "e"} {
 				files["prompts/"+name+".md"] = strings.Repeat("x", 1<<20-1)

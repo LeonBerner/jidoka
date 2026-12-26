@@ -60,17 +60,11 @@ func (s Server) EffectiveDefaultPipeline() string {
 	return defaultPipeline
 }
 
-// FactoryFolder returns the path in Factory. The folder can be missing only at
-// the default path.
-func (s Server) FactoryFolder() (string, error) {
+func (s Server) FactoryFolder() factory.Folder {
 	if s.Factory == filepath.Join(s.configDir, defaultFactoryDir) {
-		return s.Factory, nil
+		return factory.Folder{Path: s.Factory}
 	}
-	directory, err := factory.NamedFolder(s.Factory)
-	if err != nil {
-		return "", fmt.Errorf("server.factory: %w", err)
-	}
-	return directory, nil
+	return factory.Folder{Path: s.Factory, NamedBy: "server.factory"}
 }
 
 func (s Server) RunDeadline() time.Duration { return s.runTimeout }

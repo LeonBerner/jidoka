@@ -51,6 +51,7 @@ type Factory struct {
 	Overlays map[string]map[string]string
 	Sources  map[string]string
 	Origins  map[string]Origin
+	Folder   FolderFiles
 	Prices   []runnerv1.Price
 	Updates  []FileUpdate
 }
@@ -164,8 +165,8 @@ func (f *Factory) Validate(defaultPipeline string, repositories []string) error 
 	return errors.Join(problems...)
 }
 
-func LoadFor(directory, defaultPipeline string, repositories []string) (*Factory, error) {
-	loaded, err := Load(directory)
+func LoadFor(folder Folder, defaultPipeline string, repositories []string) (*Factory, error) {
+	loaded, err := LoadOver(Shipped(), folder)
 	if err != nil {
 		return nil, err
 	}

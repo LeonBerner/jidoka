@@ -27,14 +27,10 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[tsunev1
 		live = &factory.Factory{}
 	}
 	response := &tsunev1.GetFactoryChangesResponse{RestartToApply: a.role != RoleAll}
-	directory, err := st.config.Server.FactoryFolder()
+	folder := st.config.Server.FactoryFolder()
+	onDisk, err := factory.ReadLayers(factory.Shipped(), folder)
 	if err != nil {
-		response.Problem = strings.ToValidUTF8(factory.WithoutDirectory(err, filepath.Dir(st.config.Server.Factory)), "\uFFFD")
-		return connect.NewResponse(response), nil
-	}
-	onDisk, err := factory.ReadLayers(factory.Shipped(), directory)
-	if err != nil {
-		response.Problem = strings.ToValidUTF8(factory.WithoutDirectory(err, directory), "\uFFFD")
+		response.Problem = strings.ToValidUTF8(strings.ReplaceAll(factory.WithoutDirectory(err, folder.Path), filepath.Dir(folder.Path)+string(filepath.Separator), ""), "\uFFFD")
 		return connect.NewResponse(response), nil
 	}
 	if response.Files = factoryFileChanges(live.Sources, onDisk.Sources); len(response.Files) == 0 {
@@ -45,7 +41,7 @@ func (a pipelineAPI) GetFactoryChanges(context.Context, *connect.Request[tsunev1
 		err = candidate.Factory.Validate(st.config.Server.EffectiveDefaultPipeline(), st.config.Repositories())
 	}
 	if err != nil {
-		response.Problem = strings.ToValidUTF8(factory.WithoutDirectory(err, directory), "\uFFFD")
+		response.Problem = strings.ToValidUTF8(factory.WithoutDirectory(err, folder.Path), "\uFFFD")
 		return connect.NewResponse(response), nil
 	}
 	response.Candidate = candidate.Hash

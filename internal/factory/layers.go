@@ -17,20 +17,36 @@ const (
 	OriginFolder  Origin = "folder"
 )
 
+// Folder is the factory folder. NamedBy is the setting or the flag with which a
+// person named it, and is empty for the default folder, which can be missing.
+type Folder struct {
+	Path    string
+	NamedBy string
+}
+
+// FolderFiles is what the factory folder changes, with sorted paths.
+type FolderFiles struct {
+	Path     string
+	Exists   bool
+	Replaces []string
+	Adds     []string
+}
+
 // Layers are the files in effect, also when they do not parse.
 type Layers struct {
 	Sources map[string]string
 	Origins map[string]Origin
+	Folder  FolderFiles
 }
 
-// ReadLayers takes a folder that does not exist as an empty one. A caller whose
-// folder a person named checks it with NamedFolder first.
-func ReadLayers(builtIn fs.FS, directory string) (Layers, error) {
+// ReadLayers returns the files that it could read together with an error. A file
+// that it could not read is then in neither map, and never the built-in one.
+func ReadLayers(builtIn fs.FS, folder Folder) (Layers, error) {
 	shipped, err := readShippedFiles(builtIn)
 	if err != nil {
 		return Layers{}, err
 	}
-	folder, err := readFolder(directory)
+	files, err := readFolder(folder)
 	if err != nil {
 		return Layers{}, err
 	}
@@ -41,25 +57,20 @@ func ReadLayers(builtIn fs.FS, directory string) (Layers, error) {
 			layers.Origins[path] = OriginProgram
 		}
 	}
-	maps.Copy(layers.Sources, folder)
-	for path := range folder {
+	maps.Copy(layers.Sources, files)
+	for path := range files {
 		layers.Origins[path] = OriginFolder
 	}
 	return layers, nil
 }
 
-// NamedFolder refuses a missing folder, because the built-in files would then
-// replace the merge policy of a person who misspelled its name.
-func NamedFolder(directory string) (string, error) {
-	if _, err := os.Lstat(directory); errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("the factory folder %s does not exist", directory)
-	}
-	return directory, nil
-}
-
-func readFolder(directory string) (map[string]string, error) {
+func readFolder(folder Folder) (map[string]string, error) {
+	directory := folder.Path
 	sources := map[string]string{}
 	if _, err := os.Lstat(directory); errors.Is(err, fs.ErrNotExist) {
+		if folder.NamedBy != "" {
+			return nil, fmt.Errorf("%s: the factory folder %s does not exist", folder.NamedBy, directory)
+		}
 		return sources, nil
 	}
 	if _, err := os.ReadDir(directory); err != nil {

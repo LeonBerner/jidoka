@@ -194,26 +194,23 @@ func lookAtEvals(ctx context.Context, options *commandOptions, serverURL, token 
 }
 
 func loadCandidate(options *commandOptions, directory string, folderOnly bool) (string, *factory.Factory, error) {
+	folder := factory.Folder{Path: directory, NamedBy: "--factory"}
 	if directory == "" {
 		cfg, err := loadConfig(options)
 		if err != nil {
 			return "", nil, err
 		}
-		if directory, err = cfg.Server.FactoryFolder(); err != nil {
-			return "", nil, err
-		}
-	} else if _, err := factory.NamedFolder(directory); err != nil {
-		return "", nil, err
+		folder = cfg.Server.FactoryFolder()
 	}
 	builtIn := factory.Shipped()
 	if folderOnly {
 		builtIn = embed.FS{}
 	}
-	loaded, err := factory.LoadOver(builtIn, directory)
+	loaded, err := factory.LoadOver(builtIn, folder)
 	if err != nil {
-		return "", nil, fmt.Errorf("the candidate factory in %s: %w", directory, err)
+		return "", nil, fmt.Errorf("the candidate factory in %s: %w", folder.Path, err)
 	}
-	return directory, loaded, nil
+	return folder.Path, loaded, nil
 }
 
 func printCandidate(out io.Writer, directory string, candidate *factory.Factory) {

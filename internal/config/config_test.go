@@ -53,6 +53,28 @@ func TestLoadConfigAppliesDefaults(t *testing.T) {
 	}
 }
 
+func TestAFactoryFolderIsNamedWhenTheConfigHasTheSetting(t *testing.T) {
+	for body, want := range map[string]factory.Folder{
+		"":                                   {Path: "factory"},
+		"server:\n  listen: 127.0.0.1:0\n":   {Path: "factory"},
+		"server:\n  factory: factory\n":      {Path: "factory", NamedBy: "server.factory"},
+		"server:\n  factory: ./factory/\n":   {Path: "factory", NamedBy: "server.factory"},
+		"server:\n  factory: ours/factory\n": {Path: "ours/factory", NamedBy: "server.factory"},
+	} {
+		directory := t.TempDir()
+		path := filepath.Join(directory, "config.yaml")
+		writeTestFile(t, path, body)
+		loaded, err := LoadConfig(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want.Path = filepath.Join(directory, filepath.FromSlash(want.Path))
+		if got := loaded.Server.FactoryFolder(); got != want {
+			t.Errorf("with %q, the folder = %+v, want %+v", body, got, want)
+		}
+	}
+}
+
 func TestLoadConfigReadsEveryKeyAndResolvesPaths(t *testing.T) {
 	directory := t.TempDir()
 	path := filepath.Join(directory, "config.yaml")

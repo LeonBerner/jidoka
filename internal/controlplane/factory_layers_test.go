@@ -34,7 +34,7 @@ func builtIn(t *testing.T, path string) string {
 func startWithoutFolder(t *testing.T) *reloadable {
 	t.Helper()
 	files := factoryFiles(t.TempDir())
-	files.configure(t, withSections())
+	files.configure(t, withSections("server:\n  listen: 127.0.0.1:0\n"))
 	return &reloadable{Plane: files.start(t, planetest.Options{}), files: files}
 }
 
@@ -142,22 +142,54 @@ func TestAFolderThatCannotBeReadKeepsTheFactoryThatRuns(t *testing.T) {
 }
 
 func TestAFolderThatTheConfigNamesMustStayThere(t *testing.T) {
-	const named = "server:\n  listen: 127.0.0.1:0\n  factory: ours\n"
-	files := factoryFiles(t.TempDir())
-	files.configure(t, withSections(named))
-	put(t, filepath.Join(string(files), "ours", "prompts", "rules.md"), "Our rules.\n")
-	r := &reloadable{Plane: files.start(t, planetest.Options{}), files: files}
-	r.unchanged(t, "with the folder in place")
+	for _, name := range []string{"ours", "factory"} {
+		t.Run(name, func(t *testing.T) {
+			files := factoryFiles(t.TempDir())
+			files.configure(t, withSections("server:\n  listen: 127.0.0.1:0\n  factory: "+name+"\n"))
+			put(t, filepath.Join(string(files), name, "prompts", "rules.md"), "Our rules.\n")
+			r := &reloadable{Plane: files.start(t, planetest.Options{}), files: files}
+			r.unchanged(t, "with the folder in place")
 
-	if err := os.Rename(filepath.Join(string(files), "ours"), filepath.Join(string(files), "moved")); err != nil {
-		t.Fatal(err)
+			if err := os.Rename(filepath.Join(string(files), name), filepath.Join(string(files), "moved")); err != nil {
+				t.Fatal(err)
+			}
+			want := name + " does not exist"
+			if changes := r.onDisk(t); !strings.Contains(changes.Problem, want) || strings.Contains(changes.Problem, string(files)) || changes.Candidate != "" || len(changes.Files) != 0 {
+				t.Errorf("changes = %v, want only the problem with the folder", changes)
+			}
+			r.refuses(t, want)
+			r.refuses(t, "remove server.factory")
+			if _, err := startEval(t, r.Plane, &tsunev1.StartEvalRequest{CandidateOnDisk: true}); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), want) {
+				t.Errorf("an eval of the files on disk = %v, want it to name the folder", err)
+			}
+		})
 	}
-	if changes := r.onDisk(t); !strings.Contains(changes.Problem, "ours") || changes.Candidate != "" || len(changes.Files) != 0 {
-		t.Errorf("changes = %v, want only the problem with the folder", changes)
-	}
-	r.refuses(t, "ours")
-	if _, err := startEval(t, r.Plane, &tsunev1.StartEvalRequest{CandidateOnDisk: true}); planetest.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "ours") {
-		t.Errorf("an eval of the files on disk = %v, want it to name the folder", err)
+}
+
+func TestAMisnamedFileOfTheFolderChangesNothingAndIsNamed(t *testing.T) {
+	for name, test := range map[string]struct {
+		path  string
+		names []string
+	}{
+		"a pipeline with another extension": {"pipelines/default.yml", []string{"pipelines/default.yml"}},
+		"a folder with another name":        {"prompt/rules.md", []string{"prompt"}},
+		"a prompt in another case":          {"prompts/Rules.md", []string{"prompts/Rules.md", builtInRules}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := startWithoutFolder(t)
+			r.files.write(t, test.path, "Our rules.\n")
+			changes := r.onDisk(t)
+			_, evalErr := startEval(t, r.Plane, &tsunev1.StartEvalRequest{CandidateOnDisk: true})
+			if evalErr == nil || changes.Candidate != "" || strings.Contains(changes.Problem, string(r.files)) {
+				t.Fatalf("changes = %v, and an eval of the files on disk = %v, want both to refuse the folder", changes, evalErr)
+			}
+			for _, want := range test.names {
+				if !strings.Contains(changes.Problem, want) || !strings.Contains(evalErr.Error(), want) {
+					t.Errorf("the problem is %q and an eval says %v, want %s in both", changes.Problem, evalErr, want)
+				}
+				r.refuses(t, want)
+			}
+		})
 	}
 }
 
@@ -220,5 +252,15 @@ func TestAnEvalOfSentFilesGetsNoBuiltInFileAdded(t *testing.T) {
 	run := runner.Next(t)
 	if run.JobID != started.Jobs[0].EvalJobId || len(run.Files) != 0 || len(run.Steps) != 1 {
 		t.Fatalf("the replay has %d steps and %d files, want what the caller sent: 1 step and no file", len(run.Steps), len(run.Files))
+	}
+}
+
+func TestSentFilesThatDifferOnlyInCaseAreRefused(t *testing.T) {
+	r := startWithoutFolder(t)
+	sent := candidate("The whole candidate.")
+	sent["prompts/merge-policy.md"], sent["prompts/Merge-Policy.md"] = "Refuse.\n", "Allow.\n"
+	_, err := startEval(t, r.Plane, &tsunev1.StartEvalRequest{FactoryFiles: sent, JobIds: []string{"j_missing"}})
+	if planetest.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "prompts/merge-policy.md") || !strings.Contains(err.Error(), "prompts/Merge-Policy.md") {
+		t.Fatalf("err = %v, want INVALID_ARGUMENT that names both files", err)
 	}
 }

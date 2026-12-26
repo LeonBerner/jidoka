@@ -85,22 +85,22 @@ func kindOf(path string) (sourceKind, bool) {
 	return sourceKind{}, false
 }
 
-func Load(directory string) (*Factory, error) { return LoadOver(Shipped(), directory) }
+func Load(directory string) (*Factory, error) { return LoadOver(Shipped(), Folder{Path: directory}) }
 
-func LoadOver(builtIn fs.FS, directory string) (*Factory, error) {
-	layers, err := ReadLayers(builtIn, directory)
+func LoadOver(builtIn fs.FS, folder Folder) (*Factory, error) {
+	layers, err := ReadLayers(builtIn, folder)
 	if err != nil {
 		return nil, err
 	}
 	factory, err := parse(layers.Sources)
 	if errors.Is(err, errNoPipelines) {
-		return nil, fmt.Errorf("factory %s %w", directory, err)
+		return nil, fmt.Errorf("factory %s %w", folder.Path, err)
 	}
 	if err != nil {
 		return nil, err
 	}
-	factory.Origins = layers.Origins
-	updates, err := CheckAgainst(directory, builtIn)
+	factory.Origins, factory.Folder = layers.Origins, layers.Folder
+	updates, err := CheckAgainst(folder.Path, builtIn)
 	if err != nil {
 		return nil, fmt.Errorf("manifest: %w", err)
 	}
@@ -108,7 +108,7 @@ func LoadOver(builtIn fs.FS, directory string) (*Factory, error) {
 	return factory, nil
 }
 
-// FromSources carries no Origins and no Updates, which only a directory can tell.
+// FromSources carries no Origins, Folder and Updates, which only a directory can tell.
 func FromSources(sources map[string]string) (*Factory, error) {
 	factory, err := parse(sources)
 	if errors.Is(err, errNoPipelines) {

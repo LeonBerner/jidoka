@@ -74,6 +74,7 @@ func (b *lockedBuffer) String() string {
 type options struct {
 	claude       func(output string) string
 	factory      func(t *testing.T, directory string)
+	noFactory    bool
 	github       string
 	projects     string
 	config       string
@@ -225,7 +226,9 @@ func prepare(t *testing.T, chosen options) outside {
 	t.Setenv("TSUNE_PARENT_SECRET", "must-not-leak")
 
 	factoryDirectory := filepath.Join(found.root, "factory")
-	shippedFactory(t, factoryDirectory)
+	if !chosen.noFactory {
+		shippedFactory(t, factoryDirectory)
+	}
 	if chosen.factory != nil {
 		chosen.factory(t, factoryDirectory)
 	}
@@ -235,7 +238,10 @@ func prepare(t *testing.T, chosen options) outside {
 func (o outside) writeConfig(t *testing.T, chosen options, listen string) string {
 	t.Helper()
 	configPath := filepath.Join(o.root, "config.yaml")
-	serverSection := "server:\n  listen: " + listen + "\n  database: jobs.db\n  factory: factory\n"
+	serverSection := "server:\n  listen: " + listen + "\n  database: jobs.db\n"
+	if !chosen.noFactory {
+		serverSection += "  factory: factory\n"
+	}
 	projects := cmp.Or(chosen.projects, "projects:\n  owner/repo:\n    auto_merge: true\n")
 	repositories := cmp.Or(chosen.repositories, "[owner/repo]")
 	writeFile(t, configPath, serverSection+"\ngithub:\n  handle: tsune-bot\n  repositories: "+repositories+"\n"+chosen.github+projects+chosen.config, 0o600)
@@ -535,11 +541,7 @@ func TestRunOpensAPullRequestInOneGo(t *testing.T) {
 }
 
 func TestAJobPassesWithNoFactoryFolderAndTakesNoFactoryFileFromItsRepository(t *testing.T) {
-	s := startWith(t, options{claude: claudeScript, factory: func(t *testing.T, directory string) {
-		if err := os.RemoveAll(directory); err != nil {
-			t.Fatal(err)
-		}
-	}})
+	s := startWith(t, options{claude: claudeScript, noFactory: true})
 	seed := t.TempDir()
 	git(t, seed, "clone", "--quiet", s.remote, ".")
 	for _, folder := range []string{"factory", ".tsune/factory", ".tsune"} {

@@ -86,7 +86,7 @@ func TestReadLayersReadsFilesThatDoNotLoad(t *testing.T) {
 	if _, err := loadAlone(directory); err == nil {
 		t.Fatal("a pipeline that does not parse loaded")
 	}
-	layers, err := ReadLayers(fstest.MapFS{}, directory)
+	layers, err := ReadLayers(fstest.MapFS{}, Folder{Path: directory})
 	if err != nil {
 		t.Fatal(err)
 	}

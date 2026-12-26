@@ -102,8 +102,8 @@ func TestABrokenSkillStopsTheFactoryAndIsNamed(t *testing.T) {
 		{"absolute link", "skill review: SKILL.md:5 links to /skills/core/SKILL.md, outside skills/", func(files map[string]string) {
 			files["skills/review/SKILL.md"] = "---\nname: review\ndescription: Review a change.\n---\n[core](/skills/core/SKILL.md)\n"
 		}},
-		{"hidden file", "skills/core/.env: invalid file name", func(files map[string]string) {
-			files["skills/core/.env"] = "x"
+		{"bad file name", "skills/core/two words.md: invalid file name", func(files map[string]string) {
+			files["skills/core/two words.md"] = "x"
 		}},
 		{"too big", "agents, prompts, scripts, skills and project overlays must add up to less than 4 MiB", func(files map[string]string) {
 			for _, name := range []string{"a", "b", "c", "d", "e"} {

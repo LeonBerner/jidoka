@@ -68,8 +68,8 @@ func TestAMalformedOverlayStopsTheFactory(t *testing.T) {
 		{"projects/owner/app/rules.md", "is not a project overlay file"},
 		{"projects/owner/app/scripts/deploy.sh", "is not a project overlay file"},
 		{"projects/owner/app/prompts/team/rules.md", "is not a project overlay file"},
-		{"projects/owner/app/skills/README.md", "is not a project overlay file"},
-		{"projects/owner/app/prompts/.rules.md", "is not a project overlay file"},
+		{"projects/owner/app/skills/notes.md", "is not a project overlay file"},
+		{"projects/owner/app/prompts/a b.md", "is not a project overlay file"},
 		{"projects/owner/a_b!/prompts/rules.md", `"owner/a_b!" is not a repository like owner/name`},
 		{"projects/github.com/owner/app/prompts/rules.md", "the repository github.com/owner/app is stored as owner/app, so its overlay goes in projects/owner/app/"},
 	} {

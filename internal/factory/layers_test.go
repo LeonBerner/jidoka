@@ -34,7 +34,7 @@ func builtInFiles() fstest.MapFS {
 
 func over(t *testing.T, builtIn fs.FS, directory string) *Factory {
 	t.Helper()
-	loaded, err := LoadOver(builtIn, directory)
+	loaded, err := LoadOver(builtIn, Folder{Path: directory})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func emptyDirectories(t *testing.T) string {
 }
 
 func TestTheProgramsOwnFilesLoadWithNoFolder(t *testing.T) {
-	loaded, err := LoadFor(filepath.Join(t.TempDir(), "factory"), "default", nil)
+	loaded, err := LoadFor(Folder{Path: filepath.Join(t.TempDir(), "factory")}, "default", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,9 +189,9 @@ func namesOfSteps(loaded *Factory, pipeline string) []string {
 }
 
 func TestAReplacedPipelineCannotExtendTheOneItReplaces(t *testing.T) {
-	_, err := LoadOver(builtInFiles(), writeFiles(t, map[string]string{
+	_, err := LoadOver(builtInFiles(), Folder{Path: writeFiles(t, map[string]string{
 		"pipelines/default.yaml": "description: Ours.\nextends: default\nsteps:\n  - name: checkout\n    run: ours.sh\n",
-	}))
+	})})
 	if err == nil || !strings.Contains(err.Error(), "default: extends cycle: default -> default") {
 		t.Fatalf("err = %v, want the cycle named", err)
 	}
@@ -201,7 +201,7 @@ func TestAReplacedDefaultPipelineNeedsNoStepOfTheBuiltInOne(t *testing.T) {
 	directory := writeFiles(t, map[string]string{
 		"pipelines/default.yaml": "description: Ours.\nsteps:\n  - name: only\n    run: \"true\"\n",
 	})
-	if _, err := LoadFor(directory, "default", nil); err != nil {
+	if _, err := LoadFor(Folder{Path: directory}, "default", nil); err != nil {
 		t.Fatalf("a person who replaces only the default pipeline cannot start: %v", err)
 	}
 }
@@ -251,10 +251,10 @@ func TestAWrongFileOfTheFolderIsNamedAndNotReplacedByTheBuiltInOne(t *testing.T)
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			directory := writeFiles(t, map[string]string{test.path: test.body})
-			if _, err := LoadOver(builtInFiles(), directory); err == nil || !strings.Contains(err.Error(), test.want) {
+			if _, err := LoadOver(builtInFiles(), Folder{Path: directory}); err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("err = %v, want it to say %q", err, test.want)
 			}
-			layers, err := ReadLayers(builtInFiles(), directory)
+			layers, err := ReadLayers(builtInFiles(), Folder{Path: directory})
 			if err != nil || layers.Sources[test.path] != test.body || layers.Origins[test.path] != OriginFolder {
 				t.Errorf("layers have %s = %q from %q (%v), want the wrong file from the folder", test.path, layers.Sources[test.path], layers.Origins[test.path], err)
 			}
@@ -347,10 +347,25 @@ func TestAPartOfTheFolderThatCannotBeReadIsAnErrorAndNeverTheBuiltInFiles(t *tes
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			directory := test.folder(t)
-			if layers, err := ReadLayers(builtInFiles(), directory); err == nil || !strings.Contains(err.Error(), test.want) {
+			layers, err := ReadLayers(builtInFiles(), Folder{Path: directory})
+			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("ReadLayers = %v, err = %v, want an error that names %s", layers.Origins, err, test.want)
 			}
-			if _, err := LoadOver(builtInFiles(), directory); err == nil || strings.Contains(err.Error(), "no pipelines") {
+			if test.want == "factory" {
+				if len(layers.Sources) != 0 || len(layers.Origins) != 0 {
+					t.Errorf("ReadLayers = %v, want no file, because every file could be in the folder", layers.Origins)
+				}
+			} else {
+				if layers.Origins["scripts/checkout.sh"] != OriginProgram || layers.Sources["scripts/checkout.sh"] == "" {
+					t.Errorf("ReadLayers = %v, want the files that it could read", layers.Origins)
+				}
+				for path := range layers.Sources {
+					if path == test.want || strings.HasPrefix(path, test.want+"/") {
+						t.Errorf("ReadLayers has %s from the %s, which hides that the folder's cannot be read", path, layers.Origins[path])
+					}
+				}
+			}
+			if _, err := LoadOver(builtInFiles(), Folder{Path: directory}); err == nil || strings.Contains(err.Error(), "no pipelines") {
 				t.Errorf("LoadOver err = %v, want why the folder cannot be read", err)
 			}
 		})
@@ -401,10 +416,10 @@ func TestTheSizeCapCountsTheFilesInEffect(t *testing.T) {
 	for _, name := range []string{"a", "b"} {
 		builtIn["scripts/"+name+".sh"] = &fstest.MapFile{Data: []byte(large)}
 	}
-	if _, err := LoadOver(builtIn, writeFiles(t, map[string]string{"scripts/c.sh": large, "scripts/d.sh": large})); err == nil || !strings.Contains(err.Error(), "must add up to less than") {
+	if _, err := LoadOver(builtIn, Folder{Path: writeFiles(t, map[string]string{"scripts/c.sh": large, "scripts/d.sh": large})}); err == nil || !strings.Contains(err.Error(), "must add up to less than") {
 		t.Errorf("err = %v, want the cap", err)
 	}
-	if _, err := LoadOver(builtIn, writeFiles(t, map[string]string{"scripts/a.sh": large, "scripts/b.sh": large})); err != nil {
+	if _, err := LoadOver(builtIn, Folder{Path: writeFiles(t, map[string]string{"scripts/a.sh": large, "scripts/b.sh": large})}); err != nil {
 		t.Errorf("two files that replace two built-in ones = %v, want them counted once", err)
 	}
 }
