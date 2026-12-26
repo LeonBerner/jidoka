@@ -24,6 +24,7 @@ import (
 	"github.com/LeonBerner/tsune/api/tsune/revision"
 	tsunev1 "github.com/LeonBerner/tsune/api/tsune/v1"
 	"github.com/LeonBerner/tsune/api/tsune/v1/tsunev1connect"
+	"github.com/LeonBerner/tsune/internal/config"
 	"github.com/LeonBerner/tsune/internal/database"
 	"github.com/LeonBerner/tsune/internal/fakegh"
 	"github.com/LeonBerner/tsune/internal/identity"
@@ -766,4 +767,39 @@ func TestAStartWaitsOnlyAMomentForAnotherOne(t *testing.T) {
 	if tokens := storedTokens(t, configPath); len(tokens) != 0 {
 		t.Errorf("tokens = %+v, want none without the lock", tokens)
 	}
+}
+
+func TestStartSaysThatTheTokenFileIsForPostgreSQL(t *testing.T) {
+	folder := newMachine(t)
+	fakegh.Install(t, "octo")
+	path := filepath.Join(t.TempDir(), "first.token")
+	code, output := run(t, "start", "--commands-token-file", path)
+	if code == 0 || strings.Contains(output, "listening on") {
+		t.Errorf("code = %d, want a refusal, because the commands read another file with SQLite:\n%s", code, output)
+	}
+	wantAll(t, output, "--commands-token-file", "PostgreSQL", filepath.Join(folder, "state", "commands.token"))
+	wantAbsent(t, path)
+}
+
+func TestAnEmptyNameOfTheTokenFileIsAWrongUseOfTheFlag(t *testing.T) {
+	newMachine(t)
+	fakegh.Install(t, "octo")
+	code, output := run(t, "start", "--commands-token-file=")
+	if code != 2 || strings.Contains(output, "listening on") {
+		t.Errorf("code = %d, want 2 and no server:\n%s", code, output)
+	}
+	wantAll(t, output, "--commands-token-file", "empty")
+}
+
+func TestTheRefusalOfTheTokenFileNamesTheSettingThatDecided(t *testing.T) {
+	folder := newMachine(t)
+	fakegh.Install(t, "octo")
+	path := filepath.Join(t.TempDir(), "first.token")
+	_, output := run(t, "start", "--commands-token-file", path)
+	wantAll(t, output, "server.database in "+filepath.Join(folder, "config.yaml"), filepath.Join(folder, "state", "jobs.db"))
+	other := filepath.Join(t.TempDir(), "other.db")
+	t.Setenv(config.DatabaseURLEnv, other)
+	_, output = run(t, "start", "--commands-token-file", path)
+	wantAll(t, output, "the variable DATABASE_URL", other)
+	wantAbsent(t, other)
 }

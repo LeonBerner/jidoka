@@ -185,6 +185,28 @@ class DeploymentTests(unittest.TestCase):
             with self.assertRaises(ValueError):fake.run(image,IMAGE,revision,'unused')
         self.assertEqual(fake.calls,[])
 
+    def test_each_pod_with_the_state_leaves_the_modes_of_its_files_alone(self):
+        manifest=Path(__file__).with_name('control-plane')/'resources.yaml'
+        pods={d for d in manifest.read_text().split('\n---\n') if 'claimName: tsune-state' in d}
+        self.assertEqual(len(pods),1)
+        for pod in pods:
+            security=re.search(r'(?m)^      securityContext:\n((?:        .*\n)+)',pod).group(1)
+            self.assertIn('        fsGroup: 1000\n',security)
+            self.assertIn('        fsGroupChangePolicy: OnRootMismatch\n',security)
+
+        class Recorded(FakeDeployment):
+            created=[]
+            def k(self,*args,**kwargs):
+                if args[:1]==('create',):self.created.append(kwargs['data'])
+                return super().k(*args,**kwargs)
+        fake=Recorded()
+        with tempfile.TemporaryDirectory() as temp, contextlib.redirect_stdout(io.StringIO()):
+            fake.run(IMAGE,'runner@sha256:'+'c'*64,REVISION,Path(temp)/'release.json')
+        with_state=[d for d in fake.created if d['kind']=='Pod' and 'tsune-state' in json.dumps(d)]
+        self.assertEqual(len(with_state),1)
+        security=with_state[0]['spec']['securityContext']
+        self.assertEqual((security['fsGroup'],security.get('fsGroupChangePolicy')),(1000,'OnRootMismatch'))
+
 
 class ImageTests(unittest.TestCase):
     repo=Path(__file__).resolve().parents[2]

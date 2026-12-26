@@ -218,6 +218,10 @@ func (s *Store) createToken(ctx context.Context, row newTokenRow) (string, error
 	return token, nil
 }
 
+func (s *Store) CreateNumberedToken(context.Context, string, string) (name, secret string, err error) {
+	return "", "", nil
+}
+
 func (s *Store) RegenerateToken(ctx context.Context, name string, maker Maker) (string, error) {
 	token, _, err := s.RegenerateTokenWithID(ctx, name, maker)
 	return token, err
